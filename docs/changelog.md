@@ -7,6 +7,58 @@ nav_order: 10
 
 # Changelog
 
+## [0.95.0] - 2026-12-19
+
+### Fixed
+
+- **Shizuku shell backend actually runs**: the bridge
+  reported ready and `rish` worked, but every
+  `shell backend=shizuku` command (even `id`) failed with
+  the generic "launcher shell command could not start".
+  Root cause: `ShizukuRemoteProcess` does not implement
+  the timed `Process.waitFor(long, TimeUnit)` contract —
+  calling it throws "process hasn't exited" immediately.
+  The backend now uses its own `waitForTimeout`, keeps the
+  concrete process type so the broken contract cannot be
+  re-entered by widening, and names wait/exit failures by
+  stage instead of letting them escape as a generic start
+  failure. Force-stop via Shizuku rides the same path.
+  Device acceptance still owed: `id` returns uid 2000.
+
+### Added
+
+- **Clock widget alarm tap opens alarms**: the next-alarm
+  element in the Clock, weather & alarm widget is now a
+  button that opens the system Clock app's alarms page
+  (`AlarmClock.ACTION_SHOW_ALARMS`), falling back to
+  launching a known clock app when nothing handles that
+  intent. Placed widgets may fire exactly this one extra
+  intent (activity SHOW_ALARMS, no data; new registry
+  cells, security snapshot regenerated); every other
+  action and all broadcasts stay denied. Only the alarm
+  element is the tap target.
+- **Search clear affordance**: the Frequent widget search
+  and the categories widget search gain an × button,
+  visible only while text is present, clearing the search
+  text and restoring the unfiltered grid without dropping
+  focus/keyboard state. Enter also clears in both (neither
+  has launch-first-result; the drawer keeps Enter-launches
+  and already had its ×).
+
+### Changed
+
+- **Bottom chrome defaults drop Search**: a fresh/default
+  chrome row is now Apps, Assistant, Control, Shizuku,
+  Termux. Page search remains available in the chrome
+  editor and over MCP; persisted layouts are untouched.
+- **Getting started removed**: the first Settings row and
+  its four-step onboarding dialog are gone, with their
+  automation IDs (`settings:getting-started`,
+  `getting-started:step:*`), strings, docs references and
+  screenshot. Android access, the widget picker, Muse
+  launch and remote-access settings remain reachable via
+  their normal surfaces.
+
 ## [0.94.0] - 2026-12-19
 
 ### Fixed

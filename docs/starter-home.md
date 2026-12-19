@@ -53,7 +53,7 @@ the entire HTML, CSS and JavaScript document with independent saved state.
 | **Android display settings** (`brightness`) | Open Android display settings. |
 | **Lock screen** (`lock-screen`) | Request native screen lock with owner-enabled Device Administration. |
 | **Frequent apps** (`frecency-apps`) | Most-used apps by frecency rank (pins, then score; hidden/excluded out) as a tappable icon grid that fills its cell, with in-widget fuzzy search and hold-and-swipe letter search (dwell on a letter or swipe through its centre to add it; Del or swipe off the left edge deletes; release applies). Packages already shown in the predictive dock row are omitted, so a full-page Frequent widget complements the dock instead of duplicating it. Consent on the widget first. |
-| **Clock, weather & alarm** (`clock-alarm`) | Compact time/date, next alarm, current weather, rain outlook, hourly and daily forecast for a typed city (Open-Meteo). Consent on the widget first. |
+| **Clock, weather & alarm** (`clock-alarm`) | Compact time/date, next alarm (tap it to open the system alarms page), current weather, rain outlook, hourly and daily forecast for a typed city (Open-Meteo). Consent on the widget first. |
 | **Agenda** (`agenda`) | Next calendar events. Consent on the widget first. |
 | **Contacts quick** (`contacts-quick`) | Starred contact names only. Consent on the widget first. |
 | **Device status** (`device-status`) | Battery, storage and network state. Consent on the widget first. |

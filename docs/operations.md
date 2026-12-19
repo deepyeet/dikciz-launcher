@@ -88,12 +88,10 @@ The rule manager reopens saved definitions and confirms deletion. The native for
 
 The activity page defaults to Actions. All activity includes reads; Problems combines rejected, failed and interrupted work. Refresh pauses while reading scrolled history. Both tabs and confirmation dialogs remain available to semantic UI commands.
 
-Getting started in Settings links the owner to Android access, reusable widget documents, assistant setup and private-network listener configuration. It grants nothing automatically.
-
 The resource screen shows enabled scripts and HTML widgets, active event rules, live visual capture and the five largest recorded callers. The API retains the full configured inventory for inspection. Disabled resources remain in their normal managers.
 
 ## On the phone
 
-<p><img src="images/operations/getting-started.png" alt="Getting started links Android access, widget templates, assistant setup and remote control." width="280"> <img src="images/operations/rule-editor.png" alt="A visual rule with named trigger and condition choices, sample testing and an explicit save action." width="280"></p>
+<p><img src="images/operations/rule-editor.png" alt="A visual rule with named trigger and condition choices, sample testing and an explicit save action." width="280"></p>
 
 <p><img src="images/operations/activity.png" alt="Persistent command history with an Actions filter, caller identity and outcomes." width="280"></p>

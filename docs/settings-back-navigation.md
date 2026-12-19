@@ -27,7 +27,6 @@ dismiss cannot clear the stack.
 | Entry path | Back returns to | Notes |
 | --- | --- | --- |
 | Settings root (page menu, command sheet, launcher control) | home (no stack) | Direct entry clears any prior stack |
-| Settings > Getting started | Settings root | Step 4 opens Automation with Back to Getting started |
 | Settings > Default appearance (style editor) | Settings root | Save/reset preserve stack, then pop |
 | Settings > Themes | Settings root | Apply preserves stack, then pops |
 | Settings > Manage scripts | Settings root | |

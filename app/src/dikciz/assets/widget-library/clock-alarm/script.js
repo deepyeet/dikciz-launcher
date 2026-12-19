@@ -93,28 +93,76 @@
             const at = new Date(lastClock.nextAlarmAtMilliseconds);
             const relative = relativeAlarm(
                 lastClock.nextAlarmAtMilliseconds, lastClock.nowMilliseconds);
-            if (s.narrow) {
-                alarm.append(relative);
-                alarm.setAttribute("aria-label", "Alarm " +
-                    at.toLocaleString([], {weekday: "short",
-                        hour: "numeric", minute: "2-digit", ...zone}) +
-                    ", " + relative);
-            } else {
-                const sameDay = at.toLocaleDateString([], zone) ===
-                    now.toLocaleDateString([], zone);
-                const when = at.toLocaleString([], sameDay
-                    ? {hour: "numeric", minute: "2-digit", ...zone}
-                    : {weekday: "short", hour: "numeric",
-                        minute: "2-digit", ...zone});
-                alarm.append(when + " · " + relative);
-                alarm.removeAttribute("aria-label");
-            }
+            const sameDay = at.toLocaleDateString([], zone) ===
+                now.toLocaleDateString([], zone);
+            const when = at.toLocaleString([], sameDay
+                ? {hour: "numeric", minute: "2-digit", ...zone}
+                : {weekday: "short", hour: "numeric",
+                    minute: "2-digit", ...zone});
+            alarm.append(s.narrow ? relative
+                : when + " · " + relative);
+            alarm.setAttribute("aria-label", "Next alarm " +
+                at.toLocaleString([], {weekday: "short",
+                    hour: "numeric", minute: "2-digit", ...zone}) +
+                ", " + relative + ". Open alarms");
         } else {
             alarm.classList.add("none");
             alarm.append(s.xnarrow ? "None" : "No alarm");
-            alarm.removeAttribute("aria-label");
+            alarm.setAttribute("aria-label",
+                "No alarm set. Open alarms");
         }
     }
+
+    // Alarm tap (0.95.0): open the system Clock app's alarms
+    // page. Placed widgets may fire exactly this one intent
+    // (activity SHOW_ALARMS, no data; registry cell + pipeline
+    // enforce it). If no app handles it, fall back to launching
+    // a known clock app through the catalogue, the same route
+    // other bundled widgets use to open apps. Only the alarm
+    // element is the tap target; clock/weather taps keep their
+    // own behaviour.
+    const CLOCK_PACKAGES = [
+        "com.google.android.deskclock",
+        "com.android.deskclock",
+        "com.sec.android.app.clockpackage",
+        "com.oneplus.deskclock",
+        "com.coloros.alarmclock",
+        "com.miui.clock",
+    ];
+    let openingAlarms = false;
+    async function openAlarms() {
+        if (openingAlarms) return;
+        openingAlarms = true;
+        try {
+            await frecency.command("intent", {
+                intentType: "activity",
+                action: "android.intent.action.SHOW_ALARMS",
+            });
+            byId("clock-status").textContent = "";
+        } catch (intentError) {
+            try {
+                let clock = null;
+                for (const packageName of CLOCK_PACKAGES) {
+                    const catalogue = await frecency.command(
+                        "appCatalogue", {query: packageName});
+                    clock = (catalogue.apps || []).find(app =>
+                        app.packageName === packageName);
+                    if (clock) break;
+                }
+                if (!clock) throw new Error("no clock app");
+                await frecency.command("appAction", {
+                    action: "launch", component: clock.component,
+                });
+                byId("clock-status").textContent = "";
+            } catch (fallbackError) {
+                byId("clock-status").textContent =
+                    "Couldn't open alarms.";
+            }
+        } finally {
+            openingAlarms = false;
+        }
+    }
+    byId("alarm").addEventListener("click", openAlarms);
 
     async function refreshClock() {
         clearTimeout(clockTimer);

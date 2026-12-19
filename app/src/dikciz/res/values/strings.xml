@@ -58,8 +58,6 @@
     <string name="dikciz_dialog_close">Close</string>
     <string name="dikciz_dialog_remove">Remove</string>
     <string name="dikciz_settings_title">Frecency settings</string>
-    <string name="dikciz_settings_getting_started">Getting started</string>
-    <string name="dikciz_settings_getting_started_subtitle">Set up pages, widgets and automation</string>
     <string name="dikciz_settings_companion">Safety, journeys and devices</string>
     <string name="dikciz_settings_companion_subtitle">Phone companion, journeys and paired devices</string>
     <string name="dikciz_settings_diagnostics_subtitle">Health summary, logs and a shareable bundle</string>

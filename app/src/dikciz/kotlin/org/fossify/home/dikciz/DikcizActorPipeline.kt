@@ -792,16 +792,23 @@ internal object DikcizActorPipeline {
     }
 
     /**
-     * Narrow VIEW for placed content (B5): the only intent cell widgets
-     * and custom apps may run is activity VIEW, and only with an
-     * http/https data URI — no settings actions, no custom schemes into
-     * exported components, no extras (the command carries none). This is
-     * the same surface as launchApp/appAction launch, which placed
-     * content already holds; anything broader is denied by cell.
+     * Narrow intents for placed content (B5): the only intent cells
+     * widgets and custom apps may run are activity VIEW with an
+     * http/https data URI and, since 0.95.0, activity SHOW_ALARMS
+     * with no data at all (clock widget alarm tap) — no settings
+     * actions, no custom schemes into exported components, no
+     * extras (the command carries none). This is the same surface
+     * as launchApp/appAction launch, which placed content already
+     * holds; anything broader is denied by cell.
      */
     private fun placedContentIntentSatisfied(type: String, request: JSONObject?): Boolean {
         if (type != "intent") return true
         val data = request?.optString("data").orEmpty()
+        if (request?.optString("action") ==
+            DikcizCommandRegistry.INTENT_ACTION_SHOW_ALARMS
+        ) {
+            return data.isEmpty()
+        }
         val scheme = data.substringBefore("://", "").lowercase()
         return scheme == "http" || scheme == "https"
     }

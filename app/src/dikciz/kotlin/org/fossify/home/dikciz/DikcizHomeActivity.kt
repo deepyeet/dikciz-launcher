@@ -20356,45 +20356,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         )
     }
 
-    private fun showGettingStarted(settingsBack: SettingsBack = SettingsBack.Clear) {
-        val form = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(standardPadding(), NO_PADDING, standardPadding(), standardPadding())
-        }
-        val controls = linkedMapOf<String, View>()
-        fun step(number: Int, title: String, detail: String, actionTitle: String, action: () -> Unit) {
-            form.addView(createSettingsSectionHeading("$number. $title"))
-            form.addView(TextView(this).apply { text = detail; textSize = 14f; setPadding(0, 0, 0, standardPadding() / 2) })
-            form.addView(Button(this).apply {
-                text = actionTitle; contentDescription = actionTitle
-                setOnClickListener { action() }
-                controls["getting-started:step:" + number] = this
-            })
-        }
-        step(1, "Choose phone access", "Grant only what you want to use. Android keeps control of every permission. The setup screen resumes after system settings.",
-            "Review Android access", ::showFullDeviceAccessSetup)
-        step(2, "Make this home yours", "Long press a widget to edit its whole HTML, CSS, JavaScript and state. Templates create independent copies.",
-            "Browse widget templates") {
-            homeConfiguration?.selectedPage()?.let { page -> showWidgetPicker(page, page.widgets.size) }
-        }
-        step(3, "Open your assistant", "The assistant button opens the Muse app. Assistant skills, agents and rules stay in the library for external agents to read.",
-            "Open Muse") {
-            activeDialog?.dismiss()
-            openAssistantApp()
-        }
-        step(4, "Choose remote access", "Listeners start on this phone only. To connect over Wi-Fi or Tailscale, configure the listen address and protect remote access with named tokens.",
-            "Configure remote control") {
-            showAutomationSettings(SettingsBack.To(settingsReopen(::showGettingStarted)))
-        }
-        val dialog = DikcizDialogs.builder(this).setTitle("Getting started")
-            .setView(ScrollView(this).apply { addView(form) }).setNegativeButton("Done", null).create()
-        showActiveDialog(dialog, settingsBack = settingsBack) {
-            controls.forEach { (id, view) -> registerAutomationView(id, view) }
-            registerDialogCloseAutomationView(dialog)
-            publishAutomationUIRendered()
-        }
-    }
-
     private fun dockModeLabelResourceID(mode: DikcizDockMode): Int =
         when (mode) {
             DikcizDockMode.Static -> R.string.dikciz_dock_mode_static
@@ -20495,20 +20456,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
-            addView(
-                createSettingsNavRow(
-                    title = getString(R.string.dikciz_settings_getting_started),
-                    subtitle = getString(
-                        R.string.dikciz_settings_getting_started_subtitle,
-                    ),
-                    contentDescription = "Getting started with Frecency",
-                ) {
-                    showGettingStarted(
-                        SettingsBack.To(settingsReopen(::showSettingsDialog)),
-                    )
-                }.also { registerAutomationView("settings:getting-started", it) },
-                panelRouteLayoutParameters(),
-            )
             // Diagnostics is top-level: it is the first stop when
             // something is wrong, not buried under Logging.
             addView(

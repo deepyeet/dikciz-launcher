@@ -120,6 +120,8 @@ class El {
         if (!this.listeners.has(type)) this.listeners.set(type, []);
         this.listeners.get(type).push(fn);
     }
+    focus() { this.focused = true; }
+    blur() { this.focused = false; }
     dispatch(type, event = {}) {
         for (const fn of this.listeners.get(type) || []) fn(event);
     }
@@ -129,7 +131,7 @@ class El {
 
 function loadWidget(options) {
     const byId = {};
-    for (const id of ["search", "clear", "gesture", "letter-pad", "letters",
+    for (const id of ["search", "clear", "clear-search", "gesture", "letter-pad", "letters",
         "gesture-query", "apps", "empty", "empty-title", "empty-hint",
         "retry", "status"]) {
         byId[id] = new El();
@@ -138,6 +140,7 @@ function loadWidget(options) {
     byId.apps.hidden = true;
     byId["letter-pad"].hidden = true;
     byId.clear.hidden = true;
+    byId["clear-search"].hidden = true;
     // Letter pad geometry: 7x4 cells of 100x100 CSS px.
     byId.letters.rect = {left: 0, top: 0, right: 716, bottom: 480, width: 716, height: 480};
     byId["letter-pad"].rect = {left: 0, top: 0, right: 716, bottom: 480, width: 716, height: 480};
@@ -887,6 +890,33 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
     await flush();
     assert.equal(w.byId.apps.hidden, false, "tap-to-retry loads the grid");
     assert.equal(labels(w).length, 3, "grid populated after retry");
+}
+
+// --- Search clear affordance (0.95.0): x visible only with
+//     text, clears query only; Enter clears too (no launch
+//     conflict in this widget).
+{
+    const w = await tallWidget(ITEMS);
+    assert.equal(w.byId["clear-search"].hidden, true,
+        "x hidden with empty search");
+    w.byId.search.value = "cam";
+    w.byId.search.dispatch("input");
+    assert.equal(w.byId["clear-search"].hidden, false,
+        "x visible with search text");
+    w.byId["clear-search"].dispatch("click");
+    assert.equal(w.byId.search.value, "", "x clears search text");
+    assert.equal(w.byId["clear-search"].hidden, true,
+        "x hides after clearing");
+    assert.equal(labels(w).length, 3, "full grid back after x");
+    w.byId.search.value = "cam";
+    w.byId.search.dispatch("input");
+    let prevented = false;
+    w.byId.search.dispatch("keydown", {
+        key: "Enter", preventDefault() { prevented = true; },
+    });
+    assert.equal(prevented, true, "Enter prevented");
+    assert.equal(w.byId.search.value, "", "Enter clears search text");
+    assert.equal(labels(w).length, 3, "full grid back after Enter");
 }
 
 console.log("frecency-apps widget tests passed");

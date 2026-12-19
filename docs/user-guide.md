@@ -238,4 +238,4 @@ A controller can ask for one Android permission or special access. Frecency name
 
 ## Activity, rules and backups
 
-Settings offers Getting started for permission, widget, assistant and remote-control setup. Activity & resources shows command outcomes and pause controls. Automation rules opens the visual trigger/condition/action editor. See [the guide](operations.md).
+Activity & resources shows command outcomes and pause controls. Automation rules opens the visual trigger/condition/action editor. See [the guide](operations.md).

@@ -151,6 +151,9 @@ internal object DikcizActivationPins {
             "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
         ),
         "frecency-apps" to setOf(
+            // 0.95.0: search x clear button + Enter clears.
+            // Fields unchanged.
+            "39476b5ee7b1a60ca22f47f410713c5da6dac3d8ce3de98ac0d1d9294eea1236",
             // 0.94.0: linear vertical scrub selection for
             // the left-side filter list (was angular fan
             // mapping onto list rows). Fields unchanged.
@@ -242,6 +245,9 @@ internal object DikcizActivationPins {
             "f7a7adf123c89c0990f6dede55c69dc7c021fdfa56e3c67629392ce905e5a8f3",
         ),
         "clock-alarm" to setOf(
+            // 0.95.0: alarm element is a button opening the
+            // system alarms page. Fields unchanged.
+            "b4d8a8ce99869164c9524bae619bf8f11fbe56879603e561ce3df82a1a3e9246",
             "1bacbe5ddc1bc0ff99a566cb4eeede0ba592bccb68a4e9687cab5224e806710c",
             "311a9b7e81cd8dc0e0eacebdc42d58d24f4bd19b2ac47906e255f45f8bfe612b",
             "3b81f4b3f63f54a6e080a482107151c75b32d9f2d619f8dc038cfec90273a8e6",

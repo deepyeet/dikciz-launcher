@@ -173,13 +173,17 @@ internal data class DikcizChromeConfiguration(
         const val MAXIMUM_CHROME_SHORTCUTS = 8
 
         /**
-         * Default chrome row: the four fixed buttons plus the
-         * Shizuku and Termux bridge switches (0.93.0, owner
+         * Default chrome row: Apps, Assistant and Control plus
+         * the Shizuku and Termux bridge switches (0.93.0, owner
          * direction: both switches live in the bottom chrome).
+         * Page search left the defaults in 0.95.0 (owner
+         * direction: page search only, useless to him; the
+         * action itself stays available in the chrome editor
+         * and over MCP, and a persisted layout that has it is
+         * untouched).
          */
         val DEFAULT_SHORTCUTS: List<DikcizChromeShortcut> = listOf(
             DikcizChromeShortcut.action(DikcizChromeAction.AppDrawer),
-            DikcizChromeShortcut.action(DikcizChromeAction.PageSearch),
             DikcizChromeShortcut.action(DikcizChromeAction.Assistant),
             DikcizChromeShortcut.action(DikcizChromeAction.LauncherControl),
             DikcizChromeShortcut.toggle(DikcizDockToggle.Shizuku),

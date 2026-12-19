@@ -8,9 +8,11 @@ import android.text.Editable
 import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -88,6 +90,8 @@ internal class DikcizCategoriesWidgetView(context: Context) :
     private fun dp(value: Int): Int = (value * density).toInt()
 
     private val searchField: EditText
+    private val clearSearchButton: ImageView
+    private val searchRow: LinearLayout
     private val scrollView: ScrollView
     private val content: LinearLayout
     private val expandedOverlay: FrameLayout
@@ -163,6 +167,17 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         }
     }
 
+    /**
+     * Clear the search text and restore the unfiltered grid.
+     * Focus/keyboard state is left exactly as it was: clearing
+     * is not dismissing, and tapping × on a resting field must
+     * not arm the keyboard.
+     */
+    private fun clearSearchText() {
+        if (searchField.text.isNullOrEmpty()) return
+        searchField.setText("")
+    }
+
     override fun onVisibilityChanged(
         changedView: View,
         visibility: Int,
@@ -206,6 +221,25 @@ internal class DikcizCategoriesWidgetView(context: Context) :
             setOnFocusChangeListener { _, hasFocus ->
                 if (!hasFocus) disarmSearchFocus()
             }
+            // Enter clears the search text (0.95.0): this
+            // field has no launch-first-result behaviour to
+            // fight (that is the drawer, which keeps it).
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+            setOnEditorActionListener { _, actionId, event ->
+                val enterKey = event?.keyCode ==
+                    KeyEvent.KEYCODE_ENTER &&
+                    event.action == KeyEvent.ACTION_DOWN
+                if (actionId == EditorInfo.IME_ACTION_SEARCH ||
+                    actionId == EditorInfo.IME_ACTION_DONE ||
+                    actionId == EditorInfo.IME_ACTION_GO ||
+                    enterKey
+                ) {
+                    clearSearchText()
+                    true
+                } else {
+                    false
+                }
+            }
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(
                     s: CharSequence?,
@@ -220,6 +254,8 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                     before: Int,
                     count: Int,
                 ) {
+                    clearSearchButton.visibility =
+                        if (s.isNullOrEmpty()) GONE else VISIBLE
                     val next = s?.toString()?.trim()?.lowercase() ?: ""
                     if (next != query) {
                         query = next
@@ -229,6 +265,20 @@ internal class DikcizCategoriesWidgetView(context: Context) :
 
                 override fun afterTextChanged(s: Editable?) = Unit
             })
+        }
+        // × clear affordance (0.95.0), visible only while the
+        // search text is non-empty. Not focusable, so tapping
+        // it never steals focus from (or arms) the field.
+        clearSearchButton = ImageView(context).apply {
+            setImageResource(R.drawable.dikciz_icon_clear)
+            contentDescription =
+                context.getString(R.string.dikciz_app_drawer_search_clear)
+            visibility = GONE
+            isClickable = true
+            isFocusable = false
+            foreground = context.getDrawable(R.drawable.dikciz_drawer_row)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            setOnClickListener { clearSearchText() }
         }
         content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -272,10 +322,26 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                 ),
             )
         }
+        searchRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(
+                searchField,
+                LinearLayout.LayoutParams(
+                    0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    1f,
+                ),
+            )
+            addView(
+                clearSearchButton,
+                LinearLayout.LayoutParams(dp(40), dp(40)),
+            )
+        }
         val column = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             addView(
-                searchField,
+                searchRow,
                 LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -347,7 +413,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
             entry.packageName.lowercase().contains(query)
 
     private fun render() {
-        searchField.visibility = if (showSearch) VISIBLE else GONE
+        searchRow.visibility = if (showSearch) VISIBLE else GONE
         content.removeAllViews()
         tileViews.clear()
         bubbleViews.clear()

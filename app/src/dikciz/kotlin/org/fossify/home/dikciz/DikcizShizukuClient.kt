@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets
 import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 import rikka.shizuku.Shizuku
+import rikka.shizuku.ShizukuRemoteProcess
 
 /**
  * Shizuku bridge, revived 0.93.0 as pure shell-uid (ADB) access
@@ -298,7 +299,27 @@ internal object DikcizShizukuClient {
         )
         errorReader.isDaemon = true
         errorReader.start()
-        if (!process.waitFor(timeout, TimeUnit.MILLISECONDS)) {
+        // ShizukuRemoteProcess does not implement the timed
+        // Process.waitFor(long, TimeUnit) contract: calling it
+        // throws IllegalThreadStateException ("process hasn't
+        // exited") immediately, which is exactly how every
+        // backend=shizuku command failed on device in 0.93.0
+        // (bridge ready, rish fine, `id` reported as the generic
+        // "could not start"). Its own waitForTimeout is the
+        // supported timed wait. Any failure from the wait or
+        // exit-value read is named by stage instead of escaping
+        // as the caller's generic shell-start failure.
+        val exited = try {
+            process.waitForTimeout(timeout, TimeUnit.MILLISECONDS)
+        } catch (exception: Exception) {
+            runCatching { process.destroy() }
+            throw DikcizAutomationRequestException(
+                ERROR_NOT_READY,
+                "Shizuku process wait failed: " +
+                    exception.javaClass.simpleName,
+            )
+        }
+        if (!exited) {
             runCatching { process.destroy() }
             reader.join(READER_JOIN_MILLISECONDS)
             errorReader.join(READER_JOIN_MILLISECONDS)
@@ -310,8 +331,17 @@ internal object DikcizShizukuClient {
         }
         reader.join(READER_JOIN_MILLISECONDS)
         errorReader.join(READER_JOIN_MILLISECONDS)
+        val exitCode = try {
+            process.exitValue()
+        } catch (exception: Exception) {
+            throw DikcizAutomationRequestException(
+                ERROR_NOT_READY,
+                "Shizuku process exit read failed: " +
+                    exception.javaClass.simpleName,
+            )
+        }
         return DikcizShellResult(
-            exitCode = process.exitValue(),
+            exitCode = exitCode,
             output = collector.text(),
             isOutputTruncated = collector.isTruncated,
         )
@@ -322,11 +352,14 @@ internal object DikcizShizukuClient {
      * artifact (the public surface is the user-service
      * binding); shell-uid process creation is reached by
      * reflection, the same route rish and other shell clients
-     * use. The returned process is a plain [Process]
-     * (ShizukuRemoteProcess) running as the server uid, which
-     * status() has already pinned to shell 2000.
+     * use. The returned [ShizukuRemoteProcess] runs as the
+     * server uid, which status() has already pinned to shell
+     * 2000. It is kept as the concrete type, not widened to
+     * [Process], because its timed wait is waitForTimeout —
+     * the timed Process.waitFor contract is not implemented
+     * (see runShell).
      */
-    private fun newShellProcess(command: String): Process {
+    private fun newShellProcess(command: String): ShizukuRemoteProcess {
         val method = Shizuku::class.java.getDeclaredMethod(
             "newProcess",
             Array<String>::class.java,
@@ -344,7 +377,7 @@ internal object DikcizShizukuClient {
                 ),
                 null,
                 null,
-            ) as Process
+            ) as ShizukuRemoteProcess
         } catch (exception: java.lang.reflect
             .InvocationTargetException
         ) {

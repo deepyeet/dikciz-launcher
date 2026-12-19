@@ -2588,6 +2588,18 @@
   {
    "bucket": "INTENT",
    "policyFamily": "bridgeRun",
+   "predicate": "intentType=activity|action=android.intent.action.SHOW_ALARMS",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandIntent",
+   "type": "intent",
+   "widgetAllowed": true
+  },
+  {
+   "bucket": "INTENT",
+   "policyFamily": "bridgeRun",
    "predicate": "intentType=activity|action=<other>",
    "readOnly": false,
    "resultFilterClass": "standard",
@@ -2613,6 +2625,18 @@
    "bucket": "INTENT",
    "policyFamily": "bridgeRun",
    "predicate": "intentType=broadcast|action=android.intent.action.VIEW",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandIntent",
+   "type": "intent",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "INTENT",
+   "policyFamily": "bridgeRun",
+   "predicate": "intentType=broadcast|action=android.intent.action.SHOW_ALARMS",
    "readOnly": false,
    "resultFilterClass": "standard",
    "safeModeAllowed": false,

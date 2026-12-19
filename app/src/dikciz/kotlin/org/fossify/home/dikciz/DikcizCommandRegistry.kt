@@ -37,6 +37,8 @@ internal object DikcizCommandRegistry {
     const val ABSENT = "<absent>"
     const val OTHER = "<other>"
     const val INTENT_ACTION_VIEW = "android.intent.action.VIEW"
+    const val INTENT_ACTION_SHOW_ALARMS =
+        "android.intent.action.SHOW_ALARMS"
     const val OWNER_COLLECTION = "<owner>"
     const val RESERVED_COLLECTION = "<reserved>"
 
@@ -332,13 +334,18 @@ internal object DikcizCommandRegistry {
         cell("homeGet", "", "LAUNCHER", "commandLauncher", false, true, true, "standard", "standard", "layoutMutation"),
         cell("htmlWidgetRendererCrash", "", "UI_CONTROL", "commandUiControl", false, false, false, "standard", "standard", "ui_control"),
         // Placed content gets only narrow VIEW (http/https data enforced
-        // in the pipeline): arbitrary activity actions (settings screens,
-        // exported-component invocation) and broadcasts are denied.
+        // in the pipeline) plus exact SHOW_ALARMS with no data (0.95.0,
+        // clock widget alarm tap; same launch surface as appAction
+        // launch, which placed content already holds): arbitrary
+        // activity actions (settings screens, exported-component
+        // invocation) and broadcasts are denied.
         cell("intentCatalogue", "", "DATA_READ.intentCatalogue", "commandDataRead.intentCatalogue", false, false, true, "standard", "standard", "dataRead"),
         cell("intent", "intentType=activity|action=android.intent.action.VIEW", "INTENT", "commandIntent", true, false, false, "standard", "standard", "bridgeRun"),
+        cell("intent", "intentType=activity|action=android.intent.action.SHOW_ALARMS", "INTENT", "commandIntent", true, false, false, "standard", "standard", "bridgeRun"),
         cell("intent", "intentType=activity|action=<other>", "INTENT", "commandIntent", false, false, false, "standard", "standard", "bridgeRun"),
         cell("intent", "intentType=activity|action=<absent>", "INTENT", "commandIntent", false, false, false, "standard", "standard", "bridgeRun"),
         cell("intent", "intentType=broadcast|action=android.intent.action.VIEW", "INTENT", "commandIntent", false, false, false, "standard", "standard", "bridgeRun"),
+        cell("intent", "intentType=broadcast|action=android.intent.action.SHOW_ALARMS", "INTENT", "commandIntent", false, false, false, "standard", "standard", "bridgeRun"),
         cell("intent", "intentType=broadcast|action=<other>", "INTENT", "commandIntent", false, false, false, "standard", "standard", "bridgeRun"),
         cell("intent", "intentType=broadcast|action=<absent>", "INTENT", "commandIntent", false, false, false, "standard", "standard", "bridgeRun"),
         cell("jobCancel", "", "WRAPPER", "commandWrapper", false, false, false, "standard", "standard", "wrapper"),
@@ -584,8 +591,11 @@ internal object DikcizCommandRegistry {
                 (value == null || value == JSONObject.NULL) && field == "collection" &&
                     type in setOf("searchQuery", "searchRead") -> "docs"
                 value == null || value == JSONObject.NULL -> ABSENT
-                type == "intent" && field == "action" ->
-                    if (value.toString() == INTENT_ACTION_VIEW) INTENT_ACTION_VIEW else OTHER
+                type == "intent" && field == "action" -> when (value.toString()) {
+                    INTENT_ACTION_VIEW -> INTENT_ACTION_VIEW
+                    INTENT_ACTION_SHOW_ALARMS -> INTENT_ACTION_SHOW_ALARMS
+                    else -> OTHER
+                }
                 field == "collection" -> collectionPredicate(type, value.toString())
                 value is Boolean -> value.toString()
                 value is Number -> numberPredicate(value)

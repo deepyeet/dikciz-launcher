@@ -47,6 +47,8 @@ ul{list-style:none;margin:0;padding:0}
 .search-row button:active{transform:scale(.96)}
 #gesture{touch-action:none;user-select:none;-webkit-user-select:none}
 #clear[hidden]{display:none}
+#clear-search{flex:0 0 auto;width:36px;padding:0;font-size:18px;line-height:1;color:var(--muted)}
+#clear-search[hidden]{display:none}
 /* The grid owns the space under the search row and can
    never collapse to zero height or sit below the fold:
    flex:1 with min-height:0 inside the fixed-height card,

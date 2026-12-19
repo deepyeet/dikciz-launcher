@@ -3,6 +3,7 @@
     const card = document.querySelector(".card");
     const searchInput = byId("search");
     const clearButton = byId("clear");
+    const clearSearchButton = byId("clear-search");
     const gestureButton = byId("gesture");
     const letterPad = byId("letter-pad");
     const lettersBox = byId("letters");
@@ -338,6 +339,10 @@
         clearButton.hidden = !query && !groupFilter;
         clearButton.textContent = groupFilter
             ? groupFilter.label + " \u00d7" : "Clear";
+        // The × clears only the search text (0.95.0); the chip
+        // above clears query and swipe filter together. × is
+        // visible exactly when there is text to clear.
+        clearSearchButton.hidden = !query;
         const visible = visibleItems();
         if (!visible.length) {
             grid.replaceChildren();
@@ -521,7 +526,19 @@
     }, {passive: true});
     searchInput.addEventListener("input", () => applyQuery(searchInput.value));
     searchInput.addEventListener("keydown", event => {
-        if (event.key === "Escape") applyQuery("");
+        // Enter has no launch-first-result here (that is the
+        // drawer), so Enter and Escape both clear the search
+        // text; the swipe filter, if any, stays.
+        if (event.key === "Escape" || event.key === "Enter") {
+            event.preventDefault();
+            applyQuery("");
+        }
+    });
+    clearSearchButton.addEventListener("click", () => {
+        applyQuery("");
+        // Keep the keyboard/focus where the owner left it:
+        // clearing is not dismissing.
+        searchInput.focus();
     });
     clearButton.addEventListener("click", () => {
         groupFilter = null;

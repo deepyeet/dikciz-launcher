@@ -17,10 +17,11 @@ class DikcizChromeTest {
         assertEquals(DikcizDockMode.Recents, configuration.dockMode)
         assertEquals(DikcizChromeConfiguration.DEFAULT_DOCK_COUNT, configuration.dockCount)
         assertEquals(DikcizPageIndicatorMode.AutoHide, configuration.pageIndicatorMode)
+        // 0.95.0: page search left the defaults (owner
+        // direction); the action itself remains available.
         assertEquals(
             listOf(
                 DikcizChromeAction.AppDrawer,
-                DikcizChromeAction.PageSearch,
                 DikcizChromeAction.Assistant,
                 DikcizChromeAction.LauncherControl,
                 null,

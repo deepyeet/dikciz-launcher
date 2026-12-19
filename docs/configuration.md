@@ -244,9 +244,10 @@ The native drawer and the `appCatalogue` and `appAction` commands share the same
   "pageIndicatorMode": "autoHide",
   "chromeShortcuts": [
     { "kind": "action", "action": "appDrawer" },
-    { "kind": "action", "action": "pageSearch" },
     { "kind": "action", "action": "assistant" },
-    { "kind": "action", "action": "launcherControl" }
+    { "kind": "action", "action": "launcherControl" },
+    { "kind": "toggle", "toggle": "shizuku" },
+    { "kind": "toggle", "toggle": "termux" }
   ]
 }
 ```

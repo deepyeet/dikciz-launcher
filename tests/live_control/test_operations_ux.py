@@ -28,7 +28,6 @@ def tap(connection, semantic_id):
 
 
 @pytest.mark.parametrize("semantic_id,name", [
-    ("settings:getting-started", "getting-started"),
     ("settings:appearance:widget", "appearance"),
     ("settings:themes", "themes"),
     ("settings:scripts", "scripts"),
