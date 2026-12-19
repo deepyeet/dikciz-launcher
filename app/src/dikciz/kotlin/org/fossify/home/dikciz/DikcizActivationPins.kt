@@ -151,6 +151,11 @@ internal object DikcizActivationPins {
             "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
         ),
         "frecency-apps" to setOf(
+            // 0.81.0: one cluster per category in the top-N
+            // (no repeated dividers); radial filter drops the
+            // "Other" bucket for seven real initials.
+            // Fields version unchanged.
+            "2e7790e5838286622473ee1e5ca41a25bc25b9a64fa745273d6017b10f9f5db3",
             // 0.80.0: strict grid, top-N fits one page (no
             // scroll), category markers overlay cluster-start
             // tiles instead of flex-wrap divider rails.

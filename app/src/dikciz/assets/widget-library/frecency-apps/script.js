@@ -13,12 +13,19 @@
     let items = [];
     let query = "";
     // Radial letter filter: one swipe direction picks a
-    // sector, or null. Sectors are the most common initials
-    // in the pool itself (single letters, e.g. "S") plus an
-    // "Other" sector for the rest — no alphabet ranges to
-    // decode. {label, letters:Set} narrows the grid by label
-    // initial and persists after release until cleared; it
-    // is not a query string and never builds one.
+    // sector, or null. Sectors are the seven most common
+    // initials in the pool itself (single letters, e.g.
+    // "S") — no alphabet ranges to decode, and no "Other"
+    // bucket: that was every remaining initial lumped
+    // together (half the pool), which filters to nothing
+    // meaningful. Apps whose initial has no sector are
+    // reached by typing in search; the radial is a speed
+    // shortcut for common letters only. Counts are
+    // pool-wide, and a picked sector shows that letter's
+    // top-N by frecency, categorized — including apps not
+    // on the unfiltered page. {label, letters:Set} narrows
+    // the grid by label initial and persists after release
+    // until cleared; it is not a query string.
     let groupFilter = null;
     // loading | ready | empty | consent | error. The widget
     // always paints one of these states; it is never a blank
@@ -90,39 +97,29 @@
             inGroup(item.label, groupFilter) &&
             fuzzyMatches(item.label, query));
     }
-    // Weak category grouping for a tall cell: frecency stays
-    // the primary order and category only clusters locally.
-    // Each cluster anchors on the highest-ranked remaining
-    // app, then pulls same-category apps forward only from
-    // the next `lookahead` remaining apps (three grid rows,
-    // set by the caller). A same-category app farther down
-    // is not pulled across the pool — it anchors or joins a
-    // later cluster with its own divider — so no app jumps
-    // more than `lookahead` places and the top of the grid
-    // is still the most-used apps. Stable throughout:
-    // frecency order holds inside a cluster and among the
-    // apps a cluster skips. Ungrouped apps cluster under
-    // their own divider like any other category, so every
-    // run in the flow is labelled.
-    function weaklyGrouped(visible, lookahead) {
+    // Category grouping for a tall cell, one cluster per
+    // category: the shown top-N (already frecency-ordered)
+    // is partitioned by category, clusters are ordered by
+    // their best-ranked member, and frecency order holds
+    // inside each cluster. So the top of the grid is still
+    // the most-used apps' categories first, each category
+    // appears exactly once with one divider, and no
+    // category repeats down the page (the old lookahead
+    // clustering repeated Social/Finance/Dev/... per
+    // window). Ungrouped is one cluster like any other.
+    function weaklyGrouped(visible) {
         const categoryOf = item => item.category || "Ungrouped";
-        const remaining = visible.slice();
         const clusters = [];
-        while (remaining.length) {
-            const first = remaining.shift();
-            const category = categoryOf(first);
-            const cluster = {category, items: [first]};
-            let examined = 0;
-            for (let index = 0;
-                    index < remaining.length && examined < lookahead;) {
-                examined += 1;
-                if (categoryOf(remaining[index]) === category) {
-                    cluster.items.push(remaining.splice(index, 1)[0]);
-                } else {
-                    index += 1;
-                }
+        const byCategory = new Map();
+        for (const item of visible) {
+            const category = categoryOf(item);
+            let cluster = byCategory.get(category);
+            if (!cluster) {
+                cluster = {category, items: []};
+                byCategory.set(category, cluster);
+                clusters.push(cluster);
             }
-            clusters.push(cluster);
+            cluster.items.push(item);
         }
         return clusters;
     }
@@ -365,7 +362,7 @@
             grid.style.gridTemplateRows =
                 "repeat(" + rows + ",minmax(0,1fr))";
             const shown = visible.slice(0, count);
-            for (const cluster of weaklyGrouped(shown, cols * 3)) {
+            for (const cluster of weaklyGrouped(shown)) {
                 cluster.items.forEach((item, index) => {
                     grid.append(tile(item, icon, showLabels,
                         index === 0 ? cluster.category : null));
@@ -454,12 +451,11 @@
     // Radial letter filter: hold Aa and a semicircle opens
     // around the hold point, opening downward because Aa
     // sits in the top corner. Sectors are computed from the
-    // pool: the six most common initials as single letters
-    // (you swipe at the letter the app starts with — no
-    // alphabet-range decoding), plus "Other" for every
-    // remaining initial; with seven or fewer distinct
-    // initials each gets its own sector. Chips show the
-    // letter and how many apps it holds. One swipe direction
+    // pool: the seven most common initials as single
+    // letters (you swipe at the letter the app starts with
+    // — no alphabet-range decoding, no "Other" bucket).
+    // Chips show the letter and how many pool apps it
+    // holds. One swipe direction
     // is the whole input: crossing into a sector live-narrows
     // the grid behind the translucent arc, sweeping
     // re-narrows, centre clears, release keeps the filter
@@ -472,32 +468,17 @@
             const initial = initialOf(item.label) || "#";
             counts.set(initial, (counts.get(initial) || 0) + 1);
         }
-        const letters = [...counts.keys()];
-        if (letters.length <= 7) {
-            return letters.sort().map(letter => ({
-                label: letter, letters: new Set([letter]),
-                count: counts.get(letter),
-            }));
-        }
-        // Top sectors are A-Z letters only; digits/accented/
-        // CJK initials always land in Other so no app is
-        // unreachable by the filter.
-        const az = letters.filter(letter =>
-            letter >= "A" && letter <= "Z");
-        const top = az
+        // Seven most common initials, any script (a CJK or
+        // digit initial common enough earns its own sector
+        // labelled with itself). No "Other" sector.
+        const top = [...counts.keys()]
             .sort((a, b) => counts.get(b) - counts.get(a) ||
                 a.localeCompare(b))
-            .slice(0, 6);
-        const rest = letters.filter(letter => !top.includes(letter));
-        const result = top.sort().map(letter => ({
+            .slice(0, 7);
+        return top.sort().map(letter => ({
             label: letter, letters: new Set([letter]),
             count: counts.get(letter),
         }));
-        result.push({
-            label: "Other", letters: new Set(rest),
-            count: rest.reduce((sum, letter) => sum + counts.get(letter), 0),
-        });
-        return result;
     }
     // Sector geometry, screen angles (atan2, y down): the
     // semicircle runs west (180) through south (90) to east

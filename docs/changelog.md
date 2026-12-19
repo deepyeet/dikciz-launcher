@@ -7,6 +7,25 @@ nav_order: 10
 
 # Changelog
 
+## [0.81.0] - 2026-12-19
+
+### Changed
+
+- **Frequent widget: one cluster per category, no
+  "Other" letter bucket**: the weak-grouping lookahead
+  repeated categories down the page (Social, Finance,
+  Dev, then Social again). The shown top-N is now
+  partitioned by category exactly once — clusters
+  ordered by their best-ranked member, frecency order
+  inside each, one divider per category. The radial
+  letter filter drops its "Other" sector (every initial
+  except the top six lumped together, roughly half the
+  pool, filtering to nothing meaningful): sectors are
+  the seven most common initials, each a real letter
+  with its pool count; initials without a sector are
+  reached by typing in search. A picked sector still
+  shows that letter's top-N by frecency, categorized.
+
 ## [0.80.0] - 2026-12-19
 
 ### Changed

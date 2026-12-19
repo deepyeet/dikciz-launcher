@@ -336,18 +336,16 @@ async function tallWidget(items) {
         "strict four-column grid");
     assert.match(w.byId.apps.style.gridTemplateRows, /repeat\(11,/,
         "strict rows fill the page");
-    // Weak, not global: alternating categories cluster
-    // locally and the divider repeats, instead of two
-    // pool-wide Even/Odd sections. First cluster anchors on
-    // App 0 and pulls evens from the next three rows only.
+    // One cluster per category: Even (best member App 0)
+    // first with all its top-N members in frecency order,
+    // then Odd. No category repeats down the page.
     assert.deepEqual(flow(w).slice(0, 9),
         ["|Even", "App 0", "App 2", "App 4", "App 6", "App 8",
-            "App 10", "App 12", "|Odd"],
-        "first cluster pulls nearby same-category apps forward");
+            "App 10", "App 12", "App 14"],
+        "single Even cluster, frecency order inside");
     const dividers = flow(w).filter(token => token.startsWith("|"));
-    assert.ok(dividers.length > 2, "dividers repeat down the flow");
-    assert.ok(dividers.filter(token => token === "|Even").length > 1,
-        "a category forms several weak clusters, not one section");
+    assert.deepEqual(dividers, ["|Even", "|Odd"],
+        "exactly one divider per category");
     assert.equal(w.byId.apps.children
         .some(c => c.className === "category-row"), false,
         "no collapsed category index");
@@ -356,11 +354,9 @@ async function tallWidget(items) {
     assert.equal(projection.fields.limit, 512, "requests whole pool");
 }
 
-// --- Weak grouping mechanics: adjacent same-category apps
-//     cluster stably behind one divider (ungrouped under
-//     its own), cluster anchors keep frecency order, and a
-//     same-category app beyond the three-row lookahead is
-//     not pulled across the pool.
+// --- Grouping mechanics: one cluster per category
+//     (ungrouped under its own), clusters ordered by best
+//     member, frecency order inside each cluster.
 {
     const mix = [
         ["Travel One", "Travel"], ["Work One", "Work"],
@@ -378,10 +374,10 @@ async function tallWidget(items) {
         "stable local clusters, every run labelled");
 }
 {
-    // Alpha Two sits past the lookahead (4 cols x 3 rows =
-    // 12 remaining apps examined) behind twelve singleton
-    // categories: it must not jump them, and gets a second
-    // Alpha divider where it lands.
+    // Alpha Two sits behind twelve singleton categories:
+    // single-cluster grouping pulls it into the one Alpha
+    // cluster at the top (best member Alpha One), instead
+    // of a second Alpha divider where it lands.
     const far = [
         {label: "Alpha One", category: "Alpha",
             component: "com.example.alpha1/.Main"},
@@ -393,12 +389,14 @@ async function tallWidget(items) {
             component: "com.example.alpha2/.Main"},
     ];
     const w = await tallWidget(far);
-    assert.deepEqual(labels(w), far.map(item => item.label),
-        "nothing beyond the lookahead is pulled forward");
+    assert.deepEqual(labels(w).slice(0, 2),
+        ["Alpha One", "Alpha Two"],
+        "far member joins the single Alpha cluster");
     assert.deepEqual(flow(w).filter(token => token === "|Alpha"),
-        ["|Alpha", "|Alpha"], "far repeat forms its own cluster");
-    assert.deepEqual(flow(w).slice(-2), ["|Alpha", "Alpha Two"],
-        "second Alpha cluster lands at its frecency place");
+        ["|Alpha"], "exactly one Alpha divider");
+    assert.deepEqual(labels(w).slice(2),
+        far.slice(1, 13).map(item => item.label),
+        "singleton clusters keep frecency order after Alpha");
 }
 
 // --- Filtering a tall cell refills the dividers over the
@@ -535,7 +533,7 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
         "clearing restores the unfiltered grouping");
 }
 
-// --- Many initials: six most common letters + Other sector.
+// --- Many initials: seven most common letters, no Other.
 {
     const pool = [];
     const add = (letter, n) => {
@@ -556,13 +554,14 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
         .filter(c => c.className.includes("group-chip"))
         .map(c => c.textContent);
     assert.deepEqual(chips,
-        ["A 3", "C 4", "G 3", "M 4", "P 2", "S 5", "Other 4"],
-        "top initials alphabetical plus Other with count");
-    // Other is the eastmost (7th) sector, centre ~13 degrees.
+        ["A 3", "C 4", "G 3", "M 4", "P 2", "S 5", "T 2"],
+        "seven most common initials alphabetical, no Other");
+    // T is the eastmost (7th) sector, centre ~13 degrees.
+    // Q/Z initials have no sector: search reaches them.
     moveTo(w, direction(13));
     assert.deepEqual(labels(w).sort(),
-        ["Qapp0", "Tapp0", "Tapp1", "Zapp0"],
-        "Other holds the remaining initials");
+        ["Tapp0", "Tapp1"],
+        "eastmost sector is a real letter, not a bucket");
     up(w, direction(13));
 }
 
