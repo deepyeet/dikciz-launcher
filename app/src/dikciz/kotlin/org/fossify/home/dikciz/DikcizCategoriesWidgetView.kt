@@ -139,6 +139,35 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         }
         scrollView = ScrollView(context).apply {
             isFillViewport = true
+            // Internal scroll wins over page paging while
+            // the content can actually move in the drag
+            // direction; at the edge the gesture falls
+            // through to the page swipe. Without this the
+            // launcher's paging detector steals vertical
+            // drags and the catalogue never scrolls.
+            var downY = 0f
+            setOnTouchListener { _, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> downY = event.y
+                    MotionEvent.ACTION_MOVE -> {
+                        val dy = event.y - downY
+                        val canScroll = when {
+                            dy > 0 -> canScrollVertically(-1)
+                            dy < 0 -> canScrollVertically(1)
+                            else -> false
+                        }
+                        parent?.requestDisallowInterceptTouchEvent(
+                            canScroll,
+                        )
+                    }
+                    MotionEvent.ACTION_UP,
+                    MotionEvent.ACTION_CANCEL ->
+                        parent?.requestDisallowInterceptTouchEvent(
+                            false,
+                        )
+                }
+                false
+            }
             addView(
                 content,
                 LayoutParams(
@@ -375,7 +404,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
             )
             true
         }
-        tile.setOnTouchListener { view, event ->
+        tile.setOnTouchListener { _, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = event.rawX

@@ -465,6 +465,17 @@ internal object DikcizCategorySuggester {
             "progressive", "commbank", "wallet", "fidelity", "schwab", "chase",
             "wells", "fargo", "citi", "amex", "robinhood", "coinbase",
         ),
+        // Password managers/authenticators are Security,
+        // not Finance (1Password sat in Finance in the
+        // hand-built groups) and not System: the keywords
+        // live here only, so the suggester proposes
+        // creating Security when no such category exists.
+        "Security" to setOf(
+            "security", "password", "passwords", "1password",
+            "onepassword", "bitwarden", "lastpass", "dashlane",
+            "keeper", "authenticator", "authy", "passkey",
+            "passkeys", "vault", "vpn", "adguard",
+        ),
         "Travel" to setOf(
             "travel", "flight", "flights", "hotel", "hotels", "airline",
             "airlines", "booking", "trip", "trips", "airbnb", "expedia",
@@ -514,6 +525,9 @@ internal object DikcizCategorySuggester {
             "zoom", "slack", "teams", "notion", "drive", "files",
             "notes", "note", "tasks", "todo", "productivity", "work",
             "fastmail", "gmail", "outlook", "keep", "obsidian",
+            // Browser is a work tool, not System (Chrome
+            // sat in System in the hand-built groups).
+            "chrome", "browser", "firefox",
         ),
         "Social" to setOf(
             "social", "chat", "message", "messages", "messenger",
@@ -526,11 +540,10 @@ internal object DikcizCategorySuggester {
         "System" to setOf(
             "system", "tools", "tool", "utility", "utilities",
             "calculator", "clock", "alarm", "weather",
-            "flashlight", "scanner", "qr", "password",
-            "passwords", "vpn", "browser", "settings", "files",
+            "flashlight", "scanner", "qr", "settings",
             "backup", "cleaner", "battery", "play", "store",
             "pixel", "buds", "safety", "find", "device", "one",
-            "chrome", "google", "search", "launcher", "shizuku",
+            "google", "search", "launcher", "shizuku",
             "ashell", "obdlink", "battery", "monitor",
         ),
         "AI" to setOf(
@@ -550,7 +563,7 @@ internal object DikcizCategorySuggester {
             "locks", "garage", "ecobee", "nest", "ring", "hue", "lutron", "myq", "schlage",
             "unifi", "wifiman", "anker", "bhyve", "tile", "xfinity",
             "adt", "depstech", "soundbar", "fridge",
-            "alexa", "assistant",
+            "alexa",
         ),
         "Auto" to setOf(
             "auto", "car", "cars", "vehicle", "driving", "parking",
@@ -578,6 +591,12 @@ internal object DikcizCategorySuggester {
 
     fun tokens(text: String): Set<String> =
         text.lowercase()
+            // Split digit/letter boundaries too, so
+            // "1password" yields "password" (it previously
+            // tokenized as one opaque word and matched no
+            // keyword at all).
+            .replace(Regex("([0-9])([a-z])"), "$1 $2")
+            .replace(Regex("([a-z])([0-9])"), "$1 $2")
             .split(Regex("[^a-z0-9]+"))
             .filter { it.length >= 2 && it !in STOP_TOKENS }
             .toSet()

@@ -350,6 +350,35 @@ class DikcizCategoriesTest {
     }
 
     @Test
+    fun suggesterSecurityAndChromePlacement() {
+        // 0.83.0 audit: 1Password is Security (not Finance,
+        // not System) and Chrome is Productivity (not
+        // System). "1password" must tokenize to "password"
+        // or it matches no keyword at all.
+        val suggestions = DikcizCategorySuggester.suggest(
+            listOf(
+                app("1Password", "com.onepassword.android"),
+                app("Chrome", "com.android.chrome"),
+                app("AdGuard VPN", "com.adguard.vpn"),
+            ),
+            emptyList(),
+        ) { emptyList() }
+        val byLabel = suggestions.associateBy { it.label }
+        assertEquals(
+            "Security",
+            byLabel["1Password"]?.suggestedNewCategory,
+        )
+        assertEquals(
+            "Productivity",
+            byLabel["Chrome"]?.suggestedNewCategory,
+        )
+        assertEquals(
+            "Security",
+            byLabel["AdGuard VPN"]?.suggestedNewCategory,
+        )
+    }
+
+    @Test
     fun suggesterMemberTokenOverlap() {
         val categories = listOf(
             DikcizAppCategory(

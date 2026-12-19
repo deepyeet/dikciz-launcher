@@ -7,6 +7,36 @@ nav_order: 10
 
 # Changelog
 
+## [0.83.0] - 2026-12-19
+
+### Changed
+
+- **Frequent widget swipe covers every category**: the
+  radial semantic pre-filter capped sectors at the seven
+  highest-usage categories, so whole categories (Finance,
+  AI, Productivity) had no direction and apps like
+  1Password (digit initial, Finance) matched no sector at
+  all. Now every category in the pool earns a sector,
+  alphabetical, with category-less apps under Ungrouped
+  and lowest-usage categories merging into "More" only
+  past twelve sectors — every app is reachable by some
+  swipe. Chips are compact (representative icon over the
+  category name) on staggered rings, so twelve directions
+  no longer overlap; representative/count detail moved to
+  the line above the arc. The gesture-filtered grid packs
+  denser (six columns, smaller icons, larger top-N) since
+  the swipe is a pre-filter, not typing.
+- **Category suggester placement audit**: password
+  managers/authenticators suggest the new canonical
+  **Security** category (1Password was in Finance;
+  "1password" also tokenized as one opaque word matching
+  no keyword), and Chrome/browsers suggest Productivity
+  instead of System.
+- **Categories widget internal scroll** now wins over
+  page paging while content can move in the drag
+  direction, falling through to the page swipe at the
+  edge.
+
 ## [0.82.0] - 2026-12-19
 
 ### Changed

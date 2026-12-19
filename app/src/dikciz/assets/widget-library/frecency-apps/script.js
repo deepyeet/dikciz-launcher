@@ -79,7 +79,16 @@
     }
     function inGroup(item, group) {
         if (!group) return true;
-        return (!!group.category && item.category === group.category) ||
+        // A sector covers its category set (one category, or
+        // several merged into "More" past the sector cap);
+        // the Ungrouped sector covers category-less apps.
+        // The representative's starting letter is the second
+        // relation, so e.g. like-WhatsApp also catches
+        // W-initial apps outside Social.
+        if (group.ungrouped && !item.category) return true;
+        if (group.categories && item.category &&
+            group.categories.includes(item.category)) return true;
+        return !!group.initial &&
             initialOf(item.label) === group.initial;
     }
     // The pool is every launchable app (0.75.0), so search
@@ -158,12 +167,21 @@
         const pad = cardHeight < 180 ? 24 : 32;
         const width = Math.max(0, cardWidth - pad);
         const height = Math.max(0, cardHeight - pad - SEARCH_ROW_HEIGHT);
-        const cols = options.columns ||
-            Math.max(2, Math.min(4, Math.floor((width + 8) / 84)));
+        // Gesture-filtered view packs denser (0.83.0): the
+        // swipe pre-filter is not typing, so the filtered
+        // top-N can be much larger than the unfiltered page
+        // — six columns of smaller icons, still one page,
+        // still categorized. Explicit options still win.
+        const gestureFiltered = !!groupFilter &&
+            cardHeight >= GROUPED_MIN_HEIGHT;
+        const cols = options.columns || (gestureFiltered
+            ? Math.max(4, Math.min(6, Math.floor((width + 8) / 58)))
+            : Math.max(2, Math.min(4, Math.floor((width + 8) / 84))));
         const labelHeight = options.showLabels ? 18 : 0;
         const rowHeight = icon => icon + labelHeight + 14;
         let icon = options.iconSizeDp ||
-            (cardHeight >= GROUPED_MIN_HEIGHT ? 44 : 56);
+            (gestureFiltered ? 36
+                : cardHeight >= GROUPED_MIN_HEIGHT ? 44 : 56);
         let rows = Math.floor((height + 14) / rowHeight(icon));
         if (!options.iconSizeDp && rows < 2) {
             icon = 48;
@@ -179,7 +197,7 @@
         return {
             cols, rows, icon,
             showLabels: options.showLabels,
-            count: Math.min(64, cols * rows),
+            count: Math.min(gestureFiltered ? 96 : 64, cols * rows),
         };
     }
     function showPanel(title, hint, retryable) {
@@ -450,80 +468,89 @@
     // semicircle opens around the hold point, opening
     // downward because the button sits in the top corner.
     // Sectors are semantic neighborhoods anchored by a
-    // representative app: the most-used app of each of the
-    // seven categories with the most aggregate usage
-    // (sum of 1/(rank+1) over the frecency-sorted pool, so
-    // usage decides which neighborhoods earn a direction).
-    // Sector order is alphabetical by category, so a
-    // direction stays put as usage shifts — muscle memory
-    // survives even if the representative app changes.
-    // Fewer than seven categories: remaining sectors are
-    // starting-letter neighborhoods anchored by their
-    // most-used app. Swiping toward a representative
-    // pre-filters the whole pool to its category or its
-    // starting letter; the grid behind the arc live-narrows
-    // to that set's frecency top-N, categorized. Sweeping
-    // re-narrows, centre clears, release keeps the filter
-    // (search-row chip clears it). No query string is
-    // built; plain hold changes nothing; cancel restores.
+    // representative app (its icon): EVERY category in
+    // the pool earns a direction, alphabetical by category
+    // so directions stay put as usage shifts — muscle
+    // memory survives even if the representative changes.
+    // (0.82 capped sectors at the seven highest-usage
+    // categories, which made whole categories — Finance,
+    // AI, Productivity — unreachable by swipe: 1Password,
+    // digit initial and Finance, matched no sector at
+    // all.) Past twelve sectors the lowest-usage
+    // categories merge into one "More" sector, and
+    // category-less apps get an Ungrouped sector, so
+    // every app in the pool is reachable by some swipe.
+    // Swiping toward a representative pre-filters the
+    // whole pool to its category set or its starting
+    // letter; the grid behind the arc live-narrows to
+    // that set's frecency top-N, categorized, denser
+    // than the unfiltered page. Sweeping re-narrows,
+    // centre clears, release keeps the filter (search-row
+    // chip clears it). No query string is built; plain
+    // hold changes nothing; cancel restores.
     let groups = [];
+    const MAX_SECTORS = 12;
     function computeGroups() {
         const categories = new Map();
+        let ungrouped = null;
         items.forEach((item, rank) => {
-            if (!item.category) return;
+            if (!item.category) {
+                if (!ungrouped) {
+                    ungrouped = {category: "Ungrouped",
+                        representative: item, score: 0, count: 0,
+                        ungrouped: true};
+                }
+                ungrouped.score += 1 / (rank + 1);
+                ungrouped.count += 1;
+                return;
+            }
             let entry = categories.get(item.category);
             if (!entry) {
-                entry = {category: item.category, representative: item,
-                    score: 0, count: 0};
+                entry = {category: item.category,
+                    representative: item, score: 0, count: 0};
                 categories.set(item.category, entry);
             }
             entry.score += 1 / (rank + 1);
             entry.count += 1;
         });
-        const sectors = [...categories.values()]
-            .filter(entry => entry.count >= 2)
-            .sort((a, b) => b.score - a.score ||
-                a.category.localeCompare(b.category))
-            .slice(0, 7)
-            .sort((a, b) => a.category.localeCompare(b.category))
-            .map(entry => ({
-                label: entry.representative.label,
-                detail: entry.category + " / " +
-                    initialOf(entry.representative.label),
-                category: entry.category,
-                initial: initialOf(entry.representative.label),
-                representative: entry.representative,
-            }));
-        if (sectors.length < 7) {
-            const usedInitials = new Set(sectors.map(g => g.initial));
-            const byInitial = new Map();
-            for (const item of items) {
-                const initial = initialOf(item.label) || "#";
-                if (usedInitials.has(initial)) continue;
-                if (!byInitial.has(initial)) {
-                    byInitial.set(initial, {initial, representative: item,
-                        count: 0});
-                }
-                byInitial.get(initial).count += 1;
-            }
-            const letters = [...byInitial.values()]
-                .filter(entry => entry.count >= 2)
-                .sort((a, b) => b.count - a.count ||
-                    a.initial.localeCompare(b.initial))
-                .slice(0, 7 - sectors.length)
-                .sort((a, b) => a.initial.localeCompare(b.initial))
-                .map(entry => ({
-                    label: entry.representative.label,
-                    detail: entry.initial + " apps",
-                    category: null,
-                    initial: entry.initial,
-                    representative: entry.representative,
-                }));
-            sectors.push(...letters);
+        let entries = [...categories.values()]
+            .sort((a, b) => a.category.localeCompare(b.category));
+        if (ungrouped) entries.push(ungrouped);
+        if (entries.length > MAX_SECTORS) {
+            // Merge the lowest-usage entries into "More"
+            // (kept last, eastmost) until the cap fits;
+            // coverage is preserved, only granularity goes.
+            const byScore = [...entries]
+                .sort((a, b) => a.score - b.score);
+            const merged = byScore.slice(0,
+                entries.length - MAX_SECTORS + 1);
+            const mergedSet = new Set(merged);
+            const more = {
+                category: "More",
+                categories: merged.filter(e => !e.ungrouped)
+                    .map(e => e.category),
+                ungrouped: merged.some(e => e.ungrouped),
+                representative: merged.reduce((best, e) =>
+                    e.score > best.score ? e : best).representative,
+                score: merged.reduce((sum, e) => sum + e.score, 0),
+                count: 0,
+            };
+            entries = entries.filter(e => !mergedSet.has(e));
+            entries.push(more);
         }
+        const sectors = entries.map(entry => ({
+            label: entry.representative.label,
+            category: entry.category,
+            categories: entry.categories ||
+                (entry.ungrouped ? [] : [entry.category]),
+            ungrouped: !!entry.ungrouped,
+            initial: initialOf(entry.representative.label),
+            representative: entry.representative,
+        }));
         for (const sector of sectors) {
             sector.count = items.filter(item =>
                 inGroup(item, sector)).length;
+            sector.detail = sector.category + " / " + sector.initial;
         }
         return sectors;
     }
@@ -546,16 +573,18 @@
             iconBox.className = "chip-icon";
             iconBox.textContent =
                 initialOf(group.representative.label) || "?";
-            const text = document.createElement("span");
-            text.className = "chip-text";
+            // Compact chip (0.83.0): representative icon +
+            // category name only. The old name+detail pill
+            // was ~118px wide on a ~55px arc spacing, so
+            // neighbouring sectors overlapped into mush;
+            // representative/count detail moves to the
+            // gesture-query line above the arc.
             const name = document.createElement("span");
             name.className = "chip-name";
-            name.textContent = group.label;
-            const detail = document.createElement("span");
-            detail.className = "chip-detail";
-            detail.textContent = group.detail + " \u00b7 " + group.count;
-            text.append(name, detail);
-            chip.append(iconBox, text);
+            name.textContent = group.category;
+            chip.title = "Like " + group.label + " (" +
+                group.detail + ", " + group.count + " apps)";
+            chip.append(iconBox, name);
             const component = group.representative.component;
             if (component) {
                 const showIcon = pngBase64 => {
@@ -626,8 +655,13 @@
         };
     }
     function layoutRadial() {
-        const radius = 118;
+        // Staggered rings (0.83.0): with up to twelve
+        // sectors the arc spacing at one radius is ~30px,
+        // narrower than any readable chip. Alternating
+        // inner/outer radii doubles same-ring spacing.
         groupChips.forEach((chip, index) => {
+            const radius = groups.length > 7
+                ? (index % 2 ? 152 : 96) : 118;
             const degrees = 180 - (index + 0.5) * (180 / Math.max(1, groups.length));
             const radians = degrees * Math.PI / 180;
             chip.style.left = (radialCentre.x + radius * Math.cos(radians)) + "px";

@@ -439,11 +439,11 @@ function direction(degrees, radius = 118) {
         y: CENTRE.y + radius * Math.sin(radians),
     };
 }
-// ITEMS categories: Productivity x2 (representative Gmail,
-// the most-used), Travel/Media singletons. One category
-// sector (Productivity, west 135deg) plus one letter-fill
-// sector (C, representative Calendar, east 45deg).
-const SECTOR = {Prod: 135, C: 45};
+// ITEMS categories: Media, Productivity, Travel — every
+// category earns a sector (0.83.0), alphabetical west to
+// east: Media (Camera) 150deg, Productivity (Gmail) 90deg,
+// Travel (Google Maps) 30deg.
+const SECTOR = {Media: 150, Prod: 90, Travel: 30};
 function pointer(w, type, x, y) {
     w.byId.gesture.dispatch(type, {
         pointerId: 1, clientX: x, clientY: y,
@@ -475,14 +475,14 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
     assert.deepEqual(labels(w),
         ["Google Maps", "Gmail", "Calendar"],
         "like Gmail: G-initial plus Productivity, frecency order");
-    moveTo(w, direction(SECTOR.C));
+    moveTo(w, direction(SECTOR.Media));
     assert.deepEqual(labels(w), ["Calendar", "Camera"],
-        "C includes the dock app while filtering");
-    up(w, direction(SECTOR.C));
+        "like Camera: Media plus C-initial, dock app included");
+    up(w, direction(SECTOR.Media));
     assert.deepEqual(labels(w), ["Calendar", "Camera"], "release keeps filter");
     assert.equal(w.byId.search.value, "", "filter is not a query string");
     assert.equal(w.byId.clear.hidden, false, "filter chip visible");
-    assert.match(w.byId.clear.textContent, /^Calendar/, "chip names the representative app");
+    assert.match(w.byId.clear.textContent, /^Camera/, "chip names the representative app");
     w.byId.clear.dispatch("click");
     assert.equal(labels(w).length, 3, "chip clears back to unfiltered");
 }
@@ -506,9 +506,9 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
 {
     const w = await loadedWidget();
     down(w);
-    moveTo(w, direction(SECTOR.C));
-    up(w, direction(SECTOR.C));
-    assert.deepEqual(labels(w), ["Calendar", "Camera"], "C kept");
+    moveTo(w, direction(SECTOR.Media));
+    up(w, direction(SECTOR.Media));
+    assert.deepEqual(labels(w), ["Calendar", "Camera"], "Media kept");
     down(w);
     moveTo(w, direction(SECTOR.Prod));
     assert.deepEqual(labels(w),
@@ -527,11 +527,11 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
             "|Productivity", "Gmail", "Calendar"],
         "tall unfiltered flow hides the dock app");
     down(w);
-    moveTo(w, direction(SECTOR.C));
+    moveTo(w, direction(SECTOR.Media));
     assert.deepEqual(flow(w),
         ["|Productivity", "Calendar", "|Media", "Camera"],
         "swipe filter regroups with refilled dividers");
-    up(w, direction(SECTOR.C));
+    up(w, direction(SECTOR.Media));
     w.byId.clear.dispatch("click");
     assert.deepEqual(flow(w),
         ["|Travel", "Google Maps",
@@ -539,41 +539,90 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
         "clearing restores the unfiltered grouping");
 }
 
-// --- No categories: letter neighborhoods anchored by
-//     representative apps fill the seven sectors.
+// --- Every category earns a sector (0.83.0): twelve
+//     categories incl. low-usage Finance/Security, chips
+//     are compact icon+category, and 1Password (digit
+//     initial) is reachable by swiping to its category —
+//     the 0.82 seven-sector cap made it unreachable.
 {
+    const cats = ["AI", "Dev", "Finance", "Health", "Home",
+        "Media", "Productivity", "Security", "Shopping",
+        "Social", "System", "Travel"];
     const pool = [];
-    const add = (letter, n) => {
-        for (let i = 0; i < n; i++) pool.push({
-            label: letter + "app" + i,
-            component: "com.example." + letter.toLowerCase() + i + "/.Main",
-            category: null,
-        });
-    };
-    add("S", 5); add("C", 4); add("M", 4); add("G", 3);
-    add("A", 3); add("P", 2); add("T", 2); add("Z", 1); add("Q", 1);
-    const w = loadWidget();
-    w.sandbox.frecency = mockBridge(pool);
-    w.fireWindow("frecency-ready");
-    await flush();
+    // Social dominates usage; Finance/Security are last.
+    for (let i = 0; i < 20; i++) pool.push({
+        label: "Social " + i, category: "Social",
+        component: "com.example.s" + i + "/.Main"});
+    for (const cat of cats.filter(c => c !== "Social")) {
+        pool.push({label: cat + " App", category: cat,
+            component: "com.example." + cat.toLowerCase() + "/.Main"});
+    }
+    pool.push({label: "1Password", category: "Security",
+        component: "com.onepassword.android/.Main"});
+    pool.push({label: "Progressive", category: "Finance",
+        component: "com.example.prog/.Main"});
+    const w = await tallWidget(pool);
+    down(w);
+    const chips = w.byId.letters.children
+        .filter(c => c.className.includes("group-chip"));
+    assert.deepEqual(
+        chips.map(c => c.children[1].textContent), cats,
+        "one compact chip per category, alphabetical");
+    assert.equal(chips[0].children.length, 2,
+        "chip is icon + category name only");
+    // Security is the 8th of 12 sectors: centre angle
+    // 180 - 7.5 * 15 = 67.5 degrees.
+    moveTo(w, direction(67.5));
+    assert.ok(labels(w).includes("1Password"),
+        "1Password reachable via the Security sector");
+    assert.ok(labels(w).includes("Security App"),
+        "category members included");
+    up(w, direction(67.5));
+    assert.match(w.byId.clear.textContent, /^Security App/,
+        "chip names the representative");
+}
+
+// --- Category-less apps get an Ungrouped sector, so
+//     coverage is total even with no categories at all.
+{
+    const pool = [
+        {label: "Zebra", category: null,
+            component: "com.example.z/.Main"},
+        {label: "Yak", category: null,
+            component: "com.example.y/.Main"},
+    ];
+    const w = await tallWidget(pool);
     down(w);
     const chips = w.byId.letters.children
         .filter(c => c.className.includes("group-chip"))
-        .map(c => c.children[1].children[0].textContent + "|" +
-            c.children[1].children[1].textContent);
-    assert.deepEqual(chips,
-        ["Aapp0|A apps \u00b7 3", "Capp0|C apps \u00b7 4",
-            "Gapp0|G apps \u00b7 3", "Mapp0|M apps \u00b7 4",
-            "Papp0|P apps \u00b7 2", "Sapp0|S apps \u00b7 5",
-            "Tapp0|T apps \u00b7 2"],
-        "representative app anchors each letter sector");
-    // T is the eastmost (7th) sector, centre ~13 degrees.
-    // Q/Z initials have no sector: search reaches them.
-    moveTo(w, direction(13));
-    assert.deepEqual(labels(w).sort(),
-        ["Tapp0", "Tapp1"],
-        "eastmost sector pre-filters to T-initial apps");
-    up(w, direction(13));
+        .map(c => c.children[1].textContent);
+    assert.deepEqual(chips, ["Ungrouped"], "ungrouped sector");
+    moveTo(w, direction(90));
+    assert.deepEqual(labels(w), ["Zebra", "Yak"],
+        "ungrouped sector filters to category-less apps");
+    up(w, direction(90));
+}
+
+// --- Gesture-filtered grid packs denser than the
+//     unfiltered page (0.83.0): six columns, smaller
+//     icons, larger top-N — the swipe is a pre-filter,
+//     not typing, so the page cap can rise.
+{
+    const pool = Array.from({length: 120}, (_, i) => ({
+        label: "App " + i, category: "All",
+        component: "com.example.a" + i + "/.Main",
+    }));
+    const w = await tallWidget(pool);
+    const unfiltered = labels(w).length;
+    down(w);
+    moveTo(w, direction(90));
+    assert.ok(labels(w).length > unfiltered,
+        "filtered top-N larger than unfiltered page");
+    assert.match(w.byId.apps.style.gridTemplateColumns,
+        /repeat\(6,/, "six columns while gesture-filtered");
+    assert.equal(w.card.style["--icon"], "36px",
+        "smaller icons while gesture-filtered");
+    up(w, direction(90));
 }
 
 // --- Semantic pre-filter, not post-filter: a category

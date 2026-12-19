@@ -151,6 +151,10 @@ internal object DikcizActivationPins {
             "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
         ),
         "frecency-apps" to setOf(
+            // 0.83.0: every category earns a radial sector
+            // (compact staggered chips), denser gesture-
+            // filtered grid. Fields version unchanged.
+            "1164aeecb54624b75c94dbbae08a0ffdacc09d5811e33f1b8ce57d382253f6d0",
             // 0.82.0: radial semantic pre-filter — sectors
             // anchored by representative apps (category /
             // starting letter), whole pool filtered before
