@@ -3047,7 +3047,7 @@ WebView invocation: `await frecency.command("dataProjection", fields)`. Headless
 | `city` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
 | `hours` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 168, "minimum": 1} |
 | `kind` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["agenda", "contacts", "frecency", "notifications", "device", "clock", "weather", "muse"], "maxLength": 64} |
-| `limit` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 50, "minimum": 1} |
+| `limit` | No | `integer` | `Not declared` | Item cap. kind=frecency may request up to 512 (the whole launchable pool); every other kind is clamped to 50. {"maximum": 512, "minimum": 1} |
 | `units` | No | `string` | `Not declared` | See the complete schema below. {"enum": ["fahrenheit", "celsius"], "maxLength": 64} |
 
 
@@ -3085,7 +3085,8 @@ WebView invocation: `await frecency.command("dataProjection", fields)`. Headless
       "type": "string"
     },
     "limit": {
-      "maximum": 50,
+      "description": "Item cap. kind=frecency may request up to 512 (the whole launchable pool); every other kind is clamped to 50.",
+      "maximum": 512,
       "minimum": 1,
       "type": "integer"
     },

@@ -24,6 +24,10 @@
     // always paints one of these states; it is never a blank
     // box while data is on its way.
     let loadState = "loading";
+    // Last load failure as {code, message}, shown verbatim
+    // in the error panel (0.76.0): a bare "Couldn't load"
+    // hid a schema rejection for a whole release.
+    let lastLoadError = null;
     let refreshInFlight = false;
     const iconCache = new Map();
     // The bridge API (window.frecency) is injected by the host
@@ -164,11 +168,31 @@
             count: Math.min(48, cols * rows),
         };
     }
-    function showPanel(title, hint) {
+    function showPanel(title, hint, retryable) {
         byId("empty-title").textContent = title;
         byId("empty-hint").textContent = hint || "";
+        byId("retry").hidden = !retryable;
         byId("empty").hidden = false;
         byId("apps").hidden = true;
+    }
+    // Plain-language reason for a load failure, with the
+    // machine code kept: enough for the owner to say what
+    // broke instead of screenshotting a shrug.
+    function loadErrorHint() {
+        if (!lastLoadError) return "Tap Try again.";
+        const plain = {
+            validation_failed:
+                "The launcher rejected the widget's request",
+            remote_permission_denied:
+                "The launcher denied the widget access",
+            data_projection_no_consent:
+                "This widget has no current data consent",
+        }[lastLoadError.code];
+        const detail = [lastLoadError.code, lastLoadError.message]
+            .filter(Boolean).join(": ");
+        return (plain ? plain + ". " : "") +
+            (detail ? "(" + detail + ") " : "") +
+            "Tap Try again.";
     }
     // One app tile; icon swap/cache mechanics unchanged
     // from 0.74 (see comments inside).
@@ -258,7 +282,7 @@
             } else if (loadState === "consent") {
                 showPanel("Waiting for your OK…", "");
             } else if (loadState === "error") {
-                showPanel("Couldn't load just now", "It'll retry on its own.");
+                showPanel("Couldn't load apps", loadErrorHint(), true);
             } else if ((query || groupFilter) && items.length) {
                 showPanel("No apps match " +
                     (groupFilter ? groupFilter.label
@@ -595,6 +619,7 @@
             // miss an app below a page-sized cut.
             const result = await hostCommand("dataProjection",
                 {kind: "frecency", limit: 512});
+            lastLoadError = null;
             items = Array.isArray(result.items) ? result.items : [];
             loadState = result.state === "unavailable" || !items.length
                 ? "empty" : "ready";
@@ -614,8 +639,14 @@
                 if (!items.length) loadState = "loading";
                 render();
             } else {
-                loadState = error &&
-                    error.code === "data_projection_no_consent"
+                lastLoadError = {
+                    code: error && error.code
+                        ? String(error.code).slice(0, 64) : "",
+                    message: error && error.message
+                        ? String(error.message).slice(0, 160) : "",
+                };
+                loadState =
+                    lastLoadError.code === "data_projection_no_consent"
                     ? "consent" : "error";
                 render();
             }
@@ -627,6 +658,11 @@
             }
         }
     }
+    byId("retry").addEventListener("click", () => {
+        if (!items.length) loadState = "loading";
+        render();
+        refresh();
+    });
     // Paint the loading state immediately, then load. The
     // interval and listeners are registered unconditionally
     // and nothing above can throw before them.

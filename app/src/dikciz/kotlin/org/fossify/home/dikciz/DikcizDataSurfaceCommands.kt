@@ -32,8 +32,28 @@ internal object DikcizDataSurfaceCommands {
     // The Frequent widget asks for the whole launchable pool
     // (0.75.0): filtering/searching must never miss an app
     // just because it ranked below a page-sized cut. The cap
-    // still bounds a projection request.
-    private const val MAXIMUM_FRECENCY_PROJECTION_LIMIT = 512
+    // still bounds a projection request. The schema maximum
+    // must cover this (0.76.0: it stayed at the old 50, so
+    // schema validation rejected the widget's limit=512
+    // before the consent check and the widget only ever
+    // showed its generic load error). Every other kind keeps
+    // the prior 50 bound, enforced by clamping in
+    // projection() so widening the schema does not widen
+    // agenda/contacts/notifications exposure.
+    internal const val MAXIMUM_FRECENCY_PROJECTION_LIMIT = 512
+    internal const val MAXIMUM_PROJECTION_LIMIT = 50
+
+    /**
+     * Effective item cap for one projection request: frecency
+     * may take the whole pool, every other kind is clamped to
+     * the prior bound whatever the schema accepted.
+     */
+    internal fun effectiveProjectionLimit(kind: String, limit: Int): Int =
+        if (kind == "frecency") {
+            limit.coerceIn(1, MAXIMUM_FRECENCY_PROJECTION_LIMIT)
+        } else {
+            limit.coerceIn(1, MAXIMUM_PROJECTION_LIMIT)
+        }
 
     private fun text(maximum: Int, description: String? = null): JSONObject =
         JSONObject().put("type", "string").put("maxLength", maximum)
@@ -109,7 +129,14 @@ internal object DikcizDataSurfaceCommands {
                 "kind" to enumeration(
                     *DikcizDataSurface.PROJECTION_KINDS.toTypedArray(),
                 ),
-                "limit" to integer(1, 50),
+                "limit" to integer(
+                    1, MAXIMUM_FRECENCY_PROJECTION_LIMIT,
+                ).put(
+                    "description",
+                    "Item cap. kind=frecency may request up to " +
+                        "512 (the whole launchable pool); every " +
+                        "other kind is clamped to 50.",
+                ),
                 "hours" to integer(1, 168),
                 "city" to text(80),
                 "units" to enumeration(
@@ -668,7 +695,11 @@ internal object DikcizDataSurfaceCommands {
         actor: DikcizActor?,
     ): JSONObject {
         val kind = request.getString("kind")
-        val limit = request.optInt("limit", 10)
+        // Schema accepts up to the frecency pool cap; clamp
+        // non-frecency kinds back to their prior bound here.
+        val limit = effectiveProjectionLimit(
+            kind, request.optInt("limit", 10),
+        )
         // Placed widgets: per-widget consent for this kind and
         // exact source. The notifications kind also honours the
         // T7 important-widget enrolment, which authorised the

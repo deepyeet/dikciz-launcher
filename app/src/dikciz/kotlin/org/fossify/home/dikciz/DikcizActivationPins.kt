@@ -151,6 +151,11 @@ internal object DikcizActivationPins {
             "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
         ),
         "frecency-apps" to setOf(
+            // 0.76.0: load error names plain reason + code
+            // with a Try again button. Fields version
+            // unchanged (still v2, consent re-prompts from
+            // the v1 consent once validation passes).
+            "502594f3a869bd74ac48fbcc81db2ae1c43a2ba8627bdf616b3a5d3573b666c6",
             // 0.75.0: unified options (state.options columns/
             // iconSizeDp/showLabels), smaller 48px sectioned
             // default icon. Fields version unchanged.

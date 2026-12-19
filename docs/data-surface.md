@@ -39,7 +39,9 @@ permission. `nativeDataStatus` reports `readEnrolled`/
 each kind is its own registry cell, script bucket
 (`commandDataRead.projection<Kind>`) and explicit remote grant
 (`command.dataProjection.kind.<kind>`). There is no projection
-bundle.
+bundle. The `limit` field accepts 1 to 512 so `frecency` can
+request the whole launchable pool; every other kind is clamped
+to 50 server-side, whatever was requested (0.76.0).
 
 | Kind | Fields | Gate |
 | --- | --- | --- |

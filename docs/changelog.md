@@ -7,6 +7,26 @@ nav_order: 10
 
 # Changelog
 
+## [0.76.0] - 2026-12-19
+
+### Fixed
+
+- **Frequent apps loads again**: 0.75.0's widget asks for
+  the whole app pool (`limit: 512`), but the
+  `dataProjection` schema still capped `limit` at 50, so
+  every load was rejected by validation before the consent
+  check and the widget only showed "Couldn't load just
+  now". The schema now accepts up to 512; non-frecency
+  projection kinds are clamped to their prior 50 bound
+  server-side, so no other projection widens. After
+  installing, the widget asks consent once for the
+  fields-v2 pool — the **Allow** card appears instead of
+  the error.
+- **Widget load errors say what broke**: the Frequent
+  apps error panel now names the plain reason and the
+  machine error code, with a **Try again** button,
+  instead of a generic "it'll retry on its own".
+
 ## [0.75.0] - 2026-12-19
 
 ### Added

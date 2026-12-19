@@ -114,7 +114,8 @@ class El {
 function loadWidget(options) {
     const byId = {};
     for (const id of ["search", "clear", "gesture", "letter-pad", "letters",
-        "gesture-query", "apps", "empty", "empty-title", "empty-hint", "status"]) {
+        "gesture-query", "apps", "empty", "empty-title", "empty-hint",
+        "retry", "status"]) {
         byId[id] = new El();
         byId[id]._root = true;
     }
@@ -506,6 +507,46 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
         "state options patch re-renders columns");
     assert.equal(w.card.style["--icon"], "40px",
         "state options patch re-renders icon size");
+}
+
+// --- Load error surfaces plain reason + code and a
+//     tap-to-retry (0.76.0: the 0.75 schema rejection hid
+//     behind "Couldn't load just now / It'll retry on its
+//     own" for a whole release).
+{
+    const w = loadWidget();
+    let fail = true;
+    w.sandbox.frecency = {
+        calls: [],
+        command: (type, fields) => {
+            if (type === "dataProjection" && fail) {
+                const error = new Error("limit above maximum");
+                error.code = "validation_failed";
+                return Promise.reject(error);
+            }
+            if (type === "dataProjection") {
+                return Promise.resolve({state: "available", items: ITEMS});
+            }
+            if (type === "appIcon") {
+                return Promise.resolve({pngBase64: "iVBORw0KGgo="});
+            }
+            return Promise.resolve({declared: true});
+        },
+    };
+    w.fireWindow("frecency-ready");
+    await flush();
+    assert.match(w.byId["empty-title"].textContent, /Couldn't load/);
+    assert.match(w.byId["empty-hint"].textContent,
+        /rejected the widget's request/,
+        "plain reason shown");
+    assert.match(w.byId["empty-hint"].textContent, /validation_failed/,
+        "machine code shown");
+    assert.equal(w.byId.retry.hidden, false, "retry button visible");
+    fail = false;
+    w.byId.retry.dispatch("click");
+    await flush();
+    assert.equal(w.byId.apps.hidden, false, "tap-to-retry loads the grid");
+    assert.equal(labels(w).length, 3, "grid populated after retry");
 }
 
 console.log("frecency-apps widget tests passed");
