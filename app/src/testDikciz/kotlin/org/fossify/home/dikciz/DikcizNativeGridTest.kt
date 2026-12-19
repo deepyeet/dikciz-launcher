@@ -627,4 +627,43 @@ class DikcizNativeGridTest {
         assertEquals(4, placed.rectangle.column)
         assertEquals(2, placed.rectangle.columnSpan)
     }
+
+    @Test
+    fun `lattice-required placement never narrows or offsets an icon tile`() {
+        val eight = DikcizNativeGrid(8, 6, 8, 12)
+        val appSpan = DikcizWidgetSpans.app(eight)
+        // Every lattice slot in row 0 is blocked, but odd
+        // single cells are free: a plain placement squeezes
+        // in, a lattice-required one must not.
+        val occupied = listOf(
+            DikcizGridRectangle(0, 0, 2, 6),
+            DikcizGridRectangle(2, 0, 1, 6),
+            DikcizGridRectangle(4, 0, 2, 6),
+            DikcizGridRectangle(6, 0, 1, 6),
+        )
+        val squeezed = DikcizGridLayoutEngine.placePreferredSpan(
+            eight, occupied, appSpan,
+        )
+        assertTrue(squeezed is DikcizGridPlacement.Placed)
+        assertEquals(
+            DikcizGridPlacement.Rejected(
+                DikcizGridFailure.GridCollision,
+            ),
+            DikcizGridLayoutEngine.placePreferredSpan(
+                eight, occupied, appSpan,
+                requireLatticeSpan = true,
+            ),
+        )
+        // A free lattice slot still places at full span.
+        val placed = DikcizGridLayoutEngine.placePreferredSpan(
+            eight,
+            listOf(DikcizGridRectangle(0, 0, 2, 1)),
+            appSpan,
+            requireLatticeSpan = true,
+        ) as DikcizGridPlacement.Placed
+        assertEquals(
+            DikcizGridRectangle(2, 0, 2, 1),
+            placed.rectangle,
+        )
+    }
 }

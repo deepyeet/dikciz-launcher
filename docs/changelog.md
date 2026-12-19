@@ -34,6 +34,36 @@ nav_order: 10
   The native gesture-region carve-out is unchanged. Placed
   copies refresh on upgrade and keep their data consent
   (projection fields unchanged).
+- **App tile lattice alignment**: an icon tile could land
+  in a single eighth-width cell beside its four-across
+  neighbours (extracting a group member to the page placed
+  a single cell, and insert fallbacks could narrow or
+  offset a tile), leaving its icon shrunk and its label
+  wrapped/truncated off the row baseline. Icon/group
+  inserts now take a full lattice slot or are rejected,
+  group-member extraction places a proper app slot, tile
+  labels are single-line, and a legacy narrow tile renders
+  at slot geometry (full-size icon, full label, centred
+  overflow into the grid gap) instead of shrinking.
+- **Predictive dock recency slot**: exactly one dock slot
+  is reserved for the most-recent app (home -> back),
+  first in the row. A second recency slot is reserved
+  only on an extremely strong alternation signal (runner-up
+  resumed within 30 minutes, within 10 minutes of the
+  most-recent app, with repeated or sustained use behind
+  it); every other slot stays predictive/frecency — the
+  dock is not a recents list. Hidden, excluded and
+  dont-learn apps never take the reserved slot.
+- **Frequent apps selection**: the frecency projection
+  behind the Frequent apps widget now omits packages
+  already shown in the predictive dock row (filtered
+  before the limit, same label/component/package fields,
+  consent unchanged), so expanding Frequent to a full
+  front page complements the dock instead of duplicating
+  it. Selection is otherwise frecency rank (pins, then
+  score) with hidden/excluded apps out. The widget
+  requests a full page (48) and its grid rows stretch to
+  fill a taller cell with more rows of apps.
 
 ## [0.72.0] - 2026-12-19
 

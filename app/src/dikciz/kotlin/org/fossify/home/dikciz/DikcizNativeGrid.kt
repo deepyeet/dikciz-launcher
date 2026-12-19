@@ -337,11 +337,20 @@ internal object DikcizGridLayoutEngine {
      * Places a new item at its preferred span, falling back to the first free single cell.
      * The add flows ask for a comfortable default span but must still succeed on a page
      * that only has scattered single cells left.
+     *
+     * With [requireLatticeSpan] (app/group icon tiles) there
+     * is no fallback: the tile lands at its full span on the
+     * span lattice or not at all. The unaligned-anchor and
+     * single-cell fallbacks are exactly how an icon ended up
+     * in an eighth-width slot beside its four-across
+     * neighbours, icon shrunk and label truncated (0.73.0).
+     * Explicit cells (drag, layoutApply) are unaffected.
      */
     fun placePreferredSpan(
         grid: DikcizNativeGrid,
         occupied: List<DikcizGridRectangle>,
         preferred: DikcizGridSpan,
+        requireLatticeSpan: Boolean = false,
     ): DikcizGridPlacement {
         val bounded = preferred.boundedBy(grid)
         // Lattice-aligned anchors first (0.71.0): a span-2
@@ -350,6 +359,15 @@ internal object DikcizGridLayoutEngine {
         // eighth-width slot because a hole happened there.
         findFirstFreeAligned(grid, occupied, bounded)?.let { placed ->
             return DikcizGridPlacement.Placed(placed)
+        }
+        if (requireLatticeSpan) {
+            return DikcizGridPlacement.Rejected(
+                if (isPageFull(grid, occupied)) {
+                    DikcizGridFailure.PageFull
+                } else {
+                    DikcizGridFailure.GridCollision
+                },
+            )
         }
         findFirstFree(grid, occupied, bounded.atOrigin())?.let { placed ->
             return DikcizGridPlacement.Placed(placed)

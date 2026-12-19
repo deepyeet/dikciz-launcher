@@ -78,7 +78,7 @@
         const pad = cardHeight < 180 ? 24 : 32;
         const width = Math.max(0, cardWidth - pad);
         const height = Math.max(0, cardHeight - pad - SEARCH_ROW_HEIGHT);
-        const cols = Math.max(3, Math.min(6, Math.floor((width + 8) / 72)));
+        const cols = Math.max(3, Math.min(8, Math.floor((width + 8) / 72)));
         let icon = 48;
         let rows = Math.floor((height + 14) / (icon + 18 + 14));
         if (rows < 2) {
@@ -90,7 +90,9 @@
             rows = Math.floor((height + 14) / (icon + 18 + 14));
         }
         rows = Math.max(1, rows);
-        return {cols, rows, icon, count: Math.min(24, cols * rows)};
+        // A full-page cell fits many more rows than the
+        // starter 8x3; cap only guards the projection size.
+        return {cols, rows, icon, count: Math.min(48, cols * rows)};
     }
     function showPanel(title, hint) {
         byId("empty-title").textContent = title;
@@ -100,11 +102,15 @@
     }
     function render() {
         const grid = byId("apps");
-        const {cols, icon, count} = fit();
+        const {cols, rows, icon, count} = fit();
         card.classList.toggle("compact",
             (card.clientHeight || globalThis.innerHeight || 270) < 180);
         card.style.setProperty("--icon", icon + "px");
         grid.style.gridTemplateColumns = "repeat(" + cols + ",minmax(0,1fr))";
+        // Rows share the full cell height so a tall widget
+        // fills its page instead of packing tiles at the top
+        // over empty space.
+        grid.style.gridTemplateRows = "repeat(" + rows + ",minmax(0,1fr))";
         clearButton.hidden = !query;
         const visible = visibleItems();
         if (!visible.length) {
@@ -475,8 +481,12 @@
         }
         refreshInFlight = true;
         try {
+            // 48: a full-page Frequent widget shows far more
+            // than the starter grid, and the projection
+            // already omits predictive-dock duplicates, so
+            // this is a full page of other apps.
             const result = await hostCommand("dataProjection",
-                {kind: "frecency", limit: 24});
+                {kind: "frecency", limit: 48});
             items = Array.isArray(result.items) ? result.items : [];
             loadState = result.state === "unavailable" || !items.length
                 ? "empty" : "ready";

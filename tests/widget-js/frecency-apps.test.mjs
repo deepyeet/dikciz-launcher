@@ -248,6 +248,27 @@ async function loadedWidget() {
     assert.ok(types.includes("gestureRegion"), "gesture region declared");
 }
 
+// --- Full-page cell: more rows/apps, rows fill the height,
+//     and the projection request covers a full page (the
+//     native side already omits predictive-dock duplicates).
+{
+    const many = Array.from({length: 48}, (_, i) => ({
+        label: "App " + i, component: "com.example.a" + i + "/.Main",
+    }));
+    const w = loadWidget();
+    w.card.clientHeight = 900;
+    w.sandbox.frecency = mockBridge(many);
+    w.fireWindow("frecency-ready");
+    await flush();
+    assert.ok(w.byId.apps.children.length > 24,
+        "tall cell shows more than the starter 24 apps");
+    assert.match(w.byId.apps.style.gridTemplateRows, /repeat\(\d+,minmax\(0,1fr\)\)/,
+        "rows stretch to fill the tall cell");
+    const projection = w.sandbox.frecency.calls
+        .find(c => c.type === "dataProjection");
+    assert.equal(projection.fields.limit, 48, "requests a full page");
+}
+
 // Gesture helpers. Cell centres: index -> (col*100+50, 40+row*100+50).
 const KEYS = "abcdefghijklmnopqrstuvwxyz".split("").concat(["del", "clr"]);
 function centre(key) {

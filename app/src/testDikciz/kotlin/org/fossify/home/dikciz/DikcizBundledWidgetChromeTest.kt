@@ -77,7 +77,7 @@ class DikcizBundledWidgetChromeTest {
         // Fuzzy subsequence filter over the frequent items,
         // still one frecency projection (fields unchanged).
         assertTrue(script.contains("fuzzyMatches"))
-        assertTrue(script.contains("kind: \"frecency\", limit: 24"))
+        assertTrue(script.contains("kind: \"frecency\", limit: 48"))
         // Gesture: pointer capture, release applies only
         // committed letters, cancel discards. Nothing
         // registers on pointerdown; a letter pends only in

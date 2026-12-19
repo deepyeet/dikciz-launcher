@@ -15,7 +15,8 @@
    rows packed to the top. [hidden] must beat the core
    .app-grid display:grid, or the empty/loading panel and
    the grid would stack and push tiles out of the card. */
-.app-grid{flex:1 1 auto;min-height:0;align-content:start}
+.app-grid{flex:1 1 auto;min-height:0;align-content:stretch}
+.app-grid button{justify-content:center}
 .app-grid[hidden]{display:none}
 .app-grid button{min-height:calc(var(--icon) + 22px)}
 .app-grid .label{color:var(--ink);line-height:1.25;min-height:15px}
