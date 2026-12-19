@@ -7,6 +7,36 @@ nav_order: 10
 
 # Changelog
 
+## [0.74.0] - 2026-12-19
+
+### Fixed
+
+- **Frequent apps letter tiles**: every tile stayed on its
+  initial-letter placeholder. Icons loaded and cached, but
+  the cached-icon path ran synchronously before the tile
+  was appended to the grid, and an `isConnected` guard
+  silently discarded the swap; re-renders then never
+  showed a real icon. The swap now replaces through the
+  tile's parent regardless of connection, and icon fetches
+  run through a small queue instead of firing a full page
+  at the bridge's 32-command cap at once.
+- **Frequent apps grid density**: five oversized columns
+  become the launcher's four-across lattice with 56px
+  icons and full-width labels.
+
+### Changed
+
+- **Radial letter-group filter** replaces the gesture
+  letter pad: holding **Aa** opens a semicircle of letter
+  groups (A-D, E-H, ... Y-Z) around the hold point. One
+  swipe direction live-narrows the grid behind the
+  translucent arc to apps starting with those letters;
+  sweeping re-narrows, returning to the centre clears,
+  and release keeps the group as a standing filter with a
+  clear chip in the search row. No letters are committed
+  and no query string is built. Placed copies refresh on
+  upgrade and keep their data consent.
+
 ## [0.73.0] - 2026-12-19
 
 ### Fixed

@@ -151,6 +151,9 @@ internal object DikcizActivationPins {
             "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
         ),
         "frecency-apps" to setOf(
+            // 0.74.0: real-icon swap fix, four-column grid,
+            // radial letter-group filter. Fields unchanged.
+            "69e6552000689148cda928814d1d4258c01e3747a2980534a083e3f36d784a94",
             // 0.73.0: bridge-ready loading fix + dwell/centre
             // gesture letter pad. Fields version unchanged.
             "0353a6e723d0a5a367f0a8ac131bde612c0a0bddd8ef111d2a9bfdd584362b3d",

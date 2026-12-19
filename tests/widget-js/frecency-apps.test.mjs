@@ -32,8 +32,8 @@ assert.match(html, /Loading frequent apps/);
 assert.match(html, /id="apps" class="app-grid"[^>]*hidden/);
 assert.match(css, /\.app-grid\{flex:1 1 auto;min-height:0/);
 assert.match(css, /\.app-grid\[hidden\]\{display:none\}/);
-assert.match(css, /\.letter\.pending\{/);
-assert.match(css, /\.letter\.trail\{/);
+assert.match(css, /\.group-chip\.selected\{/);
+assert.match(css, /\.radial-centre\{/);
 
 class El {
     constructor(tag = "div") {
@@ -72,6 +72,7 @@ class El {
         });
     }
     get isConnected() { return this.parent !== null || this._root === true; }
+    get parentNode() { return this.parent; }
     setAttribute(name, value) { this[name] = value; }
     append(...nodes) {
         for (const node of nodes) {
@@ -115,7 +116,7 @@ function loadWidget() {
     byId["letter-pad"].hidden = true;
     byId.clear.hidden = true;
     // Letter pad geometry: 7x4 cells of 100x100 CSS px.
-    byId.letters.rect = {left: 0, top: 40, right: 700, bottom: 440, width: 700, height: 400};
+    byId.letters.rect = {left: 0, top: 0, right: 716, bottom: 480, width: 716, height: 480};
     byId["letter-pad"].rect = {left: 0, top: 0, right: 716, bottom: 480, width: 716, height: 480};
     byId.gesture.rect = {left: 640, top: 16, right: 700, bottom: 52, width: 60, height: 36};
     const card = new El();
@@ -195,7 +196,7 @@ function mockBridge(items) {
             if (type === "dataProjection") {
                 return Promise.resolve({state: "available", items});
             }
-            if (type === "appIcon") return Promise.resolve({pngBase64: ""});
+            if (type === "appIcon") return Promise.resolve({pngBase64: "iVBORw0KGgo="});
             return Promise.resolve({declared: true});
         },
     };
@@ -241,8 +242,18 @@ async function loadedWidget() {
     assert.equal(w.byId.empty.hidden, true, "panel hidden after load");
     assert.ok(w.byId.apps.children.length >= 4, "tiles rendered");
     const first = w.byId.apps.children[0];
-    assert.equal(first.children[0].textContent, "G", "initial fallback visible");
+    assert.equal(first.children[0].tagName, "img", "real icon replaces the letter tile");
+    assert.match(first.children[0].src, /^data:image\/png;base64,/, "icon is a PNG data URI");
     assert.equal(first.children[1].textContent, "Google Maps", "label visible");
+    assert.match(w.byId.apps.style.gridTemplateColumns, /repeat\(4,/,
+        "four columns at full width");
+    // Cached-icon re-render: icons must still swap in even
+    // though the tile is detached when showIcon runs (the
+    // 0.73 all-letter-tiles screenshot).
+    w.fireWindow("frecency-visibility", {detail: {visible: true}});
+    await flush();
+    assert.equal(w.byId.apps.children[0].children[0].tagName, "img",
+        "cached icon still replaces the letter tile on re-render");
     const types = w.sandbox.frecency.calls.map(c => c.type);
     assert.ok(types.includes("dataProjection"), "projection fetched");
     assert.ok(types.includes("gestureRegion"), "gesture region declared");
@@ -269,143 +280,91 @@ async function loadedWidget() {
     assert.equal(projection.fields.limit, 48, "requests a full page");
 }
 
-// Gesture helpers. Cell centres: index -> (col*100+50, 40+row*100+50).
-const KEYS = "abcdefghijklmnopqrstuvwxyz".split("").concat(["del", "clr"]);
-function centre(key) {
-    const index = KEYS.indexOf(key);
-    return {x: (index % 7) * 100 + 50, y: 40 + Math.floor(index / 7) * 100 + 50};
+// Radial group-filter helpers. The pad rect is 716x480 and
+// the hold point is the Aa button centre (670,34), so the
+// semicircle centre clamps to (566,120) in pad coordinates;
+// client coordinates equal pad coordinates here (left/top 0).
+const CENTRE = {x: 566, y: 120};
+function direction(degrees, radius = 118) {
+    const radians = degrees * Math.PI / 180;
+    return {
+        x: CENTRE.x + radius * Math.cos(radians),
+        y: CENTRE.y + radius * Math.sin(radians),
+    };
 }
+// Sector centres, west to east: A-D 167, E-H 141, I-L 116,
+// M-P 90, Q-T 64, U-X 39, Y-Z 13 degrees.
+const SECTOR = {"A-D": 167, "E-H": 141, "I-L": 116, "M-P": 90,
+    "Q-T": 64, "U-X": 39, "Y-Z": 13};
 function pointer(w, type, x, y) {
     w.byId.gesture.dispatch(type, {
         pointerId: 1, clientX: x, clientY: y,
-        timeStamp: w.now(), preventDefault() {},
+        preventDefault() {},
     });
 }
-const down = (w, x, y) => pointer(w, "pointerdown", x, y);
-const move = (w, x, y) => pointer(w, "pointermove", x, y);
-const up = (w, x, y) => pointer(w, "pointerup", x, y);
-const queryText = w => w.byId.search.value;
+const down = w => pointer(w, "pointerdown", 670, 34);
+const moveTo = (w, point) => pointer(w, "pointermove", point.x, point.y);
+const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
+const labels = w => w.byId.apps.children.map(tile => tile.children[1].textContent);
 
-// --- Plain hold and pointerdown register nothing.
+// --- Plain hold selects nothing and changes nothing.
 {
     const w = await loadedWidget();
-    const g = centre("g");
-    down(w, g.x, g.y);
-    w.advance(1000);
-    up(w, g.x, g.y);
-    assert.equal(queryText(w), "", "plain hold changes nothing");
-    down(w, g.x, g.y);
-    move(w, g.x + 5, g.y + 5); // pending, never dwells or exits
-    up(w, g.x + 5, g.y + 5);
-    assert.equal(queryText(w), "", "release applies only committed letters");
+    down(w);
+    up(w, {x: 670, y: 34});
+    assert.equal(labels(w).length, 4, "plain hold keeps the full grid");
+    assert.equal(w.byId.search.value, "", "no query string is built");
+    assert.equal(w.byId.clear.hidden, true, "no filter chip after a plain hold");
 }
 
-// --- Dwell commits; pending and committed shown distinctly.
+// --- One swipe direction live-narrows by letter group;
+//     release keeps the filter; the chip clears it.
 {
     const w = await loadedWidget();
-    down(w, 650, 30);
-    const g = centre("g");
-    move(w, g.x, g.y);
-    const shown = w.byId["gesture-query"].children;
-    assert.equal(shown[0].classList.contains("committed"), true);
-    assert.equal(shown[1].classList.contains("pending"), true);
-    assert.equal(shown[1].textContent, "g", "pending letter distinct");
-    w.advance(180);
-    const m = centre("m");
-    move(w, m.x, m.y);
-    w.advance(180);
-    const cells = w.byId.letters.children;
-    assert.equal(cells[KEYS.indexOf("g")].classList.contains("trail"), true,
-        "committed letter leaves a trail");
-    up(w, m.x, m.y);
-    assert.equal(queryText(w), "gm", "dwell commits both letters");
-    assert.equal(w.byId.apps.children.length, 2, "gm fuzzy-filters the grid");
+    down(w);
+    moveTo(w, direction(SECTOR["E-H"]));
+    assert.deepEqual(labels(w), ["Google Maps", "Gmail"], "E-H narrows live during the swipe");
+    moveTo(w, direction(SECTOR["A-D"]));
+    assert.deepEqual(labels(w), ["Calendar", "Camera"],
+        "sweeping to A-D re-narrows live");
+    up(w, direction(SECTOR["A-D"]));
+    assert.deepEqual(labels(w), ["Calendar", "Camera"],
+        "release keeps the group filter");
+    assert.equal(w.byId.search.value, "", "filter is not a query string");
+    assert.equal(w.byId.clear.hidden, false, "filter chip visible");
+    assert.match(w.byId.clear.textContent, /A-D/, "chip names the group");
+    w.byId.clear.dispatch("click");
+    assert.equal(labels(w).length, 4, "chip clears the filter");
 }
 
-// --- Swipe-through: entering a centre then leaving the
-//     cell commits, with no dwell.
+// --- Returning to the centre clears the selection before
+//     release; north of the semicircle selects nothing.
 {
     const w = await loadedWidget();
-    down(w, 650, 30);
-    const g = centre("g");
-    const m = centre("m");
-    move(w, g.x, g.y);
-    move(w, m.x, m.y); // exits g -> commits g, pends m
-    move(w, m.x, 460); // exits m below the letters -> commits m
-    up(w, m.x, 460);
-    assert.equal(queryText(w), "gm", "exit after centre entry commits");
+    down(w);
+    moveTo(w, direction(SECTOR["M-P"]));
+    assert.equal(w.byId.empty.hidden, false, "M-P matches nothing, panel shows");
+    moveTo(w, CENTRE);
+    assert.equal(labels(w).length, 4, "centre clears the selection");
+    moveTo(w, direction(-90));
+    assert.equal(labels(w).length, 4, "north selects no group");
+    up(w, direction(-90));
+    assert.equal(w.byId.clear.hidden, true, "no filter kept");
 }
 
-// --- Jitter: outer-ring crossings and boundary oscillation
-//     add nothing; re-entering the same centre does not
-//     duplicate the letter.
+// --- Cancel restores the filter from before the gesture.
 {
     const w = await loadedWidget();
-    down(w, 650, 30);
-    for (const key of ["a", "b", "c", "d", "e", "f", "g"]) {
-        const c = centre(key);
-        move(w, c.x - 45, c.y - 45); // outer ring only
-    }
-    up(w, 50, 85);
-    assert.equal(queryText(w), "", "outer-ring crossings register nothing");
-
-    const g = centre("g");
-    down(w, 650, 30);
-    move(w, g.x, g.y);            // pend g
-    move(w, g.x + 60, g.y);       // exit into h outer ring -> commit g
-    move(w, g.x, g.y);            // re-enter g centre -> pend g again
-    move(w, g.x + 60, g.y);       // exit again -> deduped
-    up(w, g.x + 60, g.y);
-    assert.equal(queryText(w), "g", "boundary oscillation does not duplicate");
-}
-
-// --- Delete: Del cell by dwell, left-edge swipe once per
-//     exit; deleting everything clears the search.
-{
-    const w = await loadedWidget();
-    down(w, 650, 30);
-    for (const key of ["g", "m"]) {
-        const c = centre(key);
-        move(w, c.x, c.y);
-        w.advance(180);
-    }
-    const del = centre("del");
-    move(w, del.x, del.y);
-    w.advance(180); // deletes m
-    move(w, -10, del.y); // left exit deletes g
-    move(w, -30, del.y); // still out: no second delete
-    up(w, -30, del.y);
-    assert.equal(queryText(w), "", "delete-all applies an empty search");
-    assert.equal(w.byId.apps.children.length, 4, "grid unfiltered again");
-}
-
-// --- Dwell-committing Del, then sliding off its cell,
-//     deletes once, not twice.
-{
-    const w = await loadedWidget();
-    down(w, 650, 30);
-    for (const key of ["g", "m"]) {
-        const c = centre(key);
-        move(w, c.x, c.y);
-        w.advance(180);
-    }
-    const del = centre("del");
-    move(w, del.x, del.y);
-    w.advance(180); // dwell deletes m, re-pends Del
-    move(w, del.x, 460); // slide off Del: no second delete
-    up(w, del.x, 460);
-    assert.equal(queryText(w), "g", "dwell delete does not repeat on exit");
-}
-
-// --- Cancel discards committed letters.
-{
-    const w = await loadedWidget();
-    down(w, 650, 30);
-    const g = centre("g");
-    move(w, g.x, g.y);
-    w.advance(180);
-    pointer(w, "pointercancel", g.x, g.y);
-    assert.equal(queryText(w), "", "cancel discards");
+    down(w);
+    moveTo(w, direction(SECTOR["A-D"]));
+    up(w, direction(SECTOR["A-D"]));
+    assert.deepEqual(labels(w), ["Calendar", "Camera"], "A-D kept");
+    down(w);
+    moveTo(w, direction(SECTOR["Y-Z"]));
+    assert.equal(w.byId.empty.hidden, false, "Y-Z matches nothing, panel shows");
+    pointer(w, "pointercancel", 670, 34);
+    assert.deepEqual(labels(w), ["Calendar", "Camera"],
+        "cancel restores the previous filter");
 }
 
 console.log("frecency-apps widget tests passed");
