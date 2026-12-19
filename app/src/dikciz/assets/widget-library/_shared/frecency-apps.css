@@ -9,9 +9,25 @@
 .search-row button:active{transform:scale(.96)}
 #gesture{touch-action:none;user-select:none;-webkit-user-select:none}
 #clear[hidden]{display:none}
+/* The grid owns the space under the search row and can
+   never collapse to zero height or sit below the fold:
+   flex:1 with min-height:0 inside the fixed-height card,
+   rows packed to the top. [hidden] must beat the core
+   .app-grid display:grid, or the empty/loading panel and
+   the grid would stack and push tiles out of the card. */
+.app-grid{flex:1 1 auto;min-height:0;align-content:start}
+.app-grid[hidden]{display:none}
+.app-grid button{min-height:calc(var(--icon) + 22px)}
+.app-grid .label{color:var(--ink);line-height:1.25;min-height:15px}
+.status{flex:0 0 auto}
 .letter-pad{position:absolute;inset:8px;z-index:5;display:flex;flex-direction:column;padding:12px;border:1px solid rgba(255,255,255,.14);border-radius:16px;background:rgba(13,20,33,.97);touch-action:none;user-select:none;-webkit-user-select:none}
 .letter-pad[hidden]{display:none}
 .gesture-query{min-height:30px;text-align:center;font-size:20px;font-weight:650;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+.gesture-query .pending{color:var(--muted);text-decoration:underline dotted;text-underline-offset:4px}
+.gesture-help{flex:0 0 auto;margin-top:8px;text-align:center;color:var(--muted);font-size:11.5px;line-height:1.4}
 .letters{flex:1;display:grid;grid-template-columns:repeat(7,1fr);grid-auto-rows:1fr;gap:6px}
 .letter{display:grid;place-items:center;border-radius:10px;background:rgba(255,255,255,.06);font-size:16px;font-weight:650;text-transform:uppercase}
-.letter.active{background:var(--accent);color:#0b1220}
+.letter.action{font-size:12px;text-transform:none}
+.letter.hover{background:rgba(255,255,255,.13)}
+.letter.trail{background:rgba(143,208,255,.28)}
+.letter.pending{background:var(--accent);color:#0b1220;outline:2px solid rgba(143,208,255,.55);outline-offset:1px}

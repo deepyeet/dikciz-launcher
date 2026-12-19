@@ -7,6 +7,34 @@ nav_order: 10
 
 # Changelog
 
+## [0.73.0] - 2026-12-19
+
+### Fixed
+
+- **Frequent apps widget blank grid**: the 0.72 widget
+  script declared its gesture region at init, before the
+  host had injected the bridge API, so it threw and aborted
+  before ever loading its apps — search bar and **Aa**
+  painted, the grid stayed an empty box. Host calls are now
+  bridge-ready-safe, the widget paints a visible loading
+  state immediately, loads on `frecency-ready` (and on
+  becoming visible again), re-renders on resize even before
+  items arrive, and keeps the icon grid from collapsing or
+  stacking under the empty panel. Icon tiles keep their
+  initial-letter fallback until a real icon loads.
+- **Gesture letter pad redesign**: holding **Aa** no longer
+  registers the starting cell or every cell crossed. A
+  letter becomes pending only when the finger enters the
+  centre of its cell and commits after a ~180 ms dwell or
+  on leaving the cell; corner crossings and boundary wobble
+  add nothing. Committed letters, the pending letter and
+  the trail are shown distinctly, **Del**/**Clear** cells
+  and a swipe off the left edge delete, release applies
+  only committed letters, and a plain hold changes nothing.
+  The native gesture-region carve-out is unchanged. Placed
+  copies refresh on upgrade and keep their data consent
+  (projection fields unchanged).
+
 ## [0.72.0] - 2026-12-19
 
 ### Added
