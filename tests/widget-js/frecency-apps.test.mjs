@@ -199,7 +199,8 @@ const flush = async () => { for (let i = 0; i < 5; i++) await Promise.resolve();
 const labels = w => {
     const out = [];
     const walk = node => {
-        if (node.tagName === "button") out.push(node.children[1].textContent);
+        if (node.tagName === "button" && node.className !== "category-row" &&
+            node.children[1]) out.push(node.children[1].textContent);
         for (const child of node.children || []) walk(child);
     };
     walk(w.byId.apps);
@@ -278,8 +279,10 @@ async function loadedWidget() {
     assert.ok(types.includes("gestureRegion"), "gesture region declared");
 }
 
-// --- Tall cell: category sections, frecency order inside,
-//     whole pool requested, dock app included once filtering.
+// --- Tall cell: frecency first — most-used grid fills the
+//     viewport, categories are a condensed collapsed index
+//     below it (no tiles/icons until expanded), whole pool
+//     requested.
 {
     const many = Array.from({length: 60}, (_, i) => ({
         label: "App " + i, component: "com.example.a" + i + "/.Main",
@@ -291,13 +294,44 @@ async function loadedWidget() {
     w.fireWindow("frecency-ready");
     await flush();
     assert.equal(w.byId.apps.classList.contains("sectioned"), true,
-        "tall cell sections by category");
-    assert.equal(labels(w).length, 60, "all pool apps shown in sections");
+        "tall cell scrolls internally");
     const headers = w.byId.apps.children
         .filter(c => c.className === "section-header")
         .map(c => c.textContent);
-    assert.deepEqual(headers, ["Even", "Odd"],
-        "sections ordered by best-ranked member");
+    assert.deepEqual(headers, ["Most used", "Categories"],
+        "frecency is the top level, categories secondary");
+    // Most-used grid: frecency order, fills most of the cell.
+    const topLabels = labels(w);
+    assert.ok(topLabels.length >= 24 && topLabels.length < 60,
+        "most-used grid is condensed, not the whole pool");
+    assert.equal(topLabels[0], "App 0", "frecency order first");
+    assert.equal(topLabels[topLabels.length - 1],
+        "App " + (topLabels.length - 1), "top grid is a frecency prefix");
+    // Collapsed category rows: name + remaining count, no tiles.
+    const rows = w.byId.apps.children
+        .filter(c => c.className === "category-row");
+    assert.deepEqual(rows.map(r => r.children[0].textContent),
+        ["Even", "Odd"], "category index ordered by best remaining member");
+    const iconCallsBefore = w.sandbox.frecency.calls
+        .filter(c => c.type === "appIcon").length;
+    assert.ok(iconCallsBefore <= topLabels.length,
+        "collapsed categories fetch no icons");
+    // Expanding a category renders only its remaining apps.
+    rows[0].dispatch("click");
+    await flush();
+    const expanded = labels(w);
+    assert.ok(expanded.length > topLabels.length,
+        "expanded category adds its tiles");
+    assert.ok(expanded.slice(topLabels.length)
+        .every(label => Number(label.slice(4)) % 2 === 0),
+        "expanded section holds only that category's remainder");
+    // Collapsing again removes them.
+    const rows2 = w.byId.apps.children
+        .filter(c => c.className === "category-row");
+    rows2[0].dispatch("click");
+    await flush();
+    assert.equal(labels(w).length, topLabels.length,
+        "collapse removes category tiles");
     const projection = w.sandbox.frecency.calls
         .find(c => c.type === "dataProjection");
     assert.equal(projection.fields.limit, 512, "requests whole pool");
@@ -439,8 +473,8 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
     w.fireWindow("frecency-ready");
     await flush();
     assert.equal(w.byId.apps.classList.contains("sectioned"), true);
-    assert.equal(w.card.style["--icon"], "48px",
-        "sectioned tall default icon is the smaller 48");
+    assert.equal(w.card.style["--icon"], "44px",
+        "tall default icon is the condensed 44");
 }
 {
     const w = loadWidget({columns: 6, iconSizeDp: 32});

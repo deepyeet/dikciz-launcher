@@ -24,6 +24,12 @@
     // always paints one of these states; it is never a blank
     // box while data is on its way.
     let loadState = "loading";
+    // Categories the owner has expanded in the tall layout.
+    // Collapsed by default: frecency is the top level, the
+    // category list below it is a condensed index, and a
+    // collapsed category renders no tiles (and fetches no
+    // icons) until tapped open.
+    const expandedCategories = new Set();
     // Last load failure as {code, message}, shown verbatim
     // in the error panel (0.76.0): a bare "Couldn't load"
     // hid a schema rejection for a whole release.
@@ -149,7 +155,7 @@
         const labelHeight = options.showLabels ? 18 : 0;
         const rowHeight = icon => icon + labelHeight + 14;
         let icon = options.iconSizeDp ||
-            (cardHeight >= SECTION_MIN_HEIGHT ? 48 : 56);
+            (cardHeight >= SECTION_MIN_HEIGHT ? 44 : 56);
         let rows = Math.floor((height + 14) / rowHeight(icon));
         if (!options.iconSizeDp && rows < 2) {
             icon = 48;
@@ -165,7 +171,7 @@
         return {
             cols, rows, icon,
             showLabels: options.showLabels,
-            count: Math.min(48, cols * rows),
+            count: Math.min(64, cols * rows),
         };
     }
     function showPanel(title, hint, retryable) {
@@ -241,8 +247,20 @@
             };
             if (iconCache.has(item.component)) {
                 showIcon(iconCache.get(item.component));
+            } else if (typeof IntersectionObserver === "function") {
+                // Lazy: only fetch when the tile nears the
+                // viewport, so a long expanded category or a
+                // broad filter never queues the whole pool
+                // ahead of the icons actually on screen.
+                const observer = new IntersectionObserver(entries => {
+                    if (entries.some(entry => entry.isIntersecting)) {
+                        observer.disconnect();
+                        queueIcon(item.component, showIcon, icon);
+                    }
+                }, {root: byId("apps"), rootMargin: "240px"});
+                observer.observe(button);
             } else {
-                queueIcon(item.component, showIcon);
+                queueIcon(item.component, showIcon, icon);
             }
         } else {
             button.disabled = true;
@@ -301,26 +319,91 @@
             byId("status").textContent = "";
         }
         const scrollBefore = grid.scrollTop || 0;
-        const sections = sectionsOf(visible);
-        const sectioned = cardHeight >= SECTION_MIN_HEIGHT &&
-            (sections.length > 1 || visible.length > count);
+        const filtering = !!query || !!groupFilter;
+        // Tall unfiltered cell: frecency first. The most-used
+        // grid fills most of the viewport; below it a
+        // condensed, collapsed category index (name, count,
+        // preview) expands on tap. Category is the secondary
+        // grouping, never the top level — the 0.75 layout
+        // sectioned the whole pool by category, so the apps
+        // actually used were scattered across huge sections
+        // and every tile fetched an icon up front.
+        const tall = cardHeight >= SECTION_MIN_HEIGHT;
+        const sectioned = tall && visible.length > count;
         grid.classList.toggle("sectioned", sectioned);
         grid.replaceChildren();
-        if (sectioned) {
+        const appendGrid = list => {
+            const sectionGrid = document.createElement("div");
+            sectionGrid.className = "section-grid";
+            sectionGrid.style.gridTemplateColumns =
+                "repeat(" + cols + ",minmax(0,1fr))";
+            for (const item of list) {
+                sectionGrid.append(tile(item, icon, showLabels));
+            }
+            grid.append(sectionGrid);
+            return sectionGrid;
+        };
+        const appendHeader = text => {
+            const header = document.createElement("div");
+            header.className = "section-header";
+            header.textContent = text;
+            grid.append(header);
+        };
+        if (sectioned && !filtering) {
             grid.style.gridTemplateColumns = "";
             grid.style.gridTemplateRows = "";
-            for (const section of sections) {
-                const header = document.createElement("div");
-                header.className = "section-header";
-                header.textContent = section.category || "Ungrouped";
-                const sectionGrid = document.createElement("div");
-                sectionGrid.className = "section-grid";
-                sectionGrid.style.gridTemplateColumns =
-                    "repeat(" + cols + ",minmax(0,1fr))";
-                for (const item of section.items) {
-                    sectionGrid.append(tile(item, icon, showLabels));
+            // Most-used fills the viewport minus roughly two
+            // rows, so the category index peeks below it.
+            const topCount = Math.min(visible.length,
+                cols * Math.max(2, rows - 2));
+            const top = visible.slice(0, topCount);
+            const rest = visible.slice(topCount);
+            appendHeader("Most used");
+            appendGrid(top);
+            if (rest.length) {
+                appendHeader("Categories");
+                for (const section of sectionsOf(rest)) {
+                    const name = section.category || "Ungrouped";
+                    const expanded = expandedCategories.has(name);
+                    const row = document.createElement("button");
+                    row.type = "button";
+                    row.className = "category-row";
+                    row.setAttribute("aria-expanded", String(expanded));
+                    const title = document.createElement("span");
+                    title.className = "category-name";
+                    title.textContent = name;
+                    const preview = document.createElement("span");
+                    preview.className = "category-preview";
+                    preview.textContent = section.items.slice(0, 3)
+                        .map(item => item.label).join(", ");
+                    const meta = document.createElement("span");
+                    meta.className = "category-meta";
+                    meta.textContent = section.items.length +
+                        (expanded ? " \u25be" : " \u25b8");
+                    row.append(title, preview, meta);
+                    row.addEventListener("click", () => {
+                        if (expanded) expandedCategories.delete(name);
+                        else expandedCategories.add(name);
+                        render();
+                    });
+                    grid.append(row);
+                    if (expanded) appendGrid(section.items);
                 }
-                grid.append(header, sectionGrid);
+            }
+        } else if (sectioned) {
+            // Filtering: flat frecency results, capped render
+            // so a broad letter never builds hundreds of
+            // tiles/icons; refine to see the rest.
+            grid.style.gridTemplateColumns = "";
+            grid.style.gridTemplateRows = "";
+            const shown = visible.slice(0, 64);
+            appendGrid(shown);
+            if (visible.length > shown.length) {
+                const more = document.createElement("div");
+                more.className = "more-note";
+                more.textContent = "+" + (visible.length - shown.length) +
+                    " more — keep typing to narrow";
+                grid.append(more);
             }
         } else {
             grid.style.gridTemplateColumns =
@@ -342,7 +425,7 @@
     const iconQueued = new Set();
     const iconFailedAt = new Map();
     let iconsInFlight = 0;
-    function queueIcon(component, showIcon) {
+    function queueIcon(component, showIcon, icon) {
         // Dedupe queued/in-flight jobs: re-renders during the
         // initial fill must not re-queue the whole pool
         // behind stale duplicates. Failures back off for
@@ -351,18 +434,19 @@
         const failedAt = iconFailedAt.get(component) || 0;
         if (Date.now() - failedAt < 300000) return;
         iconQueued.add(component);
-        iconQueue.push({component, showIcon});
+        iconQueue.push({component, showIcon, icon});
         pumpIcons();
     }
     function pumpIcons() {
-        while (iconsInFlight < 6 && iconQueue.length) {
+        while (iconsInFlight < 10 && iconQueue.length) {
             const job = iconQueue.shift();
             if (iconCache.has(job.component)) {
                 job.showIcon(iconCache.get(job.component));
                 continue;
             }
             iconsInFlight += 1;
-            hostCommand("appIcon", {component: job.component, sizePixels: 128})
+            hostCommand("appIcon", {component: job.component,
+                    sizePixels: Math.min(96, Math.max(48, (job.icon || 48) * 2))})
                 .then(iconResult => {
                     const png = iconResult && iconResult.pngBase64;
                     if (typeof png === "string" && png) {

@@ -7,6 +7,26 @@ nav_order: 10
 
 # Changelog
 
+## [0.77.0] - 2026-12-19
+
+### Changed
+
+- **Frequent apps is frecency-first**: the tall layout no
+  longer sections the whole pool by category. A condensed
+  **Most used** grid (44px icons) fills most of the cell in
+  frecency order; below it, categories are a collapsed
+  index — name, remaining count, preview — that expands
+  on tap. Apps already in Most used are not repeated in
+  their category. Search and letter filtering show flat
+  frecency results (render capped, with a "+N more" note).
+- **Icons load fast**: collapsed categories render no
+  tiles and fetch no icons; visible tiles lazy-load via
+  IntersectionObserver at display size; and the host
+  `appIcon` path now caches encoded icons (evicted on
+  package change) and resolves within the one package
+  instead of scanning every launcher activity and
+  re-encoding the PNG on every call.
+
 ## [0.76.0] - 2026-12-19
 
 ### Fixed

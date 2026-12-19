@@ -151,6 +151,10 @@ internal object DikcizActivationPins {
             "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
         ),
         "frecency-apps" to setOf(
+            // 0.77.0: frecency-first tall layout (most-used
+            // grid + collapsed category index), lazy icons.
+            // Fields version unchanged.
+            "fc12d8e7ec248254974120ac7947c675d9b67eef6fd3fea67113c985c2235f6f",
             // 0.76.0: load error names plain reason + code
             // with a Try again button. Fields version
             // unchanged (still v2, consent re-prompts from

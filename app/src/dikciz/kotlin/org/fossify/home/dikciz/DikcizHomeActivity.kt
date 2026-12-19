@@ -126,6 +126,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             // A package change can rename, re-icon or remove any app the
             // catalogue, group previews, chrome shortcuts and dock show.
             appIconCache.evictPackage(packageName)
+            DikcizAppIcon.evictPackage(packageName)
             synchronized(appCatalogueLock) {
                 appCatalogueGeneration += 1
                 cachedLaunchableApps = null
