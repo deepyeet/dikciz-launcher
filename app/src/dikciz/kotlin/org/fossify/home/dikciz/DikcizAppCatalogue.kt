@@ -14,6 +14,10 @@ private const val MATCHING_LABEL_ORDER = 0
 internal data class DikcizLaunchableApp(
     val label: String,
     val component: ComponentName,
+    // Explicit so pure logic/tests never call Android methods
+    // on ComponentName (not mocked in unit tests).
+    val packageName: String = component.packageName,
+    val componentString: String = component.flattenToString(),
 )
 
 internal object DikcizAppCatalogue {

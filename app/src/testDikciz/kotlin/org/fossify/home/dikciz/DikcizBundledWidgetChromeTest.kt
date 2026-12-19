@@ -78,7 +78,7 @@ class DikcizBundledWidgetChromeTest {
         // frecency projection (fields v2: category/dock).
         assertTrue(script.contains("fuzzyMatches"))
         assertTrue(script.contains("kind: \"frecency\", limit: 512"))
-        assertTrue(script.contains("sectionsOf"))
+        assertTrue(script.contains("weaklyGrouped"))
         assertTrue(script.contains("computeGroups"))
         // Gesture: radial letter-group filter, not text
         // input. Pointer capture, release keeps the group

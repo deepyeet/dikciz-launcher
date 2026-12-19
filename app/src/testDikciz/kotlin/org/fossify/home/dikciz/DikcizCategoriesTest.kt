@@ -64,6 +64,8 @@ class DikcizCategoriesTest {
         DikcizLaunchableApp(
             label = label,
             component = ComponentName(packageName, "$packageName.Main"),
+            packageName = packageName,
+            componentString = "$packageName/$packageName.Main",
         )
 
     @Test
@@ -241,7 +243,7 @@ class DikcizCategoriesTest {
         )
         val ordered = DikcizCategories.frecencyOrder(
             apps,
-            packageName = { it.component.packageName },
+            packageName = { it.packageName },
             label = { it.label },
             scores = mapOf("com.beta" to 5.0, "com.alpha" to 5.0),
             pinIndexByPackage = mapOf("com.pinned" to 0),

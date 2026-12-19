@@ -143,7 +143,7 @@ internal object DikcizCategories {
         fromCategoryId: String?,
         toCategoryId: String?,
     ): List<DikcizAppCategory>? {
-        if (fromCategoryId == toCategoryId) return null
+        if (fromCategoryId != null && fromCategoryId == toCategoryId) return null
         val packageName = component.substringBefore('/')
         var changed = false
         val next = categories.map { category ->
@@ -584,7 +584,7 @@ internal object DikcizCategorySuggester {
             for (member in memberApps(category)) {
                 memberTokens += tokens(member.label)
                 memberTokens += packageTokens(
-                    member.component.packageName,
+                    member.packageName,
                 )
             }
             for (component in category.components) {
@@ -624,7 +624,7 @@ internal object DikcizCategorySuggester {
         coveredLexicon: Map<String, DikcizAppCategory>,
     ): DikcizCategorySuggestion {
         val labelTokens = tokens(app.label)
-        val appPackageTokens = packageTokens(app.component.packageName)
+        val appPackageTokens = packageTokens(app.packageName)
         val appTokens = labelTokens + appPackageTokens
         // Lexicon hits: canonical -> matched keywords.
         val lexiconHits = LEXICON.mapNotNull { (canonical, keywords) ->
@@ -665,12 +665,12 @@ internal object DikcizCategorySuggester {
                 bestReasons = reasons
             }
         }
-        val component = app.component.flattenToString()
+        val component = app.componentString
         if (best != null && bestScore >= 3) {
             return DikcizCategorySuggestion(
                 label = app.label,
                 component = component,
-                packageName = app.component.packageName,
+                packageName = app.packageName,
                 categoryId = best.category.id,
                 categoryTitle = best.category.title,
                 suggestedNewCategory = null,
@@ -691,7 +691,7 @@ internal object DikcizCategorySuggester {
             return DikcizCategorySuggestion(
                 label = app.label,
                 component = component,
-                packageName = app.component.packageName,
+                packageName = app.packageName,
                 categoryId = null,
                 categoryTitle = null,
                 suggestedNewCategory = canonical,
@@ -707,7 +707,7 @@ internal object DikcizCategorySuggester {
         return DikcizCategorySuggestion(
             label = app.label,
             component = component,
-            packageName = app.component.packageName,
+            packageName = app.packageName,
             categoryId = null,
             categoryTitle = null,
             suggestedNewCategory = null,
