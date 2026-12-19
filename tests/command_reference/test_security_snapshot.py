@@ -2,7 +2,9 @@
 
 Updated for the 0.97 cleanup: the Scripts runtime is gone, so the
 denial matrix is widget-only (no scriptGrant cell field), and the
-catalogue is 186 tools / 341 registry cells.
+catalogue is 187 tools / 342 registry cells (0.98.0 added the
+read-only taskerStatus cell and removed the three exported
+Tasker facade components).
 """
 
 import copy
@@ -52,9 +54,9 @@ INTENT_WIDGET_PREDICATES = {
 def test_registry_covers_every_documented_command_type():
     docs = (ROOT / "docs/command-reference.md").read_text()
     documented = set(re.findall(r"Ordinary command: `(\w+)`", docs))
-    assert len(documented) == 186
+    assert len(documented) == 187
     assert documented == set(BY_TYPE)
-    assert len(CELLS) == 341
+    assert len(CELLS) == 342
 
 
 def test_partition_disjoint():

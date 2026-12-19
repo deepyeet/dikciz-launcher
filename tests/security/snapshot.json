@@ -3582,6 +3582,17 @@
    "widgetAllowed": false
   },
   {
+   "bucket": "BRIDGE.tasker",
+   "policyFamily": "dataRead",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "type": "taskerStatus",
+   "widgetAllowed": false
+  },
+  {
    "bucket": "BRIDGE.muse",
    "policyFamily": "dataRead",
    "predicate": "",
@@ -4921,6 +4932,9 @@
   "taskerRun": [
    "command.taskerRun"
   ],
+  "taskerStatus": [
+   "command.taskerStatus"
+  ],
   "termuxRun": [
    "command.termuxRun",
    "command.termuxRun.sessionAction.keepCurrentSessionAndDontOpenActivity",
@@ -5069,14 +5083,6 @@
      "authorities": null,
      "exported": "true",
      "name": ".dikciz.DikcizShortcutActivity",
-     "permission": null,
-     "removed": false,
-     "tag": "activity"
-    },
-    {
-     "authorities": null,
-     "exported": "true",
-     "name": ".dikciz.DikcizTaskerPluginEditActivity",
      "permission": null,
      "removed": false,
      "tag": "activity"
@@ -5333,22 +5339,6 @@
      "authorities": null,
      "exported": "false",
      "name": ".dikciz.DikcizAskMuseReceiver",
-     "permission": null,
-     "removed": false,
-     "tag": "receiver"
-    },
-    {
-     "authorities": null,
-     "exported": "true",
-     "name": ".dikciz.DikcizTaskerInboundReceiver",
-     "permission": null,
-     "removed": false,
-     "tag": "receiver"
-    },
-    {
-     "authorities": null,
-     "exported": "true",
-     "name": ".dikciz.DikcizTaskerPluginFireReceiver",
      "permission": null,
      "removed": false,
      "tag": "receiver"
@@ -7382,7 +7372,7 @@
         "type": "string"
        },
        "toggle": {
-        "description": "Quick toggle for kind toggle: mcp, tsnet, accessibilityGate, notificationGate, doNotDisturb, flashlight, safeMode, shizuku or termux.",
+        "description": "Quick toggle for kind toggle: mcp, tsnet, accessibilityGate, notificationGate, doNotDisturb, flashlight, safeMode, shizuku, termux or tasker.",
         "type": "string"
        }
       },
@@ -11050,13 +11040,25 @@
      "type": "string"
     },
     "variables": {
-     "description": "Lowercase local variable name to string value, at most 16.",
+     "description": "Lowercase local variable name to string, number or boolean value, at most 16.",
      "type": "object"
     }
    },
    "required": [
     "taskName"
    ],
+   "type": "object"
+  },
+  "frecency_tasker_status": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    }
+   },
+   "required": [],
    "type": "object"
   },
   "frecency_termux_run": {
