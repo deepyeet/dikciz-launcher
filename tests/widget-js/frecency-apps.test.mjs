@@ -34,6 +34,11 @@ assert.match(css, /\.app-grid\{flex:1 1 auto;min-height:0/);
 assert.match(css, /\.app-grid\[hidden\]\{display:none\}/);
 assert.match(css, /\.group-chip\.selected\{/);
 assert.match(css, /\.radial-centre\{/);
+assert.match(css, /\.app-grid\.grouped\{overflow-y:auto/);
+assert.match(css, /\.category-divider\{/);
+// No separate category sections or collapsed index remain.
+assert.doesNotMatch(css, /category-row|section-header|section-grid/);
+assert.doesNotMatch(script, /category-row|expandedCategories|sectionsOf/);
 
 class El {
     constructor(tag = "div") {
@@ -199,13 +204,20 @@ const flush = async () => { for (let i = 0; i < 5; i++) await Promise.resolve();
 const labels = w => {
     const out = [];
     const walk = node => {
-        if (node.tagName === "button" && node.className !== "category-row" &&
-            node.children[1]) out.push(node.children[1].textContent);
+        if (node.tagName === "button" && node.children[1]) {
+            out.push(node.children[1].textContent);
+        }
         for (const child of node.children || []) walk(child);
     };
     walk(w.byId.apps);
     return out;
 };
+// The grouped flow as tokens: "|Category" for an inline
+// divider chip, the label for a tile, in grid order.
+const flow = w => w.byId.apps.children.map(node =>
+    node.className === "category-divider"
+        ? "|" + node.textContent
+        : node.children[1].textContent);
 
 function mockBridge(items) {
     const calls = [];
@@ -279,62 +291,122 @@ async function loadedWidget() {
     assert.ok(types.includes("gestureRegion"), "gesture region declared");
 }
 
-// --- Tall cell: frecency first — most-used grid fills the
-//     viewport, categories are a condensed collapsed index
-//     below it (no tiles/icons until expanded), whole pool
-//     requested.
+// --- Tall cell: one most-used grid, frecency first, with
+//     weak category grouping — divider chips inline in the
+//     flow, no separate sections or collapsed index, whole
+//     pool in the one scrolling grid.
+async function tallWidget(items) {
+    const w = loadWidget();
+    w.card.clientHeight = 900;
+    w.sandbox.frecency = mockBridge(items);
+    w.fireWindow("frecency-ready");
+    await flush();
+    return w;
+}
 {
     const many = Array.from({length: 60}, (_, i) => ({
         label: "App " + i, component: "com.example.a" + i + "/.Main",
         category: i % 2 ? "Odd" : "Even",
     }));
-    const w = loadWidget();
-    w.card.clientHeight = 900;
-    w.sandbox.frecency = mockBridge(many);
-    w.fireWindow("frecency-ready");
-    await flush();
-    assert.equal(w.byId.apps.classList.contains("sectioned"), true,
+    const w = await tallWidget(many);
+    assert.equal(w.byId.apps.classList.contains("grouped"), true,
         "tall cell scrolls internally");
-    const headers = w.byId.apps.children
-        .filter(c => c.className === "section-header")
-        .map(c => c.textContent);
-    assert.deepEqual(headers, ["Most used", "Categories"],
-        "frecency is the top level, categories secondary");
-    // Most-used grid: frecency order, fills most of the cell.
-    const topLabels = labels(w);
-    assert.ok(topLabels.length >= 24 && topLabels.length < 60,
-        "most-used grid is condensed, not the whole pool");
-    assert.equal(topLabels[0], "App 0", "frecency order first");
-    assert.equal(topLabels[topLabels.length - 1],
-        "App " + (topLabels.length - 1), "top grid is a frecency prefix");
-    // Collapsed category rows: name + remaining count, no tiles.
-    const rows = w.byId.apps.children
-        .filter(c => c.className === "category-row");
-    assert.deepEqual(rows.map(r => r.children[0].textContent),
-        ["Even", "Odd"], "category index ordered by best remaining member");
-    const iconCallsBefore = w.sandbox.frecency.calls
-        .filter(c => c.type === "appIcon").length;
-    assert.ok(iconCallsBefore <= topLabels.length,
-        "collapsed categories fetch no icons");
-    // Expanding a category renders only its remaining apps.
-    rows[0].dispatch("click");
-    await flush();
-    const expanded = labels(w);
-    assert.ok(expanded.length > topLabels.length,
-        "expanded category adds its tiles");
-    assert.ok(expanded.slice(topLabels.length)
-        .every(label => Number(label.slice(4)) % 2 === 0),
-        "expanded section holds only that category's remainder");
-    // Collapsing again removes them.
-    const rows2 = w.byId.apps.children
-        .filter(c => c.className === "category-row");
-    rows2[0].dispatch("click");
-    await flush();
-    assert.equal(labels(w).length, topLabels.length,
-        "collapse removes category tiles");
+    assert.equal(labels(w).length, 60,
+        "whole pool in the one grid, nothing behind an index");
+    assert.deepEqual([...labels(w)].sort(
+        (a, b) => Number(a.slice(4)) - Number(b.slice(4))),
+        many.map(item => item.label), "grouping is a permutation");
+    // Weak, not global: alternating categories cluster
+    // locally and the divider repeats, instead of two
+    // pool-wide Even/Odd sections. First cluster anchors on
+    // App 0 and pulls evens from the next three rows only.
+    assert.deepEqual(flow(w).slice(0, 9),
+        ["|Even", "App 0", "App 2", "App 4", "App 6", "App 8",
+            "App 10", "App 12", "|Odd"],
+        "first cluster pulls nearby same-category apps forward");
+    const dividers = flow(w).filter(token => token.startsWith("|"));
+    assert.ok(dividers.length > 2, "dividers repeat down the flow");
+    assert.ok(dividers.filter(token => token === "|Even").length > 1,
+        "a category forms several weak clusters, not one section");
+    assert.equal(w.byId.apps.children
+        .some(c => c.className === "category-row"), false,
+        "no collapsed category index");
     const projection = w.sandbox.frecency.calls
         .find(c => c.type === "dataProjection");
     assert.equal(projection.fields.limit, 512, "requests whole pool");
+}
+
+// --- Weak grouping mechanics: adjacent same-category apps
+//     cluster stably behind one divider (ungrouped under
+//     its own), cluster anchors keep frecency order, and a
+//     same-category app beyond the three-row lookahead is
+//     not pulled across the pool.
+{
+    const mix = [
+        ["Travel One", "Travel"], ["Work One", "Work"],
+        ["Travel Two", "Travel"], ["Loose One", null],
+        ["Work Two", "Work"], ["Travel Three", "Travel"],
+        ["Loose Two", null],
+    ].map(([label, category], i) => ({
+        label, category, component: "com.example.m" + i + "/.Main",
+    }));
+    const w = await tallWidget(mix);
+    assert.deepEqual(flow(w),
+        ["|Travel", "Travel One", "Travel Two", "Travel Three",
+            "|Work", "Work One", "Work Two",
+            "|Ungrouped", "Loose One", "Loose Two"],
+        "stable local clusters, every run labelled");
+}
+{
+    // Alpha Two sits past the lookahead (4 cols x 3 rows =
+    // 12 remaining apps examined) behind twelve singleton
+    // categories: it must not jump them, and gets a second
+    // Alpha divider where it lands.
+    const far = [
+        {label: "Alpha One", category: "Alpha",
+            component: "com.example.alpha1/.Main"},
+        ...Array.from({length: 12}, (_, i) => ({
+            label: "Solo " + i, category: "Cat " + i,
+            component: "com.example.solo" + i + "/.Main",
+        })),
+        {label: "Alpha Two", category: "Alpha",
+            component: "com.example.alpha2/.Main"},
+    ];
+    const w = await tallWidget(far);
+    assert.deepEqual(labels(w), far.map(item => item.label),
+        "nothing beyond the lookahead is pulled forward");
+    assert.deepEqual(flow(w).filter(token => token === "|Alpha"),
+        ["|Alpha", "|Alpha"], "far repeat forms its own cluster");
+    assert.deepEqual(flow(w).slice(-2), ["|Alpha", "Alpha Two"],
+        "second Alpha cluster lands at its frecency place");
+}
+
+// --- Filtering a tall cell refills the dividers over the
+//     filtered set: search narrows, clusters regroup, and
+//     dividers for filtered-out categories disappear.
+{
+    const pool = [
+        ["Alpha One", "Travel"], ["Beta One", "Work"],
+        ["Alpha Two", "Travel"], ["Gamma One", "Media"],
+        ["Beta Two", "Work"],
+    ].map(([label, category], i) => ({
+        label, category, component: "com.example.f" + i + "/.Main",
+    }));
+    const w = await tallWidget(pool);
+    assert.deepEqual(flow(w),
+        ["|Travel", "Alpha One", "Alpha Two",
+            "|Work", "Beta One", "Beta Two",
+            "|Media", "Gamma One"],
+        "unfiltered grouped flow");
+    w.byId.search.value = "two";
+    w.byId.search.dispatch("input");
+    assert.deepEqual(flow(w),
+        ["|Travel", "Alpha Two", "|Work", "Beta Two"],
+        "search refills dividers over the filtered set");
+    w.byId.search.value = "";
+    w.byId.search.dispatch("input");
+    assert.equal(flow(w).filter(token => token === "|Media").length, 1,
+        "clearing the search restores the full grouping");
 }
 
 // Radial group-filter helpers. The pad rect is 716x480 and
@@ -422,6 +494,27 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
         "cancel restores the previous filter");
 }
 
+// --- Letter filter in a tall cell refills dividers over
+//     the filtered set, dock apps included while filtering.
+{
+    const w = await tallWidget(ITEMS);
+    assert.deepEqual(flow(w),
+        ["|Travel", "Google Maps",
+            "|Productivity", "Gmail", "Calendar"],
+        "tall unfiltered flow hides the dock app");
+    down(w);
+    moveTo(w, direction(SECTOR.C));
+    assert.deepEqual(flow(w),
+        ["|Productivity", "Calendar", "|Media", "Camera"],
+        "letter filter regroups with refilled dividers");
+    up(w, direction(SECTOR.C));
+    w.byId.clear.dispatch("click");
+    assert.deepEqual(flow(w),
+        ["|Travel", "Google Maps",
+            "|Productivity", "Gmail", "Calendar"],
+        "clearing restores the unfiltered grouping");
+}
+
 // --- Many initials: six most common letters + Other sector.
 {
     const pool = [];
@@ -455,7 +548,7 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
 
 // --- Unified options (0.75.0): columns/iconSizeDp override
 //     the fit, showLabels=false is icon-only and denser, a
-//     tall sectioned cell defaults to the smaller 48px icon,
+//     tall grouped cell defaults to the smaller 44px icon,
 //     and invalid option values sanitize back to auto.
 {
     // Flat default stays 56px / four columns.
@@ -472,7 +565,7 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
     w.sandbox.frecency = mockBridge(many);
     w.fireWindow("frecency-ready");
     await flush();
-    assert.equal(w.byId.apps.classList.contains("sectioned"), true);
+    assert.equal(w.byId.apps.classList.contains("grouped"), true);
     assert.equal(w.card.style["--icon"], "44px",
         "tall default icon is the condensed 44");
 }

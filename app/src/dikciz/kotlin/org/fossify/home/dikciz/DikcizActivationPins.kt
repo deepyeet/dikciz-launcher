@@ -151,6 +151,11 @@ internal object DikcizActivationPins {
             "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
         ),
         "frecency-apps" to setOf(
+            // 0.78.0: weak category grouping in the tall
+            // layout (inline divider chips in one most-used
+            // grid; no category sections/index). Fields
+            // version unchanged.
+            "1465138a259d257a078fff0f374686f3fe9cc71496d569092788bf66ac703f20",
             // 0.77.0: frecency-first tall layout (most-used
             // grid + collapsed category index), lazy icons.
             // Fields version unchanged.

@@ -24,12 +24,6 @@
     // always paints one of these states; it is never a blank
     // box while data is on its way.
     let loadState = "loading";
-    // Categories the owner has expanded in the tall layout.
-    // Collapsed by default: frecency is the top level, the
-    // category list below it is a condensed index, and a
-    // collapsed category renders no tiles (and fetches no
-    // icons) until tapped open.
-    const expandedCategories = new Set();
     // Last load failure as {code, message}, shown verbatim
     // in the error panel (0.76.0): a bare "Couldn't load"
     // hid a schema rejection for a whole release.
@@ -96,22 +90,41 @@
             inGroup(item.label, groupFilter) &&
             fuzzyMatches(item.label, query));
     }
-    // Category sections for a tall cell: group by the
-    // owner's app-group title from the projection, frecency
-    // order preserved inside each section, sections ordered
-    // by their best-ranked member, "More" (ungrouped) last.
-    function sectionsOf(visible) {
-        const byCategory = new Map();
-        visible.forEach((item, index) => {
-            const category = item.category || null;
-            if (!byCategory.has(category)) {
-                byCategory.set(category, {category, first: index, items: []});
+    // Weak category grouping for a tall cell: frecency stays
+    // the primary order and category only clusters locally.
+    // Each cluster anchors on the highest-ranked remaining
+    // app, then pulls same-category apps forward only from
+    // the next `lookahead` remaining apps (three grid rows,
+    // set by the caller). A same-category app farther down
+    // is not pulled across the pool — it anchors or joins a
+    // later cluster with its own divider — so no app jumps
+    // more than `lookahead` places and the top of the grid
+    // is still the most-used apps. Stable throughout:
+    // frecency order holds inside a cluster and among the
+    // apps a cluster skips. Ungrouped apps cluster under
+    // their own divider like any other category, so every
+    // run in the flow is labelled.
+    function weaklyGrouped(visible, lookahead) {
+        const categoryOf = item => item.category || "Ungrouped";
+        const remaining = visible.slice();
+        const clusters = [];
+        while (remaining.length) {
+            const first = remaining.shift();
+            const category = categoryOf(first);
+            const cluster = {category, items: [first]};
+            let examined = 0;
+            for (let index = 0;
+                    index < remaining.length && examined < lookahead;) {
+                examined += 1;
+                if (categoryOf(remaining[index]) === category) {
+                    cluster.items.push(remaining.splice(index, 1)[0]);
+                } else {
+                    index += 1;
+                }
             }
-            byCategory.get(category).items.push(item);
-        });
-        return [...byCategory.values()].sort((a, b) =>
-            (a.category === null) - (b.category === null) ||
-            a.first - b.first);
+            clusters.push(cluster);
+        }
+        return clusters;
     }
     // Unified widget options (0.75.0): widgetManage patch
     // {options:{columns, iconSizeDp, showLabels}} merges
@@ -135,14 +148,14 @@
     // full width, matching the launcher's own four-across
     // lattice (narrower cells step down); icons step
     // 56 -> 48 -> 40px before a row is dropped. A tall
-    // (sectioned, scrolling) cell defaults to the smaller
-    // 48px icon so more of the pool is on screen; explicit
+    // (grouped, scrolling) cell defaults to the smaller
+    // 44px icon so more of the pool is on screen; explicit
     // options override columns/icon, and showLabels=false
     // drops the label line for denser rows.
     // A zero/unmeasured cell (first paint, offscreen page)
     // falls back to the viewport so the first render still
     // lays out a real grid instead of collapsing.
-    const SECTION_MIN_HEIGHT = 430;
+    const GROUPED_MIN_HEIGHT = 430;
     function fit() {
         const options = widgetOptions();
         const cardWidth = card.clientWidth || globalThis.innerWidth || 360;
@@ -155,7 +168,7 @@
         const labelHeight = options.showLabels ? 18 : 0;
         const rowHeight = icon => icon + labelHeight + 14;
         let icon = options.iconSizeDp ||
-            (cardHeight >= SECTION_MIN_HEIGHT ? 44 : 56);
+            (cardHeight >= GROUPED_MIN_HEIGHT ? 44 : 56);
         let rows = Math.floor((height + 14) / rowHeight(icon));
         if (!options.iconSizeDp && rows < 2) {
             icon = 48;
@@ -249,8 +262,8 @@
                 showIcon(iconCache.get(item.component));
             } else if (typeof IntersectionObserver === "function") {
                 // Lazy: only fetch when the tile nears the
-                // viewport, so a long expanded category or a
-                // broad filter never queues the whole pool
+                // viewport, so the whole grouped pool or a
+                // broad filter never queues every icon
                 // ahead of the icons actually on screen.
                 const observer = new IntersectionObserver(entries => {
                     if (entries.some(entry => entry.isIntersecting)) {
@@ -267,12 +280,12 @@
         }
         return button;
     }
-    // Tall cells section by category and scroll inside the
-    // widget; short cells keep the flat fit-to-cell grid.
+    // Tall cells weakly group by category and scroll inside
+    // the widget; short cells keep the flat fit-to-cell grid.
     let declaredScroll = "";
-    function declareScrollRegion(grid, sectioned) {
-        const canUp = sectioned && grid.scrollTop > 1;
-        const canDown = sectioned &&
+    function declareScrollRegion(grid, grouped) {
+        const canUp = grouped && grid.scrollTop > 1;
+        const canDown = grouped &&
             grid.scrollTop + grid.clientHeight < grid.scrollHeight - 1;
         const key = canUp + "/" + canDown;
         if (key === declaredScroll) return;
@@ -294,7 +307,7 @@
         const visible = visibleItems();
         if (!visible.length) {
             grid.replaceChildren();
-            grid.classList.remove("sectioned");
+            grid.classList.remove("grouped");
             if (loadState === "loading") {
                 showPanel("Loading apps…", "");
             } else if (loadState === "consent") {
@@ -320,84 +333,38 @@
         }
         const scrollBefore = grid.scrollTop || 0;
         const filtering = !!query || !!groupFilter;
-        // Tall unfiltered cell: frecency first. The most-used
-        // grid fills most of the viewport; below it a
-        // condensed, collapsed category index (name, count,
-        // preview) expands on tap. Category is the secondary
-        // grouping, never the top level — the 0.75 layout
-        // sectioned the whole pool by category, so the apps
-        // actually used were scattered across huge sections
-        // and every tile fetched an icon up front.
-        const tall = cardHeight >= SECTION_MIN_HEIGHT;
-        const sectioned = tall && visible.length > count;
-        grid.classList.toggle("sectioned", sectioned);
+        // Tall cell: one most-used grid, frecency first, with
+        // category as a weak local grouping — divider chips
+        // sit inline in the flow between clusters (a b c |
+        // d e | f g h), never as separate sections or an
+        // index below the grid. The whole pool scrolls in
+        // the one grid; icons stay lazy, so off-screen
+        // clusters fetch nothing. Filtering re-runs the same
+        // grouping over the filtered set, so dividers refill
+        // to match what is shown; the render stays capped
+        // while filtering so a broad letter never builds
+        // hundreds of tiles, with a "+N more" note.
+        const grouped = cardHeight >= GROUPED_MIN_HEIGHT;
+        grid.classList.toggle("grouped", grouped);
         grid.replaceChildren();
-        const appendGrid = list => {
-            const sectionGrid = document.createElement("div");
-            sectionGrid.className = "section-grid";
-            sectionGrid.style.gridTemplateColumns =
+        if (grouped) {
+            grid.style.gridTemplateColumns =
                 "repeat(" + cols + ",minmax(0,1fr))";
-            for (const item of list) {
-                sectionGrid.append(tile(item, icon, showLabels));
-            }
-            grid.append(sectionGrid);
-            return sectionGrid;
-        };
-        const appendHeader = text => {
-            const header = document.createElement("div");
-            header.className = "section-header";
-            header.textContent = text;
-            grid.append(header);
-        };
-        if (sectioned && !filtering) {
-            grid.style.gridTemplateColumns = "";
             grid.style.gridTemplateRows = "";
-            // Most-used fills the viewport minus roughly two
-            // rows, so the category index peeks below it.
-            const topCount = Math.min(visible.length,
-                cols * Math.max(2, rows - 2));
-            const top = visible.slice(0, topCount);
-            const rest = visible.slice(topCount);
-            appendHeader("Most used");
-            appendGrid(top);
-            if (rest.length) {
-                appendHeader("Categories");
-                for (const section of sectionsOf(rest)) {
-                    const name = section.category || "Ungrouped";
-                    const expanded = expandedCategories.has(name);
-                    const row = document.createElement("button");
-                    row.type = "button";
-                    row.className = "category-row";
-                    row.setAttribute("aria-expanded", String(expanded));
-                    const title = document.createElement("span");
-                    title.className = "category-name";
-                    title.textContent = name;
-                    const preview = document.createElement("span");
-                    preview.className = "category-preview";
-                    preview.textContent = section.items.slice(0, 3)
-                        .map(item => item.label).join(", ");
-                    const meta = document.createElement("span");
-                    meta.className = "category-meta";
-                    meta.textContent = section.items.length +
-                        (expanded ? " \u25be" : " \u25b8");
-                    row.append(title, preview, meta);
-                    row.addEventListener("click", () => {
-                        if (expanded) expandedCategories.delete(name);
-                        else expandedCategories.add(name);
-                        render();
-                    });
-                    grid.append(row);
-                    if (expanded) appendGrid(section.items);
+            const shown = filtering ? visible.slice(0, 64) : visible;
+            for (const cluster of weaklyGrouped(shown, cols * 3)) {
+                const divider = document.createElement("div");
+                divider.className = "category-divider";
+                divider.textContent = cluster.category;
+                divider.title = cluster.category;
+                divider.setAttribute("role", "separator");
+                divider.setAttribute("aria-label",
+                    cluster.category + " apps");
+                grid.append(divider);
+                for (const item of cluster.items) {
+                    grid.append(tile(item, icon, showLabels));
                 }
             }
-        } else if (sectioned) {
-            // Filtering: flat frecency results, capped render
-            // so a broad letter never builds hundreds of
-            // tiles/icons; refine to see the rest.
-            grid.style.gridTemplateColumns = "";
-            grid.style.gridTemplateRows = "";
-            const shown = visible.slice(0, 64);
-            appendGrid(shown);
             if (visible.length > shown.length) {
                 const more = document.createElement("div");
                 more.className = "more-note";
@@ -416,10 +383,10 @@
                 grid.append(tile(item, icon, showLabels));
             }
         }
-        if (sectioned && scrollBefore) grid.scrollTop = scrollBefore;
+        if (grouped && scrollBefore) grid.scrollTop = scrollBefore;
         // Clear appearing/disappearing shifts the Aa button.
         declareGestureRegion();
-        declareScrollRegion(grid, sectioned);
+        declareScrollRegion(grid, grouped);
     }
     const iconQueue = [];
     const iconQueued = new Set();
@@ -474,7 +441,7 @@
     }
     byId("apps").addEventListener("scroll", () => {
         declareScrollRegion(byId("apps"),
-            byId("apps").classList.contains("sectioned"));
+            byId("apps").classList.contains("grouped"));
     }, {passive: true});
     searchInput.addEventListener("input", () => applyQuery(searchInput.value));
     searchInput.addEventListener("keydown", event => {
