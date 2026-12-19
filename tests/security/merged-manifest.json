@@ -52,13 +52,6 @@
   {
    "authorities": null,
    "exported": "true",
-   "name": "org.fossify.home.dikciz.DikcizTaskerPluginEditActivity",
-   "permission": null,
-   "tag": "activity"
-  },
-  {
-   "authorities": null,
-   "exported": "true",
    "name": "org.fossify.home.dikciz.DikcizLauncherEntry",
    "permission": null,
    "tag": "activity-alias"
@@ -102,20 +95,6 @@
    "authorities": null,
    "exported": "false",
    "name": "org.fossify.home.dikciz.DikcizAskMuseReceiver",
-   "permission": null,
-   "tag": "receiver"
-  },
-  {
-   "authorities": null,
-   "exported": "true",
-   "name": "org.fossify.home.dikciz.DikcizTaskerInboundReceiver",
-   "permission": null,
-   "tag": "receiver"
-  },
-  {
-   "authorities": null,
-   "exported": "true",
-   "name": "org.fossify.home.dikciz.DikcizTaskerPluginFireReceiver",
    "permission": null,
    "tag": "receiver"
   },
