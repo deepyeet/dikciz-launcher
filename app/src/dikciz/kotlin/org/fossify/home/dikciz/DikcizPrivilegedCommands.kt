@@ -213,6 +213,7 @@ internal object DikcizPrivilegedCommands {
         ),
         DikcizPrivileged.FEATURE_SHIZUKU to setOf(
             "commandShell", "commandDeviceControl",
+            "appActionSubset",
         ),
     )
 
