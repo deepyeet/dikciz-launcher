@@ -97,6 +97,37 @@ internal class DikcizHtmlWidgetView(
     var scrollDeclaration: ScrollDeclaration? = null
         private set
 
+    /**
+     * Gesture-region declaration from widget JavaScript
+     * (`gestureRegion` host command), honoured only for
+     * bundled-shipped source like [scrollDeclaration]. The home
+     * gesture detector reads it through the activity's gesture
+     * context; the long-press listener below reads it directly.
+     */
+    @Volatile
+    var gestureDeclaration: DikcizWidgetGestureRegion? = null
+        private set
+
+    /**
+     * Whether a touch starting at raw screen coordinates belongs
+     * to the declared gesture region (or the widget gesture is
+     * already active). Converts through this view's screen
+     * location and the WebView page scale, the inverse of the
+     * CSS-pixel rect the widget declared.
+     */
+    fun isGestureRegionStart(rawX: Float, rawY: Float): Boolean {
+        val declaration = gestureDeclaration ?: return false
+        if (declaration.active) return true
+        val location = IntArray(2)
+        getLocationOnScreen(location)
+        val scale = pageScale.takeIf { it > 0f }
+            ?: context.resources.displayMetrics.density
+        return declaration.contains(
+            (rawX - location[0]) / scale,
+            (rawY - location[1]) / scale,
+        )
+    }
+
     private val isBundledSource: Boolean by lazy {
         DikcizActivationPins.bundledSourceHash(
             widget.html, widget.css, widget.javascript,
@@ -111,7 +142,18 @@ internal class DikcizHtmlWidgetView(
             override fun onDown(event: MotionEvent): Boolean = true
 
             override fun onLongPress(event: MotionEvent) {
-                onLongClick()
+                // Holding a declared gesture control (letter pad)
+                // or dwelling while its gesture is active is
+                // widget input, not a request for edit actions.
+                // Event coordinates are WebView pixels; the
+                // declaration is in CSS pixels.
+                val scale = pageScale.takeIf { it > 0f }
+                    ?: context.resources.displayMetrics.density
+                val suppressed = gestureDeclaration
+                    ?.suppressesLongPress(
+                        event.x / scale, event.y / scale,
+                    ) == true
+                if (!suppressed) onLongClick()
             }
         },
     )
@@ -206,6 +248,17 @@ internal class DikcizHtmlWidgetView(
             isLongClickable = true
             setOnTouchListener { _, event ->
                 documentGestures.onTouchEvent(event)
+                // A finished touch cannot leave the gesture
+                // declared active (missed pointercancel, JS
+                // error): the rect stays, the active flag clears,
+                // so paging/long-press outside the region recover.
+                if (event.actionMasked == MotionEvent.ACTION_UP ||
+                    event.actionMasked == MotionEvent.ACTION_CANCEL
+                ) {
+                    gestureDeclaration?.takeIf { it.active }?.let {
+                        gestureDeclaration = it.copy(active = false)
+                    }
+                }
                 false
             }
             setOnLongClickListener { true }
@@ -314,6 +367,10 @@ internal class DikcizHtmlWidgetView(
     private fun loadWidget() {
         generation++
         isBridgeReady = false
+        // Fresh document re-declares its gesture region on
+        // layout; never honour a stale rect/active flag from the
+        // previous document.
+        gestureDeclaration = null
         deliveredState = currentState.toString()
         deliveredItemStates = widgetContext.optJSONObject(DikcizHtmlWidgetStateStore.ITEM_STATES_FIELD)?.toString()
             ?: widget.serializedItemStates
@@ -340,6 +397,7 @@ internal class DikcizHtmlWidgetView(
             widget.id,
             { request ->
                 val reply = interceptScrollRegion(request)
+                    ?: interceptGestureRegion(request)
                     ?: executeCommand(request)
                 observeDataProjection(request, reply.response)
                 reply
@@ -662,6 +720,70 @@ internal class DikcizHtmlWidgetView(
         ) {}
     }
 
+    /**
+     * Host-protocol `gestureRegion` declaration: widget JS reports
+     * the CSS-pixel rect of its hold-and-swipe control (declared
+     * on layout, before any touch, so the native detector can
+     * carve the touch out at ACTION_DOWN) and whether the
+     * gesture is active. Same trust shape as `scrollRegion`:
+     * never reaches the command registry, steers touch
+     * precedence only, bundled-shipped source only, malformed
+     * declarations ignored with a plain failure reply.
+     */
+    private fun interceptGestureRegion(
+        request: JSONObject,
+    ): DikcizLocalCommands.Reply? {
+        if (request.optString(DikcizAutomationControlPlane.KEY_TYPE) !=
+            COMMAND_GESTURE_REGION
+        ) {
+            return null
+        }
+        val requestID =
+            request.opt(DikcizAutomationControlPlane.KEY_REQUEST_ID)
+        val left = (request.opt("left") as? Number)?.toDouble()
+        val top = (request.opt("top") as? Number)?.toDouble()
+        val right = (request.opt("right") as? Number)?.toDouble()
+        val bottom = (request.opt("bottom") as? Number)?.toDouble()
+        val active = request.opt("active") as? Boolean
+        val declaration = if (
+            left != null && top != null && right != null &&
+            bottom != null && active != null
+        ) {
+            DikcizWidgetGestureRegion.validated(
+                left, top, right, bottom, active,
+            )
+        } else {
+            null
+        }
+        if (declaration == null) {
+            return DikcizLocalCommands.failure(
+                requestID,
+                DikcizAutomationControlPlane.ERROR_VALIDATION_FAILED,
+                "gestureRegion needs numeric left/top/right/bottom " +
+                    "forming a bounded rect and boolean active",
+            )
+        }
+        if (isBundledSource) {
+            gestureDeclaration = declaration
+        }
+        val response = JSONObject()
+            .put(
+                DikcizAutomationControlPlane.KEY_TYPE,
+                DikcizAutomationControlPlane.TYPE_RESULT,
+            )
+            .put(
+                DikcizAutomationControlPlane.KEY_REQUEST_ID,
+                requestID ?: JSONObject.NULL,
+            )
+            .put(
+                DikcizAutomationControlPlane.KEY_RESULT,
+                JSONObject().put("declared", isBundledSource),
+            )
+        return DikcizLocalCommands.Reply(
+            response, COMMAND_GESTURE_REGION,
+        ) {}
+    }
+
     fun requestContentHeight(): Boolean {
         if (isReleased || messagePort == null) {
             return false
@@ -849,6 +971,7 @@ internal class DikcizHtmlWidgetView(
         const val CONSENT_OVERLAY_MARGIN_DP = 12
         const val CONTENT_HEIGHT_MESSAGE_TYPE = "htmlContentHeight"
         const val COMMAND_SCROLL_REGION = "scrollRegion"
+        const val COMMAND_GESTURE_REGION = "gestureRegion"
         const val CONTENT_HEIGHT_REQUEST_JAVASCRIPT = "window.dikciz?.fitContent?.()"
         const val EMPTY_DOCUMENT_BYTES = 0
         const val EVENT_CONSOLE = "html_widget_console"

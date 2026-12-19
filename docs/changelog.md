@@ -21,7 +21,10 @@ nav_order: 10
   state and no separate variable slot, so the whole row may
   reorder on a refresh; with suggestions disabled it is a
   plain frecency fill. Set it via `chromeSet` or on-phone
-  under Settings > Dock (new picker for all four modes).
+  under Settings > Dock (new picker for all four modes; it
+  shows the effective mode and, under a profile dock-mode
+  override, labels the override and writes through to that
+  profile instead of the shadowed base value).
   The chrome shortcuts/toggles row below stays separate
   and configurable. Downgrade note: older builds reject
   the unknown `predictive` dock mode value.
@@ -31,7 +34,11 @@ nav_order: 10
   button. The **Aa** button is a gesture-search prototype:
   hold it, swipe across the letter pad to build a query
   (shown live, repeated letters deduped), release to apply
-  the filter. Fit-to-cell sizing accounts for the search
+  the filter. The widget declares the **Aa** button as a
+  native gesture region, so the pad swipe is never stolen by
+  page-swipe navigation and holding it does not pop the
+  widget edit actions (long-press elsewhere on the widget
+  still does). Fit-to-cell sizing accounts for the search
   row. Placed copies refresh on upgrade and keep their
   existing data consent (projection fields unchanged).
 

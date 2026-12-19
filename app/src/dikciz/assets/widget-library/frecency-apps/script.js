@@ -117,6 +117,8 @@
             }
             grid.append(button);
         }
+        // Clear appearing/disappearing shifts the Aa button.
+        declareGestureRegion();
     }
     function applyQuery(value) {
         query = value;
@@ -143,6 +145,30 @@
     }
     let gestureLetters = "";
     let gesturePointerId = null;
+    // Native carve-out: declare the Aa button's rect as a
+    // gesture region ahead of any touch (like agenda's
+    // scrollRegion), so a hold-and-swipe starting there is
+    // letter input — native paging and long-press edit actions
+    // yield. Re-declared when layout moves the button (resize,
+    // Clear appearing) and with active=true while swiping.
+    // Coordinates are CSS pixels in the widget viewport.
+    let declaredGestureRegion = "";
+    let gestureRegionActive = false;
+    function declareGestureRegion(active) {
+        if (active !== undefined) gestureRegionActive = !!active;
+        const rect = gestureButton.getBoundingClientRect();
+        const region = {
+            left: rect.left, top: rect.top,
+            right: rect.right, bottom: rect.bottom,
+            active: gestureRegionActive,
+        };
+        const key = [region.left, region.top, region.right,
+            region.bottom, region.active].join("/");
+        if (key === declaredGestureRegion) return;
+        declaredGestureRegion = key;
+        frecency.command("gestureRegion", region)
+            .catch(() => { declaredGestureRegion = ""; });
+    }
     function gestureLetterAt(clientX, clientY) {
         const rect = lettersBox.getBoundingClientRect();
         if (clientX < rect.left || clientX >= rect.right ||
@@ -169,6 +195,7 @@
             cell.classList.toggle("active", cell.textContent === letter));
     }
     function gestureEnd(apply) {
+        declareGestureRegion(false);
         letterPad.hidden = true;
         gesturePointerId = null;
         letterCells.forEach(cell => cell.classList.remove("active"));
@@ -178,6 +205,7 @@
     }
     gestureButton.addEventListener("pointerdown", event => {
         event.preventDefault();
+        declareGestureRegion(true);
         gesturePointerId = event.pointerId;
         gestureLetters = "";
         gestureQuery.textContent = "";
@@ -202,7 +230,11 @@
         byId("empty").hidden = false;
         byId("apps").hidden = true;
     }
-    new ResizeObserver(() => { if (items.length) render(); }).observe(card);
+    new ResizeObserver(() => {
+        declareGestureRegion();
+        if (items.length) render();
+    }).observe(card);
+    declareGestureRegion();
     async function refresh() {
         try {
             const result = await frecency.command("dataProjection",

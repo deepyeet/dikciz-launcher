@@ -154,6 +154,9 @@ internal object DikcizActivationPins {
             // 0.72.0: in-widget search + gesture letter pad.
             // Fields version unchanged, so placed copies refresh
             // and consent carries over without re-prompting.
+            // Second hash: letter pad declares its gesture
+            // region to native (paging/long-press carve-out).
+            "24cb542aac67bf3bbdab0d476c003a48558de5cc4d5101fc93ae1e33d5140701",
             "1aeaf55b2fed0f8e2ccdc0eeb9db227c6b22a1eb7deb221d7bc85e85da3b5af3",
             "21b4d63559ae227de12185a1e1afbe249fde410b00fc9518f0d5e9525aaf049f",
             "2a97dc647dce5e35ad5034224a6382012f46c02c93d72c4357d420f797b04709",

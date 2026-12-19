@@ -23,6 +23,8 @@ import kotlin.math.abs
  * dock app under the finger. The gesture map: canvas swipes page
  * (horizontal = column, vertical = row); swipe-up opens the
  * drawer only from the dock/recents row or the bottom-edge zone.
+ * A touch starting in a bundled widget's declared gesture region
+ * (letter pad) is never tracked at all.
  *
  * Presence safety: the context supplier reports keyguard/drawer/
  * dialog/safe-mode/editing state and the resolver refuses every
@@ -93,6 +95,16 @@ internal class DikcizHomeGestureDetector(
         initialY = event.rawY
         downTimeMilliseconds = event.eventTime
         startContext = gestureContext(event.rawX, event.rawY)
+        // Gesture-region start (letter pad): never track the
+        // touch, so no threshold crossing can claim it for
+        // paging/a mapping and no long-press timer is armed.
+        // The child widget receives the whole swipe untouched;
+        // precedence resolves the same start to Ignore for any
+        // path that still asks (double-tap bookkeeping).
+        if (startContext?.startOnWidgetGestureRegion == true) {
+            isTrackingCandidate = false
+            return
+        }
         isTrackingCandidate = true
         // Long-press is empty-space only; the resolver enforces it,
         // but only arm the timer when it could possibly fire so a

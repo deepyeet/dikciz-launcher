@@ -101,6 +101,49 @@ internal object DikcizProfiles {
         )
     }
 
+    /**
+     * The active profile when it overrides the dock mode, else
+     * null. Settings surfaces use this to label the override
+     * instead of silently editing the shadowed base value.
+     */
+    fun activeDockModeOverride(
+        configuration: HomeConfiguration,
+    ): DikcizLayoutProfile? {
+        if (!configuration.profiles.materialized) return null
+        return activeProfile(configuration)
+            .takeIf { it.dockMode != null }
+    }
+
+    /**
+     * Write a dock-mode choice where it takes effect: through to
+     * the active profile when that profile overrides the mode
+     * (editing base chrome there is a visible no-op — the
+     * override keeps winning at render), otherwise to base
+     * chrome. The shadowed value is left untouched either way,
+     * so other profiles keep their mode. Pure: the caller saves
+     * the returned configuration as one revision.
+     */
+    fun withEffectiveDockMode(
+        configuration: HomeConfiguration,
+        mode: DikcizDockMode,
+    ): HomeConfiguration {
+        val override = activeDockModeOverride(configuration)
+            ?: return configuration.copy(
+                chrome = configuration.chrome.copy(dockMode = mode),
+            )
+        return configuration.copy(
+            profiles = configuration.profiles.copy(
+                profiles = configuration.profiles.profiles.map { profile ->
+                    if (profile.id == override.id) {
+                        profile.copy(dockMode = mode)
+                    } else {
+                        profile
+                    }
+                },
+            ),
+        )
+    }
+
     /** Effective gestures: profile override over base. */
     fun effectiveGestures(
         configuration: HomeConfiguration,

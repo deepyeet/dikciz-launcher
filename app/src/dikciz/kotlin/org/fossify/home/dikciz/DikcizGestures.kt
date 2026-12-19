@@ -314,6 +314,16 @@ internal data class DikcizGestureContext(
     val widgetCanScrollDown: Boolean = false,
     /** Within the widget's left/right edge strip: always pages. */
     val startInWidgetEdgeStrip: Boolean = false,
+    /**
+     * Touch started inside a bundled widget's declared gesture
+     * region (the frequent-apps Aa letter pad), or while that
+     * widget gesture is active. The widget owns the whole touch:
+     * no paging, no mapped gesture, no drawer swipe-up — the
+     * swipe is letter input, not navigation. Wins over the
+     * edge strip and the bottom zone, which would otherwise
+     * steal a pad swipe starting near a widget edge.
+     */
+    val startOnWidgetGestureRegion: Boolean = false,
     val startInBottomZone: Boolean = false,
     /** A visible page exists in the direction paging would move. */
     val hasPageToLeft: Boolean = false,
@@ -473,6 +483,70 @@ internal object DikcizDndPinStore {
     )
 }
 
+/**
+ * Bundled-widget gesture-region declaration (`gestureRegion` host
+ * command, the gesture analogue of `scrollRegion`): the widget
+ * reports the CSS-pixel rect of a hold-and-swipe control inside
+ * its own viewport (declared ahead of any touch, on layout), plus
+ * whether that gesture is currently active. Honoured only for
+ * bundled-shipped source, like the scroll declaration, so an
+ * owner-authored widget cannot carve itself out of paging or
+ * long-press editing. The rect is size-capped: a carve-out is a
+ * control, not the whole card, so paging and long-press edit
+ * stay reachable everywhere else on the widget.
+ */
+internal data class DikcizWidgetGestureRegion(
+    val left: Float,
+    val top: Float,
+    val right: Float,
+    val bottom: Float,
+    val active: Boolean = false,
+) {
+    /** CSS-pixel point inside the declared rect. */
+    fun contains(x: Float, y: Float): Boolean =
+        x >= left && x < right && y >= top && y < bottom
+
+    /**
+     * Native long-press (widget edit actions) is suppressed for a
+     * press starting in the region — holding the control is how
+     * the widget gesture starts — and anywhere on the widget
+     * while the gesture is active, so dwelling over the pad it
+     * opens cannot pop the edit sheet mid-query.
+     */
+    fun suppressesLongPress(x: Float, y: Float): Boolean =
+        active || contains(x, y)
+
+    companion object {
+        private const val MAXIMUM_COORDINATE = 10_000.0
+        private const val MAXIMUM_EXTENT = 512.0
+
+        /** Validated declaration, or null when malformed/oversized. */
+        fun validated(
+            left: Double,
+            top: Double,
+            right: Double,
+            bottom: Double,
+            active: Boolean,
+        ): DikcizWidgetGestureRegion? {
+            val values = listOf(left, top, right, bottom)
+            if (values.any { !it.isFinite() } ||
+                left < 0.0 || top < 0.0 ||
+                right <= left || bottom <= top ||
+                right > MAXIMUM_COORDINATE ||
+                bottom > MAXIMUM_COORDINATE ||
+                right - left > MAXIMUM_EXTENT ||
+                bottom - top > MAXIMUM_EXTENT
+            ) {
+                return null
+            }
+            return DikcizWidgetGestureRegion(
+                left.toFloat(), top.toFloat(),
+                right.toFloat(), bottom.toFloat(), active,
+            )
+        }
+    }
+}
+
 internal sealed interface DikcizGestureDecision {
     data class Fire(val action: DikcizGestureAction) : DikcizGestureDecision
     /** Relative page navigation: move selection one page this way. */
@@ -499,11 +573,16 @@ internal object DikcizGesturePrecedence {
      *    wins over mappings with `edgeOnly` (the default); an
      *    explicit `edgeOnly: false` mapping is the owner's
      *    deliberate takeover of that swipe from paging.
-     * 5. Scrollable bundled widget (agenda): a vertical swipe
+     * 5. Bundled-widget gesture region (frequent-apps letter
+     *    pad): a touch starting in the declared rect, or while
+     *    the widget gesture is active, is the widget's outright
+     *    — no paging, mapping or drawer swipe, edge strip and
+     *    bottom zone included.
+     * 6. Scrollable bundled widget (agenda): a vertical swipe
      *    the widget can still scroll is the widget's, before
      *    paging; at the scroll edge the same swipe pages.
      *    Horizontal swipes and edge-strip starts always page.
-     * 6. No neighbour that way: the mapping fires on empty space.
+     * 7. No neighbour that way: the mapping fires on empty space.
      *    Widgets still own their touches, except the bottom-zone
      *    swipe-up. The drawer mapping is the one exception to
      *    canvas firing: swipe-up opens the drawer only from the
@@ -547,6 +626,12 @@ internal object DikcizGesturePrecedence {
             } else {
                 DikcizGestureDecision.Ignore("chrome")
             }
+        }
+        // Gesture region: the widget's hold-and-swipe control owns
+        // the touch from its start, before scroll handoff, paging
+        // and the bottom-zone drawer exception below.
+        if (context.startOnWidgetGestureRegion) {
+            return DikcizGestureDecision.Ignore("widget_gesture_region")
         }
         // Scrollable widget: vertical drags belong to the widget
         // while it can scroll that way (nested-scroll handoff:
@@ -803,6 +888,7 @@ internal object DikcizGesturesCodec {
                     "keyguard/drawer/dialog/safeMode/editing: no gesture",
                     "dock/agentCards/chrome own their touches",
                     "widgets own theirs except bottom-zone swipeUp",
+                    "bundled widget gesture region owns its touches (no paging)",
                     "doubleTapEmpty/longPressEmpty require empty space",
                     "edgeOnly horizontal swipes yield to page navigation",
                 ),

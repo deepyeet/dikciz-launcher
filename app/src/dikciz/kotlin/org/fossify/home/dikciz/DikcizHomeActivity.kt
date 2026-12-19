@@ -5738,7 +5738,24 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         isFullTile: Boolean,
         onTap: (() -> Unit)?,
     ): View {
-        return View(this).apply {
+        // The top-edge zone overlays content-owned widgets, so it
+        // can cover the top sliver of a bundled widget's declared
+        // gesture region (the letter-pad Aa button sits 16px
+        // from the card top). A touch starting in that region is
+        // the widget's: neither the touch listener nor
+        // onTouchEvent may consume it, or the hold becomes a
+        // pending move / long-press edit instead of letter input
+        // and the swipe never reaches the widget.
+        fun startsInGestureRegion(event: MotionEvent): Boolean =
+            event.actionMasked == MotionEvent.ACTION_DOWN &&
+                widgetView.findHtmlWidgetView()
+                    ?.isGestureRegionStart(event.rawX, event.rawY) == true
+        return object : View(this) {
+            override fun onTouchEvent(event: MotionEvent): Boolean {
+                if (startsInGestureRegion(event)) return false
+                return super.onTouchEvent(event)
+            }
+        }.apply {
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 if (isFullTile) {
@@ -5763,14 +5780,18 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 setOnClickListener { onTap() }
             }
             setOnTouchListener { view, event ->
-                handleWidgetMoveTouch(
-                    widget,
-                    widgetView,
-                    event,
-                    isTopLevel = true,
-                    pressTarget = view,
-                    onTap = { view.performClick() },
-                )
+                if (startsInGestureRegion(event)) {
+                    false
+                } else {
+                    handleWidgetMoveTouch(
+                        widget,
+                        widgetView,
+                        event,
+                        isTopLevel = true,
+                        pressTarget = view,
+                        onTap = { view.performClick() },
+                    )
+                }
             }
             registerAutomationView(moveHandleSemanticID(widget.id), this)
         }
@@ -16895,6 +16916,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         var scrollDeclaration: DikcizHtmlWidgetView
             .ScrollDeclaration? = null
         var startInWidgetEdgeStrip = false
+        var startOnWidgetGestureRegion = false
         if (::widgetContainer.isInitialized) {
             for (index in 0 until widgetContainer.childCount) {
                 val child = widgetContainer.getChildAt(index)
@@ -16903,6 +16925,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 ) {
                     startOnWidget = true
                     val htmlView = child.findHtmlWidgetView()
+                    startOnWidgetGestureRegion =
+                        htmlView?.isGestureRegionStart(rawX, rawY) == true
                     val declaration = htmlView?.scrollDeclaration
                     if (htmlView != null && declaration != null) {
                         scrollDeclaration = declaration
@@ -16959,6 +16983,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             widgetCanScrollDown =
                 scrollDeclaration?.canScrollDown == true,
             startInWidgetEdgeStrip = startInWidgetEdgeStrip,
+            startOnWidgetGestureRegion = startOnWidgetGestureRegion,
             startInBottomZone = bottomZone,
             hasPageToLeft = columnIndex > 0,
             hasPageToRight = columnIndex < columns.size - 1,
@@ -18659,22 +18684,41 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     /**
      * Dock mode picker (0.72.0): the first on-phone surface for
-     * `launcher.chrome.dockMode`, which was MCP-only. Edits the
-     * base chrome configuration; an active profile dockMode
-     * override still wins at render (effectiveChrome), and the
-     * chrome shortcuts/toggles row is untouched.
+     * `launcher.chrome.dockMode`, which was MCP-only. Shows and
+     * edits the effective mode: when the active profile
+     * overrides the dock mode, the checkmark is the profile's
+     * mode, the override is labelled, and a choice writes
+     * through to that profile (editing shadowed base chrome was
+     * a visible no-op). The chrome shortcuts/toggles row is
+     * untouched either way.
      */
     private fun showDockModePicker(settingsBack: SettingsBack = SettingsBack.Clear) {
         val configuration = homeConfiguration ?: return
+        val effectiveMode =
+            DikcizProfiles.effectiveChrome(configuration).dockMode
+        val override =
+            DikcizProfiles.activeDockModeOverride(configuration)
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
+        }
+        if (override != null) {
+            form.addView(TextView(this).apply {
+                text = getString(
+                    R.string.dikciz_settings_dock_mode_profile_override,
+                    override.title,
+                )
+                setPadding(
+                    NO_PADDING, standardPadding(),
+                    NO_PADDING, standardPadding(),
+                )
+            })
         }
         lateinit var dialog: AlertDialog
         DikcizDockMode.entries.forEach { mode ->
             form.addView(Button(this).apply {
                 val label = getString(dockModeLabelResourceID(mode))
-                text = if (mode == configuration.chrome.dockMode) {
+                text = if (mode == effectiveMode) {
                     "$label ✓"
                 } else {
                     label
@@ -18685,8 +18729,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 setOnClickListener {
                     val saved = withSettingsBackPreserved {
                         updateConfiguration { current ->
-                            current.copy(
-                                chrome = current.chrome.copy(dockMode = mode),
+                            DikcizProfiles.withEffectiveDockMode(
+                                current, mode,
                             )
                         }
                     }
@@ -18780,15 +18824,29 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 )
             }
             addView(createSettingsSectionHeading(getString(R.string.dikciz_settings_dock)))
+            // Effective mode, not base chrome: under a profile
+            // override the base value is shadowed and showing it
+            // made the picker look like a no-op.
+            val dockModeOverride =
+                DikcizProfiles.activeDockModeOverride(configuration)
+            val effectiveDockMode =
+                DikcizProfiles.effectiveChrome(configuration).dockMode
             addView(
                 createSettingsNavRow(
                     title = getString(
                         R.string.dikciz_settings_dock_mode,
-                        getString(dockModeLabelResourceID(configuration.chrome.dockMode)),
+                        getString(dockModeLabelResourceID(effectiveDockMode)),
                     ),
+                    subtitle = dockModeOverride?.let { override ->
+                        getString(
+                            R.string
+                                .dikciz_settings_dock_mode_profile_override,
+                            override.title,
+                        )
+                    },
                     contentDescription = getString(
                         R.string.dikciz_settings_dock_mode,
-                        getString(dockModeLabelResourceID(configuration.chrome.dockMode)),
+                        getString(dockModeLabelResourceID(effectiveDockMode)),
                     ),
                 ) {
                     showDockModePicker(
