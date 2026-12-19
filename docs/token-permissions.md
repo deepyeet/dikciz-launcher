@@ -240,9 +240,12 @@ Basic device/control/authentication status, self access information and packaged
 | [stateDiff](#statediff) | [frecency_state_diff](command-reference.md#frecency_state_diff) |
 | [stateSnapshot](#statesnapshot) | [frecency_state_snapshot](command-reference.md#frecency_state_snapshot) |
 | [tap](#tap) | [frecency_tap](command-reference.md#frecency_tap) |
+| [taskerDelete](#taskerdelete) | [frecency_tasker_delete](command-reference.md#frecency_tasker_delete) |
 | [taskerExport](#taskerexport) | [frecency_tasker_export](command-reference.md#frecency_tasker_export) |
 | [taskerGet](#taskerget) | [frecency_tasker_get](command-reference.md#frecency_tasker_get) |
+| [taskerImport](#taskerimport) | [frecency_tasker_import](command-reference.md#frecency_tasker_import) |
 | [taskerList](#taskerlist) | [frecency_tasker_list](command-reference.md#frecency_tasker_list) |
+| [taskerPut](#taskerput) | [frecency_tasker_put](command-reference.md#frecency_tasker_put) |
 | [taskerRun](#taskerrun) | [frecency_tasker_run](command-reference.md#frecency_tasker_run) |
 | [taskerStatus](#taskerstatus) | [frecency_tasker_status](command-reference.md#frecency_tasker_status) |
 | [termuxRun](#termuxrun) | [frecency_termux_run](command-reference.md#frecency_termux_run) |
@@ -603,7 +606,7 @@ MCP: [`frecency_bridges_get`](command-reference.md#frecency_bridges_get). The li
 
 ## bridgesUpdate
 
-Update bridge allowlists/destinations (owner only, sensitive admin). Enabling or disabling a bridge, dormant-holder reaffirmation and corrupt-state reset are phone-only enrolment acts and are refused for owner tokens and jobs. patch fields: termux{enabled,allowedRoots}, tasker{enabled}, muse{enabled,deepLinkTemplate}, share{enabled,destinations,autoForwardTextDestinationId}, reaffirmHolders (bridge:holder ids), reset. Optional expectedRevision CAS from bridgesGet. Enabling bumps the dormant-grant epoch: pre-existing scoped holders are suspended until reaffirmed on the phone.
+Update bridge allowlists/destinations (owner only, sensitive admin). Enabling or disabling a bridge, dormant-holder reaffirmation and corrupt-state reset are phone-only enrolment acts and are refused for owner tokens and jobs. patch fields: termux{enabled,allowedRoots}, tasker{enabled,writeEnabled,writePrefix} (writeEnabled/writePrefix are phone-only like enablement), muse{enabled,deepLinkTemplate}, share{enabled,destinations,autoForwardTextDestinationId}, reaffirmHolders (bridge:holder ids), reset. Optional expectedRevision CAS from bridgesGet. Enabling bumps the dormant-grant epoch: pre-existing scoped holders are suspended until reaffirmed on the phone.
 
 MCP: [`frecency_bridges_update`](command-reference.md#frecency_bridges_update). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -2114,9 +2117,19 @@ MCP: [`frecency_tap`](command-reference.md#frecency_tap). The linked reference c
 | --- | --- | --- |
 | `command.tap` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
+## taskerDelete
+
+Delete one prefix-named Tasker task/profile via the vendored proxy. Same gates and explicit command.taskerDelete grant as taskerPut. Snapshot-before-delete and diff checks apply; deleting a task that a profile references as entry/exit refuses rather than leaving a dangling reference. dryRun returns the diff without applying. persisted=false always (see taskerPut).
+
+MCP: [`frecency_tasker_delete`](command-reference.md#frecency_tasker_delete). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.taskerDelete` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
 ## taskerExport
 
-Snapshot the full Tasker configuration (token redacted) to a private Frecency file via the read-only vendored proxy; returns path, sha256, byte count and entity counts, never inline XML. Keeps the last 10 exports. Requires the phone-only Tasker gate on and a paired token. Explicit command.taskerExport grant only; no bundle. Shared-storage backup file handling as in taskerList.
+Snapshot the full Tasker configuration (token redacted) to a private Frecency file via the vendored proxy; returns path, sha256, byte count and entity counts, never inline XML. Keeps the last 10 exports. Requires the phone-only Tasker gate on and a paired token. Explicit command.taskerExport grant only; no bundle. Shared-storage backup file handling as in taskerList.
 
 MCP: [`frecency_tasker_export`](command-reference.md#frecency_tasker_export). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -2126,7 +2139,7 @@ MCP: [`frecency_tasker_export`](command-reference.md#frecency_tasker_export). Th
 
 ## taskerGet
 
-Read one Tasker entity (project/profile/task/scene by exact name or id) as XML via the read-only vendored proxy, size-capped inline (default 256 KiB, max 1 MiB; over-cap returns summary only, use taskerExport). The proxy token is redacted from returned XML. Requires the phone-only Tasker gate on and a paired token. Explicit command.taskerGet grant only; no bundle. Shared-storage backup file handling as in taskerList.
+Read one Tasker entity (project/profile/task/scene by exact name or id) as XML via the vendored proxy, size-capped inline (default 256 KiB, max 1 MiB; over-cap returns summary only, use taskerExport). The proxy token is redacted from returned XML. Requires the phone-only Tasker gate on and a paired token. Explicit command.taskerGet grant only; no bundle. Shared-storage backup file handling as in taskerList.
 
 MCP: [`frecency_tasker_get`](command-reference.md#frecency_tasker_get). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -2138,9 +2151,19 @@ MCP: [`frecency_tasker_get`](command-reference.md#frecency_tasker_get). The link
 | `command.taskerGet.kind.task` | kind=task | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 | `command.taskerGet.kind.scene` | kind=scene | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
+## taskerImport
+
+Replace the whole Tasker configuration with the supplied TaskerData XML. Destructive beyond the write prefix by design: requires the Tasker gate, the separate phone-only write gate (default off), a paired token and the explicit command.taskerImport grant (no bundle). A snapshot of the current config is always taken first and kept; dryRun=true returns the added/changed/removed diff plus the snapshot sha256, and a real import requires confirmSnapshotSha256 equal to the fresh pre-import snapshot sha, so a config that changed since review refuses. Anonymous tasks/profiles/scenes and duplicate names/ids refuse. The proxy token global is preserved across the import. persisted=false always (see taskerPut); verified by re-reading after applying.
+
+MCP: [`frecency_tasker_import`](command-reference.md#frecency_tasker_import). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.taskerImport` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
 ## taskerList
 
-List Tasker projects/profiles/tasks/scenes (kind, id, name) and global variable names (names only, never values) via the read-only vendored proxy on 127.0.0.1:1821. Requires the phone-only Tasker gate on and a paired proxy token; gate off refuses before any socket. Explicit command.taskerList grant only; no bundle. Each read makes Tasker write its full configuration to shared storage (/sdcard/Tasker/configs/user/tasker-mcp-live.xml); Frecency attempts to delete it after reading and reports sharedBackupFile honestly.
+List Tasker projects/profiles/tasks/scenes (kind, id, name) and global variable names (names only, never values) via the vendored proxy on 127.0.0.1:1821. Requires the phone-only Tasker gate on and a paired proxy token; gate off refuses before any socket. Explicit command.taskerList grant only; no bundle. Each read makes Tasker write its full configuration to shared storage (/sdcard/Tasker/configs/user/tasker-mcp-live.xml); Frecency attempts to delete it after reading and reports sharedBackupFile honestly.
 
 MCP: [`frecency_tasker_list`](command-reference.md#frecency_tasker_list). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -2151,6 +2174,16 @@ MCP: [`frecency_tasker_list`](command-reference.md#frecency_tasker_list). The li
 | `command.taskerList.kind.profile` | kind=profile | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 | `command.taskerList.kind.task` | kind=task | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 | `command.taskerList.kind.scene` | kind=scene | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## taskerPut
+
+Create or replace one Tasker task/profile (entity XML, optionally wrapped in a single-entity TaskerData export) via the vendored proxy. The entity name must carry the phone-configured write-allow prefix (default MCP_; empty prefix disables writes). Requires the Tasker gate on, the separate phone-only write gate on (default off), a paired token and the explicit command.taskerPut grant (no bundle). A snapshot of the current config is kept before writing; the fresh-vs-proposed diff must touch only the target (plus project membership) or the write refuses. dryRun returns the diff without applying. Result always carries persisted=false: edits live in Tasker's running copy and vanish on Tasker restart unless saved in the Tasker editor. Verified by re-reading the config after applying; applied_unverified is reported honestly, never as success.
+
+MCP: [`frecency_tasker_put`](command-reference.md#frecency_tasker_put). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.taskerPut` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## taskerRun
 
@@ -2164,7 +2197,7 @@ MCP: [`frecency_tasker_run`](command-reference.md#frecency_tasker_run). The link
 
 ## taskerStatus
 
-Tasker bridge posture, read-only: installed, package, version, run-tasks permission granted, phone-only gate enabled, externalAccess (always unknown: Tasker's Allow External Access setting cannot be read and is never probed with a real task), read-only proxy state (not_configured/down/up/unauthorized, cached authenticated ping to 127.0.0.1:1821, project version vs the vendored read-only asset), inbound (removed in 0.98.0) and the last run outcome (task and variable names only). Callable with the gate off so the gate state itself is reportable. Explicit command.taskerStatus grant only; no bundle.
+Tasker bridge posture, read-only: installed, package, version, run-tasks permission granted, phone-only gate enabled, externalAccess (always unknown: Tasker's Allow External Access setting cannot be read and is never probed with a real task), proxy state (not_configured/down/up/unauthorized, cached authenticated ping to 127.0.0.1:1821, project version vs the vendored asset), config-write posture (separate phone-only write gate default off, write-allow prefix, last write with persisted=false), inbound (removed in 0.98.0) and the last run outcome (task and variable names only). Callable with the gate off so the gate state itself is reportable. Explicit command.taskerStatus grant only; no bundle.
 
 MCP: [`frecency_tasker_status`](command-reference.md#frecency_tasker_status). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 

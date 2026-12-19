@@ -10,7 +10,7 @@ parent: "Remote control"
 
 <!-- Regenerate with make dikciz-command-docs from captured tools/list discovery. -->
 
-This reference contains 190 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket and HTML widgets. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
+This reference contains 193 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket and HTML widgets. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
 
 Schemas include nested fields, required values, defaults and bounds. autoRequestPermissions requests owner review; it never grants access or retries the operation. Inspect returned state and errors before continuing.
 
@@ -186,9 +186,12 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`stateDiff`](#frecency_state_diff) | [`frecency_state_diff`](#frecency_state_diff) |
 | [`stateSnapshot`](#frecency_state_snapshot) | [`frecency_state_snapshot`](#frecency_state_snapshot) |
 | [`tap`](#frecency_tap) | [`frecency_tap`](#frecency_tap) |
+| [`taskerDelete`](#frecency_tasker_delete) | [`frecency_tasker_delete`](#frecency_tasker_delete) |
 | [`taskerExport`](#frecency_tasker_export) | [`frecency_tasker_export`](#frecency_tasker_export) |
 | [`taskerGet`](#frecency_tasker_get) | [`frecency_tasker_get`](#frecency_tasker_get) |
+| [`taskerImport`](#frecency_tasker_import) | [`frecency_tasker_import`](#frecency_tasker_import) |
 | [`taskerList`](#frecency_tasker_list) | [`frecency_tasker_list`](#frecency_tasker_list) |
+| [`taskerPut`](#frecency_tasker_put) | [`frecency_tasker_put`](#frecency_tasker_put) |
 | [`taskerRun`](#frecency_tasker_run) | [`frecency_tasker_run`](#frecency_tasker_run) |
 | [`taskerStatus`](#frecency_tasker_status) | [`frecency_tasker_status`](#frecency_tasker_status) |
 | [`termuxRun`](#frecency_termux_run) | [`frecency_termux_run`](#frecency_termux_run) |
@@ -219,9 +222,10 @@ WebView invocation: `await frecency.command("accessibilityAction", fields)`. `fi
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | Node action from the snapshot. Copy and paste use the Android clipboard and require a focused node. {"enum": ["click", "longClick", "focus", "clearFocus", "scrollForward", "scrollBackward", "setText", "select", "copy", "paste"], "maxLength": 32} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `nodeId` | Yes | `string` | `Not declared` | Node ID from the same accessibility snapshot. {"maxLength": 128} |
 | `snapshotId` | Yes | `string` | `Not declared` | Opaque snapshot ID returned by frecency_accessibility_snapshot. {"maxLength": 36} |
 | `text` | No | `string` | `Not declared` | Required only for setText. Omit for every other action. {"maxLength": 8192} |
@@ -234,8 +238,17 @@ WebView invocation: `await frecency.command("accessibilityAction", fields)`. `fi
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "action": {
       "description": "Node action from the snapshot. Copy and paste use the Android clipboard and require a focused node.",
@@ -256,7 +269,7 @@ WebView invocation: `await frecency.command("accessibilityAction", fields)`. `fi
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "nodeId": {
@@ -294,7 +307,9 @@ WebView invocation: `await frecency.command("accessibilityGesture", fields)`. `f
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `durationMilliseconds` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 10000, "minimum": 1} |
 | `endX` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 100000, "minimum": 0} |
 | `endY` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 100000, "minimum": 0} |
@@ -318,9 +333,23 @@ WebView invocation: `await frecency.command("accessibilityGesture", fields)`. `f
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "durationMilliseconds": {
@@ -425,8 +454,10 @@ WebView invocation: `await frecency.command("accessibilityGlobalAction", fields)
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["back", "home", "recents", "notifications", "quickSettings", "lockScreen", "takeScreenshot"], "maxLength": 64} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -434,6 +465,20 @@ WebView invocation: `await frecency.command("accessibilityGlobalAction", fields)
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "action": {
       "enum": [
         "back",
@@ -449,7 +494,7 @@ WebView invocation: `await frecency.command("accessibilityGlobalAction", fields)
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -470,8 +515,9 @@ WebView invocation: `await frecency.command("accessibilitySnapshot", fields)`. `
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -481,12 +527,21 @@ WebView invocation: `await frecency.command("accessibilitySnapshot", fields)`. `
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -504,8 +559,10 @@ WebView invocation: `await frecency.command("activityCancel", fields)`. `fields`
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
 | `activityId` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 36} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -513,13 +570,27 @@ WebView invocation: `await frecency.command("activityCancel", fields)`. `fields`
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "activityId": {
       "maxLength": 36,
       "type": "string"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -540,7 +611,9 @@ WebView invocation: `await frecency.command("activityConfigure", fields)`. `fiel
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `maximumRecords` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 100000, "minimum": 100} |
 | `retentionDays` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 90, "minimum": 1} |
 | `rotateAuditKeys` | No | `boolean` | `false` | See the complete schema below. |
@@ -551,9 +624,23 @@ WebView invocation: `await frecency.command("activityConfigure", fields)`. `fiel
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "maximumRecords": {
@@ -586,8 +673,10 @@ WebView invocation: `await frecency.command("activityRead", fields)`. `fields` m
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
 | `actor` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `command` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
 | `limit` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 200, "minimum": 1} |
 | `mutatingOnly` | No | `boolean` | `false` | See the complete schema below. |
@@ -603,13 +692,27 @@ WebView invocation: `await frecency.command("activityRead", fields)`. `fields` m
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "actor": {
       "maxLength": 80,
       "type": "string"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "command": {
@@ -662,8 +765,9 @@ WebView invocation: `await frecency.command("addWidget", fields)`. `fields` must
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `components` | No | `array` | `Not declared` | Required for appGroup. Unique Android component strings from frecency_app_catalogue, in display order. {"maxItems": 32, "minItems": 1} |
 | `packageId` | No | `string` | `Not declared` | Widget-library template package ID from frecency_launcher_catalogue. For addWidget it instantiates the template; for widgetManage saveToLibrary it names the saved package. {"maxLength": 80} |
 | `pageId` | No | `string` | `Not declared` | Stable Frecency page ID from frecency_snapshot. {"maxLength": 256} |
@@ -678,12 +782,21 @@ WebView invocation: `await frecency.command("addWidget", fields)`. `fields` must
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "components": {
@@ -740,8 +853,10 @@ WebView invocation: `await frecency.command("agentCardManage", fields)`. `fields
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["dismiss", "snooze"]} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `cardId` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
 | `snoozeMinutes` | No | `integer` | `60` | See the complete schema below. {"maximum": 10080, "minimum": 1} |
 
@@ -751,6 +866,20 @@ WebView invocation: `await frecency.command("agentCardManage", fields)`. `fields
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "action": {
       "enum": [
         "dismiss",
@@ -760,7 +889,7 @@ WebView invocation: `await frecency.command("agentCardManage", fields)`. `fields
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "cardId": {
@@ -792,8 +921,10 @@ WebView invocation: `await frecency.command("agentCardPost", fields)`. `fields` 
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
 | `actions` | No | `array` | `Not declared` | See the complete schema below. {"maxItems": 4} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `body` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 600} |
 | `dedupeKey` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
 | `expiresInMinutes` | No | `integer` | `1440` | See the complete schema below. {"maximum": 10080, "minimum": 1} |
@@ -807,6 +938,20 @@ WebView invocation: `await frecency.command("agentCardPost", fields)`. `fields` 
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "actions": {
       "items": {
         "additionalProperties": false,
@@ -852,7 +997,7 @@ WebView invocation: `await frecency.command("agentCardPost", fields)`. `fields` 
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "body": {
@@ -901,7 +1046,9 @@ WebView invocation: `await frecency.command("agentCardsList", fields)`. `fields`
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `includeResolved` | No | `boolean` | `Not declared` | See the complete schema below. |
 | `limit` | No | `integer` | `50` | See the complete schema below. {"maximum": 200, "minimum": 1} |
 | `offset` | No | `integer` | `0` | See the complete schema below. {"maximum": 1000000, "minimum": 0} |
@@ -912,9 +1059,23 @@ WebView invocation: `await frecency.command("agentCardsList", fields)`. `fields`
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "includeResolved": {
@@ -948,8 +1109,10 @@ WebView invocation: `await frecency.command("agentCardsPolicy", fields)`. `field
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["get", "set"]} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `maximumActiveCards` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 100, "minimum": 1} |
 | `maximumPostsPerDay` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 1440, "minimum": 1} |
 | `maximumPostsPerHour` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 240, "minimum": 1} |
@@ -965,6 +1128,20 @@ WebView invocation: `await frecency.command("agentCardsPolicy", fields)`. `field
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "action": {
       "enum": [
         "get",
@@ -974,7 +1151,7 @@ WebView invocation: `await frecency.command("agentCardsPolicy", fields)`. `field
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "maximumActiveCards": {
@@ -1030,9 +1207,10 @@ WebView invocation: `await frecency.command("appAction", fields)`. `fields` must
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | One of launch, addShortcut, appInfo, uninstall, forceStop. {"enum": ["launch", "addShortcut", "appInfo", "uninstall", "forceStop"], "maxLength": 32} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `component` | Yes | `string` | `Not declared` | Flattened Android component from frecency_app_catalogue, such as com.example/com.example.MainActivity. {"maxLength": 512} |
 
 
@@ -1043,8 +1221,17 @@ WebView invocation: `await frecency.command("appAction", fields)`. `fields` must
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "action": {
       "description": "One of launch, addShortcut, appInfo, uninstall, forceStop.",
@@ -1060,7 +1247,7 @@ WebView invocation: `await frecency.command("appAction", fields)`. `fields` must
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "component": {
@@ -1087,8 +1274,10 @@ WebView invocation: `await frecency.command("appArchive", fields)`. `fields` mus
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["list", "archive", "unarchive", "unused"], "maxLength": 16} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `limit` | No | `integer` | `50` | See the complete schema below. {"maximum": 200, "minimum": 1} |
 | `offset` | No | `integer` | `0` | See the complete schema below. {"maximum": 1000000, "minimum": 0} |
 | `packageName` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 255} |
@@ -1101,6 +1290,20 @@ WebView invocation: `await frecency.command("appArchive", fields)`. `fields` mus
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "action": {
       "enum": [
         "list",
@@ -1113,7 +1316,7 @@ WebView invocation: `await frecency.command("appArchive", fields)`. `fields` mus
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "limit": {
@@ -1160,8 +1363,9 @@ WebView invocation: `await frecency.command("appCatalogue", fields)`. `fields` m
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `includeHidden` | No | `boolean` | `Not declared` | Include hidden apps (flagged hidden). Defaults to false. Requires frecency/hidden authority; plain apps.read/launcher.read holders are denied. |
 | `limit` | No | `integer` | `512` | Maximum entries to return. Defaults to 512. {"maximum": 512, "minimum": 1} |
 | `offset` | No | `integer` | `0` | Entries to skip. Defaults to 0; follow nextOffset while hasMore. {"maximum": 100000, "minimum": 0} |
@@ -1177,12 +1381,21 @@ WebView invocation: `await frecency.command("appCatalogue", fields)`. `fields` m
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "includeHidden": {
@@ -1240,7 +1453,9 @@ WebView invocation: `await frecency.command("appIcon", fields)`. `fields` must c
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `component` | No | `string` | `Not declared` | Exact launchable component from appCatalogue. {"maxLength": 512} |
 | `components` | No | `array` | `Not declared` | See the complete schema below. {"maxItems": 32, "minItems": 1} |
 | `format` | No | `string` | `Not declared` | png or webp. {"maxLength": 8} |
@@ -1252,9 +1467,23 @@ WebView invocation: `await frecency.command("appIcon", fields)`. `fields` must c
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "component": {
@@ -1299,7 +1528,9 @@ WebView invocation: `await frecency.command("appShortcuts", fields)`. `fields` m
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `limit` | No | `integer` | `50` | See the complete schema below. {"maximum": 200, "minimum": 1} |
 | `offset` | No | `integer` | `0` | See the complete schema below. {"maximum": 1000000, "minimum": 0} |
 | `packageName` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 255} |
@@ -1311,9 +1542,23 @@ WebView invocation: `await frecency.command("appShortcuts", fields)`. `fields` m
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "limit": {
@@ -1352,7 +1597,9 @@ WebView invocation: `await frecency.command("appearanceGet", fields)`. `fields` 
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `scope` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["widgetDefault", "background", "themeFile"], "maxLength": 64} |
 | `themeId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
 
@@ -1362,9 +1609,23 @@ WebView invocation: `await frecency.command("appearanceGet", fields)`. `fields` 
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "scope": {
@@ -1398,7 +1659,9 @@ WebView invocation: `await frecency.command("appearanceSet", fields)`. `fields` 
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `clear` | No | `boolean` | `Not declared` | See the complete schema below. |
 | `document` | No | `object` | `Not declared` | Style or background document. |
 | `expectedConfigRevision` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
@@ -1410,9 +1673,23 @@ WebView invocation: `await frecency.command("appearanceSet", fields)`. `fields` 
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "clear": {
@@ -1453,9 +1730,10 @@ WebView invocation: `await frecency.command("automationDispatch", fields)`. `fie
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
 | `actions` | Yes | `array` | `Not declared` | Non-empty typed action array for HTML widgets. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `sourceWidgetAddress` | Yes | `string` | `Not declared` | Stable source HTML widget address in 1H2V-widget-id form. {"maxLength": 256} |
 
 
@@ -1466,8 +1744,17 @@ WebView invocation: `await frecency.command("automationDispatch", fields)`. `fie
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "actions": {
       "description": "Non-empty typed action array for HTML widgets.",
@@ -1475,7 +1762,7 @@ WebView invocation: `await frecency.command("automationDispatch", fields)`. `fie
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "sourceWidgetAddress": {
@@ -1502,7 +1789,9 @@ WebView invocation: `await frecency.command("automationHistory", fields)`. `fiel
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `kind` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 160} |
 | `limit` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 200, "minimum": 1} |
 | `name` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 160} |
@@ -1517,9 +1806,23 @@ WebView invocation: `await frecency.command("automationHistory", fields)`. `fiel
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "kind": {
@@ -1568,7 +1871,9 @@ WebView invocation: `await frecency.command("automationHistoryEvent", fields)`. 
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `recordId` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 36} |
 
 
@@ -1577,9 +1882,23 @@ WebView invocation: `await frecency.command("automationHistoryEvent", fields)`. 
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "recordId": {
@@ -1604,8 +1923,9 @@ WebView invocation: `await frecency.command("automationServiceSync", fields)`. `
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -1615,12 +1935,21 @@ WebView invocation: `await frecency.command("automationServiceSync", fields)`. `
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -1638,8 +1967,9 @@ WebView invocation: `await frecency.command("automationStatus", fields)`. `field
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -1649,12 +1979,21 @@ WebView invocation: `await frecency.command("automationStatus", fields)`. `field
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -1672,7 +2011,9 @@ WebView invocation: `await frecency.command("backupCreate", fields)`. `fields` m
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `passphrase` | Yes | `string` | `Not declared` | Backup encryption passphrase. Never log or put it in prompts. {"maxLength": 1024, "minLength": 12} |
 
 
@@ -1681,9 +2022,23 @@ WebView invocation: `await frecency.command("backupCreate", fields)`. `fields` m
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "passphrase": {
@@ -1710,7 +2065,9 @@ WebView invocation: `await frecency.command("backupPreview", fields)`. `fields` 
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `passphrase` | Yes | `string` | `Not declared` | Backup encryption passphrase. Never log or put it in prompts. {"maxLength": 1024, "minLength": 12} |
 | `path` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 4096} |
 
@@ -1720,9 +2077,23 @@ WebView invocation: `await frecency.command("backupPreview", fields)`. `fields` 
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "passphrase": {
@@ -1754,9 +2125,11 @@ WebView invocation: `await frecency.command("backupRestore", fields)`. `fields` 
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
 | `activateAutomation` | No | `boolean` | `false` | See the complete schema below. |
 | `allowWithoutUndo` | No | `boolean` | `false` | See the complete schema below. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `confirm` | Yes | `boolean` | `false` | See the complete schema below. |
 | `previewId` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 36} |
 | `sha256` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
@@ -1767,6 +2140,20 @@ WebView invocation: `await frecency.command("backupRestore", fields)`. `fields` 
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "activateAutomation": {
       "default": false,
       "type": "boolean"
@@ -1777,7 +2164,7 @@ WebView invocation: `await frecency.command("backupRestore", fields)`. `fields` 
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "confirm": {
@@ -1812,7 +2199,9 @@ WebView invocation: `await frecency.command("backupsList", fields)`. `fields` mu
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `limit` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 200, "minimum": 1} |
 | `offset` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 1000000, "minimum": 0} |
 
@@ -1822,9 +2211,23 @@ WebView invocation: `await frecency.command("backupsList", fields)`. `fields` mu
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "limit": {
@@ -1853,7 +2256,9 @@ WebView invocation: `await frecency.command("bridgesGet", fields)`. `fields` mus
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -1861,9 +2266,23 @@ WebView invocation: `await frecency.command("bridgesGet", fields)`. `fields` mus
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -1874,7 +2293,7 @@ WebView invocation: `await frecency.command("bridgesGet", fields)`. `fields` mus
 
 ## frecency_bridges_update
 
-Update bridge allowlists/destinations (owner only, sensitive admin). Enabling or disabling a bridge, dormant-holder reaffirmation and corrupt-state reset are phone-only enrolment acts and are refused for owner tokens and jobs. patch fields: termux{enabled,allowedRoots}, tasker{enabled}, muse{enabled,deepLinkTemplate}, share{enabled,destinations,autoForwardTextDestinationId}, reaffirmHolders (bridge:holder ids), reset. Optional expectedRevision CAS from bridgesGet. Enabling bumps the dormant-grant epoch: pre-existing scoped holders are suspended until reaffirmed on the phone.
+Update bridge allowlists/destinations (owner only, sensitive admin). Enabling or disabling a bridge, dormant-holder reaffirmation and corrupt-state reset are phone-only enrolment acts and are refused for owner tokens and jobs. patch fields: termux{enabled,allowedRoots}, tasker{enabled,writeEnabled,writePrefix} (writeEnabled/writePrefix are phone-only like enablement), muse{enabled,deepLinkTemplate}, share{enabled,destinations,autoForwardTextDestinationId}, reaffirmHolders (bridge:holder ids), reset. Optional expectedRevision CAS from bridgesGet. Enabling bumps the dormant-grant epoch: pre-existing scoped holders are suspended until reaffirmed on the phone.
 
 Ordinary command: `bridgesUpdate`. [Token scope definitions](token-permissions.md#bridgesupdate). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -1882,7 +2301,9 @@ WebView invocation: `await frecency.command("bridgesUpdate", fields)`. `fields` 
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `expectedRevision` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
 | `fieldClass` | No | `string` | `Not declared` | Optional claim: admin or enrolment. Derived server-side from patch keys; a mismatched claim is denied. Absent is accepted for admin patches only. {"maxLength": 16} |
 | `patch` | Yes | `object` | `Not declared` | Bridge patch document; unknown fields are rejected. |
@@ -1893,9 +2314,23 @@ WebView invocation: `await frecency.command("bridgesUpdate", fields)`. `fields` 
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "expectedRevision": {
@@ -1929,7 +2364,9 @@ WebView invocation: `await frecency.command("capabilities", fields)`. `fields` m
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -1937,9 +2374,23 @@ WebView invocation: `await frecency.command("capabilities", fields)`. `fields` m
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -1958,8 +2409,9 @@ WebView invocation: `await frecency.command("categoriesList", fields)`. `fields`
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `limit` | No | `integer` | `Not declared` | Maximum ungrouped apps to return, 1 to 512. Defaults to 512. {"maximum": 512, "minimum": 1} |
 
 
@@ -1970,12 +2422,21 @@ WebView invocation: `await frecency.command("categoriesList", fields)`. `fields`
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "limit": {
@@ -1999,9 +2460,10 @@ WebView invocation: `await frecency.command("categoryManage", fields)`. `fields`
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | One of create, rename, delete, assign, or unassign. {"enum": ["create", "rename", "delete", "assign", "unassign"], "maxLength": 32} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `categoryId` | No | `string` | `Not declared` | Category id from frecency_categories_list. Required except create, where it optionally names the new category. {"maxLength": 80} |
 | `component` | No | `string` | `Not declared` | Flattened Android component from frecency_app_catalogue, such as com.example/com.example.MainActivity. {"maxLength": 512} |
 | `components` | No | `array` | `Not declared` | Components for create (initial members) or assign/unassign, from frecency_app_catalogue. {"maxItems": 128, "minItems": 1} |
@@ -2017,8 +2479,17 @@ WebView invocation: `await frecency.command("categoryManage", fields)`. `fields`
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "action": {
       "description": "One of create, rename, delete, assign, or unassign.",
@@ -2034,7 +2505,7 @@ WebView invocation: `await frecency.command("categoryManage", fields)`. `fields`
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "categoryId": {
@@ -2089,8 +2560,9 @@ WebView invocation: `await frecency.command("categorySuggest", fields)`. `fields
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `limit` | No | `integer` | `Not declared` | Maximum suggestions to return, 1 to 512. Defaults to 512. {"maximum": 512, "minimum": 1} |
 
 
@@ -2101,12 +2573,21 @@ WebView invocation: `await frecency.command("categorySuggest", fields)`. `fields
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "limit": {
@@ -2130,8 +2611,9 @@ WebView invocation: `await frecency.command("chromeGet", fields)`. `fields` must
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -2141,12 +2623,21 @@ WebView invocation: `await frecency.command("chromeGet", fields)`. `fields` must
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -2164,8 +2655,9 @@ WebView invocation: `await frecency.command("chromeSet", fields)`. `fields` must
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `chromeShortcuts` | No | `array` | `Not declared` | Ordered mini-shortcuts replacing the bottom chrome row. Each item is an object: {kind:app, component, label?}, {kind:action, action, label?}, {kind:toggle, toggle, label?} or {kind:page, pageId, label?}. {"maxItems": 8, "minItems": 0} |
 | `dockCount` | No | `integer` | `Not declared` | Dock entries to show, 1 to 16. {"maximum": 16, "minimum": 1} |
 | `dockHeightDp` | No | `integer` | `Not declared` | Dock row height in dp, 48 to 96, default 64. {"maximum": 96, "minimum": 48} |
@@ -2183,12 +2675,21 @@ WebView invocation: `await frecency.command("chromeSet", fields)`. `fields` must
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "chromeShortcuts": {
@@ -2279,7 +2780,9 @@ WebView invocation: `await frecency.command("configDiff", fields)`. `fields` mus
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `from` | No | `object` | `Not declared` | See the complete schema below. |
 | `fromRevision` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
 | `includeSource` | No | `boolean` | `false` | See the complete schema below. |
@@ -2291,9 +2794,23 @@ WebView invocation: `await frecency.command("configDiff", fields)`. `fields` mus
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "from": {
@@ -2326,8 +2843,9 @@ WebView invocation: `await frecency.command("configGet", fields)`. `fields` must
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -2337,12 +2855,21 @@ WebView invocation: `await frecency.command("configGet", fields)`. `fields` must
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -2360,9 +2887,10 @@ WebView invocation: `await frecency.command("configReplace", fields)`. `fields` 
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
 | `allowWithoutUndo` | No | `boolean` | `Not declared` | Owner only: proceed even when the undo pre-image exceeds the journal cap. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `config` | Yes | `object` | `Not declared` | Complete Frecency configuration document. |
 | `expectedCurrentRevision` | No | `string` | `Not declared` | Optional CAS guard: structural configRevision the caller last read. Mismatch fails with revision_conflict. {"maxLength": 80} |
 
@@ -2374,8 +2902,17 @@ WebView invocation: `await frecency.command("configReplace", fields)`. `fields` 
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "allowWithoutUndo": {
       "description": "Owner only: proceed even when the undo pre-image exceeds the journal cap.",
@@ -2383,7 +2920,7 @@ WebView invocation: `await frecency.command("configReplace", fields)`. `fields` 
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "config": {
@@ -2413,9 +2950,10 @@ WebView invocation: `await frecency.command("reset", fields)`. `fields` must con
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
 | `allowWithoutUndo` | No | `boolean` | `Not declared` | Owner only: proceed even when the undo pre-image exceeds the journal cap. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `expectedCurrentRevision` | No | `string` | `Not declared` | Optional CAS guard: structural configRevision the caller last read. Mismatch fails with revision_conflict. {"maxLength": 80} |
 
 
@@ -2426,8 +2964,17 @@ WebView invocation: `await frecency.command("reset", fields)`. `fields` must con
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "allowWithoutUndo": {
       "description": "Owner only: proceed even when the undo pre-image exceeds the journal cap.",
@@ -2435,7 +2982,7 @@ WebView invocation: `await frecency.command("reset", fields)`. `fields` must con
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "expectedCurrentRevision": {
@@ -2458,9 +3005,10 @@ WebView invocation: `await frecency.command("configSeed", fields)`. `fields` mus
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
 | `allowWithoutUndo` | No | `boolean` | `Not declared` | Owner only: proceed even when the undo pre-image exceeds the journal cap. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `config` | Yes | `object` | `Not declared` | Complete Frecency configuration document. |
 | `expectedCurrentRevision` | No | `string` | `Not declared` | Optional CAS guard: structural configRevision the caller last read. Mismatch fails with revision_conflict. {"maxLength": 80} |
 
@@ -2472,8 +3020,17 @@ WebView invocation: `await frecency.command("configSeed", fields)`. `fields` mus
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "allowWithoutUndo": {
       "description": "Owner only: proceed even when the undo pre-image exceeds the journal cap.",
@@ -2481,7 +3038,7 @@ WebView invocation: `await frecency.command("configSeed", fields)`. `fields` mus
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "config": {
@@ -2511,8 +3068,9 @@ WebView invocation: `await frecency.command("configValidate", fields)`. `fields`
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `config` | Yes | `object` | `Not declared` | Complete Frecency configuration document. |
 
 
@@ -2523,12 +3081,21 @@ WebView invocation: `await frecency.command("configValidate", fields)`. `fields`
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "config": {
@@ -2553,7 +3120,9 @@ WebView invocation: `await frecency.command("contentBatch", fields)`. `fields` m
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `operations` | Yes | `array` | `Not declared` | See the complete schema below. {"maxItems": 32, "minItems": 1} |
 
 
@@ -2562,9 +3131,23 @@ WebView invocation: `await frecency.command("contentBatch", fields)`. `fields` m
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "operations": {
@@ -2634,7 +3217,9 @@ WebView invocation: `await frecency.command("contentQuery", fields)`. `fields` m
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `columns` | No | `array` | `Not declared` | See the complete schema below. {"maxItems": 32, "minItems": 1} |
 | `filter` | No | `object` | `Not declared` | Exact equality filters on allowlisted columns. Null matches SQL NULL. |
 | `limit` | No | `integer` | `50` | See the complete schema below. {"maximum": 200, "minimum": 1} |
@@ -2648,9 +3233,23 @@ WebView invocation: `await frecency.command("contentQuery", fields)`. `fields` m
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "columns": {
@@ -2718,7 +3317,9 @@ WebView invocation: `await frecency.command("contentWrite", fields)`. `fields` m
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `id` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 2147483647, "minimum": 1} |
 | `operation` | Yes | `string` | `Not declared` | create, update or delete. Updates and deletes require one positive row id. {"enum": ["create", "update", "delete"], "maxLength": 16} |
 | `resource` | Yes | `string` | `Not declared` | Resource from nativeDataStatus.resources. {"enum": ["rawContacts", "contactData", "calendarEvents", "calendarReminders"], "maxLength": 64} |
@@ -2730,9 +3331,23 @@ WebView invocation: `await frecency.command("contentWrite", fields)`. `fields` m
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "id": {
@@ -2784,7 +3399,9 @@ WebView invocation: `await frecency.command("controlPortsGet", fields)`. `fields
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -2792,9 +3409,23 @@ WebView invocation: `await frecency.command("controlPortsGet", fields)`. `fields
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -2813,7 +3444,9 @@ WebView invocation: `await frecency.command("controlPortsSet", fields)`. `fields
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `mcpPort` | Yes | `integer` | `Not declared` | See the complete schema below. {"maximum": 65535, "minimum": 1024} |
 | `websocketPort` | Yes | `integer` | `Not declared` | See the complete schema below. {"maximum": 65535, "minimum": 1024} |
 
@@ -2823,9 +3456,23 @@ WebView invocation: `await frecency.command("controlPortsSet", fields)`. `fields
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "mcpPort": {
@@ -2857,8 +3504,9 @@ WebView invocation: `await frecency.command("controlStatus", fields)`. `fields` 
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -2868,12 +3516,21 @@ WebView invocation: `await frecency.command("controlStatus", fields)`. `fields` 
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -2891,7 +3548,9 @@ WebView invocation: `await frecency.command("crashLogs", fields)`. `fields` must
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `maxBytes` | No | `integer` | `32768` | See the complete schema below. {"maximum": 65536, "minimum": 4096} |
 | `name` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
 
@@ -2901,9 +3560,23 @@ WebView invocation: `await frecency.command("crashLogs", fields)`. `fields` must
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "maxBytes": {
@@ -2932,7 +3605,9 @@ WebView invocation: `await frecency.command("dataProjection", fields)`. `fields`
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `city` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
 | `hours` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 168, "minimum": 1} |
 | `kind` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["agenda", "contacts", "frecency", "notifications", "device", "clock", "weather", "muse"], "maxLength": 64} |
@@ -2945,9 +3620,23 @@ WebView invocation: `await frecency.command("dataProjection", fields)`. `fields`
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "city": {
@@ -3005,7 +3694,9 @@ WebView invocation: `await frecency.command("dataSurfaceGet", fields)`. `fields`
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -3013,9 +3704,23 @@ WebView invocation: `await frecency.command("dataSurfaceGet", fields)`. `fields`
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -3034,7 +3739,9 @@ WebView invocation: `await frecency.command("dataSurfaceUpdate", fields)`. `fiel
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `expectedRevision` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
 | `fieldClass` | No | `string` | `Not declared` | Optional claim: admin or enrolment. Derived server-side from patch keys; a mismatched claim is denied. Absent is accepted for admin patches only. {"maxLength": 16} |
 | `patch` | Yes | `object` | `Not declared` | See the complete schema below. |
@@ -3045,9 +3752,23 @@ WebView invocation: `await frecency.command("dataSurfaceUpdate", fields)`. `fiel
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "expectedRevision": {
@@ -3080,8 +3801,9 @@ WebView invocation: `await frecency.command("deviceInfo", fields)`. `fields` mus
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -3091,12 +3813,21 @@ WebView invocation: `await frecency.command("deviceInfo", fields)`. `fields` mus
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -3114,7 +3845,9 @@ WebView invocation: `await frecency.command("deviceState", fields)`. `fields` mu
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -3122,9 +3855,23 @@ WebView invocation: `await frecency.command("deviceState", fields)`. `fields` mu
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -3143,8 +3890,9 @@ WebView invocation: `await frecency.command("diagnostics", fields)`. `fields` mu
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -3154,12 +3902,21 @@ WebView invocation: `await frecency.command("diagnostics", fields)`. `fields` mu
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -3177,7 +3934,9 @@ WebView invocation: `await frecency.command("diagnosticsBundle", fields)`. `fiel
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `includeCrash` | No | `boolean` | `true` | See the complete schema below. |
 | `includeLogs` | No | `boolean` | `true` | See the complete schema below. |
 | `includeTsnetLogs` | No | `boolean` | `false` | See the complete schema below. |
@@ -3188,9 +3947,23 @@ WebView invocation: `await frecency.command("diagnosticsBundle", fields)`. `fiel
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "includeCrash": {
@@ -3221,8 +3994,9 @@ WebView invocation: `await frecency.command("displayScreenshot", fields)`. `fiel
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -3232,12 +4006,21 @@ WebView invocation: `await frecency.command("displayScreenshot", fields)`. `fiel
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -3255,8 +4038,9 @@ WebView invocation: `await frecency.command("dndGet", fields)`. `fields` must co
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -3266,12 +4050,21 @@ WebView invocation: `await frecency.command("dndGet", fields)`. `fields` must co
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -3289,8 +4082,9 @@ WebView invocation: `await frecency.command("dndSet", fields)`. `fields` must co
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `filter` | Yes | `string` | `Not declared` | Interruption filter: all, priority, none or alarms. {"maxLength": 32} |
 
 
@@ -3301,12 +4095,21 @@ WebView invocation: `await frecency.command("dndSet", fields)`. `fields` must co
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "filter": {
@@ -3332,7 +4135,9 @@ WebView invocation: `await frecency.command("eventConsumerAck", fields)`. `field
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `cursor` | Yes | `integer` | `Not declared` | See the complete schema below. {"maximum": 9007199254740991, "minimum": 0} |
 | `name` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
 
@@ -3342,9 +4147,23 @@ WebView invocation: `await frecency.command("eventConsumerAck", fields)`. `field
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "cursor": {
@@ -3375,7 +4194,9 @@ WebView invocation: `await frecency.command("eventConsumerForget", fields)`. `fi
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `name` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
 
 
@@ -3384,9 +4205,23 @@ WebView invocation: `await frecency.command("eventConsumerForget", fields)`. `fi
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "name": {
@@ -3411,7 +4246,9 @@ WebView invocation: `await frecency.command("eventConsumerRead", fields)`. `fiel
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `eventTypes` | No | `array` | `Not declared` | See the complete schema below. {"maxItems": 32, "minItems": 1} |
 | `limit` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 200, "minimum": 1} |
 | `name` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
@@ -3423,9 +4260,23 @@ WebView invocation: `await frecency.command("eventConsumerRead", fields)`. `fiel
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "eventTypes": {
@@ -3470,7 +4321,9 @@ WebView invocation: `await frecency.command("eventConsumersList", fields)`. `fie
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `limit` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 200, "minimum": 1} |
 | `offset` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 1000000, "minimum": 0} |
 
@@ -3480,9 +4333,23 @@ WebView invocation: `await frecency.command("eventConsumersList", fields)`. `fie
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "limit": {
@@ -3511,7 +4378,9 @@ WebView invocation: `await frecency.command("eventJournalConfigure", fields)`. `
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `bufferBytes` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 33554432, "minimum": 65536} |
 | `maximumEvents` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 16384, "minimum": 1} |
 | `retentionMinutes` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 1440, "minimum": 1} |
@@ -3522,9 +4391,23 @@ WebView invocation: `await frecency.command("eventJournalConfigure", fields)`. `
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "bufferBytes": {
@@ -3558,7 +4441,9 @@ WebView invocation: `await frecency.command("eventJournalRead", fields)`. `field
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `cursor` | No | `integer` | `0` | See the complete schema below. {"maximum": 9007199254740991, "minimum": 0} |
 | `eventTypes` | No | `array` | `Not declared` | See the complete schema below. {"maxItems": 32, "minItems": 1} |
 | `journalId` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 36} |
@@ -3571,9 +4456,23 @@ WebView invocation: `await frecency.command("eventJournalRead", fields)`. `field
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "cursor": {
@@ -3626,7 +4525,9 @@ WebView invocation: `await frecency.command("eventJournalStatus", fields)`. `fie
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -3634,9 +4535,23 @@ WebView invocation: `await frecency.command("eventJournalStatus", fields)`. `fie
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -3655,7 +4570,9 @@ WebView invocation: `await frecency.command("fileIndexRebuild", fields)`. `field
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -3663,9 +4580,23 @@ WebView invocation: `await frecency.command("fileIndexRebuild", fields)`. `field
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -3684,7 +4615,9 @@ WebView invocation: `await frecency.command("fileIndexStatus", fields)`. `fields
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -3692,9 +4625,23 @@ WebView invocation: `await frecency.command("fileIndexStatus", fields)`. `fields
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -3713,8 +4660,9 @@ WebView invocation: `await frecency.command("fileList", fields)`. `fields` must 
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `limit` | No | `boolean` | `Not declared` | Maximum directory entries (1 to 500) or file bytes (1 to 262144). |
 | `offset` | No | `boolean` | `Not declared` | Nonnegative byte offset, or directory entry offset. Defaults to zero. |
 | `path` | Yes | `string` | `Not declared` | Absolute filesystem path, using Android permissions granted to Frecency. |
@@ -3727,12 +4675,21 @@ WebView invocation: `await frecency.command("fileList", fields)`. `fields` must 
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "limit": {
@@ -3765,8 +4722,10 @@ WebView invocation: `await frecency.command("fileManage", fields)`. `fields` mus
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | stat, copy, move, delete or search. {"enum": ["stat", "copy", "move", "delete", "search"], "maxLength": 16} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `destination` | No | `string` | `Not declared` | New absolute path, copy/move only. Existing destinations are never overwritten. {"maxLength": 4096} |
 | `limit` | No | `integer` | `50` | See the complete schema below. {"maximum": 200, "minimum": 1} |
 | `maximumEntries` | No | `integer` | `10000` | See the complete schema below. {"maximum": 100000, "minimum": 1} |
@@ -3781,6 +4740,20 @@ WebView invocation: `await frecency.command("fileManage", fields)`. `fields` mus
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "action": {
       "description": "stat, copy, move, delete or search.",
       "enum": [
@@ -3795,7 +4768,7 @@ WebView invocation: `await frecency.command("fileManage", fields)`. `fields` mus
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "destination": {
@@ -3854,8 +4827,9 @@ WebView invocation: `await frecency.command("fileMkdir", fields)`. `fields` must
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `parents` | No | `boolean` | `Not declared` | Create missing parent directories. Defaults to false. |
 | `path` | Yes | `string` | `Not declared` | Absolute filesystem path, using Android permissions granted to Frecency. |
 
@@ -3867,12 +4841,21 @@ WebView invocation: `await frecency.command("fileMkdir", fields)`. `fields` must
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "parents": {
@@ -3901,8 +4884,9 @@ WebView invocation: `await frecency.command("fileRead", fields)`. `fields` must 
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `limit` | No | `boolean` | `Not declared` | Maximum directory entries (1 to 500) or file bytes (1 to 262144). |
 | `offset` | No | `boolean` | `Not declared` | Nonnegative byte offset, or directory entry offset. Defaults to zero. |
 | `path` | Yes | `string` | `Not declared` | Absolute filesystem path, using Android permissions granted to Frecency. |
@@ -3915,12 +4899,21 @@ WebView invocation: `await frecency.command("fileRead", fields)`. `fields` must 
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "limit": {
@@ -3953,8 +4946,9 @@ WebView invocation: `await frecency.command("fileWrite", fields)`. `fields` must
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `dataBase64` | Yes | `string` | `Not declared` | Strict base64 file bytes, at most 262144 decoded bytes per chunk. |
 | `offset` | No | `boolean` | `Not declared` | Nonnegative byte offset, or directory entry offset. Defaults to zero. |
 | `overwrite` | No | `boolean` | `Not declared` | Allow replacing an existing file at offset zero. Defaults to false. |
@@ -3968,12 +4962,21 @@ WebView invocation: `await frecency.command("fileWrite", fields)`. `fields` must
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "dataBase64": {
@@ -4011,8 +5014,9 @@ WebView invocation: `await frecency.command("find", fields)`. `fields` must cont
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from frecency_snapshot. {"maxLength": 256} |
 
 
@@ -4023,12 +5027,21 @@ WebView invocation: `await frecency.command("find", fields)`. `fields` must cont
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "semanticId": {
@@ -4054,8 +5067,9 @@ WebView invocation: `await frecency.command("frecencyExplain", fields)`. `fields
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `includeHidden` | No | `boolean` | `Not declared` | Include hidden apps (flagged hidden). Defaults to false. Requires frecency/hidden authority; plain apps.read/launcher.read holders are denied. |
 | `limit` | No | `integer` | `512` | Maximum entries to return. Defaults to 512. {"maximum": 512, "minimum": 1} |
 | `offset` | No | `integer` | `0` | Entries to skip. Defaults to 0; follow nextOffset while hasMore. {"maximum": 100000, "minimum": 0} |
@@ -4069,12 +5083,21 @@ WebView invocation: `await frecency.command("frecencyExplain", fields)`. `fields
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "includeHidden": {
@@ -4115,8 +5138,9 @@ WebView invocation: `await frecency.command("frecencyGet", fields)`. `fields` mu
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -4126,12 +5150,21 @@ WebView invocation: `await frecency.command("frecencyGet", fields)`. `fields` mu
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -4149,8 +5182,9 @@ WebView invocation: `await frecency.command("frecencyUpdate", fields)`. `fields`
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `patch` | Yes | `object` | `Not declared` | Patch object: {simulate?, weights?, halfLifeDays?, windowDays?, pins?, tempPins?, boosts?, demotions?, dontLearn?, aliases?, preset?, hysteresisMargin?, churnBudgetPerDay?, suggestionsEnabled?, dockVariableSlotEnabled?, chargingContext?, bluetoothContext?, calendarChip?, unlockPageAutoSelect?, unlockPageRules?, negativeSignals?, coldStartGrace?, seasonalReactivation?, freezeStartedAtEpochMilliseconds?, freezeUntilEpochMilliseconds?, freezeLabel?, tags?, notes?, smartGroups?, savedSearches?, providerConditionalRanking?, exclusions?, hidden?, archived?}. At least one field. |
 
 
@@ -4161,12 +5195,21 @@ WebView invocation: `await frecency.command("frecencyUpdate", fields)`. `fields`
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "patch": {
@@ -4191,8 +5234,9 @@ WebView invocation: `await frecency.command("gesturesGet", fields)`. `fields` mu
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -4202,12 +5246,21 @@ WebView invocation: `await frecency.command("gesturesGet", fields)`. `fields` mu
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -4225,8 +5278,9 @@ WebView invocation: `await frecency.command("gesturesUpdate", fields)`. `fields`
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS; mismatch fails with config_revision_conflict. {"maxLength": 80} |
 | `patch` | Yes | `object` | `Not declared` | Patch object with a mappings object keyed by gesture name. |
 
@@ -4238,12 +5292,21 @@ WebView invocation: `await frecency.command("gesturesUpdate", fields)`. `fields`
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "expectedConfigRevision": {
@@ -4273,8 +5336,9 @@ WebView invocation: `await frecency.command("gridSet", fields)`. `fields` must c
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `columns` | Yes | `integer` | `Not declared` | Grid columns for every page. {"maximum": 12, "minimum": 1} |
 | `gapDp` | Yes | `integer` | `Not declared` | Gap between cells in density pixels. {"maximum": 64, "minimum": 0} |
 | `outerPaddingDp` | Yes | `integer` | `Not declared` | Padding between the page edge and the grid in density pixels. {"maximum": 64, "minimum": 0} |
@@ -4288,12 +5352,21 @@ WebView invocation: `await frecency.command("gridSet", fields)`. `fields` must c
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "columns": {
@@ -4341,8 +5414,9 @@ WebView invocation: `await frecency.command("homeGet", fields)`. `fields` must c
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -4352,12 +5426,21 @@ WebView invocation: `await frecency.command("homeGet", fields)`. `fields` must c
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -4375,8 +5458,9 @@ WebView invocation: `await frecency.command("htmlWidgetRendererCrash", fields)`.
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maxLength": 256} |
 
 
@@ -4387,12 +5471,21 @@ WebView invocation: `await frecency.command("htmlWidgetRendererCrash", fields)`.
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "widgetAddress": {
@@ -4418,9 +5511,10 @@ WebView invocation: `await frecency.command("intent", fields)`. `fields` must co
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | Android intent action. {"maxLength": 2048} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `data` | No | `string` | `Not declared` | Optional absolute Android intent data URI, such as an HTTPS browser destination. {"maxLength": 2048} |
 | `intentType` | Yes | `string` | `Not declared` | Intent dispatch mode: activity or broadcast. {"maxLength": 32} |
 
@@ -4432,8 +5526,17 @@ WebView invocation: `await frecency.command("intent", fields)`. `fields` must co
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "action": {
       "description": "Android intent action.",
@@ -4442,7 +5545,7 @@ WebView invocation: `await frecency.command("intent", fields)`. `fields` must co
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "data": {
@@ -4474,7 +5577,9 @@ WebView invocation: `await frecency.command("intentCatalogue", fields)`. `fields
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `kind` | No | `string` | `Not declared` | exportedActivities (default), deepLinks or shortcuts. {"maxLength": 32} |
 | `limit` | No | `integer` | `50` | See the complete schema below. {"maximum": 200, "minimum": 1} |
 | `offset` | No | `integer` | `0` | See the complete schema below. {"maximum": 1000000, "minimum": 0} |
@@ -4487,9 +5592,23 @@ WebView invocation: `await frecency.command("intentCatalogue", fields)`. `fields
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "kind": {
@@ -4533,8 +5652,10 @@ WebView invocation: `await frecency.command("intentTyped", fields)`. `fields` mu
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 256} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `component` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 512} |
 | `dataUri` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 2048} |
 | `extras` | No | `object` | `Not declared` | At most 16 typed extras: string (<=4096), number, boolean, or string array (<=16 x 512). |
@@ -4548,13 +5669,27 @@ WebView invocation: `await frecency.command("intentTyped", fields)`. `fields` mu
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "action": {
       "maxLength": 256,
       "type": "string"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "component": {
@@ -4609,7 +5744,9 @@ WebView invocation: `await frecency.command("jobCancel", fields)`. `fields` must
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `jobId` | Yes | `string` | `Not declared` | Job ID from jobStart. {"maxLength": 36} |
 
 
@@ -4618,9 +5755,23 @@ WebView invocation: `await frecency.command("jobCancel", fields)`. `fields` must
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "jobId": {
@@ -4646,7 +5797,9 @@ WebView invocation: `await frecency.command("jobStart", fields)`. `fields` must 
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `command` | Yes | `object` | `Not declared` | Full ordinary command with type and its fields, optionally autoRequestPermissions. |
 | `idempotencyKey` | Yes | `string` | `Not declared` | Unique caller key; changed content with the same key conflicts. {"maxLength": 80} |
 | `retentionHours` | No | `integer` | `168` | See the complete schema below. {"maximum": 720, "minimum": 1} |
@@ -4657,9 +5810,23 @@ WebView invocation: `await frecency.command("jobStart", fields)`. `fields` must 
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "command": {
@@ -4696,7 +5863,9 @@ WebView invocation: `await frecency.command("jobStatus", fields)`. `fields` must
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `jobId` | Yes | `string` | `Not declared` | Job ID from jobStart. {"maxLength": 36} |
 
 
@@ -4705,9 +5874,23 @@ WebView invocation: `await frecency.command("jobStatus", fields)`. `fields` must
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "jobId": {
@@ -4733,7 +5916,9 @@ WebView invocation: `await frecency.command("jobsList", fields)`. `fields` must 
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `limit` | No | `integer` | `50` | See the complete schema below. {"maximum": 200, "minimum": 1} |
 | `offset` | No | `integer` | `0` | See the complete schema below. {"maximum": 1000000, "minimum": 0} |
 
@@ -4743,9 +5928,23 @@ WebView invocation: `await frecency.command("jobsList", fields)`. `fields` must 
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "limit": {
@@ -4776,8 +5975,9 @@ WebView invocation: `await frecency.command("launchApp", fields)`. `fields` must
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from frecency_snapshot. {"maxLength": 256} |
 
 
@@ -4788,12 +5988,21 @@ WebView invocation: `await frecency.command("launchApp", fields)`. `fields` must
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "semanticId": {
@@ -4819,8 +6028,9 @@ WebView invocation: `await frecency.command("launcherCatalogue", fields)`. `fiel
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -4830,12 +6040,21 @@ WebView invocation: `await frecency.command("launcherCatalogue", fields)`. `fiel
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -4853,8 +6072,9 @@ WebView invocation: `await frecency.command("launcherHandoff", fields)`. `fields
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `packageName` | Yes | `string` | `Not declared` | Installed Android package name. {"maxLength": 255} |
 
 
@@ -4865,12 +6085,21 @@ WebView invocation: `await frecency.command("launcherHandoff", fields)`. `fields
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "packageName": {
@@ -4896,7 +6125,9 @@ WebView invocation: `await frecency.command("launcherLogsTail", fields)`. `field
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `component` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
 | `eventContains` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
 | `maxBytes` | No | `integer` | `65536` | See the complete schema below. {"maximum": 262144, "minimum": 4096} |
@@ -4910,9 +6141,23 @@ WebView invocation: `await frecency.command("launcherLogsTail", fields)`. `field
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "component": {
@@ -4959,8 +6204,9 @@ WebView invocation: `await frecency.command("layoutApply", fields)`. `fields` mu
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `dryRun` | No | `boolean` | `Not declared` | Preview only: return diff, write nothing. Defaults to false. |
 | `expectedConfigRevision` | Yes | `string` | `Not declared` | Mandatory CAS: structural configRevision the batch was planned against. {"maxLength": 128} |
 | `operations` | Yes | `array` | `Not declared` | Layout operation objects, each {op, ...fields of the equivalent single command}. {"maxItems": 64, "minItems": 1} |
@@ -4973,12 +6219,21 @@ WebView invocation: `await frecency.command("layoutApply", fields)`. `fields` mu
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "dryRun": {
@@ -5018,7 +6273,9 @@ WebView invocation: `await frecency.command("lifecycleStatus", fields)`. `fields
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -5026,9 +6283,23 @@ WebView invocation: `await frecency.command("lifecycleStatus", fields)`. `fields
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -5047,7 +6318,9 @@ WebView invocation: `await frecency.command("limitsGet", fields)`. `fields` must
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -5055,9 +6328,23 @@ WebView invocation: `await frecency.command("limitsGet", fields)`. `fields` must
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -5076,7 +6363,9 @@ WebView invocation: `await frecency.command("limitsSet", fields)`. `fields` must
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `expectedConfigRevision` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
 | `fields` | Yes | `object` | `Not declared` | Partial limits fields; unknown keys rejected. |
 
@@ -5086,9 +6375,23 @@ WebView invocation: `await frecency.command("limitsSet", fields)`. `fields` must
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "expectedConfigRevision": {
@@ -5117,7 +6420,9 @@ WebView invocation: `await frecency.command("listenerHeal", fields)`. `fields` m
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -5125,9 +6430,23 @@ WebView invocation: `await frecency.command("listenerHeal", fields)`. `fields` m
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -5146,8 +6465,9 @@ WebView invocation: `await frecency.command("listenerKeepaliveGet", fields)`. `f
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -5157,12 +6477,21 @@ WebView invocation: `await frecency.command("listenerKeepaliveGet", fields)`. `f
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -5180,8 +6509,9 @@ WebView invocation: `await frecency.command("listenerKeepaliveSet", fields)`. `f
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `enabled` | Yes | `boolean` | `Not declared` | True to keep the listeners reachable in the background, false to opt out. |
 
 
@@ -5192,12 +6522,21 @@ WebView invocation: `await frecency.command("listenerKeepaliveSet", fields)`. `f
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "enabled": {
@@ -5222,7 +6561,9 @@ WebView invocation: `await frecency.command("listenerStatus", fields)`. `fields`
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -5230,9 +6571,23 @@ WebView invocation: `await frecency.command("listenerStatus", fields)`. `fields`
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -5251,7 +6606,9 @@ WebView invocation: `await frecency.command("loggingGet", fields)`. `fields` mus
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -5259,9 +6616,23 @@ WebView invocation: `await frecency.command("loggingGet", fields)`. `fields` mus
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -5280,7 +6651,9 @@ WebView invocation: `await frecency.command("loggingSet", fields)`. `fields` mus
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `expectedConfigRevision` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
 | `fields` | Yes | `object` | `Not declared` | Partial logging fields; unknown keys rejected. |
 
@@ -5290,9 +6663,23 @@ WebView invocation: `await frecency.command("loggingSet", fields)`. `fields` mus
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "expectedConfigRevision": {
@@ -5321,8 +6708,9 @@ WebView invocation: `await frecency.command("longPress", fields)`. `fields` must
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from frecency_snapshot. {"maxLength": 256} |
 
 
@@ -5333,12 +6721,21 @@ WebView invocation: `await frecency.command("longPress", fields)`. `fields` must
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "semanticId": {
@@ -5364,8 +6761,10 @@ WebView invocation: `await frecency.command("museOpen", fields)`. `fields` must 
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["launch", "shareText", "processText", "deepLink", "dictate", "askNotification"], "maxLength": 64} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `chatId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
 | `text` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 8192} |
 
@@ -5375,6 +6774,20 @@ WebView invocation: `await frecency.command("museOpen", fields)`. `fields` must 
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "action": {
       "enum": [
         "launch",
@@ -5389,7 +6802,7 @@ WebView invocation: `await frecency.command("museOpen", fields)`. `fields` must 
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "chatId": {
@@ -5418,7 +6831,9 @@ WebView invocation: `await frecency.command("museStatus", fields)`. `fields` mus
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -5426,9 +6841,23 @@ WebView invocation: `await frecency.command("museStatus", fields)`. `fields` mus
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -5447,7 +6876,9 @@ WebView invocation: `await frecency.command("nativeDataStatus", fields)`. `field
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -5455,9 +6886,23 @@ WebView invocation: `await frecency.command("nativeDataStatus", fields)`. `field
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -5476,9 +6921,11 @@ WebView invocation: `await frecency.command("notificationManage", fields)`. `fie
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | dismiss, snooze or reply. {"enum": ["dismiss", "snooze", "reply"], "maxLength": 16} |
 | `actionToken` | No | `string` | `Not declared` | Single-use action token supporting inline reply; reply only. {"maxLength": 128} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `durationMilliseconds` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 604800000, "minimum": 1000} |
 | `notificationKey` | No | `string` | `Not declared` | Exact key from notificationsList; dismiss/snooze only. {"maxLength": 4096} |
 | `text` | No | `string` | `Not declared` | Nonblank reply text; reply only. {"maxLength": 4096} |
@@ -5489,6 +6936,20 @@ WebView invocation: `await frecency.command("notificationManage", fields)`. `fie
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "action": {
       "description": "dismiss, snooze or reply.",
       "enum": [
@@ -5506,7 +6967,7 @@ WebView invocation: `await frecency.command("notificationManage", fields)`. `fie
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "durationMilliseconds": {
@@ -5542,7 +7003,9 @@ WebView invocation: `await frecency.command("notificationsImportant", fields)`. 
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `limit` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 50, "minimum": 1} |
 
 
@@ -5551,9 +7014,23 @@ WebView invocation: `await frecency.command("notificationsImportant", fields)`. 
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "limit": {
@@ -5577,7 +7054,9 @@ WebView invocation: `await frecency.command("notificationsList", fields)`. `fiel
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `limit` | No | `integer` | `50` | See the complete schema below. {"maximum": 200, "minimum": 1} |
 | `offset` | No | `integer` | `0` | See the complete schema below. {"maximum": 1000000, "minimum": 0} |
 
@@ -5587,9 +7066,23 @@ WebView invocation: `await frecency.command("notificationsList", fields)`. `fiel
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "limit": {
@@ -5620,8 +7113,9 @@ WebView invocation: `await frecency.command("openAutomationSetup", fields)`. `fi
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -5631,12 +7125,21 @@ WebView invocation: `await frecency.command("openAutomationSetup", fields)`. `fi
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -5654,7 +7157,9 @@ WebView invocation: `await frecency.command("ownShortcutsPublish", fields)`. `fi
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `shortcuts` | Yes | `array` | `Not declared` | See the complete schema below. {"maxItems": 8} |
 
 
@@ -5663,9 +7168,23 @@ WebView invocation: `await frecency.command("ownShortcutsPublish", fields)`. `fi
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "shortcuts": {
@@ -5722,8 +7241,9 @@ WebView invocation: `await frecency.command("packageInfo", fields)`. `fields` mu
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `packageName` | Yes | `string` | `Not declared` | Installed Android package name. {"maxLength": 255} |
 
 
@@ -5734,12 +7254,21 @@ WebView invocation: `await frecency.command("packageInfo", fields)`. `fields` mu
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "packageName": {
@@ -5765,9 +7294,10 @@ WebView invocation: `await frecency.command("pageManage", fields)`. `fields` mus
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | One of create, delete, rename, move, lock, or setHome. {"enum": ["create", "delete", "rename", "move", "lock", "setHome"], "maxLength": 32} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `axis` | No | `string` | `Not declared` | pageManage create axis: horizontal or vertical. Defaults to horizontal. {"maxLength": 32} |
 | `confirm` | No | `boolean` | `Not declared` | Must be true for destructive actions (page/widget delete, replacing a library package). |
 | `direction` | No | `string` | `Not declared` | pageManage move direction: left, right, up, or down. {"maxLength": 32} |
@@ -5784,8 +7314,17 @@ WebView invocation: `await frecency.command("pageManage", fields)`. `fields` mus
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "action": {
       "description": "One of create, delete, rename, move, lock, or setHome.",
@@ -5802,7 +7341,7 @@ WebView invocation: `await frecency.command("pageManage", fields)`. `fields` mus
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "axis": {
@@ -5856,7 +7395,9 @@ WebView invocation: `await frecency.command("policyConfirm", fields)`. `fields` 
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `confirmationId` | Yes | `string` | `Not declared` | Pending confirmation id. {"maxLength": 64} |
 | `decision` | Yes | `string` | `Not declared` | approve or deny. {"enum": ["approve", "deny"]} |
 
@@ -5866,9 +7407,23 @@ WebView invocation: `await frecency.command("policyConfirm", fields)`. `fields` 
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "confirmationId": {
@@ -5903,7 +7458,9 @@ WebView invocation: `await frecency.command("policyGet", fields)`. `fields` must
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -5911,9 +7468,23 @@ WebView invocation: `await frecency.command("policyGet", fields)`. `fields` must
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -5932,10 +7503,12 @@ WebView invocation: `await frecency.command("policySimulate", fields)`. `fields`
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
 | `action` | No | `string` | `Not declared` | Automation action to simulate. {"maxLength": 80} |
 | `actorId` | No | `string` | `Not declared` | Actor id to simulate as. {"maxLength": 128} |
 | `actorKind` | No | `string` | `Not declared` | Actor kind to simulate as (closed enum); default caller. {"maxLength": 40} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `commandType` | No | `string` | `Not declared` | Command type to simulate. {"maxLength": 80} |
 | `contextOverrides` | No | `object` | `Not declared` | Hypothetical context: minutesOfDay, dayOfWeek, screenOn, keyguardLocked, phoneInHand, foregroundPackage, activeProfileId, activeContextModeId, charging, batteryPercent, safeMode. |
 | `document` | No | `object` | `Not declared` | Hypothetical policy document instead of the stored one. |
@@ -5948,6 +7521,20 @@ WebView invocation: `await frecency.command("policySimulate", fields)`. `fields`
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "action": {
       "description": "Automation action to simulate.",
       "maxLength": 80,
@@ -5965,7 +7552,7 @@ WebView invocation: `await frecency.command("policySimulate", fields)`. `fields`
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "commandType": {
@@ -6005,7 +7592,9 @@ WebView invocation: `await frecency.command("policyUpdate", fields)`. `fields` m
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `document` | Yes | `object` | `Not declared` | {version:1, emergencyDisabled?, rules:[{id, effect:deny\|require\|allow, enabled?, commands?, families?, actions?, actors?{kinds,ids}, when?, require?, reason?}]}. Closed vocabularies; at most 64 rules. |
 | `expectedRevision` | Yes | `string` | `Not declared` | Current policy revision (sha256:...) for CAS. {"maxLength": 80} |
 
@@ -6015,9 +7604,23 @@ WebView invocation: `await frecency.command("policyUpdate", fields)`. `fields` m
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "document": {
@@ -6048,7 +7651,9 @@ WebView invocation: `await frecency.command("policyValidate", fields)`. `fields`
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `document` | Yes | `object` | `Not declared` | Candidate policy document. |
 
 
@@ -6057,9 +7662,23 @@ WebView invocation: `await frecency.command("policyValidate", fields)`. `fields`
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "document": {
@@ -6084,7 +7703,9 @@ WebView invocation: `await frecency.command("privilegedGet", fields)`. `fields` 
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -6092,9 +7713,23 @@ WebView invocation: `await frecency.command("privilegedGet", fields)`. `fields` 
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -6113,7 +7748,9 @@ WebView invocation: `await frecency.command("privilegedUpdate", fields)`. `field
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `expectedRevision` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
 | `fieldClass` | No | `string` | `Not declared` | Optional claim: admin or enrolment. Derived server-side from patch keys; a mismatched claim is denied. Absent is accepted for admin patches only. {"maxLength": 16} |
 | `patch` | Yes | `object` | `Not declared` | See the complete schema below. |
@@ -6124,9 +7761,23 @@ WebView invocation: `await frecency.command("privilegedUpdate", fields)`. `field
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "expectedRevision": {
@@ -6159,8 +7810,9 @@ WebView invocation: `await frecency.command("profileSwitch", fields)`. `fields` 
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `dryRun` | No | `boolean` | `Not declared` | Preview only: return diff, write nothing. |
 | `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS. {"maxLength": 80} |
 | `profileId` | Yes | `string` | `Not declared` | Profile id to activate. {"maxLength": 80} |
@@ -6173,12 +7825,21 @@ WebView invocation: `await frecency.command("profileSwitch", fields)`. `fields` 
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "dryRun": {
@@ -6213,8 +7874,9 @@ WebView invocation: `await frecency.command("profilesList", fields)`. `fields` m
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -6224,12 +7886,21 @@ WebView invocation: `await frecency.command("profilesList", fields)`. `fields` m
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -6247,8 +7918,9 @@ WebView invocation: `await frecency.command("profilesUpdate", fields)`. `fields`
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS. {"maxLength": 80} |
 | `patch` | Yes | `object` | `Not declared` | Patch object: upsert, delete, activeProfileId, saveCurrentAs. |
 
@@ -6260,12 +7932,21 @@ WebView invocation: `await frecency.command("profilesUpdate", fields)`. `fields`
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "expectedConfigRevision": {
@@ -6295,8 +7976,9 @@ WebView invocation: `await frecency.command("providerCatalogue", fields)`. `fiel
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `limit` | No | `integer` | `512` | Maximum entries to return. Defaults to 512. {"maximum": 512, "minimum": 1} |
 | `offset` | No | `integer` | `0` | Entries to skip. Defaults to 0; follow nextOffset while hasMore. {"maximum": 100000, "minimum": 0} |
 | `query` | No | `string` | `Not declared` | Case-insensitive filter matched against the app label and its package name. {"maxLength": 256} |
@@ -6309,12 +7991,21 @@ WebView invocation: `await frecency.command("providerCatalogue", fields)`. `fiel
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "limit": {
@@ -6351,9 +8042,10 @@ WebView invocation: `await frecency.command("providerManage", fields)`. `fields`
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | One of add or reconfigure. {"enum": ["add", "reconfigure"], "maxLength": 32} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `pageId` | No | `string` | `Not declared` | Stable Frecency page ID from frecency_snapshot. {"maxLength": 256} |
 | `provider` | No | `string` | `Not declared` | Provider component from frecency_provider_catalogue, such as com.example/com.example.WidgetProvider. {"maxLength": 512} |
 | `title` | No | `string` | `Not declared` | Optional appGroup/categories label. Omit it to use the default label. {"maxLength": 8192} |
@@ -6367,8 +8059,17 @@ WebView invocation: `await frecency.command("providerManage", fields)`. `fields`
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "action": {
       "description": "One of add or reconfigure.",
@@ -6381,7 +8082,7 @@ WebView invocation: `await frecency.command("providerManage", fields)`. `fields`
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "pageId": {
@@ -6422,7 +8123,9 @@ WebView invocation: `await frecency.command("remoteAccessInfo", fields)`. `field
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -6430,9 +8133,23 @@ WebView invocation: `await frecency.command("remoteAccessInfo", fields)`. `field
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -6451,8 +8168,9 @@ WebView invocation: `await frecency.command("remoteAuthDisable", fields)`. `fiel
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -6462,12 +8180,21 @@ WebView invocation: `await frecency.command("remoteAuthDisable", fields)`. `fiel
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -6485,8 +8212,9 @@ WebView invocation: `await frecency.command("remoteAuthEnable", fields)`. `field
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -6496,12 +8224,21 @@ WebView invocation: `await frecency.command("remoteAuthEnable", fields)`. `field
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -6519,8 +8256,9 @@ WebView invocation: `await frecency.command("remoteAuthStatus", fields)`. `field
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -6530,12 +8268,21 @@ WebView invocation: `await frecency.command("remoteAuthStatus", fields)`. `field
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -6553,8 +8300,10 @@ WebView invocation: `await frecency.command("remoteTokens", fields)`. `fields` m
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["catalog", "list", "create", "update", "revoke", "rotate"], "maxLength": 16} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `enabled` | No | `boolean` | `Not declared` | See the complete schema below. |
 | `expiresAt` | No | `integer` | `Not declared` | Expiry in epoch milliseconds. Zero means no expiry. {"maximum": 9223372036854775807, "minimum": 0} |
 | `id` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 16, "pattern": "^[a-f0-9]{16}$"} |
@@ -6568,6 +8317,20 @@ WebView invocation: `await frecency.command("remoteTokens", fields)`. `fields` m
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "action": {
       "enum": [
         "catalog",
@@ -6582,7 +8345,7 @@ WebView invocation: `await frecency.command("remoteTokens", fields)`. `fields` m
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "enabled": {
@@ -6639,8 +8402,9 @@ WebView invocation: `await frecency.command("requestDeviceAccess", fields)`. `fi
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `requirementId` | Yes | `string` | `Not declared` | Exact requirement ID from automationStatus.deviceAccess.requirements. {"maxLength": 64} |
 
 
@@ -6651,12 +8415,21 @@ WebView invocation: `await frecency.command("requestDeviceAccess", fields)`. `fi
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "requirementId": {
@@ -6682,7 +8455,9 @@ WebView invocation: `await frecency.command("resourceControl", fields)`. `fields
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `expectedHashes` | No | `object` | `Not declared` | See the complete schema below. |
 | `id` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 160} |
 | `pageId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
@@ -6695,9 +8470,23 @@ WebView invocation: `await frecency.command("resourceControl", fields)`. `fields
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "expectedHashes": {
@@ -6748,7 +8537,9 @@ WebView invocation: `await frecency.command("resourceUsage", fields)`. `fields` 
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -6756,9 +8547,23 @@ WebView invocation: `await frecency.command("resourceUsage", fields)`. `fields` 
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -6777,8 +8582,9 @@ WebView invocation: `await frecency.command("restart", fields)`. `fields` must c
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `safeMode` | No | `boolean` | `Not declared` | Restart into safe mode. Defaults to false. Entering safe mode needs the launcher.safeMode grant; leaving it needs command.restart. |
 
 
@@ -6789,12 +8595,21 @@ WebView invocation: `await frecency.command("restart", fields)`. `fields` must c
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "safeMode": {
@@ -6816,7 +8631,9 @@ WebView invocation: `await frecency.command("roleRequest", fields)`. `fields` mu
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `role` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["home", "sms", "browser", "dialer", "assistant"], "maxLength": 64} |
 
 
@@ -6825,9 +8642,23 @@ WebView invocation: `await frecency.command("roleRequest", fields)`. `fields` mu
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "role": {
@@ -6859,7 +8690,9 @@ WebView invocation: `await frecency.command("rolesList", fields)`. `fields` must
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -6867,9 +8700,23 @@ WebView invocation: `await frecency.command("rolesList", fields)`. `fields` must
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -6888,8 +8735,9 @@ WebView invocation: `await frecency.command("screenshot", fields)`. `fields` mus
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -6899,12 +8747,21 @@ WebView invocation: `await frecency.command("screenshot", fields)`. `fields` mus
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -6922,8 +8779,9 @@ WebView invocation: `await frecency.command("scrollBy", fields)`. `fields` must 
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `deltaY` | Yes | `integer` | `Not declared` | Vertical pixel delta. Positive moves down. {"maximum": 10000, "minimum": -10000} |
 
 
@@ -6934,12 +8792,21 @@ WebView invocation: `await frecency.command("scrollBy", fields)`. `fields` must 
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "deltaY": {
@@ -6966,8 +8833,9 @@ WebView invocation: `await frecency.command("scrollTo", fields)`. `fields` must 
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from frecency_snapshot. {"maxLength": 256} |
 
 
@@ -6978,12 +8846,21 @@ WebView invocation: `await frecency.command("scrollTo", fields)`. `fields` must 
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "semanticId": {
@@ -7009,7 +8886,9 @@ WebView invocation: `await frecency.command("searchCollections", fields)`. `fiel
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `limit` | No | `integer` | `5` | See the complete schema below. {"maximum": 20, "minimum": 1} |
 | `offset` | No | `integer` | `0` | See the complete schema below. {"maximum": 10000, "minimum": 0} |
 
@@ -7019,9 +8898,23 @@ WebView invocation: `await frecency.command("searchCollections", fields)`. `fiel
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "limit": {
@@ -7052,8 +8945,10 @@ WebView invocation: `await frecency.command("searchIndex", fields)`. `fields` mu
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["upsert", "remove", "clear"], "maxLength": 16} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `collection` | Yes | `string` | `Not declared` | Lowercase collection name. docs and tools are protected built-ins; other names scope explicitly indexed owner text. {"maxLength": 64, "pattern": "^[a-z][a-z0-9_.-]{0,63}$"} |
 | `documents` | No | `array` | `Not declared` | See the complete schema below. {"maxItems": 32, "minItems": 1} |
 | `ids` | No | `array` | `Not declared` | See the complete schema below. {"maxItems": 32, "minItems": 1} |
@@ -7064,6 +8959,20 @@ WebView invocation: `await frecency.command("searchIndex", fields)`. `fields` mu
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "action": {
       "enum": [
         "upsert",
@@ -7075,7 +8984,7 @@ WebView invocation: `await frecency.command("searchIndex", fields)`. `fields` mu
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "collection": {
@@ -7158,9 +9067,10 @@ WebView invocation: `await frecency.command("searchProviderExecute", fields)`. `
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
 | `actionId` | Yes | `string` | `Not declared` | Action id from the query result. {"maxLength": 512} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `providerId` | Yes | `string` | `Not declared` | Provider id from the query result. {"maxLength": 80} |
 | `query` | No | `string` | `Not declared` | Original query; required for the web provider. {"maxLength": 128} |
 
@@ -7172,8 +9082,17 @@ WebView invocation: `await frecency.command("searchProviderExecute", fields)`. `
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "actionId": {
       "description": "Action id from the query result.",
@@ -7182,7 +9101,7 @@ WebView invocation: `await frecency.command("searchProviderExecute", fields)`. `
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "providerId": {
@@ -7214,8 +9133,9 @@ WebView invocation: `await frecency.command("searchProvidersGet", fields)`. `fie
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -7225,12 +9145,21 @@ WebView invocation: `await frecency.command("searchProvidersGet", fields)`. `fie
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -7248,8 +9177,9 @@ WebView invocation: `await frecency.command("searchProvidersQuery", fields)`. `f
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `limit` | No | `integer` | `Not declared` | Maximum results, 1 to 100. Defaults to 30. {"maximum": 100, "minimum": 1} |
 | `query` | Yes | `string` | `Not declared` | Search query, at most 128 characters. {"maxLength": 128} |
 
@@ -7261,12 +9191,21 @@ WebView invocation: `await frecency.command("searchProvidersQuery", fields)`. `f
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "limit": {
@@ -7298,8 +9237,9 @@ WebView invocation: `await frecency.command("searchProvidersUpdate", fields)`. `
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS. {"maxLength": 80} |
 | `patch` | Yes | `object` | `Not declared` | Patch object: providers, customActions, fileRoots, webSearchUrlTemplate. |
 
@@ -7311,12 +9251,21 @@ WebView invocation: `await frecency.command("searchProvidersUpdate", fields)`. `
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "expectedConfigRevision": {
@@ -7346,7 +9295,9 @@ WebView invocation: `await frecency.command("searchQuery", fields)`. `fields` mu
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `collection` | No | `string` | `"docs"` | Lowercase collection name. docs and tools are protected built-ins; other names scope explicitly indexed owner text. {"maxLength": 64, "pattern": "^[a-z][a-z0-9_.-]{0,63}$"} |
 | `fuzzy` | No | `boolean` | `true` | See the complete schema below. |
 | `limit` | No | `integer` | `5` | See the complete schema below. {"maximum": 20, "minimum": 1} |
@@ -7359,9 +9310,23 @@ WebView invocation: `await frecency.command("searchQuery", fields)`. `fields` mu
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "collection": {
@@ -7411,7 +9376,9 @@ WebView invocation: `await frecency.command("searchRead", fields)`. `fields` mus
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `collection` | No | `string` | `"docs"` | Lowercase collection name. docs and tools are protected built-ins; other names scope explicitly indexed owner text. {"maxLength": 64, "pattern": "^[a-z][a-z0-9_.-]{0,63}$"} |
 | `id` | Yes | `string` | `Not declared` | Exact opaque document ID. It is a database key, never a file path. {"maxLength": 256, "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/#-]{0,255}$"} |
 
@@ -7421,9 +9388,23 @@ WebView invocation: `await frecency.command("searchRead", fields)`. `fields` mus
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "collection": {
@@ -7457,8 +9438,9 @@ WebView invocation: `await frecency.command("selectPage", fields)`. `fields` mus
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `pageId` | Yes | `string` | `Not declared` | Stable Frecency page ID from frecency_snapshot. {"maxLength": 256} |
 
 
@@ -7469,12 +9451,21 @@ WebView invocation: `await frecency.command("selectPage", fields)`. `fields` mus
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "pageId": {
@@ -7500,8 +9491,9 @@ WebView invocation: `await frecency.command("sequence", fields)`. `fields` must 
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `continueOnError` | No | `boolean` | `Not declared` | Continue past a failed step. Defaults to false. |
 | `steps` | Yes | `array` | `Not declared` | Step objects: {type, request, delayMs?}. {"maxItems": 64, "minItems": 1} |
 
@@ -7513,12 +9505,21 @@ WebView invocation: `await frecency.command("sequence", fields)`. `fields` must 
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "continueOnError": {
@@ -7552,8 +9553,9 @@ WebView invocation: `await frecency.command("setText", fields)`. `fields` must c
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from frecency_snapshot. {"maxLength": 256} |
 | `text` | Yes | `string` | `Not declared` | New editable input or text widget value. {"maxLength": 8192} |
 
@@ -7565,12 +9567,21 @@ WebView invocation: `await frecency.command("setText", fields)`. `fields` must c
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "semanticId": {
@@ -7602,7 +9613,9 @@ WebView invocation: `await frecency.command("shareInboxList", fields)`. `fields`
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -7610,9 +9623,23 @@ WebView invocation: `await frecency.command("shareInboxList", fields)`. `fields`
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -7631,8 +9658,10 @@ WebView invocation: `await frecency.command("shareInboxManage", fields)`. `field
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["forward", "discard", "saveNote"], "maxLength": 64} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `destinationId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
 | `id` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
 
@@ -7642,6 +9671,20 @@ WebView invocation: `await frecency.command("shareInboxManage", fields)`. `field
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "action": {
       "enum": [
         "forward",
@@ -7653,7 +9696,7 @@ WebView invocation: `await frecency.command("shareInboxManage", fields)`. `field
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "destinationId": {
@@ -7683,7 +9726,9 @@ WebView invocation: `await frecency.command("shareSend", fields)`. `fields` must
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `chooserTitle` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 120} |
 | `destinationId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
 | `mimeType` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
@@ -7699,9 +9744,23 @@ WebView invocation: `await frecency.command("shareSend", fields)`. `fields` must
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "chooserTitle": {
@@ -7756,8 +9815,9 @@ WebView invocation: `await frecency.command("shell", fields)`. `fields` must con
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `backend` | No | `string` | `Not declared` | Shell identity: app, root or shizuku (ADB shell uid 2000, owner-gated bridge). {"maxLength": 16} |
 | `command` | Yes | `string` | `Not declared` | Command run by Frecency. Root is requested by default. {"maxLength": 8192} |
 | `maxOutputBytes` | No | `integer` | `65536` | Maximum combined stdout and stderr bytes. Defaults to 65536; maximum 1048576. {"maximum": 1048576, "minimum": 1} |
@@ -7772,12 +9832,21 @@ WebView invocation: `await frecency.command("shell", fields)`. `fields` must con
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "backend": {
@@ -7826,7 +9895,9 @@ WebView invocation: `await frecency.command("shellSessionForget", fields)`. `fie
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `streamId` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 36} |
 
 
@@ -7835,9 +9906,23 @@ WebView invocation: `await frecency.command("shellSessionForget", fields)`. `fie
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "streamId": {
@@ -7862,7 +9947,9 @@ WebView invocation: `await frecency.command("shellSessionRead", fields)`. `field
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `cursor` | No | `integer` | `0` | See the complete schema below. {"maximum": 9223372036854775807, "minimum": 0} |
 | `limit` | No | `integer` | `50` | See the complete schema below. {"maximum": 200, "minimum": 1} |
 | `streamId` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 36} |
@@ -7874,9 +9961,23 @@ WebView invocation: `await frecency.command("shellSessionRead", fields)`. `field
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "cursor": {
@@ -7919,7 +10020,9 @@ WebView invocation: `await frecency.command("shellSessionStart", fields)`. `fiel
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `bufferBytes` | No | `integer` | `1048576` | See the complete schema below. {"maximum": 8388608, "minimum": 65536} |
 | `chunkBytes` | No | `integer` | `4096` | See the complete schema below. {"maximum": 65536, "minimum": 1} |
 | `command` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 8192} |
@@ -7934,9 +10037,23 @@ WebView invocation: `await frecency.command("shellSessionStart", fields)`. `fiel
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "bufferBytes": {
@@ -7995,7 +10112,9 @@ WebView invocation: `await frecency.command("shellSessionStop", fields)`. `field
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `streamId` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 36} |
 
 
@@ -8004,9 +10123,23 @@ WebView invocation: `await frecency.command("shellSessionStop", fields)`. `field
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "streamId": {
@@ -8031,7 +10164,9 @@ WebView invocation: `await frecency.command("shellSessionsList", fields)`. `fiel
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `limit` | No | `integer` | `50` | See the complete schema below. {"maximum": 200, "minimum": 1} |
 | `offset` | No | `integer` | `0` | See the complete schema below. {"maximum": 1000000, "minimum": 0} |
 
@@ -8041,9 +10176,23 @@ WebView invocation: `await frecency.command("shellSessionsList", fields)`. `fiel
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "limit": {
@@ -8074,8 +10223,9 @@ WebView invocation: `await frecency.command("shellStream", fields)`. `fields` mu
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `chunkBytes` | No | `integer` | `4096` | Maximum bytes per output chunk. Output is base64 encoded without a total output limit. {"maximum": 65536, "minimum": 1} |
 | `command` | Yes | `string` | `Not declared` | Command run by Frecency. Root is requested by default. {"maxLength": 8192} |
 | `root` | No | `boolean` | `Not declared` | Legacy spelling: true runs through su, false/absent runs as the launcher app user. Prefer backend; a root value contradicting backend is rejected. |
@@ -8089,12 +10239,21 @@ WebView invocation: `await frecency.command("shellStream", fields)`. `fields` mu
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "chunkBytes": {
@@ -8138,8 +10297,9 @@ WebView invocation: `await frecency.command("shellStreamStop", fields)`. `fields
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `streamId` | Yes | `string` | `Not declared` | Stream UUID from the started notification. {"maxLength": 36} |
 
 
@@ -8150,12 +10310,21 @@ WebView invocation: `await frecency.command("shellStreamStop", fields)`. `fields
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "streamId": {
@@ -8181,7 +10350,9 @@ WebView invocation: `await frecency.command("shortcutLaunch", fields)`. `fields`
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `packageName` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 255} |
 | `shortcutId` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 256} |
 
@@ -8191,9 +10362,23 @@ WebView invocation: `await frecency.command("shortcutLaunch", fields)`. `fields`
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "packageName": {
@@ -8223,7 +10408,9 @@ WebView invocation: `await frecency.command("shortcutPin", fields)`. `fields` mu
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `packageName` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 255} |
 | `pinned` | No | `boolean` | `true` | See the complete schema below. |
 | `placeTile` | No | `boolean` | `false` | See the complete schema below. |
@@ -8235,9 +10422,23 @@ WebView invocation: `await frecency.command("shortcutPin", fields)`. `fields` mu
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "packageName": {
@@ -8275,8 +10476,9 @@ WebView invocation: `await frecency.command("snapshot", fields)`. `fields` must 
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -8286,12 +10488,21 @@ WebView invocation: `await frecency.command("snapshot", fields)`. `fields` must 
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -8309,7 +10520,9 @@ WebView invocation: `await frecency.command("stateDiff", fields)`. `fields` must
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `from` | No | `object` | `Not declared` | See the complete schema below. |
 | `fromId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 36} |
 | `to` | No | `object` | `Not declared` | See the complete schema below. |
@@ -8321,9 +10534,23 @@ WebView invocation: `await frecency.command("stateDiff", fields)`. `fields` must
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "from": {
@@ -8356,7 +10583,9 @@ WebView invocation: `await frecency.command("stateSnapshot", fields)`. `fields` 
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `baselineId` | No | `string` | `Not declared` | Earlier snapshotId of yours to diff against. {"maxLength": 36} |
 | `sections` | No | `array` | `Not declared` | Subset of device, launcher, foreground, notifications, apps. {"maxItems": 5} |
 
@@ -8366,9 +10595,23 @@ WebView invocation: `await frecency.command("stateSnapshot", fields)`. `fields` 
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "baselineId": {
@@ -8402,8 +10645,9 @@ WebView invocation: `await frecency.command("tap", fields)`. `fields` must conta
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from frecency_snapshot. {"maxLength": 256} |
 
 
@@ -8414,12 +10658,21 @@ WebView invocation: `await frecency.command("tap", fields)`. `fields` must conta
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "semanticId": {
@@ -8435,17 +10688,22 @@ WebView invocation: `await frecency.command("tap", fields)`. `fields` must conta
 }
 ```
 
-## frecency_tasker_export
+## frecency_tasker_delete
 
-Snapshot the full Tasker configuration (token redacted) to a private Frecency file via the read-only vendored proxy; returns path, sha256, byte count and entity counts, never inline XML. Keeps the last 10 exports. Requires the phone-only Tasker gate on and a paired token. Explicit command.taskerExport grant only; no bundle. Shared-storage backup file handling as in taskerList.
+Delete one prefix-named Tasker task/profile via the vendored proxy. Same gates and explicit command.taskerDelete grant as taskerPut. Snapshot-before-delete and diff checks apply; deleting a task that a profile references as entry/exit refuses rather than leaving a dangling reference. dryRun returns the diff without applying. persisted=false always (see taskerPut).
 
-Ordinary command: `taskerExport`. [Token scope definitions](token-permissions.md#taskerexport). [Result envelope and task guides](developer-manual.md#result-contract).
+Ordinary command: `taskerDelete`. [Token scope definitions](token-permissions.md#taskerdelete). [Result envelope and task guides](developer-manual.md#result-contract).
 
-WebView invocation: `await frecency.command("taskerExport", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
+WebView invocation: `await frecency.command("taskerDelete", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
+| `dryRun` | No | `boolean` | `false` | See the complete schema below. |
+| `entityName` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 256} |
+| `kind` | Yes | `string` | `Not declared` | task or profile. {"maxLength": 16} |
 
 
 
@@ -8453,9 +10711,84 @@ WebView invocation: `await frecency.command("taskerExport", fields)`. `fields` m
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
+      "type": "boolean"
+    },
+    "dryRun": {
+      "default": false,
+      "type": "boolean"
+    },
+    "entityName": {
+      "maxLength": 256,
+      "type": "string"
+    },
+    "kind": {
+      "description": "task or profile.",
+      "maxLength": 16,
+      "type": "string"
+    }
+  },
+  "required": [
+    "kind",
+    "entityName"
+  ],
+  "type": "object"
+}
+```
+
+## frecency_tasker_export
+
+Snapshot the full Tasker configuration (token redacted) to a private Frecency file via the vendored proxy; returns path, sha256, byte count and entity counts, never inline XML. Keeps the last 10 exports. Requires the phone-only Tasker gate on and a paired token. Explicit command.taskerExport grant only; no bundle. Shared-storage backup file handling as in taskerList.
+
+Ordinary command: `taskerExport`. [Token scope definitions](token-permissions.md#taskerexport). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await frecency.command("taskerExport", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -8466,7 +10799,7 @@ WebView invocation: `await frecency.command("taskerExport", fields)`. `fields` m
 
 ## frecency_tasker_get
 
-Read one Tasker entity (project/profile/task/scene by exact name or id) as XML via the read-only vendored proxy, size-capped inline (default 256 KiB, max 1 MiB; over-cap returns summary only, use taskerExport). The proxy token is redacted from returned XML. Requires the phone-only Tasker gate on and a paired token. Explicit command.taskerGet grant only; no bundle. Shared-storage backup file handling as in taskerList.
+Read one Tasker entity (project/profile/task/scene by exact name or id) as XML via the vendored proxy, size-capped inline (default 256 KiB, max 1 MiB; over-cap returns summary only, use taskerExport). The proxy token is redacted from returned XML. Requires the phone-only Tasker gate on and a paired token. Explicit command.taskerGet grant only; no bundle. Shared-storage backup file handling as in taskerList.
 
 Ordinary command: `taskerGet`. [Token scope definitions](token-permissions.md#taskerget). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -8474,7 +10807,9 @@ WebView invocation: `await frecency.command("taskerGet", fields)`. `fields` must
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `entityId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 32} |
 | `entityName` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 256} |
 | `includeXml` | No | `boolean` | `true` | See the complete schema below. |
@@ -8487,9 +10822,23 @@ WebView invocation: `await frecency.command("taskerGet", fields)`. `fields` must
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "entityId": {
@@ -8528,9 +10877,72 @@ WebView invocation: `await frecency.command("taskerGet", fields)`. `fields` must
 }
 ```
 
+## frecency_tasker_import
+
+Replace the whole Tasker configuration with the supplied TaskerData XML. Destructive beyond the write prefix by design: requires the Tasker gate, the separate phone-only write gate (default off), a paired token and the explicit command.taskerImport grant (no bundle). A snapshot of the current config is always taken first and kept; dryRun=true returns the added/changed/removed diff plus the snapshot sha256, and a real import requires confirmSnapshotSha256 equal to the fresh pre-import snapshot sha, so a config that changed since review refuses. Anonymous tasks/profiles/scenes and duplicate names/ids refuse. The proxy token global is preserved across the import. persisted=false always (see taskerPut); verified by re-reading after applying.
+
+Ordinary command: `taskerImport`. [Token scope definitions](token-permissions.md#taskerimport). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await frecency.command("taskerImport", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
+| `confirmSnapshotSha256` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
+| `dryRun` | No | `boolean` | `false` | See the complete schema below. |
+| `xml` | Yes | `string` | `Not declared` | Whole TaskerData configuration XML. {"maxLength": 4194304} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Owner permission recovery; never grants or retries.",
+      "type": "boolean"
+    },
+    "confirmSnapshotSha256": {
+      "maxLength": 64,
+      "type": "string"
+    },
+    "dryRun": {
+      "default": false,
+      "type": "boolean"
+    },
+    "xml": {
+      "description": "Whole TaskerData configuration XML.",
+      "maxLength": 4194304,
+      "type": "string"
+    }
+  },
+  "required": [
+    "xml"
+  ],
+  "type": "object"
+}
+```
+
 ## frecency_tasker_list
 
-List Tasker projects/profiles/tasks/scenes (kind, id, name) and global variable names (names only, never values) via the read-only vendored proxy on 127.0.0.1:1821. Requires the phone-only Tasker gate on and a paired proxy token; gate off refuses before any socket. Explicit command.taskerList grant only; no bundle. Each read makes Tasker write its full configuration to shared storage (/sdcard/Tasker/configs/user/tasker-mcp-live.xml); Frecency attempts to delete it after reading and reports sharedBackupFile honestly.
+List Tasker projects/profiles/tasks/scenes (kind, id, name) and global variable names (names only, never values) via the vendored proxy on 127.0.0.1:1821. Requires the phone-only Tasker gate on and a paired proxy token; gate off refuses before any socket. Explicit command.taskerList grant only; no bundle. Each read makes Tasker write its full configuration to shared storage (/sdcard/Tasker/configs/user/tasker-mcp-live.xml); Frecency attempts to delete it after reading and reports sharedBackupFile honestly.
 
 Ordinary command: `taskerList`. [Token scope definitions](token-permissions.md#taskerlist). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -8538,7 +10950,9 @@ WebView invocation: `await frecency.command("taskerList", fields)`. `fields` mus
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `kind` | No | `string` | `Not declared` | See the complete schema below. {"enum": ["project", "profile", "task", "scene"], "maxLength": 64} |
 
 
@@ -8547,9 +10961,23 @@ WebView invocation: `await frecency.command("taskerList", fields)`. `fields` mus
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "kind": {
@@ -8568,6 +10996,71 @@ WebView invocation: `await frecency.command("taskerList", fields)`. `fields` mus
 }
 ```
 
+## frecency_tasker_put
+
+Create or replace one Tasker task/profile (entity XML, optionally wrapped in a single-entity TaskerData export) via the vendored proxy. The entity name must carry the phone-configured write-allow prefix (default MCP_; empty prefix disables writes). Requires the Tasker gate on, the separate phone-only write gate on (default off), a paired token and the explicit command.taskerPut grant (no bundle). A snapshot of the current config is kept before writing; the fresh-vs-proposed diff must touch only the target (plus project membership) or the write refuses. dryRun returns the diff without applying. Result always carries persisted=false: edits live in Tasker's running copy and vanish on Tasker restart unless saved in the Tasker editor. Verified by re-reading the config after applying; applied_unverified is reported honestly, never as success.
+
+Ordinary command: `taskerPut`. [Token scope definitions](token-permissions.md#taskerput). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await frecency.command("taskerPut", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
+| `dryRun` | No | `boolean` | `false` | See the complete schema below. |
+| `kind` | Yes | `string` | `Not declared` | task or profile. {"maxLength": 16} |
+| `xml` | Yes | `string` | `Not declared` | Single Task/Profile entity XML. {"maxLength": 1048576} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Owner permission recovery; never grants or retries.",
+      "type": "boolean"
+    },
+    "dryRun": {
+      "default": false,
+      "type": "boolean"
+    },
+    "kind": {
+      "description": "task or profile.",
+      "maxLength": 16,
+      "type": "string"
+    },
+    "xml": {
+      "description": "Single Task/Profile entity XML.",
+      "maxLength": 1048576,
+      "type": "string"
+    }
+  },
+  "required": [
+    "kind",
+    "xml"
+  ],
+  "type": "object"
+}
+```
+
 ## frecency_tasker_run
 
 Run any named Tasker task via Tasker's external-access broadcast (general bridge, 0.98.0: no per-task allowlist). Tasker tasks are arbitrary automation: explicit command.taskerRun grant only, no bundle, and the phone-only Tasker gate (Bridges settings or the Tasker chrome switch) must be on. Variables are bounded lowercase local variables with string/number/boolean values, sent as Tasker %name values; parameters map to %par1..%par8. Outcome is submitted, never delivered or completed: Tasker completion broadcasts are unauthenticated and are not trusted. Audit records the task name and variable names, never values.
@@ -8578,7 +11071,9 @@ WebView invocation: `await frecency.command("taskerRun", fields)`. `fields` must
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `parameters` | No | `array` | `Not declared` | See the complete schema below. {"maxItems": 8} |
 | `priority` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 10, "minimum": 0} |
 | `taskName` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
@@ -8590,9 +11085,23 @@ WebView invocation: `await frecency.command("taskerRun", fields)`. `fields` must
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "parameters": {
@@ -8626,7 +11135,7 @@ WebView invocation: `await frecency.command("taskerRun", fields)`. `fields` must
 
 ## frecency_tasker_status
 
-Tasker bridge posture, read-only: installed, package, version, run-tasks permission granted, phone-only gate enabled, externalAccess (always unknown: Tasker's Allow External Access setting cannot be read and is never probed with a real task), read-only proxy state (not_configured/down/up/unauthorized, cached authenticated ping to 127.0.0.1:1821, project version vs the vendored read-only asset), inbound (removed in 0.98.0) and the last run outcome (task and variable names only). Callable with the gate off so the gate state itself is reportable. Explicit command.taskerStatus grant only; no bundle.
+Tasker bridge posture, read-only: installed, package, version, run-tasks permission granted, phone-only gate enabled, externalAccess (always unknown: Tasker's Allow External Access setting cannot be read and is never probed with a real task), proxy state (not_configured/down/up/unauthorized, cached authenticated ping to 127.0.0.1:1821, project version vs the vendored asset), config-write posture (separate phone-only write gate default off, write-allow prefix, last write with persisted=false), inbound (removed in 0.98.0) and the last run outcome (task and variable names only). Callable with the gate off so the gate state itself is reportable. Explicit command.taskerStatus grant only; no bundle.
 
 Ordinary command: `taskerStatus`. [Token scope definitions](token-permissions.md#taskerstatus). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -8634,7 +11143,9 @@ WebView invocation: `await frecency.command("taskerStatus", fields)`. `fields` m
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -8642,9 +11153,23 @@ WebView invocation: `await frecency.command("taskerStatus", fields)`. `fields` m
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -8663,8 +11188,10 @@ WebView invocation: `await frecency.command("termuxRun", fields)`. `fields` must
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
 | `args` | No | `array` | `Not declared` | See the complete schema below. {"maxItems": 64} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `background` | No | `boolean` | `true` | See the complete schema below. |
 | `path` | Yes | `string` | `Not declared` | Absolute executable/script path under an allowlisted root. {"maxLength": 1024} |
 | `sessionAction` | No | `string` | `Not declared` | See the complete schema below. {"enum": ["switchToNewSessionAndOpenActivity", "keepCurrentSessionAndOpenActivity", "switchToNewSessionAndDontOpenActivity", "keepCurrentSessionAndDontOpenActivity"], "maxLength": 64} |
@@ -8678,6 +11205,20 @@ WebView invocation: `await frecency.command("termuxRun", fields)`. `fields` must
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "args": {
       "items": {
         "maxLength": 4096,
@@ -8688,7 +11229,7 @@ WebView invocation: `await frecency.command("termuxRun", fields)`. `fields` must
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "background": {
@@ -8742,7 +11283,9 @@ WebView invocation: `await frecency.command("termuxStatus", fields)`. `fields` m
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -8750,9 +11293,23 @@ WebView invocation: `await frecency.command("termuxStatus", fields)`. `fields` m
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -8771,8 +11328,9 @@ WebView invocation: `await frecency.command("themeApply", fields)`. `fields` mus
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `themeId` | Yes | `string` | `Not declared` | Theme ID from frecency_launcher_catalogue. {"maxLength": 256} |
 
 
@@ -8783,12 +11341,21 @@ WebView invocation: `await frecency.command("themeApply", fields)`. `fields` mus
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "themeId": {
@@ -8814,8 +11381,10 @@ WebView invocation: `await frecency.command("tokenLifecycle", fields)`. `fields`
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["status", "pruneExpired"], "maxLength": 16} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `ids` | No | `array` | `Not declared` | See the complete schema below. {"maxItems": 512} |
 
 
@@ -8824,6 +11393,20 @@ WebView invocation: `await frecency.command("tokenLifecycle", fields)`. `fields`
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "action": {
       "enum": [
         "status",
@@ -8834,7 +11417,7 @@ WebView invocation: `await frecency.command("tokenLifecycle", fields)`. `fields`
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "ids": {
@@ -8865,7 +11448,9 @@ WebView invocation: `await frecency.command("tsnetSet", fields)`. `fields` must 
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `enabled` | No | `boolean` | `Not declared` | See the complete schema below. |
 | `hostname` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 63} |
 | `tags` | No | `string` | `Not declared` | Comma-separated tag:<name> list. {"maxLength": 256} |
@@ -8876,9 +11461,23 @@ WebView invocation: `await frecency.command("tsnetSet", fields)`. `fields` must 
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "enabled": {
@@ -8909,7 +11508,9 @@ WebView invocation: `await frecency.command("tsnetStatus", fields)`. `fields` mu
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -8917,9 +11518,23 @@ WebView invocation: `await frecency.command("tsnetStatus", fields)`. `fields` mu
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -8938,8 +11553,9 @@ WebView invocation: `await frecency.command("uiDump", fields)`. `fields` must co
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
 
@@ -8949,12 +11565,21 @@ WebView invocation: `await frecency.command("uiDump", fields)`. `fields` must co
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     }
   },
@@ -8972,8 +11597,10 @@ WebView invocation: `await frecency.command("undoApply", fields)`. `fields` must
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
 | `allowWithoutUndo` | No | `boolean` | `false` | See the complete schema below. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `confirm` | Yes | `boolean` | `false` | See the complete schema below. |
 | `expectedCurrentRevision` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
 | `undoId` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 36} |
@@ -8984,13 +11611,27 @@ WebView invocation: `await frecency.command("undoApply", fields)`. `fields` must
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "allowWithoutUndo": {
       "default": false,
       "type": "boolean"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "confirm": {
@@ -9025,8 +11666,10 @@ WebView invocation: `await frecency.command("undoList", fields)`. `fields` must 
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
 | `actor` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `limit` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 200, "minimum": 1} |
 | `offset` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 1000000, "minimum": 0} |
 
@@ -9036,13 +11679,27 @@ WebView invocation: `await frecency.command("undoList", fields)`. `fields` must 
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "actor": {
       "maxLength": 80,
       "type": "string"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "limit": {
@@ -9071,7 +11728,9 @@ WebView invocation: `await frecency.command("undoPreview", fields)`. `fields` mu
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `includeSource` | No | `boolean` | `false` | See the complete schema below. |
 | `undoId` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 36} |
 
@@ -9081,9 +11740,23 @@ WebView invocation: `await frecency.command("undoPreview", fields)`. `fields` mu
 {
   "additionalProperties": false,
   "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "includeSource": {
@@ -9112,8 +11785,9 @@ WebView invocation: `await frecency.command("usageAnalytics", fields)`. `fields`
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `compareWindowDays` | No | `integer` | `Not declared` | Previous comparison window in days, 1 to 90. Defaults to windowDays. {"maximum": 90, "minimum": 1} |
 | `includeHidden` | No | `boolean` | `Not declared` | Include hidden apps (flagged hidden). Defaults to false. Requires frecency/hidden authority; plain apps.read/launcher.read holders are denied. |
 | `limit` | No | `integer` | `512` | Maximum entries to return. Defaults to 512. {"maximum": 512, "minimum": 1} |
@@ -9129,12 +11803,21 @@ WebView invocation: `await frecency.command("usageAnalytics", fields)`. `fields`
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "compareWindowDays": {
@@ -9188,9 +11871,10 @@ WebView invocation: `await frecency.command("verifiedAction", fields)`. `fields`
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
 | `action` | Yes | `object` | `Not declared` | Inner action object: {type, request} with the inner command type and its fields. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `pollIntervalMilliseconds` | No | `integer` | `250` | Postcondition poll interval, 50 to 5000 ms. Defaults to 250. {"maximum": 5000, "minimum": 50} |
 | `postcondition` | Yes | `object` | `Not declared` | Postcondition object: {kind, packageName?, pageId?, semanticId?, text?, revision?, changedFromActionStart?, field?, value?}. |
 | `timeoutMilliseconds` | No | `integer` | `5000` | Postcondition timeout, 100 to 60000 ms. Defaults to 5000. {"maximum": 60000, "minimum": 100} |
@@ -9203,8 +11887,17 @@ WebView invocation: `await frecency.command("verifiedAction", fields)`. `fields`
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "action": {
       "description": "Inner action object: {type, request} with the inner command type and its fields.",
@@ -9212,7 +11905,7 @@ WebView invocation: `await frecency.command("verifiedAction", fields)`. `fields`
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "pollIntervalMilliseconds": {
@@ -9252,8 +11945,9 @@ WebView invocation: `await frecency.command("waitFor", fields)`. `fields` must c
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from frecency_snapshot. {"maxLength": 256} |
 | `timeoutMilliseconds` | Yes | `integer` | `Not declared` | Maximum time to wait for the semantic ID, in milliseconds. {"maximum": 5000, "minimum": 1} |
 
@@ -9265,12 +11959,21 @@ WebView invocation: `await frecency.command("waitFor", fields)`. `fields` must c
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "semanticId": {
@@ -9303,8 +12006,9 @@ WebView invocation: `await frecency.command("widgetGet", fields)`. `fields` must
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maxLength": 256} |
 
 
@@ -9315,12 +12019,21 @@ WebView invocation: `await frecency.command("widgetGet", fields)`. `fields` must
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "widgetAddress": {
@@ -9346,9 +12059,10 @@ WebView invocation: `await frecency.command("widgetManage", fields)`. `fields` m
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | One of delete, patch, or saveToLibrary. {"enum": ["delete", "patch", "saveToLibrary"], "maxLength": 32} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `autoSort` | No | `boolean` | `Not declared` | App-group member auto-sort for widgetManage patch: true forces frecency+prediction order, false keeps configured order, null follows the global chrome groupAutoSort default. |
 | `component` | No | `string` | `Not declared` | Flattened Android component from frecency_app_catalogue, such as com.example/com.example.MainActivity. {"maxLength": 512} |
 | `components` | No | `array` | `Not declared` | Required for appGroup. Unique Android component strings from frecency_app_catalogue, in display order. {"maxItems": 32, "minItems": 1} |
@@ -9376,8 +12090,17 @@ WebView invocation: `await frecency.command("widgetManage", fields)`. `fields` m
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "action": {
       "description": "One of delete, patch, or saveToLibrary.",
@@ -9391,7 +12114,7 @@ WebView invocation: `await frecency.command("widgetManage", fields)`. `fields` m
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "autoSort": {
@@ -9534,8 +12257,9 @@ WebView invocation: `await frecency.command("widgetMove", fields)`. `fields` mus
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `cell` | Yes | `object` | `Not declared` | Grid rectangle with column, row, columnSpan, and rowSpan. |
 | `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maxLength": 256} |
 
@@ -9547,12 +12271,21 @@ WebView invocation: `await frecency.command("widgetMove", fields)`. `fields` mus
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "cell": {
@@ -9583,8 +12316,9 @@ WebView invocation: `await frecency.command("widgetResize", fields)`. `fields` m
 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
-| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
-| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `cell` | Yes | `object` | `Not declared` | Grid rectangle with column, row, columnSpan, and rowSpan. |
 | `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maxLength": 256} |
 
@@ -9596,12 +12330,21 @@ WebView invocation: `await frecency.command("widgetResize", fields)`. `fields` m
   "properties": {
     "_ack": {
       "default": false,
-      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "description": "Slim ack instead of full result; stripped before dispatch.",
       "type": "boolean"
+    },
+    "_fields": {
+      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
     },
     "autoRequestPermissions": {
       "default": false,
-      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
     "cell": {

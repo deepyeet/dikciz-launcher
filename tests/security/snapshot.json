@@ -3626,6 +3626,39 @@
    "widgetAllowed": false
   },
   {
+   "bucket": "BRIDGE.tasker",
+   "policyFamily": "bridgeRun",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "type": "taskerPut",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "BRIDGE.tasker",
+   "policyFamily": "bridgeRun",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "type": "taskerDelete",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "BRIDGE.tasker",
+   "policyFamily": "bridgeRun",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "type": "taskerImport",
+   "widgetAllowed": false
+  },
+  {
    "bucket": "BRIDGE.muse",
    "policyFamily": "dataRead",
    "predicate": "",
@@ -4962,6 +4995,9 @@
   "tap": [
    "command.tap"
   ],
+  "taskerDelete": [
+   "command.taskerDelete"
+  ],
   "taskerExport": [
    "command.taskerExport"
   ],
@@ -4972,12 +5008,18 @@
    "command.taskerGet.kind.scene",
    "command.taskerGet.kind.task"
   ],
+  "taskerImport": [
+   "command.taskerImport"
+  ],
   "taskerList": [
    "command.taskerList",
    "command.taskerList.kind.profile",
    "command.taskerList.kind.project",
    "command.taskerList.kind.scene",
    "command.taskerList.kind.task"
+  ],
+  "taskerPut": [
+   "command.taskerPut"
   ],
   "taskerRun": [
    "command.taskerRun"
@@ -6166,8 +6208,17 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "action": {
      "description": "Node action from the snapshot. Copy and paste use the Android clipboard and require a focused node.",
@@ -6188,7 +6239,7 @@
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "nodeId": {
@@ -6217,9 +6268,23 @@
   "frecency_accessibility_gesture": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "durationMilliseconds": {
@@ -6315,6 +6380,20 @@
   "frecency_accessibility_global_action": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "action": {
      "enum": [
       "back",
@@ -6330,7 +6409,7 @@
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -6344,12 +6423,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -6358,13 +6446,27 @@
   "frecency_activity_cancel": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "activityId": {
      "maxLength": 36,
      "type": "string"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -6376,9 +6478,23 @@
   "frecency_activity_configure": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "maximumRecords": {
@@ -6402,13 +6518,27 @@
   "frecency_activity_read": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "actor": {
      "maxLength": 80,
      "type": "string"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "command": {
@@ -6454,12 +6584,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "components": {
@@ -6507,6 +6646,20 @@
   "frecency_agent_card_manage": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "action": {
      "enum": [
       "dismiss",
@@ -6516,7 +6669,7 @@
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "cardId": {
@@ -6539,6 +6692,20 @@
   "frecency_agent_card_post": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "actions": {
      "items": {
       "additionalProperties": false,
@@ -6584,7 +6751,7 @@
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "body": {
@@ -6624,9 +6791,23 @@
   "frecency_agent_cards_list": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "includeResolved": {
@@ -6651,6 +6832,20 @@
   "frecency_agent_cards_policy": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "action": {
      "enum": [
       "get",
@@ -6660,7 +6855,7 @@
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "maximumActiveCards": {
@@ -6709,8 +6904,17 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "action": {
      "description": "One of launch, addShortcut, appInfo, uninstall, forceStop.",
@@ -6726,7 +6930,7 @@
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "component": {
@@ -6744,6 +6948,20 @@
   "frecency_app_archive": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "action": {
      "enum": [
       "list",
@@ -6756,7 +6974,7 @@
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "limit": {
@@ -6796,12 +7014,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "includeHidden": {
@@ -6850,9 +7077,23 @@
   "frecency_app_icon": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "component": {
@@ -6888,9 +7129,23 @@
   "frecency_app_shortcuts": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "limit": {
@@ -6920,9 +7175,23 @@
   "frecency_appearance_get": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "scope": {
@@ -6947,9 +7216,23 @@
   "frecency_appearance_set": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "clear": {
@@ -6983,8 +7266,17 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "actions": {
      "description": "Non-empty typed action array for HTML widgets.",
@@ -6992,7 +7284,7 @@
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "sourceWidgetAddress": {
@@ -7010,9 +7302,23 @@
   "frecency_automation_history": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "kind": {
@@ -7052,9 +7358,23 @@
   "frecency_automation_history_event": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "recordId": {
@@ -7072,12 +7392,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -7088,12 +7417,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -7102,9 +7440,23 @@
   "frecency_backup_create": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "passphrase": {
@@ -7122,9 +7474,23 @@
   "frecency_backup_preview": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "passphrase": {
@@ -7147,6 +7513,20 @@
   "frecency_backup_restore": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "activateAutomation": {
      "default": false,
      "type": "boolean"
@@ -7157,7 +7537,7 @@
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "confirm": {
@@ -7183,9 +7563,23 @@
   "frecency_backups_list": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "limit": {
@@ -7205,9 +7599,23 @@
   "frecency_bridges_get": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -7217,9 +7625,23 @@
   "frecency_bridges_update": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "expectedRevision": {
@@ -7244,9 +7666,23 @@
   "frecency_capabilities": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -7258,12 +7694,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "limit": {
@@ -7280,8 +7725,17 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "action": {
      "description": "One of create, rename, delete, assign, or unassign.",
@@ -7297,7 +7751,7 @@
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "categoryId": {
@@ -7345,12 +7799,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "limit": {
@@ -7367,12 +7830,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -7383,12 +7855,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "chromeShortcuts": {
@@ -7470,9 +7951,23 @@
   "frecency_config_diff": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "from": {
@@ -7498,12 +7993,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -7514,8 +8018,17 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "allowWithoutUndo": {
      "description": "Owner only: proceed even when the undo pre-image exceeds the journal cap.",
@@ -7523,7 +8036,7 @@
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "config": {
@@ -7546,8 +8059,17 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "allowWithoutUndo": {
      "description": "Owner only: proceed even when the undo pre-image exceeds the journal cap.",
@@ -7555,7 +8077,7 @@
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "expectedCurrentRevision": {
@@ -7571,8 +8093,17 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "allowWithoutUndo": {
      "description": "Owner only: proceed even when the undo pre-image exceeds the journal cap.",
@@ -7580,7 +8111,7 @@
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "config": {
@@ -7603,12 +8134,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "config": {
@@ -7624,9 +8164,23 @@
   "frecency_content_batch": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "operations": {
@@ -7687,9 +8241,23 @@
   "frecency_content_query": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "columns": {
@@ -7748,9 +8316,23 @@
   "frecency_content_write": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "id": {
@@ -7793,9 +8375,23 @@
   "frecency_control_ports_get": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -7805,9 +8401,23 @@
   "frecency_control_ports_set": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "mcpPort": {
@@ -7832,12 +8442,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -7846,9 +8465,23 @@
   "frecency_crash_logs": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "maxBytes": {
@@ -7868,9 +8501,23 @@
   "frecency_data_projection": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "city": {
@@ -7919,9 +8566,23 @@
   "frecency_data_surface_get": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -7931,9 +8592,23 @@
   "frecency_data_surface_update": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "expectedRevision": {
@@ -7959,12 +8634,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -7973,9 +8657,23 @@
   "frecency_device_state": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -7987,12 +8685,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -8001,9 +8708,23 @@
   "frecency_diagnostics_bundle": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "includeCrash": {
@@ -8027,12 +8748,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -8043,12 +8773,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -8059,12 +8798,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "filter": {
@@ -8081,9 +8829,23 @@
   "frecency_event_consumer_ack": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "cursor": {
@@ -8105,9 +8867,23 @@
   "frecency_event_consumer_forget": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "name": {
@@ -8123,9 +8899,23 @@
   "frecency_event_consumer_read": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "eventTypes": {
@@ -8161,9 +8951,23 @@
   "frecency_event_consumers_list": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "limit": {
@@ -8183,9 +8987,23 @@
   "frecency_event_journal_configure": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "bufferBytes": {
@@ -8210,9 +9028,23 @@
   "frecency_event_journal_read": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "cursor": {
@@ -8256,9 +9088,23 @@
   "frecency_event_journal_status": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -8268,9 +9114,23 @@
   "frecency_file_index_rebuild": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -8280,9 +9140,23 @@
   "frecency_file_index_status": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -8294,12 +9168,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "limit": {
@@ -8323,6 +9206,20 @@
   "frecency_file_manage": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "action": {
      "description": "stat, copy, move, delete or search.",
      "enum": [
@@ -8337,7 +9234,7 @@
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "destination": {
@@ -8389,12 +9286,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "parents": {
@@ -8416,12 +9322,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "limit": {
@@ -8447,12 +9362,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "dataBase64": {
@@ -8483,12 +9407,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "semanticId": {
@@ -8507,12 +9440,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "includeHidden": {
@@ -8546,12 +9488,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -8562,12 +9513,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "patch": {
@@ -8585,12 +9545,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -8601,12 +9570,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "expectedConfigRevision": {
@@ -8629,12 +9607,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "columns": {
@@ -8675,12 +9662,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -8691,12 +9687,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "widgetAddress": {
@@ -8715,8 +9720,17 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "action": {
      "description": "Android intent action.",
@@ -8725,7 +9739,7 @@
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "data": {
@@ -8748,9 +9762,23 @@
   "frecency_intent_catalogue": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "kind": {
@@ -8785,13 +9813,27 @@
   "frecency_intent_typed": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "action": {
      "maxLength": 256,
      "type": "string"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "component": {
@@ -8837,9 +9879,23 @@
   "frecency_job_cancel": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "jobId": {
@@ -8856,9 +9912,23 @@
   "frecency_job_start": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "command": {
@@ -8886,9 +9956,23 @@
   "frecency_job_status": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "jobId": {
@@ -8905,9 +9989,23 @@
   "frecency_jobs_list": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "limit": {
@@ -8931,12 +10029,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "semanticId": {
@@ -8955,12 +10062,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -8971,12 +10087,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "packageName": {
@@ -8993,9 +10118,23 @@
   "frecency_launcher_logs_tail": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "component": {
@@ -9035,12 +10174,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "dryRun": {
@@ -9071,9 +10219,23 @@
   "frecency_lifecycle_status": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -9083,9 +10245,23 @@
   "frecency_limits_get": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -9095,9 +10271,23 @@
   "frecency_limits_set": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "expectedConfigRevision": {
@@ -9117,9 +10307,23 @@
   "frecency_listener_heal": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -9131,12 +10335,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -9147,12 +10360,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "enabled": {
@@ -9168,9 +10390,23 @@
   "frecency_listener_status": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -9180,9 +10416,23 @@
   "frecency_logging_get": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -9192,9 +10442,23 @@
   "frecency_logging_set": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "expectedConfigRevision": {
@@ -9216,12 +10480,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "semanticId": {
@@ -9238,6 +10511,20 @@
   "frecency_muse_open": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "action": {
      "enum": [
       "launch",
@@ -9252,7 +10539,7 @@
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "chatId": {
@@ -9272,9 +10559,23 @@
   "frecency_muse_status": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -9284,9 +10585,23 @@
   "frecency_native_data_status": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -9296,6 +10611,20 @@
   "frecency_notification_manage": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "action": {
      "description": "dismiss, snooze or reply.",
      "enum": [
@@ -9313,7 +10642,7 @@
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "durationMilliseconds": {
@@ -9340,9 +10669,23 @@
   "frecency_notifications_important": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "limit": {
@@ -9357,9 +10700,23 @@
   "frecency_notifications_list": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "limit": {
@@ -9383,12 +10740,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -9397,9 +10763,23 @@
   "frecency_own_shortcuts_publish": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "shortcuts": {
@@ -9449,12 +10829,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "packageName": {
@@ -9473,8 +10862,17 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "action": {
      "description": "One of create, delete, rename, move, lock, or setHome.",
@@ -9491,7 +10889,7 @@
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "axis": {
@@ -9536,9 +10934,23 @@
   "frecency_policy_confirm": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "confirmationId": {
@@ -9564,9 +10976,23 @@
   "frecency_policy_get": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -9576,6 +11002,20 @@
   "frecency_policy_simulate": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "action": {
      "description": "Automation action to simulate.",
      "maxLength": 80,
@@ -9593,7 +11033,7 @@
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "commandType": {
@@ -9624,9 +11064,23 @@
   "frecency_policy_update": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "document": {
@@ -9648,9 +11102,23 @@
   "frecency_policy_validate": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "document": {
@@ -9666,9 +11134,23 @@
   "frecency_privileged_get": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -9678,9 +11160,23 @@
   "frecency_privileged_update": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "expectedRevision": {
@@ -9706,12 +11202,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "dryRun": {
@@ -9739,12 +11244,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -9755,12 +11269,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "expectedConfigRevision": {
@@ -9783,12 +11306,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "limit": {
@@ -9818,8 +11350,17 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "action": {
      "description": "One of add or reconfigure.",
@@ -9832,7 +11373,7 @@
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "pageId": {
@@ -9864,9 +11405,23 @@
   "frecency_remote_access_info": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -9878,12 +11433,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -9894,12 +11458,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -9910,12 +11483,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -9924,6 +11506,20 @@
   "frecency_remote_tokens": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "action": {
      "enum": [
       "catalog",
@@ -9938,7 +11534,7 @@
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "enabled": {
@@ -9988,12 +11584,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "requirementId": {
@@ -10010,9 +11615,23 @@
   "frecency_resource_control": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "expectedHashes": {
@@ -10054,9 +11673,23 @@
   "frecency_resource_usage": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -10068,12 +11701,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "safeMode": {
@@ -10086,9 +11728,23 @@
   "frecency_role_request": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "role": {
@@ -10111,9 +11767,23 @@
   "frecency_roles_list": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -10125,12 +11795,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -10141,12 +11820,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "deltaY": {
@@ -10166,12 +11854,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "semanticId": {
@@ -10188,9 +11885,23 @@
   "frecency_search_collections": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "limit": {
@@ -10212,6 +11923,20 @@
   "frecency_search_index": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "action": {
      "enum": [
       "upsert",
@@ -10223,7 +11948,7 @@
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "collection": {
@@ -10299,8 +12024,17 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "actionId": {
      "description": "Action id from the query result.",
@@ -10309,7 +12043,7 @@
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "providerId": {
@@ -10334,12 +12068,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -10350,12 +12093,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "limit": {
@@ -10380,12 +12132,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "expectedConfigRevision": {
@@ -10406,9 +12167,23 @@
   "frecency_search_query": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "collection": {
@@ -10449,9 +12224,23 @@
   "frecency_search_read": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "collection": {
@@ -10478,12 +12267,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "pageId": {
@@ -10502,12 +12300,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "continueOnError": {
@@ -10534,12 +12341,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "semanticId": {
@@ -10562,9 +12378,23 @@
   "frecency_share_inbox_list": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -10574,6 +12404,20 @@
   "frecency_share_inbox_manage": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "action": {
      "enum": [
       "forward",
@@ -10585,7 +12429,7 @@
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "destinationId": {
@@ -10606,9 +12450,23 @@
   "frecency_share_send": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "chooserTitle": {
@@ -10656,12 +12514,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "backend": {
@@ -10701,9 +12568,23 @@
   "frecency_shell_session_forget": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "streamId": {
@@ -10719,9 +12600,23 @@
   "frecency_shell_session_read": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "cursor": {
@@ -10755,9 +12650,23 @@
   "frecency_shell_session_start": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "bufferBytes": {
@@ -10807,9 +12716,23 @@
   "frecency_shell_session_stop": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "streamId": {
@@ -10825,9 +12748,23 @@
   "frecency_shell_sessions_list": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "limit": {
@@ -10851,12 +12788,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "chunkBytes": {
@@ -10893,12 +12839,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "streamId": {
@@ -10915,9 +12870,23 @@
   "frecency_shortcut_launch": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "packageName": {
@@ -10938,9 +12907,23 @@
   "frecency_shortcut_pin": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "packageName": {
@@ -10971,12 +12954,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -10985,9 +12977,23 @@
   "frecency_state_diff": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "from": {
@@ -11011,9 +13017,23 @@
   "frecency_state_snapshot": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "baselineId": {
@@ -11040,12 +13060,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "semanticId": {
@@ -11059,12 +13088,68 @@
    ],
    "type": "object"
   },
+  "frecency_tasker_delete": {
+   "additionalProperties": false,
+   "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Owner permission recovery; never grants or retries.",
+     "type": "boolean"
+    },
+    "dryRun": {
+     "default": false,
+     "type": "boolean"
+    },
+    "entityName": {
+     "maxLength": 256,
+     "type": "string"
+    },
+    "kind": {
+     "description": "task or profile.",
+     "maxLength": 16,
+     "type": "string"
+    }
+   },
+   "required": [
+    "kind",
+    "entityName"
+   ],
+   "type": "object"
+  },
   "frecency_tasker_export": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -11074,9 +13159,23 @@
   "frecency_tasker_get": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "entityId": {
@@ -11113,12 +13212,67 @@
    ],
    "type": "object"
   },
+  "frecency_tasker_import": {
+   "additionalProperties": false,
+   "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Owner permission recovery; never grants or retries.",
+     "type": "boolean"
+    },
+    "confirmSnapshotSha256": {
+     "maxLength": 64,
+     "type": "string"
+    },
+    "dryRun": {
+     "default": false,
+     "type": "boolean"
+    },
+    "xml": {
+     "description": "Whole TaskerData configuration XML.",
+     "maxLength": 4194304,
+     "type": "string"
+    }
+   },
+   "required": [
+    "xml"
+   ],
+   "type": "object"
+  },
   "frecency_tasker_list": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "kind": {
@@ -11135,12 +13289,69 @@
    "required": [],
    "type": "object"
   },
+  "frecency_tasker_put": {
+   "additionalProperties": false,
+   "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Owner permission recovery; never grants or retries.",
+     "type": "boolean"
+    },
+    "dryRun": {
+     "default": false,
+     "type": "boolean"
+    },
+    "kind": {
+     "description": "task or profile.",
+     "maxLength": 16,
+     "type": "string"
+    },
+    "xml": {
+     "description": "Single Task/Profile entity XML.",
+     "maxLength": 1048576,
+     "type": "string"
+    }
+   },
+   "required": [
+    "kind",
+    "xml"
+   ],
+   "type": "object"
+  },
   "frecency_tasker_run": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "parameters": {
@@ -11173,9 +13384,23 @@
   "frecency_tasker_status": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -11185,6 +13410,20 @@
   "frecency_termux_run": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "args": {
      "items": {
       "maxLength": 4096,
@@ -11195,7 +13434,7 @@
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "background": {
@@ -11240,9 +13479,23 @@
   "frecency_termux_status": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -11254,12 +13507,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "themeId": {
@@ -11276,6 +13538,20 @@
   "frecency_token_lifecycle": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "action": {
      "enum": [
       "status",
@@ -11286,7 +13562,7 @@
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "ids": {
@@ -11308,9 +13584,23 @@
   "frecency_tsnet_set": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "enabled": {
@@ -11332,9 +13622,23 @@
   "frecency_tsnet_status": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -11346,12 +13650,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     }
    },
@@ -11360,13 +13673,27 @@
   "frecency_undo_apply": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "allowWithoutUndo": {
      "default": false,
      "type": "boolean"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "confirm": {
@@ -11392,13 +13719,27 @@
   "frecency_undo_list": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "actor": {
      "maxLength": 80,
      "type": "string"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "limit": {
@@ -11418,9 +13759,23 @@
   "frecency_undo_preview": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "includeSource": {
@@ -11442,12 +13797,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "compareWindowDays": {
@@ -11494,8 +13858,17 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "action": {
      "description": "Inner action object: {type, request} with the inner command type and its fields.",
@@ -11503,7 +13876,7 @@
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "pollIntervalMilliseconds": {
@@ -11536,12 +13909,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "semanticId": {
@@ -11567,12 +13949,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "widgetAddress": {
@@ -11591,8 +13982,17 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "action": {
      "description": "One of delete, patch, or saveToLibrary.",
@@ -11606,7 +14006,7 @@
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "autoSort": {
@@ -11742,12 +14142,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "cell": {
@@ -11771,12 +14180,21 @@
    "properties": {
     "_ack": {
      "default": false,
-     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "description": "Slim ack instead of full result; stripped before dispatch.",
      "type": "boolean"
+    },
+    "_fields": {
+     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
     },
     "autoRequestPermissions": {
      "default": false,
-     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
     "cell": {
