@@ -3593,6 +3593,39 @@
    "widgetAllowed": false
   },
   {
+   "bucket": "BRIDGE.tasker",
+   "policyFamily": "dataRead",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "type": "taskerList",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "BRIDGE.tasker",
+   "policyFamily": "dataRead",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "type": "taskerGet",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "BRIDGE.tasker",
+   "policyFamily": "dataRead",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "type": "taskerExport",
+   "widgetAllowed": false
+  },
+  {
    "bucket": "BRIDGE.muse",
    "policyFamily": "dataRead",
    "predicate": "",
@@ -4929,6 +4962,23 @@
   "tap": [
    "command.tap"
   ],
+  "taskerExport": [
+   "command.taskerExport"
+  ],
+  "taskerGet": [
+   "command.taskerGet",
+   "command.taskerGet.kind.profile",
+   "command.taskerGet.kind.project",
+   "command.taskerGet.kind.scene",
+   "command.taskerGet.kind.task"
+  ],
+  "taskerList": [
+   "command.taskerList",
+   "command.taskerList.kind.profile",
+   "command.taskerList.kind.project",
+   "command.taskerList.kind.scene",
+   "command.taskerList.kind.task"
+  ],
   "taskerRun": [
    "command.taskerRun"
   ],
@@ -6070,6 +6120,22 @@
     "forward",
     "discard",
     "saveNote"
+   ]
+  },
+  "frecency_tasker_get": {
+   "kind": [
+    "project",
+    "profile",
+    "task",
+    "scene"
+   ]
+  },
+  "frecency_tasker_list": {
+   "kind": [
+    "project",
+    "profile",
+    "task",
+    "scene"
    ]
   },
   "frecency_termux_run": {
@@ -10991,6 +11057,82 @@
    "required": [
     "semanticId"
    ],
+   "type": "object"
+  },
+  "frecency_tasker_export": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
+  "frecency_tasker_get": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "entityId": {
+     "maxLength": 32,
+     "type": "string"
+    },
+    "entityName": {
+     "maxLength": 256,
+     "type": "string"
+    },
+    "includeXml": {
+     "default": true,
+     "type": "boolean"
+    },
+    "kind": {
+     "enum": [
+      "project",
+      "profile",
+      "task",
+      "scene"
+     ],
+     "maxLength": 64,
+     "type": "string"
+    },
+    "maxXmlBytes": {
+     "default": 262144,
+     "maximum": 1048576,
+     "minimum": 1024,
+     "type": "integer"
+    }
+   },
+   "required": [
+    "kind"
+   ],
+   "type": "object"
+  },
+  "frecency_tasker_list": {
+   "additionalProperties": false,
+   "properties": {
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+     "type": "boolean"
+    },
+    "kind": {
+     "enum": [
+      "project",
+      "profile",
+      "task",
+      "scene"
+     ],
+     "maxLength": 64,
+     "type": "string"
+    }
+   },
+   "required": [],
    "type": "object"
   },
   "frecency_tasker_run": {

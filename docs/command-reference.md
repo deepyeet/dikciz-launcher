@@ -10,7 +10,7 @@ parent: "Remote control"
 
 <!-- Regenerate with make dikciz-command-docs from captured tools/list discovery. -->
 
-This reference contains 187 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket and HTML widgets. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
+This reference contains 190 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket and HTML widgets. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
 
 Schemas include nested fields, required values, defaults and bounds. autoRequestPermissions requests owner review; it never grants access or retries the operation. Inspect returned state and errors before continuing.
 
@@ -186,6 +186,9 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`stateDiff`](#frecency_state_diff) | [`frecency_state_diff`](#frecency_state_diff) |
 | [`stateSnapshot`](#frecency_state_snapshot) | [`frecency_state_snapshot`](#frecency_state_snapshot) |
 | [`tap`](#frecency_tap) | [`frecency_tap`](#frecency_tap) |
+| [`taskerExport`](#frecency_tasker_export) | [`frecency_tasker_export`](#frecency_tasker_export) |
+| [`taskerGet`](#frecency_tasker_get) | [`frecency_tasker_get`](#frecency_tasker_get) |
+| [`taskerList`](#frecency_tasker_list) | [`frecency_tasker_list`](#frecency_tasker_list) |
 | [`taskerRun`](#frecency_tasker_run) | [`frecency_tasker_run`](#frecency_tasker_run) |
 | [`taskerStatus`](#frecency_tasker_status) | [`frecency_tasker_status`](#frecency_tasker_status) |
 | [`termuxRun`](#frecency_termux_run) | [`frecency_termux_run`](#frecency_termux_run) |
@@ -8432,6 +8435,139 @@ WebView invocation: `await frecency.command("tap", fields)`. `fields` must conta
 }
 ```
 
+## frecency_tasker_export
+
+Snapshot the full Tasker configuration (token redacted) to a private Frecency file via the read-only vendored proxy; returns path, sha256, byte count and entity counts, never inline XML. Keeps the last 10 exports. Requires the phone-only Tasker gate on and a paired token. Explicit command.taskerExport grant only; no bundle. Shared-storage backup file handling as in taskerList.
+
+Ordinary command: `taskerExport`. [Token scope definitions](token-permissions.md#taskerexport). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await frecency.command("taskerExport", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    }
+  },
+  "required": [],
+  "type": "object"
+}
+```
+
+## frecency_tasker_get
+
+Read one Tasker entity (project/profile/task/scene by exact name or id) as XML via the read-only vendored proxy, size-capped inline (default 256 KiB, max 1 MiB; over-cap returns summary only, use taskerExport). The proxy token is redacted from returned XML. Requires the phone-only Tasker gate on and a paired token. Explicit command.taskerGet grant only; no bundle. Shared-storage backup file handling as in taskerList.
+
+Ordinary command: `taskerGet`. [Token scope definitions](token-permissions.md#taskerget). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await frecency.command("taskerGet", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `entityId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 32} |
+| `entityName` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 256} |
+| `includeXml` | No | `boolean` | `true` | See the complete schema below. |
+| `kind` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["project", "profile", "task", "scene"], "maxLength": 64} |
+| `maxXmlBytes` | No | `integer` | `262144` | See the complete schema below. {"maximum": 1048576, "minimum": 1024} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    },
+    "entityId": {
+      "maxLength": 32,
+      "type": "string"
+    },
+    "entityName": {
+      "maxLength": 256,
+      "type": "string"
+    },
+    "includeXml": {
+      "default": true,
+      "type": "boolean"
+    },
+    "kind": {
+      "enum": [
+        "project",
+        "profile",
+        "task",
+        "scene"
+      ],
+      "maxLength": 64,
+      "type": "string"
+    },
+    "maxXmlBytes": {
+      "default": 262144,
+      "maximum": 1048576,
+      "minimum": 1024,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "kind"
+  ],
+  "type": "object"
+}
+```
+
+## frecency_tasker_list
+
+List Tasker projects/profiles/tasks/scenes (kind, id, name) and global variable names (names only, never values) via the read-only vendored proxy on 127.0.0.1:1821. Requires the phone-only Tasker gate on and a paired proxy token; gate off refuses before any socket. Explicit command.taskerList grant only; no bundle. Each read makes Tasker write its full configuration to shared storage (/sdcard/Tasker/configs/user/tasker-mcp-live.xml); Frecency attempts to delete it after reading and reports sharedBackupFile honestly.
+
+Ordinary command: `taskerList`. [Token scope definitions](token-permissions.md#taskerlist). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await frecency.command("taskerList", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
+| `kind` | No | `string` | `Not declared` | See the complete schema below. {"enum": ["project", "profile", "task", "scene"], "maxLength": 64} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    },
+    "kind": {
+      "enum": [
+        "project",
+        "profile",
+        "task",
+        "scene"
+      ],
+      "maxLength": 64,
+      "type": "string"
+    }
+  },
+  "required": [],
+  "type": "object"
+}
+```
+
 ## frecency_tasker_run
 
 Run any named Tasker task via Tasker's external-access broadcast (general bridge, 0.98.0: no per-task allowlist). Tasker tasks are arbitrary automation: explicit command.taskerRun grant only, no bundle, and the phone-only Tasker gate (Bridges settings or the Tasker chrome switch) must be on. Variables are bounded lowercase local variables with string/number/boolean values, sent as Tasker %name values; parameters map to %par1..%par8. Outcome is submitted, never delivered or completed: Tasker completion broadcasts are unauthenticated and are not trusted. Audit records the task name and variable names, never values.
@@ -8490,7 +8626,7 @@ WebView invocation: `await frecency.command("taskerRun", fields)`. `fields` must
 
 ## frecency_tasker_status
 
-Tasker bridge posture, read-only: installed, package, version, run-tasks permission granted, phone-only gate enabled, externalAccess (always unknown: Tasker's Allow External Access setting cannot be read and is never probed with a real task), proxy state (not_configured until the vendored-proxy tranche), inbound (removed in 0.98.0) and the last run outcome (task and variable names only). Callable with the gate off so the gate state itself is reportable. Explicit command.taskerStatus grant only; no bundle.
+Tasker bridge posture, read-only: installed, package, version, run-tasks permission granted, phone-only gate enabled, externalAccess (always unknown: Tasker's Allow External Access setting cannot be read and is never probed with a real task), read-only proxy state (not_configured/down/up/unauthorized, cached authenticated ping to 127.0.0.1:1821, project version vs the vendored read-only asset), inbound (removed in 0.98.0) and the last run outcome (task and variable names only). Callable with the gate off so the gate state itself is reportable. Explicit command.taskerStatus grant only; no bundle.
 
 Ordinary command: `taskerStatus`. [Token scope definitions](token-permissions.md#taskerstatus). [Result envelope and task guides](developer-manual.md#result-contract).
 
