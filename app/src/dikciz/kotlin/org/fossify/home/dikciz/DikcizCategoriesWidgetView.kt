@@ -97,6 +97,10 @@ internal class DikcizCategoriesWidgetView(context: Context) :
     private val sectionHolders = mutableListOf<SectionHolder>()
 
     init {
+        // Panel surface like the Frequent widget: bare
+        // white text over wallpaper was unreadable and
+        // gave no cue where the widget/scroll area ends.
+        setBackgroundResource(R.drawable.dikciz_panel_background)
         searchField = EditText(context).apply {
             hint = context.getString(R.string.dikciz_categories_search_hint)
             contentDescription =

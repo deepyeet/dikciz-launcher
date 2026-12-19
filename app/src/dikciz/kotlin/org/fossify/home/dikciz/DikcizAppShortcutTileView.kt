@@ -59,8 +59,26 @@ internal class DikcizAppShortcutTileView(
         }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val availableWidth = MeasureSpec.getSize(widthMeasureSpec)
-        val availableHeight = MeasureSpec.getSize(heightMeasureSpec)
+        // UNSPECIFIED carries no bound (size is meaningless);
+        // AT_MOST is a cap, not a target. Claiming the full
+        // available height under AT_MOST made every row of
+        // the categories widget's ScrollView balloon to the
+        // remaining viewport height (0.84.0): search at the
+        // top, top row mid-screen, next section header at
+        // the bottom. Grid cells measure EXACTLY and are
+        // unaffected.
+        val widthMode = MeasureSpec.getMode(widthMeasureSpec)
+        val heightMode = MeasureSpec.getMode(heightMeasureSpec)
+        val availableWidth = if (widthMode == MeasureSpec.UNSPECIFIED) {
+            UNBOUNDED
+        } else {
+            MeasureSpec.getSize(widthMeasureSpec)
+        }
+        val availableHeight = if (heightMode == MeasureSpec.UNSPECIFIED) {
+            UNBOUNDED
+        } else {
+            MeasureSpec.getSize(heightMeasureSpec)
+        }
         val label = labelView
         // Label width floor: the lattice slot an icon tile
         // belongs in is about twice the icon cap wide, so a
@@ -104,7 +122,16 @@ internal class DikcizAppShortcutTileView(
             val iconSpec = MeasureSpec.makeMeasureSpec(iconSide, MeasureSpec.EXACTLY)
             icon.measure(iconSpec, iconSpec)
         }
-        setMeasuredDimension(availableWidth, availableHeight)
+        val iconSide = icon?.measuredHeight ?: NO_SIZE
+        val labelHeight = label?.measuredHeight ?: NO_SIZE
+        val desiredWidth = paddingLeft + paddingRight +
+            maxOf(iconSide, label?.measuredWidth ?: NO_SIZE)
+        val desiredHeight = paddingTop + paddingBottom +
+            iconSide + gapFor(icon, label) + labelHeight
+        setMeasuredDimension(
+            resolveSize(desiredWidth, widthMeasureSpec),
+            resolveSize(desiredHeight, heightMeasureSpec),
+        )
     }
 
     override fun onLayout(isChanged: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
@@ -144,6 +171,7 @@ internal class DikcizAppShortcutTileView(
 
     private companion object {
         const val NO_SIZE = 0
+        const val UNBOUNDED = 1 shl 29
         const val NO_CHILDREN = 0
         const val SINGLE_CHILD = 1
         const val FIRST_CHILD_INDEX = 0

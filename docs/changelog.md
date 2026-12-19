@@ -7,6 +7,24 @@ nav_order: 10
 
 # Changelog
 
+## [0.84.0] - 2026-12-19
+
+### Fixed
+
+- **Categories page layout**: the full-page categories
+  widget rendered as a search bar, a huge empty gap, the
+  top row mid-screen and the first section header at the
+  bottom. The app tile view claimed the full available
+  height under an AT_MOST measure spec, so every row in
+  the widget's ScrollView ballooned to the remaining
+  viewport height; the widget content also wrapped its
+  cell instead of filling it. Tiles now measure to
+  icon + gap + label under AT_MOST/UNSPECIFIED (grid
+  cells, measured EXACTLY, are unchanged), categories
+  and suggestions content fills its cell, and the
+  categories widget draws the panel surface instead of
+  bare text over the wallpaper.
+
 ## [0.83.0] - 2026-12-19
 
 ### Changed

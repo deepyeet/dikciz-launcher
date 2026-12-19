@@ -5612,9 +5612,18 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 handled
             }
             val content = LinearLayout(this@DikcizHomeActivity).apply {
+                // Categories/suggestions own a scrolling or
+                // fitted grid: their content must fill the
+                // cell, not wrap it, or the ScrollView inside
+                // measures against the whole catalogue height
+                // and the visible window lands mid-list
+                // (0.84.0 categories page).
+                val fillsCell = isContentOwnedSurface ||
+                    widget is CategoriesHomeWidget ||
+                    widget is SuggestionsHomeWidget
                 layoutParams = FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT,
-                    if (isContentOwnedSurface) {
+                    if (fillsCell) {
                         FrameLayout.LayoutParams.MATCH_PARENT
                     } else {
                         FrameLayout.LayoutParams.WRAP_CONTENT
