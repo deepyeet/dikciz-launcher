@@ -147,7 +147,7 @@ internal object DikcizSettingsPolicy {
 
     private val BRIDGE_SECTION_KEYS = mapOf(
         "termux" to setOf("enabled", "allowedRoots"),
-        "tasker" to setOf("enabled"),
+        "tasker" to setOf("enabled", "writeEnabled", "writePrefix"),
         "muse" to setOf("enabled", "deepLinkTemplate"),
         "share" to setOf("enabled", "destinations", "autoForwardTextDestinationId"),
     )
@@ -183,6 +183,26 @@ internal object DikcizSettingsPolicy {
                         if (current == null || current != enabled) {
                             result = enrolment(result)
                         }
+                    }
+                    // Tasker write gate/prefix: phone-only on
+                    // presence (T-C), like enablement.
+                    if (key == "tasker" &&
+                        (section.has("writeEnabled") ||
+                            section.has("writePrefix"))
+                    ) {
+                        if (section.has("writeEnabled") &&
+                            section.opt("writeEnabled")
+                                !is Boolean
+                        ) {
+                            return FieldClass.Unknown
+                        }
+                        if (section.has("writePrefix") &&
+                            section.opt("writePrefix")
+                                !is String
+                        ) {
+                            return FieldClass.Unknown
+                        }
+                        result = enrolment(result)
                     }
                 }
                 else -> return FieldClass.Unknown

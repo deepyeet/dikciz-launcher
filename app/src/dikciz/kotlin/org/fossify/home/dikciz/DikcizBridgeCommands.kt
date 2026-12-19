@@ -75,7 +75,9 @@ internal object DikcizBridgeCommands {
             "Update bridge allowlists/destinations (owner only, sensitive admin). Enabling or disabling a bridge, " +
                 "dormant-holder reaffirmation and corrupt-state reset are phone-only enrolment acts " +
                 "and are refused for owner tokens and jobs. patch fields: termux{enabled,allowedRoots}, " +
-                "tasker{enabled}, muse{enabled,deepLinkTemplate}, " +
+                "tasker{enabled,writeEnabled,writePrefix} " +
+                "(writeEnabled/writePrefix are phone-only like " +
+                "enablement), muse{enabled,deepLinkTemplate}, " +
                 "share{enabled,destinations,autoForwardTextDestinationId}, reaffirmHolders (bridge:holder ids), reset. " +
                 "Optional expectedRevision CAS from bridgesGet. Enabling bumps the dormant-grant epoch: pre-existing " +
                 "scoped holders are suspended until reaffirmed on the phone.",
@@ -144,9 +146,11 @@ internal object DikcizBridgeCommands {
             DikcizBridges.TYPE_TASKER_STATUS, "frecency_tasker_status",
             "Tasker bridge posture, read-only: installed, package, version, run-tasks permission granted, " +
                 "phone-only gate enabled, externalAccess (always unknown: Tasker's Allow External Access " +
-                "setting cannot be read and is never probed with a real task), read-only proxy state " +
+                "setting cannot be read and is never probed with a real task), proxy state " +
                 "(not_configured/down/up/unauthorized, cached authenticated ping to 127.0.0.1:1821, " +
-                "project version vs the vendored read-only asset), inbound (removed in 0.98.0) and the last run outcome " +
+                "project version vs the vendored asset), config-write posture (separate phone-only " +
+                "write gate default off, write-allow prefix, last write with persisted=false), " +
+                "inbound (removed in 0.98.0) and the last run outcome " +
                 "(task and variable names only). Callable with the gate off so the gate state itself is " +
                 "reportable. Explicit command.taskerStatus grant only; no bundle.",
             emptyMap(), readOnly = true,
@@ -154,7 +158,7 @@ internal object DikcizBridgeCommands {
         DikcizNativeCommands.Definition(
             DikcizBridges.TYPE_TASKER_LIST, "frecency_tasker_list",
             "List Tasker projects/profiles/tasks/scenes (kind, id, name) and global variable names " +
-                "(names only, never values) via the read-only vendored proxy on 127.0.0.1:1821. " +
+                "(names only, never values) via the vendored proxy on 127.0.0.1:1821. " +
                 "Requires the phone-only Tasker gate on and a paired proxy token; gate off refuses " +
                 "before any socket. Explicit command.taskerList grant only; no bundle. Each read makes " +
                 "Tasker write its full configuration to shared storage " +
@@ -170,7 +174,7 @@ internal object DikcizBridgeCommands {
         DikcizNativeCommands.Definition(
             DikcizBridges.TYPE_TASKER_GET, "frecency_tasker_get",
             "Read one Tasker entity (project/profile/task/scene by exact name or id) as XML via the " +
-                "read-only vendored proxy, size-capped inline (default 256 KiB, max 1 MiB; over-cap " +
+                "vendored proxy, size-capped inline (default 256 KiB, max 1 MiB; over-cap " +
                 "returns summary only, use taskerExport). The proxy token is redacted from returned " +
                 "XML. Requires the phone-only Tasker gate on and a paired token. Explicit " +
                 "command.taskerGet grant only; no bundle. Shared-storage backup file handling as in " +
@@ -189,11 +193,62 @@ internal object DikcizBridgeCommands {
         DikcizNativeCommands.Definition(
             DikcizBridges.TYPE_TASKER_EXPORT, "frecency_tasker_export",
             "Snapshot the full Tasker configuration (token redacted) to a private Frecency file via " +
-                "the read-only vendored proxy; returns path, sha256, byte count and entity counts, " +
+                "the vendored proxy; returns path, sha256, byte count and entity counts, " +
                 "never inline XML. Keeps the last 10 exports. Requires the phone-only Tasker gate on " +
                 "and a paired token. Explicit command.taskerExport grant only; no bundle. " +
                 "Shared-storage backup file handling as in taskerList.",
             emptyMap(), readOnly = true,
+        ),
+        DikcizNativeCommands.Definition(
+            DikcizBridges.TYPE_TASKER_PUT, "frecency_tasker_put",
+            "Create or replace one Tasker task/profile (entity XML, optionally wrapped in a " +
+                "single-entity TaskerData export) via the vendored proxy. The entity name must carry " +
+                "the phone-configured write-allow prefix (default MCP_; empty prefix disables writes). " +
+                "Requires the Tasker gate on, the separate phone-only write gate on (default off), a " +
+                "paired token and the explicit command.taskerPut grant (no bundle). A snapshot of the " +
+                "current config is kept before writing; the fresh-vs-proposed diff must touch only the " +
+                "target (plus project membership) or the write refuses. dryRun returns the diff without " +
+                "applying. Result always carries persisted=false: edits live in Tasker's running copy " +
+                "and vanish on Tasker restart unless saved in the Tasker editor. Verified by re-reading " +
+                "the config after applying; applied_unverified is reported honestly, never as success.",
+            mapOf(
+                "kind" to text(16, "task or profile."),
+                "xml" to text(1_048_576, "Single Task/Profile entity XML."),
+                "dryRun" to bool(false),
+            ),
+            setOf("kind", "xml"), readOnly = false,
+        ),
+        DikcizNativeCommands.Definition(
+            DikcizBridges.TYPE_TASKER_DELETE, "frecency_tasker_delete",
+            "Delete one prefix-named Tasker task/profile via the vendored proxy. Same gates and " +
+                "explicit command.taskerDelete grant as taskerPut. Snapshot-before-delete and " +
+                "diff checks apply; deleting a task that a profile references as entry/exit refuses " +
+                "rather than leaving a dangling reference. dryRun returns the diff without applying. " +
+                "persisted=false always (see taskerPut).",
+            mapOf(
+                "kind" to text(16, "task or profile."),
+                "entityName" to text(256),
+                "dryRun" to bool(false),
+            ),
+            setOf("kind", "entityName"), readOnly = false,
+        ),
+        DikcizNativeCommands.Definition(
+            DikcizBridges.TYPE_TASKER_IMPORT, "frecency_tasker_import",
+            "Replace the whole Tasker configuration with the supplied TaskerData XML. Destructive " +
+                "beyond the write prefix by design: requires the Tasker gate, the separate phone-only " +
+                "write gate (default off), a paired token and the explicit command.taskerImport grant " +
+                "(no bundle). A snapshot of the current config is always taken first and kept; " +
+                "dryRun=true returns the added/changed/removed diff plus the snapshot sha256, and a " +
+                "real import requires confirmSnapshotSha256 equal to the fresh pre-import snapshot " +
+                "sha, so a config that changed since review refuses. Anonymous tasks/profiles/scenes " +
+                "and duplicate names/ids refuse. The proxy token global is preserved across the " +
+                "import. persisted=false always (see taskerPut); verified by re-reading after applying.",
+            mapOf(
+                "xml" to text(4_194_304, "Whole TaskerData configuration XML."),
+                "confirmSnapshotSha256" to text(64),
+                "dryRun" to bool(false),
+            ),
+            setOf("xml"), readOnly = false,
         ),
         DikcizNativeCommands.Definition(
             DikcizBridges.TYPE_MUSE_STATUS, "frecency_muse_status",
@@ -391,6 +446,35 @@ internal object DikcizBridgeCommands {
                 ) {
                     DikcizNativeCommands.invalid(
                         "entityName/entityId is invalid",
+                    )
+                }
+            }
+            DikcizBridges.TYPE_TASKER_PUT,
+            DikcizBridges.TYPE_TASKER_DELETE -> {
+                if (request.optString("kind") !in
+                    setOf("task", "profile")
+                ) {
+                    DikcizNativeCommands.invalid(
+                        "kind must be task or profile",
+                    )
+                }
+            }
+            DikcizBridges.TYPE_TASKER_IMPORT -> {
+                val confirm =
+                    request.optString("confirmSnapshotSha256")
+                if (confirm.isNotEmpty() &&
+                    !Regex("[0-9a-fA-F]{64}").matches(confirm)
+                ) {
+                    DikcizNativeCommands.invalid(
+                        "confirmSnapshotSha256 must be 64 hex",
+                    )
+                }
+                if (!request.optBoolean("dryRun", false) &&
+                    confirm.isEmpty()
+                ) {
+                    DikcizNativeCommands.invalid(
+                        "taskerImport requires dryRun=true " +
+                            "first, then confirmSnapshotSha256",
                     )
                 }
             }
@@ -729,6 +813,44 @@ internal object DikcizBridgeCommands {
                 taskerProxyRead(context, actor) {
                     DikcizTaskerProxy.export()
                 }
+            DikcizBridges.TYPE_TASKER_PUT ->
+                taskerProxyWrite(context, actor) {
+                    DikcizTaskerProxy.put(
+                        kind = request.getString("kind"),
+                        xml = request.getString("xml"),
+                        prefix =
+                            DikcizBridges.state()
+                                .taskerWritePrefix,
+                        dryRun = request.optBoolean(
+                            "dryRun", false,
+                        ),
+                    )
+                }
+            DikcizBridges.TYPE_TASKER_DELETE ->
+                taskerProxyWrite(context, actor) {
+                    DikcizTaskerProxy.delete(
+                        kind = request.getString("kind"),
+                        name = request.getString("entityName"),
+                        prefix =
+                            DikcizBridges.state()
+                                .taskerWritePrefix,
+                        dryRun = request.optBoolean(
+                            "dryRun", false,
+                        ),
+                    )
+                }
+            DikcizBridges.TYPE_TASKER_IMPORT ->
+                taskerProxyWrite(context, actor) {
+                    DikcizTaskerProxy.import(
+                        xml = request.getString("xml"),
+                        confirmSnapshotSha256 = request
+                            .optString("confirmSnapshotSha256")
+                            .ifEmpty { null },
+                        dryRun = request.optBoolean(
+                            "dryRun", false,
+                        ),
+                    )
+                }
             DikcizBridges.TYPE_MUSE_STATUS -> museStatus(context, actor)
             DikcizBridges.TYPE_MUSE_OPEN -> museOpen(context, request, actor)
             DikcizBridges.TYPE_ROLES_LIST -> rolesList(context)
@@ -784,7 +906,8 @@ internal object DikcizBridgeCommands {
             DikcizBridges.BRIDGE_TASKER -> setOf(
                 "command.taskerRun", "command.taskerStatus",
                 "command.taskerList", "command.taskerGet",
-                "command.taskerExport",
+                "command.taskerExport", "command.taskerPut",
+                "command.taskerDelete", "command.taskerImport",
             )
             DikcizBridges.BRIDGE_MUSE -> setOf("command.museOpen")
             else -> setOf("command.shareSend")
@@ -825,6 +948,17 @@ internal object DikcizBridgeCommands {
                         state.legacyTaskerInboundEnabled,
                     )
                     .put("lastRun", lastTaskerRunJson())
+                    .put(
+                        "writeEnabled",
+                        state.taskerWriteEnabled,
+                    )
+                    .put(
+                        "writePrefix", state.taskerWritePrefix,
+                    )
+                    .put(
+                        "lastWrite",
+                        DikcizTaskerProxy.lastWriteJson(),
+                    )
                     .put(
                         "proxy",
                         JSONObject()
@@ -897,6 +1031,16 @@ internal object DikcizBridgeCommands {
                 section.optBoolean("enabled") != state.bridge(bridge).enabled
             ) {
                 phoneOnly += "$bridge enablement"
+            }
+        }
+        patch.optJSONObject("tasker")?.let { section ->
+            // Write gate/prefix are phone-only on presence, not
+            // only on flip: fail closed, no snapshot race.
+            if (section.has("writeEnabled")) {
+                phoneOnly += "tasker write gate"
+            }
+            if (section.has("writePrefix")) {
+                phoneOnly += "tasker write prefix"
             }
         }
         if ((patch.optJSONArray("reaffirmHolders")?.length() ?: 0) > 0) {
@@ -1011,6 +1155,36 @@ internal object DikcizBridgeCommands {
                         )
                     }
                     updated = updated.copy(termuxRoots = roots)
+                }
+            }
+            patch.optJSONObject("tasker")?.let { section ->
+                if (section.has("writeEnabled")) {
+                    val value = section.opt("writeEnabled")
+                        as? Boolean
+                        ?: throw DikcizAutomationRequestException(
+                            "validation_failed",
+                            "tasker.writeEnabled must be boolean",
+                        )
+                    updated = updated.copy(
+                        taskerWriteEnabled = value,
+                    )
+                }
+                if (section.has("writePrefix")) {
+                    val value = section.opt("writePrefix")
+                        as? String
+                        ?: throw DikcizAutomationRequestException(
+                            "validation_failed",
+                            "tasker.writePrefix must be a string",
+                        )
+                    DikcizBridges.taskerWritePrefixError(value)
+                        ?.let { error ->
+                            throw DikcizAutomationRequestException(
+                                "validation_failed", error,
+                            )
+                        }
+                    updated = updated.copy(
+                        taskerWritePrefix = value,
+                    )
                 }
             }
             patch.optJSONObject("muse")?.let { section ->
@@ -1133,7 +1307,9 @@ internal object DikcizBridgeCommands {
     ): DikcizBridges.State {
         val allowed = when (bridge) {
             DikcizBridges.BRIDGE_TERMUX -> setOf("enabled", "allowedRoots")
-            DikcizBridges.BRIDGE_TASKER -> setOf("enabled")
+            DikcizBridges.BRIDGE_TASKER -> setOf(
+                "enabled", "writeEnabled", "writePrefix",
+            )
             DikcizBridges.BRIDGE_MUSE -> setOf(
                 "enabled", "deepLinkTemplate",
             )
@@ -1750,6 +1926,10 @@ internal object DikcizBridgeCommands {
         proxy: JSONObject = JSONObject()
             .put("state", "not_configured")
             .put("port", DikcizTaskerProxy.PORT),
+        writeEnabled: Boolean = false,
+        writePrefix: String =
+            DikcizBridges.DEFAULT_TASKER_WRITE_PREFIX,
+        lastWrite: Any = JSONObject.NULL,
     ): JSONObject = JSONObject()
         .put("installed", installedPackage != null)
         .put("package", installedPackage ?: JSONObject.NULL)
@@ -1766,6 +1946,23 @@ internal object DikcizBridgeCommands {
         .put("bridgeEnabled", gateEnabled)
         .put("corrupt", corrupt)
         .put("proxy", proxy)
+        .put(
+            "write",
+            JSONObject()
+                .put("enabled", writeEnabled && gateEnabled)
+                .put("gateEnabled", writeEnabled)
+                .put("prefix", writePrefix)
+                .put(
+                    "detail",
+                    "Separate phone-only write gate, default " +
+                        "off. put/delete additionally require " +
+                        "the prefix; import requires snapshot-" +
+                        "sha confirmation. Writes report " +
+                        "persisted=false until saved in the " +
+                        "Tasker editor.",
+                )
+                .put("lastWrite", lastWrite),
+        )
         .put("inbound", "removed")
         .put("lastRun", lastRun)
 
@@ -1794,6 +1991,10 @@ internal object DikcizBridgeCommands {
             proxy = DikcizTaskerProxy.statusJson(
                 DikcizTaskerProxy.probe(),
             ),
+            writeEnabled = state.taskerWriteEnabled &&
+                !DikcizBridges.isCorrupt(),
+            writePrefix = state.taskerWritePrefix,
+            lastWrite = DikcizTaskerProxy.lastWriteJson(),
         )
     }
 
@@ -1823,6 +2024,37 @@ internal object DikcizBridgeCommands {
             throw DikcizAutomationRequestException(
                 exception.code,
                 exception.message ?: "Tasker proxy read failed",
+            )
+        }
+    }
+
+    /**
+     * Write path gates, in order, all before any socket: bridge
+     * gate (incl. dormant-holder suspension), separate write
+     * gate, Tasker installed. Proxy failures keep distinct
+     * codes.
+     */
+    private fun taskerProxyWrite(
+        context: Context,
+        actor: DikcizActor?,
+        write: () -> JSONObject,
+    ): JSONObject {
+        DikcizBridges.requireBridge(
+            actor, DikcizBridges.BRIDGE_TASKER,
+        )
+        DikcizBridges.requireTaskerWriteGate()
+        if (installedTaskerPackage(context) == null) {
+            throw DikcizAutomationRequestException(
+                "bridge_target_unavailable",
+                "Tasker is not visible or not installed",
+            )
+        }
+        return try {
+            write()
+        } catch (exception: DikcizTaskerProxy.ProxyException) {
+            throw DikcizAutomationRequestException(
+                exception.code,
+                exception.message ?: "Tasker proxy write failed",
             )
         }
     }

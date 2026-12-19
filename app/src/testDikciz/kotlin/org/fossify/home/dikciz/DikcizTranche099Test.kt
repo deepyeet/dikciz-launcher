@@ -66,7 +66,7 @@ class DikcizTranche099Test {
         handler: (String, String, String) ->
             DikcizTaskerProxy.Response,
     ): DikcizTaskerProxy.Transport =
-        DikcizTaskerProxy.Transport { method, path, bearer, _ ->
+        DikcizTaskerProxy.Transport { method, path, bearer, _, _ ->
             handler(method, path, bearer)
         }
 
@@ -78,7 +78,7 @@ class DikcizTranche099Test {
     fun catalogueGainsThreeReadOnlyProxyTools() {
         val tools = DikcizMcpControlPlane.toolCatalogue()
             .getJSONArray("tools")
-        assertEquals(190, tools.length())
+        assertEquals(193, tools.length())
         val names = (0 until tools.length())
             .map { tools.getJSONObject(it).getString("name") }
             .toSet()
@@ -113,9 +113,10 @@ class DikcizTranche099Test {
         assertFalse(xml.contains("allowRemote"))
         assertFalse(xml.contains("tasker-mcp-token.txt"))
         assertFalse(xml.contains("writeFile"))
-        assertTrue(xml.contains("1-frecency-ro1"))
+        assertTrue(xml.contains("1-frecency-rw1"))
         assertTrue(xml.contains("LOOPBACK"))
-        // Mutating routes answer 405; read routes remain.
+        // Asset v2: /import and /config re-added for T-C;
+        // every other mutating route still answers 405.
         for (route in listOf(
             "POST /import", "POST /config", "POST /run",
             "POST /stop", "POST /vars/get", "POST /vars/set",
@@ -124,10 +125,12 @@ class DikcizTranche099Test {
             assertTrue(route, xml.contains("case \"$route\":"))
         }
         assertEquals(
-            8,
-            Regex("read-only proxy: route disabled")
+            6,
+            Regex("route disabled in the Frecency vendored asset")
                 .findAll(xml).count(),
         )
+        assertTrue(xml.contains("route = \"import\""))
+        assertTrue(xml.contains("route = \"config\""))
         for (route in listOf(
             "GET /ping", "GET /backup", "GET /list",
             "POST /vars/list", "POST /token/rotate",
@@ -269,7 +272,7 @@ class DikcizTranche099Test {
             calls++
             assertEquals("/ping", path)
             ok(
-                """{"ok":true,"project":"1-frecency-ro1",""" +
+                """{"ok":true,"project":"1-frecency-rw1",""" +
                     """"tasker":"6.6.20"}""",
             )
         }
@@ -277,7 +280,7 @@ class DikcizTranche099Test {
             transport = up, now = 1_000,
         )
         assertEquals("up", probe.state)
-        assertEquals("1-frecency-ro1", probe.projectVersion)
+        assertEquals("1-frecency-rw1", probe.projectVersion)
         DikcizTaskerProxy.probe(transport = up, now = 2_000)
         assertEquals(1, calls)
         val status = DikcizTaskerProxy.statusJson(probe)
@@ -351,7 +354,7 @@ class DikcizTranche099Test {
         thread.start()
         val response = DikcizTaskerProxy.SocketTransport(
             host = "127.0.0.1", port = server.localPort,
-        ).request("GET", "/ping", token, 1024)
+        ).request("GET", "/ping", token, 1024, ByteArray(0))
         assertEquals(200, response.status)
         assertEquals("{}", response.text())
         thread.join(5_000)
@@ -362,7 +365,7 @@ class DikcizTranche099Test {
             DikcizTaskerProxy.SocketTransport(
                 host = "127.0.0.1", port = server.localPort,
                 connectTimeoutMs = 500,
-            ).request("GET", "/ping", token, 1024)
+            ).request("GET", "/ping", token, 1024, ByteArray(0))
             fail("closed port must throw")
         } catch (exception: DikcizTaskerProxy.ProxyException) {
             assertEquals("tasker_proxy_down", exception.code)

@@ -452,6 +452,10 @@ internal object DikcizCommandRegistry {
         cell("taskerList", "", "BRIDGE.tasker", false, true, true, "standard", "standard", "dataRead"),
         cell("taskerGet", "", "BRIDGE.tasker", false, true, true, "standard", "standard", "dataRead"),
         cell("taskerExport", "", "BRIDGE.tasker", false, true, true, "standard", "standard", "dataRead"),
+        // T-C writes: not safe-mode, not read-only, widget-denied.
+        cell("taskerPut", "", "BRIDGE.tasker", false, false, false, "standard", "standard", "bridgeRun"),
+        cell("taskerDelete", "", "BRIDGE.tasker", false, false, false, "standard", "standard", "bridgeRun"),
+        cell("taskerImport", "", "BRIDGE.tasker", false, false, false, "standard", "standard", "bridgeRun"),
         cell("museStatus", "", "BRIDGE.muse", false, true, true, "standard", "standard", "dataRead"),
         cell("museOpen", "action=launch", "BRIDGE.muse", false, false, false, "standard", "standard", "bridgeRun"),
         cell("museOpen", "action=shareText", "BRIDGE.muse", false, false, false, "standard", "standard", "bridgeRun"),

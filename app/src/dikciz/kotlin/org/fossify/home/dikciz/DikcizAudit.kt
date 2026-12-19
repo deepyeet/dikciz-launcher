@@ -81,6 +81,10 @@ internal object DikcizAuditProjection {
         // Tasker read proxy: entity kind/name auditable, XML
         // bodies and variable values never enter the projection.
         "entityName",
+        // Tasker import confirm sha is auditable (it is an
+        // anti-stale check value, not a credential); the XML
+        // body itself never enters the projection.
+        "confirmSnapshotSha256",
         "includeCrash", "includeTsnetLogs",
     )
     /** Allowlisted keys whose string values are enum/ID-like, never free text. */
@@ -97,7 +101,7 @@ internal object DikcizAuditProjection {
         "sensorType", "conditionField", "conditionOperator",
         "expectedRevision", "confirmationId", "decision", "commandType",
         "actorKind", "fieldClass", "scope", "taskName",
-        "entityName",
+        "entityName", "confirmSnapshotSha256",
     )
     private val ACTIVITY_READ_ONLY = setOf("command", "actor", "outcome")
     private val NESTED_COMMAND_FIELDS = setOf("command")

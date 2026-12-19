@@ -30,10 +30,13 @@ base {
 
 // Dikciz releases from the repository VERSION, independent of the Fossify base version.
 val dikcizVersionName: String = rootProject.file("VERSION").readText().trim()
-val dikcizVersionCode: Int = Regex("""(\d+)\.(\d{1,2})\.(\d{1,2})""").matchEntire(dikcizVersionName)
+// Minor may reach three digits (0.100.0); the major multiplier
+// keeps 1.0.0 (100000) distinct from and above 0.100.0 (10000),
+// and every code stays monotonic over the old formula's range.
+val dikcizVersionCode: Int = Regex("""(\d+)\.(\d{1,3})\.(\d{1,2})""").matchEntire(dikcizVersionName)
     ?.destructured
-    ?.let { (major, minor, patch) -> major.toInt() * 10000 + minor.toInt() * 100 + patch.toInt() }
-    ?: throw GradleException("VERSION must be MAJOR.MINOR.PATCH with MINOR and PATCH below 100, got '$dikcizVersionName'")
+    ?.let { (major, minor, patch) -> major.toInt() * 100000 + minor.toInt() * 100 + patch.toInt() }
+    ?: throw GradleException("VERSION must be MAJOR.MINOR.PATCH with MINOR below 1000 and PATCH below 100, got '$dikcizVersionName'")
 
 android {
     compileSdk = project.libs.versions.app.build.compileSDKVersion.get().toInt()

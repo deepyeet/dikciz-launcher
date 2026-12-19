@@ -16,7 +16,8 @@ Vendored files (only these ship):
   each file verbatim minus its trailing newline; a unit test pins
   that, the route table, and the removals below.
 
-Local modifications (Frecency tranche T-B, read-only proxy):
+Local modifications (Frecency tranches T-B read-only proxy and
+T-C config writes, asset v2):
 1. Removed the %TaskerMCP_AllowRemote bypass in dispatch.js.
    Tasker's HTTP server binds all interfaces with no bind-address
    setting, so loopback-only is enforced in the dispatcher,
@@ -25,18 +26,29 @@ Local modifications (Frecency tranche T-B, read-only proxy):
 2. Removed the emulator branch in setup.js that wrote the token to
    /sdcard/Download/tasker-mcp-token.txt. The token is never
    written to a file by the vendored project.
-3. Stripped mutating routes in dispatch.js: POST /import, /config,
-   /run, /stop, /vars/get, /vars/set, /profile and /command answer
-   405. Kept: GET /ping, GET /backup, GET /list, POST /vars/list,
-   POST /token/rotate, GET /runlog (501 upstream). The Dispatch
-   task still contains the upstream Import/Perform/Stop/Command
-   actions, but they are gated on %route values the stripped
-   dispatcher never produces, so they are unreachable over HTTP.
-   A later write tranche must ship a new asset version re-adding
-   only the routes it exposes.
-4. Setup sets %TaskerMCP_Version to "1-frecency-ro1" (upstream "1")
-   so /ping and taskerStatus can distinguish this modified
-   read-only asset from a stock upstream import.
+3. Stripped mutating routes in dispatch.js. Asset v1 (T-B)
+   answered 405 for POST /import, /config, /run, /stop,
+   /vars/get, /vars/set, /profile and /command. Asset v2 (T-C,
+   0.100.0) re-adds only POST /import (non-empty body) and
+   POST /config (body must contain <TaskerData), the two routes
+   Frecency's gated write tools use; /run, /stop, /vars/get,
+   /vars/set, /profile and /command still answer 405. Kept
+   throughout: GET /ping, GET /backup, GET /list,
+   POST /vars/list, POST /token/rotate, GET /runlog (501
+   upstream). finish.js gained an "import" response case.
+   The Dispatch task still contains the upstream Perform/Stop/
+   Command actions, gated on %route values the dispatcher never
+   produces, so they remain unreachable over HTTP. Phone-side
+   there is no read/write split: whoever holds the token and
+   can reach 1821 from loopback can write config through
+   /config; Frecency's write gate/prefix/snapshot/diff checks
+   govern Frecency's own calls only.
+4. Setup sets %TaskerMCP_Version to "1-frecency-rw1" (asset v1:
+   "1-frecency-ro1", upstream "1") so /ping and taskerStatus can
+   distinguish this modified asset from a stock upstream
+   import and from the read-only v1. The version global is set
+   by Setup, so after re-importing asset v2 the owner re-runs
+   Setup and re-pairs before status reports rw1.
 5. MIT/SPDX header comment added to each js file (and therefore to
    the embedded JavaScriptlets). No license comment was inserted
    into the XML structure itself.
@@ -65,6 +77,7 @@ Frecency attempts to delete it after each read and reports whether
 that succeeded.
 
 Update procedure: re-audit the upstream diff of tasker/ before
-bumping the pin, re-apply modifications 1-5, and regenerate the
+bumping the pin, re-apply modifications 1-5 (asset v2 route
+table), and regenerate the
 XML by re-embedding the js files (verbatim minus trailing
 newline). Dependabot-only commits still get a diff read of tasker/.

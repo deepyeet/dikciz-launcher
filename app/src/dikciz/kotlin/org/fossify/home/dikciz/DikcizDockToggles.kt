@@ -249,16 +249,24 @@ internal object DikcizToggleLogic {
         // Cached proxy probe only (never a socket on render):
         // not_configured/down/up/unauthorized/error/unprobed.
         proxyState: String = "unprobed",
+        writeEnabled: Boolean = false,
+        writePrefix: String =
+            DikcizBridges.DEFAULT_TASKER_WRITE_PREFIX,
     ): DikcizToggleState {
         val proxyNote = when (proxyState) {
-            "up" -> " Read-only proxy up (cached probe)."
-            "down" -> " Read-only proxy down (cached probe)."
+            "up" -> " Proxy up (cached probe)."
+            "down" -> " Proxy down (cached probe)."
             "not_configured" ->
-                " Read-only proxy not paired (Bridges settings)."
+                " Proxy not paired (Bridges settings)."
             "unauthorized" ->
-                " Read-only proxy token rejected; re-pair in " +
+                " Proxy token rejected; re-pair in " +
                     "Bridges settings."
             else -> ""
+        } + if (writeEnabled && bridgeEnabled && !corrupt) {
+            " Config writes ARMED (prefix $writePrefix; " +
+                "separate gate in Bridges settings)."
+        } else {
+            ""
         }
         val detail = when {
             corrupt ->
@@ -387,6 +395,10 @@ internal class DikcizDockToggleController(
                     DikcizTaskerProxy.cachedProbe()?.state
                         ?: "unprobed"
                 },
+                writeEnabled =
+                    DikcizBridges.state().taskerWriteEnabled,
+                writePrefix =
+                    DikcizBridges.state().taskerWritePrefix,
             )
         }
         DikcizDockToggle.Termux -> {

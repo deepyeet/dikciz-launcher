@@ -364,6 +364,26 @@ says Frecency.
   leaves the full config in shared storage unless
   delete-after-read succeeds (`sharedBackupFile` reports).
   No new permission.
+- 0.100.0 (Tasker config writes, tranche T-C; MCP P-2/P-3):
+  asset v2 (`1-frecency-rw1`) re-adds only `/import` and
+  `/config` phone-side; other mutating routes still 405.
+  Frecency writes require bridge gate + separate phone-only
+  write gate (default off) + explicit
+  `command.taskerPut/Delete/Import` grants (no bundle, not
+  safe-mode), all before any socket. Put/delete are confined
+  to the phone-configured name prefix (default `MCP_`, empty
+  disables) by fresh-vs-proposed diff; import requires
+  snapshot-sha confirmation; anonymous/duplicate entities
+  refuse; pre-write snapshots kept (last 10); token restored
+  into proposed configs, never redacted placeholder; audit
+  names/sha only, never XML. Residual: phone-side there is
+  no read/write split, so a leaked token plus loopback reach
+  can write config through `/config` regardless of
+  Frecency's gates; writes are `persisted: false` until
+  saved in the Tasker editor. MCP: gzip only on explicit
+  Accept-Encoding, `_fields` projection after grant/result
+  filtering (removal only), session eviction never touches
+  recently active sessions. No new permission.
 - Two new declared permissions (merged total 22 -> 24):
   `com.termux.permission.RUN_COMMAND` and
   `net.dinglisch.android.tasker.PERMISSION_RUN_TASKS`. Both are

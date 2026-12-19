@@ -38,10 +38,16 @@ import org.w3c.dom.Node
  * - The Frecency Tasker gate stops Frecency calling this proxy. It
  *   does not close the Tasker listener; disabling the
  *   "TaskerMCP HTTP" profile in Tasker does that.
- * - The vendored asset is read-only phone-side: mutating routes
- *   answer 405 in the dispatcher, so a leaked token cannot write
- *   config or run tasks through the proxy in this tranche. It can
- *   still read the full Tasker configuration.
+ * - Asset v2 (0.100.0, tranche T-C) re-adds only POST /import
+ *   and POST /config in the dispatcher; /run, /stop, /vars/get,
+ *   /vars/set, /profile and /command still answer 405. A leaked
+ *   token plus loopback reach can therefore write Tasker config
+ *   phone-side; Frecency's own write path is additionally behind
+ *   the separate phone-only write gate (default off), the
+ *   write-allow name prefix, snapshot-before-write and diff
+ *   checks. The old read-only asset (1-frecency-ro1) still
+ *   answers reads; writes against it fail 405 with a re-import
+ *   instruction.
  * - Every /backup makes Tasker write the full configuration to
  *   /sdcard/Tasker/configs/user/tasker-mcp-live.xml in shared
  *   storage. After each read Frecency attempts to delete that file
@@ -59,7 +65,8 @@ import org.w3c.dom.Node
 internal object DikcizTaskerProxy {
     const val HOST = "127.0.0.1"
     const val PORT = 1821
-    const val EXPECTED_PROJECT_VERSION = "1-frecency-ro1"
+    const val EXPECTED_PROJECT_VERSION = "1-frecency-rw1"
+    const val READ_ONLY_PROJECT_VERSION = "1-frecency-ro1"
     const val ASSET_PATH = "tasker/TaskerMCP.prj.xml"
     const val SHARED_BACKUP_PATH =
         "/sdcard/Tasker/configs/user/tasker-mcp-live.xml"
@@ -70,6 +77,12 @@ internal object DikcizTaskerProxy {
     const val MAX_BACKUP_BYTES = 8 * 1024 * 1024
     private const val MAX_SMALL_RESPONSE_BYTES = 256 * 1024
     const val MAX_INLINE_XML_BYTES = 1024 * 1024
+    const val MAX_ENTITY_XML_BYTES = 1024 * 1024
+    const val PERSIST_WARNING =
+        "persisted=false: this edit lives in Tasker's running " +
+            "copy only. Open Tasker and back out of the editor " +
+            "to save it, or it vanishes on Tasker restart. " +
+            "Frecency does not drive the Tasker editor."
     private const val MAX_XML_NODES = 200_000
     private const val MAX_XML_DEPTH = 64
     private const val CONNECT_TIMEOUT_MS = 1_000
@@ -88,6 +101,7 @@ internal object DikcizTaskerProxy {
             path: String,
             token: String,
             maxBytes: Int,
+            body: ByteArray,
         ): Response
     }
 
@@ -110,6 +124,7 @@ internal object DikcizTaskerProxy {
             path: String,
             token: String,
             maxBytes: Int,
+            body: ByteArray,
         ): Response {
             val socket = Socket()
             try {
@@ -124,11 +139,17 @@ internal object DikcizTaskerProxy {
                     append(port).append("\r\n")
                     append("Authorization: Bearer ").append(token)
                     append("\r\n")
-                    append("Content-Length: 0\r\n")
+                    if (body.isNotEmpty()) {
+                        append("Content-Type: application/xml; ")
+                        append("charset=utf-8\r\n")
+                    }
+                    append("Content-Length: ").append(body.size)
+                    append("\r\n")
                     append("Connection: close\r\n\r\n")
                 }
                 socket.getOutputStream().apply {
                     write(head.toByteArray(Charsets.US_ASCII))
+                    if (body.isNotEmpty()) write(body)
                     flush()
                 }
                 val input = socket.getInputStream()
@@ -365,7 +386,7 @@ internal object DikcizTaskerProxy {
     ): String {
         val response = transport.request(
             "POST", "/token/rotate", token,
-            MAX_SMALL_RESPONSE_BYTES,
+            MAX_SMALL_RESPONSE_BYTES, ByteArray(0),
         )
         requireOk(response, "token rotation")
         val rotated = runCatching {
@@ -440,6 +461,7 @@ internal object DikcizTaskerProxy {
         val probe = try {
             val response = transport.request(
                 "GET", "/ping", token, MAX_SMALL_RESPONSE_BYTES,
+                ByteArray(0),
             )
             when (response.status) {
                 200 -> {
@@ -453,17 +475,31 @@ internal object DikcizTaskerProxy {
                         document?.optString("tasker")
                             ?.ifEmpty { null },
                         now,
-                        if (version == EXPECTED_PROJECT_VERSION) {
-                            "Vendored read-only asset answering on " +
-                                "loopback."
-                        } else {
-                            "Proxy answering but project version " +
-                                "is ${version ?: "unknown"}, not " +
-                                "$EXPECTED_PROJECT_VERSION: a " +
-                                "stock upstream import is not " +
-                                "read-only and has the " +
-                                "AllowRemote bypass. Replace it " +
-                                "with the vendored asset."
+                        when (version) {
+                            EXPECTED_PROJECT_VERSION ->
+                                "Vendored asset v2 answering on " +
+                                    "loopback (read routes plus " +
+                                    "/import and /config; other " +
+                                    "mutating routes 405)."
+                            READ_ONLY_PROJECT_VERSION ->
+                                "Read-only asset v1 answering; " +
+                                    "reads work, config writes " +
+                                    "will 405. Re-import the " +
+                                    "vendored asset from Bridges " +
+                                    "settings, re-run " +
+                                    "TaskerMCP.Setup in Tasker, " +
+                                    "then pair again."
+                            else ->
+                                "Proxy answering but project " +
+                                    "version is " +
+                                    "${version ?: "unknown"}, " +
+                                    "not " +
+                                    "$EXPECTED_PROJECT_VERSION: " +
+                                    "a stock upstream import is " +
+                                    "not route-stripped and has " +
+                                    "the AllowRemote bypass. " +
+                                    "Replace it with the " +
+                                    "vendored asset."
                         },
                     )
                 }
@@ -509,7 +545,21 @@ internal object DikcizTaskerProxy {
         .put(
             "expectedProjectVersion", EXPECTED_PROJECT_VERSION,
         )
-        .put("readOnlyAsset", true)
+        .put(
+                "readOnlyAsset",
+                probe.projectVersion ==
+                    READ_ONLY_PROJECT_VERSION,
+            )
+            .put(
+                "writeRoutes",
+                if (probe.projectVersion ==
+                    EXPECTED_PROJECT_VERSION
+                ) {
+                    "import_config_only"
+                } else {
+                    "unavailable_or_unverified"
+                },
+            )
         .put("configured", isConfigured())
         .put("probedAt", probe.at)
         .put("detail", probe.detail)
@@ -548,6 +598,21 @@ internal object DikcizTaskerProxy {
                     "during $what; the imported project is not " +
                     "the vendored asset or its dispatcher changed.",
             )
+            405 -> throw ProxyException(
+                "tasker_proxy_read_only_asset",
+                "Tasker proxy answered 405 during $what: the " +
+                    "imported TaskerMCP project is the " +
+                    "read-only asset v1 (or older). Export " +
+                    "the vendored project from Bridges " +
+                    "settings, re-import it in Tasker " +
+                    "(replace, do not duplicate), re-run " +
+                    "TaskerMCP.Setup, then pair again.",
+            )
+            400 -> throw ProxyException(
+                "tasker_proxy_bad_xml",
+                "Tasker proxy rejected the request body " +
+                    "(400) during $what.",
+            )
             503 -> throw ProxyException(
                 "tasker_proxy_not_configured",
                 "TaskerMCP token is not set inside Tasker (503) " +
@@ -580,7 +645,7 @@ internal object DikcizTaskerProxy {
     ): Backup = synchronized(lock) {
         val token = requireToken()
         val response = transport.request(
-            "GET", "/backup", token, MAX_BACKUP_BYTES,
+            "GET", "/backup", token, MAX_BACKUP_BYTES, ByteArray(0),
         )
         requireOk(response, "backup read")
         val sharedOutcome = deleteSharedBackup(sharedFile)
@@ -803,26 +868,14 @@ internal object DikcizTaskerProxy {
         },
     ): JSONObject {
         val backup = fetchBackup(transport)
-        val dir = exportDir ?: throw ProxyException(
-            "tasker_proxy_error", "export storage is not attached",
-        )
-        dir.mkdirs()
-        val bytes = backup.redactedXml.toByteArray(Charsets.UTF_8)
-        val stamp = System.currentTimeMillis()
-        var file = File(dir, "tasker-export-$stamp.xml")
-        var suffix = 1
-        while (file.exists()) {
-            file = File(dir, "tasker-export-$stamp-${suffix++}.xml")
-        }
-        file.writeBytes(bytes)
-        pruneExports(dir)
+        val snapshot = writeSnapshot(backup, exportDir)
         val counts = entities(backup.document)
             .groupingBy { it.kind }.eachCount()
         return JSONObject()
             .put("outcome", "ok")
-            .put("path", file.absolutePath)
-            .put("sha256", sha256Hex(bytes))
-            .put("bytes", bytes.size)
+            .put("path", snapshot.path)
+            .put("sha256", snapshot.sha256)
+            .put("bytes", snapshot.bytes)
             .put(
                 "counts",
                 JSONObject()
@@ -850,6 +903,785 @@ internal object DikcizTaskerProxy {
         MessageDigest.getInstance("SHA-256").digest(bytes)
             .joinToString("") { "%02x".format(it) }
 
+    // ---- write tools (tranche T-C, warn-only persist) --------------
+    //
+    // Every write: fresh backup -> snapshot file (kept, last 10)
+    // -> merge/delete/import into a proposed document -> diff
+    // fresh-vs-proposed (put/delete refuse any change outside
+    // the prefix-named target plus project membership) -> POST
+    // /config -> verify by re-reading /backup. The stored proxy
+    // token is restored into the proposed document before send
+    // (backups are redacted; sending the redacted document would
+    // replace %TaskerMCP_Token with "[redacted]" and break
+    // pairing). Results always carry persisted=false: Tasker
+    // config edits land in the running copy and are lost on
+    // Tasker restart unless the owner saves in the editor.
+    // Frecency never drives the editor silently or otherwise.
+
+    internal data class Snapshot(
+        val path: String,
+        val sha256: String,
+        val bytes: Int,
+    ) {
+        fun toJson(): JSONObject = JSONObject()
+            .put("path", path).put("sha256", sha256)
+            .put("bytes", bytes)
+    }
+
+    internal fun writeSnapshot(
+        backup: Backup,
+        exportDir: File?,
+    ): Snapshot {
+        val dir = exportDir ?: throw ProxyException(
+            "tasker_proxy_error", "export storage is not attached",
+        )
+        dir.mkdirs()
+        val bytes = backup.redactedXml.toByteArray(Charsets.UTF_8)
+        val stamp = System.currentTimeMillis()
+        var file = File(dir, "tasker-export-$stamp.xml")
+        var suffix = 1
+        while (file.exists()) {
+            file = File(dir, "tasker-export-$stamp-${suffix++}.xml")
+        }
+        file.writeBytes(bytes)
+        pruneExports(dir)
+        return Snapshot(
+            file.absolutePath, sha256Hex(bytes), bytes.size,
+        )
+    }
+
+    private fun defaultExportDir(): File? =
+        attachedContext?.let { File(it.filesDir, EXPORT_DIR) }
+
+    // Last write, persisted privately so status survives process
+    // death. Names only, never XML or values.
+    private const val LAST_WRITE_FILE =
+        "control/tasker-last-write.json"
+
+    @Volatile internal var testLastWrite: JSONObject? = null
+
+    internal fun recordLastWrite(
+        tool: String,
+        kind: String?,
+        name: String?,
+        verified: Boolean,
+    ) {
+        val record = JSONObject()
+            .put("tool", tool)
+            .put("kind", kind ?: JSONObject.NULL)
+            .put("name", name ?: JSONObject.NULL)
+            .put("at", System.currentTimeMillis())
+            .put("verified", verified)
+            .put("persisted", false)
+        if (useTestTokenStore) {
+            testLastWrite = record
+            return
+        }
+        val file = attachedContext?.let {
+            File(it.filesDir, LAST_WRITE_FILE)
+        } ?: return
+        runCatching {
+            file.parentFile?.mkdirs()
+            val atomic = AtomicFile(file)
+            val stream = atomic.startWrite()
+            try {
+                stream.write(
+                    record.toString()
+                        .toByteArray(Charsets.UTF_8),
+                )
+                atomic.finishWrite(stream)
+            } catch (exception: Exception) {
+                atomic.failWrite(stream)
+                throw exception
+            }
+        }
+    }
+
+    fun lastWriteJson(): Any {
+        if (useTestTokenStore) {
+            return testLastWrite ?: JSONObject.NULL
+        }
+        val file = attachedContext?.let {
+            File(it.filesDir, LAST_WRITE_FILE)
+        } ?: return JSONObject.NULL
+        if (!file.isFile) return JSONObject.NULL
+        return runCatching {
+            JSONObject(file.readText(Charsets.UTF_8))
+        }.getOrNull() ?: JSONObject.NULL
+    }
+
+    internal fun validateWriteName(name: String?, prefix: String) {
+        if (prefix.isEmpty()) {
+            throw ProxyException(
+                "tasker_write_disabled",
+                "Tasker write prefix is empty, which disables " +
+                    "put/delete. The owner sets it on the phone " +
+                    "in Bridges settings (default MCP_).",
+            )
+        }
+        if (name.isNullOrBlank() || name != name.trim() ||
+            name.any { it.isISOControl() }
+        ) {
+            throw ProxyException(
+                "tasker_proxy_bad_xml",
+                "Entity name is missing or has surrounding " +
+                    "whitespace/control characters; refused " +
+                    "rather than trimmed into compliance.",
+            )
+        }
+        if (!name.startsWith(prefix) || name.length <= prefix.length) {
+            throw ProxyException(
+                "tasker_write_prefix_refused",
+                "Entity name \"$name\" is outside the " +
+                    "write-allow prefix \"$prefix\"; refused. " +
+                    "The prefix governs config writes only, " +
+                    "not which tasks may run.",
+            )
+        }
+    }
+
+    /**
+     * Parse one entity element (<Task> or <Profile>), optionally
+     * wrapped in a TaskerData export holding exactly that entity.
+     */
+    internal fun parseEntityXml(kind: String, xml: String): Element {
+        if (xml.toByteArray(Charsets.UTF_8).size >
+            MAX_ENTITY_XML_BYTES
+        ) {
+            throw ProxyException(
+                "tasker_proxy_too_large",
+                "Entity XML exceeds $MAX_ENTITY_XML_BYTES bytes",
+            )
+        }
+        val document = parseStrictXml(xml)
+        val root = document.documentElement
+        val tag = if (kind == "task") "Task" else "Profile"
+        if (root.tagName == tag) return root
+        if (root.tagName == "TaskerData") {
+            val matches = entities(document)
+                .filter { it.kind == kind }
+            if (matches.size == 1 &&
+                entities(document).size == 1
+            ) {
+                return matches.single().element
+            }
+            throw ProxyException(
+                "tasker_proxy_bad_xml",
+                "Wrapped entity XML must contain exactly one " +
+                    "$kind and nothing else; use taskerImport " +
+                    "for whole configurations.",
+            )
+        }
+        throw ProxyException(
+            "tasker_proxy_bad_xml",
+            "Entity XML root is ${root.tagName}, expected $tag.",
+        )
+    }
+
+    /**
+     * Whole-config structural validation for import/proposed
+     * documents: no anonymous task/profile/scene (an unnamed
+     * profile is a real automation that would bypass the
+     * prefix), no duplicate kind+name, no duplicate task/profile
+     * id (shared id counter), names free of surrounding
+     * whitespace/control characters.
+     */
+    internal fun validateConfigDocument(document: Document) {
+        val all = entities(document)
+        for (entity in all) {
+            if (entity.kind in setOf("task", "profile", "scene")) {
+                val name = entity.name
+                if (name.isNullOrBlank() || name != name.trim() ||
+                    name.any { it.isISOControl() }
+                ) {
+                    throw ProxyException(
+                        "tasker_proxy_bad_xml",
+                        "Configuration contains an anonymous or " +
+                            "whitespace-named ${entity.kind} " +
+                            "(id ${entity.id}); refused.",
+                    )
+                }
+            }
+        }
+        val names = all.filter { it.name != null }
+            .map { "${it.kind}:${it.name}" }
+        if (names.distinct().size != names.size) {
+            throw ProxyException(
+                "tasker_proxy_bad_xml",
+                "Configuration contains duplicate entity names.",
+            )
+        }
+        val ids = all.filter {
+            it.kind in setOf("task", "profile") && it.id != null
+        }.map { it.id }
+        if (ids.distinct().size != ids.size) {
+            throw ProxyException(
+                "tasker_proxy_bad_xml",
+                "Configuration contains duplicate task/profile " +
+                    "ids.",
+            )
+        }
+    }
+
+    internal data class Diff(
+        val added: List<String>,
+        val changed: List<String>,
+        val removed: List<String>,
+    ) {
+        fun toJson(): JSONObject {
+            fun capped(values: List<String>) = JSONObject()
+                .put("count", values.size)
+                .put(
+                    "names",
+                    JSONArray(values.take(MAX_DIFF_NAMES)),
+                )
+            return JSONObject()
+                .put("added", capped(added))
+                .put("changed", capped(changed))
+                .put("removed", capped(removed))
+        }
+
+        companion object {
+            const val MAX_DIFF_NAMES = 100
+        }
+    }
+
+    /**
+     * Entity/global map for diffing. The proxy-token global is
+     * excluded: backups redact it and proposed documents restore
+     * the real value, so it would always read as changed.
+     */
+    internal fun diffMap(document: Document): Map<String, String> {
+        val map = sortedMapOf<String, String>()
+        for (entity in entities(document)) {
+            val key = if (entity.name != null) {
+                "${entity.kind}:${entity.name}"
+            } else {
+                "${entity.kind}:#${entity.id ?: "?"}"
+            }
+            map[key] = serialize(entity.element)
+        }
+        val variables = document.getElementsByTagName("Variable")
+        for (index in 0 until variables.length) {
+            val element = variables.item(index) as? Element
+                ?: continue
+            val name = (childText(element, "nme")
+                ?: childText(element, "name"))
+                ?.removePrefix("%") ?: continue
+            if (name == "TaskerMCP_Token") continue
+            map["global:$name"] = serialize(element)
+        }
+        return map
+    }
+
+    internal fun diffDocuments(
+        before: Map<String, String>,
+        after: Map<String, String>,
+    ): Diff = Diff(
+        added = (after.keys - before.keys).sorted(),
+        changed = before.keys.intersect(after.keys)
+            .filter { before[it] != after[it] }.sorted(),
+        removed = (before.keys - after.keys).sorted(),
+    )
+
+    /** Restore the real proxy token into a proposed document. */
+    internal fun restoreToken(document: Document, token: String) {
+        val variables = document.getElementsByTagName("Variable")
+        for (index in 0 until variables.length) {
+            val element = variables.item(index) as? Element
+                ?: continue
+            val name = (childText(element, "nme")
+                ?: childText(element, "name"))
+                ?.removePrefix("%")
+            if (name == "TaskerMCP_Token") {
+                var child = element.firstChild
+                var wrote = false
+                while (child != null) {
+                    if (child is Element &&
+                        child.tagName in setOf("val", "value")
+                    ) {
+                        child.textContent = token
+                        wrote = true
+                    }
+                    child = child.nextSibling
+                }
+                if (!wrote) {
+                    val value = document.createElement("val")
+                    value.textContent = token
+                    element.appendChild(value)
+                }
+                return
+            }
+        }
+        val variable = document.createElement("Variable")
+        val name = document.createElement("nme")
+        name.textContent = "%TaskerMCP_Token"
+        val value = document.createElement("val")
+        value.textContent = token
+        variable.appendChild(name)
+        variable.appendChild(value)
+        document.documentElement.appendChild(variable)
+    }
+
+    private fun setChildText(
+        document: Document,
+        element: Element,
+        tag: String,
+        text: String,
+    ) {
+        var child = element.firstChild
+        while (child != null) {
+            if (child is Element && child.tagName == tag) {
+                child.textContent = text
+                return
+            }
+            child = child.nextSibling
+        }
+        val created = document.createElement(tag)
+        created.textContent = text
+        element.insertBefore(created, element.firstChild)
+    }
+
+    private fun nextFreeId(document: Document): Int {
+        val max = entities(document)
+            .filter { it.kind in setOf("task", "profile") }
+            .mapNotNull { it.id?.toIntOrNull() }
+            .maxOrNull() ?: 0
+        return max + 1
+    }
+
+    /** Add/remove an id in project membership lists (tids/pids). */
+    private fun updateProjectMembership(
+        document: Document,
+        kind: String,
+        id: String,
+        add: Boolean,
+    ) {
+        val tag = if (kind == "task") "tids" else "pids"
+        val projects = entities(document)
+            .filter { it.kind == "project" }
+        if (add) {
+            val already = projects.any { project ->
+                childText(project.element, tag)
+                    ?.split(',')?.map { it.trim() }
+                    ?.contains(id) == true
+            }
+            if (already) return
+            val target = projects.firstOrNull {
+                it.name == "Base"
+            } ?: projects.firstOrNull() ?: return
+            val current = childText(target.element, tag)
+                ?.split(',')?.map { it.trim() }
+                ?.filter { it.isNotEmpty() }.orEmpty()
+            setChildText(
+                document, target.element, tag,
+                (current + id).joinToString(","),
+            )
+        } else {
+            for (project in projects) {
+                val current = childText(project.element, tag)
+                    ?.split(',')?.map { it.trim() }
+                    ?.filter { it.isNotEmpty() }.orEmpty()
+                if (id in current) {
+                    setChildText(
+                        document, project.element, tag,
+                        (current - id).joinToString(","),
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * POST the proposed whole configuration to /config and
+     * verify by re-reading. /config answers 202, then Tasker
+     * replaces the config and restarts its monitor, so the
+     * verify read polls briefly. Returns verified honestly:
+     * false means applied-but-unconfirmed, never success.
+     */
+    internal fun applyConfig(
+        proposedXml: String,
+        transport: Transport,
+        verifyAttempts: Int = 8,
+        verifySleepMs: Long = 1_000,
+        verify: (Document) -> Boolean,
+    ): Pair<Boolean, String> {
+        val token = requireToken()
+        val response = transport.request(
+            "POST", "/config", token, MAX_SMALL_RESPONSE_BYTES,
+            proposedXml.toByteArray(Charsets.UTF_8),
+        )
+        if (response.status != 202 && response.status != 200) {
+            requireOk(response, "config write")
+        }
+        var sharedOutcome = "absent"
+        repeat(verifyAttempts) { attempt ->
+            if (attempt > 0 && verifySleepMs > 0) {
+                Thread.sleep(verifySleepMs)
+            }
+            val readback = runCatching {
+                fetchBackup(transport)
+            }.getOrNull()
+            if (readback != null) {
+                sharedOutcome = readback.sharedFileOutcome
+                if (verify(readback.document)) {
+                    return true to sharedOutcome
+                }
+            }
+        }
+        return false to sharedOutcome
+    }
+
+    private fun writeResult(
+        outcome: String,
+        diff: Diff,
+        snapshot: Snapshot?,
+        sharedOutcome: String,
+        extra: JSONObject,
+    ): JSONObject = extra
+        .put("outcome", outcome)
+        .put("persisted", false)
+        .put("persistWarning", PERSIST_WARNING)
+        .put("diff", diff.toJson())
+        .put("snapshot", snapshot?.toJson() ?: JSONObject.NULL)
+        .put("sharedBackupFile", sharedOutcome)
+        .put("detail", sharedFileNote(sharedOutcome))
+
+    fun put(
+        kind: String,
+        xml: String,
+        prefix: String,
+        dryRun: Boolean,
+        transport: Transport = SocketTransport(),
+        exportDir: File? = defaultExportDir(),
+        verifyAttempts: Int = 8,
+        verifySleepMs: Long = 1_000,
+    ): JSONObject = synchronized(lock) {
+        if (kind !in setOf("task", "profile")) {
+            throw ProxyException(
+                "tasker_proxy_bad_xml",
+                "taskerPut kind must be task or profile.",
+            )
+        }
+        val entityElement = parseEntityXml(kind, xml)
+        val name = childText(entityElement, "nme")
+            ?: childText(entityElement, "name")
+        validateWriteName(name, prefix)
+        val backup = fetchBackup(transport)
+        val before = diffMap(backup.document)
+        val snapshot = if (dryRun) {
+            null
+        } else {
+            writeSnapshot(backup, exportDir)
+        }
+        val document = backup.document
+        val imported = document.importNode(entityElement, true)
+            as Element
+        val existing = entities(document).filter {
+            it.kind == kind && it.name == name
+        }
+        if (existing.size > 1) {
+            throw ProxyException(
+                "tasker_entity_ambiguous",
+                "Current configuration has ${existing.size} " +
+                    "${kind}s named \"$name\"; refused.",
+            )
+        }
+        val existingOne = existing.singleOrNull()
+        val suppliedId = childText(imported, "id")
+        val id = when {
+            existingOne?.id != null -> existingOne.id
+            suppliedId != null &&
+                entities(document).none {
+                    it.kind in setOf("task", "profile") &&
+                        it.id == suppliedId
+                } -> suppliedId
+            else -> nextFreeId(document).toString()
+        }
+        setChildText(document, imported, "id", id)
+        if (existingOne != null) {
+            document.documentElement.replaceChild(
+                imported, existingOne.element,
+            )
+        } else {
+            document.documentElement.appendChild(imported)
+        }
+        updateProjectMembership(document, kind, id, add = true)
+        if (kind == "profile") {
+            val taskIds = entities(document)
+                .filter { it.kind == "task" }
+                .mapNotNull { it.id }.toSet()
+            for (tag in listOf("mid0", "mid1")) {
+                val ref = childText(imported, tag)
+                if (ref != null && ref !in taskIds) {
+                    throw ProxyException(
+                        "tasker_proxy_bad_xml",
+                        "Profile $tag references task id $ref, " +
+                            "which does not exist in the " +
+                            "current configuration; refused.",
+                    )
+                }
+            }
+        }
+        validateConfigDocument(document)
+        val diff = diffDocuments(before, diffMap(document))
+        val target = "$kind:$name"
+        val outside = (diff.added + diff.changed).filter {
+            it != target && !it.startsWith("project:")
+        } + diff.removed
+        if (outside.isNotEmpty()) {
+            throw ProxyException(
+                "tasker_write_prefix_refused",
+                "Proposed write would change entities outside " +
+                    "the target: ${outside.take(10)}; refused.",
+            )
+        }
+        val extra = JSONObject()
+            .put("kind", kind).put("name", name).put("id", id)
+            .put("created", existingOne == null)
+            .put("dryRun", dryRun)
+        if (dryRun) {
+            return@synchronized writeResult(
+                "dry_run", diff, null,
+                backup.sharedFileOutcome, extra,
+            )
+        }
+        restoreToken(document, requireToken())
+        val (verified, sharedOutcome) = applyConfig(
+            serialize(document), transport,
+            verifyAttempts, verifySleepMs,
+        ) { readback ->
+            entities(readback).any {
+                it.kind == kind && it.name == name
+            }
+        }
+        recordLastWrite("taskerPut", kind, name, verified)
+        extra.put("verified", verified)
+        writeResult(
+            if (verified) "ok" else "applied_unverified",
+            diff, snapshot, sharedOutcome, extra,
+        )
+    }
+
+    fun delete(
+        kind: String,
+        name: String,
+        prefix: String,
+        dryRun: Boolean,
+        transport: Transport = SocketTransport(),
+        exportDir: File? = defaultExportDir(),
+        verifyAttempts: Int = 8,
+        verifySleepMs: Long = 1_000,
+    ): JSONObject = synchronized(lock) {
+        if (kind !in setOf("task", "profile")) {
+            throw ProxyException(
+                "tasker_proxy_bad_xml",
+                "taskerDelete kind must be task or profile.",
+            )
+        }
+        validateWriteName(name, prefix)
+        val backup = fetchBackup(transport)
+        val before = diffMap(backup.document)
+        val matches = entities(backup.document).filter {
+            it.kind == kind && it.name == name
+        }
+        if (matches.isEmpty()) {
+            throw ProxyException(
+                "tasker_entity_not_found",
+                "No Tasker $kind named \"$name\" to delete.",
+            )
+        }
+        if (matches.size > 1) {
+            throw ProxyException(
+                "tasker_entity_ambiguous",
+                "${matches.size} Tasker ${kind}s named " +
+                    "\"$name\"; refused.",
+            )
+        }
+        val target = matches.single()
+        if (kind == "task" && target.id != null) {
+            val referencing = entities(backup.document)
+                .filter { it.kind == "profile" }
+                .filter { profile ->
+                    listOf("mid0", "mid1").any { tag ->
+                        childText(profile.element, tag) ==
+                            target.id
+                    }
+                }
+                .mapNotNull { it.name }
+            if (referencing.isNotEmpty()) {
+                throw ProxyException(
+                    "tasker_write_refused_referenced",
+                    "Task \"$name\" is the entry/exit task of " +
+                        "profile(s) $referencing; delete or " +
+                        "repoint those first. Refused rather " +
+                        "than leaving a dangling reference.",
+                )
+            }
+        }
+        val snapshot = if (dryRun) {
+            null
+        } else {
+            writeSnapshot(backup, exportDir)
+        }
+        val document = backup.document
+        target.id?.let {
+            updateProjectMembership(document, kind, it, add = false)
+        }
+        document.documentElement.removeChild(target.element)
+        val diff = diffDocuments(before, diffMap(document))
+        val outside = diff.added + diff.changed.filter {
+            !it.startsWith("project:")
+        } + (diff.removed - "$kind:$name")
+        if (outside.isNotEmpty()) {
+            throw ProxyException(
+                "tasker_write_prefix_refused",
+                "Proposed delete would change entities " +
+                    "outside the target: ${outside.take(10)}; " +
+                    "refused.",
+            )
+        }
+        val extra = JSONObject()
+            .put("kind", kind).put("name", name)
+            .put("id", target.id ?: JSONObject.NULL)
+            .put("dryRun", dryRun)
+        if (dryRun) {
+            return@synchronized writeResult(
+                "dry_run", diff, null,
+                backup.sharedFileOutcome, extra,
+            )
+        }
+        restoreToken(document, requireToken())
+        val (verified, sharedOutcome) = applyConfig(
+            serialize(document), transport,
+            verifyAttempts, verifySleepMs,
+        ) { readback ->
+            entities(readback).none {
+                it.kind == kind && it.name == name
+            }
+        }
+        recordLastWrite("taskerDelete", kind, name, verified)
+        extra.put("verified", verified)
+        writeResult(
+            if (verified) "ok" else "applied_unverified",
+            diff, snapshot, sharedOutcome, extra,
+        )
+    }
+
+    /**
+     * Whole-config import. Destructive beyond the prefix by
+     * design, so: snapshot of the current config is always
+     * taken first and kept; a non-dry-run import requires
+     * confirmSnapshotSha256 to equal that fresh snapshot's
+     * sha256, proving the config has not changed since the
+     * export/dry-run the caller reviewed. The confirm value is
+     * an anti-stale check, not a credential: the write gate and
+     * the explicit grant are the authorization.
+     */
+    fun import(
+        xml: String,
+        confirmSnapshotSha256: String?,
+        dryRun: Boolean,
+        transport: Transport = SocketTransport(),
+        exportDir: File? = defaultExportDir(),
+        verifyAttempts: Int = 8,
+        verifySleepMs: Long = 1_000,
+    ): JSONObject = synchronized(lock) {
+        val proposed = parseTaskerXml(xml)
+        validateConfigDocument(proposed)
+        val backup = fetchBackup(transport)
+        val snapshot = writeSnapshot(backup, exportDir)
+        val diff = diffDocuments(
+            diffMap(backup.document), diffMap(proposed),
+        )
+        val extra = JSONObject()
+            .put("dryRun", dryRun)
+            .put("tokenPreserved", true)
+        if (dryRun) {
+            extra.put(
+                "confirmSnapshotSha256", snapshot.sha256,
+            ).put(
+                "confirmNote",
+                "Review the diff, then re-call with " +
+                    "confirmSnapshotSha256 set to this value. " +
+                    "If the Tasker config changes in between, " +
+                    "the fresh snapshot sha will differ and " +
+                    "the import will refuse.",
+            )
+            return@synchronized writeResult(
+                "dry_run", diff, snapshot,
+                backup.sharedFileOutcome, extra,
+            )
+        }
+        if (confirmSnapshotSha256.isNullOrBlank() ||
+            confirmSnapshotSha256.lowercase() != snapshot.sha256
+        ) {
+            throw ProxyException(
+                "tasker_import_confirm_mismatch",
+                "confirmSnapshotSha256 does not match the " +
+                    "fresh pre-import snapshot; the Tasker " +
+                    "config may have changed since your " +
+                    "export/dry-run. Nothing was imported. " +
+                    "Run taskerImport with dryRun=true, " +
+                    "review the diff, and confirm with the " +
+                    "sha it returns. The snapshot taken just " +
+                    "now is kept at ${snapshot.path}.",
+            )
+        }
+        // Preserve the proxy's own globals if the imported
+        // config lacks them, so pairing/version reporting
+        // survive a restore of a pre-proxy export.
+        for (globalName in listOf(
+            "TaskerMCP_Version", "TaskerMCP_SetupError",
+        )) {
+            val inProposed = proposed
+                .getElementsByTagName("Variable")
+            var present = false
+            for (index in 0 until inProposed.length) {
+                val element = inProposed.item(index)
+                    as? Element ?: continue
+                val name = (childText(element, "nme")
+                    ?: childText(element, "name"))
+                    ?.removePrefix("%")
+                if (name == globalName) present = true
+            }
+            if (!present) {
+                val inBackup = backup.document
+                    .getElementsByTagName("Variable")
+                for (index in 0 until inBackup.length) {
+                    val element = inBackup.item(index)
+                        as? Element ?: continue
+                    val name = (childText(element, "nme")
+                        ?: childText(element, "name"))
+                        ?.removePrefix("%")
+                    if (name == globalName) {
+                        proposed.documentElement.appendChild(
+                            proposed.importNode(element, true),
+                        )
+                    }
+                }
+            }
+        }
+        restoreToken(proposed, requireToken())
+        val proposedMap = diffMap(proposed)
+        val (verified, sharedOutcome) = applyConfig(
+            serialize(proposed), transport,
+            verifyAttempts, verifySleepMs,
+        ) { readback ->
+            diffDocuments(proposedMap, diffMap(readback))
+                .let {
+                    it.added.isEmpty() && it.changed.isEmpty() &&
+                        it.removed.isEmpty()
+                }
+        }
+        recordLastWrite("taskerImport", null, null, verified)
+        extra.put("verified", verified)
+        writeResult(
+            if (verified) "ok" else "applied_unverified",
+            diff, snapshot, sharedOutcome, extra,
+        )
+    }
+
     // ---- strict XML ---------------------------------------------------
 
     /**
@@ -859,6 +1691,17 @@ internal object DikcizTaskerProxy {
      * entities off, size/depth/node caps, single TaskerData root.
      */
     internal fun parseTaskerXml(xml: String): Document {
+        val document = parseStrictXml(xml)
+        if (document.documentElement?.tagName != "TaskerData") {
+            throw ProxyException(
+                "tasker_proxy_bad_xml",
+                "Tasker configuration root is not TaskerData.",
+            )
+        }
+        return document
+    }
+
+    internal fun parseStrictXml(xml: String): Document {
         if (xml.toByteArray(Charsets.UTF_8).size >
             MAX_BACKUP_BYTES
         ) {
@@ -916,12 +1759,6 @@ internal object DikcizTaskerProxy {
                 "tasker_proxy_bad_xml",
                 "Tasker configuration is not well-formed XML " +
                     "(${exception.javaClass.simpleName}).",
-            )
-        }
-        if (document.documentElement?.tagName != "TaskerData") {
-            throw ProxyException(
-                "tasker_proxy_bad_xml",
-                "Tasker configuration root is not TaskerData.",
             )
         }
         checkXmlLimits(document.documentElement, 1, intArrayOf(0))

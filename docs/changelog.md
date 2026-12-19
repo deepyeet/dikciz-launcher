@@ -7,6 +7,57 @@ nav_order: 10
 
 # Changelog
 
+## [0.100.0] - 2026-12-20
+
+### Added
+
+- **Tasker config writes** (tranche T-C, warn-only persist):
+  `taskerPut`, `taskerDelete` and `taskerImport` (190 -> 193
+  tools; explicit `command.taskerPut`/`command.taskerDelete`/
+  `command.taskerImport` only, no bundle, not safe-mode) edit
+  the Tasker configuration through vendored asset v2
+  (`1-frecency-rw1`: only `/import` and `/config` re-added
+  phone-side; `/run`, `/stop`, `/vars/get`, `/vars/set`,
+  `/profile`, `/command` still 405; AllowRemote bypass and
+  emulator token write remain stripped). Writes sit behind a
+  separate phone-only write gate (Bridges settings, default
+  off; chrome tile shows writes ARMED) plus the bridge gate,
+  checked before any socket. Put/delete require the
+  phone-configured write-allow prefix (default `MCP_`,
+  separator-terminated, empty disables); every write keeps a
+  pre-write snapshot (last 10), diffs fresh-vs-proposed and
+  refuses changes outside the target, and verifies by
+  re-reading (`applied_unverified` is never reported as
+  success). Whole-config import requires
+  `confirmSnapshotSha256` matching the fresh pre-import
+  snapshot (dry-run returns the diff and sha first);
+  anonymous/duplicate entities refuse. Every write result
+  carries `persisted: false` with the editor-save warning:
+  edits live in Tasker's running copy and vanish on Tasker
+  restart unless saved in the editor; Frecency does not drive
+  the editor. The read-only v1 asset still answers reads;
+  writes against it fail 405 with a re-import instruction.
+  No new permission. Device acceptance owed: re-import asset
+  v2 + Setup + pair, write-gate/prefix refusals, put/delete/
+  import dry-run and apply vs Tasker UI, persist-loss on
+  Tasker restart, LAN 403.
+- **MCP server performance** (P-2/P-3): JSON responses are
+  gzip-compressed when the client sends
+  `Accept-Encoding: gzip` and the body is at least 1 KiB
+  (SSE streams never compressed); `_fields` field projection
+  on every tool (dot paths, outcome scalars always kept,
+  missing paths reported, applied after grant/result
+  filtering so it can only remove fields; takes precedence
+  over `_ack`, whose schema description is shortened).
+  Session hygiene: never-initialized sessions expire in 60s
+  (initialized keep 10 minutes), initialize at the 8-session
+  cap evicts the oldest session idle past two minutes instead
+  of 429ing when one is eligible, and `controlStatus`
+  reports `mcpSessions` counts/ages/evictions.
+- Version-code derivation widened for three-digit minors:
+  `major * 100000 + minor * 100 + patch` (0.100.0 = 10000,
+  monotonic over 0.99.0 = 9900; 1.0.0 = 100000).
+
 ## [0.99.0] - 2026-12-20
 
 ### Added

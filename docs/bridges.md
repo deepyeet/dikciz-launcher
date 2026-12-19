@@ -135,14 +135,14 @@ name and variable names, never values.
 read-only) reports installed/package/version, run-tasks
 permission, gate state, `externalAccess: "unknown"` (Tasker's
 Allow External Access setting cannot be read and is never
-probed with a real task), read-only proxy state
+probed with a real task), proxy state
 (`not_configured`/`down`/`up`/`unauthorized`, cached
 authenticated ping to 127.0.0.1:1821, project version vs the
 vendored asset), `inbound: "removed"` and the last run. It is
 callable with the gate off so the gate state itself is
 reportable.
 
-### Read-only proxy (0.99.0, tranche T-B)
+### Config proxy reads (0.99.0, tranche T-B)
 
 `taskerList` / `taskerGet` / `taskerExport` (explicit
 `command.taskerList` / `command.taskerGet` /
@@ -157,16 +157,23 @@ in the MCP surface — with short timeouts, a response size cap
 and no redirects. The gate is checked before any socket:
 gate-off reads refuse without connecting.
 
-The vendored asset is read-only phone-side, not just in
+The vendored asset is route-stripped phone-side, not just in
 Frecency's tool surface: the upstream `%TaskerMCP_AllowRemote`
 bypass and the emulator shared-storage token write are
-stripped, and mutating routes (`/import`, `/config`, `/run`,
-`/stop`, `/vars/get`, `/vars/set`, `/profile`, `/command`)
-answer 405 in the dispatcher. Kept routes: `/ping`,
-`/backup`, `/list`, `/vars/list`, `/token/rotate`. Setup sets
-the project version to `1-frecency-ro1` so status can tell
-this asset from a stock upstream import (which is full Tasker
-control with a remote-access switch; do not use it).
+stripped. Asset v1 (0.99.0) answered 405 for every mutating
+route; asset v2 (0.100.0, tranche T-C) re-adds only
+`/import` and `/config`, the two routes the gated write tools
+use, while `/run`, `/stop`, `/vars/get`, `/vars/set`,
+`/profile` and `/command` still answer 405. Kept routes:
+`/ping`, `/backup`, `/list`, `/vars/list`, `/token/rotate`.
+Setup sets the project version to `1-frecency-rw1` (v1:
+`1-frecency-ro1`) so status can tell this asset from a stock
+upstream import (which is full Tasker control with a
+remote-access switch; do not use it) and from the read-only
+v1, against which writes fail 405 with a re-import
+instruction. The version global is set by Setup, so after
+re-importing v2, re-run Setup and pair again before status
+reports `rw1`.
 
 Setup is owner action in Tasker, never auto-import: Bridges
 settings exports `TaskerMCP.prj.xml` to Downloads; the owner
@@ -195,9 +202,11 @@ data", not connection-refused. Turning the Frecency gate off
 stops Frecency calling the proxy; it does **not** close the
 port. Closing it means disabling the `TaskerMCP HTTP`
 profile in Tasker. The token lives in a Tasker global
-(visible in the VARS tab, readable by any Tasker task); in
-this tranche a leaked token can read the full configuration
-but cannot write or run through the proxy. Every proxy read
+(visible in the VARS tab, readable by any Tasker task); with
+asset v2 a leaked token plus loopback reach can read **and
+write** the full configuration through `/config` — there is
+no read/write split phone-side, so Frecency's write gate
+below governs Frecency's own calls only, not the port. Every proxy read
 makes Tasker write the full configuration in plaintext to
 `/sdcard/Tasker/configs/user/tasker-mcp-live.xml` in shared
 storage; Frecency attempts to delete it after each read and
@@ -210,6 +219,55 @@ strictly (DOCTYPE/entities refused, size/depth/node caps);
 storage (last 10 kept) and returns path + sha256 + size,
 never inline XML. Audit records tool, entity kind/name and
 byte counts, never XML bodies or variable values.
+
+### Config writes (0.100.0, tranche T-C, warn-only persist)
+
+`taskerPut` / `taskerDelete` / `taskerImport` (explicit
+`command.taskerPut` / `command.taskerDelete` /
+`command.taskerImport` only, no bundle, not safe-mode) edit
+the Tasker configuration through asset v2. Three gates, all
+checked before any socket: the Tasker bridge gate, a
+**separate phone-only write gate** (Bridges settings, default
+off; the chrome tile detail shows "writes ARMED" while it is
+on), and the explicit grant. `bridgesUpdate`
+tasker{writeEnabled,writePrefix} is phone-only enrolment like
+enablement; owner tokens and jobs cannot flip it.
+
+Put/delete may only touch tasks/profiles whose name carries
+the phone-configured **write-allow prefix** (default `MCP_`;
+must end with a separator so `MCP` cannot match `MCPX...`;
+empty prefix disables put/delete). The prefix governs config
+writes only, never which tasks may run. Every write fetches a
+fresh backup, keeps a snapshot in private storage (last 10,
+shared with exports), merges/deletes into a proposed
+document, and diffs fresh-vs-proposed: any change outside the
+target entity (plus project membership) refuses. Deleting a
+task a profile references as entry/exit refuses rather than
+leaving a dangling reference. `dryRun: true` returns the
+added/changed/removed diff without applying.
+Whole-config `taskerImport` is destructive beyond the prefix
+by design, so it additionally requires
+`confirmSnapshotSha256` to equal the fresh pre-import
+snapshot's sha256 — run it with `dryRun: true` first, review
+the diff, then confirm with the sha it returns; a config
+that changed in between refuses. Anonymous
+tasks/profiles/scenes and duplicate names/ids refuse in any
+imported or proposed document. The proxy token global is
+preserved across writes (backups are redacted; the real
+token is restored into the proposed document before sending,
+never the `[redacted]` placeholder). Applied writes are
+verified by re-reading the configuration;
+`applied_unverified` is reported honestly, never as success.
+
+**Persist caveat:** every write result carries
+`persisted: false`. Edits land in Tasker's running copy and
+are lost on Tasker restart unless the owner opens Tasker and
+backs out of the editor to save. Frecency does not drive the
+Tasker editor (assisted persist is deferred; silent
+background editor driving will not be built). `taskerStatus`
+reports the write gate, prefix and last write (names only,
+`persisted: false`). Audit records tool, entity kind/name,
+dry-run and the import confirm sha, never XML or values.
 
 Migration: a pre-0.98 bridges document loads with the facade
 fields dropped; the next save writes the new shape, so secrets

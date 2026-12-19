@@ -75,7 +75,10 @@ internal object DikcizNativeCommands {
             val properties = JSONObject()
             fields.forEach { (name, schema) -> properties.put(name, schema) }
             properties.put(DikcizPermissionRequests.KEY_AUTO_REQUEST, JSONObject().put("type", "boolean").put("default", false)
-                .put("description", "Ask the owner to grant missing Android access. Never grants access or retries automatically."))
+                .put("description", "Owner permission recovery; never grants or retries."))
+            properties.put(DikcizSlimAck.KEY_ACK, JSONObject().put("type", "boolean").put("default", false)
+                .put("description", "Slim ack instead of full result; stripped before dispatch."))
+            properties.put(DikcizFieldProjection.KEY_FIELDS, DikcizFieldProjection.schema())
             return JSONObject().put("name", tool).put("title", type).put("description", description)
                 .put("inputSchema", JSONObject().put("type", TYPE_OBJECT).put("properties", properties)
                     .put("required", JSONArray(required.toList())).put("additionalProperties", false))

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Max Hogan (pmaxhogan/tasker-mcp, pinned
 // e45e576e2392841e6f1e2101c201fb9208aa6774). Vendored and modified
-// for Frecency read-only tranche T-B; see third_party/tasker-mcp/NOTICE.
+// for Frecency tranches T-B/T-C; see third_party/tasker-mcp/NOTICE.
 // TaskerMCP.Dispatch, step 1 (JavaScriptlet).
 //
 // Authenticates the request, parses the JSON body, and either answers it
@@ -132,24 +132,33 @@ function main() {
       route = "list";
       return;
     case "POST /import":
-      return reply(405, { error: "read-only proxy: route disabled in the Frecency vendored asset" });
+      // Asset v2 (T-C): only /import and /config are re-added.
+      // Frecency's write gate/prefix/snapshot/diff checks run
+      // before this is ever called; phone-side, the token plus
+      // loopback is the boundary, as documented.
+      if (!raw) return reply(400, { error: "empty import body" });
+      route = "import";
+      return;
     case "POST /config":
-      return reply(405, { error: "read-only proxy: route disabled in the Frecency vendored asset" });
+      if (raw.indexOf("<TaskerData") < 0)
+        return reply(400, { error: "config body must be TaskerData XML" });
+      route = "config";
+      return;
     case "POST /run":
-      return reply(405, { error: "read-only proxy: route disabled in the Frecency vendored asset" });
+      return reply(405, { error: "route disabled in the Frecency vendored asset" });
     case "POST /stop":
-      return reply(405, { error: "read-only proxy: route disabled in the Frecency vendored asset" });
+      return reply(405, { error: "route disabled in the Frecency vendored asset" });
     case "POST /vars/get":
-      return reply(405, { error: "read-only proxy: route disabled in the Frecency vendored asset" });
+      return reply(405, { error: "route disabled in the Frecency vendored asset" });
     case "POST /vars/set":
-      return reply(405, { error: "read-only proxy: route disabled in the Frecency vendored asset" });
+      return reply(405, { error: "route disabled in the Frecency vendored asset" });
     case "POST /vars/list":
       route = "varlist";
       return;
     case "POST /profile":
-      return reply(405, { error: "read-only proxy: route disabled in the Frecency vendored asset" });
+      return reply(405, { error: "route disabled in the Frecency vendored asset" });
     case "POST /command":
-      return reply(405, { error: "read-only proxy: route disabled in the Frecency vendored asset" });
+      return reply(405, { error: "route disabled in the Frecency vendored asset" });
     case "POST /token/rotate":
       route = "rotate";
       return;

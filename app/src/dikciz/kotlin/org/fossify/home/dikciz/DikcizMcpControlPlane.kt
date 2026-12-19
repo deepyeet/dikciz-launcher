@@ -20,6 +20,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import java.util.zip.GZIPOutputStream
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -72,6 +73,15 @@ internal class DikcizMcpControlPlane(
             serverSocket?.isClosed == false &&
             acceptThread?.isAlive == true
     private val sessions = ConcurrentHashMap<String, McpSession>()
+
+    /**
+     * Per-connection gzip acceptance (P-2). One request per
+     * socket (Connection: close), handled on one worker thread,
+     * so a ThreadLocal set at parse time and cleared in finally
+     * cannot leak across connections. SSE streams never gzip:
+     * they write their own headers, bypassing writeResponse.
+     */
+    private val gzipAccepted = ThreadLocal.withInitial { false }
 
     @Volatile
     private var serverSocket: ServerSocket? = null
@@ -133,6 +143,7 @@ internal class DikcizMcpControlPlane(
         shellStreams.close()
         streamingSockets.forEach { DikcizWorkerGuard.closeQuietly(it) }
         sessions.clear()
+        publishSessionStats()
         workerPool?.shutdownNow()
         workerPool = null
         logger.info(EVENT_MCP_CONTROL_PLANE_STOPPED)
@@ -212,6 +223,11 @@ internal class DikcizMcpControlPlane(
             try {
                 val parsed = readRequest(input)
                 request = parsed
+                gzipAccepted.set(
+                    acceptsGzip(
+                        parsed.headers[HEADER_ACCEPT_ENCODING],
+                    ),
+                )
                 validateOrigin(parsed.headers)
                 validateRemoteAuthorization(parsed.headers)
                 handleRequest(parsed, output, socket)
@@ -240,6 +256,7 @@ internal class DikcizMcpControlPlane(
         } catch (exception: IOException) {
             onClientDisconnected(request, exception)
         } finally {
+            gzipAccepted.remove()
             streamingSockets.remove(socket)
             DikcizWorkerGuard.closeQuietly(socket)
         }
@@ -319,6 +336,7 @@ internal class DikcizMcpControlPlane(
             throw McpHttpException(HTTP_STATUS_NOT_FOUND, REASON_UNKNOWN_SESSION, MESSAGE_UNKNOWN_SESSION)
         }
         shellStreams.closeOwner(MCP_STREAM_OWNER_PREFIX + sessionID)
+        publishSessionStats()
         logger.info(EVENT_MCP_SESSION_DELETED)
         writeResponse(output, HTTP_STATUS_NO_CONTENT, null)
     }
@@ -449,6 +467,9 @@ internal class DikcizMcpControlPlane(
         val stop = normalizeToolName(params.getString(KEY_NAME)) == TOOL_SHELL_STREAM_STOP
         val rawArguments = params.optJSONObject(KEY_ARGUMENTS) ?: JSONObject()
         rawArguments.remove(DikcizSlimAck.KEY_ACK)
+        // Streams return events, not a result document:
+        // _fields is stripped and not applied there.
+        rawArguments.remove(DikcizFieldProjection.KEY_FIELDS)
         val sessionID = request.headers[HEADER_MCP_SESSION_ID]
         val owner = if (sessionID != null) MCP_STREAM_OWNER_PREFIX + sessionID
             else HTTP_STREAM_OWNER_PREFIX + (request.headers[HEADER_AUTHORIZATION] ?: HTTP_ANONYMOUS_OWNER)
@@ -553,10 +574,37 @@ internal class DikcizMcpControlPlane(
             else LEGACY_PROTOCOL_VERSIONS.first()
         cleanExpiredSessions()
         if (sessions.size >= MAXIMUM_SESSION_COUNT) {
-            throw McpHttpException(HTTP_STATUS_TOO_MANY_REQUESTS, REASON_SESSION_LIMIT, MESSAGE_SESSION_LIMIT)
+            // Reap before refusing (P-3): evict the oldest
+            // session idle past the eviction floor instead of
+            // 429ing a live client behind leaked sessions.
+            // Recently-active sessions are never evicted; if
+            // none is eligible the 429 stands.
+            val candidate = evictionCandidate(
+                sessions.entries.map { entry ->
+                    SessionSnapshot(
+                        entry.key,
+                        entry.value.isInitialized.get(),
+                        entry.value.lastTouched.get(),
+                    )
+                },
+                System.currentTimeMillis(),
+            )
+            val evicted = candidate?.let { id ->
+                sessions.remove(id)?.also {
+                    shellStreams.closeOwner(
+                        MCP_STREAM_OWNER_PREFIX + id,
+                    )
+                    evictedSessionCount.incrementAndGet()
+                    logger.info(EVENT_MCP_SESSION_EVICTED)
+                }
+            }
+            if (evicted == null) {
+                throw McpHttpException(HTTP_STATUS_TOO_MANY_REQUESTS, REASON_SESSION_LIMIT, MESSAGE_SESSION_LIMIT)
+            }
         }
         val sessionID = UUID.randomUUID().toString()
         sessions[sessionID] = McpSession(negotiatedVersion, remoteAccessAuth.resolve(headers[HEADER_AUTHORIZATION])?.id)
+        publishSessionStats()
         logger.info(EVENT_MCP_SESSION_CREATED)
         val result = JSONObject()
             .put(KEY_PROTOCOL_VERSION, negotiatedVersion)
@@ -621,6 +669,20 @@ internal class DikcizMcpControlPlane(
         val rawArguments = params.optJSONObject(KEY_ARGUMENTS) ?: JSONObject()
         val slimAck = rawArguments.optBoolean(DikcizSlimAck.KEY_ACK)
         rawArguments.remove(DikcizSlimAck.KEY_ACK)
+        val projectionFields = try {
+            DikcizFieldProjection.parse(
+                rawArguments.opt(
+                    DikcizFieldProjection.KEY_FIELDS,
+                ),
+            )
+        } catch (exception: IllegalArgumentException) {
+            return toolFailure(
+                exception.message ?: "invalid _fields",
+                DikcizAutomationControlPlane
+                    .ERROR_VALIDATION_FAILED,
+            )
+        }
+        rawArguments.remove(DikcizFieldProjection.KEY_FIELDS)
         try {
             if (rawArguments.has(DikcizAutomationControlPlane.KEY_TYPE) ||
                 rawArguments.has(DikcizAutomationControlPlane.KEY_REQUEST_ID)
@@ -644,7 +706,20 @@ internal class DikcizMcpControlPlane(
             }
             val result = response.getJSONObject(DikcizAutomationControlPlane.KEY_RESULT)
             logger.debug(EVENT_MCP_TOOL_COMPLETED, mapOf(FIELD_TOOL_NAME to toolName))
-            return toolSuccess(if (slimAck) DikcizSlimAck.slim(result) else result)
+            // Projection after dispatch (grant + result
+            // filtering already applied): it can only remove
+            // fields, never widen what the caller may see.
+            // _fields takes precedence over _ack.
+            return toolSuccess(
+                when {
+                    projectionFields != null ->
+                        DikcizFieldProjection.project(
+                            result, projectionFields,
+                        )
+                    slimAck -> DikcizSlimAck.slim(result)
+                    else -> result
+                },
+            )
         } catch (exception: DikcizAutomationRequestException) {
             logger.warn(
                 EVENT_MCP_TOOL_REJECTED,
@@ -920,13 +995,63 @@ internal class DikcizMcpControlPlane(
         return true
     }
 
-    private fun cleanExpiredSessions() {
-        val now = System.currentTimeMillis()
+    private fun cleanExpiredSessions(
+        now: Long = System.currentTimeMillis(),
+    ) {
         sessions.entries.forEach { entry ->
-            if (now - entry.value.lastTouched.get() > SESSION_TIMEOUT_MILLISECONDS) {
-                if (sessions.remove(entry.key, entry.value)) shellStreams.closeOwner(MCP_STREAM_OWNER_PREFIX + entry.key)
+            if (sessionExpired(
+                    entry.value.isInitialized.get(),
+                    entry.value.lastTouched.get(),
+                    now,
+                )
+            ) {
+                if (sessions.remove(entry.key, entry.value)) {
+                    shellStreams.closeOwner(
+                        MCP_STREAM_OWNER_PREFIX + entry.key,
+                    )
+                    expiredSessionCount.incrementAndGet()
+                }
             }
         }
+        publishSessionStats(now)
+    }
+
+    /**
+     * Session hygiene snapshot for controlStatus: counts and
+     * ages only, never session ids or identities.
+     */
+    private fun publishSessionStats(
+        now: Long = System.currentTimeMillis(),
+    ) {
+        val values = sessions.values.toList()
+        lastSessionStats = JSONObject()
+            .put("active", values.size)
+            .put(
+                "initialized",
+                values.count { it.isInitialized.get() },
+            )
+            .put(
+                "uninitialized",
+                values.count { !it.isInitialized.get() },
+            )
+            .put("cap", MAXIMUM_SESSION_COUNT)
+            .put(
+                "oldestIdleMs",
+                values.maxOfOrNull {
+                    now - it.lastTouched.get()
+                } ?: 0,
+            )
+            .put("evictions", evictedSessionCount.get())
+            .put("expired", expiredSessionCount.get())
+            .put(
+                "initializedTtlMs",
+                SESSION_TIMEOUT_MILLISECONDS,
+            )
+            .put(
+                "uninitializedTtlMs",
+                UNINITIALIZED_SESSION_TIMEOUT_MILLISECONDS,
+            )
+            .put("gzipResponses", true)
     }
 
     private fun readRequest(input: BufferedInputStream): HttpRequest {
@@ -1056,9 +1181,26 @@ internal class DikcizMcpControlPlane(
             HEADER_CONNECTION_RESPONSE to HEADER_CONNECTION_CLOSE,
             HEADER_CACHE_CONTROL to CACHE_CONTROL_NO_STORE,
         )
-        if (body != null) {
+        // Gzip only when the client asked (Accept-Encoding)
+        // and the body is large enough to matter; JSON state
+        // and tools/list compress roughly an order of
+        // magnitude on slow links. Content-Length is the
+        // compressed length; no chunked encoding is introduced.
+        val payload = if (body != null &&
+            body.size >= GZIP_MINIMUM_BYTES &&
+            gzipAccepted.get()
+        ) {
+            responseHeaders[HEADER_CONTENT_ENCODING_RESPONSE] =
+                CONTENT_ENCODING_GZIP
+            responseHeaders[HEADER_VARY_RESPONSE] =
+                HEADER_ACCEPT_ENCODING_CANONICAL
+            gzipBytes(body)
+        } else {
+            body
+        }
+        if (payload != null) {
             responseHeaders[HEADER_CONTENT_TYPE_RESPONSE] = "$MIME_TYPE_JSON; charset=utf-8"
-            responseHeaders[HEADER_CONTENT_LENGTH_RESPONSE] = body.size.toString()
+            responseHeaders[HEADER_CONTENT_LENGTH_RESPONSE] = payload.size.toString()
         } else {
             responseHeaders[HEADER_CONTENT_LENGTH_RESPONSE] = ZERO_BYTES.toString()
         }
@@ -1070,7 +1212,7 @@ internal class DikcizMcpControlPlane(
             append(HTTP_LINE_SEPARATOR)
         }
         output.write(encodedHeaders.toByteArray(StandardCharsets.US_ASCII))
-        body?.let { output.write(it) }
+        payload?.let { output.write(it) }
         output.flush()
     }
 
@@ -1152,9 +1294,10 @@ internal class DikcizMcpControlPlane(
     private class McpSession(
         val protocolVersion: String,
         val identity: String? = null,
+        val createdAt: Long = System.currentTimeMillis(),
     ) {
         val isInitialized = AtomicBoolean()
-        val lastTouched = AtomicLong(System.currentTimeMillis())
+        val lastTouched = AtomicLong(createdAt)
 
         fun touch() {
             lastTouched.set(System.currentTimeMillis())
@@ -1182,14 +1325,18 @@ internal class DikcizMcpControlPlane(
                 DikcizSlimAck.KEY_ACK,
                 JSONObject()
                     .put(KEY_TYPE, "boolean")
-                    .put(KEY_DESCRIPTION, "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.")
+                    .put(KEY_DESCRIPTION, "Slim ack instead of full result; stripped before dispatch.")
                     .put(KEY_SCHEMA_DEFAULT, false),
+            )
+            properties.put(
+                DikcizFieldProjection.KEY_FIELDS,
+                DikcizFieldProjection.schema(),
             )
             properties.put(
                 DikcizPermissionRequests.KEY_AUTO_REQUEST,
                 JSONObject()
                     .put(KEY_TYPE, "boolean")
-                    .put(KEY_DESCRIPTION, "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.")
+                    .put(KEY_DESCRIPTION, "Owner permission recovery; never grants or retries.")
                     .put(KEY_SCHEMA_DEFAULT, false),
             )
             val schema = JSONObject()
@@ -1251,6 +1398,106 @@ internal class DikcizMcpControlPlane(
     ) : IllegalArgumentException(message)
 
     companion object {
+        // ---- P-2 gzip / P-3 session hygiene (pure, tested) ----
+
+        const val GZIP_MINIMUM_BYTES = 1_024
+        const val UNINITIALIZED_SESSION_TIMEOUT_MILLISECONDS =
+            60_000L
+        const val SESSION_EVICTION_IDLE_MILLISECONDS =
+            2 * 60_000L
+        const val EVENT_MCP_SESSION_EVICTED =
+            "mcp_session_evicted"
+
+        private val evictedSessionCount = AtomicLong(0)
+        private val expiredSessionCount = AtomicLong(0)
+
+        @Volatile
+        private var lastSessionStats: JSONObject? = null
+
+        /** Counts/ages only; safe for controlStatus. */
+        internal fun sessionStatsJson(): JSONObject =
+            lastSessionStats ?: JSONObject()
+                .put("active", 0)
+                .put("cap", MAXIMUM_SESSION_COUNT)
+                .put("evictions", evictedSessionCount.get())
+                .put("expired", expiredSessionCount.get())
+                .put("gzipResponses", true)
+
+        /**
+         * Accept-Encoding parsing: gzip token present with a
+         * non-zero q value. `gzip;q=0` is a refusal, and a
+         * bare `*` does not opt in (explicit gzip only, so
+         * generic clients are never surprised).
+         */
+        internal fun acceptsGzip(header: String?): Boolean {
+            if (header.isNullOrBlank()) return false
+            return header.split(',').any { part ->
+                val pieces = part.split(';')
+                    .map { it.trim() }
+                if (!pieces.firstOrNull()
+                        .equals("gzip", ignoreCase = true)
+                ) {
+                    false
+                } else {
+                    val q = pieces.drop(1).firstOrNull {
+                        it.startsWith("q=", ignoreCase = true)
+                    }?.substringAfter('=')?.toDoubleOrNull()
+                    q == null || q > 0.0
+                }
+            }
+        }
+
+        internal fun gzipBytes(body: ByteArray): ByteArray {
+            val out = ByteArrayOutputStream()
+            GZIPOutputStream(out).use { it.write(body) }
+            return out.toByteArray()
+        }
+
+        /**
+         * Never-initialized sessions (initialize without the
+         * initialized notification: the classic leak) expire
+         * in 60s; initialized sessions keep the 10-minute TTL.
+         */
+        internal fun sessionExpired(
+            initialized: Boolean,
+            lastTouched: Long,
+            now: Long,
+        ): Boolean {
+            val ttl = if (initialized) {
+                SESSION_TIMEOUT_MILLISECONDS
+            } else {
+                UNINITIALIZED_SESSION_TIMEOUT_MILLISECONDS
+            }
+            return now - lastTouched > ttl
+        }
+
+        internal data class SessionSnapshot(
+            val id: String,
+            val initialized: Boolean,
+            val lastTouched: Long,
+        )
+
+        /**
+         * Oldest session eligible for eviction at the cap:
+         * idle past the eviction floor (initialized) or past
+         * the uninitialized TTL. Null when every session is
+         * recently active.
+         */
+        internal fun evictionCandidate(
+            sessions: List<SessionSnapshot>,
+            now: Long,
+        ): String? = sessions
+            .filter { session ->
+                val idle = now - session.lastTouched
+                if (session.initialized) {
+                    idle > SESSION_EVICTION_IDLE_MILLISECONDS
+                } else {
+                    idle >
+                        UNINITIALIZED_SESSION_TIMEOUT_MILLISECONDS
+                }
+            }
+            .minByOrNull { it.lastTouched }?.id
+
         internal fun toolCatalogue(readOnly: Boolean = false, includePermissions: Boolean = true): JSONObject {
             val tools = JSONArray()
             TOOL_DEFINITIONS.filter { !readOnly || it.readOnly }.forEach { definition -> tools.put(definition.toJson()) }
@@ -1319,6 +1566,13 @@ internal class DikcizMcpControlPlane(
         const val FIRST_HEADER_LINE_INDEX = 1
         const val FOUR_BYTES = 4
         const val HEADER_ACCEPT = "accept"
+        const val HEADER_ACCEPT_ENCODING = "accept-encoding"
+        const val HEADER_ACCEPT_ENCODING_CANONICAL =
+            "Accept-Encoding"
+        const val HEADER_CONTENT_ENCODING_RESPONSE =
+            "Content-Encoding"
+        const val HEADER_VARY_RESPONSE = "Vary"
+        const val CONTENT_ENCODING_GZIP = "gzip"
         const val HEADER_ALLOW = "Allow"
         const val HEADER_AUTHORIZATION = "authorization"
         const val HEADER_CACHE_CONTROL = "Cache-Control"

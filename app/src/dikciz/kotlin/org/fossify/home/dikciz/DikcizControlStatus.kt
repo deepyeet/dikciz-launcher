@@ -29,6 +29,10 @@ internal object DikcizControlStatus {
             .put(KEY_COMMANDS, commandSpecifications())
             .put(KEY_EVENTS, eventSpecifications())
             .put(KEY_PLACEMENT_FAILURES, placementFailures())
+            .put(
+                "mcpSessions",
+                DikcizMcpControlPlane.sessionStatsJson(),
+            )
     }
 
     private fun transports(

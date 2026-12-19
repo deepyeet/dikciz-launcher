@@ -208,7 +208,8 @@ internal object DikcizCapabilities {
             "bridge.tasker",
             listOf(
                 "taskerRun", "taskerStatus", "taskerList",
-                "taskerGet", "taskerExport",
+                "taskerGet", "taskerExport", "taskerPut",
+                "taskerDelete", "taskerImport",
             ),
             bridge = "tasker",
         ),

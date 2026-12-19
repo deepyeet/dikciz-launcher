@@ -489,6 +489,10 @@ internal object DikcizBridgeUx {
         /** Read-only proxy pairing/probe posture (cached). */
         val taskerProxyConfigured: Boolean = false,
         val taskerProxyState: String = "not_configured",
+        /** T-C write gate/prefix posture (phone-only). */
+        val taskerWriteEnabled: Boolean = false,
+        val taskerWritePrefix: String =
+            DikcizBridges.DEFAULT_TASKER_WRITE_PREFIX,
         val museEnabled: Boolean = false,
         val museInstalled: Boolean = false,
         val museLaunchable: Boolean = false,
@@ -711,7 +715,7 @@ internal object DikcizBridgeUx {
                     "chrome tile) is the kill switch."
             } else {
                 "Off: no Tasker task can run through " +
-                    "Frecency and the read-only proxy refuses " +
+                    "Frecency and the proxy refuses " +
                     "before any socket, whatever grants exist. " +
                     "This does not close Tasker's 1821 " +
                     "listener: disable the TaskerMCP HTTP " +
@@ -758,8 +762,8 @@ internal object DikcizBridgeUx {
                         "usually means it is off.",
                 ),
                 Prereq(
-                    "Read-only proxy paired (optional, for " +
-                        "tasker list/get/export)",
+                    "Proxy paired (optional, for tasker " +
+                        "list/get/export and gated writes)",
                     if (input.taskerProxyConfigured) {
                         PrereqState.Done
                     } else {
@@ -778,8 +782,10 @@ internal object DikcizBridgeUx {
                         "Tasker's socket binds all " +
                         "interfaces; the vendored dispatcher " +
                         "refuses non-loopback callers with " +
-                        "403, and mutating routes answer 405 " +
-                        "(read-only). Keep Tasker's Debug " +
+                        "403. Asset v2 exposes only /import " +
+                        "and /config for writes; run/stop/" +
+                        "vars/profile/command still answer " +
+                        "405. Keep Tasker's Debug " +
                         "To System Log preference off: it " +
                         "logs the token during Setup. Each " +
                         "proxy read makes Tasker write the " +
@@ -787,6 +793,33 @@ internal object DikcizBridgeUx {
                         "storage; Frecency tries to delete " +
                         "that file after reading and says " +
                         "so when it cannot.",
+                ),
+                Prereq(
+                    "Config writes (separate gate, default off)",
+                    if (input.taskerWriteEnabled) {
+                        PrereqState.Done
+                    } else {
+                        PrereqState.Missing
+                    },
+                    if (input.taskerWriteEnabled) {
+                        "Write gate ON. taskerPut/Delete may " +
+                            "only touch names starting with \"" +
+                            input.taskerWritePrefix +
+                            "\"; whole-config import needs " +
+                            "snapshot-sha confirmation. Every " +
+                            "write reports persisted=false: " +
+                            "open Tasker and back out of the " +
+                            "editor to save, or edits vanish " +
+                            "on Tasker restart."
+                    } else {
+                        "Write gate off: taskerPut/Delete/" +
+                            "Import refuse before any socket. " +
+                            "Turn it on below only when you " +
+                            "want Muse to edit Tasker config " +
+                            "(prefix \"" +
+                            input.taskerWritePrefix +
+                            "\")."
+                    },
                 ),
             ),
             test = TestPlan(

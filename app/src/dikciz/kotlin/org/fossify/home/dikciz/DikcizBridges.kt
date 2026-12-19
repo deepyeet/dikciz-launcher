@@ -56,6 +56,9 @@ internal object DikcizBridges {
     const val TYPE_TASKER_LIST = "taskerList"
     const val TYPE_TASKER_GET = "taskerGet"
     const val TYPE_TASKER_EXPORT = "taskerExport"
+    const val TYPE_TASKER_PUT = "taskerPut"
+    const val TYPE_TASKER_DELETE = "taskerDelete"
+    const val TYPE_TASKER_IMPORT = "taskerImport"
     const val TYPE_MUSE_STATUS = "museStatus"
     const val TYPE_MUSE_OPEN = "museOpen"
     const val TYPE_ROLES_LIST = "rolesList"
@@ -73,6 +76,7 @@ internal object DikcizBridges {
         TYPE_GET, TYPE_UPDATE, TYPE_TERMUX_STATUS, TYPE_TERMUX_RUN,
         TYPE_TASKER_RUN, TYPE_TASKER_STATUS,
         TYPE_TASKER_LIST, TYPE_TASKER_GET, TYPE_TASKER_EXPORT,
+        TYPE_TASKER_PUT, TYPE_TASKER_DELETE, TYPE_TASKER_IMPORT,
         TYPE_MUSE_STATUS, TYPE_MUSE_OPEN,
         TYPE_ROLES_LIST, TYPE_ROLE_REQUEST, TYPE_APP_SHORTCUTS,
         TYPE_SHORTCUT_LAUNCH, TYPE_SHORTCUT_PIN,
@@ -199,6 +203,7 @@ internal object DikcizBridges {
             "current build, install the F-Droid/GitHub " +
             "build, restore, and use matching plugins. " +
             "The Muse SSH route into Termux is unaffected."
+    const val DEFAULT_TASKER_WRITE_PREFIX = "MCP_"
     const val TASKER_PACKAGE = "net.dinglisch.android.tasker"
     const val TASKER_PACKAGE_MARKET = "net.dinglisch.android.taskerm"
     const val TASKER_PERMISSION = "net.dinglisch.android.tasker.PERMISSION_RUN_TASKS"
@@ -260,6 +265,15 @@ internal object DikcizBridges {
         val termux: BridgeState = BridgeState(),
         val termuxRoots: List<String> = DEFAULT_TERMUX_ROOTS,
         val tasker: BridgeState = BridgeState(),
+        // Tasker config-write gate (0.100.0, tranche T-C):
+        // separate from the bridge gate, default off, phone-only
+        // to change. Writes additionally require the entity name
+        // to carry taskerWritePrefix (default "MCP_"; empty
+        // disables put/delete entirely). Whole-config import
+        // ignores the prefix by design and is guarded by the
+        // write gate plus snapshot-sha confirmation instead.
+        val taskerWriteEnabled: Boolean = false,
+        val taskerWritePrefix: String = DEFAULT_TASKER_WRITE_PREFIX,
         // Migration notice only (0.98.0): names that were on the
         // removed per-task allowlist, and whether inbound events
         // were on, in a pre-0.98 document. Parsed for the one-time
@@ -356,6 +370,7 @@ internal object DikcizBridges {
             document,
             setOf(
                 "version", "termux", "termuxRoots", "tasker",
+                "taskerWriteEnabled", "taskerWritePrefix",
                 "muse", "share", "shareDestinations",
                 "shareAutoForwardTextDestinationId",
                 "museDeepLinkTemplate",
@@ -386,6 +401,14 @@ internal object DikcizBridges {
             termuxRoots = stringList(document, "termuxRoots", MAXIMUM_ROOTS, 512)
                 .ifEmpty { DEFAULT_TERMUX_ROOTS },
             tasker = parseBridge(document.optJSONObject("tasker")),
+            taskerWriteEnabled =
+                document.optBoolean("taskerWriteEnabled", false),
+            taskerWritePrefix = parseTaskerWritePrefix(
+                document.optString(
+                    "taskerWritePrefix",
+                    DEFAULT_TASKER_WRITE_PREFIX,
+                ),
+            ),
             // Migration notice only; a malformed legacy list is
             // ignored rather than failing the whole document.
             legacyTaskerAllowedTasks = runCatching {
@@ -511,6 +534,8 @@ internal object DikcizBridges {
             .put("termux", bridge(state.termux))
             .put("termuxRoots", JSONArray(state.termuxRoots))
             .put("tasker", bridge(state.tasker))
+            .put("taskerWriteEnabled", state.taskerWriteEnabled)
+            .put("taskerWritePrefix", state.taskerWritePrefix)
             .put("muse", bridge(state.muse))
             .put("museDeepLinkTemplate", state.museDeepLinkTemplate ?: "")
             .put("share", bridge(state.share))
@@ -605,6 +630,54 @@ internal object DikcizBridges {
         } catch (exception: Exception) {
             atomic.failWrite(stream)
             throw exception
+        }
+    }
+
+    /**
+     * Write-allow prefix shape: empty (writes disabled) or a
+     * separator-terminated prefix like "MCP_" so "MCP" cannot
+     * silently match "MCPX...". Pure for unit tests; returns an
+     * error string or null.
+     */
+    internal fun taskerWritePrefixError(prefix: String): String? =
+        when {
+            prefix.isEmpty() -> null
+            prefix.length > 32 ->
+                "tasker write prefix is too long (max 32)"
+            !Regex("[A-Za-z0-9][A-Za-z0-9_.-]*[_.-]").matches(prefix) ->
+                "tasker write prefix must end with a separator " +
+                    "(_, . or -), e.g. MCP_"
+            else -> null
+        }
+
+    private fun parseTaskerWritePrefix(prefix: String): String {
+        taskerWritePrefixError(prefix)?.let {
+            throw IllegalStateException(it)
+        }
+        return prefix
+    }
+
+    /**
+     * Second gate for Tasker config writes (T-C): bridge gate
+     * (via [requireBridge], checked by the caller first) plus
+     * the separate phone-only write gate. Default off; enabling
+     * is an owner-UI act in Bridges settings, never an MCP call.
+     */
+    fun requireTaskerWriteGate() {
+        if (isCorrupt()) {
+            throw DikcizAutomationRequestException(
+                ERROR_CORRUPT,
+                "Bridge state is corrupt and fails closed; " +
+                    "reset it from the phone Bridges settings",
+            )
+        }
+        if (!state().taskerWriteEnabled) {
+            throw DikcizAutomationRequestException(
+                "tasker_write_disabled",
+                "Tasker config writes are disabled; the owner " +
+                    "enables the separate write gate on the " +
+                    "phone in Bridges settings (default off)",
+            )
         }
     }
 

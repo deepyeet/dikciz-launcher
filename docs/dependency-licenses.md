@@ -19,7 +19,7 @@ The flavor's ProGuard rules preserve ML Kit registrar constructors referenced th
 
 ## Vendored Tasker project (tasker-mcp)
 
-The read-only Tasker proxy (0.99.0) ships a vendored, modified
+The Tasker config proxy (0.99.0 reads, 0.100.0 gated writes) ships a vendored, modified
 copy of the phone project from
 [pmaxhogan/tasker-mcp](https://github.com/pmaxhogan/tasker-mcp),
 pinned at commit `e45e576e2392841e6f1e2101c201fb9208aa6774`,
@@ -30,7 +30,8 @@ the APK at `assets/tasker/TaskerMCP.prj.xml`, with the MIT text
 at `assets/licenses/tasker-mcp-MIT.txt`. Modifications: the
 `%TaskerMCP_AllowRemote` bypass and the emulator
 shared-storage token write are removed, mutating HTTP routes
-answer 405 (read-only asset, project version
+answer 405 except `/import` and `/config` in asset v2
+(project version `1-frecency-rw1`; v1 was read-only,
 `1-frecency-ro1`), and MIT headers are added to the JavaScript
 sources. HTTP Request event and Set Clipboard arg layouts
 derive from dceluis/tasker-mcp (MIT, Copyright (c) 2025 Luis

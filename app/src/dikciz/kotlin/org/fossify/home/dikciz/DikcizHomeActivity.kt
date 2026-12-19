@@ -1367,6 +1367,14 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             taskerProxyState = tasker.optJSONObject("proxy")
                 ?.optString("lastProbeState")
                 ?.ifEmpty { "unprobed" } ?: "not_configured",
+            taskerWriteEnabled =
+                tasker.optBoolean("writeEnabled"),
+            taskerWritePrefix =
+                tasker.optString("writePrefix")
+                    .ifEmpty {
+                        DikcizBridges
+                            .DEFAULT_TASKER_WRITE_PREFIX
+                    },
             museEnabled = muse.optBoolean("enabled"),
             museInstalled = installed(DikcizBridges.MUSE_PACKAGE),
             museLaunchable = packageManager
@@ -1555,7 +1563,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         )
     }
 
-    // ---- Tasker read-only proxy setup (phone-only) -------------
+    // ---- Tasker proxy setup + write gate (phone-only) ----------
     // Pairing/rotation/forget are owner-UI acts only; no MCP tool
     // can pair, rotate, reveal or forget the proxy token.
 
@@ -1620,7 +1628,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     private fun testTaskerProxy() {
-        taskerProxyAsync("Testing read-only proxy...") {
+        taskerProxyAsync("Testing proxy...") {
             val probe = DikcizTaskerProxy.probe(force = true)
             if (probe.state != "up") {
                 "Proxy ${probe.state}: ${probe.detail}"
@@ -1656,6 +1664,64 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             settingsBack = SettingsBack.Keep,
             testResult = DikcizTaskerProxy.forget(),
         )
+    }
+
+    private fun showTaskerWritePrefixDialog(
+        input: DikcizBridgeUx.Input,
+    ) {
+        val prefixField = EditText(this).apply {
+            hint = "MCP_"
+            contentDescription = "Tasker write prefix"
+            setSingleLine(true)
+            setText(input.taskerWritePrefix)
+        }
+        DikcizDialogs.builder(this)
+            .setTitle("Tasker write prefix")
+            .setMessage(
+                "taskerPut/Delete may only create, replace " +
+                    "or delete tasks/profiles whose name " +
+                    "starts with this prefix. It must end " +
+                    "with a separator (_, . or -), e.g. " +
+                    "MCP_. Empty disables put/delete " +
+                    "entirely. Whole-config import ignores " +
+                    "the prefix and uses snapshot-sha " +
+                    "confirmation instead.",
+            )
+            .setView(prefixField)
+            .setPositiveButton("Save") { _, _ ->
+                val entered = prefixField.text.toString()
+                val error =
+                    DikcizBridges.taskerWritePrefixError(entered)
+                if (error != null) {
+                    showBridgesSettings(
+                        settingsBack = SettingsBack.Keep,
+                        testResult = error,
+                    )
+                } else {
+                    bridgesUpdateFromUi(
+                        JSONObject().put(
+                            "tasker",
+                            JSONObject().put(
+                                "writePrefix", entered,
+                            ),
+                        ),
+                    )
+                    showBridgesSettings(
+                        settingsBack = SettingsBack.Keep,
+                        testResult = "Tasker write prefix " +
+                            "is now \"" + entered + "\"." +
+                            if (entered.isEmpty()) {
+                                " Put/delete are disabled."
+                            } else {
+                                ""
+                            },
+                    )
+                }
+            }
+            .setNegativeButton(
+                R.string.dikciz_dialog_close, null,
+            )
+            .show()
     }
 
     private fun taskerProxyAsync(
@@ -1945,7 +2011,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     ) { showTaskerProxyPairDialog() })
                     if (input.taskerProxyConfigured) {
                         addView(policyDialogButton(
-                            "Test read-only proxy",
+                            "Test proxy",
                             "policy:bridges:tasker:proxy-test",
                         ) { testTaskerProxy() })
                         addView(policyDialogButton(
@@ -1957,6 +2023,46 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                             "policy:bridges:tasker:proxy-forget",
                         ) { forgetTaskerProxyToken() })
                     }
+                    addView(policyDialogButton(
+                        if (input.taskerWriteEnabled) {
+                            "Turn off Tasker config writes"
+                        } else {
+                            "Turn on Tasker config writes"
+                        },
+                        "policy:bridges:tasker:write-toggle",
+                    ) {
+                        bridgesUpdateFromUi(
+                            JSONObject().put(
+                                "tasker",
+                                JSONObject().put(
+                                    "writeEnabled",
+                                    !input.taskerWriteEnabled,
+                                ),
+                            ),
+                        )
+                        showBridgesSettings(
+                            settingsBack = SettingsBack.Keep,
+                            testResult = if (
+                                input.taskerWriteEnabled
+                            ) {
+                                "Tasker config writes are now " +
+                                    "off. Put/delete/import " +
+                                    "refuse before any socket."
+                            } else {
+                                "Tasker config writes are now " +
+                                    "ON (prefix " +
+                                    input.taskerWritePrefix +
+                                    "). Writes report " +
+                                    "persisted=false until " +
+                                    "saved in the Tasker editor."
+                            },
+                        )
+                    })
+                    addView(policyDialogButton(
+                        "Set Tasker write prefix (" +
+                            input.taskerWritePrefix + ")",
+                        "policy:bridges:tasker:write-prefix",
+                    ) { showTaskerWritePrefixDialog(input) })
                 }
                 addView(
                     policyDialogButton(

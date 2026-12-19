@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Max Hogan (pmaxhogan/tasker-mcp, pinned
 // e45e576e2392841e6f1e2101c201fb9208aa6774). Vendored and modified
-// for Frecency read-only tranche T-B; see third_party/tasker-mcp/NOTICE.
+// for Frecency tranches T-B/T-C; see third_party/tasker-mcp/NOTICE.
 // TaskerMCP.Setup, after two Tasker Function GenerateUUID() calls that leave
 // their results in %mcp_uuid1 and %mcp_uuid2 (UUID.randomUUID, SecureRandom).
 //
@@ -18,7 +18,7 @@ try {
     .toLowerCase();
   if (!/^[0-9a-f]{64}$/.test(mcp_new)) throw new Error("bad uuid output: " + mcp_new);
   setGlobal("TaskerMCP_Token", mcp_new);
-  setGlobal("TaskerMCP_Version", "1-frecency-ro1");
+  setGlobal("TaskerMCP_Version", "1-frecency-rw1");
   setGlobal("TaskerMCP_SetupError", "");
 } catch (e) {
   mcp_setup_error = String(e && e.message ? e.message : e);

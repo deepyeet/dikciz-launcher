@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Max Hogan (pmaxhogan/tasker-mcp, pinned
 // e45e576e2392841e6f1e2101c201fb9208aa6774). Vendored and modified
-// for Frecency read-only tranche T-B; see third_party/tasker-mcp/NOTICE.
+// for Frecency tranches T-B/T-C; see third_party/tasker-mcp/NOTICE.
 // TaskerMCP.Dispatch, last JavaScriptlet before the HTTP Response.
 //
 // Builds the response body for routes that ran Tasker actions after the
@@ -102,6 +102,9 @@ function finish() {
       return respond(200, {
         globals: list("mcp_globals"),
       });
+    case "import":
+      if (failed()) return respond(500, { error: "Import Data failed: " + failure() });
+      return respond(200, { ok: true, imported: true });
     case "rotate": {
       var t = global("TaskerMCP_Token");
       if (!t) return respond(500, { error: "token rotation failed" });
