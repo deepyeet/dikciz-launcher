@@ -151,6 +151,10 @@ internal object DikcizActivationPins {
             "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
         ),
         "frecency-apps" to setOf(
+            // 0.88.0: search blurs when the widget hides
+            // (page switch), so returning does not restore
+            // focus and pop the keyboard. Fields unchanged.
+            "200fce9d3f7dabdc1307e696349da5a66f5fe53fb5caf6b2a7523e716581613f",
             // 0.85.0: batch WebP icon fetch (one bridge
             // round trip per 24 icons). Fields unchanged.
             "5e7c05c3f1769e6029b2fcd0163cebf24bc114b64dfaa72ad637addf1a2108bc",

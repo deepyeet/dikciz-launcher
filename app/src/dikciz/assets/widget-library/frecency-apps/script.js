@@ -878,12 +878,20 @@
         if (event.detail && event.detail.visible) {
             render();
             refresh();
+        } else {
+            // Page switch away: drop search focus so
+            // returning to this page does not restore it
+            // and pop the keyboard unasked. Keyboard only
+            // on an explicit tap in the search box.
+            searchInput.blur();
         }
     });
     document.addEventListener("visibilitychange", () => {
         if (!document.hidden) {
             render();
             refresh();
+        } else {
+            searchInput.blur();
         }
     });
     declareGestureRegion();

@@ -95,6 +95,23 @@ class DikcizCategoriesWidgetLayoutTest {
     }
 
     @Test
+    fun searchNeverAutofocusesOnPageSwitch() {
+        val view = source("DikcizCategoriesWidgetView.kt")
+        // Resting state is non-focusable: Android must not
+        // hand the first focusable view focus (and raise
+        // the keyboard) when the page becomes visible.
+        assertTrue(view.contains("isFocusable = false"))
+        assertTrue(view.contains("isFocusableInTouchMode = false"))
+        // Keyboard only from an explicit tap.
+        assertTrue(view.contains("setOnClickListener { armSearchFocus() }"))
+        assertTrue(view.contains("showSoftInput("))
+        // Leaving the page / losing focus disarms, so the
+        // next visit cannot restore focus unasked.
+        assertTrue(view.contains("if (!isShown) disarmSearchFocus()"))
+        assertTrue(view.contains("hideSoftInputFromWindow(token, 0)"))
+    }
+
+    @Test
     fun categoriesWidgetDrawsPanel() {
         val view = source("DikcizCategoriesWidgetView.kt")
         assertTrue(

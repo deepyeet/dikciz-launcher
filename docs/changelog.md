@@ -7,6 +7,20 @@ nav_order: 10
 
 # Changelog
 
+## [0.88.0] - 2026-12-19
+
+### Fixed
+
+- **Widget search no longer pops the keyboard on page
+  switch**: the categories widget's search field is the
+  first focusable view on its page, so Android handed it
+  focus (and raised the keyboard) every time the page
+  became visible. It now rests non-focusable; only an
+  explicit tap arms focus and shows the keyboard, and
+  losing focus or leaving the page disarms it again.
+  The Frequent widget's search likewise blurs when its
+  page hides, so returning does not restore focus.
+
 ## [0.87.0] - 2026-12-19
 
 ### Fixed

@@ -11,6 +11,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
@@ -133,6 +134,51 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         onExpandedChanged()
     }
 
+    /** Explicit tap on search: arm focus, raise keyboard. */
+    private fun armSearchFocus() {
+        searchField.isFocusable = true
+        searchField.isFocusableInTouchMode = true
+        if (searchField.requestFocus()) {
+            searchField.setSelection(searchField.text?.length ?: 0)
+            context.getSystemService(InputMethodManager::class.java)
+                ?.showSoftInput(
+                    searchField,
+                    InputMethodManager.SHOW_IMPLICIT,
+                )
+        }
+    }
+
+    /**
+     * Drop search focus and return the field to its
+     * non-focusable resting state, so a later page switch
+     * cannot restore focus and pop the keyboard unasked.
+     */
+    private fun disarmSearchFocus() {
+        if (searchField.hasFocus()) searchField.clearFocus()
+        searchField.isFocusable = false
+        searchField.isFocusableInTouchMode = false
+        searchField.windowToken?.let { token ->
+            context.getSystemService(InputMethodManager::class.java)
+                ?.hideSoftInputFromWindow(token, 0)
+        }
+    }
+
+    override fun onVisibilityChanged(
+        changedView: View,
+        visibility: Int,
+    ) {
+        super.onVisibilityChanged(changedView, visibility)
+        // Page canvases toggle INVISIBLE on switch; a
+        // focused search must not survive into the next
+        // visit to this page.
+        if (!isShown) disarmSearchFocus()
+    }
+
+    override fun onDetachedFromWindow() {
+        disarmSearchFocus()
+        super.onDetachedFromWindow()
+    }
+
     init {
         setBackgroundResource(R.drawable.dikciz_panel_background)
         searchField = EditText(context).apply {
@@ -147,6 +193,19 @@ internal class DikcizCategoriesWidgetView(context: Context) :
             )
             textSize = 15f
             setPadding(dp(14), dp(8), dp(14), dp(8))
+            // Never autofocus: an EditText is the first
+            // focusable view on the page, so Android handed
+            // it focus (and raised the keyboard) on every
+            // page switch. It starts non-focusable; only an
+            // explicit tap arms focus + keyboard, and
+            // losing focus / leaving the page disarms it
+            // again (see disarmSearchFocus).
+            isFocusable = false
+            isFocusableInTouchMode = false
+            setOnClickListener { armSearchFocus() }
+            setOnFocusChangeListener { _, hasFocus ->
+                if (!hasFocus) disarmSearchFocus()
+            }
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(
                     s: CharSequence?,
