@@ -3425,6 +3425,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (dismissExpandedCategoryOnOutsideTouch(event)) {
+            return true
+        }
         if (routeArmedWidgetMoveTouch(event)) {
             return true
         }
@@ -3463,7 +3466,56 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             closeAppDrawer()
             return true
         }
+        // Back gesture/button closes an expanded category
+        // popup before doing anything else.
+        if (categoriesWidgetViews.values.any { it.isExpanded && it.isShown }) {
+            categoriesWidgetViews.values.forEach {
+                if (it.isShown) it.collapseExpanded()
+            }
+            refreshSystemBackCallback()
+            return true
+        }
         return false
+    }
+
+    private var expandedCategoryDismissTouch = false
+
+    /**
+     * Tap outside the categories widget while a group popup
+     * is open dismisses it (regular-group behaviour) and
+     * consumes that touch sequence; taps inside the widget
+     * hit the popup scrim/panel themselves.
+     */
+    private fun dismissExpandedCategoryOnOutsideTouch(
+        event: MotionEvent,
+    ): Boolean {
+        if (expandedCategoryDismissTouch) {
+            if (event.actionMasked == MotionEvent.ACTION_UP ||
+                event.actionMasked == MotionEvent.ACTION_CANCEL
+            ) {
+                expandedCategoryDismissTouch = false
+            }
+            return true
+        }
+        if (event.actionMasked != MotionEvent.ACTION_DOWN) {
+            return false
+        }
+        val expanded = categoriesWidgetViews.values
+            .filter { it.isExpanded && it.isShown }
+        if (expanded.isEmpty()) return false
+        val location = IntArray(2)
+        val inside = expanded.any { view ->
+            view.getLocationOnScreen(location)
+            event.rawX >= location[0] &&
+                event.rawX <= location[0] + view.width &&
+                event.rawY >= location[1] &&
+                event.rawY <= location[1] + view.height
+        }
+        if (inside) return false
+        expanded.forEach { it.collapseExpanded() }
+        refreshSystemBackCallback()
+        expandedCategoryDismissTouch = true
+        return true
     }
 
     private fun refreshSystemBackCallback() {
@@ -3472,7 +3524,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         systemBackCallback?.let(onBackInvokedDispatcher::unregisterOnBackInvokedCallback)
         systemBackCallback = null
-        if (!appDrawer.isOpen) {
+        if (!appDrawer.isOpen &&
+            categoriesWidgetViews.values.none {
+                it.isExpanded && it.isShown
+            }
+        ) {
             return
         }
         val callback = OnBackInvokedCallback { handleLauncherBack() }
@@ -17275,6 +17331,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 }
             }
             onRendered = { registerCategoryAutomationViews() }
+            onExpandedChanged = { refreshSystemBackCallback() }
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.MATCH_PARENT,

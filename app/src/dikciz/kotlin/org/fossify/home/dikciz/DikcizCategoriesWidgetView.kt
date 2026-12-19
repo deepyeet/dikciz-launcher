@@ -1,6 +1,7 @@
 package org.fossify.home.dikciz
 
 import android.content.Context
+import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.text.Editable
@@ -77,6 +78,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
     ) -> Unit = { _, _ -> }
     var onWidgetLongPressed: () -> Unit = {}
     var onRendered: () -> Unit = {}
+    var onExpandedChanged: () -> Unit = {}
 
     /** Drag/menu edits allowed (unlocked, not safe mode). */
     var editingEnabled: Boolean = true
@@ -87,6 +89,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
     private val searchField: EditText
     private val scrollView: ScrollView
     private val content: LinearLayout
+    private val expandedOverlay: FrameLayout
 
     private var sections: List<DikcizCategorySection> = emptyList()
     private var columns: Int = DEFAULT_COLUMNS
@@ -112,6 +115,23 @@ internal class DikcizCategoriesWidgetView(context: Context) :
     /** Live scroll state for the home gesture detector. */
     fun canScrollUp(): Boolean = scrollView.canScrollVertically(-1)
     fun canScrollDown(): Boolean = scrollView.canScrollVertically(1)
+
+    val isExpanded: Boolean get() = expandedKey != null
+
+    /** Back / outside tap: collapse popup, true if consumed. */
+    fun collapseExpanded(): Boolean {
+        if (expandedKey == null) return false
+        expandedKey = null
+        render()
+        onExpandedChanged()
+        return true
+    }
+
+    private fun expand(key: String) {
+        expandedKey = key
+        render()
+        onExpandedChanged()
+    }
 
     init {
         setBackgroundResource(R.drawable.dikciz_panel_background)
@@ -217,6 +237,21 @@ internal class DikcizCategoriesWidgetView(context: Context) :
             column,
             LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
         )
+        // Expanded group is an overlay bubble/popup over the
+        // bubble grid, like regular groups: dimmed scrim
+        // around an inset panel, tap outside dismisses.
+        expandedOverlay = FrameLayout(context).apply {
+            visibility = GONE
+            setBackgroundColor(Color.argb(140, 0, 0, 0))
+            isClickable = true
+            contentDescription =
+                context.getString(R.string.dikciz_categories_title)
+            setOnClickListener { collapseExpanded() }
+        }
+        addView(
+            expandedOverlay,
+            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
+        )
         setOnLongClickListener {
             onWidgetLongPressed()
             true
@@ -236,12 +271,14 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         this.iconSizeDp = iconSizeDp ?: DEFAULT_ICON_DP
         this.showLabels = showLabels
         this.showSearch = showSearch
+        val hadExpanded = expandedKey != null
         if (expandedKey != null &&
             sections.none { it.key == expandedKey }
         ) {
             expandedKey = null
         }
         render()
+        if (hadExpanded && expandedKey == null) onExpandedChanged()
     }
 
     fun effectiveColumns(): Int = columns
@@ -256,10 +293,14 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         tileViews.clear()
         bubbleViews.clear()
         dropTargets.clear()
+        expandedOverlay.removeAllViews()
+        expandedOverlay.visibility = GONE
         when {
             query.isNotEmpty() -> renderSearch()
-            expandedKey != null -> renderExpanded()
-            else -> renderBubbles()
+            else -> {
+                renderBubbles()
+                if (expandedKey != null) renderExpandedOverlay()
+            }
         }
         onRendered()
     }
@@ -320,12 +361,22 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         }
     }
 
-    private fun renderExpanded() {
+    private fun renderExpandedOverlay() {
         val section = sections.firstOrNull { it.key == expandedKey }
         if (section == null) {
             expandedKey = null
-            renderBubbles()
             return
+        }
+        // Popup panel inset from every edge so the scrim
+        // (tap-outside target) is always reachable; member
+        // grid scrolls inside the panel, bubbles stay
+        // rendered behind the dimmed scrim.
+        val panel = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.dikciz_panel_background)
+            setPadding(dp(10), dp(8), dp(10), dp(10))
+            isClickable = true
+            setOnClickListener { /* inside popup: keep open */ }
         }
         val header = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -341,11 +392,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
             isClickable = true
             isFocusable = true
             foreground = context.getDrawable(R.drawable.dikciz_drawer_row)
-            setOnClickListener {
-                expandedKey = null
-                render()
-                scrollView.scrollTo(0, 0)
-            }
+            setOnClickListener { collapseExpanded() }
         })
         header.addView(TextView(context).apply {
             text = "${section.title}  ${section.entries.size}"
@@ -353,17 +400,47 @@ internal class DikcizCategoriesWidgetView(context: Context) :
             setTextColor(context.getColor(R.color.dikciz_foreground))
             setPadding(dp(4), dp(4), dp(4), dp(4))
         })
-        content.addView(header, matchWrap())
+        panel.addView(header, matchWrap())
         if (editingEnabled) {
-            content.addView(dropChipRow(section), matchWrap())
+            panel.addView(dropChipRow(section), matchWrap())
+        }
+        val grid = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
         }
         if (section.entries.isEmpty()) {
-            content.addView(mutedText(
+            grid.addView(mutedText(
                 context.getString(R.string.dikciz_categories_empty),
             ))
         } else {
-            addTileGrid(section.entries)
+            // Popup tiles are the automation-visible tiles
+            // while expanded; bubble grid stays behind.
+            tileViews.clear()
+            addTileGrid(section.entries, grid)
         }
+        panel.addView(
+            ScrollView(context).apply {
+                isFillViewport = false
+                addView(grid, LayoutParams(
+                    LayoutParams.MATCH_PARENT,
+                    LayoutParams.WRAP_CONTENT,
+                ))
+            },
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        expandedOverlay.addView(
+            panel,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER,
+            ).apply {
+                setMargins(dp(28), dp(48), dp(28), dp(48))
+            },
+        )
+        expandedOverlay.visibility = VISIBLE
     }
 
     /** Other categories as drag drop targets while expanded. */
@@ -404,7 +481,10 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         }
     }
 
-    private fun addTileGrid(entries: List<DikcizCategoryTileEntry>) {
+    private fun addTileGrid(
+        entries: List<DikcizCategoryTileEntry>,
+        parent: LinearLayout = content,
+    ) {
         var index = 0
         while (index < entries.size) {
             val row = LinearLayout(context).apply {
@@ -428,7 +508,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                     )
                 }
             }
-            content.addView(row, matchWrap())
+            parent.addView(row, matchWrap())
             index += columns
         }
     }
@@ -449,11 +529,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
             foreground = context.getDrawable(R.drawable.dikciz_drawer_row)
             contentDescription = "${section.title}, " +
                 "${section.entries.size}"
-            setOnClickListener {
-                expandedKey = section.key
-                render()
-                scrollView.scrollTo(0, 0)
-            }
+            setOnClickListener { expand(section.key) }
             setOnLongClickListener {
                 onWidgetLongPressed()
                 true

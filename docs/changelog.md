@@ -7,6 +7,19 @@ nav_order: 10
 
 # Changelog
 
+## [0.86.0] - 2026-12-19
+
+### Changed
+
+- **Expanded category is an overlay popup**: tapping a
+  category bubble opens its members in an inset panel
+  over a dimmed scrim, like regular groups, instead of
+  replacing the whole widget. Tap outside the popup (or
+  anywhere outside the widget), the header chevron, or
+  the system Back gesture/button to close it; the bubble
+  grid stays rendered behind it.
+
+
 ## [0.85.0] - 2026-12-19
 
 ### Changed

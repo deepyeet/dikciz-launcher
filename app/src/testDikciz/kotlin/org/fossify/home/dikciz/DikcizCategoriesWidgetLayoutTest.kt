@@ -53,7 +53,7 @@ class DikcizCategoriesWidgetLayoutTest {
         assertTrue(view.contains("BUBBLE_PREVIEW_DP = 50"))
         assertTrue(view.contains("GradientDrawable.OVAL"))
         assertTrue(view.contains("renderBubbles()"))
-        assertTrue(view.contains("renderExpanded()"))
+        assertTrue(view.contains("renderExpandedOverlay()"))
         // No full member section per category on the
         // bubble page: members render only expanded.
         assertFalse(view.contains("sectionHolders"))
@@ -71,6 +71,27 @@ class DikcizCategoriesWidgetLayoutTest {
         )
         val view = source("DikcizCategoriesWidgetView.kt")
         assertTrue(view.contains("fun canScrollDown()"))
+    }
+
+    @Test
+    fun expandedGroupIsOverlayPopupWithOutsideDismiss() {
+        val view = source("DikcizCategoriesWidgetView.kt")
+        // Bubble grid renders behind; popup is an inset
+        // panel over a dimmed scrim, not a full-widget
+        // replacement.
+        assertTrue(view.contains("renderBubbles()"))
+        assertTrue(view.contains("expandedOverlay"))
+        assertTrue(view.contains("Color.argb(140, 0, 0, 0)"))
+        assertTrue(view.contains("setMargins(dp(28), dp(48), dp(28), dp(48))"))
+        assertTrue(view.contains("setOnClickListener { collapseExpanded() }"))
+        assertTrue(view.contains("fun collapseExpanded(): Boolean"))
+        val activity = source("DikcizHomeActivity.kt")
+        // System Back and tap outside the widget dismiss.
+        assertTrue(activity.contains("it.collapseExpanded()"))
+        assertTrue(
+            activity.contains("dismissExpandedCategoryOnOutsideTouch"),
+        )
+        assertTrue(activity.contains("onExpandedChanged"))
     }
 
     @Test
