@@ -311,6 +311,9 @@ internal enum class DikcizAutomationActionCapability(
     CommandScriptManage("commandScriptManage"),
     CommandSettingsAdmin("commandSettingsAdmin"),
     CommandLauncherPorts("commandLauncherPorts"),
+    // Categories (0.78.0): dedicated bucket so no existing
+    // script grant widens to category membership edits.
+    CommandCategories("commandCategories"),
     // T4 automation actions (script-returned / dispatch).
     SwitchProfile("switchProfile"),
     ;

@@ -320,6 +320,7 @@ internal class HomeConfigStore(
             gestures = bundledConfiguration.gestures,
             searchProviders = bundledConfiguration.searchProviders,
             profiles = bundledConfiguration.profiles,
+            categories = bundledConfiguration.categories,
             pages = bundledConfiguration.pages,
             scripts = resetScripts(
                 currentScripts = currentConfiguration.scripts,
@@ -1553,6 +1554,7 @@ internal class HomeConfigStore(
                     DikcizGesturesCodec.GESTURES_KEY,
                     DikcizSearchProvidersCodec.SEARCH_PROVIDERS_KEY,
                     DikcizProfilesCodec.PROFILES_KEY,
+                    DikcizCategoriesCodec.CATEGORIES_KEY,
                 ),
                 LAUNCHER_NAMESPACE_KEY,
             ),
@@ -1563,6 +1565,9 @@ internal class HomeConfigStore(
                 launcher, LAUNCHER_NAMESPACE_KEY,
             ),
             profiles = DikcizProfilesCodec.parseOptional(launcher, LAUNCHER_NAMESPACE_KEY),
+            categories = DikcizCategoriesCodec.parseOptional(
+                launcher, LAUNCHER_NAMESPACE_KEY,
+            ),
             launcherBackground = DikcizLauncherBackgroundCodec.parseOptional(
                 home,
                 "$LAUNCHER_NAMESPACE_KEY.$HOME_NAMESPACE_KEY",
@@ -2195,6 +2200,7 @@ internal class HomeConfigStore(
             PROVIDER_WIDGET_TYPE -> parseProviderWidget(context, limits)
             SCRIPT_DASHBOARD_WIDGET_TYPE -> parseScriptDashboardWidget(context, limits)
             SUGGESTIONS_WIDGET_TYPE -> parseSuggestionsWidget(context, limits)
+            CATEGORIES_WIDGET_TYPE -> parseCategoriesWidget(context, limits)
             else -> throw HomeConfigException("$context has an unknown widget type: $type")
         }
     }
@@ -2440,6 +2446,31 @@ internal class HomeConfigStore(
         )
     }
 
+    private fun JSONObject.parseCategoriesWidget(
+        context: String,
+        limits: DikcizLimits,
+    ): CategoriesHomeWidget {
+        requireOnlyKeys(CATEGORIES_WIDGET_KEYS, context)
+        return CategoriesHomeWidget(
+            id = requireIdentifier(ID_KEY, context, limits),
+            title = requireTitle(TITLE_KEY, context, limits),
+            enabled = requireBoolean(ENABLED_KEY, context),
+            cell = requireWidgetCell(context),
+            style = DikcizStyleCodec.parseOptionalStyle(this, context),
+            locked = optionalBoolean(DikcizStyleCodec.LOCKED_KEY, context),
+            topCount = DikcizCategoriesWidgetCodec
+                .parseTopCount(this, context),
+            showSearch = DikcizCategoriesWidgetCodec
+                .parseShowSearch(this, context),
+            columns = DikcizWidgetOptionsCodec
+                .parsePersistedColumns(this, context),
+            iconSizeDp = DikcizWidgetOptionsCodec
+                .parsePersistedIconSizeDp(this, context),
+            showLabels = DikcizWidgetOptionsCodec
+                .parsePersistedShowLabels(this, context),
+        )
+    }
+
     private fun JSONObject.requireWidgetCell(context: String): DikcizGridRectangle {
         val value = requireObject(CELL_KEY, context)
         val cellContext = "$context.$CELL_KEY"
@@ -2544,6 +2575,10 @@ internal class HomeConfigStore(
         DikcizProfilesCodec.validate(
             configuration.profiles,
             "$LAUNCHER_NAMESPACE_KEY.${DikcizProfilesCodec.PROFILES_KEY}",
+        )
+        DikcizCategoriesCodec.validate(
+            configuration.categories,
+            "$LAUNCHER_NAMESPACE_KEY.${DikcizCategoriesCodec.CATEGORIES_KEY}",
         )
         DikcizProfilesCodec.validateAgainstPages(
             configuration.profiles,
@@ -2900,6 +2935,13 @@ internal class HomeConfigStore(
                     widget.columns, widget.iconSizeDp, "widget ${widget.id}",
                 )
             }
+            is CategoriesHomeWidget -> {
+                DikcizCategoriesWidgetCodec
+                    .validate(widget, "widget ${widget.id}")
+                DikcizWidgetOptionsCodec.validatePersisted(
+                    widget.columns, widget.iconSizeDp, "widget ${widget.id}",
+                )
+            }
         }
     }
 
@@ -3054,6 +3096,17 @@ internal class HomeConfigStore(
                         DikcizProfilesCodec.PROFILES_KEY,
                         with(DikcizProfilesCodec) { configuration.profiles.toJson() },
                     )
+                    // Categories (0.78.0) serialize only once
+                    // materialised; absent means implicit
+                    // derivation from app-group widgets.
+                    if (configuration.categories.materialized) {
+                        put(
+                            DikcizCategoriesCodec.CATEGORIES_KEY,
+                            with(DikcizCategoriesCodec) {
+                                configuration.categories.toJson()
+                            },
+                        )
+                    }
                 },
             )
         }
@@ -3110,6 +3163,17 @@ internal class HomeConfigStore(
                         DikcizProfilesCodec.PROFILES_KEY,
                         with(DikcizProfilesCodec) { configuration.profiles.toJson() },
                     )
+                    // Categories (0.78.0) serialize only once
+                    // materialised; absent means implicit
+                    // derivation from app-group widgets.
+                    if (configuration.categories.materialized) {
+                        put(
+                            DikcizCategoriesCodec.CATEGORIES_KEY,
+                            with(DikcizCategoriesCodec) {
+                                configuration.categories.toJson()
+                            },
+                        )
+                    }
                 },
             )
         }
@@ -3343,6 +3407,13 @@ internal class HomeConfigStore(
             is SuggestionsHomeWidget -> {
                 json.put(TYPE_KEY, SUGGESTIONS_WIDGET_TYPE)
                 DikcizSuggestionsWidgetCodec.write(json, this)
+                DikcizWidgetOptionsCodec.writePersisted(
+                    json, columns, iconSizeDp, showLabels,
+                )
+            }
+            is CategoriesHomeWidget -> {
+                json.put(TYPE_KEY, CATEGORIES_WIDGET_TYPE)
+                DikcizCategoriesWidgetCodec.write(json, this)
                 DikcizWidgetOptionsCodec.writePersisted(
                     json, columns, iconSizeDp, showLabels,
                 )
@@ -3930,6 +4001,7 @@ internal class HomeConfigStore(
         private const val WIDGETS_DIRECTORY_NAME = "widgets"
         private const val SCRIPT_DASHBOARD_WIDGET_TYPE = "scriptDashboard"
         private const val SUGGESTIONS_WIDGET_TYPE = "suggestions"
+        private const val CATEGORIES_WIDGET_TYPE = "categories"
         private const val MAXIMUM_SCRIPT_COUNT = 256
         private const val ONE_STATE_LEVEL = 1
         private const val ROOT_SCRIPT_STATE_DEPTH = 0
@@ -3998,6 +4070,14 @@ internal class HomeConfigStore(
             SCRIPT_DASHBOARD_WIDGET_KEYS + setOf(
                 DikcizSuggestionsWidgetCodec.SHOW_WHY_LABELS_KEY,
                 DikcizSuggestionsWidgetCodec.MAX_COUNT_KEY,
+                DikcizWidgetOptionsCodec.COLUMNS_KEY,
+                DikcizWidgetOptionsCodec.ICON_SIZE_DP_KEY,
+                DikcizWidgetOptionsCodec.SHOW_LABELS_KEY,
+            )
+        private val CATEGORIES_WIDGET_KEYS =
+            SCRIPT_DASHBOARD_WIDGET_KEYS + setOf(
+                DikcizCategoriesWidgetCodec.TOP_COUNT_KEY,
+                DikcizCategoriesWidgetCodec.SHOW_SEARCH_KEY,
                 DikcizWidgetOptionsCodec.COLUMNS_KEY,
                 DikcizWidgetOptionsCodec.ICON_SIZE_DP_KEY,
                 DikcizWidgetOptionsCodec.SHOW_LABELS_KEY,

@@ -94,6 +94,7 @@ internal fun HomeConfiguration.scriptWidgetContext(): JSONObject {
                                 is ProviderHomeWidget,
                                 is ScriptDashboardHomeWidget,
                                 is SuggestionsHomeWidget,
+                                is CategoriesHomeWidget,
                                 -> Unit
                             }
                         },

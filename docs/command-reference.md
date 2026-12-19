@@ -10,7 +10,7 @@ parent: "Remote control"
 
 <!-- Regenerate with make dikciz-command-docs from captured tools/list discovery. -->
 
-This reference contains 191 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
+This reference contains 194 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
 
 Schemas include nested fields, required values, defaults and bounds. autoRequestPermissions requests owner review; it never grants access or retries the operation. Inspect returned state and errors before continuing.
 
@@ -54,6 +54,9 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`bridgesGet`](#frecency_bridges_get) | [`frecency_bridges_get`](#frecency_bridges_get) |
 | [`bridgesUpdate`](#frecency_bridges_update) | [`frecency_bridges_update`](#frecency_bridges_update) |
 | [`capabilities`](#frecency_capabilities) | [`frecency_capabilities`](#frecency_capabilities) |
+| [`categoriesList`](#frecency_categories_list) | [`frecency_categories_list`](#frecency_categories_list) |
+| [`categoryManage`](#frecency_category_manage) | [`frecency_category_manage`](#frecency_category_manage) |
+| [`categorySuggest`](#frecency_category_suggest) | [`frecency_category_suggest`](#frecency_category_suggest) |
 | [`chromeGet`](#frecency_chrome_get) | [`frecency_chrome_get`](#frecency_chrome_get) |
 | [`chromeSet`](#frecency_chrome_set) | [`frecency_chrome_set`](#frecency_chrome_set) |
 | [`configDiff`](#frecency_config_diff) | [`frecency_config_diff`](#frecency_config_diff) |
@@ -655,7 +658,7 @@ WebView invocation: `await frecency.command("activityRead", fields)`. Headless J
 
 ## frecency_add_widget
 
-Place one new item in the first fitting free cells of pageId, or the selected page when omitted. For appGroup, pass components from frecency_app_catalogue and an optional title. For html, packageId optionally instantiates a widget-library template from frecency_launcher_catalogue (source, height mode and default span come from the template; title overrides its title). Returns the saved address and cell. Rejects locked or full pages without writing.
+Place one new item in the first fitting free cells of pageId, or the selected page when omitted. For appGroup, pass components from frecency_app_catalogue and an optional title. For categories, the native full-page category widget renders every app category from frecency_categories_list (top-frecency row, category sections, Ungrouped, search; drag tiles between sections to edit membership) with an optional title; place it on its own page and resize with widgetManage size/options/topCount/showSearch. For html, packageId optionally instantiates a widget-library template from frecency_launcher_catalogue (source, height mode and default span come from the template; title overrides its title). Returns the saved address and cell. Rejects locked or full pages without writing.
 
 Ordinary command: `addWidget`. [Token scope definitions](token-permissions.md#addwidget). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -668,8 +671,8 @@ WebView invocation: `await frecency.command("addWidget", fields)`. Headless Java
 | `components` | No | `array` | `Not declared` | Required for appGroup. Unique Android component strings from frecency_app_catalogue, in display order. {"maxItems": 32, "minItems": 1} |
 | `packageId` | No | `string` | `Not declared` | Widget-library template package ID from frecency_launcher_catalogue. For addWidget it instantiates the template; for widgetManage saveToLibrary it names the saved package. {"maxLength": 80} |
 | `pageId` | No | `string` | `Not declared` | Stable Frecency page ID from frecency_snapshot. {"maxLength": 256} |
-| `title` | No | `string` | `Not declared` | Optional appGroup label. Omit it to use the default label. {"maxLength": 8192} |
-| `widgetType` | Yes | `string` | `Not declared` | Item type to create: html, appGroup, scriptDashboard, or suggestions (next-app suggestions widget, span-aware). {"enum": ["html", "appGroup", "scriptDashboard", "suggestions"], "maxLength": 256} |
+| `title` | No | `string` | `Not declared` | Optional appGroup/categories label. Omit it to use the default label. {"maxLength": 8192} |
+| `widgetType` | Yes | `string` | `Not declared` | Item type to create: html, appGroup, scriptDashboard, suggestions (next-app suggestions widget, span-aware), or categories (full-page app-category widget rendering frecency_categories_list). {"enum": ["html", "appGroup", "scriptDashboard", "suggestions", "categories"], "maxLength": 256} |
 
 
 
@@ -708,17 +711,18 @@ WebView invocation: `await frecency.command("addWidget", fields)`. Headless Java
       "type": "string"
     },
     "title": {
-      "description": "Optional appGroup label. Omit it to use the default label.",
+      "description": "Optional appGroup/categories label. Omit it to use the default label.",
       "maxLength": 8192,
       "type": "string"
     },
     "widgetType": {
-      "description": "Item type to create: html, appGroup, scriptDashboard, or suggestions (next-app suggestions widget, span-aware).",
+      "description": "Item type to create: html, appGroup, scriptDashboard, suggestions (next-app suggestions widget, span-aware), or categories (full-page app-category widget rendering frecency_categories_list).",
       "enum": [
         "html",
         "appGroup",
         "scriptDashboard",
-        "suggestions"
+        "suggestions",
+        "categories"
       ],
       "maxLength": 256,
       "type": "string"
@@ -2237,6 +2241,178 @@ WebView invocation: `await frecency.command("capabilities", fields)`. Headless J
     }
   },
   "required": [],
+  "type": "object"
+}
+```
+
+## frecency_categories_list
+
+List app categories (first-class named membership lists, independent of placed widgets): id, title, member components and counts, whether categories are materialized (absent namespace means implicit categories derived from enabled app-group widgets, id = group widget id; the first categoryManage write materializes them), plus ungrouped launchable apps (label, component, packageName; hidden apps excluded without hidden authority) up to limit. An app may belong to several categories. The native categories widget and the Frequent widget category sections render from this list. Needs explicit command.categoriesList, launcher.read.v6 or launcher.edit.v7.
+
+Ordinary command: `categoriesList`. [Token scope definitions](token-permissions.md#categorieslist). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await frecency.command("categoriesList", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "categoriesList"}))`. Lua: set `request.type = "categoriesList"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `limit` | No | `integer` | `Not declared` | Maximum ungrouped apps to return, 1 to 512. Defaults to 512. {"maximum": 512, "minimum": 1} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "type": "boolean"
+    },
+    "limit": {
+      "description": "Maximum ungrouped apps to return, 1 to 512. Defaults to 512.",
+      "maximum": 512,
+      "minimum": 1,
+      "type": "integer"
+    }
+  },
+  "type": "object"
+}
+```
+
+## frecency_category_manage
+
+Create, rename, delete and assign apps to categories. action create: title, optional categoryId (slug derived from title when omitted) and optional initial components. rename: categoryId and title. delete: categoryId and confirm true; members become ungrouped, placed app-group tiles are untouched. assign/unassign: categoryId plus component or components (idempotent; an app may be in several categories). Membership is per package. The first write materializes implicit app-group-derived categories. Optional expectedConfigRevision CAS. Journaled for undo. Returns the full category list with ungrouped apps. Blocked in safe mode. Needs explicit command.categoryManage or launcher.edit.v7.
+
+Ordinary command: `categoryManage`. [Token scope definitions](token-permissions.md#categorymanage). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await frecency.command("categoryManage", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "categoryManage"}))`. Lua: set `request.type = "categoryManage"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
+| `action` | Yes | `string` | `Not declared` | One of create, rename, delete, assign, or unassign. {"enum": ["create", "rename", "delete", "assign", "unassign"], "maxLength": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `categoryId` | No | `string` | `Not declared` | Category id from frecency_categories_list. Required except create, where it optionally names the new category. {"maxLength": 80} |
+| `component` | No | `string` | `Not declared` | Flattened Android component from frecency_app_catalogue, such as com.example/com.example.MainActivity. {"maxLength": 512} |
+| `components` | No | `array` | `Not declared` | Components for create (initial members) or assign/unassign, from frecency_app_catalogue. {"maxItems": 128, "minItems": 1} |
+| `confirm` | No | `boolean` | `Not declared` | Must be true for destructive actions (page/widget delete, replacing a library package). |
+| `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS; mismatch fails with config_revision_conflict. {"maxLength": 80} |
+| `title` | No | `string` | `Not declared` | Category title for create/rename, at most 120 characters. {"maxLength": 120} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
+    "action": {
+      "description": "One of create, rename, delete, assign, or unassign.",
+      "enum": [
+        "create",
+        "rename",
+        "delete",
+        "assign",
+        "unassign"
+      ],
+      "maxLength": 32,
+      "type": "string"
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "type": "boolean"
+    },
+    "categoryId": {
+      "description": "Category id from frecency_categories_list. Required except create, where it optionally names the new category.",
+      "maxLength": 80,
+      "type": "string"
+    },
+    "component": {
+      "description": "Flattened Android component from frecency_app_catalogue, such as com.example/com.example.MainActivity.",
+      "maxLength": 512,
+      "type": "string"
+    },
+    "components": {
+      "description": "Components for create (initial members) or assign/unassign, from frecency_app_catalogue.",
+      "items": {
+        "maxLength": 512,
+        "type": "string"
+      },
+      "maxItems": 128,
+      "minItems": 1,
+      "type": "array"
+    },
+    "confirm": {
+      "description": "Must be true for destructive actions (page/widget delete, replacing a library package).",
+      "type": "boolean"
+    },
+    "expectedConfigRevision": {
+      "description": "Optional sha256: config revision CAS; mismatch fails with config_revision_conflict.",
+      "maxLength": 80,
+      "type": "string"
+    },
+    "title": {
+      "description": "Category title for create/rename, at most 120 characters.",
+      "maxLength": 120,
+      "type": "string"
+    }
+  },
+  "required": [
+    "action"
+  ],
+  "type": "object"
+}
+```
+
+## frecency_category_suggest
+
+Suggest a category for each ungrouped launchable app (hidden apps excluded without hidden authority) with a local heuristic over label, package segments, existing category titles and member profiles, plus a curated keyword lexicon for common categories (Finance, Travel, Shopping, Food, Health, Media, Games, Work, Social, Utilities, Home, Auto, Kids, Photos). No network and no usage data. Each suggestion carries component, label, packageName, categoryId/categoryTitle when an existing category fits, suggestedNewCategory when only a canonical new category fits, score, confidence (high/medium/low/none) and reasons. Suggestions are advisory: apply them with frecency_category_manage assign (creating the category first when suggestedNewCategory is set). Needs explicit command.categorySuggest, launcher.read.v6 or launcher.edit.v7.
+
+Ordinary command: `categorySuggest`. [Token scope definitions](token-permissions.md#categorysuggest). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await frecency.command("categorySuggest", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "categorySuggest"}))`. Lua: set `request.type = "categorySuggest"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
+| `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `limit` | No | `integer` | `Not declared` | Maximum suggestions to return, 1 to 512. Defaults to 512. {"maximum": 512, "minimum": 1} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+      "type": "boolean"
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "type": "boolean"
+    },
+    "limit": {
+      "description": "Maximum suggestions to return, 1 to 512. Defaults to 512.",
+      "maximum": 512,
+      "minimum": 1,
+      "type": "integer"
+    }
+  },
   "type": "object"
 }
 ```
@@ -4493,6 +4669,7 @@ WebView invocation: `await frecency.command("htmlWidgetRendererCrash", fields)`.
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `topCount` | No | `integer` | `Not declared` | Categories widget top-frecency row size for widgetManage patch: 0 to 16, or null for one row of the effective column count. {"maximum": 16, "minimum": 0} |
 | `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maxLength": 256} |
 
 
@@ -5067,7 +5244,7 @@ WebView invocation: `await frecency.command("launcherLogsTail", fields)`. Headle
 
 ## frecency_layout_apply
 
-Apply 1 to 64 layout operations (pageCreate/pageDelete/pageRename/pageMove/pageLock/setHomePage, widgetAdd html/appGroup/scriptDashboard/suggestions, widgetDelete/widgetPatch/widgetMove/widgetResize, gridSet, themeApply, selectPage) as one atomic save: in-memory transform, strict whole-result validation, mandatory expectedConfigRevision CAS (mismatch returns config_revision_conflict and saves nothing), one undo entry. dryRun returns the redacted diff against the CAS base and writes nothing. Any invalid operation saves nothing and names its index. Provider-widget add is excluded (owner bind approval is not atomic). Each operation is re-checked against its own command grant; needs explicit command.layoutApply or launcher.edit.v3.
+Apply 1 to 64 layout operations (pageCreate/pageDelete/pageRename/pageMove/pageLock/setHomePage, widgetAdd html/appGroup/scriptDashboard/suggestions/categories, widgetDelete/widgetPatch/widgetMove/widgetResize, gridSet, themeApply, selectPage) as one atomic save: in-memory transform, strict whole-result validation, mandatory expectedConfigRevision CAS (mismatch returns config_revision_conflict and saves nothing), one undo entry. dryRun returns the redacted diff against the CAS base and writes nothing. Any invalid operation saves nothing and names its index. Provider-widget add is excluded (owner bind approval is not atomic). Each operation is re-checked against its own command grant; needs explicit command.layoutApply or launcher.edit.v3.
 
 Ordinary command: `layoutApply`. [Token scope definitions](token-permissions.md#layoutapply). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -5890,7 +6067,7 @@ WebView invocation: `await frecency.command("pageManage", fields)`. Headless Jav
 | `locked` | No | `boolean` | `Not declared` | New lock state. Required for pageManage lock; optional patch field for widgetManage. |
 | `pageId` | No | `string` | `Not declared` | Stable Frecency page ID from frecency_snapshot. {"maxLength": 256} |
 | `side` | No | `string` | `Not declared` | pageManage create side: before or after the rail extremity. Defaults to after. {"maxLength": 32} |
-| `title` | No | `string` | `Not declared` | Optional appGroup label. Omit it to use the default label. {"maxLength": 8192} |
+| `title` | No | `string` | `Not declared` | Optional appGroup/categories label. Omit it to use the default label. {"maxLength": 8192} |
 
 
 
@@ -5950,7 +6127,7 @@ WebView invocation: `await frecency.command("pageManage", fields)`. Headless Jav
       "type": "string"
     },
     "title": {
-      "description": "Optional appGroup label. Omit it to use the default label.",
+      "description": "Optional appGroup/categories label. Omit it to use the default label.",
       "maxLength": 8192,
       "type": "string"
     }
@@ -6480,7 +6657,7 @@ WebView invocation: `await frecency.command("providerManage", fields)`. Headless
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `pageId` | No | `string` | `Not declared` | Stable Frecency page ID from frecency_snapshot. {"maxLength": 256} |
 | `provider` | No | `string` | `Not declared` | Provider component from frecency_provider_catalogue, such as com.example/com.example.WidgetProvider. {"maxLength": 512} |
-| `title` | No | `string` | `Not declared` | Optional appGroup label. Omit it to use the default label. {"maxLength": 8192} |
+| `title` | No | `string` | `Not declared` | Optional appGroup/categories label. Omit it to use the default label. {"maxLength": 8192} |
 | `widgetAddress` | No | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maxLength": 256} |
 
 
@@ -6519,7 +6696,7 @@ WebView invocation: `await frecency.command("providerManage", fields)`. Headless
       "type": "string"
     },
     "title": {
-      "description": "Optional appGroup label. Omit it to use the default label.",
+      "description": "Optional appGroup/categories label. Omit it to use the default label.",
       "maxLength": 8192,
       "type": "string"
     },
@@ -9465,7 +9642,7 @@ WebView invocation: `await frecency.command("widgetGet", fields)`. Headless Java
 
 ## frecency_widget_manage
 
-Widget structure management by widgetAddress from frecency_home_get or frecency_widget_get. action delete: confirm true; provider widgets release their appWidgetId; the echoed title is null for a hidden placed app/provider widget without hidden authority. action patch: at least one of title, enabled, locked, style (object, or null to clear the override), size {columnSpan?, rowSpan?} (every type: resize anchored at the current cell, either span may be omitted, validated against the grid and collisions like frecency_widget_resize), options {columns?, iconSizeDp?, showLabels?} (unified icon-grid density: columns 2 to 8 or null for auto, iconSizeDp 24 to 96 or null for auto, showLabels boolean or null for the default; html stores it in state.options, suggestions/appGroup render it natively, app takes iconSizeDp/showLabels only, provider/scriptDashboard reject options as they have no icon grid; size and options are reported by frecency_widget_get and frecency_home_get for every widget), component (app widgets only: retarget), displayStyle (app only: iconLabel, button, buttonIconLabel), components (appGroup only: 1 to 32 unique components in configured order), autoSort (appGroup only: true frecency+prediction member order, false configured order, null global chrome groupAutoSort default; reported by frecency_widget_get), showTitle (HTML widgets only: native title label above the widget, default false; reported by frecency_widget_get), showWhyLabels and maxCount (suggestions widgets only: why-label visibility, default true, and a 1 to 8 cap or null for span-derived Auto; both reported by frecency_widget_get). Title patch also renames provider widgets. Fields invalid for the widget type are rejected. action saveToLibrary: HTML widgets only, packageId names the template; replacing an existing package needs confirm true. A locked page or widget refuses delete and patch, except a patch whose only field is locked false. Blocked in safe mode.
+Widget structure management by widgetAddress from frecency_home_get or frecency_widget_get. action delete: confirm true; provider widgets release their appWidgetId; the echoed title is null for a hidden placed app/provider widget without hidden authority. action patch: at least one of title, enabled, locked, style (object, or null to clear the override), size {columnSpan?, rowSpan?} (every type: resize anchored at the current cell, either span may be omitted, validated against the grid and collisions like frecency_widget_resize), options {columns?, iconSizeDp?, showLabels?} (unified icon-grid density: columns 2 to 8 or null for auto, iconSizeDp 24 to 96 or null for auto, showLabels boolean or null for the default; html stores it in state.options, suggestions/appGroup/categories render it natively, app takes iconSizeDp/showLabels only, provider/scriptDashboard reject options as they have no icon grid; size and options are reported by frecency_widget_get and frecency_home_get for every widget), component (app widgets only: retarget), displayStyle (app only: iconLabel, button, buttonIconLabel), components (appGroup only: 1 to 32 unique components in configured order), autoSort (appGroup only: true frecency+prediction member order, false configured order, null global chrome groupAutoSort default; reported by frecency_widget_get), showTitle (HTML widgets only: native title label above the widget, default false; reported by frecency_widget_get), showWhyLabels and maxCount (suggestions widgets only: why-label visibility, default true, and a 1 to 8 cap or null for span-derived Auto; both reported by frecency_widget_get), topCount and showSearch (categories widgets only: top-frecency row size 0 to 16 or null for one row of the column count, and search-field visibility, default true; both reported by frecency_widget_get). Title patch also renames provider widgets. Fields invalid for the widget type are rejected. action saveToLibrary: HTML widgets only, packageId names the template; replacing an existing package needs confirm true. A locked page or widget refuses delete and patch, except a patch whose only field is locked false. Blocked in safe mode.
 
 Ordinary command: `widgetManage`. [Token scope definitions](token-permissions.md#widgetmanage). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -9484,13 +9661,14 @@ WebView invocation: `await frecency.command("widgetManage", fields)`. Headless J
 | `enabled` | No | `boolean` | `Not declared` | New enabled state for widgetManage patch. |
 | `locked` | No | `boolean` | `Not declared` | New lock state. Required for pageManage lock; optional patch field for widgetManage. |
 | `maxCount` | No | `integer` | `Not declared` | Suggestions widget maximum shown count for widgetManage patch: 1 to 8, or null for Auto (span-derived capacity). {"maximum": 8, "minimum": 1} |
-| `options` | No | `object` | `Not declared` | Unified icon-grid options for widgetManage patch: {columns?, iconSizeDp?, showLabels?}; omitted fields keep their value, null resets to auto/default. HTML stores options in state.options (selfWidget.state.options); suggestions and appGroup render columns/iconSizeDp/showLabels natively; app accepts iconSizeDp/showLabels only; provider and scriptDashboard reject options (no icon grid). Reported by frecency_widget_get/home_get with a supported flag. |
+| `options` | No | `object` | `Not declared` | Unified icon-grid options for widgetManage patch: {columns?, iconSizeDp?, showLabels?}; omitted fields keep their value, null resets to auto/default. HTML stores options in state.options (selfWidget.state.options); suggestions, appGroup and categories render columns/iconSizeDp/showLabels natively; app accepts iconSizeDp/showLabels only; provider and scriptDashboard reject options (no icon grid). Reported by frecency_widget_get/home_get with a supported flag. |
 | `packageId` | No | `string` | `Not declared` | Widget-library template package ID from frecency_launcher_catalogue. For addWidget it instantiates the template; for widgetManage saveToLibrary it names the saved package. {"maxLength": 80} |
 | `showTitle` | No | `boolean` | `Not declared` | HTML widget native title label visibility for widgetManage patch (default false). |
+| `showSearch` | No | `boolean` | `Not declared` | Categories widget search-field visibility for widgetManage patch (default true). |
 | `showWhyLabels` | No | `boolean` | `Not declared` | Suggestions widget why-label visibility for widgetManage patch (default true). |
 | `size` | No | `object` | `Not declared` | Unified widget size for widgetManage patch, every type: {columnSpan?, rowSpan?} grid spans, either may be omitted to keep it. Resizes anchored at the current cell; grid_bounds/grid_collision reject and write nothing, like frecency_widget_resize. |
 | `style` | No | `object` | `Not declared` | Widget style override object in configuration style shape, or null to clear it. See frecency_widget_get style output. |
-| `title` | No | `string` | `Not declared` | Optional appGroup label. Omit it to use the default label. {"maxLength": 8192} |
+| `title` | No | `string` | `Not declared` | Optional appGroup/categories label. Omit it to use the default label. {"maxLength": 8192} |
 | `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maxLength": 256} |
 
 
@@ -9563,7 +9741,7 @@ WebView invocation: `await frecency.command("widgetManage", fields)`. Headless J
     },
     "options": {
       "additionalProperties": false,
-      "description": "Unified icon-grid options for widgetManage patch: {columns?, iconSizeDp?, showLabels?}; omitted fields keep their value, null resets to auto/default. HTML stores options in state.options (selfWidget.state.options); suggestions and appGroup render columns/iconSizeDp/showLabels natively; app accepts iconSizeDp/showLabels only; provider and scriptDashboard reject options (no icon grid). Reported by frecency_widget_get/home_get with a supported flag.",
+      "description": "Unified icon-grid options for widgetManage patch: {columns?, iconSizeDp?, showLabels?}; omitted fields keep their value, null resets to auto/default. HTML stores options in state.options (selfWidget.state.options); suggestions, appGroup and categories render columns/iconSizeDp/showLabels natively; app accepts iconSizeDp/showLabels only; provider and scriptDashboard reject options (no icon grid). Reported by frecency_widget_get/home_get with a supported flag.",
       "properties": {
         "columns": {
           "description": "Icon-grid columns 2 to 8, or null for auto.",
@@ -9588,6 +9766,10 @@ WebView invocation: `await frecency.command("widgetManage", fields)`. Headless J
       "description": "Widget-library template package ID from frecency_launcher_catalogue. For addWidget it instantiates the template; for widgetManage saveToLibrary it names the saved package.",
       "maxLength": 80,
       "type": "string"
+    },
+    "showSearch": {
+      "description": "Categories widget search-field visibility for widgetManage patch (default true).",
+      "type": "boolean"
     },
     "showTitle": {
       "description": "HTML widget native title label visibility for widgetManage patch (default false).",
@@ -9621,9 +9803,15 @@ WebView invocation: `await frecency.command("widgetManage", fields)`. Headless J
       "type": "object"
     },
     "title": {
-      "description": "Optional appGroup label. Omit it to use the default label.",
+      "description": "Optional appGroup/categories label. Omit it to use the default label.",
       "maxLength": 8192,
       "type": "string"
+    },
+    "topCount": {
+      "description": "Categories widget top-frecency row size for widgetManage patch: 0 to 16, or null for one row of the effective column count.",
+      "maximum": 16,
+      "minimum": 0,
+      "type": "integer"
     },
     "widgetAddress": {
       "description": "Stable Frecency widget address in 1H2V-widget-id form.",

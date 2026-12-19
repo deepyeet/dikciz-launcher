@@ -19,7 +19,8 @@ internal object DikcizCommandChoices {
         "widgetManage" to mapOf("action" to listOf("delete", "patch", "saveToLibrary")),
         "providerManage" to mapOf("action" to listOf("add", "reconfigure")),
         "appCatalogue" to mapOf("sort" to listOf("label", "foreground", "frecency")),
-        "addWidget" to mapOf("widgetType" to listOf("html", "appGroup", "scriptDashboard", "suggestions")),
+        "addWidget" to mapOf("widgetType" to listOf("html", "appGroup", "scriptDashboard", "suggestions", "categories")),
+        "categoryManage" to mapOf("action" to listOf("create", "rename", "delete", "assign", "unassign")),
     )
 
     fun apply(tool: JSONObject) {

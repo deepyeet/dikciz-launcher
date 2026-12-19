@@ -1642,8 +1642,25 @@ internal class DikcizMcpControlPlane(
                 DikcizAutomationControlPlane.KEY_SHOW_WHY_LABELS,
                 DikcizAutomationControlPlane.KEY_MAX_COUNT,
                 DikcizAutomationControlPlane.KEY_AUTO_SORT,
+                DikcizAutomationControlPlane.KEY_TOP_COUNT,
+                DikcizAutomationControlPlane.KEY_SHOW_SEARCH,
                 DikcizAutomationControlPlane.KEY_SIZE,
                 DikcizAutomationControlPlane.KEY_OPTIONS,
+            ),
+            DikcizAutomationControlPlane.TYPE_CATEGORIES_LIST to setOf(
+                DikcizAutomationControlPlane.KEY_LIMIT,
+            ),
+            DikcizAutomationControlPlane.TYPE_CATEGORY_SUGGEST to setOf(
+                DikcizAutomationControlPlane.KEY_LIMIT,
+            ),
+            DikcizAutomationControlPlane.TYPE_CATEGORY_MANAGE to setOf(
+                DikcizAutomationControlPlane.KEY_ACTION,
+                DikcizAutomationControlPlane.KEY_CATEGORY_ID,
+                DikcizAutomationControlPlane.KEY_TITLE,
+                DikcizAutomationControlPlane.KEY_COMPONENT,
+                DikcizAutomationControlPlane.KEY_COMPONENTS,
+                DikcizAutomationControlPlane.KEY_CONFIRM,
+                DikcizAutomationControlPlane.KEY_EXPECTED_CONFIG_REVISION,
             ),
             DikcizAutomationControlPlane.TYPE_THEME_APPLY to setOf(
                 DikcizAutomationControlPlane.KEY_THEME_ID,
@@ -1762,6 +1779,9 @@ internal class DikcizMcpControlPlane(
             "frecency_search_providers_update" to DikcizAutomationControlPlane.TYPE_SEARCH_PROVIDERS_UPDATE,
             "frecency_search_providers_query" to DikcizAutomationControlPlane.TYPE_SEARCH_PROVIDERS_QUERY,
             "frecency_search_provider_execute" to DikcizAutomationControlPlane.TYPE_SEARCH_PROVIDER_EXECUTE,
+            "frecency_categories_list" to DikcizAutomationControlPlane.TYPE_CATEGORIES_LIST,
+            "frecency_category_suggest" to DikcizAutomationControlPlane.TYPE_CATEGORY_SUGGEST,
+            "frecency_category_manage" to DikcizAutomationControlPlane.TYPE_CATEGORY_MANAGE,
             "frecency_profiles_list" to DikcizAutomationControlPlane.TYPE_PROFILES_LIST,
             "frecency_profile_switch" to DikcizAutomationControlPlane.TYPE_PROFILE_SWITCH,
             "frecency_profiles_update" to DikcizAutomationControlPlane.TYPE_PROFILES_UPDATE,
@@ -1835,7 +1855,7 @@ internal class DikcizMcpControlPlane(
             ),
             ToolDefinition(
                 "frecency_layout_apply", "Apply an atomic Frecency layout batch",
-                "Apply 1 to 64 layout operations (pageCreate/pageDelete/pageRename/pageMove/pageLock/setHomePage, widgetAdd html/appGroup/scriptDashboard/suggestions, widgetDelete/widgetPatch/widgetMove/widgetResize, gridSet, themeApply, selectPage) as one atomic save: in-memory transform, strict whole-result validation, mandatory expectedConfigRevision CAS (mismatch returns config_revision_conflict and saves nothing), one undo entry. dryRun returns the redacted diff against the CAS base and writes nothing. Any invalid operation saves nothing and names its index. Provider-widget add is excluded (owner bind approval is not atomic). Each operation is re-checked against its own command grant; needs explicit command.layoutApply or launcher.edit.v3.",
+                "Apply 1 to 64 layout operations (pageCreate/pageDelete/pageRename/pageMove/pageLock/setHomePage, widgetAdd html/appGroup/scriptDashboard/suggestions/categories, widgetDelete/widgetPatch/widgetMove/widgetResize, gridSet, themeApply, selectPage) as one atomic save: in-memory transform, strict whole-result validation, mandatory expectedConfigRevision CAS (mismatch returns config_revision_conflict and saves nothing), one undo entry. dryRun returns the redacted diff against the CAS base and writes nothing. Any invalid operation saves nothing and names its index. Provider-widget add is excluded (owner bind approval is not atomic). Each operation is re-checked against its own command grant; needs explicit command.layoutApply or launcher.edit.v3.",
                 listOf(
                     ToolArgument("operations", "Layout operation objects, each {op, ...fields of the equivalent single command}.", SCHEMA_TYPE_ARRAY, true, items = JSONObject().put(KEY_TYPE, SCHEMA_TYPE_OBJECT), itemCount = 1..64),
                     ToolArgument("expectedConfigRevision", "Mandatory CAS: structural configRevision the batch was planned against.", SCHEMA_TYPE_STRING, true, maximumLength = 128),
@@ -1879,6 +1899,10 @@ internal class DikcizMcpControlPlane(
                 "Add Frecency widget",
                 "Place one new item in the first fitting free cells of pageId, or the selected page when omitted. " +
                     "For appGroup, pass components from frecency_app_catalogue and an optional title. " +
+                    "For categories, the native full-page category widget renders every app category " +
+                    "from frecency_categories_list (top-frecency row, category sections, Ungrouped, " +
+                    "search; drag tiles between sections to edit membership) with an optional title; " +
+                    "place it on its own page and resize with widgetManage size/options/topCount/showSearch. " +
                     "For html, packageId optionally instantiates a widget-library template from frecency_launcher_catalogue " +
                     "(source, height mode and default span come from the template; title overrides its title). " +
                     "Returns the saved address and cell. Rejects locked or full pages without writing.",
@@ -2043,6 +2067,43 @@ internal class DikcizMcpControlPlane(
                 false,
             ),
             ToolDefinition(
+                "frecency_categories_list", "List app categories",
+                "List app categories (first-class named membership lists, independent of placed widgets): id, title, member components and counts, whether categories are materialized (absent namespace means implicit categories derived from enabled app-group widgets, id = group widget id; the first categoryManage write materializes them), plus ungrouped launchable apps (label, component, packageName; hidden apps excluded without hidden authority) up to limit. An app may belong to several categories. The native categories widget and the Frequent widget category sections render from this list. Needs explicit command.categoriesList, launcher.read.v6 or launcher.edit.v7.",
+                listOf(
+                    ToolArgument(DikcizAutomationControlPlane.KEY_LIMIT, "Maximum ungrouped apps to return, 1 to 512. Defaults to 512.", SCHEMA_TYPE_INTEGER, false, minimum = 1, maximum = 512),
+                ),
+                true,
+            ),
+            ToolDefinition(
+                "frecency_category_suggest", "Suggest category membership",
+                "Suggest a category for each ungrouped launchable app (hidden apps excluded without hidden authority) with a local heuristic over label, package segments, existing category titles and member profiles, plus a curated keyword lexicon for common categories (Finance, Travel, Shopping, Food, Health, Media, Games, Work, Social, Utilities, Home, Auto, Kids, Photos). No network and no usage data. Each suggestion carries component, label, packageName, categoryId/categoryTitle when an existing category fits, suggestedNewCategory when only a canonical new category fits, score, confidence (high/medium/low/none) and reasons. Suggestions are advisory: apply them with frecency_category_manage assign (creating the category first when suggestedNewCategory is set). Needs explicit command.categorySuggest, launcher.read.v6 or launcher.edit.v7.",
+                listOf(
+                    ToolArgument(DikcizAutomationControlPlane.KEY_LIMIT, "Maximum suggestions to return, 1 to 512. Defaults to 512.", SCHEMA_TYPE_INTEGER, false, minimum = 1, maximum = 512),
+                ),
+                true,
+            ),
+            ToolDefinition(
+                "frecency_category_manage", "Manage app categories",
+                "Create, rename, delete and assign apps to categories. action create: title, optional categoryId (slug derived from title when omitted) and optional initial components. rename: categoryId and title. delete: categoryId and confirm true; members become ungrouped, placed app-group tiles are untouched. assign/unassign: categoryId plus component or components (idempotent; an app may be in several categories). Membership is per package. The first write materializes implicit app-group-derived categories. Optional expectedConfigRevision CAS. Journaled for undo. Returns the full category list with ungrouped apps. Blocked in safe mode. Needs explicit command.categoryManage or launcher.edit.v7.",
+                listOf(
+                    manageActionArgument("create, rename, delete, assign, or unassign"),
+                    ToolArgument(DikcizAutomationControlPlane.KEY_CATEGORY_ID, "Category id from frecency_categories_list. Required except create, where it optionally names the new category.", SCHEMA_TYPE_STRING, false, maximumLength = 80),
+                    ToolArgument(DikcizAutomationControlPlane.KEY_TITLE, "Category title for create/rename, at most 120 characters.", SCHEMA_TYPE_STRING, false, maximumLength = 120),
+                    appComponentArgument().copy(isRequired = false),
+                    ToolArgument(
+                        DikcizAutomationControlPlane.KEY_COMPONENTS,
+                        "Components for create (initial members) or assign/unassign, from frecency_app_catalogue.",
+                        SCHEMA_TYPE_ARRAY, false,
+                        items = JSONObject().put(KEY_TYPE, SCHEMA_TYPE_STRING)
+                            .put(KEY_SCHEMA_MAX_LENGTH, DikcizAutomationControlPlane.MAXIMUM_COMPONENT_CHARACTERS),
+                        itemCount = 1..DikcizCategoriesConfiguration.MAXIMUM_COMPONENTS,
+                    ),
+                    confirmArgument(),
+                    ToolArgument(DikcizAutomationControlPlane.KEY_EXPECTED_CONFIG_REVISION, "Optional sha256: config revision CAS; mismatch fails with config_revision_conflict.", SCHEMA_TYPE_STRING, false, maximumLength = 80),
+                ),
+                false, isDestructive = true,
+            ),
+            ToolDefinition(
                 "frecency_dnd_get", "Read Do Not Disturb state",
                 "Read the Do Not Disturb interruption filter (all, priority, none, alarms), whether notification-policy access is granted, whether DND can be set, and the Settings recovery action when access is ungranted. ACCESS_NOTIFICATION_POLICY is special access: owner-granted and revocable in Android Settings, default ungranted, and it grants no notification content access. Needs explicit command.dndGet or device.read.v2.",
                 emptyList(), true,
@@ -2106,13 +2167,14 @@ internal class DikcizMcpControlPlane(
                     "options {columns?, iconSizeDp?, showLabels?} (unified icon-grid density: " +
                     "columns 2 to 8 or null for auto, iconSizeDp 24 to 96 or null for auto, " +
                     "showLabels boolean or null for the default; html stores it in state.options, " +
-                    "suggestions/appGroup render it natively, app takes iconSizeDp/showLabels only, " +
+                    "suggestions/appGroup/categories render it natively, app takes iconSizeDp/showLabels only, " +
                     "provider/scriptDashboard reject options as they have no icon grid; size and " +
                     "options are reported by frecency_widget_get and frecency_home_get for every widget), " +
                     "component (app widgets only: retarget), displayStyle (app only: iconLabel, button, buttonIconLabel), " +
                     "components (appGroup only: 1 to 32 unique components in configured order), autoSort (appGroup only: true frecency+prediction member order, false configured order, null global chrome groupAutoSort default; reported by frecency_widget_get), " +
                     "showTitle (HTML widgets only: native title label above the widget, default false; reported by frecency_widget_get), " +
-                    "showWhyLabels and maxCount (suggestions widgets only: why-label visibility, default true, and a 1 to 8 cap or null for span-derived Auto; both reported by frecency_widget_get). " +
+                    "showWhyLabels and maxCount (suggestions widgets only: why-label visibility, default true, and a 1 to 8 cap or null for span-derived Auto; both reported by frecency_widget_get), " +
+                    "topCount and showSearch (categories widgets only: top-frecency row size 0 to 16 or null for one row of the column count, and search-field visibility, default true; both reported by frecency_widget_get). " +
                     "Title patch also renames provider widgets. " +
                     "Fields invalid for the widget type are rejected. " +
                     "action saveToLibrary: HTML widgets only, packageId names the template; replacing an existing package needs confirm true. " +
@@ -2124,7 +2186,8 @@ internal class DikcizMcpControlPlane(
                     styleArgument(), appComponentArgument().copy(isRequired = false),
                     displayStyleArgument(), groupComponentsArgument(), packageIDArgument(),
                     showTitleArgument(), showWhyLabelsArgument(),
-                    maxCountArgument(),
+                    maxCountArgument(), topCountArgument(),
+                    showSearchArgument(),
                     autoSortArgument(),
                     widgetSizeArgument(), widgetOptionsArgument(),
                 ),
@@ -2330,6 +2393,23 @@ internal class DikcizMcpControlPlane(
             maximum = DikcizSuggestions.MAXIMUM_WIDGET_SUGGESTIONS,
         )
 
+        private fun topCountArgument(): ToolArgument = ToolArgument(
+            DikcizAutomationControlPlane.KEY_TOP_COUNT,
+            "Categories widget top-frecency row size for widgetManage patch: 0 to 16, or null for one row of the effective column count.",
+            SCHEMA_TYPE_INTEGER,
+            false,
+            minimum = DikcizCategoriesWidgetCodec.MINIMUM_TOP_COUNT,
+            maximum = DikcizCategoriesWidgetCodec.MAXIMUM_TOP_COUNT,
+        )
+
+        private fun showSearchArgument(): ToolArgument =
+            ToolArgument(
+                DikcizAutomationControlPlane.KEY_SHOW_SEARCH,
+                "Categories widget search-field visibility for widgetManage patch (default true).",
+                SCHEMA_TYPE_BOOLEAN,
+                false,
+            )
+
         private fun widgetSizeArgument(): ToolArgument = ToolArgument(
             DikcizAutomationControlPlane.KEY_SIZE,
             "Unified widget size for widgetManage patch, every type: {columnSpan?, rowSpan?} " +
@@ -2358,8 +2438,8 @@ internal class DikcizMcpControlPlane(
             DikcizAutomationControlPlane.KEY_OPTIONS,
             "Unified icon-grid options for widgetManage patch: {columns?, iconSizeDp?, " +
                 "showLabels?}; omitted fields keep their value, null resets to auto/default. " +
-                "HTML stores options in state.options (selfWidget.state.options); suggestions " +
-                "and appGroup render columns/iconSizeDp/showLabels natively; app accepts " +
+                "HTML stores options in state.options (selfWidget.state.options); suggestions, " +
+                "appGroup and categories render columns/iconSizeDp/showLabels natively; app accepts " +
                 "iconSizeDp/showLabels only; provider and scriptDashboard reject options (no " +
                 "icon grid). Reported by frecency_widget_get/home_get with a supported flag.",
             SCHEMA_TYPE_OBJECT,
@@ -2630,7 +2710,7 @@ internal class DikcizMcpControlPlane(
 
         private fun widgetTypeArgument(): ToolArgument = ToolArgument(
             DikcizAutomationControlPlane.KEY_WIDGET_TYPE,
-            "Item type to create: html, appGroup, scriptDashboard, or suggestions (next-app suggestions widget, span-aware).",
+            "Item type to create: html, appGroup, scriptDashboard, suggestions (next-app suggestions widget, span-aware), or categories (full-page app-category widget rendering frecency_categories_list).",
             SCHEMA_TYPE_STRING,
             true,
             maximumLength = DikcizAutomationControlPlane.MAXIMUM_SEMANTIC_ID_CHARACTERS,
@@ -2638,7 +2718,7 @@ internal class DikcizMcpControlPlane(
 
         private fun groupTitleArgument(): ToolArgument = ToolArgument(
             DikcizAutomationControlPlane.KEY_TITLE,
-            "Optional appGroup label. Omit it to use the default label.",
+            "Optional appGroup/categories label. Omit it to use the default label.",
             SCHEMA_TYPE_STRING,
             false,
             maximumLength = HomeConfigStore.HARD_MAXIMUM_TITLE_CHARACTERS,

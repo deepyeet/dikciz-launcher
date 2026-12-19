@@ -111,6 +111,11 @@ internal object DikcizRemotePolicy {
     // scriptManage are in no bundle.
     const val PERMISSION_LAUNCHER_READ_V5 = "launcher.read.v5"
     const val PERMISSION_LAUNCHER_EDIT_V6 = "launcher.edit.v6"
+    // Categories bundles are new IDs (G1): existing holders
+    // gain nothing. Category membership names the owner's app
+    // organisation, so list/suggest never ride older reads.
+    const val PERMISSION_LAUNCHER_READ_V6 = "launcher.read.v6"
+    const val PERMISSION_LAUNCHER_EDIT_V7 = "launcher.edit.v7"
     const val PERMISSION_DIAGNOSTICS_READ = "diagnostics.read"
     const val ACTION_CATALOG = "catalog"
     const val ACTION_LIST = "list"
@@ -236,6 +241,22 @@ internal object DikcizRemotePolicy {
             "frecency_gestures_get", "frecency_gestures_update", "frecency_search_providers_get", "frecency_search_providers_update",
             "frecency_profiles_list", "frecency_profile_switch", "frecency_profiles_update", "frecency_logging_get", "frecency_limits_get",
             "frecency_appearance_get", "frecency_control_ports_get", "frecency_logging_set", "frecency_appearance_set"),
+        grant(PERMISSION_LAUNCHER_READ_V6, "Read launcher structure, settings and app categories", "Everything launcher.read.v5 permits, plus reading app categories and ungrouped apps with frecency_categories_list and membership suggestions with frecency_category_suggest. Editing categories is not included. launcher.read.v5 and earlier are unchanged.",
+            "frecency_home_get", "frecency_widget_get", "frecency_launcher_catalogue", "frecency_provider_catalogue",
+            "frecency_app_catalogue", "frecency_config_validate", "frecency_chrome_get", "frecency_frecency_get",
+            "frecency_gestures_get", "frecency_search_providers_get", "frecency_profiles_list",
+            "frecency_logging_get", "frecency_limits_get", "frecency_appearance_get", "frecency_control_ports_get",
+            "frecency_categories_list", "frecency_category_suggest"),
+        grant(PERMISSION_LAUNCHER_EDIT_V7, "Edit launcher structure, settings and app categories", "Everything launcher.edit.v6 permits, plus reading app categories, membership suggestions, and creating, renaming, deleting and assigning apps to categories with frecency_category_manage. launcher.edit.v6 and earlier are unchanged.",
+            "frecency_home_get", "frecency_widget_get", "frecency_launcher_catalogue", "frecency_provider_catalogue",
+            "frecency_app_catalogue", "frecency_config_validate", "frecency_page_manage", "frecency_widget_manage",
+            "frecency_theme_apply", "frecency_provider_manage", "frecency_add_widget", "frecency_grid_set",
+            "frecency_widget_move", "frecency_widget_resize", "frecency_select_page", "frecency_chrome_get",
+            "frecency_chrome_set", "frecency_layout_apply", "frecency_frecency_get", "frecency_frecency_update",
+            "frecency_gestures_get", "frecency_gestures_update", "frecency_search_providers_get", "frecency_search_providers_update",
+            "frecency_profiles_list", "frecency_profile_switch", "frecency_profiles_update", "frecency_logging_get", "frecency_limits_get",
+            "frecency_appearance_get", "frecency_control_ports_get", "frecency_logging_set", "frecency_appearance_set",
+            "frecency_categories_list", "frecency_category_suggest", "frecency_category_manage"),
         grant(PERMISSION_DIAGNOSTICS_READ, "Read diagnostics", "Redacted launcher log tail, crash logs, tsnet status (never the auth URL), listener status and the diagnostics bundle. Existing logs.read/lifecycle.read holders gain nothing.",
             "frecency_launcher_logs_tail", "frecency_crash_logs", "frecency_tsnet_status",
             "frecency_listener_status", "frecency_diagnostics_bundle"),

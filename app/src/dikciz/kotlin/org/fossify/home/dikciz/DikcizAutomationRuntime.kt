@@ -1011,6 +1011,7 @@ internal class DikcizAutomationRuntime(
             is ProviderHomeWidget,
             is ScriptDashboardHomeWidget,
             is SuggestionsHomeWidget,
+            is CategoriesHomeWidget,
             -> null
         }
     }

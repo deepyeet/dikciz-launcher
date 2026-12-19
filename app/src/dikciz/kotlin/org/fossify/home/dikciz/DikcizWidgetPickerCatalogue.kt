@@ -37,6 +37,15 @@ internal class DikcizWidgetPickerCatalogue(
             )
             add(
                 NativeWidgetPickerEntry(
+                    NativeWidgetType.Categories,
+                    context.getString(R.string.dikciz_categories_title),
+                    context.getString(
+                        R.string.dikciz_categories_widget_description,
+                    ),
+                ),
+            )
+            add(
+                NativeWidgetPickerEntry(
                     NativeWidgetType.ScriptDashboard,
                     context.getString(R.string.dikciz_script_dashboard_widget_title),
                     context.getString(R.string.dikciz_script_dashboard_widget_description),

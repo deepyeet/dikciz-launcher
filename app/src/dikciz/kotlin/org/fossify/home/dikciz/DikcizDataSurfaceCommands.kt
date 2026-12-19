@@ -106,7 +106,7 @@ internal object DikcizDataSurfaceCommands {
                 "location only), contacts (display name, starred, " +
                 "hasPhone only; never numbers or emails), frecency " +
                 "(whole launchable pool ranked by frecency: label, " +
-                "component, package, app-group category or null, " +
+                "component, package, app category or null, " +
                 "predictive-dock flag; hidden apps excluded, no " +
                 "counts or scores), notifications (the policy-" +
                 "filtered important projection, no action tokens), " +
@@ -898,9 +898,11 @@ internal object DikcizDataSurfaceCommands {
         // pool flagged `dock` instead of being dropped: the
         // widget hides them only in its unfiltered view, so
         // search/letter filtering can still find them.
-        // `category` is the title of the first enabled app
-        // group containing the component, or null when the
-        // app is in no group; the widget sections a tall cell
+        // `category` is the title of the first effective app
+        // category containing the component (0.78.0:
+        // first-class categories, implicit from enabled app
+        // groups until materialised), or null when the app
+        // is in no category; the widget sections a tall cell
         // by it, frecency order preserved inside a section.
         // The dock flag is usage-derived (predictive-dock
         // membership) and is named in the consent text; no
@@ -910,15 +912,11 @@ internal object DikcizDataSurfaceCommands {
         // component form (pkg/.Main) while the catalogue
         // flattens long (pkg/pkg.Main).
         val categoryByPackage = mutableMapOf<String, String>()
-        for (page in configuration.pages) {
-            for (widget in page.widgets) {
-                if (widget is AppGroupHomeWidget && widget.enabled) {
-                    for (component in widget.components) {
-                        categoryByPackage.putIfAbsent(
-                            component.substringBefore('/'), widget.title,
-                        )
-                    }
-                }
+        for (category in DikcizCategories.effective(configuration)) {
+            for (component in category.components) {
+                categoryByPackage.putIfAbsent(
+                    component.substringBefore('/'), category.title,
+                )
             }
         }
         val pool = DikcizFrecencyScoring.rank(breakdowns)

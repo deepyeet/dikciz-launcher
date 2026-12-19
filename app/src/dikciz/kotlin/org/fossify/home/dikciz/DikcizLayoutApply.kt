@@ -61,11 +61,11 @@ internal object DikcizLayoutApply {
                 "widgetAdd" -> {
                     requireField("widgetType")
                     if (operation.optString("widgetType") !in
-                        setOf("html", "appGroup", "scriptDashboard", "suggestions")
+                        setOf("html", "appGroup", "scriptDashboard", "suggestions", "categories")
                     ) {
                         invalid(
                             "operations[$index].widgetType must be html, " +
-                                "appGroup, scriptDashboard or suggestions; provider " +
+                                "appGroup, scriptDashboard, suggestions or categories; provider " +
                                 "widgets cannot be added atomically",
                         )
                     }

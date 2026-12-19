@@ -1294,7 +1294,7 @@ internal class DikcizAutomationControlPlane(
         if (widgetType !in SUPPORTED_ADD_WIDGET_TYPES) {
             throw DikcizAutomationRequestException(
                 ERROR_VALIDATION_FAILED,
-                "widgetType must be html, appGroup, scriptDashboard, or suggestions",
+                "widgetType must be html, appGroup, scriptDashboard, suggestions, or categories",
             )
         }
         if (request.has(KEY_PAGE_ID)) request.requireBoundedString(KEY_PAGE_ID, MAXIMUM_SEMANTIC_ID_CHARACTERS)
@@ -1302,7 +1302,7 @@ internal class DikcizAutomationControlPlane(
             if (widgetType == WIDGET_TYPE_SCRIPT_DASHBOARD) {
                 throw DikcizAutomationRequestException(
                     ERROR_VALIDATION_FAILED,
-                    "title is only valid for html and appGroup",
+                    "title is only valid for html, appGroup, suggestions and categories",
                 )
             }
             validateWidgetTitle(request)
@@ -1378,6 +1378,119 @@ internal class DikcizAutomationControlPlane(
         }
     }
 
+    /**
+     * Category management (0.78.0): create (title, optional id
+     * and initial components), rename (categoryId, title),
+     * delete (categoryId, confirm), assign/unassign
+     * (categoryId, component or components). Optional
+     * expectedConfigRevision CAS on every mutation.
+     */
+    private fun validateCategoryManage(request: JSONObject) {
+        val action = request.requireBoundedString(
+            KEY_ACTION, MAXIMUM_ACTION_CHARACTERS,
+        )
+        fun categoryId() {
+            request.requireBoundedString(
+                KEY_CATEGORY_ID, MAXIMUM_ID_CHARACTERS,
+            )
+        }
+        fun components() {
+            if (request.has(KEY_COMPONENT) &&
+                parseComponent(request.opt(KEY_COMPONENT)) == null
+            ) {
+                throw DikcizAutomationRequestException(
+                    ERROR_VALIDATION_FAILED,
+                    "component must be an Android component",
+                )
+            }
+            if (request.has(KEY_COMPONENTS)) {
+                val values = request.requireArray(KEY_COMPONENTS)
+                if (values.length() !in
+                    1..DikcizCategoriesConfiguration.MAXIMUM_COMPONENTS
+                ) {
+                    throw DikcizAutomationRequestException(
+                        ERROR_VALIDATION_FAILED,
+                        "components must contain 1 to " +
+                            "${DikcizCategoriesConfiguration.MAXIMUM_COMPONENTS} " +
+                            "Android components",
+                    )
+                }
+                for (index in 0 until values.length()) {
+                    if (parseComponent(values.opt(index)) == null) {
+                        throw DikcizAutomationRequestException(
+                            ERROR_VALIDATION_FAILED,
+                            "components[$index] must be an Android component",
+                        )
+                    }
+                }
+            }
+        }
+        when (action) {
+            ACTION_CREATE -> {
+                request.requireOnlyFields(
+                    setOf(
+                        KEY_ACTION, KEY_CATEGORY_ID, KEY_TITLE,
+                        KEY_COMPONENTS, KEY_EXPECTED_CONFIG_REVISION,
+                    ),
+                    "categoryManage create",
+                )
+                if (request.has(KEY_CATEGORY_ID)) categoryId()
+                validateWidgetTitle(request)
+                components()
+            }
+            ACTION_RENAME -> {
+                request.requireOnlyFields(
+                    setOf(
+                        KEY_ACTION, KEY_CATEGORY_ID, KEY_TITLE,
+                        KEY_EXPECTED_CONFIG_REVISION,
+                    ),
+                    "categoryManage rename",
+                )
+                categoryId()
+                validateWidgetTitle(request)
+            }
+            ACTION_DELETE -> {
+                request.requireOnlyFields(
+                    setOf(
+                        KEY_ACTION, KEY_CATEGORY_ID, KEY_CONFIRM,
+                        KEY_EXPECTED_CONFIG_REVISION,
+                    ),
+                    "categoryManage delete",
+                )
+                categoryId()
+                if (request.has(KEY_CONFIRM)) {
+                    request.requireBooleanField(KEY_CONFIRM)
+                }
+            }
+            ACTION_ASSIGN, ACTION_UNASSIGN -> {
+                request.requireOnlyFields(
+                    setOf(
+                        KEY_ACTION, KEY_CATEGORY_ID, KEY_COMPONENT,
+                        KEY_COMPONENTS, KEY_EXPECTED_CONFIG_REVISION,
+                    ),
+                    "categoryManage $action",
+                )
+                categoryId()
+                if (!request.has(KEY_COMPONENT) &&
+                    !request.has(KEY_COMPONENTS)
+                ) {
+                    throw DikcizAutomationRequestException(
+                        ERROR_VALIDATION_FAILED,
+                        "categoryManage $action requires component " +
+                            "or components",
+                    )
+                }
+                components()
+            }
+            else -> throw DikcizAutomationRequestException(
+                ERROR_VALIDATION_FAILED,
+                "action must be create, rename, delete, assign, " +
+                    "or unassign",
+            )
+        }
+        validateExpectedRevision(request)
+    }
+
     private fun validatePageManage(request: JSONObject) {
         val action = request.requireBoundedString(KEY_ACTION, MAXIMUM_ACTION_CHARACTERS)
         when (action) {
@@ -1439,6 +1552,7 @@ internal class DikcizAutomationControlPlane(
                         KEY_ACTION, KEY_WIDGET_ADDRESS, KEY_TITLE, KEY_ENABLED, KEY_LOCKED, KEY_STYLE,
                         KEY_COMPONENT, KEY_DISPLAY_STYLE, KEY_COMPONENTS, KEY_SHOW_TITLE,
                         KEY_SHOW_WHY_LABELS, KEY_MAX_COUNT, KEY_AUTO_SORT,
+                        KEY_TOP_COUNT, KEY_SHOW_SEARCH,
                         KEY_SIZE, KEY_OPTIONS,
                     ),
                     "widgetManage patch",
@@ -1448,6 +1562,7 @@ internal class DikcizAutomationControlPlane(
                     KEY_TITLE, KEY_ENABLED, KEY_LOCKED, KEY_STYLE,
                     KEY_COMPONENT, KEY_DISPLAY_STYLE, KEY_COMPONENTS, KEY_SHOW_TITLE,
                     KEY_SHOW_WHY_LABELS, KEY_MAX_COUNT, KEY_AUTO_SORT,
+                    KEY_TOP_COUNT, KEY_SHOW_SEARCH,
                     KEY_SIZE, KEY_OPTIONS,
                 ).filter(request::has)
                 if (patchFields.isEmpty()) {
@@ -1464,6 +1579,30 @@ internal class DikcizAutomationControlPlane(
                     !request.isNull(KEY_AUTO_SORT)
                 ) {
                     request.requireBooleanField(KEY_AUTO_SORT)
+                }
+                if (request.has(KEY_SHOW_SEARCH)) {
+                    request.requireBooleanField(KEY_SHOW_SEARCH)
+                }
+                if (request.has(KEY_TOP_COUNT) &&
+                    !request.isNull(KEY_TOP_COUNT)
+                ) {
+                    val topCount = request.opt(KEY_TOP_COUNT)
+                    if (topCount !is Number ||
+                        topCount.toLong().toDouble() !=
+                        topCount.toDouble() ||
+                        topCount.toLong() !in
+                        DikcizCategoriesWidgetCodec
+                            .MINIMUM_TOP_COUNT.toLong()..
+                        DikcizCategoriesWidgetCodec
+                            .MAXIMUM_TOP_COUNT.toLong()
+                    ) {
+                        throw DikcizAutomationRequestException(
+                            ERROR_VALIDATION_FAILED,
+                            "topCount must be null (one row) or " +
+                                "${DikcizCategoriesWidgetCodec.MINIMUM_TOP_COUNT} through " +
+                                "${DikcizCategoriesWidgetCodec.MAXIMUM_TOP_COUNT}",
+                        )
+                    }
                 }
                 if (request.has(KEY_MAX_COUNT) &&
                     !request.isNull(KEY_MAX_COUNT)
@@ -1754,6 +1893,21 @@ internal class DikcizAutomationControlPlane(
                     )
                 }
             }
+            TYPE_CATEGORIES_LIST -> {
+                if (request.has(KEY_LIMIT)) {
+                    request.requireBoundedInt(
+                        KEY_LIMIT, 1, MAXIMUM_CATALOGUE_LIMIT,
+                    )
+                }
+            }
+            TYPE_CATEGORY_SUGGEST -> {
+                if (request.has(KEY_LIMIT)) {
+                    request.requireBoundedInt(
+                        KEY_LIMIT, 1, MAXIMUM_CATALOGUE_LIMIT,
+                    )
+                }
+            }
+            TYPE_CATEGORY_MANAGE -> validateCategoryManage(request)
             TYPE_PROFILES_LIST -> Unit
             TYPE_PROFILE_SWITCH -> {
                 request.requireBoundedString(KEY_PROFILE_ID, MAXIMUM_ID_CHARACTERS)
@@ -2590,6 +2744,9 @@ internal class DikcizAutomationControlPlane(
         const val KEY_INCLUDE_HIDDEN = "includeHidden"
         const val KEY_PATCH = "patch"
         const val KEY_PROFILE_ID = "profileId"
+        const val KEY_CATEGORY_ID = "categoryId"
+        const val KEY_TOP_COUNT = "topCount"
+        const val KEY_SHOW_SEARCH = "showSearch"
         const val KEY_PROVIDER_ID = "providerId"
         const val KEY_ACTION_ID = "actionId"
         const val KEY_FILTER = "filter"
@@ -2612,9 +2769,12 @@ internal class DikcizAutomationControlPlane(
         const val ACTION_SAVE_TO_LIBRARY = "saveToLibrary"
         const val ACTION_ADD = "add"
         const val ACTION_RECONFIGURE = "reconfigure"
+        const val ACTION_ASSIGN = "assign"
+        const val ACTION_UNASSIGN = "unassign"
         const val WIDGET_TYPE_HTML = "html"
         const val WIDGET_TYPE_SCRIPT_DASHBOARD = "scriptDashboard"
         const val WIDGET_TYPE_SUGGESTIONS = "suggestions"
+        const val WIDGET_TYPE_CATEGORIES = "categories"
         const val MAXIMUM_ACTION_CHARACTERS = 32
         const val MAXIMUM_PACKAGE_ID_CHARACTERS = 80
         const val MAXIMUM_CATALOGUE_OFFSET = 100_000
@@ -2624,6 +2784,7 @@ internal class DikcizAutomationControlPlane(
         val SUPPORTED_ADD_WIDGET_TYPES = setOf(
             WIDGET_TYPE_HTML, WIDGET_TYPE_APP_GROUP,
             WIDGET_TYPE_SCRIPT_DASHBOARD, WIDGET_TYPE_SUGGESTIONS,
+            WIDGET_TYPE_CATEGORIES,
         )
         val PAGE_AXES = setOf("horizontal", "vertical")
         val PAGE_SIDES = setOf("before", "after")
@@ -2687,6 +2848,9 @@ internal class DikcizAutomationControlPlane(
         const val TYPE_SEARCH_PROVIDERS_UPDATE = "searchProvidersUpdate"
         const val TYPE_SEARCH_PROVIDERS_QUERY = "searchProvidersQuery"
         const val TYPE_SEARCH_PROVIDER_EXECUTE = "searchProviderExecute"
+        const val TYPE_CATEGORIES_LIST = "categoriesList"
+        const val TYPE_CATEGORY_SUGGEST = "categorySuggest"
+        const val TYPE_CATEGORY_MANAGE = "categoryManage"
         const val TYPE_PROFILES_LIST = "profilesList"
         const val TYPE_PROFILE_SWITCH = "profileSwitch"
         const val TYPE_PROFILES_UPDATE = "profilesUpdate"
@@ -2803,6 +2967,7 @@ internal class DikcizAutomationControlPlane(
             ),
             TYPE_PROFILE_SWITCH to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_PROFILE_ID),
             TYPE_PROFILES_UPDATE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_PATCH),
+            TYPE_CATEGORY_MANAGE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_ACTION),
             TYPE_DND_SET to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_FILTER),
         ) + (DikcizFileCommands.REQUIRED_FIELDS + DikcizNativeCommands.REQUIRED_FIELDS).mapValues { (_, fields) -> fields + setOf(KEY_REQUEST_ID, KEY_TYPE) }
         val COMMAND_KEYS = mapOf(
@@ -2867,7 +3032,8 @@ internal class DikcizAutomationControlPlane(
                 KEY_REQUEST_ID, KEY_TYPE, KEY_ACTION, KEY_WIDGET_ADDRESS, KEY_CONFIRM, KEY_TITLE,
                 KEY_ENABLED, KEY_LOCKED, KEY_STYLE, KEY_COMPONENT, KEY_DISPLAY_STYLE,
                 KEY_COMPONENTS, KEY_PACKAGE_ID, KEY_SHOW_TITLE,
-                KEY_SHOW_WHY_LABELS, KEY_MAX_COUNT, KEY_AUTO_SORT, KEY_SIZE, KEY_OPTIONS,
+                KEY_SHOW_WHY_LABELS, KEY_MAX_COUNT, KEY_AUTO_SORT,
+                KEY_TOP_COUNT, KEY_SHOW_SEARCH, KEY_SIZE, KEY_OPTIONS,
             ),
             TYPE_THEME_APPLY to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_THEME_ID),
             TYPE_LAUNCHER_CATALOGUE to setOf(KEY_REQUEST_ID, KEY_TYPE),
@@ -2910,6 +3076,13 @@ internal class DikcizAutomationControlPlane(
             ),
             TYPE_SEARCH_PROVIDER_EXECUTE to setOf(
                 KEY_REQUEST_ID, KEY_TYPE, KEY_PROVIDER_ID, KEY_ACTION_ID, KEY_QUERY,
+            ),
+            TYPE_CATEGORIES_LIST to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_LIMIT),
+            TYPE_CATEGORY_SUGGEST to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_LIMIT),
+            TYPE_CATEGORY_MANAGE to setOf(
+                KEY_REQUEST_ID, KEY_TYPE, KEY_ACTION, KEY_CATEGORY_ID,
+                KEY_TITLE, KEY_COMPONENT, KEY_COMPONENTS, KEY_CONFIRM,
+                KEY_EXPECTED_CONFIG_REVISION,
             ),
             TYPE_PROFILES_LIST to setOf(KEY_REQUEST_ID, KEY_TYPE),
             TYPE_PROFILE_SWITCH to setOf(

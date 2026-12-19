@@ -7,6 +7,42 @@ nav_order: 10
 
 # Changelog
 
+## [0.78.0] - 2026-12-19
+
+### Added
+
+- **App categories are first-class configuration**
+  (`launcher.categories`): named membership lists
+  independent of placed widgets. Until the first category
+  write, categories are implicit — derived from enabled
+  app-group widgets (group widget id = category id) — and
+  the first write materialises that derivation, so nothing
+  changes until categories are edited. An app may belong
+  to several categories; membership is per package.
+  Older builds preserve the namespace but ignore it.
+- **Category MCP tools** (194 tools):
+  `frecency_categories_list` (categories plus ungrouped
+  apps), `frecency_category_suggest` (local heuristic over
+  label/package/existing groups, no network), and
+  `frecency_category_manage` (create/rename/delete,
+  assign/unassign; CAS, journaled for undo). New grant
+  bundles `launcher.read.v6` (list/suggest) and
+  `launcher.edit.v7` (plus manage); existing bundle
+  holders gain nothing.
+- **Native Categories widget**: placeable full-page (the
+  second-page catalogue). Top-frecency row first, then
+  each category with members frecency-ordered, then
+  Ungrouped; search/filter field; unified
+  `widgetManage` size/options plus `topCount`/`showSearch`.
+  It renders from category config with no manual tiles:
+  drag a tile between sections (or long-press for the
+  move menu) to edit the underlying membership, which
+  persists to config and is reflected by
+  `frecency_categories_list`. The Frequent widget's
+  category sections now read the same effective
+  categories. A placed categories widget does not load
+  on builds before 0.78.0.
+
 ## [0.77.0] - 2026-12-19
 
 ### Changed

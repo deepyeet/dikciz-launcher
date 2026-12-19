@@ -166,6 +166,11 @@ internal object DikcizCapabilities {
             listOf("sharedStorage"),
         ),
         Feature(
+            "launcher.categories",
+            listOf("categoriesList", "categorySuggest", "categoryManage"),
+            listOf("sharedStorage"),
+        ),
+        Feature(
             "device.dnd",
             listOf("dndGet", "dndSet"),
             listOf("notificationPolicy"),

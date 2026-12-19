@@ -708,7 +708,9 @@ Bundles (new IDs only; existing bundles gain nothing):
 `appearanceGet`, and `controlPortsGet` to the read surface;
 `launcher.edit.v6` adds those reads plus `loggingSet` and
 `appearanceSet` (non-themeFile scopes); `diagnostics.read` grants
-the five diagnostics tools. `scriptManage` is explicit-grant or
+the five diagnostics tools. `launcher.read.v6` adds
+`categoriesList` and `categorySuggest`; `launcher.edit.v7` adds
+those plus `categoryManage` (0.78.0 app categories). `scriptManage` is explicit-grant or
 script-bucket only, in no bundle.
 
 Classified patch updates (`bridgesUpdate`, `privilegedUpdate`,

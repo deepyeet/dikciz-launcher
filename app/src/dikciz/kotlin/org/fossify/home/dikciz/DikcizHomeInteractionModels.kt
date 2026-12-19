@@ -502,6 +502,7 @@ internal enum class NativeWidgetType(val automationID: String) {
     Html("html"),
     ScriptDashboard("script-dashboard"),
     Suggestions("suggestions"),
+    Categories("categories"),
 }
 
 internal data class ProviderWidgetPickerEntry(

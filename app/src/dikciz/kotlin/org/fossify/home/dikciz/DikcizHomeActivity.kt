@@ -171,6 +171,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         mutableMapOf<String, DikcizSuggestionsWidgetView>()
     private var lastSuggestionEntries:
         List<DikcizSuggestionStripView.Entry> = emptyList()
+    /** Live placed categories widgets by widget id (0.78.0). */
+    private val categoriesWidgetViews =
+        mutableMapOf<String, DikcizCategoriesWidgetView>()
+    private val registeredCategorySemanticIDs = mutableSetOf<String>()
     private lateinit var horizontalPageIndicator: DikcizPageIndicatorView
     private lateinit var launcherContent: LinearLayout
     private lateinit var pageArea: FrameLayout
@@ -950,6 +954,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
         pruneSuggestionsWidgetViews()
         registerSuggestionAutomationViews()
+        pruneCategoriesWidgetViews()
+        registerCategoryAutomationViews()
         appIconCache.trimToHalf()
     }
 
@@ -5187,6 +5193,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         // masking bounds for the destination page only; the
         // previous page's nodes must not stay tappable.
         bindSuggestionsWidgets()
+        bindCategoriesWidgets()
         configurePageIndicators(configuration, selectedPage)
         registerAutomationView(SEMANTIC_ID_PAGE_CANVAS, widgetContainer)
         setEditingControlsEnabled(!isSafeMode)
@@ -5306,6 +5313,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         // prune dead views and rebind at current capacity now,
         // not on the next async dock refresh.
         bindSuggestionsWidgets()
+        bindCategoriesWidgets()
     }
 
     private fun canReuseWidgetSurface(previous: HomeWidget, current: HomeWidget): Boolean {
@@ -5638,6 +5646,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         this, widget, isEnabled, widgetFrame,
                         isEditingLocked,
                     )
+                    is CategoriesHomeWidget -> addCategoriesWidgetContent(
+                        this, widget, isEnabled, widgetFrame,
+                        isEditingLocked,
+                    )
                 }
                 if (!isEnabled) {
                     addView(createDisabledWidgetView())
@@ -5694,6 +5706,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             is HtmlHomeWidget -> Unit
             is ScriptDashboardHomeWidget -> Unit
             is SuggestionsHomeWidget -> Unit
+            is CategoriesHomeWidget -> Unit
             is AppHomeWidget,
             is AppGroupHomeWidget,
             is ProviderHomeWidget,
@@ -5959,6 +5972,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 is ScriptDashboardHomeWidget -> null
                 is SuggestionsHomeWidget -> createWidgetEditButton(widget) {
                     showEditSuggestionsWidgetDialog(widget)
+                }
+                is CategoriesHomeWidget -> createWidgetEditButton(widget) {
+                    showEditCategoriesWidgetDialog(widget)
                 }
             }
             addView(createWidgetActionRow(listOfNotNull(editAction, resizeAction)))
@@ -9071,6 +9087,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 searchProvidersQueryAutomation(command)
             DikcizAutomationControlPlane.TYPE_SEARCH_PROVIDER_EXECUTE ->
                 searchProviderExecuteAutomation(command)
+            DikcizAutomationControlPlane.TYPE_CATEGORIES_LIST ->
+                categoriesListAutomation(command)
+            DikcizAutomationControlPlane.TYPE_CATEGORY_SUGGEST ->
+                categorySuggestAutomation(command)
+            DikcizAutomationControlPlane.TYPE_CATEGORY_MANAGE ->
+                categoryManageAutomation(command)
             DikcizAutomationControlPlane.TYPE_PROFILES_LIST ->
                 profilesListAutomation()
             DikcizAutomationControlPlane.TYPE_PROFILE_SWITCH ->
@@ -9838,6 +9860,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         is ProviderHomeWidget -> built.copy(id = uniqueId)
                         is ScriptDashboardHomeWidget -> built.copy(id = uniqueId)
                         is SuggestionsHomeWidget -> built.copy(id = uniqueId)
+                        is CategoriesHomeWidget -> built.copy(id = uniqueId)
                     }
                 } else {
                     built
@@ -9874,6 +9897,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     "title", "enabled", "locked", "style", "component",
                     "displayStyle", "components", "showTitle",
                     "showWhyLabels", "maxCount", "autoSort",
+                    "topCount", "showSearch",
                     "size", "options",
                 ).filter(operation::has)
                 val isUnlockOnly = patchFields == listOf("locked") &&
@@ -10246,6 +10270,21 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     DikcizAutomationControlPlane.KEY_MAX_COUNT,
                     widget.maxCount ?: JSONObject.NULL,
                 )
+            is CategoriesHomeWidget -> document
+                .put(
+                    DikcizAutomationControlPlane.KEY_TOP_COUNT,
+                    widget.topCount ?: JSONObject.NULL,
+                )
+                .put(
+                    DikcizAutomationControlPlane.KEY_SHOW_SEARCH,
+                    widget.showSearch,
+                )
+                .put(
+                    "categoryCount",
+                    homeConfiguration?.let {
+                        DikcizCategories.effective(it).size
+                    } ?: 0,
+                )
         }
         return document
     }
@@ -10367,6 +10406,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             DikcizAutomationControlPlane.KEY_SHOW_WHY_LABELS,
             DikcizAutomationControlPlane.KEY_MAX_COUNT,
             DikcizAutomationControlPlane.KEY_AUTO_SORT,
+            DikcizAutomationControlPlane.KEY_TOP_COUNT,
+            DikcizAutomationControlPlane.KEY_SHOW_SEARCH,
             DikcizAutomationControlPlane.KEY_SIZE,
             DikcizAutomationControlPlane.KEY_OPTIONS,
         ).filter(request::has)
@@ -10476,6 +10517,17 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             widget !is AppGroupHomeWidget
         ) {
             rejectField("autoSort", "non-appGroup")
+        }
+        if (widget !is CategoriesHomeWidget) {
+            if (request.has(DikcizAutomationControlPlane.KEY_TOP_COUNT)) {
+                rejectField("topCount", "non-categories")
+            }
+            if (request.has(
+                    DikcizAutomationControlPlane.KEY_SHOW_SEARCH,
+                )
+            ) {
+                rejectField("showSearch", "non-categories")
+            }
         }
         val patched = when (widget) {
             is HtmlHomeWidget -> {
@@ -10589,6 +10641,48 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         widget.showWhyLabels
                     },
                     maxCount = suggestionsMaxCountPatch(widget),
+                )
+            }
+            is CategoriesHomeWidget -> {
+                if (request.has(DikcizAutomationControlPlane.KEY_SHOW_TITLE)) rejectField("showTitle", "categories")
+                rejectSuggestionsFields("categories")
+                if (request.has(DikcizAutomationControlPlane.KEY_COMPONENT)) rejectField("component", "categories")
+                if (request.has(DikcizAutomationControlPlane.KEY_DISPLAY_STYLE)) rejectField("displayStyle", "categories")
+                if (request.has(DikcizAutomationControlPlane.KEY_COMPONENTS)) rejectField("components", "categories")
+                widget.copy(
+                    title = title,
+                    enabled = enabled,
+                    locked = locked,
+                    style = style,
+                    topCount = if (
+                        request.has(
+                            DikcizAutomationControlPlane.KEY_TOP_COUNT,
+                        )
+                    ) {
+                        try {
+                            DikcizCategoriesWidgetCodec.parseTopCount(
+                                request, "widgetManage patch",
+                            )
+                        } catch (exception: HomeConfigException) {
+                            throw launcherFailure(
+                                "validation_failed",
+                                exception.message.orEmpty(),
+                            )
+                        }
+                    } else {
+                        widget.topCount
+                    },
+                    showSearch = if (
+                        request.has(
+                            DikcizAutomationControlPlane.KEY_SHOW_SEARCH,
+                        )
+                    ) {
+                        request.getBoolean(
+                            DikcizAutomationControlPlane.KEY_SHOW_SEARCH,
+                        )
+                    } else {
+                        widget.showSearch
+                    },
                 )
             }
         }
@@ -10735,7 +10829,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         return JSONObject()
             .put("widgetPackages", widgetPackages)
-            .put("widgetTypes", JSONArray(listOf("html", "appGroup", "scriptDashboard", "suggestions")))
+            .put("widgetTypes", JSONArray(listOf("html", "appGroup", "scriptDashboard", "suggestions", "categories")))
             .put("themes", themes)
             .put("selectedThemeId", configuration.selectedThemeID ?: JSONObject.NULL)
             .put("themeState", configuration.themeState(catalog).persistedValue)
@@ -13093,6 +13187,328 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
     }
 
+    /**
+     * Category document with hidden members redacted for
+     * actors without hidden authority, matching app-group
+     * widget documents. Ungrouped/suggestions exclude hidden
+     * apps on the same terms.
+     */
+    private fun categoriesDocument(
+        configuration: HomeConfiguration,
+        limit: Int,
+    ): JSONObject {
+        val categories = DikcizCategories.effective(configuration)
+        val grouped = DikcizCategories.groupedPackages(categories)
+        val hidden = configuration.frecency.hiddenPackages
+        val redact = !actorMaySeeHidden()
+        val ungroupedAll = launchableApps()
+            .filter { app ->
+                app.component.packageName !in grouped &&
+                    app.component.packageName != packageName &&
+                    (!redact || app.component.packageName !in hidden)
+            }
+            .distinctBy { it.component.packageName }
+            .sortedBy { it.label.lowercase() }
+        val documentCategories = if (redact && hidden.isNotEmpty()) {
+            categories.map { category ->
+                category.copy(
+                    components = category.components.filter {
+                        it.substringBefore('/') !in hidden
+                    },
+                )
+            }
+        } else {
+            categories
+        }
+        return DikcizCategoriesCodec.resultJson(
+            configuration,
+            ungroupedAll.take(limit).map { app ->
+                JSONObject()
+                    .put("label", app.label)
+                    .put(
+                        "component",
+                        app.component.flattenToString(),
+                    )
+                    .put("packageName", app.component.packageName)
+            },
+            ungroupedAll.size,
+            documentCategories,
+        )
+    }
+
+    private fun categoriesListAutomation(
+        command: DikcizAutomationCommand,
+    ): JSONObject {
+        val configuration = t4Configuration()
+        val limit = command.request.optInt(
+            DikcizAutomationControlPlane.KEY_LIMIT, 512,
+        )
+        return categoriesDocument(configuration, limit)
+            .put("configRevision", t4Revision(configuration))
+    }
+
+    private fun categorySuggestAutomation(
+        command: DikcizAutomationCommand,
+    ): JSONObject {
+        val configuration = t4Configuration()
+        val categories = DikcizCategories.effective(configuration)
+        val grouped = DikcizCategories.groupedPackages(categories)
+        val hidden = configuration.frecency.hiddenPackages
+        val redact = !actorMaySeeHidden()
+        val ungrouped = launchableApps()
+            .filter { app ->
+                app.component.packageName !in grouped &&
+                    app.component.packageName != packageName &&
+                    (!redact || app.component.packageName !in hidden)
+            }
+            .distinctBy { it.component.packageName }
+        val suggestions = DikcizCategorySuggester.suggest(
+            ungrouped,
+            categories,
+        ) { category -> resolveAppGroupMembers(category.components) }
+        val limit = command.request.optInt(
+            DikcizAutomationControlPlane.KEY_LIMIT, 512,
+        )
+        return JSONObject()
+            .put(
+                "suggestions",
+                JSONArray(suggestions.take(limit).map { suggestion ->
+                    JSONObject()
+                        .put("label", suggestion.label)
+                        .put("component", suggestion.component)
+                        .put("packageName", suggestion.packageName)
+                        .put(
+                            "categoryId",
+                            suggestion.categoryId ?: JSONObject.NULL,
+                        )
+                        .put(
+                            "categoryTitle",
+                            suggestion.categoryTitle ?: JSONObject.NULL,
+                        )
+                        .put(
+                            "suggestedNewCategory",
+                            suggestion.suggestedNewCategory
+                                ?: JSONObject.NULL,
+                        )
+                        .put("score", suggestion.score)
+                        .put("confidence", suggestion.confidence)
+                        .put("reasons", JSONArray(suggestion.reasons))
+                }),
+            )
+            .put("suggestionCount", suggestions.size)
+            .put("ungroupedCount", ungrouped.size)
+            .put(
+                "materialized",
+                DikcizCategories.isMaterialized(configuration),
+            )
+            .put("configRevision", t4Revision(configuration))
+    }
+
+    private fun categoryManageAutomation(
+        command: DikcizAutomationCommand,
+    ): JSONObject {
+        val request = command.request
+        val action = request.getString(
+            DikcizAutomationControlPlane.KEY_ACTION,
+        )
+        var resultCategoryId: String? = null
+        var changed = false
+        val (_, updated) = t4Mutate(
+            command, "categoryManage $action",
+        ) { configuration ->
+            val categories =
+                DikcizCategories.effective(configuration).toMutableList()
+            fun find(id: String): Int {
+                val index = categories.indexOfFirst { it.id == id }
+                if (index < 0) {
+                    throw launcherFailure(
+                        "category_not_found",
+                        "Category $id does not exist",
+                    )
+                }
+                return index
+            }
+            fun components(): List<String> {
+                val values = mutableListOf<String>()
+                if (request.has(
+                        DikcizAutomationControlPlane.KEY_COMPONENT,
+                    )
+                ) {
+                    values += request.getString(
+                        DikcizAutomationControlPlane.KEY_COMPONENT,
+                    )
+                }
+                if (request.has(
+                        DikcizAutomationControlPlane.KEY_COMPONENTS,
+                    )
+                ) {
+                    val array = request.getJSONArray(
+                        DikcizAutomationControlPlane.KEY_COMPONENTS,
+                    )
+                    for (index in 0 until array.length()) {
+                        values += array.getString(index)
+                    }
+                }
+                return values.distinctBy { it.substringBefore('/') }
+            }
+            when (action) {
+                DikcizAutomationControlPlane.ACTION_CREATE -> {
+                    val title = request.getString(
+                        DikcizAutomationControlPlane.KEY_TITLE,
+                    ).trim()
+                    if (title.isEmpty() || title.length >
+                        DikcizCategoriesConfiguration
+                            .MAXIMUM_TITLE_CHARACTERS
+                    ) {
+                        throw launcherFailure(
+                            "validation_failed",
+                            "title must be 1 to " +
+                                "${DikcizCategoriesConfiguration.MAXIMUM_TITLE_CHARACTERS} characters",
+                        )
+                    }
+                    if (categories.size >=
+                        DikcizCategoriesConfiguration.MAXIMUM_CATEGORIES
+                    ) {
+                        throw launcherFailure(
+                            "validation_failed",
+                            "at most " +
+                                "${DikcizCategoriesConfiguration.MAXIMUM_CATEGORIES} categories",
+                        )
+                    }
+                    val id = if (request.has(
+                            DikcizAutomationControlPlane.KEY_CATEGORY_ID,
+                        )
+                    ) {
+                        request.getString(
+                            DikcizAutomationControlPlane.KEY_CATEGORY_ID,
+                        )
+                    } else {
+                        DikcizCategories.newCategoryId(title, categories)
+                    }
+                    if (categories.any {
+                            it.id.equals(id, ignoreCase = true)
+                        }
+                    ) {
+                        throw launcherFailure(
+                            "category_exists",
+                            "Category $id already exists",
+                        )
+                    }
+                    categories += DikcizAppCategory(
+                        id = id,
+                        title = title,
+                        components = components(),
+                    )
+                    resultCategoryId = id
+                    changed = true
+                }
+                DikcizAutomationControlPlane.ACTION_RENAME -> {
+                    val id = request.getString(
+                        DikcizAutomationControlPlane.KEY_CATEGORY_ID,
+                    )
+                    val title = request.getString(
+                        DikcizAutomationControlPlane.KEY_TITLE,
+                    ).trim()
+                    if (title.isEmpty() || title.length >
+                        DikcizCategoriesConfiguration
+                            .MAXIMUM_TITLE_CHARACTERS
+                    ) {
+                        throw launcherFailure(
+                            "validation_failed",
+                            "title must be 1 to " +
+                                "${DikcizCategoriesConfiguration.MAXIMUM_TITLE_CHARACTERS} characters",
+                        )
+                    }
+                    val index = find(id)
+                    changed = categories[index].title != title
+                    categories[index] =
+                        categories[index].copy(title = title)
+                    resultCategoryId = id
+                }
+                DikcizAutomationControlPlane.ACTION_DELETE -> {
+                    val id = request.getString(
+                        DikcizAutomationControlPlane.KEY_CATEGORY_ID,
+                    )
+                    if (!request.optBoolean(
+                            DikcizAutomationControlPlane.KEY_CONFIRM,
+                        )
+                    ) {
+                        throw launcherFailure(
+                            "confirmation_required",
+                            "categoryManage delete requires confirm true",
+                        )
+                    }
+                    categories.removeAt(find(id))
+                    resultCategoryId = id
+                    changed = true
+                }
+                DikcizAutomationControlPlane.ACTION_ASSIGN,
+                DikcizAutomationControlPlane.ACTION_UNASSIGN,
+                -> {
+                    val id = request.getString(
+                        DikcizAutomationControlPlane.KEY_CATEGORY_ID,
+                    )
+                    val index = find(id)
+                    val category = categories[index]
+                    val packages = category.packages.toMutableSet()
+                    var members = category.components
+                    for (component in components()) {
+                        val packageName =
+                            component.substringBefore('/')
+                        if (action ==
+                            DikcizAutomationControlPlane.ACTION_ASSIGN
+                        ) {
+                            if (packageName !in packages) {
+                                if (members.size >=
+                                    DikcizCategoriesConfiguration
+                                        .MAXIMUM_COMPONENTS
+                                ) {
+                                    throw launcherFailure(
+                                        "validation_failed",
+                                        "category holds at most " +
+                                            "${DikcizCategoriesConfiguration.MAXIMUM_COMPONENTS} apps",
+                                    )
+                                }
+                                members = members + component
+                                packages += packageName
+                                changed = true
+                            }
+                        } else if (packageName in packages) {
+                            members = members.filterNot {
+                                it.substringBefore('/') == packageName
+                            }
+                            packages -= packageName
+                            changed = true
+                        }
+                    }
+                    categories[index] =
+                        category.copy(components = members)
+                    resultCategoryId = id
+                }
+                else -> throw launcherFailure(
+                    "validation_failed",
+                    "action must be create, rename, delete, " +
+                        "assign, or unassign",
+                )
+            }
+            DikcizCategories.withCategories(configuration, categories)
+        }
+        return categoriesDocument(updated, 512)
+            .put(DikcizAutomationControlPlane.KEY_ACTION, action)
+            .put(
+                DikcizAutomationControlPlane.KEY_CATEGORY_ID,
+                resultCategoryId ?: JSONObject.NULL,
+            )
+            .put("changed", changed)
+            .put(
+                KEY_DOWNGRADE_WARNING,
+                "launcher.categories is preserved but ignored by " +
+                    "builds before 0.78.0; a placed categories " +
+                    "widget does not load there.",
+            )
+            .put("configRevision", t4Revision(updated))
+    }
+
     private fun profilesListAutomation(): JSONObject =
         DikcizProfilesCodec.resultJson(t4Configuration())
             .put("configRevision", t4Revision(t4Configuration()))
@@ -13365,6 +13781,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             DikcizAutomationControlPlane.WIDGET_TYPE_APP_GROUP -> DikcizWidgetSpans.appGroup(nativeGrid())
             AUTOMATION_WIDGET_TYPE_SCRIPT_DASHBOARD -> DikcizWidgetSpans.SCRIPT_DASHBOARD
             AUTOMATION_WIDGET_TYPE_SUGGESTIONS -> DikcizWidgetSpans.SUGGESTIONS
+            AUTOMATION_WIDGET_TYPE_CATEGORIES -> DikcizGridSpan(
+                columnSpan = nativeGrid().columns,
+                rowSpan = nativeGrid().rows,
+            )
             else -> throw automationFailure(MESSAGE_UNSUPPORTED_WIDGET_TYPE)
         }
     }
@@ -13419,6 +13839,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 cell = cell,
             )
 
+            AUTOMATION_WIDGET_TYPE_CATEGORIES -> CategoriesHomeWidget(
+                id = widgetID,
+                title = title,
+                enabled = true,
+                cell = cell,
+            )
+
             else -> throw automationFailure(MESSAGE_UNSUPPORTED_WIDGET_TYPE)
         }
     }
@@ -13431,6 +13858,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 getString(R.string.dikciz_script_dashboard_widget_title)
             AUTOMATION_WIDGET_TYPE_SUGGESTIONS ->
                 getString(R.string.dikciz_suggestions_title)
+            AUTOMATION_WIDGET_TYPE_CATEGORIES ->
+                getString(R.string.dikciz_categories_title)
 
             else -> throw automationFailure(MESSAGE_UNSUPPORTED_WIDGET_TYPE)
         }
@@ -13630,6 +14059,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             is ProviderHomeWidget,
             is ScriptDashboardHomeWidget,
             is SuggestionsHomeWidget,
+            is CategoriesHomeWidget,
             -> false
         }
     }
@@ -16526,6 +16956,304 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         )
     }
 
+    private fun pruneCategoriesWidgetViews() {
+        if (!::pageCanvasHost.isInitialized) {
+            categoriesWidgetViews.clear()
+            return
+        }
+        val liveIDs = homeConfiguration?.pages
+            ?.flatMap { it.widgets }
+            ?.filterIsInstance<CategoriesHomeWidget>()
+            ?.map { it.id }?.toSet()
+        val iterator = categoriesWidgetViews.entries.iterator()
+        while (iterator.hasNext()) {
+            val (widgetID, view) = iterator.next()
+            var ancestor: View? = view
+            var attached = false
+            while (ancestor != null) {
+                if (ancestor === pageCanvasHost) {
+                    attached = true
+                    break
+                }
+                ancestor = ancestor.parent as? View
+            }
+            if (!attached ||
+                (liveIDs != null && widgetID !in liveIDs)
+            ) {
+                iterator.remove()
+            }
+        }
+    }
+
+    private fun registerCategoryAutomationViews() {
+        registeredCategorySemanticIDs.forEach(automationViews::remove)
+        registeredCategorySemanticIDs.clear()
+        categoriesWidgetViews.forEach { (widgetID, view) ->
+            if (!view.isShown) return@forEach
+            val containerID = "$SEMANTIC_CATEGORIES:$widgetID"
+            registerAutomationView(containerID, view)
+            registeredCategorySemanticIDs += containerID
+            view.tileViews.forEach { (entry, tile) ->
+                val tileID = "$containerID:${entry.component}"
+                registerAutomationView(tileID, tile)
+                registeredCategorySemanticIDs += tileID
+            }
+        }
+    }
+
+    /** Bind category sections into every live categories widget. */
+    private fun bindCategoriesWidgets() {
+        pruneCategoriesWidgetViews()
+        val configuration = homeConfiguration ?: return
+        val widgets = configuration.pages.flatMap { page ->
+            page.widgets.filterIsInstance<CategoriesHomeWidget>()
+                .map { page to it }
+        }
+        widgets.forEach { (page, widget) ->
+            val view = categoriesWidgetViews[widget.id]
+                ?: return@forEach
+            view.editingEnabled = widget.enabled && !widget.locked &&
+                !page.locked && !isSafeMode
+            view.setSections(
+                if (widget.enabled) {
+                    categorySections(configuration, widget)
+                } else {
+                    emptyList()
+                },
+                widget.columns,
+                widget.iconSizeDp,
+                widget.showLabels,
+                widget.showSearch,
+            )
+        }
+        registerCategoryAutomationViews()
+    }
+
+    /**
+     * Sections for the categories widget: top-frecency row,
+     * then each effective category (members frecency-ordered),
+     * then Ungrouped. Hidden/excluded/self never render.
+     */
+    private fun categorySections(
+        configuration: HomeConfiguration,
+        widget: CategoriesHomeWidget,
+    ): List<DikcizCategorySection> {
+        val frecency = configuration.frecency
+        val blocked = frecency.hiddenPackages +
+            frecency.excludedPackages + packageName
+        val catalogue = launchableApps()
+            .filter { it.component.packageName !in blocked }
+            .distinctBy { it.component.packageName }
+        val byPackage = catalogue.associateBy {
+            it.component.packageName
+        }
+        fun ordered(
+            apps: List<DikcizLaunchableApp>,
+        ): List<DikcizLaunchableApp> = DikcizCategories.frecencyOrder(
+            apps,
+            packageName = { it.component.packageName },
+            label = { it.label },
+            scores = lastFrecencyScores,
+            pinIndexByPackage = lastFrecencyPins,
+        )
+        fun entry(
+            app: DikcizLaunchableApp,
+            sourceCategoryId: String?,
+            ungrouped: Boolean = false,
+        ): DikcizCategoryTileEntry {
+            val iconCapDp = widget.iconSizeDp
+                ?: APP_SHORTCUT_ICON_MAXIMUM_DP
+            return DikcizCategoryTileEntry(
+                label = app.label,
+                component = app.component.flattenToString(),
+                packageName = app.component.packageName,
+                icon = appIconCache.icon(
+                    app.component, densityPixels(iconCapDp),
+                ) ?: appIconCache.packageIcon(
+                    app.component.packageName,
+                    densityPixels(iconCapDp),
+                ) ?: getDrawable(
+                    android.R.drawable.sym_def_app_icon,
+                ),
+                sourceCategoryId = sourceCategoryId,
+                ungrouped = ungrouped,
+            )
+        }
+        val categories = DikcizCategories.effective(configuration)
+        val grouped = DikcizCategories.groupedPackages(categories)
+        val columns = widget.columns
+            ?: DikcizCategoriesWidgetView.DEFAULT_COLUMNS
+        val sections = mutableListOf<DikcizCategorySection>()
+        val topCount = widget.topCount ?: columns
+        if (topCount > 0) {
+            sections += DikcizCategorySection(
+                categoryId = null,
+                title = getString(R.string.dikciz_categories_top_apps),
+                entries = ordered(catalogue).take(topCount)
+                    .map { entry(it, null) },
+                isTopRow = true,
+            )
+        }
+        for (category in categories) {
+            val members = category.components
+                .mapNotNull { byPackage[it.substringBefore('/')] }
+                .distinctBy { it.component.packageName }
+            sections += DikcizCategorySection(
+                categoryId = category.id,
+                title = category.title,
+                entries = ordered(members)
+                    .map { entry(it, category.id) },
+            )
+        }
+        val ungrouped = catalogue.filter {
+            it.component.packageName !in grouped
+        }
+        sections += DikcizCategorySection(
+            categoryId = null,
+            title = getString(R.string.dikciz_categories_ungrouped),
+            entries = ordered(ungrouped)
+                .map { entry(it, null, ungrouped = true) },
+            isUngrouped = true,
+        )
+        return sections
+    }
+
+    /**
+     * Persist a drag/menu membership move. Same config write
+     * path as other UI edits (journaled, undoable); MCP
+     * categoriesList reads the same namespace.
+     */
+    private fun moveCategoryEntry(
+        entry: DikcizCategoryTileEntry,
+        toCategoryId: String?,
+    ) {
+        val configuration = homeConfiguration ?: return
+        // Dragging within Ungrouped is a no-op; only the top
+        // row dropped on Ungrouped ungroups everywhere.
+        if (entry.ungrouped && toCategoryId == null) return
+        DikcizCategories.moved(
+            DikcizCategories.effective(configuration),
+            entry.component,
+            entry.sourceCategoryId,
+            toCategoryId,
+        ) ?: return
+        updateConfiguration { current ->
+            val next = DikcizCategories.moved(
+                DikcizCategories.effective(current),
+                entry.component,
+                entry.sourceCategoryId,
+                toCategoryId,
+            ) ?: return@updateConfiguration current
+            DikcizCategories.withCategories(current, next)
+        }
+        dikcizLogger.info(
+            EVENT_WIDGET_MANAGED,
+            mapOf(FIELD_ACTION to "categoryMove"),
+        )
+    }
+
+    /** Long-press menu: accessible alternative to dragging. */
+    private fun showCategoryEntryMenu(entry: DikcizCategoryTileEntry) {
+        val configuration = homeConfiguration ?: return
+        val categories = DikcizCategories.effective(configuration)
+        val labels = mutableListOf<String>()
+        val actions = mutableListOf<() -> Unit>()
+        for (category in categories) {
+            if (category.id == entry.sourceCategoryId) continue
+            val alreadyMember =
+                entry.packageName in category.packages
+            if (alreadyMember && entry.sourceCategoryId == null) {
+                continue
+            }
+            labels += getString(
+                if (entry.sourceCategoryId != null) {
+                    R.string.dikciz_categories_move_to
+                } else {
+                    R.string.dikciz_categories_add_to
+                },
+                category.title,
+            )
+            actions += { moveCategoryEntry(entry, category.id) }
+        }
+        if (entry.sourceCategoryId != null) {
+            val source = categories.firstOrNull {
+                it.id == entry.sourceCategoryId
+            }
+            labels += getString(
+                R.string.dikciz_categories_remove_from,
+                source?.title ?: entry.sourceCategoryId,
+            )
+            actions += { moveCategoryEntry(entry, null) }
+        }
+        if (!entry.ungrouped &&
+            categories.any { entry.packageName in it.packages }
+        ) {
+            labels += getString(R.string.dikciz_categories_ungroup)
+            actions += {
+                moveCategoryEntry(
+                    entry.copy(sourceCategoryId = null),
+                    null,
+                )
+            }
+        }
+        if (labels.isEmpty()) return
+        showActiveDialog(
+            panelDialogBuilder()
+                .setTitle(entry.label)
+                .setItems(labels.toTypedArray()) { _, which ->
+                    actions[which]()
+                }
+                .setNegativeButton(R.string.dikciz_dialog_cancel, null)
+                .create(),
+        )
+    }
+
+    private fun addCategoriesWidgetContent(
+        container: LinearLayout,
+        widget: CategoriesHomeWidget,
+        isEnabled: Boolean,
+        widgetFrame: View,
+        isEditingLocked: Boolean,
+    ) {
+        val view = DikcizCategoriesWidgetView(this).apply {
+            id = R.id.dikciz_categories
+            editingEnabled = isEnabled && !isEditingLocked &&
+                !isSafeMode
+            onLaunch = { entry ->
+                ComponentName.unflattenFromString(entry.component)
+                    ?.let { launchExplicitComponent(it) }
+            }
+            onTileMenu = { entry -> showCategoryEntryMenu(entry) }
+            onMove = { entry, toCategoryId ->
+                moveCategoryEntry(entry, toCategoryId)
+            }
+            onWidgetLongPressed = {
+                if (!isEditingLocked) {
+                    showWidgetEditActions(widget, widgetFrame)
+                }
+            }
+            onRendered = { registerCategoryAutomationViews() }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.MATCH_PARENT,
+            )
+        }
+        categoriesWidgetViews[widget.id] = view
+        container.addView(view)
+        val configuration = homeConfiguration
+        view.setSections(
+            if (isEnabled && configuration != null) {
+                categorySections(configuration, widget)
+            } else {
+                emptyList()
+            },
+            widget.columns,
+            widget.iconSizeDp,
+            widget.showLabels,
+            widget.showSearch,
+        )
+    }
+
     private fun registerDrawerSuggestionAutomationViews() {
         registeredDrawerSuggestionSemanticIDs
             .forEach(automationViews::remove)
@@ -16656,9 +17384,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         dockView.dockHeightDp = chrome.dockHeightDp
         val suggestionsEnabled =
             configuration.frecency.suggestionsEnabled
+        val hasCategoriesWidget = configuration.pages.any { page ->
+            page.widgets.any { it is CategoriesHomeWidget && it.enabled }
+        }
         if (isSafeMode ||
             (chrome.dockMode == DikcizDockMode.Static &&
-                !suggestionsEnabled)
+                !suggestionsEnabled && !hasCategoriesWidget)
         ) {
             dockRefreshGeneration += 1
             dockRefreshPending = false
@@ -16668,6 +17399,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
             lastSuggestionEntries = emptyList()
             bindSuggestionsWidgets()
+            bindCategoriesWidgets()
             dockVariablePackage = null
             DikcizDockRowState.clear()
             return
@@ -16722,6 +17454,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         lastSuggestionEntries =
                             result.suggestionEntries
                         bindSuggestionsWidgets()
+                        bindCategoriesWidgets()
                         // Fresh scores/prediction can reorder
                         // group previews; refresh the tiles.
                         cachedPageAutomationViews.values.forEach { views ->
@@ -16765,7 +17498,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val needsScores = chrome.dockMode ==
             DikcizDockMode.Frecency ||
             chrome.dockMode == DikcizDockMode.Predictive ||
-            frecency.suggestionsEnabled
+            frecency.suggestionsEnabled ||
+            homeConfiguration?.pages?.any { page ->
+                page.widgets.any {
+                    it is CategoriesHomeWidget && it.enabled
+                }
+            } == true
         val breakdowns: List<DikcizFrecencyBreakdown>
         var usageAvailable = false
         if (needsScores) {
@@ -21698,6 +22436,143 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         )
     }
 
+    private fun showEditCategoriesWidgetDialog(
+        widget: CategoriesHomeWidget,
+    ) {
+        val titleInput = EditText(this).apply {
+            hint = getString(R.string.dikciz_dialog_title_hint)
+            contentDescription = getString(
+                R.string.dikciz_dialog_categories_title_input,
+            )
+            setText(widget.title)
+            setSelectAllOnFocus(true)
+        }
+        val showSearchInput = Switch(this).apply {
+            text = getString(
+                R.string.dikciz_dialog_categories_show_search,
+            )
+            contentDescription = text
+            isChecked = widget.showSearch
+        }
+        // Auto (null) = one row of the effective column count.
+        val countOptions: List<Int?> = listOf(null, 0, 4, 8, 12, 16)
+        val countButtons = countOptions.associateWith { count ->
+            RadioButton(this).apply {
+                id = View.generateViewId()
+                text = if (count == null) {
+                    getString(
+                        R.string.dikciz_dialog_categories_top_auto,
+                    )
+                } else {
+                    count.toString()
+                }
+                contentDescription = getString(
+                    R.string.dikciz_dialog_categories_top_option,
+                    text,
+                )
+                isChecked = widget.topCount == count
+            }
+        }
+        val optionsControls = createWidgetOptionsControls(
+            DikcizWidgetOptionsCodec.optionsOf(widget),
+            includeColumns = true,
+        )
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(
+                standardPadding(), NO_PADDING,
+                standardPadding(), NO_PADDING,
+            )
+            addView(titleInput)
+            addView(showSearchInput)
+            addView(optionsControls.view)
+            addView(
+                createSettingsSectionHeading(
+                    getString(
+                        R.string.dikciz_dialog_categories_top_count,
+                    ),
+                ),
+            )
+            addView(RadioGroup(this@DikcizHomeActivity).apply {
+                orientation = RadioGroup.VERTICAL
+                contentDescription = getString(
+                    R.string.dikciz_dialog_categories_top_count,
+                )
+                countButtons.values.forEach(::addView)
+            })
+        }
+        val dialog = DikcizDialogs.builder(this)
+            .setTitle(R.string.dikciz_dialog_edit_categories)
+            .setView(ScrollView(this).apply { addView(form) })
+            .setNegativeButton(R.string.dikciz_dialog_cancel, null)
+            .setPositiveButton(R.string.dikciz_dialog_save, null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener {
+                    val topCount = countButtons.entries
+                        .firstOrNull { (_, button) -> button.isChecked }
+                        ?.key
+                    if (!updateSelectedPage { page ->
+                            page.replaceWidget(widget.id) { current ->
+                                (current as CategoriesHomeWidget).copy(
+                                    title = titleInput.text.toString(),
+                                    showSearch =
+                                        showSearchInput.isChecked,
+                                    topCount = topCount,
+                                    columns = optionsControls.columns(),
+                                    iconSizeDp =
+                                        optionsControls.iconSizeDp(),
+                                    showLabels =
+                                        optionsControls.showLabels(),
+                                )
+                            }
+                        }
+                    ) {
+                        return@setOnClickListener
+                    }
+                    dialog.dismiss()
+                }
+        }
+        showActiveDialog(
+            dialog,
+            onShown = {
+                clearWidgetEditorAutomationViews()
+                registerWidgetEditorAutomationView(
+                    widgetEditorSemanticID(
+                        widget.id, SEMANTIC_EDITOR_TITLE,
+                    ),
+                    titleInput,
+                )
+                registerWidgetEditorAutomationView(
+                    widgetEditorSemanticID(
+                        widget.id, SEMANTIC_EDITOR_SHOW_SEARCH,
+                    ),
+                    showSearchInput,
+                )
+                registerWidgetOptionsControls(widget.id, optionsControls)
+                countButtons.forEach { (count, button) ->
+                    registerWidgetEditorAutomationView(
+                        widgetEditorSemanticID(
+                            widget.id,
+                            "$SEMANTIC_EDITOR_TOP_COUNT" +
+                                "$SEMANTIC_WIDGET_ACTION_SEPARATOR" +
+                                (count?.toString() ?: "auto"),
+                        ),
+                        button,
+                    )
+                }
+                registerWidgetEditorAutomationView(
+                    widgetEditorSemanticID(
+                        widget.id, SEMANTIC_EDITOR_SAVE,
+                    ),
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE),
+                )
+            },
+            onDismiss = ::clearWidgetEditorAutomationViews,
+        )
+    }
+
     private fun showEditAppWidgetDialog(widget: AppHomeWidget) {
         val titleInput = EditText(this).apply {
             hint = getString(R.string.dikciz_dialog_title_hint)
@@ -22223,6 +23098,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     NativeWidgetType.Html -> addEmptyHtmlWidget(target)
                     NativeWidgetType.ScriptDashboard -> addScriptDashboardWidget(target)
                     NativeWidgetType.Suggestions -> addSuggestionsWidget(target)
+                    NativeWidgetType.Categories -> addCategoriesWidget(target)
                 }
                 is HtmlWidgetPickerEntry -> showHtmlWidgetPackagePreview(target, entry.packageValue)
                 is AppWidgetPickerEntry -> addAppShortcut(target, entry.application)
@@ -23133,6 +24009,20 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             title = title,
             enabled = true,
             cell = requestedCell(DikcizWidgetSpans.SUGGESTIONS),
+        )
+        if (insertWidget(target, widget)) {
+            refreshDock()
+        }
+    }
+
+    private fun addCategoriesWidget(target: WidgetInsertionTarget) {
+        val title = getString(R.string.dikciz_categories_title)
+        val widgetID = newWidgetIDOrShowError(title) ?: return
+        val widget = CategoriesHomeWidget(
+            id = widgetID,
+            title = title,
+            enabled = true,
+            cell = fullPageCell(),
         )
         if (insertWidget(target, widget)) {
             refreshDock()
@@ -25316,6 +26206,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val SEMANTIC_CHROME_APP_PREFIX = "launcher:chrome:app:"
         const val SEMANTIC_DOCK = "launcher:dock"
         const val SEMANTIC_SUGGESTIONS = "launcher:suggestions"
+        const val SEMANTIC_CATEGORIES = "launcher:categories"
         const val SEMANTIC_SUGGESTION_PREFIX = "launcher:suggestion:"
         const val SEMANTIC_DRAWER_SUGGESTIONS =
             "launcher:drawerSuggestions"
@@ -25523,11 +26414,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val AUTOMATION_WIDGET_TYPE_HTML = "html"
         const val AUTOMATION_WIDGET_TYPE_SCRIPT_DASHBOARD = "scriptDashboard"
         const val AUTOMATION_WIDGET_TYPE_SUGGESTIONS = "suggestions"
+        const val AUTOMATION_WIDGET_TYPE_CATEGORIES = "categories"
         const val FIELD_WIDGET_TYPE = "widget_type"
         const val MESSAGE_CONFIGURATION_SAVE_FAILED = "configuration could not be saved"
         const val MESSAGE_GRID_CELL_REQUIRED = "cell is required for this command"
         const val MESSAGE_UNSUPPORTED_WIDGET_TYPE =
-            "widgetType must be html, appGroup, scriptDashboard, or suggestions"
+            "widgetType must be html, appGroup, scriptDashboard, suggestions, or categories"
         const val MESSAGE_WIDGET_ID_UNAVAILABLE = "a widget id could not be generated"
         const val MESSAGE_WIDGET_INSERTION_FAILED = "the widget could not be inserted"
         const val MESSAGE_CONFIGURATION_UNAVAILABLE = "launcher configuration is unavailable"
@@ -25631,6 +26523,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val SEMANTIC_EDITOR_ICON_SIZE = "icon-size"
         const val SEMANTIC_EDITOR_SHOW_LABELS = "show-labels"
         const val SEMANTIC_EDITOR_MAX_COUNT = "max-count"
+        const val SEMANTIC_EDITOR_SHOW_SEARCH = "show-search"
+        const val SEMANTIC_EDITOR_TOP_COUNT = "top-count"
         const val SEMANTIC_ID_HORIZONTAL_PAGE_INDICATOR = "page:navigation:horizontal"
         const val SEMANTIC_ID_PAGE_CANVAS = "page:canvas"
         const val SEMANTIC_ID_PAGE_SCROLL = "pageScroll"

@@ -237,6 +237,44 @@
    "frecency_widget_move",
    "frecency_widget_resize"
   ],
+  "PERMISSION_LAUNCHER_EDIT_V7": [
+   "frecency_add_widget",
+   "frecency_app_catalogue",
+   "frecency_appearance_get",
+   "frecency_appearance_set",
+   "frecency_categories_list",
+   "frecency_category_manage",
+   "frecency_category_suggest",
+   "frecency_chrome_get",
+   "frecency_chrome_set",
+   "frecency_config_validate",
+   "frecency_control_ports_get",
+   "frecency_frecency_get",
+   "frecency_frecency_update",
+   "frecency_gestures_get",
+   "frecency_gestures_update",
+   "frecency_grid_set",
+   "frecency_home_get",
+   "frecency_launcher_catalogue",
+   "frecency_layout_apply",
+   "frecency_limits_get",
+   "frecency_logging_get",
+   "frecency_logging_set",
+   "frecency_page_manage",
+   "frecency_profile_switch",
+   "frecency_profiles_list",
+   "frecency_profiles_update",
+   "frecency_provider_catalogue",
+   "frecency_provider_manage",
+   "frecency_search_providers_get",
+   "frecency_search_providers_update",
+   "frecency_select_page",
+   "frecency_theme_apply",
+   "frecency_widget_get",
+   "frecency_widget_manage",
+   "frecency_widget_move",
+   "frecency_widget_resize"
+  ],
   "PERMISSION_LAUNCHER_READ": [
    "frecency_app_catalogue",
    "frecency_config_validate",
@@ -280,6 +318,25 @@
   "PERMISSION_LAUNCHER_READ_V5": [
    "frecency_app_catalogue",
    "frecency_appearance_get",
+   "frecency_chrome_get",
+   "frecency_config_validate",
+   "frecency_control_ports_get",
+   "frecency_frecency_get",
+   "frecency_gestures_get",
+   "frecency_home_get",
+   "frecency_launcher_catalogue",
+   "frecency_limits_get",
+   "frecency_logging_get",
+   "frecency_profiles_list",
+   "frecency_provider_catalogue",
+   "frecency_search_providers_get",
+   "frecency_widget_get"
+  ],
+  "PERMISSION_LAUNCHER_READ_V6": [
+   "frecency_app_catalogue",
+   "frecency_appearance_get",
+   "frecency_categories_list",
+   "frecency_category_suggest",
    "frecency_chrome_get",
    "frecency_config_validate",
    "frecency_control_ports_get",
@@ -4507,6 +4564,102 @@
    "scriptGrant": "commandLifecycle.run",
    "type": "listenerHeal",
    "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER",
+   "policyFamily": "layoutMutation",
+   "predicate": "widgetType=categories",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandLauncher",
+   "type": "addWidget",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.categories",
+   "policyFamily": "layoutMutation",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandCategories",
+   "type": "categoriesList",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.categories",
+   "policyFamily": "layoutMutation",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandCategories",
+   "type": "categorySuggest",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.categories",
+   "policyFamily": "layoutMutation",
+   "predicate": "action=create",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandCategories",
+   "type": "categoryManage",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.categories",
+   "policyFamily": "layoutMutation",
+   "predicate": "action=rename",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandCategories",
+   "type": "categoryManage",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.categories",
+   "policyFamily": "layoutMutation",
+   "predicate": "action=delete",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandCategories",
+   "type": "categoryManage",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.categories",
+   "policyFamily": "layoutMutation",
+   "predicate": "action=assign",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandCategories",
+   "type": "categoryManage",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.categories",
+   "policyFamily": "layoutMutation",
+   "predicate": "action=unassign",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandCategories",
+   "type": "categoryManage",
+   "widgetAllowed": false
   }
  ],
  "events": {
@@ -4616,6 +4769,7 @@
   "addWidget": [
    "command.addWidget",
    "command.addWidget.widgetType.appGroup",
+   "command.addWidget.widgetType.categories",
    "command.addWidget.widgetType.html",
    "command.addWidget.widgetType.scriptDashboard"
   ],
@@ -4733,6 +4887,20 @@
   ],
   "capabilities": [
    "command.capabilities"
+  ],
+  "categoriesList": [
+   "command.categoriesList"
+  ],
+  "categoryManage": [
+   "command.categoryManage",
+   "command.categoryManage.action.assign",
+   "command.categoryManage.action.create",
+   "command.categoryManage.action.delete",
+   "command.categoryManage.action.rename",
+   "command.categoryManage.action.unassign"
+  ],
+  "categorySuggest": [
+   "command.categorySuggest"
   ],
   "chromeGet": [
    "command.chromeGet"
@@ -6402,7 +6570,8 @@
    "widgetType": [
     "html",
     "appGroup",
-    "scriptDashboard"
+    "scriptDashboard",
+    "categories"
    ]
   },
   "frecency_agent_card_manage": {
@@ -6967,7 +7136,8 @@
      "enum": [
       "html",
       "appGroup",
-      "scriptDashboard"
+      "scriptDashboard",
+      "categories"
      ],
      "maxLength": 256,
      "type": "string"
@@ -7885,6 +8055,115 @@
     }
    },
    "required": [],
+   "type": "object"
+  },
+  "frecency_categories_list": {
+   "additionalProperties": false,
+   "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    },
+    "limit": {
+     "description": "Maximum ungrouped apps to return, 1 to 512. Defaults to 512.",
+     "maximum": 512,
+     "minimum": 1,
+     "type": "integer"
+    }
+   },
+   "type": "object"
+  },
+  "frecency_category_manage": {
+   "additionalProperties": false,
+   "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
+    "action": {
+     "description": "One of create, rename, delete, assign, or unassign.",
+     "enum": [
+      "create",
+      "rename",
+      "delete",
+      "assign",
+      "unassign"
+     ],
+     "maxLength": 32,
+     "type": "string"
+    },
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    },
+    "categoryId": {
+     "description": "Category id from frecency_categories_list. Required except create, where it optionally names the new category.",
+     "maxLength": 80,
+     "type": "string"
+    },
+    "component": {
+     "description": "Flattened Android component from frecency_app_catalogue, such as com.example/com.example.MainActivity.",
+     "maxLength": 512,
+     "type": "string"
+    },
+    "components": {
+     "description": "Components for create (initial members) or assign/unassign, from frecency_app_catalogue.",
+     "items": {
+      "maxLength": 512,
+      "type": "string"
+     },
+     "maxItems": 128,
+     "minItems": 1,
+     "type": "array"
+    },
+    "confirm": {
+     "description": "Must be true for destructive actions (page/widget delete, replacing a library package).",
+     "type": "boolean"
+    },
+    "expectedConfigRevision": {
+     "description": "Optional sha256: config revision CAS; mismatch fails with config_revision_conflict.",
+     "maxLength": 80,
+     "type": "string"
+    },
+    "title": {
+     "description": "Category title for create/rename, at most 120 characters.",
+     "maxLength": 120,
+     "type": "string"
+    }
+   },
+   "required": [
+    "action"
+   ],
+   "type": "object"
+  },
+  "frecency_category_suggest": {
+   "additionalProperties": false,
+   "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    },
+    "limit": {
+     "description": "Maximum suggestions to return, 1 to 512. Defaults to 512.",
+     "maximum": 512,
+     "minimum": 1,
+     "type": "integer"
+    }
+   },
    "type": "object"
   },
   "frecency_chrome_get": {
@@ -11774,6 +12053,10 @@
      "maxLength": 80,
      "type": "string"
     },
+    "showSearch": {
+     "description": "Categories widget search-field visibility for widgetManage patch (default true).",
+     "type": "boolean"
+    },
     "style": {
      "description": "Widget style override object in configuration style shape, or null to clear it. See frecency_widget_get style output.",
      "type": "object"
@@ -11782,6 +12065,12 @@
      "description": "Optional appGroup label. Omit it to use the default label.",
      "maxLength": 8192,
      "type": "string"
+    },
+    "topCount": {
+     "description": "Categories widget top-frecency row size for widgetManage patch: 0 to 16, or null for one row of the effective column count.",
+     "maximum": 16,
+     "minimum": 0,
+     "type": "integer"
     },
     "widgetAddress": {
      "description": "Stable Frecency widget address in 1H2V-widget-id form.",

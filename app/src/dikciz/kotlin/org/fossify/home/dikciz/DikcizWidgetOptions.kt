@@ -15,7 +15,7 @@ import org.json.JSONObject
  * (boolean, null = default true). HTML widgets store options
  * merged into `state.options` so the widget script reads them
  * as `selfWidget.state.options`; native icon-grid widgets
- * (suggestions, appGroup) persist flat `columns`/`iconSizeDp`/
+ * (suggestions, appGroup, categories) persist flat `columns`/`iconSizeDp`/
  * `showLabels` keys omitted at their defaults, so old
  * configurations load unchanged and default widgets stay
  * byte-compatible. App tiles take `iconSizeDp`/`showLabels`
@@ -159,6 +159,19 @@ internal object DikcizWidgetOptionsCodec {
                     widget.showLabels
                 },
             )
+            is CategoriesHomeWidget -> widget.copy(
+                columns = if (patch.hasColumns) patch.columns else widget.columns,
+                iconSizeDp = if (patch.hasIconSizeDp) {
+                    patch.iconSizeDp
+                } else {
+                    widget.iconSizeDp
+                },
+                showLabels = if (patch.hasShowLabels) {
+                    patch.showLabels ?: true
+                } else {
+                    widget.showLabels
+                },
+            )
             is AppGroupHomeWidget -> widget.copy(
                 columns = if (patch.hasColumns) patch.columns else widget.columns,
                 iconSizeDp = if (patch.hasIconSizeDp) {
@@ -205,6 +218,11 @@ internal object DikcizWidgetOptionsCodec {
         return when (widget) {
             is HtmlHomeWidget -> htmlStateOptions(widget.state)
             is SuggestionsHomeWidget -> DikcizWidgetOptions(
+                columns = widget.columns,
+                iconSizeDp = widget.iconSizeDp,
+                showLabels = widget.showLabels,
+            )
+            is CategoriesHomeWidget -> DikcizWidgetOptions(
                 columns = widget.columns,
                 iconSizeDp = widget.iconSizeDp,
                 showLabels = widget.showLabels,
