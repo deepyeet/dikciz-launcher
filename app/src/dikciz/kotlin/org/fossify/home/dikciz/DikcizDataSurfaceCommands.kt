@@ -29,9 +29,11 @@ import org.json.JSONObject
  * dedicated script bucket. There is no data bundle.
  */
 internal object DikcizDataSurfaceCommands {
-    // A full-page Frequent widget asks for 48; the cap keeps
-    // a projection request from enumerating the catalogue.
-    private const val MAXIMUM_FRECENCY_PROJECTION_LIMIT = 64
+    // The Frequent widget asks for the whole launchable pool
+    // (0.75.0): filtering/searching must never miss an app
+    // just because it ranked below a page-sized cut. The cap
+    // still bounds a projection request.
+    private const val MAXIMUM_FRECENCY_PROJECTION_LIMIT = 512
 
     private fun text(maximum: Int, description: String? = null): JSONObject =
         JSONObject().put("type", "string").put("maxLength", maximum)
@@ -83,8 +85,10 @@ internal object DikcizDataSurfaceCommands {
                 "instances in the next hours, title/begin/end/allDay/" +
                 "location only), contacts (display name, starred, " +
                 "hasPhone only; never numbers or emails), frecency " +
-                "(ranked labels and components, hidden apps excluded, " +
-                "no counts or scores), notifications (the policy-" +
+                "(whole launchable pool ranked by frecency: label, " +
+                "component, package, app-group category or null, " +
+                "predictive-dock flag; hidden apps excluded, no " +
+                "counts or scores), notifications (the policy-" +
                 "filtered important projection, no action tokens), " +
                 "device (battery/charging/storage/network), clock " +
                 "(time, timezone, next alarm), muse (bridge/app " +
@@ -857,25 +861,47 @@ internal object DikcizDataSurfaceCommands {
                 application, signals, frecency, now,
             )
         }
-        // Frequent selection (0.73.0): frecency rank (pins,
-        // then score), hidden/excluded out, and packages
-        // already shown in the predictive dock row out, so
-        // a full-page Frequent widget complements the dock
-        // instead of duplicating it. Filtering happens
-        // before the limit so the widget still gets a full
-        // page of apps. No dock/usage detail leaves: the
-        // items are the same label/component/package fields.
+        // Frequent selection (0.75.0): the whole launchable
+        // pool in frecency rank (pins, then score), hidden/
+        // excluded out. Predictive-dock packages stay in the
+        // pool flagged `dock` instead of being dropped: the
+        // widget hides them only in its unfiltered view, so
+        // search/letter filtering can still find them.
+        // `category` is the title of the first enabled app
+        // group containing the component, or null when the
+        // app is in no group; the widget sections a tall cell
+        // by it, frecency order preserved inside a section.
+        // The dock flag is usage-derived (predictive-dock
+        // membership) and is named in the consent text; no
+        // counts, scores or timing leave.
         val dockPackages = DikcizDockRowState.predictivePackages
-        val ranked = DikcizFrecencyScoring.rank(breakdowns)
+        // Keyed by package: group members may store the short
+        // component form (pkg/.Main) while the catalogue
+        // flattens long (pkg/pkg.Main).
+        val categoryByPackage = mutableMapOf<String, String>()
+        for (page in configuration.pages) {
+            for (widget in page.widgets) {
+                if (widget is AppGroupHomeWidget && widget.enabled) {
+                    for (component in widget.components) {
+                        categoryByPackage.putIfAbsent(
+                            component.substringBefore('/'), widget.title,
+                        )
+                    }
+                }
+            }
+        }
+        val pool = DikcizFrecencyScoring.rank(breakdowns)
             .filter { !it.hidden && !it.excluded }
-            .filter { it.packageName !in dockPackages }
             .distinctBy { it.packageName }
+        val ranked = pool
             .take(limit.coerceIn(0, MAXIMUM_FRECENCY_PROJECTION_LIMIT))
         // Ranked labels/components only: no counts, scores or
         // timing leave through the projection (design R2).
         return JSONObject()
             .put("state", "available")
             .put("usageAvailable", detailed.available)
+            .put("total", pool.size)
+            .put("truncated", ranked.size < pool.size)
             .put(
                 "items",
                 JSONArray(ranked.map { breakdown ->
@@ -883,6 +909,12 @@ internal object DikcizDataSurfaceCommands {
                         .put("label", breakdown.label.take(120))
                         .put("component", breakdown.component)
                         .put("packageName", breakdown.packageName)
+                        .put(
+                            "category",
+                            categoryByPackage[breakdown.packageName]
+                                ?.take(60) ?: JSONObject.NULL,
+                        )
+                        .put("dock", breakdown.packageName in dockPackages)
                 }),
             )
     }

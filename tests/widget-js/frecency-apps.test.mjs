@@ -28,7 +28,7 @@ const css = fs.readFileSync(path.join(root,
 
 // Static guarantees: visible loading state in the markup
 // itself, and CSS that cannot collapse or stack the grid.
-assert.match(html, /Loading frequent apps/);
+assert.match(html, /Loading apps/);
 assert.match(html, /id="apps" class="app-grid"[^>]*hidden/);
 assert.match(css, /\.app-grid\{flex:1 1 auto;min-height:0/);
 assert.match(css, /\.app-grid\[hidden\]\{display:none\}/);
@@ -47,6 +47,8 @@ class El {
         this.value = "";
         this.disabled = false;
         this.clientWidth = 0;
+        this.scrollTop = 0;
+        this.scrollHeight = 0;
         this.clientHeight = 0;
         this.rect = {left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0};
         this.listeners = new Map();
@@ -74,6 +76,10 @@ class El {
     get isConnected() { return this.parent !== null || this._root === true; }
     get parentNode() { return this.parent; }
     setAttribute(name, value) { this[name] = value; }
+    removeChild(node) {
+        this.children = this.children.filter(c => c !== node);
+        node.parent = null;
+    }
     append(...nodes) {
         for (const node of nodes) {
             node.parent = this;
@@ -186,6 +192,15 @@ function loadWidget() {
 }
 
 const flush = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
+const labels = w => {
+    const out = [];
+    const walk = node => {
+        if (node.tagName === "button") out.push(node.children[1].textContent);
+        for (const child of node.children || []) walk(child);
+    };
+    walk(w.byId.apps);
+    return out;
+};
 
 function mockBridge(items) {
     const calls = [];
@@ -203,10 +218,10 @@ function mockBridge(items) {
 }
 
 const ITEMS = [
-    {label: "Google Maps", component: "com.google.maps/.Main"},
-    {label: "Gmail", component: "com.google.gm/.Main"},
-    {label: "Calendar", component: "com.cal/.Main"},
-    {label: "Camera", component: "com.cam/.Main"},
+    {label: "Google Maps", component: "com.google.maps/.Main", category: "Travel"},
+    {label: "Gmail", component: "com.google.gm/.Main", category: "Productivity"},
+    {label: "Calendar", component: "com.cal/.Main", category: "Productivity"},
+    {label: "Camera", component: "com.cam/.Main", category: "Media", dock: true},
 ];
 
 // --- Init without the bridge: no throw, loading visible,
@@ -240,7 +255,7 @@ async function loadedWidget() {
     const w = await loadedWidget();
     assert.equal(w.byId.apps.hidden, false, "grid visible after load");
     assert.equal(w.byId.empty.hidden, true, "panel hidden after load");
-    assert.ok(w.byId.apps.children.length >= 4, "tiles rendered");
+    assert.equal(labels(w).length, 3, "dock app hidden in unfiltered view");
     const first = w.byId.apps.children[0];
     assert.equal(first.children[0].tagName, "img", "real icon replaces the letter tile");
     assert.match(first.children[0].src, /^data:image\/png;base64,/, "icon is a PNG data URI");
@@ -259,25 +274,29 @@ async function loadedWidget() {
     assert.ok(types.includes("gestureRegion"), "gesture region declared");
 }
 
-// --- Full-page cell: more rows/apps, rows fill the height,
-//     and the projection request covers a full page (the
-//     native side already omits predictive-dock duplicates).
+// --- Tall cell: category sections, frecency order inside,
+//     whole pool requested, dock app included once filtering.
 {
-    const many = Array.from({length: 48}, (_, i) => ({
+    const many = Array.from({length: 60}, (_, i) => ({
         label: "App " + i, component: "com.example.a" + i + "/.Main",
+        category: i % 2 ? "Odd" : "Even",
     }));
     const w = loadWidget();
     w.card.clientHeight = 900;
     w.sandbox.frecency = mockBridge(many);
     w.fireWindow("frecency-ready");
     await flush();
-    assert.ok(w.byId.apps.children.length > 24,
-        "tall cell shows more than the starter 24 apps");
-    assert.match(w.byId.apps.style.gridTemplateRows, /repeat\(\d+,minmax\(0,1fr\)\)/,
-        "rows stretch to fill the tall cell");
+    assert.equal(w.byId.apps.classList.contains("sectioned"), true,
+        "tall cell sections by category");
+    assert.equal(labels(w).length, 60, "all pool apps shown in sections");
+    const headers = w.byId.apps.children
+        .filter(c => c.className === "section-header")
+        .map(c => c.textContent);
+    assert.deepEqual(headers, ["Even", "Odd"],
+        "sections ordered by best-ranked member");
     const projection = w.sandbox.frecency.calls
         .find(c => c.type === "dataProjection");
-    assert.equal(projection.fields.limit, 48, "requests a full page");
+    assert.equal(projection.fields.limit, 512, "requests whole pool");
 }
 
 // Radial group-filter helpers. The pad rect is 716x480 and
@@ -292,10 +311,9 @@ function direction(degrees, radius = 118) {
         y: CENTRE.y + radius * Math.sin(radians),
     };
 }
-// Sector centres, west to east: A-D 167, E-H 141, I-L 116,
-// M-P 90, Q-T 64, U-X 39, Y-Z 13 degrees.
-const SECTOR = {"A-D": 167, "E-H": 141, "I-L": 116, "M-P": 90,
-    "Q-T": 64, "U-X": 39, "Y-Z": 13};
+// ITEMS initials are G,G,C,C: two sectors, C west (135deg),
+// G east (45deg). Single common letters, no ranges.
+const SECTOR = {C: 135, G: 45};
 function pointer(w, type, x, y) {
     w.byId.gesture.dispatch(type, {
         pointerId: 1, clientX: x, clientY: y,
@@ -305,36 +323,35 @@ function pointer(w, type, x, y) {
 const down = w => pointer(w, "pointerdown", 670, 34);
 const moveTo = (w, point) => pointer(w, "pointermove", point.x, point.y);
 const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
-const labels = w => w.byId.apps.children.map(tile => tile.children[1].textContent);
 
 // --- Plain hold selects nothing and changes nothing.
 {
     const w = await loadedWidget();
     down(w);
     up(w, {x: 670, y: 34});
-    assert.equal(labels(w).length, 4, "plain hold keeps the full grid");
+    assert.equal(labels(w).length, 3, "plain hold keeps the unfiltered grid");
     assert.equal(w.byId.search.value, "", "no query string is built");
     assert.equal(w.byId.clear.hidden, true, "no filter chip after a plain hold");
 }
 
-// --- One swipe direction live-narrows by letter group;
-//     release keeps the filter; the chip clears it.
+// --- One swipe direction live-narrows by starting letter;
+//     release keeps the filter; dock apps appear while
+//     filtering; the chip clears it.
 {
     const w = await loadedWidget();
     down(w);
-    moveTo(w, direction(SECTOR["E-H"]));
-    assert.deepEqual(labels(w), ["Google Maps", "Gmail"], "E-H narrows live during the swipe");
-    moveTo(w, direction(SECTOR["A-D"]));
+    moveTo(w, direction(SECTOR.G));
+    assert.deepEqual(labels(w), ["Google Maps", "Gmail"], "G narrows live");
+    moveTo(w, direction(SECTOR.C));
     assert.deepEqual(labels(w), ["Calendar", "Camera"],
-        "sweeping to A-D re-narrows live");
-    up(w, direction(SECTOR["A-D"]));
-    assert.deepEqual(labels(w), ["Calendar", "Camera"],
-        "release keeps the group filter");
+        "C includes the dock app while filtering");
+    up(w, direction(SECTOR.C));
+    assert.deepEqual(labels(w), ["Calendar", "Camera"], "release keeps filter");
     assert.equal(w.byId.search.value, "", "filter is not a query string");
     assert.equal(w.byId.clear.hidden, false, "filter chip visible");
-    assert.match(w.byId.clear.textContent, /A-D/, "chip names the group");
+    assert.match(w.byId.clear.textContent, /^C/, "chip names the letter");
     w.byId.clear.dispatch("click");
-    assert.equal(labels(w).length, 4, "chip clears the filter");
+    assert.equal(labels(w).length, 3, "chip clears back to unfiltered");
 }
 
 // --- Returning to the centre clears the selection before
@@ -342,12 +359,12 @@ const labels = w => w.byId.apps.children.map(tile => tile.children[1].textConten
 {
     const w = await loadedWidget();
     down(w);
-    moveTo(w, direction(SECTOR["M-P"]));
-    assert.equal(w.byId.empty.hidden, false, "M-P matches nothing, panel shows");
+    moveTo(w, direction(SECTOR.G));
+    assert.equal(labels(w).length, 2, "G narrows");
     moveTo(w, CENTRE);
-    assert.equal(labels(w).length, 4, "centre clears the selection");
+    assert.equal(labels(w).length, 3, "centre clears the selection");
     moveTo(w, direction(-90));
-    assert.equal(labels(w).length, 4, "north selects no group");
+    assert.equal(labels(w).length, 3, "north selects no letter");
     up(w, direction(-90));
     assert.equal(w.byId.clear.hidden, true, "no filter kept");
 }
@@ -356,15 +373,46 @@ const labels = w => w.byId.apps.children.map(tile => tile.children[1].textConten
 {
     const w = await loadedWidget();
     down(w);
-    moveTo(w, direction(SECTOR["A-D"]));
-    up(w, direction(SECTOR["A-D"]));
-    assert.deepEqual(labels(w), ["Calendar", "Camera"], "A-D kept");
+    moveTo(w, direction(SECTOR.C));
+    up(w, direction(SECTOR.C));
+    assert.deepEqual(labels(w), ["Calendar", "Camera"], "C kept");
     down(w);
-    moveTo(w, direction(SECTOR["Y-Z"]));
-    assert.equal(w.byId.empty.hidden, false, "Y-Z matches nothing, panel shows");
+    moveTo(w, direction(SECTOR.G));
+    assert.deepEqual(labels(w), ["Google Maps", "Gmail"], "G live");
     pointer(w, "pointercancel", 670, 34);
     assert.deepEqual(labels(w), ["Calendar", "Camera"],
         "cancel restores the previous filter");
+}
+
+// --- Many initials: six most common letters + Other sector.
+{
+    const pool = [];
+    const add = (letter, n) => {
+        for (let i = 0; i < n; i++) pool.push({
+            label: letter + "app" + i,
+            component: "com.example." + letter.toLowerCase() + i + "/.Main",
+            category: null,
+        });
+    };
+    add("S", 5); add("C", 4); add("M", 4); add("G", 3);
+    add("A", 3); add("P", 2); add("T", 2); add("Z", 1); add("Q", 1);
+    const w = loadWidget();
+    w.sandbox.frecency = mockBridge(pool);
+    w.fireWindow("frecency-ready");
+    await flush();
+    down(w);
+    const chips = w.byId.letters.children
+        .filter(c => c.className.includes("group-chip"))
+        .map(c => c.textContent);
+    assert.deepEqual(chips,
+        ["A 3", "C 4", "G 3", "M 4", "P 2", "S 5", "Other 4"],
+        "top initials alphabetical plus Other with count");
+    // Other is the eastmost (7th) sector, centre ~13 degrees.
+    moveTo(w, direction(13));
+    assert.deepEqual(labels(w).sort(),
+        ["Qapp0", "Tapp0", "Tapp1", "Zapp0"],
+        "Other holds the remaining initials");
+    up(w, direction(13));
 }
 
 console.log("frecency-apps widget tests passed");

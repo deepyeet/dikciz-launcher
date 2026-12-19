@@ -161,6 +161,7 @@ class DikcizWidgetRefresh052Test {
         // Per-kind versions: weather is ahead at 2, the rest
         // stay at the compatible base version.
         assertEquals(2, DikcizDataSurface.fieldsVersion("weather"))
+        assertEquals(2, DikcizDataSurface.fieldsVersion("frecency"))
         assertEquals(1, DikcizDataSurface.fieldsVersion("agenda"))
         assertEquals(
             1, DikcizDataSurface.PROJECTION_FIELDS_VERSION,

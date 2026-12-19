@@ -7,6 +7,30 @@ nav_order: 10
 
 # Changelog
 
+## [0.75.0] - 2026-12-19
+
+### Changed
+
+- **Frequent apps shows every app**: the frecency data
+  projection (fields version 2) returns the whole
+  launchable pool in frecency order instead of a
+  page-sized top-48 cut, so search and letter filtering
+  never miss an app for ranking too low. Predictive-dock
+  apps are flagged, not dropped: hidden only in the
+  unfiltered view, included while filtering. The widget
+  re-asks consent once for the new fields.
+- **Category sections**: each item carries its app-group
+  title (null when ungrouped, shown as Ungrouped). A tall Frequent widget
+  sections by category with sticky headers and internal
+  scrolling, frecency order preserved inside each section,
+  sections ordered by their best-ranked member. Search and
+  letter filtering apply across sections.
+- **Letter filter without alphabet ranges**: radial
+  sectors are now the six most common starting letters in
+  your pool as single letters with counts, plus an
+  **Other** sector for the rest — swipe at the letter the
+  app starts with.
+
 ## [0.74.0] - 2026-12-19
 
 ### Fixed

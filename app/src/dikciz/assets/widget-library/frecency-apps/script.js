@@ -12,10 +12,13 @@
     const SEARCH_ROW_HEIGHT = 46;
     let items = [];
     let query = "";
-    // Radial group filter: a letter range ("A-D") chosen by
-    // one swipe direction, or null. It narrows the grid by
-    // label initial and persists after release until cleared;
-    // it is not a query string and never builds one.
+    // Radial letter filter: one swipe direction picks a
+    // sector, or null. Sectors are the most common initials
+    // in the pool itself (single letters, e.g. "S") plus an
+    // "Other" sector for the rest — no alphabet ranges to
+    // decode. {label, letters:Set} narrows the grid by label
+    // initial and persists after release until cleared; it
+    // is not a query string and never builds one.
     let groupFilter = null;
     // loading | ready | empty | consent | error. The widget
     // always paints one of these states; it is never a blank
@@ -63,15 +66,42 @@
         }
         return false;
     }
+    function initialOf(label) {
+        return String(label || "").trim().slice(0, 1).toUpperCase();
+    }
     function inGroup(label, group) {
         if (!group) return true;
-        const initial = String(label || "").trim().slice(0, 1).toUpperCase();
-        return initial >= group[0] && initial <= group[2];
+        return group.letters.has(initialOf(label));
     }
+    // The pool is every launchable app (0.75.0), so search
+    // and letter filtering never miss an app for ranking
+    // below a page-sized cut. Predictive-dock apps are in
+    // the pool flagged dock: hidden only in the unfiltered
+    // view (the dock already shows them), included the
+    // moment a search or letter filter is active.
     function visibleItems() {
+        const filtering = !!query || !!groupFilter;
         return items.filter(item =>
+            (filtering || !item.dock) &&
             inGroup(item.label, groupFilter) &&
             fuzzyMatches(item.label, query));
+    }
+    // Category sections for a tall cell: group by the
+    // owner's app-group title from the projection, frecency
+    // order preserved inside each section, sections ordered
+    // by their best-ranked member, "More" (ungrouped) last.
+    function sectionsOf(visible) {
+        const byCategory = new Map();
+        visible.forEach((item, index) => {
+            const category = item.category || null;
+            if (!byCategory.has(category)) {
+                byCategory.set(category, {category, first: index, items: []});
+            }
+            byCategory.get(category).items.push(item);
+        });
+        return [...byCategory.values()].sort((a, b) =>
+            (a.category === null) - (b.category === null) ||
+            a.first - b.first);
     }
     // Fit-to-cell: the grid never scrolls. Four columns at
     // full width, matching the launcher's own four-across
@@ -108,113 +138,158 @@
         byId("empty").hidden = false;
         byId("apps").hidden = true;
     }
+    // One app tile; icon swap/cache mechanics unchanged
+    // from 0.74 (see comments inside).
+    function tile(item, icon) {
+        const label = item.label || "App";
+        const button = document.createElement("button");
+        button.type = "button";
+        button.setAttribute("aria-label", "Open " + label);
+        const initial = document.createElement("span");
+        initial.className = "initial";
+        initial.textContent = label.slice(0, 1).toUpperCase();
+        initial.setAttribute("aria-hidden", "true");
+        const text = document.createElement("span");
+        text.className = "label";
+        text.textContent = label;
+        button.append(initial, text);
+        if (item.component) {
+            button.addEventListener("click", async () => {
+                button.disabled = true;
+                try {
+                    await hostCommand("appAction",
+                        {action: "launch", component: item.component});
+                    byId("status").textContent = "";
+                } catch (error) {
+                    byId("status").textContent = "Could not open " + label + ".";
+                } finally {
+                    button.disabled = false;
+                }
+            });
+            const showIcon = pngBase64 => {
+                if (typeof pngBase64 !== "string" || !pngBase64) return;
+                const image = document.createElement("img");
+                image.alt = "";
+                image.width = image.height = icon;
+                image.addEventListener("error", () => {
+                    if (image.parentNode) image.replaceWith(initial);
+                });
+                image.src = "data:image/png;base64," + pngBase64;
+                // Replace even while detached (0.73 bug).
+                if (initial.parentNode) initial.replaceWith(image);
+            };
+            if (iconCache.has(item.component)) {
+                showIcon(iconCache.get(item.component));
+            } else {
+                queueIcon(item.component, showIcon);
+            }
+        } else {
+            button.disabled = true;
+        }
+        return button;
+    }
+    // Tall cells section by category and scroll inside the
+    // widget; short cells keep the flat fit-to-cell grid.
+    const SECTION_MIN_HEIGHT = 430;
+    let declaredScroll = "";
+    function declareScrollRegion(grid, sectioned) {
+        const canUp = sectioned && grid.scrollTop > 1;
+        const canDown = sectioned &&
+            grid.scrollTop + grid.clientHeight < grid.scrollHeight - 1;
+        const key = canUp + "/" + canDown;
+        if (key === declaredScroll) return;
+        declaredScroll = key;
+        hostCommand("scrollRegion", {
+            axis: "vertical", canScrollUp: canUp, canScrollDown: canDown,
+        }).catch(() => { declaredScroll = ""; });
+    }
     function render() {
         const grid = byId("apps");
         const {cols, rows, icon, count} = fit();
-        card.classList.toggle("compact",
-            (card.clientHeight || globalThis.innerHeight || 270) < 180);
+        const cardHeight = card.clientHeight || globalThis.innerHeight || 270;
+        card.classList.toggle("compact", cardHeight < 180);
         card.style.setProperty("--icon", icon + "px");
-        grid.style.gridTemplateColumns = "repeat(" + cols + ",minmax(0,1fr))";
-        // Rows share the full cell height so a tall widget
-        // fills its page instead of packing tiles at the top
-        // over empty space.
-        grid.style.gridTemplateRows = "repeat(" + rows + ",minmax(0,1fr))";
         clearButton.hidden = !query && !groupFilter;
-        clearButton.textContent = groupFilter ? groupFilter + " \u00d7" : "Clear";
+        clearButton.textContent = groupFilter
+            ? groupFilter.label + " \u00d7" : "Clear";
         const visible = visibleItems();
         if (!visible.length) {
             grid.replaceChildren();
+            grid.classList.remove("sectioned");
             if (loadState === "loading") {
-                showPanel("Loading frequent apps…", "");
+                showPanel("Loading apps…", "");
             } else if (loadState === "consent") {
                 showPanel("Waiting for your OK…", "");
             } else if (loadState === "error") {
                 showPanel("Couldn't load just now", "It'll retry on its own.");
             } else if ((query || groupFilter) && items.length) {
-                showPanel("No frequent apps match " +
-                    (groupFilter ? groupFilter : "\u201c" + query + "\u201d") + ".",
+                showPanel("No apps match " +
+                    (groupFilter ? groupFilter.label
+                        : "\u201c" + query + "\u201d") + ".",
                     "Clear the filter to see them all.");
             } else {
                 showPanel("Apps you use most will appear here.", "");
             }
             declareGestureRegion();
+            declareScrollRegion(grid, false);
             return;
         }
         byId("empty").hidden = true;
         grid.hidden = false;
-        if (byId("status").textContent.startsWith("No frequent")) {
+        if (byId("status").textContent.startsWith("No ")) {
             byId("status").textContent = "";
         }
+        const scrollBefore = grid.scrollTop || 0;
+        const sections = sectionsOf(visible);
+        const sectioned = cardHeight >= SECTION_MIN_HEIGHT &&
+            (sections.length > 1 || visible.length > count);
+        grid.classList.toggle("sectioned", sectioned);
         grid.replaceChildren();
-        for (const item of visible.slice(0, count)) {
-            const label = item.label || "App";
-            const button = document.createElement("button");
-            button.type = "button";
-            button.setAttribute("aria-label", "Open " + label);
-            // The initial-letter tile is the visible fallback:
-            // it stays until a real icon image has loaded, and
-            // comes back if the image fails, so a tile is
-            // never an empty hole in the grid.
-            const initial = document.createElement("span");
-            initial.className = "initial";
-            initial.textContent = label.slice(0, 1).toUpperCase();
-            initial.setAttribute("aria-hidden", "true");
-            const text = document.createElement("span");
-            text.className = "label";
-            text.textContent = label;
-            button.append(initial, text);
-            if (item.component) {
-                button.addEventListener("click", async () => {
-                    button.disabled = true;
-                    try {
-                        await hostCommand("appAction",
-                            {action: "launch", component: item.component});
-                        byId("status").textContent = "";
-                    } catch (error) {
-                        byId("status").textContent = "Could not open " + label + ".";
-                    } finally {
-                        button.disabled = false;
-                    }
-                });
-                const showIcon = pngBase64 => {
-                    if (typeof pngBase64 !== "string" || !pngBase64) return;
-                    const image = document.createElement("img");
-                    image.alt = "";
-                    image.width = image.height = icon;
-                    image.addEventListener("error", () => {
-                        if (image.parentNode) image.replaceWith(initial);
-                    });
-                    image.src = "data:image/png;base64," + pngBase64;
-                    // Replace even while the tile is still
-                    // detached: the cached-icon path runs
-                    // synchronously before the button is
-                    // appended to the grid, so an isConnected
-                    // guard here silently kept every tile on
-                    // its letter placeholder (0.73 screenshot).
-                    if (initial.parentNode) initial.replaceWith(image);
-                };
-                // Cache icons: search typing re-renders per
-                // keystroke and must not refetch every icon.
-                // Fetches run through a small queue: the bridge
-                // caps outstanding commands at 32, and a
-                // full-page grid firing every icon at once
-                // overflowed it and lost the tail.
-                if (iconCache.has(item.component)) {
-                    showIcon(iconCache.get(item.component));
-                } else {
-                    queueIcon(item.component, showIcon);
+        if (sectioned) {
+            grid.style.gridTemplateColumns = "";
+            grid.style.gridTemplateRows = "";
+            for (const section of sections) {
+                const header = document.createElement("div");
+                header.className = "section-header";
+                header.textContent = section.category || "Ungrouped";
+                const sectionGrid = document.createElement("div");
+                sectionGrid.className = "section-grid";
+                sectionGrid.style.gridTemplateColumns =
+                    "repeat(" + cols + ",minmax(0,1fr))";
+                for (const item of section.items) {
+                    sectionGrid.append(tile(item, icon));
                 }
-            } else {
-                button.disabled = true;
+                grid.append(header, sectionGrid);
             }
-            grid.append(button);
+        } else {
+            grid.style.gridTemplateColumns =
+                "repeat(" + cols + ",minmax(0,1fr))";
+            // Rows share the full cell height so a tall widget
+            // fills its page instead of packing at the top.
+            grid.style.gridTemplateRows =
+                "repeat(" + rows + ",minmax(0,1fr))";
+            for (const item of visible.slice(0, count)) {
+                grid.append(tile(item, icon));
+            }
         }
+        if (sectioned && scrollBefore) grid.scrollTop = scrollBefore;
         // Clear appearing/disappearing shifts the Aa button.
         declareGestureRegion();
+        declareScrollRegion(grid, sectioned);
     }
     const iconQueue = [];
+    const iconQueued = new Set();
+    const iconFailedAt = new Map();
     let iconsInFlight = 0;
     function queueIcon(component, showIcon) {
+        // Dedupe queued/in-flight jobs: re-renders during the
+        // initial fill must not re-queue the whole pool
+        // behind stale duplicates. Failures back off for
+        // five minutes instead of retrying every render.
+        if (iconQueued.has(component)) return;
+        const failedAt = iconFailedAt.get(component) || 0;
+        if (Date.now() - failedAt < 300000) return;
+        iconQueued.add(component);
         iconQueue.push({component, showIcon});
         pumpIcons();
     }
@@ -231,12 +306,18 @@
                     const png = iconResult && iconResult.pngBase64;
                     if (typeof png === "string" && png) {
                         iconCache.set(job.component, png);
+                        iconFailedAt.delete(job.component);
+                    } else {
+                        iconFailedAt.set(job.component, Date.now());
                     }
                     job.showIcon(png);
                 })
-                .catch(() => {})
+                .catch(() => {
+                    iconFailedAt.set(job.component, Date.now());
+                })
                 .finally(() => {
                     iconsInFlight -= 1;
+                    iconQueued.delete(job.component);
                     pumpIcons();
                 });
         }
@@ -246,6 +327,10 @@
         if (searchInput.value !== value) searchInput.value = value;
         render();
     }
+    byId("apps").addEventListener("scroll", () => {
+        declareScrollRegion(byId("apps"),
+            byId("apps").classList.contains("sectioned"));
+    }, {passive: true});
     searchInput.addEventListener("input", () => applyQuery(searchInput.value));
     searchInput.addEventListener("keydown", event => {
         if (event.key === "Escape") applyQuery("");
@@ -254,34 +339,75 @@
         groupFilter = null;
         applyQuery("");
     });
-    // Radial group filter: hold Aa and a semicircle of
-    // letter groups (A-D, E-H, ... Y-Z) opens around the
-    // hold point, opening downward because Aa sits in the
-    // top corner. One swipe direction is the whole input:
-    // crossing into a sector live-narrows the grid behind
-    // the translucent arc to apps starting with those
-    // letters, sweeping across sectors re-narrows live,
-    // returning to the centre clears the selection, and
-    // release keeps the last group as a standing filter
-    // (the search-row chip clears it). No letters are
-    // committed and no query string is built; this is a
-    // speed filter, not text input. A plain hold changes
-    // nothing; cancel restores the previous filter.
-    const GROUPS = ["A-D", "E-H", "I-L", "M-P", "Q-T", "U-X", "Y-Z"];
+    // Radial letter filter: hold Aa and a semicircle opens
+    // around the hold point, opening downward because Aa
+    // sits in the top corner. Sectors are computed from the
+    // pool: the six most common initials as single letters
+    // (you swipe at the letter the app starts with — no
+    // alphabet-range decoding), plus "Other" for every
+    // remaining initial; with seven or fewer distinct
+    // initials each gets its own sector. Chips show the
+    // letter and how many apps it holds. One swipe direction
+    // is the whole input: crossing into a sector live-narrows
+    // the grid behind the translucent arc, sweeping
+    // re-narrows, centre clears, release keeps the filter
+    // (search-row chip clears it). No query string is built;
+    // plain hold changes nothing; cancel restores.
+    let groups = [];
+    function computeGroups() {
+        const counts = new Map();
+        for (const item of items) {
+            const initial = initialOf(item.label) || "#";
+            counts.set(initial, (counts.get(initial) || 0) + 1);
+        }
+        const letters = [...counts.keys()];
+        if (letters.length <= 7) {
+            return letters.sort().map(letter => ({
+                label: letter, letters: new Set([letter]),
+                count: counts.get(letter),
+            }));
+        }
+        // Top sectors are A-Z letters only; digits/accented/
+        // CJK initials always land in Other so no app is
+        // unreachable by the filter.
+        const az = letters.filter(letter =>
+            letter >= "A" && letter <= "Z");
+        const top = az
+            .sort((a, b) => counts.get(b) - counts.get(a) ||
+                a.localeCompare(b))
+            .slice(0, 6);
+        const rest = letters.filter(letter => !top.includes(letter));
+        const result = top.sort().map(letter => ({
+            label: letter, letters: new Set([letter]),
+            count: counts.get(letter),
+        }));
+        result.push({
+            label: "Other", letters: new Set(rest),
+            count: rest.reduce((sum, letter) => sum + counts.get(letter), 0),
+        });
+        return result;
+    }
     // Sector geometry, screen angles (atan2, y down): the
     // semicircle runs west (180) through south (90) to east
-    // (0), split into equal sectors, A-D at the west end.
-    const SECTOR_DEGREES = 180 / GROUPS.length;
+    // (0), split into equal sectors.
     const SELECT_RADIUS = 42;
     const CENTRE_RADIUS = 30;
-    const groupChips = GROUPS.map(group => {
-        const chip = document.createElement("span");
-        chip.className = "group-chip";
-        chip.textContent = group;
-        chip.dataset.group = group;
-        lettersBox.append(chip);
-        return chip;
-    });
+    let groupChips = [];
+    function rebuildChips() {
+        groups = computeGroups();
+        for (const chip of groupChips) {
+            if (chip.parentNode) chip.parentNode.removeChild(chip);
+        }
+        groupChips = groups.map(group => {
+            const chip = document.createElement("span");
+            chip.className = "group-chip";
+            chip.textContent = group.label + " " + group.count;
+            chip.dataset.group = group.label;
+            lettersBox.append(chip);
+            return chip;
+        });
+        lettersBox.append(centreDot);
+    }
     const centreDot = document.createElement("span");
     centreDot.className = "radial-centre";
     lettersBox.append(centreDot);
@@ -332,18 +458,18 @@
     function layoutRadial() {
         const radius = 118;
         groupChips.forEach((chip, index) => {
-            const degrees = 180 - (index + 0.5) * SECTOR_DEGREES;
+            const degrees = 180 - (index + 0.5) * (180 / Math.max(1, groups.length));
             const radians = degrees * Math.PI / 180;
             chip.style.left = (radialCentre.x + radius * Math.cos(radians)) + "px";
             chip.style.top = (radialCentre.y + radius * Math.sin(radians)) + "px";
-            chip.classList.toggle("selected", GROUPS[index] === selectedGroup);
+            chip.classList.toggle("selected", groups[index] === selectedGroup);
         });
         centreDot.style.left = radialCentre.x + "px";
         centreDot.style.top = radialCentre.y + "px";
         centreDot.classList.toggle("selected", selectedGroup === null);
         gestureQuery.textContent = selectedGroup
-            ? selectedGroup + " apps"
-            : "Swipe a direction";
+            ? selectedGroup.label + " apps (" + selectedGroup.count + ")"
+            : "Swipe toward a letter";
     }
     // Direction -> group, or null inside the centre / above
     // the semicircle. Pure geometry, pinned by the harness.
@@ -354,9 +480,10 @@
         if (distance < SELECT_RADIUS) return null;
         let degrees = Math.atan2(dy, dx) * 180 / Math.PI;
         if (degrees < 0 || degrees > 180) return null;
-        const index = Math.min(GROUPS.length - 1,
-            Math.floor((180 - degrees) / SECTOR_DEGREES));
-        return GROUPS[index];
+        if (!groups.length) return null;
+        const index = Math.min(groups.length - 1,
+            Math.floor((180 - degrees) / (180 / groups.length)));
+        return groups[index];
     }
     function gestureTrack(event) {
         const dx = event.clientX - radialCentre.pad.left - radialCentre.x;
@@ -388,7 +515,15 @@
         declareGestureRegion(true);
         gesturePointerId = event.pointerId;
         filterBeforeGesture = groupFilter;
-        selectedGroup = groupFilter;
+        rebuildChips();
+        if (groupFilter) {
+            const fresh = groups.find(group =>
+                group.label === groupFilter.label);
+            if (fresh) groupFilter = fresh;
+            selectedGroup = groupFilter;
+        } else {
+            selectedGroup = null;
+        }
         letterPad.hidden = false;
         radialCentre = computeRadialCentre(event.clientX, event.clientY);
         try {
@@ -418,16 +553,20 @@
         }
         refreshInFlight = true;
         try {
-            // 48: a full-page Frequent widget shows far more
-            // than the starter grid, and the projection
-            // already omits predictive-dock duplicates, so
-            // this is a full page of other apps.
+            // Whole launchable pool in frecency order, with
+            // category + dock flags: filtering must never
+            // miss an app below a page-sized cut.
             const result = await hostCommand("dataProjection",
-                {kind: "frecency", limit: 48});
+                {kind: "frecency", limit: 512});
             items = Array.isArray(result.items) ? result.items : [];
             loadState = result.state === "unavailable" || !items.length
                 ? "empty" : "ready";
-            if (loadState === "ready") byId("status").textContent = "";
+            if (loadState === "ready") {
+                byId("status").textContent = result.truncated
+                    ? "Showing " + items.length + " of " +
+                        result.total + " apps."
+                    : "";
+            }
             // Keep the current search filter across refreshes;
             // render() re-applies it to the fresh items.
             render();

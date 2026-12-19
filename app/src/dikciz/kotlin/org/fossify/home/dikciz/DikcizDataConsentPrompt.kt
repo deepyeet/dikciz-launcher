@@ -314,7 +314,9 @@ internal object DikcizDataConsentPrompt {
         "agenda" ->
             "your upcoming calendar events (title, time and location)"
         "contacts" -> "your starred contacts' names"
-        "frecency" -> "your most-used apps"
+        "frecency" -> "all your apps in most-used order, " +
+            "with their app-group names and which ones are " +
+            "in your predictive dock"
         "notifications" -> "your important notifications"
         "device" -> "battery, storage and network status"
         "clock" -> "the time and your next alarm"

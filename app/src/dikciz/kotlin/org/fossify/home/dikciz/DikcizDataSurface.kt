@@ -73,11 +73,13 @@ internal object DikcizDataSurface {
      * any field change, so a weather field addition re-prompts
      * weather consents without suspending every other kind.
      * Weather is 2 (daily precipitation probability, hourly
-     * precipitation amount, place time zone, wider caps);
-     * every other kind is still 1.
+     * precipitation amount, place time zone, wider caps).
+     * Frecency is 2 (0.75.0: whole launchable pool instead of
+     * a page-sized cut, plus per-item `category` group title
+     * and `dock` flag); every other kind is still 1.
      */
     fun fieldsVersion(kind: String): Int = when (kind) {
-        "weather" -> 2
+        "weather", "frecency" -> 2
         else -> PROJECTION_FIELDS_VERSION
     }
 

@@ -45,7 +45,7 @@ bundle.
 | --- | --- | --- |
 | `agenda` | title, beginMilliseconds, endMilliseconds, allDay, location (capped) | calendar enrolment + `READ_CALENDAR` |
 | `contacts` | displayName, starred, hasPhone (never numbers/emails) | contacts enrolment + `READ_CONTACTS` |
-| `frecency` | ranked label/component/package (no counts/scores; hidden/excluded out; predictive-dock packages omitted so Frequent apps does not duplicate the dock) | — |
+| `frecency` | whole launchable pool ranked by frecency: label/component/package, `category` (first enabled app-group title or null), `dock` predictive-dock flag, `total`/`truncated` (fields v2; no counts/scores; hidden/excluded out) | — |
 | `notifications` | policy-filtered important notifications, no action tokens | notification gate/policy |
 | `device` | battery, charging, storage, network, power-save | — |
 | `clock` | now, time zone, next alarm | — |

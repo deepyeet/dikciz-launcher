@@ -151,6 +151,10 @@ internal object DikcizActivationPins {
             "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
         ),
         "frecency-apps" to setOf(
+            // 0.75.0: whole-pool categories/dock flags (frecency
+            // fields v2, so consent re-prompts once), category
+            // sections, common-initial radial sectors.
+            "9ac55dba672404f9a174678b9531afbcc44826a934c04a91e5fa439a45797740",
             // 0.74.0: real-icon swap fix, four-column grid,
             // radial letter-group filter. Fields unchanged.
             "69e6552000689148cda928814d1d4258c01e3747a2980534a083e3f36d784a94",
