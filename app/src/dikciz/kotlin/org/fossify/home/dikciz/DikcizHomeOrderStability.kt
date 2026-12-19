@@ -80,6 +80,31 @@ internal object DikcizHomeOrderStability {
         return Decision.HoldPending
     }
 
+    /**
+     * A dynamic-dock scan that produced no entries while a
+     * row is displayed is transient (usage access briefly
+     * unavailable around a launch/return, or entry building
+     * dropped every candidate despite scores existing) and
+     * must be discarded, never adopted or held as pending:
+     * adopting it blanked the dock at the next return, and
+     * the categories guard then held the recovery scan
+     * because the dock was empty (0.91.0). A genuinely empty
+     * result (usage available, no scores, no candidates)
+     * still adopts, as do static mode and owner-initiated
+     * changes.
+     */
+    fun isTransientEmptyDock(
+        displayedKeys: List<String>,
+        candidateKeys: List<String>,
+        usageAvailable: Boolean,
+        hasScores: Boolean,
+        userInitiated: Boolean,
+        staticMode: Boolean,
+    ): Boolean =
+        displayedKeys.isNotEmpty() && candidateKeys.isEmpty() &&
+            !userInitiated && !staticMode &&
+            (!usageAvailable || hasScores)
+
     /** Idle = visible and untouched for the whole idle window. */
     fun isIdle(
         nowMilliseconds: Long,

@@ -1,5 +1,7 @@
 package org.fossify.home.dikciz
 
+import android.content.Context
+import java.io.File
 import kotlin.math.exp
 import kotlin.math.ln
 import org.json.JSONArray
@@ -673,8 +675,27 @@ internal object DikcizChromeCodec {
  * mode and until the first predictive refresh lands.
  */
 internal object DikcizDockRowState {
+    private const val FILE_NAME = "frecency-dock-row.json"
+    private const val MAXIMUM_KEYS = 16
+    private val lock = Any()
+
     @Volatile
     var predictivePackages: Set<String> = emptySet()
+        private set
+
+    /**
+     * Last adopted dynamic row (mode + component keys), kept
+     * process-wide and persisted privately so a recreated
+     * activity — Back finishing Home, a fresh launch, process
+     * death — seeds the row synchronously instead of showing
+     * an empty band until the usage scan lands (0.91.0).
+     */
+    @Volatile
+    var displayedMode: DikcizDockMode? = null
+        private set
+
+    @Volatile
+    var displayedKeys: List<String> = emptyList()
         private set
 
     fun publish(mode: DikcizDockMode, packages: Collection<String>) {
@@ -685,8 +706,80 @@ internal object DikcizDockRowState {
         }
     }
 
+    fun publishDisplayed(mode: DikcizDockMode, keys: List<String>) {
+        if (mode == DikcizDockMode.Static || keys.isEmpty()) {
+            clearDisplayed()
+            return
+        }
+        displayedMode = mode
+        displayedKeys = keys.filter { it.isNotBlank() }
+            .distinct().take(MAXIMUM_KEYS)
+    }
+
+    fun clearDisplayed() {
+        displayedMode = null
+        displayedKeys = emptyList()
+    }
+
     fun clear() {
         predictivePackages = emptySet()
+        clearDisplayed()
+    }
+
+    fun encodeDisplayed(): String = JSONObject()
+        .put("mode", displayedMode?.persistedValue ?: JSONObject.NULL)
+        .put("keys", JSONArray(displayedKeys))
+        .toString()
+
+    fun decodeDisplayed(text: String): Pair<DikcizDockMode, List<String>>? =
+        runCatching {
+            val document = JSONObject(text)
+            val mode = DikcizDockMode.fromPersistedValue(
+                document.optString("mode"),
+            ) ?: return@runCatching null
+            if (mode == DikcizDockMode.Static) return@runCatching null
+            val array = document.optJSONArray("keys")
+                ?: return@runCatching null
+            val keys = List(array.length()) { array.optString(it) }
+                .filter { it.contains('/') && it.isNotBlank() }
+                .distinct().take(MAXIMUM_KEYS)
+            if (keys.isEmpty()) null else mode to keys
+        }.getOrNull()
+
+    /** Load the persisted row into process state if not held. */
+    fun restore(context: Context) {
+        if (displayedKeys.isNotEmpty()) return
+        synchronized(lock) {
+            if (displayedKeys.isNotEmpty()) return
+            val decoded = runCatching {
+                val file = File(context.filesDir, FILE_NAME)
+                if (!file.isFile) null else decodeDisplayed(file.readText())
+            }.getOrNull() ?: return
+            displayedMode = decoded.first
+            displayedKeys = decoded.second
+            if (decoded.first == DikcizDockMode.Predictive) {
+                predictivePackages = decoded.second
+                    .map { it.substringBefore('/') }.toSet()
+            }
+        }
+    }
+
+    fun persist(context: Context) {
+        synchronized(lock) {
+            runCatching {
+                val file = File(context.filesDir, FILE_NAME)
+                if (displayedKeys.isEmpty()) {
+                    file.delete()
+                    return@runCatching
+                }
+                val temporary = File(context.filesDir, "$FILE_NAME.tmp")
+                temporary.writeText(encodeDisplayed())
+                if (!temporary.renameTo(file)) {
+                    file.writeText(encodeDisplayed())
+                    temporary.delete()
+                }
+            }
+        }
     }
 }
 

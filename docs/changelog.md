@@ -7,6 +7,23 @@ nav_order: 10
 
 # Changelog
 
+## [0.91.0] - 2026-12-19
+
+### Fixed
+
+- **Predictive dock no longer disappears on Back or a
+  fresh launch**: root Back fell through and finished the
+  Home activity, so the next launch recreated it with an
+  empty dock row; a transient empty usage scan could also
+  be adopted over the shown row and the order-stability
+  categories guard then held the recovery scan while the
+  dock was empty. Root Back is now a no-op (drawer and
+  category popup still close first), transient empty
+  scans are discarded instead of adopted/held, an empty
+  dock's first fill always applies, and the last adopted
+  row is persisted privately and seeded synchronously on
+  recreate so the row is present on the first frame.
+
 ## [0.90.0] - 2026-12-19
 
 ### Fixed

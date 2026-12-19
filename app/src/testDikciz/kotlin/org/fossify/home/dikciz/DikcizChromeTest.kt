@@ -516,6 +516,54 @@ class DikcizChromeTest {
     }
 
     @Test
+    fun dockRowDisplayedKeysRoundTripForRecreateSeed() {
+        try {
+            DikcizDockRowState.publishDisplayed(
+                DikcizDockMode.Predictive,
+                listOf(
+                    "com.example.maps/.Main",
+                    "com.example.chat/.Main",
+                    "com.example.maps/.Main",
+                ),
+            )
+            assertEquals(
+                DikcizDockMode.Predictive,
+                DikcizDockRowState.displayedMode,
+            )
+            assertEquals(
+                listOf(
+                    "com.example.maps/.Main",
+                    "com.example.chat/.Main",
+                ),
+                DikcizDockRowState.displayedKeys,
+            )
+            val decoded = DikcizDockRowState.decodeDisplayed(
+                DikcizDockRowState.encodeDisplayed(),
+            )
+            assertEquals(DikcizDockMode.Predictive, decoded?.first)
+            assertEquals(
+                DikcizDockRowState.displayedKeys,
+                decoded?.second,
+            )
+            // Static/empty clears the seed; corrupt text is null.
+            DikcizDockRowState.publishDisplayed(
+                DikcizDockMode.Static,
+                listOf("com.example.maps/.Main"),
+            )
+            assertEquals(
+                emptyList<String>(),
+                DikcizDockRowState.displayedKeys,
+            )
+            assertEquals(
+                null,
+                DikcizDockRowState.decodeDisplayed("not json"),
+            )
+        } finally {
+            DikcizDockRowState.clear()
+        }
+    }
+
+    @Test
     fun predictiveModeNeedsSuggestionsWithoutWidget() {
         assertTrue(
             dikcizDockNeedsSuggestionEntries(

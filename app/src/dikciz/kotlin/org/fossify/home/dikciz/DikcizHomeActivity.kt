@@ -467,6 +467,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         DikcizLegacyChatCleanup.runOnce(applicationContext)
         setContentView(R.layout.activity_dikciz_home)
         bindViews()
+        refreshSystemBackCallback()
         DikcizForegroundActivity.attach(application)
         DikcizBackups.attach(applicationContext)
         DikcizOperations.attach(applicationContext)
@@ -3586,7 +3587,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             refreshSystemBackCallback()
             return true
         }
-        return false
+        // Root Back is a no-op, like a stock launcher: letting
+        // it fall through finished the Home activity, so the
+        // next launch recreated it with an empty dock row
+        // until the usage scan landed (0.91.0).
+        return true
     }
 
     private var expandedCategoryDismissTouch = false
@@ -3635,21 +3640,26 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         systemBackCallback?.let(onBackInvokedDispatcher::unregisterOnBackInvokedCallback)
         systemBackCallback = null
-        if (!appDrawer.isOpen &&
-            categoriesWidgetViews.values.none {
+        // Always registered (0.91.0): root Back must be
+        // consumed or Android finishes the Home activity and
+        // the dock row vanishes on the next launch. Overlay
+        // priority only while the drawer/category popup is
+        // open, so Back closes the drawer (and its keyboard,
+        // via closeAppDrawer) in one press instead of the IME
+        // consuming the first press; at root, default priority
+        // leaves IME/dialog Back behaviour untouched.
+        val overlay = appDrawer.isOpen ||
+            categoriesWidgetViews.values.any {
                 it.isExpanded && it.isShown
             }
-        ) {
-            return
-        }
         val callback = OnBackInvokedCallback { handleLauncherBack() }
         systemBackCallback = callback
-        // Overlay priority: Back closes the drawer (and its
-        // keyboard, via closeAppDrawer) in one press instead of
-        // the IME consuming the first press to hide itself and
-        // leaving the drawer open for a second.
         onBackInvokedDispatcher.registerOnBackInvokedCallback(
-            OnBackInvokedDispatcher.PRIORITY_OVERLAY,
+            if (overlay) {
+                OnBackInvokedDispatcher.PRIORITY_OVERLAY
+            } else {
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT
+            },
             callback,
         )
     }
@@ -17691,6 +17701,19 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val pending = pendingDockRefresh ?: return
         pendingDockRefresh = null
         mainHandler.removeCallbacks(pendingOrderIdleRunnable)
+        // Never blank a shown row with a held transient-empty
+        // scan at the return boundary (0.91.0).
+        if (DikcizHomeOrderStability.isTransientEmptyDock(
+                displayedKeys = dockView.entries.map { it.key },
+                candidateKeys = pending.entries.map { it.key },
+                usageAvailable = pending.usageAvailable,
+                hasScores = pending.scores.isNotEmpty(),
+                userInitiated = false,
+                staticMode = pending.dockMode == DikcizDockMode.Static,
+            )
+        ) {
+            return
+        }
         applyDockRefreshResult(pending)
     }
 
@@ -17753,6 +17776,17 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         it.key.substringBefore('/')
                     },
                 )
+                // Remember the adopted row so a recreated
+                // activity seeds it synchronously (0.91.0).
+                DikcizDockRowState.publishDisplayed(
+                    mode,
+                    result.entries.map { it.key },
+                )
+                runCatching {
+                    dockExecutor.execute {
+                        DikcizDockRowState.persist(applicationContext)
+                    }
+                }
             }
             // Mis-tap guard clock: identity change of
             // the variable slot starts the cooldown.
@@ -17806,6 +17840,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         result: DockRefreshResult,
         userInitiated: Boolean,
     ): DikcizHomeOrderStability.Decision {
+        // First fill of an empty dock always applies: the
+        // categories-only guard below held the recovery scan
+        // for 45s after a blank row was adopted, so the dock
+        // stayed gone after Back/a fresh launch (0.91.0).
+        if (dockView.entries.isEmpty() && result.entries.isNotEmpty()) {
+            return DikcizHomeOrderStability.Decision.ApplyNow
+        }
         val now = SystemClock.elapsedRealtime()
         val surfaces = listOf(
             dockView.entries.map { it.key } to
@@ -17847,6 +17888,53 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         return DikcizHomeOrderStability.Decision.ApplyNow
     }
 
+    /**
+     * Seed an empty dock synchronously from the last adopted
+     * row (process state, else the private persisted copy) so
+     * a recreated activity — Back, fresh launch, process
+     * death — shows the row on the first frame instead of an
+     * empty band until the usage scan lands (0.91.0). The
+     * async refresh then adopts/holds by the usual rules;
+     * blocked packages and the current dock count apply.
+     */
+    private fun seedDockFromLastDisplayed(
+        chrome: DikcizChromeConfiguration,
+        configuration: HomeConfiguration,
+    ) {
+        if (dockView.entries.isNotEmpty() || isSafeMode ||
+            chrome.dockMode == DikcizDockMode.Static
+        ) {
+            return
+        }
+        DikcizDockRowState.restore(applicationContext)
+        if (DikcizDockRowState.displayedMode != chrome.dockMode) return
+        val frecency = configuration.frecency
+        val blocked = frecency.hiddenPackages +
+            frecency.excludedPackages + packageName +
+            if (chrome.dockMode == DikcizDockMode.Predictive) {
+                frecency.dontLearnPackages
+            } else {
+                emptySet()
+            }
+        val entries = DikcizDockRowState.displayedKeys
+            .map { it.substringBefore('/') }
+            .filter { it !in blocked }
+            .distinct()
+            .mapNotNull { packageName ->
+                runCatching {
+                    dockEntry(packageName, chrome.dockHeightDp)
+                }.getOrNull()
+            }
+            .take(chrome.dockCount)
+            .mapIndexed { index, entry ->
+                entry.copy(semanticID = dikcizDockSemanticID(index))
+            }
+        if (entries.isNotEmpty()) {
+            dockView.setEntries(entries)
+            registerDockAutomationViews()
+        }
+    }
+
     private fun refreshDock(userInitiated: Boolean = false) {
         val configuration = homeConfiguration ?: return
         // Effective dock: profile over chrome.
@@ -17875,6 +17963,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             bindCategoriesWidgets(adoptNewOrder = true)
             dockVariablePackage = null
             DikcizDockRowState.clear()
+            runCatching {
+                dockExecutor.execute {
+                    DikcizDockRowState.persist(applicationContext)
+                }
+            }
             if (!isActivityStarted && !isSafeMode) {
                 dockExecutor.execute {
                     runCatching {
@@ -17885,6 +17978,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
             return
         }
+        seedDockFromLastDisplayed(chrome, configuration)
         // Coalesce: home return, package changes and configuration
         // reloads all request a refresh, and each one is a usage-event
         // scan. One scan in flight plus at most one queued re-run (with
@@ -17922,7 +18016,16 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 dockRefreshPending = false
                 dockRefreshPendingUserInitiated = false
                 if (!isDestroyed && !isFinishing && result != null &&
-                    generation == dockRefreshGeneration
+                    generation == dockRefreshGeneration &&
+                    !DikcizHomeOrderStability.isTransientEmptyDock(
+                        displayedKeys = dockView.entries.map { it.key },
+                        candidateKeys = result.entries.map { it.key },
+                        usageAvailable = result.usageAvailable,
+                        hasScores = result.scores.isNotEmpty(),
+                        userInitiated = userInitiated,
+                        staticMode = result.dockMode ==
+                            DikcizDockMode.Static,
+                    )
                 ) {
                     // Order stability (0.87.0): a scan landing
                     // while Home is visible must not move icons

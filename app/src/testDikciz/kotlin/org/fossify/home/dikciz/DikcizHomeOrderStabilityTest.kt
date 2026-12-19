@@ -1,7 +1,9 @@
 package org.fossify.home.dikciz
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -101,6 +103,60 @@ class DikcizHomeOrderStabilityTest {
         assertEquals(
             DikcizHomeOrderStability.Decision.HoldPending,
             decide(candidate = emptyList()),
+        )
+    }
+
+    @Test
+    fun transientEmptyDockScanIsDiscardedNotAdopted() {
+        fun transient(
+            usageAvailable: Boolean,
+            hasScores: Boolean,
+            userInitiated: Boolean = false,
+            staticMode: Boolean = false,
+            displayed: List<String> = listOf("a", "b"),
+            candidate: List<String> = emptyList(),
+        ) = DikcizHomeOrderStability.isTransientEmptyDock(
+            displayedKeys = displayed,
+            candidateKeys = candidate,
+            usageAvailable = usageAvailable,
+            hasScores = hasScores,
+            userInitiated = userInitiated,
+            staticMode = staticMode,
+        )
+        // Usage briefly unavailable around launch/return.
+        assertTrue(transient(usageAvailable = false, hasScores = false))
+        // Scores exist but every entry dropped in building.
+        assertTrue(transient(usageAvailable = true, hasScores = true))
+        // Genuinely empty, owner-initiated, static, first
+        // fill and non-empty candidates all adopt normally.
+        assertFalse(transient(usageAvailable = true, hasScores = false))
+        assertFalse(
+            transient(
+                usageAvailable = false,
+                hasScores = false,
+                userInitiated = true,
+            ),
+        )
+        assertFalse(
+            transient(
+                usageAvailable = false,
+                hasScores = false,
+                staticMode = true,
+            ),
+        )
+        assertFalse(
+            transient(
+                usageAvailable = false,
+                hasScores = false,
+                displayed = emptyList(),
+            ),
+        )
+        assertFalse(
+            transient(
+                usageAvailable = false,
+                hasScores = false,
+                candidate = listOf("a"),
+            ),
         )
     }
 
