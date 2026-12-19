@@ -1,6 +1,6 @@
 ---
 title: "Privileged bridges"
-description: "Accessibility second gate and notification listener triage: phone-only gates, dormant grants and honest outcomes. Shizuku was removed in 0.52.0."
+description: "Accessibility second gate, notification listener triage and the Shizuku shell-uid bridge: phone-only gates, dormant grants and honest outcomes."
 permalink: /accessibility-notifications/
 nav_order: 15
 parent: "Remote control"
@@ -8,9 +8,10 @@ parent: "Remote control"
 
 # Privileged bridges
 
-Two privileged surfaces remain, each **off by default** and each
+Three privileged surfaces, each **off by default** and each
 behind a second, phone-only gate in Settings > Automation >
-Privileged, on top of whatever Android itself requires:
+Accessibility, notifications & Shizuku, on top of whatever
+Android itself requires:
 
 1. **Accessibility automation** — the accessibility service is
    declared, but Android enablement alone is not enough:
@@ -19,10 +20,24 @@ Privileged, on top of whatever Android itself requires:
    with the same second gate plus a per-app notification
    policy (metadata by default).
 
-The Shizuku facade was removed entirely in 0.52.0 — no typed
-facade, no per-target enrolment, no Shizuku permission or
-dependency. Existing enrolments/caps/confirmations in the
-private state file are ignored and cleaned on the next save.
+3. **Shizuku shell bridge** (0.93.0) — pure shell-uid (ADB)
+   access revived at the owner's direction, without the T7
+   typed facade or per-target enrolment (removed in 0.52.0 and
+   not returning). It is the `shell` command with
+   `backend=shizuku`, plus force-stop preference when ready.
+
+Shizuku specifics: the dock Shizuku tile (add it via the dock
+editor or `chromeSet` toggle `shizuku`) shows live state —
+not installed, not running, permission required, ready, or
+disabled — tap toggles the phone-only owner gate (the kill
+switch, independent of MCP; enabling also fires the Shizuku
+grant prompt when needed), long-press opens the Shizuku
+manager. An ADB-started Shizuku dies on reboot and cannot
+self-start, so not-running after a reboot is normal and shown
+plainly. A root-mode Shizuku server is refused: this bridge is
+shell uid 2000 only. Runs are capped at 120 s / 256 KiB and
+plainly destructive package/device commands are refused.
+`privilegedGet` reports gate, dormant holders and live state.
 
 State (gates and notification policy) is private security-policy
 state in `filesDir/control/privileged.json`, never public

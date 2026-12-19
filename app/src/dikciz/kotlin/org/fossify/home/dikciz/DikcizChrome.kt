@@ -150,6 +150,16 @@ internal data class DikcizChromeConfiguration(
     val groupAutoSort: Boolean = true,
     val pageIndicatorMode: DikcizPageIndicatorMode = DikcizPageIndicatorMode.AutoHide,
     val chromeShortcuts: List<DikcizChromeShortcut> = DEFAULT_SHORTCUTS,
+    /**
+     * One-time 0.93.0 seeding of the Shizuku + Termux bridge
+     * switches into an existing chrome layout. True once the
+     * migration has run (or on a fresh default layout, which
+     * already includes both); removing a switch afterwards
+     * sticks. Persisted always: the seeded toggle values
+     * already break strict downgrade parsing, so the marker
+     * adds no new downgrade class.
+     */
+    val bridgeTogglesSeeded: Boolean = true,
 ) {
     companion object {
         const val DEFAULT_DOCK_COUNT = 8
@@ -162,13 +172,49 @@ internal data class DikcizChromeConfiguration(
         const val MAXIMUM_DOCK_HEIGHT_DP = 96
         const val MAXIMUM_CHROME_SHORTCUTS = 8
 
-        /** The four fixed buttons the chrome row shipped with, in order. */
+        /**
+         * Default chrome row: the four fixed buttons plus the
+         * Shizuku and Termux bridge switches (0.93.0, owner
+         * direction: both switches live in the bottom chrome).
+         */
         val DEFAULT_SHORTCUTS: List<DikcizChromeShortcut> = listOf(
             DikcizChromeShortcut.action(DikcizChromeAction.AppDrawer),
             DikcizChromeShortcut.action(DikcizChromeAction.PageSearch),
             DikcizChromeShortcut.action(DikcizChromeAction.Assistant),
             DikcizChromeShortcut.action(DikcizChromeAction.LauncherControl),
+            DikcizChromeShortcut.toggle(DikcizDockToggle.Shizuku),
+            DikcizChromeShortcut.toggle(DikcizDockToggle.Termux),
         )
+
+        /** Bridge switches seeded into existing layouts once. */
+        val BRIDGE_TOGGLES: List<DikcizDockToggle> = listOf(
+            DikcizDockToggle.Shizuku,
+            DikcizDockToggle.Termux,
+        )
+
+        /**
+         * Append any missing bridge switches to an existing
+         * layout without touching what is there: order and
+         * entries are preserved, switches already placed stay
+         * where the owner put them, a full row (8) is left
+         * alone, and a deliberately empty row stays empty.
+         */
+        fun seedBridgeToggles(
+            shortcuts: List<DikcizChromeShortcut>,
+        ): List<DikcizChromeShortcut> {
+            if (shortcuts.isEmpty()) return shortcuts
+            val present = shortcuts.mapNotNull { it.toggle }.toSet()
+            val missing = BRIDGE_TOGGLES.filter { it !in present }
+            if (missing.isEmpty()) return shortcuts
+            if (shortcuts.size + missing.size >
+                MAXIMUM_CHROME_SHORTCUTS
+            ) {
+                return shortcuts
+            }
+            return shortcuts + missing.map {
+                DikcizChromeShortcut.toggle(it)
+            }
+        }
     }
 }
 
@@ -268,6 +314,7 @@ internal object DikcizChromeCodec {
     const val GROUP_AUTO_SORT_KEY = "groupAutoSort"
     const val PAGE_INDICATOR_MODE_KEY = "pageIndicatorMode"
     const val CHROME_SHORTCUTS_KEY = "chromeShortcuts"
+    const val BRIDGE_TOGGLES_SEEDED_KEY = "bridgeTogglesSeeded"
 
     private const val KIND_KEY = "kind"
     private const val COMPONENT_KEY = "component"
@@ -288,6 +335,7 @@ internal object DikcizChromeCodec {
         GROUP_AUTO_SORT_KEY,
         PAGE_INDICATOR_MODE_KEY,
         CHROME_SHORTCUTS_KEY,
+        BRIDGE_TOGGLES_SEEDED_KEY,
     )
     private val SHORTCUT_KEYS = setOf(KIND_KEY, COMPONENT_KEY, ACTION_KEY, TOGGLE_KEY, PAGE_ID_KEY, LABEL_KEY)
 
@@ -328,16 +376,28 @@ internal object DikcizChromeCodec {
                 defaults.pageIndicatorMode,
             ) { DikcizPageIndicatorMode.fromPersistedValue(it) },
             chromeShortcuts = if (document.has(CHROME_SHORTCUTS_KEY)) {
-                parseShortcuts(
+                val parsed = parseShortcuts(
                     document.opt(CHROME_SHORTCUTS_KEY) as? JSONArray
                         ?: throw HomeConfigException(
                             "$chromeContext.$CHROME_SHORTCUTS_KEY must be an array",
                         ),
                     "$chromeContext.$CHROME_SHORTCUTS_KEY",
                 )
+                // 0.93.0 one-time migration: a layout written
+                // before the marker existed gains the Shizuku +
+                // Termux switches appended, layout otherwise
+                // untouched. Once the marker persists, removal
+                // sticks.
+                if (document.has(BRIDGE_TOGGLES_SEEDED_KEY)) {
+                    parsed
+                } else {
+                    DikcizChromeConfiguration
+                        .seedBridgeToggles(parsed)
+                }
             } else {
                 defaults.chromeShortcuts
             },
+            bridgeTogglesSeeded = true,
         )
         validate(configuration, chromeContext)
         return configuration
@@ -418,6 +478,7 @@ internal object DikcizChromeCodec {
             }
         }
         .put(PAGE_INDICATOR_MODE_KEY, pageIndicatorMode.persistedValue)
+        .put(BRIDGE_TOGGLES_SEEDED_KEY, bridgeTogglesSeeded)
         .put(CHROME_SHORTCUTS_KEY, JSONArray().apply {
             chromeShortcuts.forEach { shortcut -> put(shortcut.toJson()) }
         })

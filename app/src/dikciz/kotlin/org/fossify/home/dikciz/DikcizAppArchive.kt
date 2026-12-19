@@ -13,9 +13,10 @@ import org.json.JSONObject
  * Freeze/archive apps beyond the hide list (0.57.0 tranche C)
  * plus unused-app detection surfacing.
  *
- * Honest capability boundary: Frecency has no Shizuku/root (the
- * facade was removed in 0.52.0) and is not a device owner, so it
- * cannot force-stop, disable or suspend another app. "Archive"
+ * Honest capability boundary: archive does not use the
+ * Shizuku/root routes and Frecency is not a device owner, so
+ * archive itself cannot force-stop, disable or suspend
+ * another app (force-stop is the separate app action). "Archive"
  * here is launcher-level state with teeth inside Frecency: the
  * package leaves drawer, search, dock, groups, catalogue,
  * snapshot, notification projection and shortcut surfaces (it

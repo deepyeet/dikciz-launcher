@@ -8,11 +8,14 @@ import org.json.JSONObject
 
 /**
  * Privileged surfaces (design §8, R4/R9; tranche T7): the
- * accessibility second gate and the notification-listener second
- * gate with its per-app policy. (The Shizuku facade was removed
- * in 0.52.0; accessibility is the powerful surface. Legacy state
- * keys from that era are tolerated on parse and dropped on the
- * next save.)
+ * accessibility second gate, the notification-listener second
+ * gate with its per-app policy, and (0.93.0) the Shizuku
+ * shell-uid bridge gate. The T7 Shizuku facade was removed in
+ * 0.52.0; the revived bridge is pure ADB access with no
+ * enrolment or facade, and its gate is stored under a new key
+ * (`shizukuGate`) so a legacy T7-era enabled flag can never
+ * revive it. Legacy state keys are tolerated on parse and
+ * dropped on the next save.
  *
  * All of it is security-policy state (design §2.1 P1): private
  * `filesDir/control/privileged.json`, never in the public config
@@ -55,8 +58,10 @@ internal object DikcizPrivileged {
 
     const val FEATURE_ACCESSIBILITY = "accessibility"
     const val FEATURE_NOTIFICATION = "notification"
+    const val FEATURE_SHIZUKU = "shizuku"
     val FEATURES = listOf(
         FEATURE_ACCESSIBILITY, FEATURE_NOTIFICATION,
+        FEATURE_SHIZUKU,
     )
 
     const val ERROR_DISABLED = "privileged_gate_disabled"
@@ -108,16 +113,19 @@ internal object DikcizPrivileged {
     data class State(
         val accessibility: GateState = GateState(),
         val notification: GateState = GateState(),
+        val shizuku: GateState = GateState(),
         val notificationPolicy: NotificationPolicy = NotificationPolicy(),
     ) {
         fun gate(feature: String): GateState = when (feature) {
             FEATURE_ACCESSIBILITY -> accessibility
+            FEATURE_SHIZUKU -> shizuku
             else -> notification
         }
 
         fun withGate(feature: String, value: GateState): State =
             when (feature) {
                 FEATURE_ACCESSIBILITY -> copy(accessibility = value)
+                FEATURE_SHIZUKU -> copy(shizuku = value)
                 else -> copy(notification = value)
             }
     }
@@ -180,7 +188,8 @@ internal object DikcizPrivileged {
             setOf(
                 "version", "shizuku", "rootServerAllowed", "enrolments",
                 "caps", "usage", "confirmations", "accessibility",
-                "notification", "notificationPolicy", "undoEntries",
+                "notification", "shizukuGate", "notificationPolicy",
+                "undoEntries",
             ),
             "privileged",
         )
@@ -189,8 +198,10 @@ internal object DikcizPrivileged {
         }
         // Legacy Shizuku-era keys (shizuku, rootServerAllowed,
         // enrolments, caps, usage, confirmations, undoEntries)
-        // are tolerated above and ignored here; toDocument no
-        // longer writes them, so the next save cleans the file.
+        // are tolerated above and ignored here — in particular a
+        // legacy enabled flag never enables the 0.93.0 bridge;
+        // toDocument no longer writes them, so the next save
+        // cleans the file.
         val policyDocument =
             document.optJSONObject("notificationPolicy") ?: JSONObject()
         DikcizBridges.requireKeys(
@@ -237,6 +248,9 @@ internal object DikcizPrivileged {
             notification = parseGate(
                 document.optJSONObject("notification"),
             ),
+            shizuku = parseGate(
+                document.optJSONObject("shizukuGate"),
+            ),
             notificationPolicy = policy,
         )
     }
@@ -267,6 +281,7 @@ internal object DikcizPrivileged {
             .put("version", VERSION)
             .put("accessibility", gate(state.accessibility))
             .put("notification", gate(state.notification))
+            .put("shizukuGate", gate(state.shizuku))
             .put(
                 "notificationPolicy",
                 JSONObject()
@@ -432,6 +447,33 @@ internal object DikcizPrivileged {
             )
         }
         requireNotSuspended(actor, FEATURE_NOTIFICATION)
+    }
+
+    /**
+     * Shizuku bridge gate (0.93.0): remote/script actors need
+     * the phone-only toggle beyond Shizuku's own grant. A
+     * direct owner-UI touch is local recovery (force-stop from
+     * the action sheet) and stays available; the live server
+     * checks (running, permission, shell uid) still apply in
+     * [DikcizShizukuClient] for every actor.
+     */
+    fun requireShizuku(actor: DikcizActor?) {
+        if (actor?.kind == DikcizActorKind.OwnerUi &&
+            actor.lineage.all { it.isOwner }
+        ) {
+            return
+        }
+        requireNotCorrupt()
+        if (!state().shizuku.enabled) {
+            throw DikcizAutomationRequestException(
+                ERROR_DISABLED,
+                "The Shizuku shell bridge is disabled; the owner " +
+                    "enables it on the phone (dock Shizuku tile or " +
+                    "Privileged settings). Shizuku's own grant " +
+                    "alone is not sufficient",
+            )
+        }
+        requireNotSuspended(actor, FEATURE_SHIZUKU)
     }
 
     fun notificationPolicy(): NotificationPolicy =

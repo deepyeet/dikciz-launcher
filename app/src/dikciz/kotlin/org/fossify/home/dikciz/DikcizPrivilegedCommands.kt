@@ -30,7 +30,7 @@ internal object DikcizPrivilegedCommands {
     val DEFINITIONS = listOf(
         DikcizNativeCommands.Definition(
             DikcizPrivileged.TYPE_GET, "frecency_privileged_get",
-            "Read privileged surface state: accessibility/notification gates and epochs, " +
+            "Read privileged surface state: accessibility/notification/Shizuku gates and epochs, " +
                 "dormant-holder suspension, and the per-app notification policy with migration proposals. " +
                 "Owner-only and non-delegable: explicit command.privilegedGet grants are inert. " +
                 "Works in safe mode.",
@@ -42,7 +42,8 @@ internal object DikcizPrivilegedCommands {
                 "dormant-holder reaffirmation and reset are phone-only enrolment acts " +
                 "refused for owner tokens and jobs; notification policy is sensitive admin " +
                 "(owner token allowed). patch fields: reset, " +
-                "accessibility{enabled}, notification{enabled}, notificationPolicy{defaultMode," +
+                "accessibility{enabled}, notification{enabled}, shizuku{enabled}, " +
+                "notificationPolicy{defaultMode," +
                 "apps,replyAllowedApps,actionAllowedApps,mediaAllowedApps," +
                 "importantWidgetAddresses}, reaffirmHolders (feature:holder ids). " +
                 "Optional expectedRevision CAS from privilegedGet. " +
@@ -125,7 +126,7 @@ internal object DikcizPrivilegedCommands {
                     ?: invalid("patch must be an object")
                 val allowed = setOf(
                     "reset", "accessibility", "notification",
-                    "notificationPolicy", "reaffirmHolders",
+                    "shizuku", "notificationPolicy", "reaffirmHolders",
                 )
                 if (patch.keys().asSequence().any { it !in allowed }) {
                     invalid("unknown privileged patch field")
@@ -177,6 +178,12 @@ internal object DikcizPrivilegedCommands {
             "notificationsList", "notificationManage",
             DikcizPrivileged.TYPE_NOTIFICATIONS_IMPORTANT,
         ),
+        // 0.93.0: shell-uid route rides the existing shell and
+        // appAction commands (backend=shizuku / force-stop
+        // preference), so their holders are the dormant set.
+        DikcizPrivileged.FEATURE_SHIZUKU to setOf(
+            "shell", "appAction",
+        ),
     )
 
     private val FEATURE_BUNDLES = mapOf(
@@ -189,6 +196,7 @@ internal object DikcizPrivilegedCommands {
             DikcizRemotePolicy.PERMISSION_NOTIFICATIONS_READ,
             DikcizRemotePolicy.PERMISSION_NOTIFICATIONS_CONTROL,
         ),
+        DikcizPrivileged.FEATURE_SHIZUKU to emptySet(),
     )
 
     internal val FEATURE_SCRIPT_GRANTS = mapOf(
@@ -202,6 +210,9 @@ internal object DikcizPrivilegedCommands {
             "commandDataWrite.notifications",
             "commandDataRead.notificationsImportant",
             "notificationControl",
+        ),
+        DikcizPrivileged.FEATURE_SHIZUKU to setOf(
+            "commandShell", "commandDeviceControl",
         ),
     )
 
@@ -348,6 +359,15 @@ internal object DikcizPrivilegedCommands {
                 ).put(
                     "proposedActionAllowedApps",
                     JSONArray(proposedAction.toList()),
+                ),
+            )
+            .put(
+                "shizuku",
+                gateJson(
+                    context, DikcizPrivileged.FEATURE_SHIZUKU, state,
+                ).put(
+                    "live",
+                    DikcizShizukuClient.status(context).toJson(),
                 ),
             )
     }

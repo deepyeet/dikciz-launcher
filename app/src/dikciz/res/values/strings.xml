@@ -533,7 +533,7 @@
     <string name="dikciz_app_action_outcome_shortcut_added">Added %1$s to this page.</string>
     <string name="dikciz_app_action_outcome_shortcut_rejected">%1$s could not be added to this page.</string>
     <string name="dikciz_app_action_outcome_app_info_opened">Opened Android App info for %1$s.</string>
-    <string name="dikciz_app_action_outcome_uninstall_requested">Android is handling the uninstall of %1$s.</string>
+    <string name="dikciz_app_action_outcome_uninstall_requested">Asked Android to uninstall %1$s. Confirm in the Android dialog; Frecency will report the observed result.</string>
     <string name="dikciz_app_action_outcome_uninstall_not_permitted">Android does not allow uninstalling %1$s.</string>
     <string name="dikciz_app_action_outcome_force_stopped">Force stopped %1$s.</string>
     <string name="dikciz_app_action_outcome_force_stop_failed">Force stop of %1$s failed.</string>

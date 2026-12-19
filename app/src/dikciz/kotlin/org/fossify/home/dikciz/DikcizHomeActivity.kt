@@ -2282,6 +2282,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             state.optJSONObject("accessibility") ?: JSONObject()
         val notification =
             state.optJSONObject("notification") ?: JSONObject()
+        val shizuku =
+            state.optJSONObject("shizuku") ?: JSONObject()
+        val shizukuLive =
+            shizuku.optJSONObject("live") ?: JSONObject()
         val policy = notification.optJSONObject("policy") ?: JSONObject()
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -2324,6 +2328,16 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 append(
                     if (notification.optBoolean("enabled")) "on" else "off",
                 )
+                append("\nShizuku shell bridge: gate ")
+                append(
+                    if (shizuku.optBoolean("enabled")) "on" else "off",
+                )
+                append(", ")
+                append(
+                    shizukuLive.optString(
+                        "detail", "state unknown",
+                    ),
+                )
                 append("\nNotification policy: Metadata only ")
                 append("by default; ")
                 append(
@@ -2337,6 +2351,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             for ((feature, section) in listOf(
                 "accessibility" to accessibility,
                 "notification" to notification,
+                "shizuku" to shizuku,
             )) {
                 val enabled = section.optBoolean("enabled")
                 addView(policyDialogButton(
@@ -2405,6 +2420,41 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 openAutomationSystemSettings(
                     Settings.ACTION_ACCESSIBILITY_SETTINGS,
                 )
+            })
+            addView(policyDialogButton(
+                "Request Shizuku permission",
+                "policy:privileged:shizuku:request-permission",
+            ) {
+                val requested = DikcizShizukuClient
+                    .requestPermission(applicationContext)
+                Toast.makeText(
+                    this@DikcizHomeActivity,
+                    if (requested) {
+                        "Grant Frecency access in the Shizuku prompt"
+                    } else {
+                        DikcizShizukuClient
+                            .status(applicationContext).detail
+                    },
+                    Toast.LENGTH_LONG,
+                ).show()
+            })
+            addView(policyDialogButton(
+                "Open Shizuku manager",
+                "policy:privileged:shizuku:manager",
+            ) {
+                val intent = packageManager
+                    .getLaunchIntentForPackage(
+                        DikcizShizukuClient.PACKAGE,
+                    )
+                if (intent != null) {
+                    runCatching { startActivity(intent) }
+                } else {
+                    Toast.makeText(
+                        this@DikcizHomeActivity,
+                        "Shizuku is not installed",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
             })
             addView(policyDialogButton(
                 "Open Android notification listener settings",
@@ -2582,7 +2632,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             addView(form)
         }
         val dialog = DikcizDialogs.builder(this)
-            .setTitle("Accessibility & notifications")
+            .setTitle("Accessibility, notifications & Shizuku")
             .setView(scroll)
             .setNegativeButton(R.string.dikciz_dialog_close, null)
             .create()
@@ -14581,6 +14631,18 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private fun runAutomationShell(command: DikcizAutomationCommand): JSONObject {
         val shellCommand = command.request.getString(DikcizAutomationControlPlane.KEY_COMMAND)
         val useRoot = command.request.opt(DikcizAutomationControlPlane.KEY_ROOT) as? Boolean ?: false
+        // 0.93.0 backend selector; absent keeps the legacy
+        // root-boolean meaning. Validation already rejected
+        // unknown or contradictory values.
+        val backend = command.request.optString(
+            DikcizAutomationControlPlane.KEY_BACKEND,
+        ).ifEmpty {
+            if (useRoot) {
+                DikcizAutomationControlPlane.BACKEND_ROOT
+            } else {
+                DikcizAutomationControlPlane.BACKEND_APP
+            }
+        }
         val startedAtMilliseconds = SystemClock.elapsedRealtime()
         dikcizLogger.debug(
             EVENT_AUTOMATION_SHELL_STARTED,
@@ -14592,27 +14654,49 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val executionScope: String
         val result: DikcizShellResult
         try {
-            executionScope = if (useRoot) {
-                if (!privilegedShell.isRootAvailable()) {
-                    throw privilegedShell.rootUnavailable()
-                }
-                DikcizPrivilegedShell.VALUE_ROOT
-            } else {
-                DikcizPrivilegedShell.VALUE_APP_SANDBOX
-            }
             DikcizPrivilegedShell.validateOptions(command.request)
-            result = privilegedShell.run(
-                shellCommand,
-                useRoot,
-                command.request.optLong(
-                    DikcizAutomationControlPlane.KEY_TIMEOUT_MILLISECONDS,
-                    DikcizPrivilegedShell.DEFAULT_SHELL_TIMEOUT_MILLISECONDS,
-                ),
-                command.request.optInt(
-                    DikcizPrivilegedShell.KEY_MAX_OUTPUT_BYTES,
-                    DikcizPrivilegedShell.DEFAULT_SHELL_OUTPUT_BYTES,
-                ),
+            val timeoutMilliseconds = command.request.optLong(
+                DikcizAutomationControlPlane.KEY_TIMEOUT_MILLISECONDS,
+                DikcizPrivilegedShell.DEFAULT_SHELL_TIMEOUT_MILLISECONDS,
             )
+            val maxOutputBytes = command.request.optInt(
+                DikcizPrivilegedShell.KEY_MAX_OUTPUT_BYTES,
+                DikcizPrivilegedShell.DEFAULT_SHELL_OUTPUT_BYTES,
+            )
+            when (backend) {
+                DikcizAutomationControlPlane.BACKEND_SHIZUKU -> {
+                    // Phone-only owner gate + dormant suspension,
+                    // then live server checks in the client. No
+                    // fallback to app/root shell on failure.
+                    DikcizPrivileged.attach(applicationContext)
+                    DikcizPrivileged.requireShizuku(command.actor)
+                    executionScope = VALUE_SHIZUKU_SHELL
+                    result = DikcizShizukuClient.runShell(
+                        applicationContext,
+                        shellCommand,
+                        timeoutMilliseconds,
+                        maxOutputBytes,
+                    )
+                }
+                DikcizAutomationControlPlane.BACKEND_ROOT -> {
+                    if (!privilegedShell.isRootAvailable()) {
+                        throw privilegedShell.rootUnavailable()
+                    }
+                    executionScope = DikcizPrivilegedShell.VALUE_ROOT
+                    result = privilegedShell.run(
+                        shellCommand, true,
+                        timeoutMilliseconds, maxOutputBytes,
+                    )
+                }
+                else -> {
+                    executionScope =
+                        DikcizPrivilegedShell.VALUE_APP_SANDBOX
+                    result = privilegedShell.run(
+                        shellCommand, false,
+                        timeoutMilliseconds, maxOutputBytes,
+                    )
+                }
+            }
         } catch (exception: DikcizAutomationRequestException) {
             dikcizLogger.warn(
                 EVENT_AUTOMATION_SHELL_REJECTED,
@@ -14638,6 +14722,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         )
         return JSONObject()
             .put(KEY_EXECUTION_SCOPE, executionScope)
+            .put(
+                DikcizAutomationControlPlane.KEY_BACKEND, backend,
+            )
             .put(KEY_EXIT_CODE, result.exitCode)
             .put(KEY_OUTPUT, result.output)
             .put(KEY_OUTPUT_TRUNCATED, result.isOutputTruncated)
@@ -14882,7 +14969,20 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     .put(KEY_LABEL, getString(action.labelResourceID))
                     .put(KEY_SEMANTIC_ID, appActionSemanticID(action))
                     .put(KEY_DESTRUCTIVE, action.isDestructive)
-                    .put(KEY_ROOT_REQUIRED, action == DikcizAppActionType.ForceStop),
+                    .put(
+                        KEY_ROOT_REQUIRED,
+                        action == DikcizAppActionType.ForceStop &&
+                            appActionRunner.forceStopBackend() == null,
+                    )
+                    .put(
+                        "forceStopBackend",
+                        if (action == DikcizAppActionType.ForceStop) {
+                            appActionRunner.forceStopBackend()
+                                ?: JSONObject.NULL
+                        } else {
+                            JSONObject.NULL
+                        },
+                    ),
             )
         }
         return descriptors
@@ -14900,6 +15000,14 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         ) ?: throw automationFailure(MESSAGE_INVALID_APP_COMPONENT)
         val application = launchableApps().firstOrNull { it.component == component }
             ?: throw automationFailure(MESSAGE_APP_UNAVAILABLE)
+        if (action == DikcizAppActionType.ForceStop &&
+            appActionRunner.isShizukuReady()
+        ) {
+            // The Shizuku route carries the phone-only gate and
+            // dormant-holder suspension for remote actors.
+            DikcizPrivileged.attach(applicationContext)
+            DikcizPrivileged.requireShizuku(command.actor)
+        }
         val result = appActionRunner.run(action, application)
         val document = JSONObject()
             .put(DikcizAutomationControlPlane.KEY_ACTION, action.persistedValue)
@@ -14909,6 +15017,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .put(KEY_OUTCOME, result.outcome)
             .put(KEY_SEMANTIC_ID, drawerAppSemanticID(application))
         result.exitCode?.let { exitCode -> document.put(KEY_EXIT_CODE, exitCode) }
+        result.backend?.let { backend ->
+            document.put(
+                DikcizAutomationControlPlane.KEY_BACKEND, backend,
+            )
+        }
         return document
     }
 
@@ -16690,6 +16803,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                                 R.drawable.dikciz_icon_toggle_flashlight
                             DikcizDockToggle.SafeMode ->
                                 R.drawable.dikciz_icon_toggle_shield
+                            DikcizDockToggle.Shizuku ->
+                                R.drawable.dikciz_icon_toggle_shizuku
+                            DikcizDockToggle.Termux ->
+                                R.drawable.dikciz_icon_toggle_termux
                         },
                         densityPixels(CHROME_GLYPH_SIZE_DP),
                         R.color.dikciz_foreground,
@@ -16704,9 +16821,17 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         shortcut.label ?: toggle.shortLabel,
                     ),
                     onLongPressed = {
-                        dockToggles().settingsIntent(toggle)?.let { intent ->
-                            runCatching { startActivity(intent) }
-                        } ?: showDockEditSheet(index)
+                        if (toggle == DikcizDockToggle.Termux) {
+                            // Long-press: Bridges settings/detail.
+                            showBridgesSettings()
+                        } else {
+                            dockToggles().settingsIntent(toggle)
+                                ?.let { intent ->
+                                    runCatching {
+                                        startActivity(intent)
+                                    }
+                                } ?: showDockEditSheet(index)
+                        }
                     },
                 ) {
                     onDockToggleTapped(toggle)
@@ -19943,7 +20068,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         application: DikcizLaunchableApp,
         action: DikcizAppActionType,
     ) {
-        if (action == DikcizAppActionType.ForceStop && !appActionRunner.isRootAvailable()) {
+        if (action == DikcizAppActionType.ForceStop && !appActionRunner.isForceStopAvailable()) {
             showForceStopRootRequirement(application)
             return
         }
@@ -20829,7 +20954,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 registerAutomationView(SEMANTIC_SETTINGS_BRIDGES, this)
             })
             addView(Button(this@DikcizHomeActivity).apply {
-                text = "Accessibility & notifications"
+                text = "Accessibility, notifications & Shizuku"
                 contentDescription = text
                 setOnClickListener { showPrivilegedSettings(settingsBack = SettingsBack.To(settingsReopen(::showAutomationSettings))) }
                 registerAutomationView(SEMANTIC_SETTINGS_PRIVILEGED, this)
@@ -27017,6 +27142,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val KEY_ENABLED = "enabled"
         const val KEY_EXTENT = "extent"
         const val KEY_EXECUTION_SCOPE = "executionScope"
+        const val VALUE_SHIZUKU_SHELL = "shizuku_shell"
         const val KEY_EXIT_CODE = "exitCode"
         const val KEY_FOUND = "found"
         const val KEY_HEIGHT = "height"

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols-style prompt glyph for the Termux dock
+     quick-toggle (0.93.0): RUN_COMMAND bridge. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="@color/dikciz_foreground">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M5,3h14a2,2 0 0,1 2,2v14a2,2 0 0,1 -2,2H5a2,2 0 0,1 -2,-2V5a2,2 0 0,1 2,-2zM5,5v14h14V5zM7,8.2l4.2,3.8L7,15.8 5.7,14.2 8.4,12 5.7,9.8zM12.5,17v-2.2H18V17z" />
+</vector>

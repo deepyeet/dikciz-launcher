@@ -411,15 +411,46 @@ says Frecency.
   any failure; verify/route no longer sit between two cleanup
   blocks where a refused destination leaked retained copies.
 
-## Privileged bridges (T7, 0.47.0; Shizuku removed 0.52.0)
-- Shizuku was removed entirely in 0.52.0: the
-  `moe.shizuku.manager.permission.API_V23` declaration, the
-  `<queries>` entry, the Shizuku provider, the
-  `dev.rikka.shizuku` dependencies and the typed facade are
-  gone (merged permission total drops by one). Existing
-  enrolments/caps/confirmations/undo entries in the private
-  state file are ignored on parse and cleaned on next save.
-  Accessibility is the powerful surface.
+## Privileged bridges (T7, 0.47.0; Shizuku facade removed 0.52.0; shell bridge revived 0.93.0)
+- Shizuku was removed entirely in 0.52.0 (facade, enrolment,
+  permission, provider, dependencies). In 0.93.0 the owner
+  directed its revival scoped differently: pure shell-uid
+  (ADB) access, no per-target enrolment and no operation
+  facade. The `moe.shizuku.manager.permission.API_V23`
+  declaration, `<queries>` entry, Shizuku provider and pinned
+  checksum-verified `dev.rikka.shizuku:api`+`:provider`
+  13.1.5 dependencies return (merged permission total
+  22 -> 24 together with the restored
+  `REQUEST_DELETE_PACKAGES`, below). The only capability is
+  `shell` with `backend=shizuku` plus force-stop preference.
+  Gates, all required and re-observed per call: phone-only
+  owner gate (default off; stored under a new `shizukuGate`
+  key so a legacy T7 enabled flag can never revive it;
+  enabling bumps the dormant epoch, suspending pre-existing
+  shell/appAction holders until phone reaffirmation), Shizuku
+  server running, owner grant in the Shizuku prompt, and
+  server uid exactly 2000 — a root-mode server is refused,
+  never silently upgraded. An ADB-started server dies on
+  reboot; not-running is reported plainly, never cached as
+  ready. Runs are capped (120 s, 256 KiB) and plainly
+  destructive package/device commands (pm uninstall/clear,
+  reboot, factory reset, rm -rf /, mkfs, raw block writes)
+  are refused by name — an accident floor, not a sandbox;
+  grant/gate/audit is the control. The dock Shizuku tile is
+  the local kill switch and re-enable path, independent of
+  MCP; long-press opens the Shizuku manager. No fallback to
+  app/root shell when the bridge is not ready.
+- Uninstall (0.93.0): `REQUEST_DELETE_PACKAGES` is declared
+  again. The dikciz flavor previously stripped it while the
+  uninstall paths fired `ACTION_DELETE`, so Android never
+  showed its confirmation and uninstall silently did nothing
+  behind a success toast. The permission only lets Android
+  present its own owner confirmation; silent uninstall stays
+  impossible. Outcome honesty: dispatch reports
+  `uninstall_confirmation_requested` (not a success), and
+  removal is reported from observation — package gone within
+  120 s, else still-installed (cancelled or dialog never
+  shown, indistinguishable and stated as such).
 - Re-declared components, each default-off in Android Settings
   plus a second phone-only gate for remote/script actors:
   accessibility service (exported with

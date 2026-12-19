@@ -7,6 +7,61 @@ nav_order: 10
 
 # Changelog
 
+## [0.93.0] - 2026-12-19
+
+### Fixed
+
+- **Uninstall works again, and reports honestly**: the dikciz
+  flavor stripped `REQUEST_DELETE_PACKAGES` while the
+  uninstall paths fired `ACTION_DELETE`, so Android never
+  showed its confirmation dialog and the app stayed, behind a
+  toast claiming Android was handling it. The permission is
+  restored (merged total 22 -> 23 for this entry; Android
+  still asks the owner, silent uninstall stays impossible).
+  Dispatch now reports `uninstall_confirmation_requested`,
+  which is not a success outcome; removal is reported from
+  observation (package gone within 120 s, else a plain
+  still-installed message naming cancel-or-no-dialog).
+
+### Added
+
+- **Shizuku bridge revived as pure ADB shell access** (owner
+  direction, superseding the 0.52.0 removal; the T7 facade
+  and per-target enrolment do not return). `shell` gains
+  `backend: app|root|shizuku`; the Shizuku route runs as
+  shell uid 2000, capped at 120 s / 256 KiB, with plainly
+  destructive package/device commands refused. Force-stop
+  prefers Shizuku when ready, else root. Gates: phone-only
+  owner gate (default off, dormant-holder suspension on
+  enable, legacy state cannot enable it), Shizuku running,
+  owner grant, server uid exactly 2000 (root-mode refused).
+  New bottom-chrome `shizuku` toggle tile with live state
+  (not installed / not running / permission required / ready
+  / disabled), tap toggles the gate and fires the grant
+  prompt when needed, long-press opens the Shizuku manager;
+  the tile is the kill switch and never depends on MCP.
+  ADB-started Shizuku dies on reboot and the tile says so.
+  `privilegedGet` reports gate, suspended holders and live
+  state; `privilegedUpdate` patch gains `shizuku{enabled}`
+  (phone-only). Merged permission total 24 with
+  `moe.shizuku.manager.permission.API_V23`; pinned
+  checksum-verified `dev.rikka.shizuku` 13.1.5 api+provider.
+  No new MCP tools (194), so connector allowlists are
+  unchanged.
+- **Termux bridge switch in the bottom chrome**, alongside
+  the Shizuku switch: live state (bridge gate, installed
+  variant, RUN_COMMAND API/permission; allow-external-apps
+  honestly unverifiable before a run), tap toggles the
+  phone-only bridge gate, long-press opens Bridges settings.
+  Both switches are in the default chrome row, and a one-time
+  migration appends any missing switch to an existing layout
+  without reordering or clobbering it (full or deliberately
+  empty rows are left alone; removal afterwards sticks).
+  `chromeSet` can place either toggle (`shizuku`, `termux`). Device acceptance owed: install Shizuku, start
+  it, enable the tile, grant, run `backend=shizuku` shell,
+  force-stop, reboot degradation, uninstall a disposable app
+  from the action sheet and long-press menu.
+
 ## [0.92.0] - 2026-12-19
 
 ### Fixed

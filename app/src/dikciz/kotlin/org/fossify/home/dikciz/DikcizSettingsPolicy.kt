@@ -219,7 +219,8 @@ internal object DikcizSettingsPolicy {
 
     // ---- privileged ---------------------------------------------------
 
-    private val PRIVILEGED_GATE_KEYS = setOf("accessibility", "notification")
+    private val PRIVILEGED_GATE_KEYS =
+        setOf("accessibility", "notification", "shizuku")
     private val PRIVILEGED_NOTIFICATION_POLICY_KEYS = setOf(
         "defaultMode", "apps", "replyAllowedApps", "actionAllowedApps",
         "mediaAllowedApps", "importantWidgetAddresses",

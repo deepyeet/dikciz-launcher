@@ -1822,6 +1822,20 @@ internal class DikcizAutomationControlPlane(
                 if (request.has(KEY_ROOT) && request.opt(KEY_ROOT) !is Boolean) {
                     throw DikcizAutomationRequestException(ERROR_VALIDATION_FAILED, MESSAGE_INVALID_ROOT_REQUEST)
                 }
+                if (request.has(KEY_BACKEND)) {
+                    val backend = request.opt(KEY_BACKEND)
+                    if (backend !is String || backend !in SHELL_BACKENDS) {
+                        throw DikcizAutomationRequestException(
+                            ERROR_VALIDATION_FAILED, MESSAGE_INVALID_SHELL_BACKEND,
+                        )
+                    }
+                    val root = request.opt(KEY_ROOT) as? Boolean
+                    if (root != null && root != (backend == BACKEND_ROOT)) {
+                        throw DikcizAutomationRequestException(
+                            ERROR_VALIDATION_FAILED, MESSAGE_INVALID_SHELL_BACKEND,
+                        )
+                    }
+                }
             }
             TYPE_AUTOMATION_TRIGGER -> {
                 request.requireBoundedString(KEY_SCRIPT_ID, MAXIMUM_SEMANTIC_ID_CHARACTERS)
@@ -2692,6 +2706,11 @@ internal class DikcizAutomationControlPlane(
         const val KEY_RESULT = "result"
         const val KEY_REVISION = "revision"
         const val KEY_ROOT = "root"
+        const val KEY_BACKEND = "backend"
+        const val BACKEND_APP = "app"
+        const val BACKEND_ROOT = "root"
+        const val BACKEND_SHIZUKU = "shizuku"
+        val SHELL_BACKENDS = setOf(BACKEND_APP, BACKEND_ROOT, BACKEND_SHIZUKU)
         const val KEY_SEMANTIC_ID = "semanticId"
         const val KEY_SCRIPT_ID = "scriptId"
         const val KEY_SOURCE_WIDGET_ADDRESS = "sourceWidgetAddress"
@@ -2816,6 +2835,8 @@ internal class DikcizAutomationControlPlane(
         const val MESSAGE_INVALID_INTENT_TYPE = "intentType is not supported"
         const val MESSAGE_INVALID_REQUEST_ID = "requestId must be a UUID"
         const val MESSAGE_INVALID_ROOT_REQUEST = "root must be a boolean"
+        const val MESSAGE_INVALID_SHELL_BACKEND =
+            "backend must be app, root or shizuku, and must not contradict root"
         const val MESSAGE_MISSING_FIELD = "required field is missing"
         const val MESSAGE_PROTOCOL_MISMATCH = "unsupported protocol version"
         const val MESSAGE_ORIGIN_FORBIDDEN = "browser origins other than device loopback are not allowed"
@@ -3012,7 +3033,8 @@ internal class DikcizAutomationControlPlane(
             DikcizShellStreams.TYPE_START to DikcizShellStreams.START_FIELDS + setOf(KEY_REQUEST_ID, KEY_TYPE),
             DikcizShellStreams.TYPE_STOP to DikcizShellStreams.STOP_FIELDS + setOf(KEY_REQUEST_ID, KEY_TYPE),
             TYPE_SHELL to setOf(
-                KEY_REQUEST_ID, KEY_TYPE, KEY_COMMAND, KEY_ROOT, KEY_TIMEOUT_MILLISECONDS,
+                KEY_REQUEST_ID, KEY_TYPE, KEY_COMMAND, KEY_ROOT, KEY_BACKEND,
+                KEY_TIMEOUT_MILLISECONDS,
                 DikcizPrivilegedShell.KEY_MAX_OUTPUT_BYTES,
             ),
             TYPE_INTENT to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_INTENT_TYPE, KEY_ACTION, KEY_INTENT_DATA),

@@ -43,7 +43,7 @@ This map describes prerequisites, not permission grants. Android version, hardwa
 | NFC | Available/enabled adapter, foreground unlocked Frecency and a presented compatible tag. NDEF and raw ISO-DEP are different formats. No EMV decoder, persistent tag sessions or card emulation. |
 | USB host | Attached peripheral, Android approval for that device and supported endpoint/interface. Per-device access expires on disconnect. This is not ADB or fastboot access to the phone. |
 | APK install/update | Owner-approved installation from Frecency plus Android installer confirmation when required. Standalone APK support does not imply split-APK support or silent installation. |
-| Shell, root and other apps' data | `root:false` uses the app UID, not the ADB shell UID. Root defaults true and requires a working approved `su`; denial does not fall back. There is no Shizuku backend (removed in 0.52.0); accessibility behind its phone-only second gate is the powerful surface — see [Privileged bridges](accessibility-notifications.md). |
+| Shell, root and other apps' data | `root:false` uses the app UID, not the ADB shell UID. Root defaults true and requires a working approved `su`; denial does not fall back. The Shizuku backend (0.93.0, `backend=shizuku`) runs as ADB shell uid 2000 behind its phone-only gate; accessibility behind its phone-only second gate is the UI surface — see [Privileged bridges](accessibility-notifications.md). |
 
 ## Request missing access
 

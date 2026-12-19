@@ -23,8 +23,18 @@ class DikcizChromeTest {
                 DikcizChromeAction.PageSearch,
                 DikcizChromeAction.Assistant,
                 DikcizChromeAction.LauncherControl,
+                null,
+                null,
             ),
             configuration.chromeShortcuts.map { it.action },
+        )
+        // 0.93.0: both bridge switches are in the default row.
+        assertEquals(
+            listOf(
+                DikcizDockToggle.Shizuku,
+                DikcizDockToggle.Termux,
+            ),
+            configuration.chromeShortcuts.mapNotNull { it.toggle },
         )
     }
 

@@ -33,6 +33,17 @@ internal enum class DikcizDockToggle(
     DoNotDisturb("doNotDisturb", "Do Not Disturb", "DND"),
     Flashlight("flashlight", "Flashlight", "Torch"),
     SafeMode("safeMode", "Safe mode", "Safe"),
+    // 0.93.0 Shizuku shell-uid bridge. Tap toggles the
+    // phone-only owner gate (the kill switch; never depends on
+    // MCP), long-press opens the Shizuku manager. No confirm on
+    // disable: turning it off is the safe direction.
+    Shizuku("shizuku", "Shizuku", "Shizuku"),
+    // 0.93.0 Termux bridge switch. Tap toggles the phone-only
+    // bridge gate, long-press opens Bridges settings. Live
+    // state carries variant/permission; allow-external-apps is
+    // inside Termux's private config and honestly reported as
+    // unverifiable before a run.
+    Termux("termux", "Termux", "Termux"),
     ;
 
     companion object {
@@ -159,6 +170,63 @@ internal object DikcizToggleLogic {
             )
         }
 
+    /**
+     * Shizuku tile state from the live bridge status. `on` is
+     * true only when the bridge is actually ready (gate on,
+     * server running as shell uid, permission granted); every
+     * other state is off with the honest reason in the detail,
+     * so the tile never claims ready from cache. The tile is
+     * always tappable: tap toggles the owner gate, which is
+     * the local kill switch and re-enable path.
+     */
+    fun shizukuState(status: DikcizShizukuClient.Status): DikcizToggleState =
+        state(
+            DikcizDockToggle.Shizuku,
+            status.ready,
+            DikcizToggleAvailability.Available,
+            status.detail,
+        )
+
+    /**
+     * Termux tile state from live observations. `on` only when
+     * the bridge gate is enabled, the installed build actually
+     * has the RUN_COMMAND API, and the permission is granted.
+     * The Play build (no API at all) is off with the variant
+     * named, never a grant dead end.
+     */
+    fun termuxState(
+        bridgeEnabled: Boolean,
+        corrupt: Boolean,
+        api: DikcizBridges.TermuxApiInfo,
+        permissionGranted: Boolean,
+    ): DikcizToggleState {
+        val detail = when {
+            corrupt ->
+                "Bridge state is corrupt and fails closed; " +
+                    "reset it in Bridges settings"
+            !bridgeEnabled ->
+                "Termux bridge disabled; tap to enable on the " +
+                    "phone. " + api.detail
+            !api.runCommandApiAvailable -> api.detail
+            !permissionGranted ->
+                "Termux bridge on, RUN_COMMAND permission not " +
+                    "granted; long-press for Bridges settings. " +
+                    "allow-external-apps is unverifiable " +
+                    "before a run"
+            else ->
+                "Termux bridge ready (${api.variant}); " +
+                    "allow-external-apps is unverifiable " +
+                    "before a run"
+        }
+        return state(
+            DikcizDockToggle.Termux,
+            bridgeEnabled && !corrupt &&
+                api.runCommandApiAvailable && permissionGranted,
+            DikcizToggleAvailability.Available,
+            detail,
+        )
+    }
+
     fun safeModeState(safeMode: Boolean): DikcizToggleState = state(
         DikcizDockToggle.SafeMode, safeMode,
         DikcizToggleAvailability.ReadOnly,
@@ -227,10 +295,33 @@ internal class DikcizDockToggleController(
         }
         DikcizDockToggle.SafeMode ->
             DikcizToggleLogic.safeModeState(safeMode())
+        DikcizDockToggle.Shizuku ->
+            DikcizToggleLogic.shizukuState(
+                DikcizShizukuClient.status(context),
+            )
+        DikcizDockToggle.Termux -> {
+            DikcizBridges.attach(context)
+            DikcizToggleLogic.termuxState(
+                bridgeEnabled =
+                    DikcizBridges.state().termux.enabled,
+                corrupt = DikcizBridges.isCorrupt(),
+                api = DikcizBridgeCommands.termuxApiInfo(context),
+                permissionGranted = context.checkSelfPermission(
+                    DikcizBridges.TERMUX_PERMISSION,
+                ) == android.content.pm.PackageManager
+                    .PERMISSION_GRANTED,
+            )
+        }
     }
 
     /** Returns a short honest outcome for the owner. */
     fun toggle(toggle: DikcizDockToggle): String {
+        if (toggle == DikcizDockToggle.Shizuku) {
+            return toggleShizuku()
+        }
+        if (toggle == DikcizDockToggle.Termux) {
+            return toggleTermux()
+        }
         val current = state(toggle)
         if (current.availability != DikcizToggleAvailability.Available) {
             return current.detail
@@ -283,6 +374,8 @@ internal class DikcizDockToggleController(
                     if (target) "Flashlight on" else "Flashlight off"
                 }
                 DikcizDockToggle.SafeMode -> current.detail
+                DikcizDockToggle.Shizuku -> current.detail
+                DikcizDockToggle.Termux -> current.detail
             }
         }.getOrElse { error ->
             error.message ?: "Toggle failed"
@@ -290,6 +383,85 @@ internal class DikcizDockToggleController(
     }
 
     /** Long-press target: the relevant Android/launcher settings. */
+    /**
+     * Shizuku tap: flip the phone-only owner gate through the
+     * privilegedUpdate owner-UI path (epoch bump + dormant
+     * suspension on enable). Enabling when the server is
+     * running but permission is missing also fires the Shizuku
+     * grant prompt, so one tap walks the owner to ready.
+     * Disabling is immediate and needs nothing remote.
+     */
+    private fun toggleShizuku(): String {
+        DikcizPrivileged.attach(context)
+        if (DikcizPrivileged.isCorrupt()) {
+            return "Gate state is corrupt and fails closed; " +
+                "reset it in Privileged settings"
+        }
+        val enabled = DikcizPrivileged.state().shizuku.enabled
+        val result = runCatching {
+            DikcizPrivilegedCommands.execute(
+                context,
+                DikcizPrivileged.TYPE_UPDATE,
+                org.json.JSONObject().put(
+                    "patch",
+                    org.json.JSONObject().put(
+                        "shizuku",
+                        org.json.JSONObject()
+                            .put("enabled", !enabled),
+                    ),
+                ),
+                DikcizActor.ownerUi("dock-shizuku"),
+            )
+        }
+        if (result.isFailure) {
+            return "Shizuku gate update failed"
+        }
+        if (enabled) return "Shizuku bridge disabled"
+        val status = DikcizShizukuClient.status(context)
+        if (status.state ==
+            DikcizShizukuClient.STATE_PERMISSION_REQUIRED &&
+            DikcizShizukuClient.requestPermission(context)
+        ) {
+            return "Shizuku bridge enabled; grant Frecency " +
+                "access in the Shizuku prompt"
+        }
+        return "Shizuku bridge enabled. " + status.detail
+    }
+
+    /**
+     * Termux tap: flip the phone-only bridge gate through the
+     * bridgesUpdate owner-UI path (epoch bump + dormant
+     * suspension on enable). Long-press opens Bridges
+     * settings, handled by the activity (no intent exists).
+     */
+    private fun toggleTermux(): String {
+        DikcizBridges.attach(context)
+        if (DikcizBridges.isCorrupt()) {
+            return "Bridge state is corrupt and fails closed; " +
+                "reset it in Bridges settings"
+        }
+        val enabled = DikcizBridges.state().termux.enabled
+        val result = runCatching {
+            DikcizBridgeCommands.execute(
+                context,
+                DikcizBridges.TYPE_UPDATE,
+                org.json.JSONObject().put(
+                    "patch",
+                    org.json.JSONObject().put(
+                        "termux",
+                        org.json.JSONObject()
+                            .put("enabled", !enabled),
+                    ),
+                ),
+                DikcizActor.ownerUi("dock-termux"),
+            )
+        }
+        if (result.isFailure) return "Termux bridge update failed"
+        if (enabled) return "Termux bridge disabled"
+        return "Termux bridge enabled. " +
+            state(DikcizDockToggle.Termux).detail
+    }
+
     fun settingsIntent(toggle: DikcizDockToggle): Intent? = when (toggle) {
         DikcizDockToggle.AccessibilityGate ->
             Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
@@ -297,6 +469,10 @@ internal class DikcizDockToggleController(
             Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
         DikcizDockToggle.DoNotDisturb ->
             Intent(DikcizDnd.SETTINGS_ACTION)
+        DikcizDockToggle.Shizuku ->
+            context.packageManager.getLaunchIntentForPackage(
+                DikcizShizukuClient.PACKAGE,
+            )
         else -> null
     }
 

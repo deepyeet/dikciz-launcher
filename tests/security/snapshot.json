@@ -714,6 +714,30 @@
    "widgetAllowed": false
   },
   {
+   "bucket": "LAUNCHER",
+   "policyFamily": "layoutMutation",
+   "predicate": "widgetType=suggestions",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandLauncher",
+   "type": "addWidget",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER",
+   "policyFamily": "layoutMutation",
+   "predicate": "widgetType=categories",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandLauncher",
+   "type": "addWidget",
+   "widgetAllowed": false
+  },
+  {
    "bucket": "APPS",
    "policyFamily": "apps",
    "predicate": "action=launch",
@@ -1359,6 +1383,90 @@
    "schemaFilterClass": "standard",
    "scriptGrant": "commandProfiles",
    "type": "profilesUpdate",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.categories",
+   "policyFamily": "layoutMutation",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandCategories",
+   "type": "categoriesList",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.categories",
+   "policyFamily": "layoutMutation",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": true,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandCategories",
+   "type": "categorySuggest",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.categories",
+   "policyFamily": "layoutMutation",
+   "predicate": "action=create",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandCategories",
+   "type": "categoryManage",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.categories",
+   "policyFamily": "layoutMutation",
+   "predicate": "action=rename",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandCategories",
+   "type": "categoryManage",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.categories",
+   "policyFamily": "layoutMutation",
+   "predicate": "action=delete",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandCategories",
+   "type": "categoryManage",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.categories",
+   "policyFamily": "layoutMutation",
+   "predicate": "action=assign",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandCategories",
+   "type": "categoryManage",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "LAUNCHER.categories",
+   "policyFamily": "layoutMutation",
+   "predicate": "action=unassign",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandCategories",
+   "type": "categoryManage",
    "widgetAllowed": false
   },
   {
@@ -3440,7 +3548,7 @@
   {
    "bucket": "SHELL",
    "policyFamily": "privilegedWrite",
-   "predicate": "root=true",
+   "predicate": "root=true|backend=app",
    "readOnly": false,
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
@@ -3452,7 +3560,7 @@
   {
    "bucket": "SHELL",
    "policyFamily": "privilegedWrite",
-   "predicate": "root=false",
+   "predicate": "root=true|backend=root",
    "readOnly": false,
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
@@ -3464,7 +3572,115 @@
   {
    "bucket": "SHELL",
    "policyFamily": "privilegedWrite",
-   "predicate": "root=<absent>",
+   "predicate": "root=true|backend=shizuku",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandShell",
+   "type": "shell",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "SHELL",
+   "policyFamily": "privilegedWrite",
+   "predicate": "root=true|backend=<absent>",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandShell",
+   "type": "shell",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "SHELL",
+   "policyFamily": "privilegedWrite",
+   "predicate": "root=false|backend=app",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandShell",
+   "type": "shell",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "SHELL",
+   "policyFamily": "privilegedWrite",
+   "predicate": "root=false|backend=root",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandShell",
+   "type": "shell",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "SHELL",
+   "policyFamily": "privilegedWrite",
+   "predicate": "root=false|backend=shizuku",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandShell",
+   "type": "shell",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "SHELL",
+   "policyFamily": "privilegedWrite",
+   "predicate": "root=false|backend=<absent>",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandShell",
+   "type": "shell",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "SHELL",
+   "policyFamily": "privilegedWrite",
+   "predicate": "root=<absent>|backend=app",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandShell",
+   "type": "shell",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "SHELL",
+   "policyFamily": "privilegedWrite",
+   "predicate": "root=<absent>|backend=root",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandShell",
+   "type": "shell",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "SHELL",
+   "policyFamily": "privilegedWrite",
+   "predicate": "root=<absent>|backend=shizuku",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandShell",
+   "type": "shell",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "SHELL",
+   "policyFamily": "privilegedWrite",
+   "predicate": "root=<absent>|backend=<absent>",
    "readOnly": false,
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
@@ -3723,6 +3939,18 @@
    "schemaFilterClass": "standard",
    "scriptGrant": "commandVerifiedAction",
    "type": "verifiedAction",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "WRAPPER",
+   "policyFamily": "wrapper",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "scriptGrant": "commandSequence",
+   "type": "sequence",
    "widgetAllowed": false
   },
   {
@@ -4564,102 +4792,6 @@
    "scriptGrant": "commandLifecycle.run",
    "type": "listenerHeal",
    "widgetAllowed": false
-  },
-  {
-   "bucket": "LAUNCHER",
-   "policyFamily": "layoutMutation",
-   "predicate": "widgetType=categories",
-   "readOnly": false,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandLauncher",
-   "type": "addWidget",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "LAUNCHER.categories",
-   "policyFamily": "layoutMutation",
-   "predicate": "",
-   "readOnly": true,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": true,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandCategories",
-   "type": "categoriesList",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "LAUNCHER.categories",
-   "policyFamily": "layoutMutation",
-   "predicate": "",
-   "readOnly": true,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": true,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandCategories",
-   "type": "categorySuggest",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "LAUNCHER.categories",
-   "policyFamily": "layoutMutation",
-   "predicate": "action=create",
-   "readOnly": false,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandCategories",
-   "type": "categoryManage",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "LAUNCHER.categories",
-   "policyFamily": "layoutMutation",
-   "predicate": "action=rename",
-   "readOnly": false,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandCategories",
-   "type": "categoryManage",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "LAUNCHER.categories",
-   "policyFamily": "layoutMutation",
-   "predicate": "action=delete",
-   "readOnly": false,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandCategories",
-   "type": "categoryManage",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "LAUNCHER.categories",
-   "policyFamily": "layoutMutation",
-   "predicate": "action=assign",
-   "readOnly": false,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandCategories",
-   "type": "categoryManage",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "LAUNCHER.categories",
-   "policyFamily": "layoutMutation",
-   "predicate": "action=unassign",
-   "readOnly": false,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandCategories",
-   "type": "categoryManage",
-   "widgetAllowed": false
   }
  ],
  "events": {
@@ -4771,7 +4903,8 @@
    "command.addWidget.widgetType.appGroup",
    "command.addWidget.widgetType.categories",
    "command.addWidget.widgetType.html",
-   "command.addWidget.widgetType.scriptDashboard"
+   "command.addWidget.widgetType.scriptDashboard",
+   "command.addWidget.widgetType.suggestions"
   ],
   "agentCardManage": [
    "command.agentCardManage",
@@ -4809,9 +4942,6 @@
    "command.appCatalogue.sort.foreground",
    "command.appCatalogue.sort.frecency",
    "command.appCatalogue.sort.label"
-  ],
-  "appIcon": [
-   "command.appIcon"
   ],
   "appShortcuts": [
    "command.appShortcuts"
@@ -4955,8 +5085,7 @@
    "command.contentQuery.resource.contacts",
    "command.contentQuery.resource.emails",
    "command.contentQuery.resource.phones",
-   "command.contentQuery.resource.rawContacts",
-   "command.contentQuery.resource.videos"
+   "command.contentQuery.resource.rawContacts"
   ],
   "contentWrite": [
    "command.contentWrite",
@@ -5009,6 +5138,9 @@
    "command.dataProjection.kind.frecency",
    "command.dataProjection.kind.frecency.units.celsius",
    "command.dataProjection.kind.frecency.units.fahrenheit",
+   "command.dataProjection.kind.muse",
+   "command.dataProjection.kind.muse.units.celsius",
+   "command.dataProjection.kind.muse.units.fahrenheit",
    "command.dataProjection.kind.notifications",
    "command.dataProjection.kind.notifications.units.celsius",
    "command.dataProjection.kind.notifications.units.fahrenheit",
@@ -5316,7 +5448,8 @@
    "command.roleRequest.role.assistant",
    "command.roleRequest.role.browser",
    "command.roleRequest.role.dialer",
-   "command.roleRequest.role.home"
+   "command.roleRequest.role.home",
+   "command.roleRequest.role.sms"
   ],
   "rolesList": [
    "command.rolesList"
@@ -5377,6 +5510,9 @@
   ],
   "selectPage": [
    "command.selectPage"
+  ],
+  "sequence": [
+   "command.sequence"
   ],
   "setText": [
    "command.setText"
@@ -5831,6 +5967,14 @@
      "tag": "provider"
     },
     {
+     "authorities": "${applicationId}.shizuku",
+     "exported": "true",
+     "name": "rikka.shizuku.ShizukuProvider",
+     "permission": "android.permission.INTERACT_ACROSS_USERS_FULL",
+     "removed": false,
+     "tag": "provider"
+    },
+    {
      "authorities": null,
      "exported": "false",
      "name": ".dikciz.DikcizArchiveResultReceiver",
@@ -5939,6 +6083,7 @@
     "android.permission.SYSTEM_ALERT_WINDOW",
     "android.permission.WRITE_EXTERNAL_STORAGE",
     "com.termux.permission.RUN_COMMAND",
+    "moe.shizuku.manager.permission.API_V23",
     "net.dinglisch.android.tasker.PERMISSION_RUN_TASKS"
    ]
   },
@@ -6571,6 +6716,7 @@
     "html",
     "appGroup",
     "scriptDashboard",
+    "suggestions",
     "categories"
    ]
   },
@@ -6645,6 +6791,15 @@
     "javascript"
    ]
   },
+  "frecency_category_manage": {
+   "action": [
+    "create",
+    "rename",
+    "delete",
+    "assign",
+    "unassign"
+   ]
+  },
   "frecency_content_query": {
    "resource": [
     "contacts",
@@ -6655,8 +6810,7 @@
     "calendars",
     "calendarEvents",
     "calendarInstances",
-    "calendarReminders",
-    "videos"
+    "calendarReminders"
    ]
   },
   "frecency_content_write": {
@@ -6680,7 +6834,8 @@
     "notifications",
     "device",
     "clock",
-    "weather"
+    "weather",
+    "muse"
    ],
    "units": [
     "fahrenheit",
@@ -6761,6 +6916,7 @@
   "frecency_role_request": {
    "role": [
     "home",
+    "sms",
     "browser",
     "dialer",
     "assistant"
@@ -6823,6 +6979,11 @@
   "frecency_accessibility_action": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "action": {
      "description": "Node action from the snapshot. Copy and paste use the Android clipboard and require a focused node.",
      "enum": [
@@ -6996,6 +7157,11 @@
   "frecency_accessibility_snapshot": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -7101,6 +7267,11 @@
   "frecency_add_widget": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -7127,16 +7298,17 @@
      "type": "string"
     },
     "title": {
-     "description": "Optional appGroup label. Omit it to use the default label.",
+     "description": "Optional appGroup/categories label. Omit it to use the default label.",
      "maxLength": 8192,
      "type": "string"
     },
     "widgetType": {
-     "description": "Item type to create: html, appGroup, or scriptDashboard.",
+     "description": "Item type to create: html, appGroup, scriptDashboard, suggestions (next-app suggestions widget, span-aware), or categories (full-page app-category widget rendering frecency_categories_list).",
      "enum": [
       "html",
       "appGroup",
       "scriptDashboard",
+      "suggestions",
       "categories"
      ],
      "maxLength": 256,
@@ -7351,6 +7523,11 @@
   "frecency_app_action": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "action": {
      "description": "One of launch, addShortcut, appInfo, uninstall, forceStop.",
      "enum": [
@@ -7433,6 +7610,11 @@
   "frecency_app_catalogue": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -7479,31 +7661,6 @@
      "type": "integer"
     }
    },
-   "type": "object"
-  },
-  "frecency_app_icon": {
-   "additionalProperties": false,
-   "properties": {
-    "autoRequestPermissions": {
-     "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
-     "type": "boolean"
-    },
-    "component": {
-     "description": "Exact launchable component from appCatalogue.",
-     "maxLength": 512,
-     "type": "string"
-    },
-    "sizePixels": {
-     "default": 64,
-     "maximum": 128,
-     "minimum": 16,
-     "type": "integer"
-    }
-   },
-   "required": [
-    "component"
-   ],
    "type": "object"
   },
   "frecency_app_shortcuts": {
@@ -7696,6 +7853,11 @@
   "frecency_automation_dispatch": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "actions": {
      "description": "Non-empty typed action array shared by Lua and HTML widgets.",
      "type": "array"
@@ -7780,6 +7942,11 @@
   "frecency_automation_service_sync": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -7876,6 +8043,11 @@
   "frecency_automation_status": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -7887,6 +8059,11 @@
   "frecency_automation_trigger": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -8169,6 +8346,11 @@
   "frecency_chrome_get": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -8180,13 +8362,18 @@
   "frecency_chrome_set": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
      "type": "boolean"
     },
     "chromeShortcuts": {
-     "description": "Ordered mini-shortcuts replacing the bottom chrome row. Each item is an object: {kind:app, component, label?} or {kind:action, action:appDrawer|pageSearch|assistant|launcherControl, label?}.",
+     "description": "Ordered mini-shortcuts replacing the bottom chrome row. Each item is an object: {kind:app, component, label?}, {kind:action, action, label?}, {kind:toggle, toggle, label?} or {kind:page, pageId, label?}.",
      "items": {
       "additionalProperties": false,
       "properties": {
@@ -8199,11 +8386,19 @@
         "type": "string"
        },
        "kind": {
-        "description": "app or action.",
+        "description": "app, action, toggle or page.",
         "type": "string"
        },
        "label": {
         "description": "Optional accessible label override.",
+        "type": "string"
+       },
+       "pageId": {
+        "description": "Launcher page ID for kind page.",
+        "type": "string"
+       },
+       "toggle": {
+        "description": "Quick toggle for kind toggle: mcp, tsnet, accessibilityGate, notificationGate, doNotDisturb, flashlight or safeMode.",
         "type": "string"
        }
       },
@@ -8217,15 +8412,25 @@
      "type": "array"
     },
     "dockCount": {
-     "description": "Dock entries to show, 1 to 8.",
-     "maximum": 8,
+     "description": "Dock entries to show, 1 to 16.",
+     "maximum": 16,
      "minimum": 1,
+     "type": "integer"
+    },
+    "dockHeightDp": {
+     "description": "Dock row height in dp, 48 to 96, default 64.",
+     "maximum": 96,
+     "minimum": 48,
      "type": "integer"
     },
     "dockMode": {
      "description": "Dock row mode: static, recents, frecency or predictive.",
      "maxLength": 32,
      "type": "string"
+    },
+    "dockShowLabels": {
+     "description": "Show text labels under dock icons.",
+     "type": "boolean"
     },
     "pageIndicatorMode": {
      "description": "Page indicator mode: auto, compact, overlay, autoHide or hidden.",
@@ -8264,6 +8469,11 @@
   "frecency_config_get": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -8275,6 +8485,11 @@
   "frecency_config_replace": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "allowWithoutUndo": {
      "description": "Owner only: proceed even when the undo pre-image exceeds the journal cap.",
      "type": "boolean"
@@ -8302,6 +8517,11 @@
   "frecency_config_reset": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "allowWithoutUndo": {
      "description": "Owner only: proceed even when the undo pre-image exceeds the journal cap.",
      "type": "boolean"
@@ -8322,6 +8542,11 @@
   "frecency_config_seed": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "allowWithoutUndo": {
      "description": "Owner only: proceed even when the undo pre-image exceeds the journal cap.",
      "type": "boolean"
@@ -8349,6 +8574,11 @@
   "frecency_config_validate": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -8477,8 +8707,7 @@
       "calendars",
       "calendarEvents",
       "calendarInstances",
-      "calendarReminders",
-      "videos"
+      "calendarReminders"
      ],
      "maxLength": 64,
      "type": "string"
@@ -8574,6 +8803,11 @@
   "frecency_control_status": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -8629,13 +8863,15 @@
       "notifications",
       "device",
       "clock",
-      "weather"
+      "weather",
+      "muse"
      ],
      "maxLength": 64,
      "type": "string"
     },
     "limit": {
-     "maximum": 50,
+     "description": "Item cap. kind=frecency may request up to 512 (the whole launchable pool); every other kind is clamped to 50.",
+     "maximum": 512,
      "minimum": 1,
      "type": "integer"
     },
@@ -8694,6 +8930,11 @@
   "frecency_device_info": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -8717,6 +8958,11 @@
   "frecency_diagnostics": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -8756,6 +9002,11 @@
   "frecency_display_screenshot": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -8767,6 +9018,11 @@
   "frecency_dnd_get": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -8778,6 +9034,11 @@
   "frecency_dnd_set": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -9008,6 +9269,11 @@
   "frecency_file_list": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -9015,11 +9281,11 @@
     },
     "limit": {
      "description": "Maximum directory entries (1 to 500) or file bytes (1 to 262144).",
-     "type": "integer"
+     "type": "boolean"
     },
     "offset": {
      "description": "Nonnegative byte offset, or directory entry offset. Defaults to zero.",
-     "type": "integer"
+     "type": "boolean"
     },
     "path": {
      "description": "Absolute filesystem path, using Android permissions granted to Frecency.",
@@ -9098,6 +9364,11 @@
   "frecency_file_mkdir": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -9120,6 +9391,11 @@
   "frecency_file_read": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -9127,11 +9403,11 @@
     },
     "limit": {
      "description": "Maximum directory entries (1 to 500) or file bytes (1 to 262144).",
-     "type": "integer"
+     "type": "boolean"
     },
     "offset": {
      "description": "Nonnegative byte offset, or directory entry offset. Defaults to zero.",
-     "type": "integer"
+     "type": "boolean"
     },
     "path": {
      "description": "Absolute filesystem path, using Android permissions granted to Frecency.",
@@ -9146,6 +9422,11 @@
   "frecency_file_write": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -9157,7 +9438,7 @@
     },
     "offset": {
      "description": "Nonnegative byte offset, or directory entry offset. Defaults to zero.",
-     "type": "integer"
+     "type": "boolean"
     },
     "overwrite": {
      "description": "Allow replacing an existing file at offset zero. Defaults to false.",
@@ -9177,6 +9458,11 @@
   "frecency_find": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -9196,6 +9482,11 @@
   "frecency_frecency_explain": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -9230,6 +9521,11 @@
   "frecency_frecency_get": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -9241,13 +9537,18 @@
   "frecency_frecency_update": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
      "type": "boolean"
     },
     "patch": {
-     "description": "Patch object: {weights?{frequency,recency,foreground,search,notification}, halfLifeDays?, windowDays?, pins?, boosts?, exclusions?, hidden?}. At least one field.",
+     "description": "Patch object: {simulate?, weights?, halfLifeDays?, windowDays?, pins?, tempPins?, boosts?, demotions?, dontLearn?, aliases?, preset?, hysteresisMargin?, churnBudgetPerDay?, suggestionsEnabled?, dockVariableSlotEnabled?, chargingContext?, bluetoothContext?, calendarChip?, unlockPageAutoSelect?, unlockPageRules?, negativeSignals?, coldStartGrace?, seasonalReactivation?, freezeStartedAtEpochMilliseconds?, freezeUntilEpochMilliseconds?, freezeLabel?, tags?, notes?, smartGroups?, savedSearches?, providerConditionalRanking?, exclusions?, hidden?, archived?}. At least one field.",
      "type": "object"
     }
    },
@@ -9259,6 +9560,11 @@
   "frecency_gestures_get": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -9270,6 +9576,11 @@
   "frecency_gestures_update": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -9293,6 +9604,11 @@
   "frecency_grid_set": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -9334,6 +9650,11 @@
   "frecency_home_get": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -9345,6 +9666,11 @@
   "frecency_html_widget_renderer_crash": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -9364,6 +9690,11 @@
   "frecency_intent": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "action": {
      "description": "Android intent action.",
      "maxLength": 2048,
@@ -9575,6 +9906,11 @@
   "frecency_launch_app": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -9594,6 +9930,11 @@
   "frecency_launcher_catalogue": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -9605,6 +9946,11 @@
   "frecency_launcher_handoff": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -9664,6 +10010,11 @@
   "frecency_layout_apply": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -9755,6 +10106,11 @@
   "frecency_listener_keepalive_get": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -9766,6 +10122,11 @@
   "frecency_listener_keepalive_set": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -9830,6 +10191,11 @@
   "frecency_long_press": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -9865,6 +10231,10 @@
      "default": false,
      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
      "type": "boolean"
+    },
+    "chatId": {
+     "maxLength": 128,
+     "type": "string"
     },
     "text": {
      "maxLength": 8192,
@@ -9988,6 +10358,11 @@
   "frecency_open_automation_setup": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -10017,6 +10392,8 @@
          "home",
          "drawer",
          "askMuse",
+         "askMuseVoice",
+         "askMuseType",
          "shareInbox",
          "bridges"
         ],
@@ -10047,6 +10424,11 @@
   "frecency_package_info": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -10066,6 +10448,11 @@
   "frecency_page_manage": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "action": {
      "description": "One of create, delete, rename, move, lock, or setHome.",
      "enum": [
@@ -10113,7 +10500,7 @@
      "type": "string"
     },
     "title": {
-     "description": "Optional appGroup label. Omit it to use the default label.",
+     "description": "Optional appGroup/categories label. Omit it to use the default label.",
      "maxLength": 8192,
      "type": "string"
     }
@@ -10301,6 +10688,11 @@
   "frecency_profile_switch": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -10329,6 +10721,11 @@
   "frecency_profiles_list": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -10340,6 +10737,11 @@
   "frecency_profiles_update": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -10363,6 +10765,11 @@
   "frecency_provider_catalogue": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -10393,6 +10800,11 @@
   "frecency_provider_manage": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "action": {
      "description": "One of add or reconfigure.",
      "enum": [
@@ -10418,7 +10830,7 @@
      "type": "string"
     },
     "title": {
-     "description": "Optional appGroup label. Omit it to use the default label.",
+     "description": "Optional appGroup/categories label. Omit it to use the default label.",
      "maxLength": 8192,
      "type": "string"
     },
@@ -10448,6 +10860,11 @@
   "frecency_remote_auth_disable": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -10459,6 +10876,11 @@
   "frecency_remote_auth_enable": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -10470,6 +10892,11 @@
   "frecency_remote_auth_status": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -10543,6 +10970,11 @@
   "frecency_request_device_access": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -10566,6 +10998,13 @@
      "default": false,
      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
      "type": "boolean"
+    },
+    "expectedHashes": {
+     "additionalProperties": {
+      "maxLength": 64,
+      "type": "string"
+     },
+     "type": "object"
     },
     "id": {
      "maxLength": 160,
@@ -10616,6 +11055,11 @@
   "frecency_restart": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -10639,6 +11083,7 @@
     "role": {
      "enum": [
       "home",
+      "sms",
       "browser",
       "dialer",
       "assistant"
@@ -10667,6 +11112,11 @@
   "frecency_screenshot": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -10719,6 +11169,11 @@
   "frecency_script_logs": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -10775,6 +11230,11 @@
   "frecency_scroll_by": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -10795,6 +11255,11 @@
   "frecency_scroll_to": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -10923,6 +11388,11 @@
   "frecency_search_provider_execute": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "actionId": {
      "description": "Action id from the query result.",
      "maxLength": 512,
@@ -10953,6 +11423,11 @@
   "frecency_search_providers_get": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -10964,6 +11439,11 @@
   "frecency_search_providers_query": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -10989,6 +11469,11 @@
   "frecency_search_providers_update": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -11082,6 +11567,11 @@
   "frecency_select_page": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -11098,9 +11588,46 @@
    ],
    "type": "object"
   },
+  "frecency_sequence": {
+   "additionalProperties": false,
+   "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    },
+    "continueOnError": {
+     "description": "Continue past a failed step. Defaults to false.",
+     "type": "boolean"
+    },
+    "steps": {
+     "description": "Step objects: {type, request, delayMs?}.",
+     "items": {
+      "type": "object"
+     },
+     "maxItems": 64,
+     "minItems": 1,
+     "type": "array"
+    }
+   },
+   "required": [
+    "steps"
+   ],
+   "type": "object"
+  },
   "frecency_set_text": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -11218,6 +11745,11 @@
   "frecency_shell": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -11403,6 +11935,11 @@
   "frecency_shell_stream": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -11440,6 +11977,11 @@
   "frecency_shell_stream_stop": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -11495,6 +12037,10 @@
      "default": true,
      "type": "boolean"
     },
+    "placeTile": {
+     "default": false,
+     "type": "boolean"
+    },
     "shortcutId": {
      "maxLength": 256,
      "type": "string"
@@ -11509,6 +12055,11 @@
   "frecency_snapshot": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -11573,6 +12124,11 @@
   "frecency_tap": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -11694,6 +12250,11 @@
   "frecency_theme_apply": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -11781,6 +12342,11 @@
   "frecency_ui_dump": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -11872,6 +12438,11 @@
   "frecency_usage_analytics": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -11919,6 +12490,11 @@
   "frecency_verified_action": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "action": {
      "description": "Inner action object: {type, request} with the inner command type and its fields.",
      "type": "object"
@@ -11956,6 +12532,11 @@
   "frecency_wait_for": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -11982,6 +12563,11 @@
   "frecency_widget_get": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -12001,6 +12587,11 @@
   "frecency_widget_manage": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "action": {
      "description": "One of delete, patch, or saveToLibrary.",
      "enum": [
@@ -12014,6 +12605,10 @@
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+     "type": "boolean"
+    },
+    "autoSort": {
+     "description": "App-group member auto-sort for widgetManage patch: true forces frecency+prediction order, false keeps configured order, null follows the global chrome groupAutoSort default.",
      "type": "boolean"
     },
     "component": {
@@ -12048,6 +12643,35 @@
      "description": "New lock state. Required for pageManage lock; optional patch field for widgetManage.",
      "type": "boolean"
     },
+    "maxCount": {
+     "description": "Suggestions widget maximum shown count for widgetManage patch: 1 to 8, or null for Auto (span-derived capacity).",
+     "maximum": 8,
+     "minimum": 1,
+     "type": "integer"
+    },
+    "options": {
+     "additionalProperties": false,
+     "description": "Unified icon-grid options for widgetManage patch: {columns?, iconSizeDp?, showLabels?}; omitted fields keep their value, null resets to auto/default. HTML stores options in state.options (selfWidget.state.options); suggestions, appGroup and categories render columns/iconSizeDp/showLabels natively; app accepts iconSizeDp/showLabels only; provider and scriptDashboard reject options (no icon grid). Reported by frecency_widget_get/home_get with a supported flag.",
+     "properties": {
+      "columns": {
+       "description": "Icon-grid columns 2 to 8, or null for auto.",
+       "maximum": 8,
+       "minimum": 2,
+       "type": "integer"
+      },
+      "iconSizeDp": {
+       "description": "Icon size in dp 24 to 96, or null for auto.",
+       "maximum": 96,
+       "minimum": 24,
+       "type": "integer"
+      },
+      "showLabels": {
+       "description": "Show app labels under icons, or null for the default (true). Why-labels stay separate (showWhyLabels).",
+       "type": "boolean"
+      }
+     },
+     "type": "object"
+    },
     "packageId": {
      "description": "Widget-library template package ID from frecency_launcher_catalogue. For addWidget it instantiates the template; for widgetManage saveToLibrary it names the saved package.",
      "maxLength": 80,
@@ -12057,12 +12681,39 @@
      "description": "Categories widget search-field visibility for widgetManage patch (default true).",
      "type": "boolean"
     },
+    "showTitle": {
+     "description": "HTML widget native title label visibility for widgetManage patch (default false).",
+     "type": "boolean"
+    },
+    "showWhyLabels": {
+     "description": "Suggestions widget why-label visibility for widgetManage patch (default true).",
+     "type": "boolean"
+    },
+    "size": {
+     "additionalProperties": false,
+     "description": "Unified widget size for widgetManage patch, every type: {columnSpan?, rowSpan?} grid spans, either may be omitted to keep it. Resizes anchored at the current cell; grid_bounds/grid_collision reject and write nothing, like frecency_widget_resize.",
+     "properties": {
+      "columnSpan": {
+       "description": "New column span, 1 to 12.",
+       "maximum": 12,
+       "minimum": 1,
+       "type": "integer"
+      },
+      "rowSpan": {
+       "description": "New row span, 1 to 12.",
+       "maximum": 12,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     "type": "object"
+    },
     "style": {
      "description": "Widget style override object in configuration style shape, or null to clear it. See frecency_widget_get style output.",
      "type": "object"
     },
     "title": {
-     "description": "Optional appGroup label. Omit it to use the default label.",
+     "description": "Optional appGroup/categories label. Omit it to use the default label.",
      "maxLength": 8192,
      "type": "string"
     },
@@ -12087,6 +12738,11 @@
   "frecency_widget_move": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
@@ -12111,6 +12767,11 @@
   "frecency_widget_resize": {
    "additionalProperties": false,
    "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state.",
+     "type": "boolean"
+    },
     "autoRequestPermissions": {
      "default": false,
      "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",

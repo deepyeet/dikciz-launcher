@@ -636,13 +636,17 @@ Token delegation is attenuated against the parent token (semantic probe over the
 
 Owner scripts, rules, HTML widgets are pinned by whole-unit hash in private storage and stay inactive after any component change (including the 0.39.0 upgrade) until explicitly activated by the owner. Saving configuration never pins, and scoped tokens/scripts/restores without `activateAutomation` never pin. Activate exact units with `resourceControl` `target:"activation"`, `units:["script:<id>", ...]` (owner credential or phone UI only; Operations > Resources lists inactive units with diff summaries and per-unit Activate). `expectedHashes` maps each unit key to the `currentHash` from `inactiveUnitDetails` that the owner reviewed; when present it must cover exactly the requested units, and any unit changed since review refuses the whole request with `activation_changed_since_review` and pins nothing. The phone surfaces (on-widget card, Operations > Resources) always send it. `automationStatus` lists `inactiveUnits` and `inactiveUnitDetails`. Bundled widgets are grandfathered, including unedited copies of older bundled source versions after an APK update changes the shipped source. An inactive HTML widget shows a native Activate / Not now card on the widget itself; Activate confirms the exact unit and what changed, pins it through the same owner-UI activation path, and a data widget then raises its consent card. See HARDENING.md for the full contract and breakage list.
 
-## Privileged bridges (0.47.0; Shizuku removed 0.52.0)
+## Privileged bridges (0.47.0; Shizuku shell bridge 0.93.0)
 
 Six commands cover accessibility gesture/global actions,
 important-notification projection and media control,
 administered by owner-only `privilegedGet`/`privilegedUpdate`
-with phone-only mutation. The Shizuku facade and its seven
-tools were removed in 0.52.0. All surfaces are off by default
+with phone-only mutation. The T7 Shizuku facade and its seven
+tools were removed in 0.52.0; 0.93.0 revives Shizuku purely
+as shell-uid access through `shell` `backend=shizuku` (no new
+tools, no enrolment), gated phone-only with dormant-holder
+suspension, root-mode servers refused, capped and
+denylist-floored. All surfaces are off by default
 behind phone-only gates with dormant-holder suspension on
 enable; notification policy and grants are specified in
 [Privileged bridges](accessibility-notifications.md). Notification

@@ -169,6 +169,13 @@ dependencies {
     add("dikcizImplementation", "org.mozilla:rhino:1.9.2")
     add("dikcizImplementation", "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     add("dikcizImplementation", "at.favre.lib:bcrypt:0.10.2")
+    // Shizuku bridge (0.93.0): official API + provider, pinned
+    // and checksum-verified below with their transitive
+    // aidl/shared artifacts. Used only for ping/uid/version/
+    // permission/newProcess (shell-uid commands); no user
+    // service, no enrolment facade. See HARDENING.md.
+    add("dikcizImplementation", "dev.rikka.shizuku:api:13.1.5")
+    add("dikcizImplementation", "dev.rikka.shizuku:provider:13.1.5")
     // Embedded tsnet node AAR: a build artifact of tsnet/ (see
     // scripts/build-tsnet-aar.sh), never committed. Builds without it
     // are identical except the default-off feature reports
@@ -191,6 +198,10 @@ dependencies {
 // Keep checksum verification scoped to pinned extension artifacts and Dikciz variants.
 val dikcizSdkDependencyHashes = mapOf(
     "org.mozilla:rhino:1.9.2" to "0d28c18bb7d60c736556700ac2d51e2e1bf11b173fe5a16f9893092abc7e3d90",
+    "dev.rikka.shizuku:api:13.1.5" to "4def9bde498ef8626614c2fc5db9af4749c86f16f6c33e3f5658d35e70bab59b",
+    "dev.rikka.shizuku:provider:13.1.5" to "b0f18cd9812464ec171c53cac93a819fe411718a3965c311f01eb4de265381b3",
+    "dev.rikka.shizuku:aidl:13.1.5" to "33fe7191cdd69fcb66d649264f3b0c47acb2f3d6343afc05b98dbbff6f221963",
+    "dev.rikka.shizuku:shared:13.1.5" to "4659642c9339be0a26e9c65bb8648f7ad6d8f4a465f557993ccbc78802381635",
 )
 listOf("DikcizDebug", "DikcizRelease", "DikcizMinified").forEach { variant ->
     val verification = tasks.register("verify${variant}SdkDependencies") {

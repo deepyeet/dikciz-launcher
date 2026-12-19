@@ -82,8 +82,8 @@ internal enum class DikcizFrecencyPreset(
  */
 /**
  * Launcher-archived app (0.57.0): first-class freeze/archive state
- * beyond the hide list. Without Shizuku/root Frecency cannot stop
- * or disable another app, so archive is honest launcher state:
+ * beyond the hide list. Archive does not stop or disable
+ * another app, so it is honest launcher state:
  * the package leaves every Frecency surface (drawer, search,
  * dock, groups, catalogue, snapshot, notifications, shortcuts)
  * exactly like a hidden app, plus frecency ranking/training, and

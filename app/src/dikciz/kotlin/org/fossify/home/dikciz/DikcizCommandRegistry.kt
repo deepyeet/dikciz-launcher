@@ -108,7 +108,7 @@ internal object DikcizCommandRegistry {
         "searchIndex" to listOf("action", "collection"),
         "searchQuery" to listOf("collection"),
         "searchRead" to listOf("collection"),
-        "shell" to listOf("root"),
+        "shell" to listOf("root", "backend"),
         "shellSessionStart" to listOf("root"),
         "shellStream" to listOf("root"),
         "widgetManage" to listOf("action"),
@@ -418,9 +418,23 @@ internal object DikcizCommandRegistry {
         cell("searchRead", "collection=files", "DATA_READ.filesIndex", "commandDataRead.filesIndex", false, false, true, "standard", "searchCollection", "dataRead"),
         cell("selectPage", "", "NAVIGATION", null, true, false, false, "standard", "standard", "navigation"),
         cell("setText", "", "UI_CONTROL", "commandUiControl", false, false, false, "standard", "standard", "inputInjection"),
-        cell("shell", "root=true", "SHELL", "commandShell", false, false, false, "standard", "standard", "privilegedWrite"),
-        cell("shell", "root=false", "SHELL", "commandShell", false, false, false, "standard", "standard", "privilegedWrite"),
-        cell("shell", "root=<absent>", "SHELL", "commandShell", false, false, false, "standard", "standard", "privilegedWrite"),
+        // 0.93.0: backend selects app/root/shizuku (shell uid);
+        // root stays as the legacy spelling. Every combination
+        // is classified so no request shape falls out of the
+        // registry; the handler rejects contradictory pairs and
+        // the Shizuku gate + dormant suspension apply in-handler.
+        cell("shell", "root=true|backend=app", "SHELL", "commandShell", false, false, false, "standard", "standard", "privilegedWrite"),
+        cell("shell", "root=true|backend=root", "SHELL", "commandShell", false, false, false, "standard", "standard", "privilegedWrite"),
+        cell("shell", "root=true|backend=shizuku", "SHELL", "commandShell", false, false, false, "standard", "standard", "privilegedWrite"),
+        cell("shell", "root=true|backend=<absent>", "SHELL", "commandShell", false, false, false, "standard", "standard", "privilegedWrite"),
+        cell("shell", "root=false|backend=app", "SHELL", "commandShell", false, false, false, "standard", "standard", "privilegedWrite"),
+        cell("shell", "root=false|backend=root", "SHELL", "commandShell", false, false, false, "standard", "standard", "privilegedWrite"),
+        cell("shell", "root=false|backend=shizuku", "SHELL", "commandShell", false, false, false, "standard", "standard", "privilegedWrite"),
+        cell("shell", "root=false|backend=<absent>", "SHELL", "commandShell", false, false, false, "standard", "standard", "privilegedWrite"),
+        cell("shell", "root=<absent>|backend=app", "SHELL", "commandShell", false, false, false, "standard", "standard", "privilegedWrite"),
+        cell("shell", "root=<absent>|backend=root", "SHELL", "commandShell", false, false, false, "standard", "standard", "privilegedWrite"),
+        cell("shell", "root=<absent>|backend=shizuku", "SHELL", "commandShell", false, false, false, "standard", "standard", "privilegedWrite"),
+        cell("shell", "root=<absent>|backend=<absent>", "SHELL", "commandShell", false, false, false, "standard", "standard", "privilegedWrite"),
         cell("shellSessionForget", "", "SHELL", "commandShell", false, false, false, "standard", "standard", "privilegedWrite"),
         cell("shellSessionRead", "", "SHELL", "commandShell", false, false, false, "standard", "standard", "privilegedWrite"),
         cell("shellSessionStart", "root=true", "SHELL", "commandShell", false, false, false, "standard", "standard", "privilegedWrite"),

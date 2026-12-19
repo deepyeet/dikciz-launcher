@@ -1595,6 +1595,7 @@ internal class DikcizMcpControlPlane(
             DikcizAutomationControlPlane.TYPE_SHELL to setOf(
                 DikcizAutomationControlPlane.KEY_COMMAND,
                 DikcizAutomationControlPlane.KEY_ROOT,
+                DikcizAutomationControlPlane.KEY_BACKEND,
                 DikcizAutomationControlPlane.KEY_TIMEOUT_MILLISECONDS,
                 DikcizPrivilegedShell.KEY_MAX_OUTPUT_BYTES,
             ),
@@ -1884,10 +1885,10 @@ internal class DikcizMcpControlPlane(
             ToolDefinition("frecency_launch_app", "Launch Frecency app widget", "Launch an explicit app widget by semantic ID.", listOf(semanticIDArgument()), false),
             ToolDefinition(TOOL_OPEN_AUTOMATION_SETUP, "Open Frecency automation setup", "Open the native Frecency Automation access sheet so the phone owner can grant the Android access a denied action needs.", emptyList(), false),
             ToolDefinition(TOOL_APP_CATALOGUE, "List launchable Android apps", "List the launcher app catalogue with stable semantic IDs, human labels, package names, and components, plus the supported app actions. Optional query filters on label and package name; with usage authority, query matches rank by text-match quality then frecency. offset/limit page the result (follow nextOffset while hasMore); entryCount is the full match count. sort is label (default), foreground (descending foregroundMilliseconds over windowDays, default 7; falls back to label order with null values when usage access is missing) or frecency (pins first in config order, then model score with frecencyScore per entry, excluded packages removed; needs explicit command.appCatalogue.sort.frecency, command.appCatalogue, or apps.read.v3; non-owner scores are rounded to two decimals). Hidden apps are excluded unless includeHidden is true, which needs frecency/hidden authority (apps.read.v3, launcher.read.v3, launcher.edit.v4, command.frecencyGet, command.appCatalogue or command.configGet); entries then carry hidden flags. Hide is presentation, not access control.", listOf(optionalAppQueryArgument(), catalogueOffsetArgument(), catalogueLimitArgument(), appCatalogueSortArgument(), usageWindowDaysArgument(), includeHiddenArgument()), true),
-            ToolDefinition(TOOL_APP_ACTION, "Run a Frecency app action", "Run one app action on a launchable component: launch, addShortcut, appInfo, uninstall, or forceStop. Force stop needs root and reports root_unavailable otherwise. Uninstall hands off to Android, which asks for its own confirmation.", listOf(appActionArgument(), appComponentArgument()), false, isDestructive = true),
+            ToolDefinition(TOOL_APP_ACTION, "Run a Frecency app action", "Run one app action on a launchable component: launch, addShortcut, appInfo, uninstall, or forceStop. Force stop prefers the Shizuku shell bridge when ready, else root, and reports root_unavailable when neither is available. Uninstall asks Android to show its confirmation dialog; outcome uninstall_confirmation_requested means dispatched, not removed — removal is observed and logged separately.", listOf(appActionArgument(), appComponentArgument()), false, isDestructive = true),
             ToolDefinition(TOOL_SHELL_STREAM, "Stream shell output", "Stream command output through SSE log notifications. Opt in with params._meta io.modelcontextprotocol/logLevel=info. timeoutMilliseconds=0 runs until cancellation. Root defaults to true; set false for app permissions.", listOf(shellCommandArgument(), rootArgument(), streamTimeoutArgument(), streamChunkArgument()), false),
             ToolDefinition(TOOL_SHELL_STREAM_STOP, "Stop shell stream", "Stop a stream owned by the same MCP session.", listOf(ToolArgument(DikcizShellStreams.KEY_STREAM_ID, "Stream UUID from the started notification.", SCHEMA_TYPE_STRING, true, maximumLength = 36)), false),
-            ToolDefinition("frecency_shell", "Run Frecency shell command", "Run a command through su by default, or as the launcher app user when root is false.", listOf(shellCommandArgument(), rootArgument(), shellTimeoutArgument(), shellOutputArgument()), false),
+            ToolDefinition("frecency_shell", "Run Frecency shell command", "Run a shell command. backend selects the identity: app (launcher user), root (su), or shizuku (ADB shell uid 2000 via the owner-gated Shizuku bridge; refused when the bridge is disabled, not running, ungranted, or root-mode). Without backend, root=true means su and root absent/false means the app user. Shizuku runs are capped at 120s and 256KiB output and refuse plainly destructive package/device commands.", listOf(shellCommandArgument(), rootArgument(), shellBackendArgument(), shellTimeoutArgument(), shellOutputArgument()), false),
             ToolDefinition("frecency_intent", "Dispatch Frecency device intent", "Dispatch an Android activity or broadcast intent using the launcher app's permissions.", listOf(intentTypeArgument(), actionArgument(), intentDataArgument()), false),
             ToolDefinition("frecency_screenshot", "Capture Frecency screenshot", "Capture a bounded PNG of the launcher.", emptyList(), true),
             ToolDefinition("frecency_ui_dump", "Dump Frecency UI", "Read the current semantic launcher UI tree.", emptyList(), true),
@@ -1926,7 +1927,7 @@ internal class DikcizMcpControlPlane(
                     "autoHide (default) floats it over the page taking no layout space and fades it after page changes, hidden removes it. Both axes use the same mode; a rail appears only when its axis has at least two pages. chromeShortcuts replaces the whole bottom mini-shortcut row " +
                     "(0 to 8 entries; empty hides the row unless page indicators are also hidden, in which case one launcher-control pill stays as a touch path to settings): each entry is {kind:app, component, label?} with a component from " +
                     "frecency_app_catalogue, {kind:action, action:appDrawer|pageSearch|assistant|launcherControl, label?}, " +
-                    "{kind:toggle, toggle:mcp|tsnet|accessibilityGate|notificationGate|doNotDisturb|flashlight|safeMode, label?} quick-toggle tile with live state, or {kind:page, pageId, label?}. " +
+                    "{kind:toggle, toggle:mcp|tsnet|accessibilityGate|notificationGate|doNotDisturb|flashlight|safeMode|shizuku|termux, label?} quick-toggle tile with live state, or {kind:page, pageId, label?}. " +
                     "Saved under launcher.chrome; builds before 0.40.0 preserve but ignore it. Blocked in safe mode.",
                 listOf(
                     ToolArgument(DikcizAutomationControlPlane.KEY_DOCK_MODE, "Dock row mode: static, recents, frecency or predictive.", SCHEMA_TYPE_STRING, false, maximumLength = 32),
@@ -1950,7 +1951,7 @@ internal class DikcizMcpControlPlane(
                                     .put("kind", JSONObject().put(KEY_TYPE, SCHEMA_TYPE_STRING).put(KEY_DESCRIPTION, "app, action, toggle or page."))
                                     .put("component", JSONObject().put(KEY_TYPE, SCHEMA_TYPE_STRING).put(KEY_DESCRIPTION, "Launchable component for kind app, from frecency_app_catalogue."))
                                     .put("action", JSONObject().put(KEY_TYPE, SCHEMA_TYPE_STRING).put(KEY_DESCRIPTION, "Built-in action for kind action: appDrawer, pageSearch, assistant or launcherControl."))
-                                    .put("toggle", JSONObject().put(KEY_TYPE, SCHEMA_TYPE_STRING).put(KEY_DESCRIPTION, "Quick toggle for kind toggle: mcp, tsnet, accessibilityGate, notificationGate, doNotDisturb, flashlight or safeMode."))
+                                    .put("toggle", JSONObject().put(KEY_TYPE, SCHEMA_TYPE_STRING).put(KEY_DESCRIPTION, "Quick toggle for kind toggle: mcp, tsnet, accessibilityGate, notificationGate, doNotDisturb, flashlight, safeMode, shizuku or termux."))
                                     .put("pageId", JSONObject().put(KEY_TYPE, SCHEMA_TYPE_STRING).put(KEY_DESCRIPTION, "Launcher page ID for kind page."))
                                     .put("label", JSONObject().put(KEY_TYPE, SCHEMA_TYPE_STRING).put(KEY_DESCRIPTION, "Optional accessible label override.")),
                             )
@@ -2827,9 +2828,17 @@ internal class DikcizMcpControlPlane(
 
         private fun rootArgument(): ToolArgument = ToolArgument(
             DikcizAutomationControlPlane.KEY_ROOT,
-            "Run through su. Defaults to true. False runs as the launcher app user.",
+            "Legacy spelling: true runs through su, false/absent runs as the launcher app user. Prefer backend; a root value contradicting backend is rejected.",
             SCHEMA_TYPE_BOOLEAN,
             false,
+        )
+
+        private fun shellBackendArgument(): ToolArgument = ToolArgument(
+            DikcizAutomationControlPlane.KEY_BACKEND,
+            "Shell identity: app, root or shizuku (ADB shell uid 2000, owner-gated bridge).",
+            SCHEMA_TYPE_STRING,
+            false,
+            maximumLength = 16,
         )
 
         private fun intentTypeArgument(): ToolArgument = ToolArgument(

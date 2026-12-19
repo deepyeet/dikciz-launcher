@@ -7,7 +7,10 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
+import android.widget.Toast
 import java.io.IOException
 import org.fossify.home.R
 
@@ -38,6 +41,8 @@ internal data class DikcizAppActionResult(
     val component: ComponentName,
     val outcome: String,
     val exitCode: Int? = null,
+    /** Privileged backend that ran it: shizuku, root, or null. */
+    val backend: String? = null,
 ) {
     val isSuccessful: Boolean
         get() = outcome in DikcizAppActionOutcome.SUCCESSFUL_OUTCOMES
@@ -56,7 +61,16 @@ internal object DikcizAppActionOutcome {
     const val SHORTCUT_REJECTED = "shortcut_rejected"
     const val TARGET_UNAVAILABLE = "target_unavailable"
     const val UNINSTALL_NOT_PERMITTED = "uninstall_not_permitted"
-    const val UNINSTALL_REQUESTED = "uninstall_requested"
+    /**
+     * Dispatch only: Android was asked to show its uninstall
+     * confirmation. Deliberately NOT a successful outcome —
+     * removal is reported from observation (package gone),
+     * never from the intent dispatch not throwing. The 0.92
+     * bug was exactly that confusion, compounded by the
+     * stripped REQUEST_DELETE_PACKAGES permission making the
+     * dialog never appear.
+     */
+    const val UNINSTALL_REQUESTED = "uninstall_confirmation_requested"
 
     val SUCCESSFUL_OUTCOMES = setOf(
         APP_INFO_OPENED,
@@ -65,8 +79,30 @@ internal object DikcizAppActionOutcome {
         LAUNCHED,
         LAUNCH_REQUESTED,
         SHORTCUT_ADDED,
-        UNINSTALL_REQUESTED,
     )
+}
+
+/**
+ * Observed uninstall result. Android gives no result for
+ * ACTION_DELETE without an activity-result round trip, so the
+ * honest signal is the package disappearing. Still-present
+ * after the window means cancelled OR the dialog never
+ * appeared — indistinguishable from here, and reported as
+ * such rather than guessed.
+ */
+internal object DikcizUninstallObservation {
+    const val REMOVED = "uninstall_observed_removed"
+    const val NOT_OBSERVED = "uninstall_not_observed"
+    const val PENDING = "uninstall_observation_pending"
+    const val WINDOW_MILLISECONDS = 120_000L
+    const val POLL_MILLISECONDS = 500L
+
+    fun classify(packagePresent: Boolean, elapsedMilliseconds: Long): String =
+        when {
+            !packagePresent -> REMOVED
+            elapsedMilliseconds >= WINDOW_MILLISECONDS -> NOT_OBSERVED
+            else -> PENDING
+        }
 }
 
 /**
@@ -96,7 +132,8 @@ internal object DikcizAppIdentifiers {
 
 /**
  * Runs one launcher app action and reports a finite outcome. Force stop is the only
- * privileged path and it never falls back to the app shell when root is missing.
+ * privileged path: it prefers the Shizuku shell bridge when ready, else root, and
+ * never falls back to the app shell when neither is available.
  */
 internal class DikcizAppActionRunner(
     private val context: Context,
@@ -126,6 +163,18 @@ internal class DikcizAppActionRunner(
     }
 
     fun isRootAvailable(): Boolean = privilegedShell.isRootAvailable()
+
+    fun isShizukuReady(): Boolean =
+        DikcizShizukuClient.status(context).ready
+
+    /** Backend force-stop would use right now, or null. */
+    fun forceStopBackend(): String? = when {
+        isShizukuReady() -> BACKEND_SHIZUKU
+        isRootAvailable() -> BACKEND_ROOT
+        else -> null
+    }
+
+    fun isForceStopAvailable(): Boolean = forceStopBackend() != null
 
     private fun runLaunch(component: ComponentName): String {
         if (!launchComponent(component)) {
@@ -162,7 +211,84 @@ internal class DikcizAppActionRunner(
         if (startAndroidActivity(intent) == DikcizAppActionOutcome.ANDROID_REJECTED) {
             return DikcizAppActionOutcome.ANDROID_REJECTED
         }
+        watchUninstallOutcome(packageName)
         return DikcizAppActionOutcome.UNINSTALL_REQUESTED
+    }
+
+    /**
+     * Poll for the package actually disappearing and report
+     * the observed result (log + toast). Dispatch is not
+     * proof: if the package is still there after the window,
+     * say so plainly instead of the old success toast.
+     */
+    private fun watchUninstallOutcome(packageName: String) {
+        val label = runCatching {
+            packageManager.getApplicationLabel(
+                packageManager.getApplicationInfo(
+                    packageName, NO_PACKAGE_FLAGS,
+                ),
+            ).toString()
+        }.getOrDefault(packageName)
+        val thread = Thread({
+            val startedAt = System.currentTimeMillis()
+            while (true) {
+                val present = try {
+                    packageManager.getApplicationInfo(
+                        packageName, NO_PACKAGE_FLAGS,
+                    )
+                    true
+                } catch (_: PackageManager.NameNotFoundException) {
+                    false
+                }
+                val elapsed = System.currentTimeMillis() - startedAt
+                when (
+                    DikcizUninstallObservation.classify(present, elapsed)
+                ) {
+                    DikcizUninstallObservation.REMOVED -> {
+                        logger.info(
+                            EVENT_UNINSTALL_OBSERVED,
+                            mapOf(
+                                FIELD_COMPONENT_PACKAGE to packageName,
+                                FIELD_OUTCOME to
+                                    DikcizUninstallObservation.REMOVED,
+                            ),
+                        )
+                        toastOnMain("$label uninstalled.")
+                        return@Thread
+                    }
+                    DikcizUninstallObservation.NOT_OBSERVED -> {
+                        logger.warn(
+                            EVENT_UNINSTALL_OBSERVED,
+                            mapOf(
+                                FIELD_COMPONENT_PACKAGE to packageName,
+                                FIELD_OUTCOME to
+                                    DikcizUninstallObservation
+                                        .NOT_OBSERVED,
+                            ),
+                        )
+                        toastOnMain(
+                            "$label is still installed; the " +
+                                "uninstall was cancelled or " +
+                                "Android never showed its " +
+                                "confirmation.",
+                        )
+                        return@Thread
+                    }
+                    else -> Thread.sleep(
+                        DikcizUninstallObservation.POLL_MILLISECONDS,
+                    )
+                }
+            }
+        }, "dikciz-uninstall-watch")
+        thread.isDaemon = true
+        thread.start()
+    }
+
+    private fun toastOnMain(message: String) {
+        Handler(Looper.getMainLooper()).post {
+            Toast.makeText(context, message, Toast.LENGTH_LONG)
+                .show()
+        }
     }
 
     private fun runForceStop(
@@ -175,13 +301,27 @@ internal class DikcizAppActionRunner(
                 DikcizAppActionResult(action, component, DikcizAppActionOutcome.TARGET_UNAVAILABLE),
             )
         }
-        if (!privilegedShell.isRootAvailable()) {
-            return report(
-                DikcizAppActionResult(action, component, DikcizAppActionOutcome.ROOT_UNAVAILABLE),
-            )
-        }
+        // Prefer Shizuku shell when ready (0.93.0); root is the
+        // fallback. Neither available is reported, never an
+        // app-shell attempt that would silently do nothing.
+        val backend = forceStopBackend() ?: return report(
+            DikcizAppActionResult(action, component, DikcizAppActionOutcome.ROOT_UNAVAILABLE),
+        )
         val shellResult = try {
-            privilegedShell.run(FORCE_STOP_COMMAND_PREFIX + packageName, useRoot = true)
+            if (backend == BACKEND_SHIZUKU) {
+                DikcizShizukuClient.runShell(
+                    context,
+                    FORCE_STOP_COMMAND_PREFIX + packageName,
+                    DikcizPrivilegedShell
+                        .DEFAULT_SHELL_TIMEOUT_MILLISECONDS,
+                    DikcizPrivilegedShell.DEFAULT_SHELL_OUTPUT_BYTES,
+                )
+            } else {
+                privilegedShell.run(
+                    FORCE_STOP_COMMAND_PREFIX + packageName,
+                    useRoot = true,
+                )
+            }
         } catch (exception: IOException) {
             logger.warn(
                 EVENT_APP_ACTION_REJECTED,
@@ -192,7 +332,11 @@ internal class DikcizAppActionRunner(
                 ),
             )
             return report(
-                DikcizAppActionResult(action, component, DikcizAppActionOutcome.ROOT_UNAVAILABLE),
+                DikcizAppActionResult(
+                    action, component,
+                    DikcizAppActionOutcome.ROOT_UNAVAILABLE,
+                    backend = backend,
+                ),
             )
         } catch (exception: DikcizAutomationRequestException) {
             logger.warn(
@@ -204,7 +348,11 @@ internal class DikcizAppActionRunner(
                 ),
             )
             return report(
-                DikcizAppActionResult(action, component, DikcizAppActionOutcome.FORCE_STOP_FAILED),
+                DikcizAppActionResult(
+                    action, component,
+                    DikcizAppActionOutcome.FORCE_STOP_FAILED,
+                    backend = backend,
+                ),
             )
         }
         val outcome = if (shellResult.exitCode == DikcizPrivilegedShell.SHELL_EXIT_CODE_SUCCESS) {
@@ -213,7 +361,10 @@ internal class DikcizAppActionRunner(
             DikcizAppActionOutcome.FORCE_STOP_FAILED
         }
         return report(
-            DikcizAppActionResult(action, component, outcome, exitCode = shellResult.exitCode),
+            DikcizAppActionResult(
+                action, component, outcome,
+                exitCode = shellResult.exitCode, backend = backend,
+            ),
         )
     }
 
@@ -264,6 +415,7 @@ internal class DikcizAppActionRunner(
             FIELD_OUTCOME to result.outcome,
         )
         result.exitCode?.let { exitCode -> fields[FIELD_EXIT_CODE] = exitCode }
+        result.backend?.let { backend -> fields[FIELD_BACKEND] = backend }
         if (result.isSuccessful) {
             logger.info(EVENT_APP_ACTION_COMPLETED, fields)
         } else {
@@ -273,10 +425,14 @@ internal class DikcizAppActionRunner(
     }
 
     private companion object {
+        const val BACKEND_SHIZUKU = "shizuku"
+        const val BACKEND_ROOT = "root"
         const val EVENT_APP_ACTION_COMPLETED = "app_action_completed"
+        const val EVENT_UNINSTALL_OBSERVED = "uninstall_observed"
         const val EVENT_APP_ACTION_REJECTED = "app_action_rejected"
         const val EVENT_APP_ACTION_REQUESTED = "app_action_requested"
         const val FIELD_ACTION = "action"
+        const val FIELD_BACKEND = "backend"
         const val FIELD_COMPONENT_PACKAGE = "component_package"
         const val FIELD_ERROR_CLASS = "error_class"
         const val FIELD_EXIT_CODE = "exit_code"
