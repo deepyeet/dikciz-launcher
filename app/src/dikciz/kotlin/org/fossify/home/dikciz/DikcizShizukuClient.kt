@@ -14,8 +14,8 @@ import rikka.shizuku.Shizuku
  * at the owner's direction (supersedes the 0.52.0 removal, but
  * not the T7 design: no per-target enrolment, no allowlisted
  * operation facade, no user service). The only capability is
- * running a shell command as uid 2000 via
- * [Shizuku.newProcess], exposed through the existing `shell`
+ * running a shell command as uid 2000 via the Shizuku
+ * server process API, exposed through the existing `shell`
  * command as `backend=shizuku` and preferred for force-stop.
  *
  * Gates, all required, none cached as ready:
@@ -274,15 +274,7 @@ internal object DikcizShizukuClient {
         val outputCap = maxOutputBytes
             .coerceIn(1, MAXIMUM_OUTPUT_BYTES)
         val process = try {
-            Shizuku.newProcess(
-                arrayOf(
-                    DikcizPrivilegedShell.ANDROID_SHELL_PATH,
-                    DikcizPrivilegedShell.SHELL_COMMAND_ARGUMENT,
-                    command,
-                ),
-                null,
-                null,
-            )
+            newShellProcess(command)
         } catch (exception: Exception) {
             throw DikcizAutomationRequestException(
                 ERROR_NOT_READY,
@@ -323,6 +315,41 @@ internal object DikcizShizukuClient {
             output = collector.text(),
             isOutputTruncated = collector.isTruncated,
         )
+    }
+
+    /**
+     * `Shizuku.newProcess` is private in the 13.1.5 API
+     * artifact (the public surface is the user-service
+     * binding); shell-uid process creation is reached by
+     * reflection, the same route rish and other shell clients
+     * use. The returned process is a plain [Process]
+     * (ShizukuRemoteProcess) running as the server uid, which
+     * status() has already pinned to shell 2000.
+     */
+    private fun newShellProcess(command: String): Process {
+        val method = Shizuku::class.java.getDeclaredMethod(
+            "newProcess",
+            Array<String>::class.java,
+            Array<String>::class.java,
+            String::class.java,
+        )
+        method.isAccessible = true
+        return try {
+            method.invoke(
+                null,
+                arrayOf(
+                    DikcizPrivilegedShell.ANDROID_SHELL_PATH,
+                    DikcizPrivilegedShell.SHELL_COMMAND_ARGUMENT,
+                    command,
+                ),
+                null,
+                null,
+            ) as Process
+        } catch (exception: java.lang.reflect
+            .InvocationTargetException
+        ) {
+            throw exception.targetException ?: exception
+        }
     }
 
     private fun collect(input: InputStream, collector: OutputCollector) {
