@@ -51,7 +51,7 @@ other mutating routes 405; v1 writes fail 405 (re-import +
 Setup + pair). Put/delete: name must carry write prefix
 (default MCP_, empty disables); snapshot kept before
 writing; diff outside target refuses; dryRun diffs only;
-verified by re-read (applied_unverified honest). Import:
+task puts via Import Data in place (refusal = tasker_import_failed); verified by re-read (applied_unverified honest, verifyDetail names the shape). Import:
 whole-config, dryRun first, then confirmSnapshotSha256 =
 fresh snapshot sha or refuse; anonymous/duplicate entities
 refuse; token preserved. Every write: persisted=false —

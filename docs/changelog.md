@@ -7,6 +7,36 @@ nav_order: 10
 
 # Changelog
 
+## [0.101.0] - 2026-12-20
+
+### Fixed
+
+- **Tasker config writes silently not applying**
+  (`applied_unverified`, config byte-identical afterwards;
+  live-reproduced with an `MCP_Ping` task put on the owner's
+  phone): `/backup` carries no `Variable` elements (globals
+  live outside the Data Backup config), but the write path
+  appended a synthesized token `Variable` element (no `sr`
+  attribute) into every proposed whole configuration, and
+  Tasker silently rejected the `/config` import. The token
+  is now restored only where a token variable already exists
+  in the document; nothing is synthesized. Task puts now
+  apply through `POST /import` (Import Data type Task, in
+  place by name, the upstream tasker-mcp path), so Tasker's
+  own refusal surfaces as `tasker_import_failed` with its
+  message instead of a silent unverified; profile puts,
+  deletes and whole-config imports keep the fixed `/config`
+  path. Entity `sr` attributes are synced to the assigned
+  id (cloned XML carried the source entity's `sr`). Verify
+  polling widened to 12 attempts and every write result now
+  carries `verifyDetail` distinguishing readbacks that never
+  showed the change (rejected/reverted) from a proxy that
+  was unreachable through the verify window. No tool, grant
+  or permission change; asset v2 unchanged, no re-import or
+  re-pair needed. After installing, re-apply the `MCP_`
+  tasks/profiles that previously reported
+  `applied_unverified` — none of them landed.
+
 ## [0.100.0] - 2026-12-20
 
 ### Added

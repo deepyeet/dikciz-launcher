@@ -209,8 +209,11 @@ internal object DikcizBridgeCommands {
                 "current config is kept before writing; the fresh-vs-proposed diff must touch only the " +
                 "target (plus project membership) or the write refuses. dryRun returns the diff without " +
                 "applying. Result always carries persisted=false: edits live in Tasker's running copy " +
-                "and vanish on Tasker restart unless saved in the Tasker editor. Verified by re-reading " +
-                "the config after applying; applied_unverified is reported honestly, never as success.",
+                "and vanish on Tasker restart unless saved in the Tasker editor. Tasks apply via " +
+                "Import Data in place by name (Tasker's own refusal surfaces as tasker_import_failed); " +
+                "profiles apply as a whole-config import. Verified by re-reading the config after " +
+                "applying; applied_unverified is reported honestly with verifyDetail naming whether " +
+                "readbacks showed the change, never as success.",
             mapOf(
                 "kind" to text(16, "task or profile."),
                 "xml" to text(1_048_576, "Single Task/Profile entity XML."),

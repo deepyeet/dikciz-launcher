@@ -1190,7 +1190,12 @@ internal object DikcizTaskerProxy {
         removed = (before.keys - after.keys).sorted(),
     )
 
-    /** Restore the real proxy token into a proposed document. */
+    /**
+     * Restore the real proxy token into a proposed document,
+     * but only where a token Variable element already exists
+     * (a backup that carries globals). See the no-append note
+     * at the end: synthesizing one broke live config imports.
+     */
     internal fun restoreToken(document: Document, token: String) {
         val variables = document.getElementsByTagName("Variable")
         for (index in 0 until variables.length) {
@@ -1219,14 +1224,16 @@ internal object DikcizTaskerProxy {
                 return
             }
         }
-        val variable = document.createElement("Variable")
-        val name = document.createElement("nme")
-        name.textContent = "%TaskerMCP_Token"
-        val value = document.createElement("val")
-        value.textContent = token
-        variable.appendChild(name)
-        variable.appendChild(value)
-        document.documentElement.appendChild(variable)
+        // No Variable element in the document: globals live
+        // outside the Data Backup config (live-verified
+        // 2026-12-20: /backup carries no Variable elements at
+        // all, token included), so there is nothing to restore
+        // and the token global survives a config import
+        // untouched. Never synthesize a Variable element here:
+        // the appended element (no sr attribute, invented
+        // shape) made Tasker silently reject the whole
+        // /config import, surfacing only as
+        // applied_unverified with the config unchanged.
     }
 
     private fun setChildText(
@@ -1305,13 +1312,72 @@ internal object DikcizTaskerProxy {
      * verify read polls briefly. Returns verified honestly:
      * false means applied-but-unconfirmed, never success.
      */
+    internal data class VerifyOutcome(
+        val verified: Boolean,
+        val sharedOutcome: String,
+        val detail: String,
+    )
+
+    /**
+     * Poll the backup readback until [verify] passes. The
+     * detail distinguishes the two applied_unverified shapes
+     * that used to be indistinguishable: readbacks succeeded
+     * but never showed the change (Tasker rejected/reverted
+     * the import) versus no readback ever succeeded (proxy
+     * down through the verify window, e.g. monitor restart).
+     */
+    internal fun verifyReadback(
+        transport: Transport,
+        verifyAttempts: Int,
+        verifySleepMs: Long,
+        verify: (Document) -> Boolean,
+    ): VerifyOutcome {
+        var sharedOutcome = "absent"
+        var readbacks = 0
+        var lastError: String? = null
+        repeat(verifyAttempts) { attempt ->
+            if (attempt > 0 && verifySleepMs > 0) {
+                Thread.sleep(verifySleepMs)
+            }
+            val readback = runCatching {
+                fetchBackup(transport)
+            }.onFailure { error ->
+                lastError = (error as? ProxyException)?.code
+                    ?: error.javaClass.simpleName
+            }.getOrNull()
+            if (readback != null) {
+                readbacks++
+                sharedOutcome = readback.sharedFileOutcome
+                if (verify(readback.document)) {
+                    return VerifyOutcome(
+                        true, sharedOutcome,
+                        "verified on readback attempt " +
+                            "${attempt + 1} of $verifyAttempts",
+                    )
+                }
+            }
+        }
+        val detail = if (readbacks > 0) {
+            "readback succeeded $readbacks time(s) over " +
+                "$verifyAttempts attempts but never showed " +
+                "the change; Tasker rejected or reverted " +
+                "the import"
+        } else {
+            "no readback succeeded over $verifyAttempts " +
+                "attempts (last error: " +
+                "${lastError ?: "unknown"}); the proxy was " +
+                "unreachable through the verify window"
+        }
+        return VerifyOutcome(false, sharedOutcome, detail)
+    }
+
     internal fun applyConfig(
         proposedXml: String,
         transport: Transport,
-        verifyAttempts: Int = 8,
+        verifyAttempts: Int = 12,
         verifySleepMs: Long = 1_000,
         verify: (Document) -> Boolean,
-    ): Pair<Boolean, String> {
+    ): VerifyOutcome {
         val token = requireToken()
         val response = transport.request(
             "POST", "/config", token, MAX_SMALL_RESPONSE_BYTES,
@@ -1320,22 +1386,69 @@ internal object DikcizTaskerProxy {
         if (response.status != 202 && response.status != 200) {
             requireOk(response, "config write")
         }
-        var sharedOutcome = "absent"
-        repeat(verifyAttempts) { attempt ->
-            if (attempt > 0 && verifySleepMs > 0) {
-                Thread.sleep(verifySleepMs)
+        return verifyReadback(
+            transport, verifyAttempts, verifySleepMs, verify,
+        )
+    }
+
+    /**
+     * Apply one task through POST /import (Import Data type
+     * Task, in place by name) instead of replacing the whole
+     * configuration. This is the upstream tasker-mcp create/
+     * edit path and, unlike /config, it answers after the
+     * import with Tasker's own error surfaced, so a rejected
+     * task is a plain failure instead of applied_unverified.
+     * The entity is wrapped in a TaskerData export carrying
+     * the live config's root attributes. New tasks land in
+     * Tasker's Base project; project membership in the diff
+     * is the proposed-config view, not a promise about which
+     * project Tasker files it under.
+     */
+    internal fun applyTaskImport(
+        document: Document,
+        imported: Element,
+        transport: Transport,
+        verifyAttempts: Int,
+        verifySleepMs: Long,
+        verify: (Document) -> Boolean,
+    ): VerifyOutcome {
+        val root = document.documentElement
+        val sr = root.getAttribute("sr")
+        val dvi = root.getAttribute("dvi").ifEmpty { "1" }
+        val tv = root.getAttribute("tv")
+        val body = buildString {
+            append("<TaskerData sr=\"").append(sr)
+            append("\" dvi=\"").append(dvi).append("\"")
+            if (tv.isNotEmpty()) {
+                append(" tv=\"").append(tv).append("\"")
             }
-            val readback = runCatching {
-                fetchBackup(transport)
-            }.getOrNull()
-            if (readback != null) {
-                sharedOutcome = readback.sharedFileOutcome
-                if (verify(readback.document)) {
-                    return true to sharedOutcome
-                }
-            }
+            append(">")
+            append(serialize(imported))
+            append("</TaskerData>")
         }
-        return false to sharedOutcome
+        val response = transport.request(
+            "POST", "/import", requireToken(),
+            MAX_SMALL_RESPONSE_BYTES,
+            body.toByteArray(Charsets.UTF_8),
+        )
+        if (response.status in listOf(401, 403, 405, 503)) {
+            requireOk(response, "task import")
+        }
+        if (response.status != 200) {
+            val detail = runCatching {
+                JSONObject(response.text()).optString("error")
+            }.getOrNull().orEmpty()
+            throw ProxyException(
+                "tasker_import_failed",
+                "Tasker Import Data refused the task " +
+                    "(HTTP ${response.status}" +
+                    (if (detail.isNotEmpty()) ": $detail" else "") +
+                    "). Nothing was applied.",
+            )
+        }
+        return verifyReadback(
+            transport, verifyAttempts, verifySleepMs, verify,
+        )
     }
 
     private fun writeResult(
@@ -1344,6 +1457,7 @@ internal object DikcizTaskerProxy {
         snapshot: Snapshot?,
         sharedOutcome: String,
         extra: JSONObject,
+        verifyDetail: String? = null,
     ): JSONObject = extra
         .put("outcome", outcome)
         .put("persisted", false)
@@ -1352,6 +1466,11 @@ internal object DikcizTaskerProxy {
         .put("snapshot", snapshot?.toJson() ?: JSONObject.NULL)
         .put("sharedBackupFile", sharedOutcome)
         .put("detail", sharedFileNote(sharedOutcome))
+        .apply {
+            if (verifyDetail != null) {
+                put("verifyDetail", verifyDetail)
+            }
+        }
 
     fun put(
         kind: String,
@@ -1360,7 +1479,7 @@ internal object DikcizTaskerProxy {
         dryRun: Boolean,
         transport: Transport = SocketTransport(),
         exportDir: File? = defaultExportDir(),
-        verifyAttempts: Int = 8,
+        verifyAttempts: Int = 12,
         verifySleepMs: Long = 1_000,
     ): JSONObject = synchronized(lock) {
         if (kind !in setOf("task", "profile")) {
@@ -1405,6 +1524,15 @@ internal object DikcizTaskerProxy {
             else -> nextFreeId(document).toString()
         }
         setChildText(document, imported, "id", id)
+        // Keep the sr attribute in step with the id: cloned
+        // entity XML (the natural way to author a task)
+        // carries the source entity's sr, and a duplicate sr
+        // is exactly the kind of inconsistency Tasker's
+        // importer rejects silently.
+        imported.setAttribute(
+            "sr",
+            (if (kind == "task") "task" else "prof") + id,
+        )
         if (existingOne != null) {
             document.documentElement.replaceChild(
                 imported, existingOne.element,
@@ -1452,20 +1580,35 @@ internal object DikcizTaskerProxy {
                 backup.sharedFileOutcome, extra,
             )
         }
-        restoreToken(document, requireToken())
-        val (verified, sharedOutcome) = applyConfig(
-            serialize(document), transport,
-            verifyAttempts, verifySleepMs,
-        ) { readback ->
+        val verify: (Document) -> Boolean = { readback ->
             entities(readback).any {
                 it.kind == kind && it.name == name
             }
         }
-        recordLastWrite("taskerPut", kind, name, verified)
-        extra.put("verified", verified)
+        val outcome = if (kind == "task") {
+            applyTaskImport(
+                document, imported, transport,
+                verifyAttempts, verifySleepMs, verify,
+            )
+        } else {
+            restoreToken(document, requireToken())
+            applyConfig(
+                serialize(document), transport,
+                verifyAttempts, verifySleepMs, verify,
+            )
+        }
+        recordLastWrite(
+            "taskerPut", kind, name, outcome.verified,
+        )
+        extra.put("verified", outcome.verified)
         writeResult(
-            if (verified) "ok" else "applied_unverified",
-            diff, snapshot, sharedOutcome, extra,
+            if (outcome.verified) {
+                "ok"
+            } else {
+                "applied_unverified"
+            },
+            diff, snapshot, outcome.sharedOutcome, extra,
+            outcome.detail,
         )
     }
 
@@ -1476,7 +1619,7 @@ internal object DikcizTaskerProxy {
         dryRun: Boolean,
         transport: Transport = SocketTransport(),
         exportDir: File? = defaultExportDir(),
-        verifyAttempts: Int = 8,
+        verifyAttempts: Int = 12,
         verifySleepMs: Long = 1_000,
     ): JSONObject = synchronized(lock) {
         if (kind !in setOf("task", "profile")) {
@@ -1558,7 +1701,7 @@ internal object DikcizTaskerProxy {
             )
         }
         restoreToken(document, requireToken())
-        val (verified, sharedOutcome) = applyConfig(
+        val outcome = applyConfig(
             serialize(document), transport,
             verifyAttempts, verifySleepMs,
         ) { readback ->
@@ -1566,11 +1709,18 @@ internal object DikcizTaskerProxy {
                 it.kind == kind && it.name == name
             }
         }
-        recordLastWrite("taskerDelete", kind, name, verified)
-        extra.put("verified", verified)
+        recordLastWrite(
+            "taskerDelete", kind, name, outcome.verified,
+        )
+        extra.put("verified", outcome.verified)
         writeResult(
-            if (verified) "ok" else "applied_unverified",
-            diff, snapshot, sharedOutcome, extra,
+            if (outcome.verified) {
+                "ok"
+            } else {
+                "applied_unverified"
+            },
+            diff, snapshot, outcome.sharedOutcome, extra,
+            outcome.detail,
         )
     }
 
@@ -1590,7 +1740,7 @@ internal object DikcizTaskerProxy {
         dryRun: Boolean,
         transport: Transport = SocketTransport(),
         exportDir: File? = defaultExportDir(),
-        verifyAttempts: Int = 8,
+        verifyAttempts: Int = 12,
         verifySleepMs: Long = 1_000,
     ): JSONObject = synchronized(lock) {
         val proposed = parseTaskerXml(xml)
@@ -1670,7 +1820,7 @@ internal object DikcizTaskerProxy {
         }
         restoreToken(proposed, requireToken())
         val proposedMap = diffMap(proposed)
-        val (verified, sharedOutcome) = applyConfig(
+        val outcome = applyConfig(
             serialize(proposed), transport,
             verifyAttempts, verifySleepMs,
         ) { readback ->
@@ -1680,11 +1830,18 @@ internal object DikcizTaskerProxy {
                         it.removed.isEmpty()
                 }
         }
-        recordLastWrite("taskerImport", null, null, verified)
-        extra.put("verified", verified)
+        recordLastWrite(
+            "taskerImport", null, null, outcome.verified,
+        )
+        extra.put("verified", outcome.verified)
         writeResult(
-            if (verified) "ok" else "applied_unverified",
-            diff, snapshot, sharedOutcome, extra,
+            if (outcome.verified) {
+                "ok"
+            } else {
+                "applied_unverified"
+            },
+            diff, snapshot, outcome.sharedOutcome, extra,
+            outcome.detail,
         )
     }
 

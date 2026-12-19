@@ -64,11 +64,17 @@ class DikcizTranche0100Test {
         </TaskerData>
     """.trimIndent()
 
-    /** Stateful fake Tasker: /config replaces the backup. */
+    /**
+     * Stateful fake Tasker: /config replaces the backup;
+     * /import replaces/adds one task by name (Import Data
+     * type Task semantics).
+     */
     private class FakeTasker(initial: String) {
         var current: String = initial
         var configBodies = mutableListOf<String>()
+        var importBodies = mutableListOf<String>()
         var configStatus = 202
+        var importStatus = 200
         val transport = DikcizTaskerProxy.Transport {
                 method, path, _, _, body ->
             when {
@@ -87,6 +93,45 @@ class DikcizTranche0100Test {
                         configStatus,
                         """{"ok":true}"""
                             .toByteArray(Charsets.UTF_8),
+                    )
+                }
+                method == "POST" && path == "/import" -> {
+                    val text = body.toString(Charsets.UTF_8)
+                    importBodies += text
+                    if (importStatus == 200) {
+                        val name = Regex(
+                            "<nme>([^<]+)</nme>",
+                        ).find(text)?.groupValues?.get(1)
+                        val task = Regex(
+                            "<Task[ >].*?</Task>",
+                            RegexOption.DOT_MATCHES_ALL,
+                        ).find(text)?.value
+                        if (name != null && task != null) {
+                            val existing = Regex(
+                                "<Task[ >].*?<nme>" +
+                                    Regex.escape(name) +
+                                    "</nme>.*?</Task>",
+                                RegexOption.DOT_MATCHES_ALL,
+                            )
+                            current = if (
+                                existing.containsMatchIn(current)
+                            ) {
+                                existing.replace(current, task)
+                            } else {
+                                current.replace(
+                                    "</TaskerData>",
+                                    task + "</TaskerData>",
+                                )
+                            }
+                        }
+                    }
+                    DikcizTaskerProxy.Response(
+                        importStatus,
+                        if (importStatus == 200) {
+                            """{"ok":true,"imported":true}"""
+                        } else {
+                            """{"error":"Import Data failed: bad"}"""
+                        }.toByteArray(Charsets.UTF_8),
                     )
                 }
                 else -> DikcizTaskerProxy.Response(
@@ -253,12 +298,20 @@ class DikcizTranche0100Test {
         val snapshot = applied.getJSONObject("snapshot")
         assertTrue(File(snapshot.getString("path")).isFile)
         assertEquals(64, snapshot.getString("sha256").length)
-        // Proposed config carries the real token, never the
-        // redacted placeholder, and the new task joined Base.
-        val sent = fake.configBodies.single()
-        assertTrue(sent.contains(token))
+        // Task puts apply via /import (single entity wrapped
+        // in TaskerData), never whole-config /config, and the
+        // body carries no token at all.
+        assertTrue(fake.configBodies.isEmpty())
+        val sent = fake.importBodies.single()
+        assertFalse(sent.contains(token))
         assertFalse(sent.contains("[redacted]"))
+        assertTrue(sent.contains("<TaskerData"))
         assertTrue(sent.contains("MCP_New"))
+        assertTrue(sent.contains("sr=\"task99\""))
+        assertTrue(
+            applied.getString("verifyDetail")
+                .contains("verified on readback"),
+        )
         val lastWrite = DikcizTaskerProxy.lastWriteJson()
             as JSONObject
         assertEquals("MCP_New", lastWrite.getString("name"))
@@ -436,7 +489,7 @@ class DikcizTranche0100Test {
     @Test
     fun readOnlyAsset405IsDistinct() {
         val fake = FakeTasker(backupXml())
-        fake.configStatus = 405
+        fake.importStatus = 405
         try {
             DikcizTaskerProxy.put(
                 "task", "<Task><nme>MCP_New</nme></Task>",
@@ -636,5 +689,116 @@ class DikcizTranche0100Test {
             write.getString("detail")
                 .contains("persisted=false"),
         )
+    }
+
+    @Test
+    fun configWriteNeverSynthesizesVariableElement() {
+        // Live shape 2026-12-20: /backup carries no Variable
+        // elements (globals live outside the config). The old
+        // restoreToken appended an invented <Variable> (no sr)
+        // and Tasker silently rejected the whole /config
+        // import: applied_unverified, config unchanged.
+        val noGlobals = backupXml()
+            .replace(
+                Regex("<Variable.*?</Variable>"), "",
+            )
+        val fake = FakeTasker(noGlobals)
+        val applied = DikcizTaskerProxy.delete(
+            "task", "MCP_Old", "MCP_", dryRun = false,
+            transport = fake.transport,
+            exportDir = exportDir,
+            verifyAttempts = 2, verifySleepMs = 0,
+        )
+        assertEquals("ok", applied.getString("outcome"))
+        val sent = fake.configBodies.single()
+        assertFalse(sent.contains("<Variable"))
+        assertFalse(sent.contains("TaskerMCP_Token"))
+        assertFalse(sent.contains(token))
+    }
+
+    @Test
+    fun putSyncsSrWithAssignedId() {
+        // Cloned entity XML carries the source sr; the put
+        // must rewrite it to the assigned id.
+        val fake = FakeTasker(backupXml())
+        val xml = "<Task sr=\"task20\"><id>20</id>" +
+            "<nme>MCP_Clone</nme></Task>"
+        val applied = DikcizTaskerProxy.put(
+            "task", xml, "MCP_", dryRun = false,
+            transport = fake.transport,
+            exportDir = exportDir,
+            verifyAttempts = 2, verifySleepMs = 0,
+        )
+        assertEquals("ok", applied.getString("outcome"))
+        val sent = fake.importBodies.single()
+        assertTrue(sent.contains("sr=\"task22\""))
+        assertTrue(sent.contains("<id>22</id>"))
+        assertFalse(sent.contains("sr=\"task20\""))
+    }
+
+    @Test
+    fun importRefusalSurfacesAsPlainFailure() {
+        val fake = FakeTasker(backupXml())
+        fake.importStatus = 500
+        try {
+            DikcizTaskerProxy.put(
+                "task",
+                "<Task><nme>MCP_New</nme></Task>",
+                "MCP_", dryRun = false,
+                transport = fake.transport,
+                exportDir = exportDir,
+                verifyAttempts = 1, verifySleepMs = 0,
+            )
+            fail("refused import must throw")
+        } catch (
+            exception: DikcizTaskerProxy.ProxyException
+        ) {
+            assertEquals(
+                "tasker_import_failed", exception.code,
+            )
+            assertTrue(
+                exception.message.orEmpty()
+                    .contains("Import Data failed"),
+            )
+        }
+    }
+
+    @Test
+    fun unverifiedDetailNamesReadbackShape() {
+        // /config accepted but readback never shows the
+        // change: detail must say rejected/reverted, not
+        // leave a bare applied_unverified.
+        val fake = FakeTasker(backupXml())
+        fake.configStatus = 202
+        val still = FakeTasker(backupXml())
+        val transport = DikcizTaskerProxy.Transport {
+                method, path, token, max, body ->
+            if (method == "POST" && path == "/config") {
+                DikcizTaskerProxy.Response(
+                    202,
+                    """{"ok":true}"""
+                        .toByteArray(Charsets.UTF_8),
+                )
+            } else {
+                still.transport.request(
+                    method, path, token, max, body,
+                )
+            }
+        }
+        val applied = DikcizTaskerProxy.delete(
+            "task", "MCP_Old", "MCP_", dryRun = false,
+            transport = transport,
+            exportDir = exportDir,
+            verifyAttempts = 2, verifySleepMs = 0,
+        )
+        assertEquals(
+            "applied_unverified",
+            applied.getString("outcome"),
+        )
+        assertTrue(
+            applied.getString("verifyDetail")
+                .contains("rejected or reverted"),
+        )
+        assertTrue(fake.configBodies.isEmpty())
     }
 }

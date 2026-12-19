@@ -253,11 +253,21 @@ the diff, then confirm with the sha it returns; a config
 that changed in between refuses. Anonymous
 tasks/profiles/scenes and duplicate names/ids refuse in any
 imported or proposed document. The proxy token global is
-preserved across writes (backups are redacted; the real
-token is restored into the proposed document before sending,
-never the `[redacted]` placeholder). Applied writes are
-verified by re-reading the configuration;
-`applied_unverified` is reported honestly, never as success.
+preserved across writes (globals live outside the Data
+Backup config — live-verified, `/backup` carries no
+`Variable` elements — so the token global survives imports
+untouched; where a backup does carry it, the real token is
+restored into the proposed document before sending, never
+the `[redacted]` placeholder, and no `Variable` element is
+ever synthesized: an invented one made Tasker silently
+reject whole-config imports in 0.100.0). Task puts apply
+through Import Data in place by name, so Tasker's refusal
+surfaces as `tasker_import_failed`; profile puts, deletes
+and whole-config imports replace the configuration.
+Applied writes are verified by re-reading the
+configuration; `applied_unverified` is reported honestly
+with `verifyDetail` (readbacks never showed the change vs
+proxy unreachable), never as success.
 
 **Persist caveat:** every write result carries
 `persisted: false`. Edits land in Tasker's running copy and
