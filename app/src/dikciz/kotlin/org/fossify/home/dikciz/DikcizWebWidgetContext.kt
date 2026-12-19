@@ -114,6 +114,18 @@ internal object DikcizWebWidgetContext {
             .put(FIELD_ENABLED, widget.enabled)
             .put(FIELD_ID, widget.id)
             .put(FIELD_CELL, cellDocument(widget.cell))
+            // Unified size/options (0.75.0): same shape for
+            // every type in homeGet, widgetGet and patch
+            // results; provider/scriptDashboard options are
+            // null fields with supported=false.
+            .put(
+                DikcizWidgetOptionsCodec.SIZE_KEY,
+                DikcizWidgetOptionsCodec.sizeDocument(widget),
+            )
+            .put(
+                DikcizWidgetOptionsCodec.OPTIONS_KEY,
+                DikcizWidgetOptionsCodec.optionsDocument(widget),
+            )
             .put(FIELD_TITLE, if (redactTitle) JSONObject.NULL else widget.title)
             .put(FIELD_TYPE, widget.typeReferenceValue())
             .also { document ->

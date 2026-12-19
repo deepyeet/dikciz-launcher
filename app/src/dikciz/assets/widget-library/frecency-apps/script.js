@@ -103,34 +103,66 @@
             (a.category === null) - (b.category === null) ||
             a.first - b.first);
     }
+    // Unified widget options (0.75.0): widgetManage patch
+    // {options:{columns, iconSizeDp, showLabels}} merges
+    // into state.options; the edit dialog writes the same
+    // keys. Sanitized here exactly like the native codec:
+    // out-of-range/mistyped values mean auto. dp ~= CSS px
+    // in the widget viewport.
+    function widgetOptions() {
+        const raw = (globalThis.selfWidget &&
+            selfWidget.state && selfWidget.state.options) || {};
+        const intIn = (value, low, high) =>
+            Number.isInteger(value) && value >= low && value <= high
+                ? value : null;
+        return {
+            columns: intIn(raw.columns, 2, 8),
+            iconSizeDp: intIn(raw.iconSizeDp, 24, 96),
+            showLabels: raw.showLabels !== false,
+        };
+    }
     // Fit-to-cell: the grid never scrolls. Four columns at
     // full width, matching the launcher's own four-across
     // lattice (narrower cells step down); icons step
-    // 56 -> 48 -> 40px before a row is dropped.
+    // 56 -> 48 -> 40px before a row is dropped. A tall
+    // (sectioned, scrolling) cell defaults to the smaller
+    // 48px icon so more of the pool is on screen; explicit
+    // options override columns/icon, and showLabels=false
+    // drops the label line for denser rows.
     // A zero/unmeasured cell (first paint, offscreen page)
     // falls back to the viewport so the first render still
     // lays out a real grid instead of collapsing.
+    const SECTION_MIN_HEIGHT = 430;
     function fit() {
+        const options = widgetOptions();
         const cardWidth = card.clientWidth || globalThis.innerWidth || 360;
         const cardHeight = card.clientHeight || globalThis.innerHeight || 270;
         const pad = cardHeight < 180 ? 24 : 32;
         const width = Math.max(0, cardWidth - pad);
         const height = Math.max(0, cardHeight - pad - SEARCH_ROW_HEIGHT);
-        const cols = Math.max(2, Math.min(4, Math.floor((width + 8) / 84)));
-        let icon = 56;
-        let rows = Math.floor((height + 14) / (icon + 18 + 14));
-        if (rows < 2) {
+        const cols = options.columns ||
+            Math.max(2, Math.min(4, Math.floor((width + 8) / 84)));
+        const labelHeight = options.showLabels ? 18 : 0;
+        const rowHeight = icon => icon + labelHeight + 14;
+        let icon = options.iconSizeDp ||
+            (cardHeight >= SECTION_MIN_HEIGHT ? 48 : 56);
+        let rows = Math.floor((height + 14) / rowHeight(icon));
+        if (!options.iconSizeDp && rows < 2) {
             icon = 48;
-            rows = Math.floor((height + 14) / (icon + 18 + 14));
+            rows = Math.floor((height + 14) / rowHeight(icon));
         }
-        if (rows < 1) {
+        if (!options.iconSizeDp && rows < 1) {
             icon = 40;
-            rows = Math.floor((height + 14) / (icon + 18 + 14));
+            rows = Math.floor((height + 14) / rowHeight(icon));
         }
         rows = Math.max(1, rows);
         // A full-page cell fits many more rows than the
         // starter 8x3; cap only guards the projection size.
-        return {cols, rows, icon, count: Math.min(48, cols * rows)};
+        return {
+            cols, rows, icon,
+            showLabels: options.showLabels,
+            count: Math.min(48, cols * rows),
+        };
     }
     function showPanel(title, hint) {
         byId("empty-title").textContent = title;
@@ -140,7 +172,7 @@
     }
     // One app tile; icon swap/cache mechanics unchanged
     // from 0.74 (see comments inside).
-    function tile(item, icon) {
+    function tile(item, icon, showLabels) {
         const label = item.label || "App";
         const button = document.createElement("button");
         button.type = "button";
@@ -149,10 +181,15 @@
         initial.className = "initial";
         initial.textContent = label.slice(0, 1).toUpperCase();
         initial.setAttribute("aria-hidden", "true");
-        const text = document.createElement("span");
-        text.className = "label";
-        text.textContent = label;
-        button.append(initial, text);
+        if (showLabels) {
+            const text = document.createElement("span");
+            text.className = "label";
+            text.textContent = label;
+            button.append(initial, text);
+        } else {
+            // Icon only; the aria-label still names the app.
+            button.append(initial);
+        }
         if (item.component) {
             button.addEventListener("click", async () => {
                 button.disabled = true;
@@ -190,7 +227,6 @@
     }
     // Tall cells section by category and scroll inside the
     // widget; short cells keep the flat fit-to-cell grid.
-    const SECTION_MIN_HEIGHT = 430;
     let declaredScroll = "";
     function declareScrollRegion(grid, sectioned) {
         const canUp = sectioned && grid.scrollTop > 1;
@@ -205,9 +241,10 @@
     }
     function render() {
         const grid = byId("apps");
-        const {cols, rows, icon, count} = fit();
+        const {cols, rows, icon, count, showLabels} = fit();
         const cardHeight = card.clientHeight || globalThis.innerHeight || 270;
         card.classList.toggle("compact", cardHeight < 180);
+        card.classList.toggle("no-labels", !showLabels);
         card.style.setProperty("--icon", icon + "px");
         clearButton.hidden = !query && !groupFilter;
         clearButton.textContent = groupFilter
@@ -257,7 +294,7 @@
                 sectionGrid.style.gridTemplateColumns =
                     "repeat(" + cols + ",minmax(0,1fr))";
                 for (const item of section.items) {
-                    sectionGrid.append(tile(item, icon));
+                    sectionGrid.append(tile(item, icon, showLabels));
                 }
                 grid.append(header, sectionGrid);
             }
@@ -269,7 +306,7 @@
             grid.style.gridTemplateRows =
                 "repeat(" + rows + ",minmax(0,1fr))";
             for (const item of visible.slice(0, count)) {
-                grid.append(tile(item, icon));
+                grid.append(tile(item, icon, showLabels));
             }
         }
         if (sectioned && scrollBefore) grid.scrollTop = scrollBefore;
@@ -609,6 +646,11 @@
         declaredGestureRegion = "";
         declareGestureRegion();
         refresh();
+    });
+    window.addEventListener("frecency-state", () => {
+        // Options (columns/icon/labels) ride state.options;
+        // a widgetManage patch lands here without a reload.
+        render();
     });
     window.addEventListener("frecency-visibility", event => {
         if (event.detail && event.detail.visible) {

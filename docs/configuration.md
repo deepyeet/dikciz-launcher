@@ -145,6 +145,8 @@ Supported widget types are:
 | `scriptDashboard` | Native view for script state, logs, enablement, and editing. |
 | `suggestions` | Next-app suggestions, span-aware fit-to-cell grid. Optional `showWhyLabels` (default `true`) and `maxCount` (1 to 8, or absent/`null` for span-derived Auto) cap and label the cells; long-press the widget background or a cell's **Edit widget** entry to change them. |
 
+Icon-grid widgets share unified density options (0.75.0): `columns` (2 to 8, absent/`null` for auto), `iconSizeDp` (24 to 96, absent/`null` for auto) and `showLabels` (default `true`). Suggestions and app groups persist them as flat widget keys omitted at their defaults, so older configurations load unchanged; app tiles persist `iconSizeDp`/`showLabels` only. HTML widgets keep the same options inside `state.options`, where the widget script reads them as `selfWidget.state.options`. Provider and scriptDashboard widgets have no icon grid and reject options. Patch them uniformly with `widgetManage` `options` (and resize any widget with `size:{columnSpan?,rowSpan?}`), or use the Columns/Icon size/Show labels controls in each widget's edit dialog; `widgetGet`/`homeGet` report `size` and `options` for every widget.
+
 `text`, `toggle`, and `lua` are not widget types. Create visible controls as HTML widgets. Lua stays in the script tree and appears in a script dashboard.
 
 ### The native page grid

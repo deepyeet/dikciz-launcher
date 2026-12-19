@@ -88,6 +88,14 @@
     <string name="dikciz_dialog_suggestions_max_count">Maximum suggestions</string>
     <string name="dikciz_dialog_suggestions_count_auto">Auto (%1$d for this size)</string>
     <string name="dikciz_dialog_suggestions_count_option">Maximum suggestions: %1$s</string>
+    <string name="dikciz_dialog_widget_columns">Columns</string>
+    <string name="dikciz_dialog_widget_icon_size">Icon size</string>
+    <string name="dikciz_dialog_widget_show_labels">Show labels</string>
+    <string name="dikciz_dialog_widget_option_auto">Auto</string>
+    <string name="dikciz_dialog_widget_icon_small">Small (32 dp)</string>
+    <string name="dikciz_dialog_widget_icon_medium">Medium (48 dp)</string>
+    <string name="dikciz_dialog_widget_icon_large">Large (64 dp)</string>
+    <string name="dikciz_dialog_widget_icon_custom">%1$d dp</string>
     <string name="dikciz_dock_variable_entry_description">%1$s. Suggested next.</string>
     <string name="dikciz_chrome_entry_state">Launcher shortcut</string>
     <string name="dikciz_real_touch_required">Security changes need a real finger touch on this phone. Automation and keyboard activation are refused here.</string>

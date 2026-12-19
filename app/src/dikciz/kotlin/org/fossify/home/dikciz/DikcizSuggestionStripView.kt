@@ -265,6 +265,12 @@ internal class DikcizSuggestionsWidgetView(
     /** Why-label visibility, set by the binder (0.69.0). */
     var showWhyLabels: Boolean = true
 
+    /** Unified options (0.75.0): app-label visibility. */
+    var showLabels: Boolean = true
+
+    /** Unified options (0.75.0): icon size in dp, null = auto. */
+    var iconSizeDp: Int? = null
+
     init {
         orientation = VERTICAL
         gravity = Gravity.CENTER
@@ -326,6 +332,8 @@ internal class DikcizSuggestionsWidgetView(
             rowEntries.forEach { entry ->
                 val cell = suggestionCell(
                     context, entry, showWhyLabels,
+                    showLabels = showLabels,
+                    iconSizeDp = iconSizeDp,
                 )
                 cells += cell
                 rowView.addView(
@@ -359,6 +367,8 @@ internal fun suggestionCell(
     context: Context,
     entry: DikcizSuggestionStripView.Entry,
     showWhyLabels: Boolean = true,
+    showLabels: Boolean = true,
+    iconSizeDp: Int? = null,
 ): View {
     fun densityPixels(valueDP: Int): Int =
         (valueDP * context.resources.displayMetrics.density)
@@ -397,7 +407,7 @@ internal fun suggestionCell(
             densityPixels(6), densityPixels(4),
             densityPixels(6), densityPixels(4),
         )
-        val iconSize = densityPixels(40)
+        val iconSize = densityPixels(iconSizeDp ?: 40)
         addView(
             ImageView(context).apply {
                 scaleType = ImageView.ScaleType.CENTER
@@ -408,7 +418,7 @@ internal fun suggestionCell(
             },
             LinearLayout.LayoutParams(iconSize, iconSize),
         )
-        addView(
+        if (showLabels) addView(
             TextView(context).apply {
                 text = entry.label
                 textSize = 11f

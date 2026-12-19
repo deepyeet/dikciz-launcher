@@ -42,3 +42,7 @@
 .section-grid img,.section-grid .initial{width:var(--icon);height:var(--icon);object-fit:contain;filter:drop-shadow(0 5px 6px rgba(0,0,0,.35))}
 .section-grid .initial{display:grid;place-items:center;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:13px;font-size:20px;color:var(--accent)}
 .section-grid .label{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink);line-height:1.25;min-height:15px}
+/* Unified options.showLabels=false: icon-only tiles pack
+   denser (no label line reserved). */
+.card.no-labels .app-grid button{min-height:calc(var(--icon) + 6px)}
+.card.no-labels .section-grid button{min-height:calc(var(--icon) + 6px)}

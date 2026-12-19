@@ -9464,7 +9464,7 @@ WebView invocation: `await frecency.command("widgetGet", fields)`. Headless Java
 
 ## frecency_widget_manage
 
-Widget structure management by widgetAddress from frecency_home_get or frecency_widget_get. action delete: confirm true; provider widgets release their appWidgetId; the echoed title is null for a hidden placed app/provider widget without hidden authority. action patch: at least one of title, enabled, locked, style (object, or null to clear the override), component (app widgets only: retarget), displayStyle (app only: iconLabel, button, buttonIconLabel), components (appGroup only: 1 to 32 unique components in display order), showTitle (HTML widgets only: native title label above the widget, default false; reported by frecency_widget_get), showWhyLabels and maxCount (suggestions widgets only: why-label visibility, default true, and a 1 to 8 cap or null for span-derived Auto; both reported by frecency_widget_get). Title patch also renames provider widgets. Fields invalid for the widget type are rejected. action saveToLibrary: HTML widgets only, packageId names the template; replacing an existing package needs confirm true. A locked page or widget refuses delete and patch, except a patch whose only field is locked false. Blocked in safe mode.
+Widget structure management by widgetAddress from frecency_home_get or frecency_widget_get. action delete: confirm true; provider widgets release their appWidgetId; the echoed title is null for a hidden placed app/provider widget without hidden authority. action patch: at least one of title, enabled, locked, style (object, or null to clear the override), size {columnSpan?, rowSpan?} (every type: resize anchored at the current cell, either span may be omitted, validated against the grid and collisions like frecency_widget_resize), options {columns?, iconSizeDp?, showLabels?} (unified icon-grid density: columns 2 to 8 or null for auto, iconSizeDp 24 to 96 or null for auto, showLabels boolean or null for the default; html stores it in state.options, suggestions/appGroup render it natively, app takes iconSizeDp/showLabels only, provider/scriptDashboard reject options as they have no icon grid; size and options are reported by frecency_widget_get and frecency_home_get for every widget), component (app widgets only: retarget), displayStyle (app only: iconLabel, button, buttonIconLabel), components (appGroup only: 1 to 32 unique components in configured order), autoSort (appGroup only: true frecency+prediction member order, false configured order, null global chrome groupAutoSort default; reported by frecency_widget_get), showTitle (HTML widgets only: native title label above the widget, default false; reported by frecency_widget_get), showWhyLabels and maxCount (suggestions widgets only: why-label visibility, default true, and a 1 to 8 cap or null for span-derived Auto; both reported by frecency_widget_get). Title patch also renames provider widgets. Fields invalid for the widget type are rejected. action saveToLibrary: HTML widgets only, packageId names the template; replacing an existing package needs confirm true. A locked page or widget refuses delete and patch, except a patch whose only field is locked false. Blocked in safe mode.
 
 Ordinary command: `widgetManage`. [Token scope definitions](token-permissions.md#widgetmanage). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -9475,6 +9475,7 @@ WebView invocation: `await frecency.command("widgetManage", fields)`. Headless J
 | `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `action` | Yes | `string` | `Not declared` | One of delete, patch, or saveToLibrary. {"enum": ["delete", "patch", "saveToLibrary"], "maxLength": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `autoSort` | No | `boolean` | `Not declared` | App-group member auto-sort for widgetManage patch: true forces frecency+prediction order, false keeps configured order, null follows the global chrome groupAutoSort default. |
 | `component` | No | `string` | `Not declared` | Flattened Android component from frecency_app_catalogue, such as com.example/com.example.MainActivity. {"maxLength": 512} |
 | `components` | No | `array` | `Not declared` | Required for appGroup. Unique Android component strings from frecency_app_catalogue, in display order. {"maxItems": 32, "minItems": 1} |
 | `confirm` | No | `boolean` | `Not declared` | Must be true for destructive actions (page/widget delete, replacing a library package). |
@@ -9482,9 +9483,11 @@ WebView invocation: `await frecency.command("widgetManage", fields)`. Headless J
 | `enabled` | No | `boolean` | `Not declared` | New enabled state for widgetManage patch. |
 | `locked` | No | `boolean` | `Not declared` | New lock state. Required for pageManage lock; optional patch field for widgetManage. |
 | `maxCount` | No | `integer` | `Not declared` | Suggestions widget maximum shown count for widgetManage patch: 1 to 8, or null for Auto (span-derived capacity). {"maximum": 8, "minimum": 1} |
+| `options` | No | `object` | `Not declared` | Unified icon-grid options for widgetManage patch: {columns?, iconSizeDp?, showLabels?}; omitted fields keep their value, null resets to auto/default. HTML stores options in state.options (selfWidget.state.options); suggestions and appGroup render columns/iconSizeDp/showLabels natively; app accepts iconSizeDp/showLabels only; provider and scriptDashboard reject options (no icon grid). Reported by frecency_widget_get/home_get with a supported flag. |
 | `packageId` | No | `string` | `Not declared` | Widget-library template package ID from frecency_launcher_catalogue. For addWidget it instantiates the template; for widgetManage saveToLibrary it names the saved package. {"maxLength": 80} |
 | `showTitle` | No | `boolean` | `Not declared` | HTML widget native title label visibility for widgetManage patch (default false). |
 | `showWhyLabels` | No | `boolean` | `Not declared` | Suggestions widget why-label visibility for widgetManage patch (default true). |
+| `size` | No | `object` | `Not declared` | Unified widget size for widgetManage patch, every type: {columnSpan?, rowSpan?} grid spans, either may be omitted to keep it. Resizes anchored at the current cell; grid_bounds/grid_collision reject and write nothing, like frecency_widget_resize. |
 | `style` | No | `object` | `Not declared` | Widget style override object in configuration style shape, or null to clear it. See frecency_widget_get style output. |
 | `title` | No | `string` | `Not declared` | Optional appGroup label. Omit it to use the default label. {"maxLength": 8192} |
 | `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maxLength": 256} |
@@ -9513,6 +9516,10 @@ WebView invocation: `await frecency.command("widgetManage", fields)`. Headless J
     "autoRequestPermissions": {
       "default": false,
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
+      "type": "boolean"
+    },
+    "autoSort": {
+      "description": "App-group member auto-sort for widgetManage patch: true forces frecency+prediction order, false keeps configured order, null follows the global chrome groupAutoSort default.",
       "type": "boolean"
     },
     "component": {
@@ -9553,6 +9560,29 @@ WebView invocation: `await frecency.command("widgetManage", fields)`. Headless J
       "minimum": 1,
       "type": "integer"
     },
+    "options": {
+      "additionalProperties": false,
+      "description": "Unified icon-grid options for widgetManage patch: {columns?, iconSizeDp?, showLabels?}; omitted fields keep their value, null resets to auto/default. HTML stores options in state.options (selfWidget.state.options); suggestions and appGroup render columns/iconSizeDp/showLabels natively; app accepts iconSizeDp/showLabels only; provider and scriptDashboard reject options (no icon grid). Reported by frecency_widget_get/home_get with a supported flag.",
+      "properties": {
+        "columns": {
+          "description": "Icon-grid columns 2 to 8, or null for auto.",
+          "maximum": 8,
+          "minimum": 2,
+          "type": "integer"
+        },
+        "iconSizeDp": {
+          "description": "Icon size in dp 24 to 96, or null for auto.",
+          "maximum": 96,
+          "minimum": 24,
+          "type": "integer"
+        },
+        "showLabels": {
+          "description": "Show app labels under icons, or null for the default (true). Why-labels stay separate (showWhyLabels).",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
     "packageId": {
       "description": "Widget-library template package ID from frecency_launcher_catalogue. For addWidget it instantiates the template; for widgetManage saveToLibrary it names the saved package.",
       "maxLength": 80,
@@ -9565,6 +9595,25 @@ WebView invocation: `await frecency.command("widgetManage", fields)`. Headless J
     "showWhyLabels": {
       "description": "Suggestions widget why-label visibility for widgetManage patch (default true).",
       "type": "boolean"
+    },
+    "size": {
+      "additionalProperties": false,
+      "description": "Unified widget size for widgetManage patch, every type: {columnSpan?, rowSpan?} grid spans, either may be omitted to keep it. Resizes anchored at the current cell; grid_bounds/grid_collision reject and write nothing, like frecency_widget_resize.",
+      "properties": {
+        "columnSpan": {
+          "description": "New column span, 1 to 12.",
+          "maximum": 12,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "rowSpan": {
+          "description": "New row span, 1 to 12.",
+          "maximum": 12,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "type": "object"
     },
     "style": {
       "description": "Widget style override object in configuration style shape, or null to clear it. See frecency_widget_get style output.",

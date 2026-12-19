@@ -41,11 +41,22 @@ internal class DikcizAppShortcutTileView(
         clipToPadding = false
     }
 
-    private val iconView: View?
-        get() = if (childCount > SINGLE_CHILD) getChildAt(FIRST_CHILD_INDEX) else null
-
+    // A GONE label (unified options.showLabels=false,
+    // 0.75.0) is no label: the icon centres alone and
+    // takes the space the label line would have used.
     private val labelView: View?
-        get() = if (childCount > NO_CHILDREN) getChildAt(childCount - 1) else null
+        get() = if (childCount > NO_CHILDREN) {
+            getChildAt(childCount - 1).takeIf { it.visibility != View.GONE }
+        } else {
+            null
+        }
+
+    private val iconView: View?
+        get() = if (childCount > SINGLE_CHILD) {
+            getChildAt(FIRST_CHILD_INDEX)
+        } else {
+            null
+        }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val availableWidth = MeasureSpec.getSize(widthMeasureSpec)

@@ -7504,6 +7504,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 gravity = Gravity.CENTER_HORIZONTAL
                 maxLines = APP_TILE_LABEL_LINES
                 ellipsize = TextUtils.TruncateAt.END
+                // Unified options.showLabels=false hides the
+                // group title under the preview too.
+                visibility = if (widget.showLabels) {
+                    View.VISIBLE
+                } else {
+                    View.GONE
+                }
                 text = widget.title
                 setTextColor(getColor(R.color.dikciz_foreground))
                 dikcizStyleRenderer.applyTextStyle(this, style)
@@ -7594,7 +7601,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             previewApplications.size,
         )
         tile.preview.removeAllViews()
-        tile.preview.addView(createAppGroupPreview(previewApplications))
+        tile.preview.addView(createAppGroupPreview(previewApplications, tile.widget))
         tile.unavailable.visibility =
             if (previewApplications.isEmpty()) View.VISIBLE else View.GONE
     }
@@ -7625,7 +7632,23 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         return members
     }
 
-    private fun createAppGroupPreview(applications: List<DikcizLaunchableApp>): LinearLayout {
+    private fun createAppGroupPreview(
+        applications: List<DikcizLaunchableApp>,
+        widget: AppGroupHomeWidget,
+    ): LinearLayout {
+        // Unified options (0.75.0) in miniature: preview
+        // columns follow options.columns (capped by the
+        // preview circle), preview icons scale with
+        // options.iconSizeDp relative to the 48dp member cap.
+        val previewColumns = (widget.columns ?: APP_GROUP_PREVIEW_COLUMNS)
+            .coerceIn(1, AppGroupLimits.PREVIEW_COMPONENTS)
+        val previewIconDp = minOf(
+            widget.iconSizeDp?.let { iconSizeDp ->
+                (iconSizeDp * APP_GROUP_ICON_SIZE_DP /
+                    APP_SHORTCUT_ICON_MAXIMUM_DP).coerceAtLeast(12)
+            } ?: APP_GROUP_ICON_SIZE_DP,
+            (APP_GROUP_PREVIEW_SIZE_DP - 6) / previewColumns,
+        ).coerceAtLeast(10)
         return LinearLayout(this).apply {
             val size = densityPixels(APP_GROUP_PREVIEW_SIZE_DP)
             layoutParams = FrameLayout.LayoutParams(size, size, Gravity.CENTER)
@@ -7635,15 +7658,15 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 shape = GradientDrawable.OVAL
                 setColor(DikcizUiStyle.SURFACE)
             }
-            applications.take(AppGroupLimits.PREVIEW_COMPONENTS).chunked(APP_GROUP_PREVIEW_COLUMNS)
+            applications.take(AppGroupLimits.PREVIEW_COMPONENTS).chunked(previewColumns)
                 .forEach { row ->
                     addView(LinearLayout(this@DikcizHomeActivity).apply {
                         gravity = Gravity.CENTER_HORIZONTAL
                         row.forEach { application ->
                             addView(ImageView(this@DikcizHomeActivity).apply {
                                 layoutParams = LinearLayout.LayoutParams(
-                                    densityPixels(APP_GROUP_ICON_SIZE_DP),
-                                    densityPixels(APP_GROUP_ICON_SIZE_DP),
+                                    densityPixels(previewIconDp),
+                                    densityPixels(previewIconDp),
                                 )
                                 contentDescription = getString(
                                     R.string.dikciz_app_widget_icon_content_description,
@@ -7652,7 +7675,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                                 setImageDrawable(
                                     appIconCache.icon(
                                         application.component,
-                                        densityPixels(APP_GROUP_ICON_SIZE_DP),
+                                        densityPixels(previewIconDp),
                                     ),
                                 )
                             })
@@ -7682,9 +7705,15 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val margin = densityPixels(APP_GROUP_PANEL_MARGIN_DP)
         visibleArea.inset(margin, margin)
         if (visibleArea.isEmpty) return
-        val memberSpace = densityPixels(APP_GROUP_MEMBER_SIZE_DP + 2 * APP_GROUP_MEMBER_GAP_DP)
+        val memberSpace = densityPixels(
+            appGroupMemberSizeDp(widget) + 2 * APP_GROUP_MEMBER_GAP_DP,
+        )
         val maxColumns = ((visibleArea.width() - 2 * standardPadding()) / memberSpace).coerceAtLeast(1)
-        val columns = ceil(sqrt(applications.size.toDouble())).toInt().coerceIn(1, maxColumns)
+        // Unified options.columns overrides the square-ish
+        // auto layout, still bounded by the visible width.
+        val columns = (widget.columns
+            ?: ceil(sqrt(applications.size.toDouble())).toInt())
+            .coerceIn(1, maxColumns)
         val desiredWidth = (columns * memberSpace + 2 * standardPadding())
             .coerceAtLeast(densityPixels(APP_GROUP_PANEL_MINIMUM_WIDTH_DP))
             .coerceAtMost(visibleArea.width())
@@ -7770,6 +7799,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .start()
     }
 
+    /** Opened-group member cell: grows past 76dp for big icons. */
+    private fun appGroupMemberSizeDp(widget: AppGroupHomeWidget): Int =
+        maxOf(
+            APP_GROUP_MEMBER_SIZE_DP,
+            (widget.iconSizeDp ?: APP_SHORTCUT_ICON_MAXIMUM_DP) + 28,
+        )
+
     private fun createAppGroupMember(
         pageID: String,
         widget: AppGroupHomeWidget,
@@ -7778,21 +7814,22 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         onSelected: () -> Unit,
     ): View {
         val component = application.component.flattenToShortString()
+        val iconCapDp = widget.iconSizeDp ?: APP_SHORTCUT_ICON_MAXIMUM_DP
         val icon = appIconCache.icon(
             application.component,
-            densityPixels(APP_SHORTCUT_ICON_MAXIMUM_DP),
+            densityPixels(iconCapDp),
         ) ?: appIconCache.packageIcon(
             application.component.packageName,
-            densityPixels(APP_SHORTCUT_ICON_MAXIMUM_DP),
+            densityPixels(iconCapDp),
         ) ?: checkNotNull(getDrawable(android.R.drawable.sym_def_app_icon))
         return DikcizAppShortcutTileView(
             this,
             densityPixels(APP_SHORTCUT_ICON_LABEL_GAP_DP),
-            densityPixels(APP_SHORTCUT_ICON_MAXIMUM_DP),
+            densityPixels(iconCapDp),
         ).apply {
             layoutParams = LinearLayout.LayoutParams(
-                densityPixels(APP_GROUP_MEMBER_SIZE_DP),
-                densityPixels(APP_GROUP_MEMBER_SIZE_DP),
+                densityPixels(appGroupMemberSizeDp(widget)),
+                densityPixels(appGroupMemberSizeDp(widget)),
             ).apply {
                 marginStart = densityPixels(APP_GROUP_MEMBER_GAP_DP)
                 marginEnd = densityPixels(APP_GROUP_MEMBER_GAP_DP)
@@ -7807,6 +7844,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             })
             addView(TextView(this@DikcizHomeActivity).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
+                visibility = if (widget.showLabels) {
+                    View.VISIBLE
+                } else {
+                    View.GONE
+                }
                 maxLines = APP_GROUP_MEMBER_LABEL_LINES
                 ellipsize = TextUtils.TruncateAt.END
                 text = application.label
@@ -8001,7 +8043,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         return DikcizAppShortcutTileView(
             this,
             densityPixels(APP_SHORTCUT_ICON_LABEL_GAP_DP),
-            densityPixels(APP_SHORTCUT_ICON_MAXIMUM_DP),
+            // Unified options.iconSizeDp (0.75.0) caps the
+            // icon; auto keeps the 48dp lattice cap.
+            densityPixels(
+                widget.iconSizeDp ?: APP_SHORTCUT_ICON_MAXIMUM_DP,
+            ),
             slotGeometry = true,
         ).apply {
             contentDescription = appShortcutContentDescription(widget)
@@ -8019,6 +8065,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
             addView(TextView(this@DikcizHomeActivity).apply {
                 text = widget.title
+                // Unified options.showLabels=false: icon only
+                // (the tile view centres the icon alone).
+                visibility = if (widget.showLabels) {
+                    View.VISIBLE
+                } else {
+                    View.GONE
+                }
                 // One line, always: a wrapped second line
                 // shrinks the icon and drops the tile off the
                 // row baseline beside single-line neighbours.
@@ -8040,12 +8093,25 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         isLaunchEnabled: Boolean,
     ): Button {
         return Button(this).apply {
-            text = widget.title
+            // showLabels=false hides the button text when an
+            // icon carries the tile; a text-only button keeps
+            // its label (an empty button names nothing).
+            text = if (widget.showLabels || icon == null) {
+                widget.title
+            } else {
+                ""
+            }
             isAllCaps = false
             dikcizStyleRenderer.applyTextStyle(this, style)
             contentDescription = appShortcutContentDescription(widget)
             if (icon != null) {
-                setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, null, null)
+                widget.iconSizeDp?.let { iconSizeDp ->
+                    val side = densityPixels(iconSizeDp)
+                    icon.setBounds(0, 0, side, side)
+                    setCompoundDrawablesRelative(icon, null, null, null)
+                } ?: setCompoundDrawablesRelativeWithIntrinsicBounds(
+                    icon, null, null, null,
+                )
                 compoundDrawablePadding = densityPixels(APP_SHORTCUT_BUTTON_ICON_GAP_DP)
             }
             configureAppShortcutAction(this, widget, component, isLaunchEnabled)
@@ -9805,7 +9871,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 val (owner, widget) = widgetTarget()
                 val patchFields = listOf(
                     "title", "enabled", "locked", "style", "component",
-                    "displayStyle", "components",
+                    "displayStyle", "components", "showTitle",
+                    "showWhyLabels", "maxCount", "autoSort",
+                    "size", "options",
                 ).filter(operation::has)
                 val isUnlockOnly = patchFields == listOf("locked") &&
                     !operation.getBoolean("locked")
@@ -9832,7 +9900,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 } else {
                     null
                 }
-                val patched = patchWidgetFields(widget, operation, parsedStyle)
+                var patched = patchWidgetFields(widget, operation, parsedStyle)
+                validatedPatchResizeCell(
+                    configuration, owner, widget, operation,
+                )?.let { cell -> patched = patched.withCell(cell) }
                 configuration.replacePage(owner.id) { currentPage ->
                     currentPage.replaceWidget(widget.id) { patched }
                 } to JSONObject().put("widgetId", widget.id)
@@ -10294,6 +10365,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             DikcizAutomationControlPlane.KEY_SHOW_TITLE,
             DikcizAutomationControlPlane.KEY_SHOW_WHY_LABELS,
             DikcizAutomationControlPlane.KEY_MAX_COUNT,
+            DikcizAutomationControlPlane.KEY_AUTO_SORT,
+            DikcizAutomationControlPlane.KEY_SIZE,
+            DikcizAutomationControlPlane.KEY_OPTIONS,
         ).filter(request::has)
         val isUnlockOnly = patchFields == listOf(DikcizAutomationControlPlane.KEY_LOCKED) &&
             !request.getBoolean(DikcizAutomationControlPlane.KEY_LOCKED)
@@ -10324,7 +10398,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 ) {
                     throw launcherFailure("validation_failed", "title exceeds the configured limit")
                 }
-                val patched = patchWidgetFields(widget, request, parsedStyle)
+                var patched = patchWidgetFields(widget, request, parsedStyle)
+                validatedPatchResizeCell(current, page, widget, request)
+                    ?.let { cell -> patched = patched.withCell(cell) }
                 current.replacePage(page.id) { currentPage ->
                     currentPage.replaceWidget(widget.id) { patched }
                 }
@@ -10400,7 +10476,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         ) {
             rejectField("autoSort", "non-appGroup")
         }
-        return when (widget) {
+        val patched = when (widget) {
             is HtmlHomeWidget -> {
                 if (request.has(DikcizAutomationControlPlane.KEY_COMPONENT)) rejectField("component", "html")
                 rejectSuggestionsFields("html")
@@ -10515,6 +10591,61 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 )
             }
         }
+        // Unified options (0.75.0) apply on top of the
+        // type-specific fields; provider/scriptDashboard and
+        // app columns reject inside applyOptions.
+        val optionsPatch = try {
+            DikcizWidgetOptionsCodec.parseOptionsPatch(
+                request, "widgetManage patch",
+            )
+        } catch (exception: HomeConfigException) {
+            throw launcherFailure(
+                "validation_failed", exception.message.orEmpty(),
+            )
+        } ?: return patched
+        return try {
+            DikcizWidgetOptionsCodec.applyOptions(patched, optionsPatch)
+        } catch (exception: HomeConfigException) {
+            throw launcherFailure(
+                "validation_failed", exception.message.orEmpty(),
+            )
+        }
+    }
+
+    /**
+     * The cell a patch `size` asks for, validated against the
+     * grid and collisions exactly like `widgetResize`
+     * (anchored at the widget's current column/row; either
+     * span may be omitted). Null when the patch has no size.
+     */
+    private fun validatedPatchResizeCell(
+        configuration: HomeConfiguration,
+        page: HomePage,
+        widget: HomeWidget,
+        request: JSONObject,
+    ): DikcizGridRectangle? {
+        val sizePatch = try {
+            DikcizWidgetOptionsCodec.parseSizePatch(
+                request, "widgetManage patch",
+            )
+        } catch (exception: HomeConfigException) {
+            throw launcherFailure(
+                "validation_failed", exception.message.orEmpty(),
+            )
+        } ?: return null
+        val requested = DikcizWidgetOptionsCodec.resizedCell(
+            widget.cell, sizePatch,
+        )
+        val placement = DikcizGridLayoutEngine.moveCandidate(
+            grid = configuration.nativeGrid,
+            occupied = page.occupiedCells(),
+            current = widget.cell,
+            target = requested,
+        )
+        if (placement is DikcizGridPlacement.Rejected) {
+            throw gridFailure(placement.failure)
+        }
+        return (placement as DikcizGridPlacement.Placed).rectangle
     }
 
     /**
@@ -16257,6 +16388,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             val capacity = dikcizSuggestionWidgetEffectiveCount(
                 dikcizSuggestionWidgetCapacity(
                     widget.cell.columnSpan, widget.cell.rowSpan,
+                    widget.columns,
                 ),
                 widget.maxCount,
             )
@@ -16271,10 +16403,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 emptyList()
             }
             view.showWhyLabels = widget.showWhyLabels
+            view.showLabels = widget.showLabels
+            view.iconSizeDp = widget.iconSizeDp
             view.setEntries(
                 entries,
                 dikcizSuggestionWidgetColumns(
-                    widget.cell.columnSpan,
+                    widget.cell.columnSpan, widget.columns,
                 ),
                 suggestionsEmptyText(),
             )
@@ -16336,6 +16470,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val view = DikcizSuggestionsWidgetView(this).apply {
             id = R.id.dikciz_suggestions
             showWhyLabels = widget.showWhyLabels
+            showLabels = widget.showLabels
+            iconSizeDp = widget.iconSizeDp
             // Background/empty/gap long-press opens the same
             // edit actions as the frame and move zone; cells
             // keep the app sheet (with its Edit widget entry).
@@ -16365,6 +16501,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val capacity = dikcizSuggestionWidgetEffectiveCount(
             dikcizSuggestionWidgetCapacity(
                 widget.cell.columnSpan, widget.cell.rowSpan,
+                widget.columns,
             ),
             widget.maxCount,
         )
@@ -16383,7 +16520,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             } else {
                 emptyList()
             },
-            dikcizSuggestionWidgetColumns(widget.cell.columnSpan),
+            dikcizSuggestionWidgetColumns(widget.cell.columnSpan, widget.columns),
             suggestionsEmptyText(),
         )
     }
@@ -21276,6 +21413,145 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         )
     }
 
+    /**
+     * Unified widget options controls (0.75.0), shared by the
+     * html/suggestions/appGroup/app edit dialogs: Columns
+     * (Auto/2-8), Icon size (Auto/Small/Medium/Large, plus the
+     * current custom dp when MCP set one), Show labels.
+     * App tiles pass includeColumns=false (one tile, no grid).
+     */
+    private class WidgetOptionsControls(
+        val view: LinearLayout,
+        val columnsInput: Spinner?,
+        val iconSizeInput: Spinner,
+        val showLabelsInput: CheckBox,
+        private val columnValues: List<Int?>,
+        private val iconValues: List<Int?>,
+    ) {
+        fun columns(): Int? =
+            columnsInput?.let { columnValues[it.selectedItemPosition] }
+
+        fun iconSizeDp(): Int? = iconValues[iconSizeInput.selectedItemPosition]
+
+        fun showLabels(): Boolean = showLabelsInput.isChecked
+
+        fun optionsPatch(): DikcizWidgetOptionsPatch =
+            DikcizWidgetOptionsPatch(
+                hasColumns = columnsInput != null,
+                columns = columns(),
+                hasIconSizeDp = true,
+                iconSizeDp = iconSizeDp(),
+                hasShowLabels = true,
+                // Checked is the default: clear the key
+                // instead of materializing showLabels:true.
+                showLabels = if (showLabels()) null else false,
+            )
+    }
+
+    private fun createWidgetOptionsControls(
+        current: DikcizWidgetOptions,
+        includeColumns: Boolean,
+    ): WidgetOptionsControls {
+        val columnValues: List<Int?> = listOf(null) +
+            (DikcizWidgetOptionsCodec.MINIMUM_COLUMNS..
+                DikcizWidgetOptionsCodec.MAXIMUM_COLUMNS).toList()
+        val columnsInput = if (includeColumns) {
+            Spinner(this).apply {
+                contentDescription =
+                    getString(R.string.dikciz_dialog_widget_columns)
+                minimumHeight = densityPixels(PANEL_MINIMUM_TOUCH_DP)
+                adapter = ArrayAdapter(
+                    this@DikcizHomeActivity,
+                    android.R.layout.simple_spinner_dropdown_item,
+                    columnValues.map { value ->
+                        value?.toString() ?: getString(
+                            R.string.dikciz_dialog_widget_option_auto,
+                        )
+                    },
+                )
+                setSelection(columnValues.indexOf(current.columns))
+            }
+        } else {
+            null
+        }
+        val iconPresets: List<Pair<Int?, Int>> = listOf(
+            null to R.string.dikciz_dialog_widget_option_auto,
+            32 to R.string.dikciz_dialog_widget_icon_small,
+            48 to R.string.dikciz_dialog_widget_icon_medium,
+            64 to R.string.dikciz_dialog_widget_icon_large,
+        )
+        val iconValues = iconPresets.map { it.first }.toMutableList()
+        val iconLabels = iconPresets.map { getString(it.second) }
+            .toMutableList()
+        if (current.iconSizeDp != null &&
+            current.iconSizeDp !in iconValues
+        ) {
+            iconValues += current.iconSizeDp
+            iconLabels += getString(
+                R.string.dikciz_dialog_widget_icon_custom,
+                current.iconSizeDp,
+            )
+        }
+        val iconSizeInput = Spinner(this).apply {
+            contentDescription =
+                getString(R.string.dikciz_dialog_widget_icon_size)
+            minimumHeight = densityPixels(PANEL_MINIMUM_TOUCH_DP)
+            adapter = ArrayAdapter(
+                this@DikcizHomeActivity,
+                android.R.layout.simple_spinner_dropdown_item,
+                iconLabels,
+            )
+            setSelection(iconValues.indexOf(current.iconSizeDp))
+        }
+        val showLabelsInput = CheckBox(this).apply {
+            text = getString(R.string.dikciz_dialog_widget_show_labels)
+            contentDescription = text
+            isChecked = current.showLabels ?: true
+        }
+        val view = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            if (columnsInput != null) {
+                addView(
+                    createSettingsSectionHeading(
+                        getString(R.string.dikciz_dialog_widget_columns),
+                    ),
+                )
+                addView(columnsInput)
+            }
+            addView(
+                createSettingsSectionHeading(
+                    getString(R.string.dikciz_dialog_widget_icon_size),
+                ),
+            )
+            addView(iconSizeInput)
+            addView(showLabelsInput)
+        }
+        return WidgetOptionsControls(
+            view, columnsInput, iconSizeInput, showLabelsInput,
+            columnValues, iconValues,
+        )
+    }
+
+    private fun registerWidgetOptionsControls(
+        widgetID: String,
+        controls: WidgetOptionsControls,
+    ) {
+        controls.columnsInput?.let { input ->
+            registerWidgetEditorAutomationView(
+                widgetEditorSemanticID(widgetID, SEMANTIC_EDITOR_COLUMNS),
+                input,
+            )
+        }
+        registerWidgetEditorAutomationView(
+            widgetEditorSemanticID(widgetID, SEMANTIC_EDITOR_ICON_SIZE),
+            controls.iconSizeInput,
+        )
+        registerWidgetEditorAutomationView(
+            widgetEditorSemanticID(widgetID, SEMANTIC_EDITOR_SHOW_LABELS),
+            controls.showLabelsInput,
+        )
+    }
+
     private fun showEditSuggestionsWidgetDialog(
         widget: SuggestionsHomeWidget,
     ) {
@@ -21308,6 +21584,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         dikcizSuggestionWidgetCapacity(
                             widget.cell.columnSpan,
                             widget.cell.rowSpan,
+                            widget.columns,
                         ),
                     )
                 } else {
@@ -21320,6 +21597,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 isChecked = widget.maxCount == count
             }
         }
+        val optionsControls = createWidgetOptionsControls(
+            DikcizWidgetOptionsCodec.optionsOf(widget),
+            includeColumns = true,
+        )
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(
@@ -21328,6 +21609,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             )
             addView(titleInput)
             addView(whyLabelsInput)
+            addView(optionsControls.view)
             addView(
                 createSettingsSectionHeading(
                     getString(
@@ -21362,6 +21644,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                                     showWhyLabels =
                                         whyLabelsInput.isChecked,
                                     maxCount = maxCount,
+                                    columns = optionsControls.columns(),
+                                    iconSizeDp =
+                                        optionsControls.iconSizeDp(),
+                                    showLabels =
+                                        optionsControls.showLabels(),
                                 )
                             }
                         }
@@ -21387,6 +21674,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     ),
                     whyLabelsInput,
                 )
+                registerWidgetOptionsControls(widget.id, optionsControls)
                 countButtons.forEach { (count, button) ->
                     registerWidgetEditorAutomationView(
                         widgetEditorSemanticID(
@@ -21427,6 +21715,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 isChecked = widget.displayStyle == displayStyle
             }
         }
+        val optionsControls = createWidgetOptionsControls(
+            DikcizWidgetOptionsCodec.optionsOf(widget),
+            includeColumns = false,
+        )
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
@@ -21437,10 +21729,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 contentDescription = getString(R.string.dikciz_dialog_app_widget_display_style)
                 displayStyleButtons.values.forEach(::addView)
             })
+            addView(optionsControls.view)
         }
         val dialog = DikcizDialogs.builder(this)
             .setTitle(R.string.dikciz_dialog_edit_app)
-            .setView(form)
+            .setView(ScrollView(this).apply { addView(form) })
             .setNegativeButton(R.string.dikciz_dialog_cancel, null)
             .setNeutralButton(R.string.dikciz_dialog_retarget_app, null)
             .setPositiveButton(R.string.dikciz_dialog_save, null)
@@ -21460,6 +21753,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                             (currentWidget as AppHomeWidget).copy(
                                 title = titleInput.text.toString(),
                                 displayStyle = displayStyle,
+                                iconSizeDp = optionsControls.iconSizeDp(),
+                                showLabels = optionsControls.showLabels(),
                             )
                         }
                     }
@@ -21490,6 +21785,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         button,
                     )
                 }
+                registerWidgetOptionsControls(widget.id, optionsControls)
                 registerWidgetEditorAutomationView(
                     widgetEditorSemanticID(widget.id, SEMANTIC_EDITOR_RETARGET),
                     dialog.getButton(AlertDialog.BUTTON_NEUTRAL),
@@ -21550,11 +21846,18 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             isChecked = existingWidget?.autoSort
                 ?: configuration.chrome.groupAutoSort
         }
+        val optionsControls = createWidgetOptionsControls(
+            existingWidget?.let {
+                DikcizWidgetOptionsCodec.optionsOf(it)
+            } ?: DikcizWidgetOptions(),
+            includeColumns = true,
+        )
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
             addView(titleInput)
             addView(autoSortCheckbox)
+            addView(optionsControls.view)
             addView(TextView(this@DikcizHomeActivity).apply {
                 text = getString(R.string.dikciz_dialog_app_group_members)
             })
@@ -21597,6 +21900,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         title = titleInput.text.toString(),
                         components = components,
                         autoSort = autoSortCheckbox.isChecked,
+                        columns = optionsControls.columns(),
+                        iconSizeDp = optionsControls.iconSizeDp(),
+                        showLabels = optionsControls.showLabels(),
                         enabled = true,
                         cell = requestedCell(DikcizWidgetSpans.appGroup(nativeGrid())),
                     )
@@ -21615,6 +21921,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                                 title = titleInput.text.toString(),
                                 components = components,
                                 autoSort = autoSortCheckbox.isChecked,
+                                columns = optionsControls.columns(),
+                                iconSizeDp = optionsControls.iconSizeDp(),
+                                showLabels = optionsControls.showLabels(),
                             )
                         }
                     }
@@ -21639,6 +21948,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         widgetEditorSemanticID(widget.id, SEMANTIC_EDITOR_TITLE),
                         titleInput,
                     )
+                    registerWidgetOptionsControls(widget.id, optionsControls)
                     registerWidgetEditorAutomationView(
                         widgetEditorSemanticID(widget.id, SEMANTIC_EDITOR_SAVE),
                         dialog.getButton(AlertDialog.BUTTON_POSITIVE),
@@ -22651,6 +22961,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             contentDescription = text
             isAllCaps = false
         }
+        val optionsControls = createWidgetOptionsControls(
+            DikcizWidgetOptionsCodec.optionsOf(currentWidget),
+            includeColumns = true,
+        )
         val sourceFields = listOf(htmlInput, cssInput, javascriptInput, stateInput)
         val sourcePicker = editorFilePicker(sourceFields, R.string.dikciz_widget_editor_file)
         val form = LinearLayout(this).apply {
@@ -22661,6 +22975,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             addView(sourcePicker)
             sourceFields.forEach { addView(it) }
             addView(autoFitHeightInput)
+            addView(optionsControls.view)
             addView(createWidgetTitle(getString(R.string.dikciz_html_widget_package_id_input)))
             addView(packageIDInput)
             addView(saveToLibraryButton)
@@ -22685,7 +23000,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 itemStates = DikcizHtmlWidgetStateStore.initialStates(htmlInput.text.toString(), currentWidget.itemStates),
                 css = cssInput.text.toString(),
                 javascript = javascriptInput.text.toString(),
-                state = state,
+                state = DikcizWidgetOptionsCodec.mergedHtmlState(
+                    state, optionsControls.optionsPatch(),
+                ),
                 heightMode = if (autoFitHeightInput.isChecked) {
                     HtmlWidgetHeightMode.Content
                 } else {
@@ -22739,6 +23056,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 widgetEditorSemanticID(currentWidget.id, SEMANTIC_EDITOR_AUTO_FIT_HEIGHT),
                 autoFitHeightInput,
             )
+            registerWidgetOptionsControls(currentWidget.id, optionsControls)
             registerWidgetEditorAutomationView(
                 widgetEditorSemanticID(currentWidget.id, SEMANTIC_EDITOR_PACKAGE_ID),
                 packageIDInput,
@@ -25308,6 +25626,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val SEMANTIC_EDITOR_STATE = "state"
         const val SEMANTIC_EDITOR_TITLE = "title"
         const val SEMANTIC_EDITOR_SHOW_WHY_LABELS = "show-why-labels"
+        const val SEMANTIC_EDITOR_COLUMNS = "columns"
+        const val SEMANTIC_EDITOR_ICON_SIZE = "icon-size"
+        const val SEMANTIC_EDITOR_SHOW_LABELS = "show-labels"
         const val SEMANTIC_EDITOR_MAX_COUNT = "max-count"
         const val SEMANTIC_ID_HORIZONTAL_PAGE_INDICATOR = "page:navigation:horizontal"
         const val SEMANTIC_ID_PAGE_CANVAS = "page:canvas"

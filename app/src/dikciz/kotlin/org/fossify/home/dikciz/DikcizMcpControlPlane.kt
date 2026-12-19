@@ -1225,6 +1225,7 @@ internal class DikcizMcpControlPlane(
         val maximumLength: Int? = null,
         val items: JSONObject? = null,
         val itemCount: IntRange? = null,
+        val properties: JSONObject? = null,
     ) {
         fun toJson(): JSONObject {
             val value = JSONObject().put(KEY_TYPE, type).put(KEY_DESCRIPTION, description)
@@ -1233,6 +1234,10 @@ internal class DikcizMcpControlPlane(
             defaultValue?.let { value.put(KEY_SCHEMA_DEFAULT, it) }
             maximumLength?.let { value.put(KEY_SCHEMA_MAX_LENGTH, it) }
             items?.let { value.put("items", it) }
+            properties?.let {
+                value.put(KEY_PROPERTIES, it)
+                    .put(KEY_ADDITIONAL_PROPERTIES, false)
+            }
             itemCount?.let { value.put("minItems", it.first).put("maxItems", it.last) }
             return value
         }
@@ -1633,6 +1638,12 @@ internal class DikcizMcpControlPlane(
                 DikcizAutomationControlPlane.KEY_DISPLAY_STYLE,
                 DikcizAutomationControlPlane.KEY_COMPONENTS,
                 DikcizAutomationControlPlane.KEY_PACKAGE_ID,
+                DikcizAutomationControlPlane.KEY_SHOW_TITLE,
+                DikcizAutomationControlPlane.KEY_SHOW_WHY_LABELS,
+                DikcizAutomationControlPlane.KEY_MAX_COUNT,
+                DikcizAutomationControlPlane.KEY_AUTO_SORT,
+                DikcizAutomationControlPlane.KEY_SIZE,
+                DikcizAutomationControlPlane.KEY_OPTIONS,
             ),
             DikcizAutomationControlPlane.TYPE_THEME_APPLY to setOf(
                 DikcizAutomationControlPlane.KEY_THEME_ID,
@@ -2089,6 +2100,15 @@ internal class DikcizMcpControlPlane(
                 "Widget structure management by widgetAddress from frecency_home_get or frecency_widget_get. " +
                     "action delete: confirm true; provider widgets release their appWidgetId; the echoed title is null for a hidden placed app/provider widget without hidden authority. " +
                     "action patch: at least one of title, enabled, locked, style (object, or null to clear the override), " +
+                    "size {columnSpan?, rowSpan?} (every type: resize anchored at the current cell, " +
+                    "either span may be omitted, validated against the grid and collisions like " +
+                    "frecency_widget_resize), " +
+                    "options {columns?, iconSizeDp?, showLabels?} (unified icon-grid density: " +
+                    "columns 2 to 8 or null for auto, iconSizeDp 24 to 96 or null for auto, " +
+                    "showLabels boolean or null for the default; html stores it in state.options, " +
+                    "suggestions/appGroup render it natively, app takes iconSizeDp/showLabels only, " +
+                    "provider/scriptDashboard reject options as they have no icon grid; size and " +
+                    "options are reported by frecency_widget_get and frecency_home_get for every widget), " +
                     "component (app widgets only: retarget), displayStyle (app only: iconLabel, button, buttonIconLabel), " +
                     "components (appGroup only: 1 to 32 unique components in configured order), autoSort (appGroup only: true frecency+prediction member order, false configured order, null global chrome groupAutoSort default; reported by frecency_widget_get), " +
                     "showTitle (HTML widgets only: native title label above the widget, default false; reported by frecency_widget_get), " +
@@ -2106,6 +2126,7 @@ internal class DikcizMcpControlPlane(
                     showTitleArgument(), showWhyLabelsArgument(),
                     maxCountArgument(),
                     autoSortArgument(),
+                    widgetSizeArgument(), widgetOptionsArgument(),
                 ),
                 false, isDestructive = true,
             ),
@@ -2307,6 +2328,76 @@ internal class DikcizMcpControlPlane(
             false,
             minimum = DikcizSuggestionsWidgetCodec.MINIMUM_MAX_COUNT,
             maximum = DikcizSuggestions.MAXIMUM_WIDGET_SUGGESTIONS,
+        )
+
+        private fun widgetSizeArgument(): ToolArgument = ToolArgument(
+            DikcizAutomationControlPlane.KEY_SIZE,
+            "Unified widget size for widgetManage patch, every type: {columnSpan?, rowSpan?} " +
+                "grid spans, either may be omitted to keep it. Resizes anchored at the current " +
+                "cell; grid_bounds/grid_collision reject and write nothing, like frecency_widget_resize.",
+            SCHEMA_TYPE_OBJECT,
+            false,
+            properties = JSONObject()
+                .put(
+                    DikcizAutomationControlPlane.KEY_COLUMN_SPAN,
+                    JSONObject().put(KEY_TYPE, SCHEMA_TYPE_INTEGER)
+                        .put(KEY_DESCRIPTION, "New column span, 1 to ${DikcizNativeGrid.MAXIMUM_COLUMNS}.")
+                        .put(KEY_MINIMUM, DikcizGridRectangle.MINIMUM_SPAN)
+                        .put(KEY_MAXIMUM, DikcizNativeGrid.MAXIMUM_COLUMNS),
+                )
+                .put(
+                    DikcizAutomationControlPlane.KEY_ROW_SPAN,
+                    JSONObject().put(KEY_TYPE, SCHEMA_TYPE_INTEGER)
+                        .put(KEY_DESCRIPTION, "New row span, 1 to ${DikcizNativeGrid.MAXIMUM_ROWS}.")
+                        .put(KEY_MINIMUM, DikcizGridRectangle.MINIMUM_SPAN)
+                        .put(KEY_MAXIMUM, DikcizNativeGrid.MAXIMUM_ROWS),
+                ),
+        )
+
+        private fun widgetOptionsArgument(): ToolArgument = ToolArgument(
+            DikcizAutomationControlPlane.KEY_OPTIONS,
+            "Unified icon-grid options for widgetManage patch: {columns?, iconSizeDp?, " +
+                "showLabels?}; omitted fields keep their value, null resets to auto/default. " +
+                "HTML stores options in state.options (selfWidget.state.options); suggestions " +
+                "and appGroup render columns/iconSizeDp/showLabels natively; app accepts " +
+                "iconSizeDp/showLabels only; provider and scriptDashboard reject options (no " +
+                "icon grid). Reported by frecency_widget_get/home_get with a supported flag.",
+            SCHEMA_TYPE_OBJECT,
+            false,
+            properties = JSONObject()
+                .put(
+                    DikcizWidgetOptionsCodec.COLUMNS_KEY,
+                    JSONObject().put(KEY_TYPE, SCHEMA_TYPE_INTEGER)
+                        .put(
+                            KEY_DESCRIPTION,
+                            "Icon-grid columns " +
+                                "${DikcizWidgetOptionsCodec.MINIMUM_COLUMNS} to " +
+                                "${DikcizWidgetOptionsCodec.MAXIMUM_COLUMNS}, or null for auto.",
+                        )
+                        .put(KEY_MINIMUM, DikcizWidgetOptionsCodec.MINIMUM_COLUMNS)
+                        .put(KEY_MAXIMUM, DikcizWidgetOptionsCodec.MAXIMUM_COLUMNS),
+                )
+                .put(
+                    DikcizWidgetOptionsCodec.ICON_SIZE_DP_KEY,
+                    JSONObject().put(KEY_TYPE, SCHEMA_TYPE_INTEGER)
+                        .put(
+                            KEY_DESCRIPTION,
+                            "Icon size in dp " +
+                                "${DikcizWidgetOptionsCodec.MINIMUM_ICON_SIZE_DP} to " +
+                                "${DikcizWidgetOptionsCodec.MAXIMUM_ICON_SIZE_DP}, or null for auto.",
+                        )
+                        .put(KEY_MINIMUM, DikcizWidgetOptionsCodec.MINIMUM_ICON_SIZE_DP)
+                        .put(KEY_MAXIMUM, DikcizWidgetOptionsCodec.MAXIMUM_ICON_SIZE_DP),
+                )
+                .put(
+                    DikcizWidgetOptionsCodec.SHOW_LABELS_KEY,
+                    JSONObject().put(KEY_TYPE, SCHEMA_TYPE_BOOLEAN)
+                        .put(
+                            KEY_DESCRIPTION,
+                            "Show app labels under icons, or null for the default (true). " +
+                                "Why-labels stay separate (showWhyLabels).",
+                        ),
+                ),
         )
 
         private fun packageIDArgument(): ToolArgument = ToolArgument(

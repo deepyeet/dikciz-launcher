@@ -9,6 +9,24 @@ nav_order: 10
 
 ## [0.75.0] - 2026-12-19
 
+### Added
+
+- **Unified widget size and options**: every widget now
+  patches through one shape — `widgetManage` `size`
+  (`{columnSpan?, rowSpan?}`, partial spans allowed,
+  validated like `widgetResize`) and `options`
+  (`{columns, iconSizeDp, showLabels}`, null = auto).
+  HTML widgets store options in `state.options`
+  (Frequent apps honours columns/icon size/labels and
+  defaults to a smaller 48px icon in its tall sectioned
+  layout); suggestions and app groups render them
+  natively; app tiles take icon size/labels; provider
+  and scriptDashboard widgets reject options with a
+  clear error. `widgetGet`/`homeGet` report `size` and
+  `options` for every widget, and the edit dialogs gain
+  Columns (Auto/2-8), Icon size (Auto/Small/Medium/
+  Large) and Show labels controls.
+
 ### Changed
 
 - **Frequent apps shows every app**: the frecency data

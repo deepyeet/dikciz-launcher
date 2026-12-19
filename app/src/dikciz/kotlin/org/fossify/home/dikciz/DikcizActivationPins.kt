@@ -151,6 +151,10 @@ internal object DikcizActivationPins {
             "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
         ),
         "frecency-apps" to setOf(
+            // 0.75.0: unified options (state.options columns/
+            // iconSizeDp/showLabels), smaller 48px sectioned
+            // default icon. Fields version unchanged.
+            "acddee0fea7ffc1d09f94a26d490d73aa6c84242621c45783999a5693a78dfcd",
             // 0.75.0: whole-pool categories/dock flags (frecency
             // fields v2, so consent re-prompts once), category
             // sections, common-initial radial sectors.

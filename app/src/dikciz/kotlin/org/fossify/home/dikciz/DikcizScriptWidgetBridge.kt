@@ -78,6 +78,14 @@ internal fun HomeConfiguration.scriptWidgetContext(): JSONObject {
                         .put(FIELD_ID, widget.id)
                         .put(FIELD_TITLE, widget.title)
                         .put(FIELD_TYPE, widget.typeReferenceValue())
+                        .put(
+                            DikcizWidgetOptionsCodec.SIZE_KEY,
+                            DikcizWidgetOptionsCodec.sizeDocument(widget),
+                        )
+                        .put(
+                            DikcizWidgetOptionsCodec.OPTIONS_KEY,
+                            DikcizWidgetOptionsCodec.optionsDocument(widget),
+                        )
                         .also { snapshot ->
                             when (widget) {
                                 is HtmlHomeWidget -> snapshot.put(FIELD_STATE, JSONObject(widget.state.toString()))

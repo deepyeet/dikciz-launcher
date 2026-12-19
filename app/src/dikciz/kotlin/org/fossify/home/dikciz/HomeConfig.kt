@@ -256,6 +256,10 @@ internal data class AppHomeWidget(
      */
     val shortcutId: String? = null,
     val displayStyle: AppWidgetDisplayStyle = AppWidgetDisplayStyle.IconWithLabel,
+    /** Unified options (0.75.0): icon cap in dp, null = auto. */
+    val iconSizeDp: Int? = null,
+    /** Unified options (0.75.0): false renders icon only. */
+    val showLabels: Boolean = true,
     override val enabled: Boolean,
     override val cell: DikcizGridRectangle,
     override val style: DikcizStyle? = null,
@@ -273,6 +277,12 @@ internal data class AppGroupHomeWidget(
      * configured member order. Omitted from JSON when null.
      */
     val autoSort: Boolean? = null,
+    /** Unified options (0.75.0): opened-group columns, null = auto. */
+    val columns: Int? = null,
+    /** Unified options (0.75.0): member icon size in dp, null = auto. */
+    val iconSizeDp: Int? = null,
+    /** Unified options (0.75.0): false hides member/preview labels. */
+    val showLabels: Boolean = true,
     override val enabled: Boolean,
     override val cell: DikcizGridRectangle,
     override val style: DikcizStyle? = null,
@@ -332,6 +342,12 @@ internal data class SuggestionsHomeWidget(
      * smaller of the two, so shrinking never overflows.
      */
     val maxCount: Int? = null,
+    /** Unified options (0.75.0): grid columns, null = span-derived. */
+    val columns: Int? = null,
+    /** Unified options (0.75.0): cell icon size in dp, null = auto. */
+    val iconSizeDp: Int? = null,
+    /** Unified options (0.75.0): app labels; why-labels are separate. */
+    val showLabels: Boolean = true,
 ) : HomeWidget
 
 internal data class ScriptDashboardHomeWidget(

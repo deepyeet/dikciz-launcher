@@ -1439,6 +1439,7 @@ internal class DikcizAutomationControlPlane(
                         KEY_ACTION, KEY_WIDGET_ADDRESS, KEY_TITLE, KEY_ENABLED, KEY_LOCKED, KEY_STYLE,
                         KEY_COMPONENT, KEY_DISPLAY_STYLE, KEY_COMPONENTS, KEY_SHOW_TITLE,
                         KEY_SHOW_WHY_LABELS, KEY_MAX_COUNT, KEY_AUTO_SORT,
+                        KEY_SIZE, KEY_OPTIONS,
                     ),
                     "widgetManage patch",
                 )
@@ -1447,6 +1448,7 @@ internal class DikcizAutomationControlPlane(
                     KEY_TITLE, KEY_ENABLED, KEY_LOCKED, KEY_STYLE,
                     KEY_COMPONENT, KEY_DISPLAY_STYLE, KEY_COMPONENTS, KEY_SHOW_TITLE,
                     KEY_SHOW_WHY_LABELS, KEY_MAX_COUNT, KEY_AUTO_SORT,
+                    KEY_SIZE, KEY_OPTIONS,
                 ).filter(request::has)
                 if (patchFields.isEmpty()) {
                     throw DikcizAutomationRequestException(ERROR_VALIDATION_FAILED, "patch requires at least one field to change")
@@ -1497,6 +1499,23 @@ internal class DikcizAutomationControlPlane(
                     )
                 }
                 if (request.has(KEY_COMPONENTS)) validateComponents(request)
+                // Unified size/options shape (0.75.0): parse
+                // here so a malformed object fails validation
+                // before any actor/policy work; per-type
+                // applicability is checked at patch time.
+                try {
+                    DikcizWidgetOptionsCodec.parseSizePatch(
+                        request, "widgetManage patch",
+                    )
+                    DikcizWidgetOptionsCodec.parseOptionsPatch(
+                        request, "widgetManage patch",
+                    )
+                } catch (exception: HomeConfigException) {
+                    throw DikcizAutomationRequestException(
+                        ERROR_VALIDATION_FAILED,
+                        exception.message.orEmpty(),
+                    )
+                }
             }
             ACTION_SAVE_TO_LIBRARY -> {
                 request.requireOnlyFields(
@@ -2562,6 +2581,8 @@ internal class DikcizAutomationControlPlane(
         const val KEY_SHOW_TITLE = "showTitle"
         const val KEY_SHOW_WHY_LABELS = "showWhyLabels"
         const val KEY_MAX_COUNT = "maxCount"
+        const val KEY_SIZE = DikcizWidgetOptionsCodec.SIZE_KEY
+        const val KEY_OPTIONS = DikcizWidgetOptionsCodec.OPTIONS_KEY
         const val KEY_OFFSET = "offset"
         const val KEY_LIMIT = "limit"
         const val KEY_SORT = "sort"
@@ -2846,7 +2867,7 @@ internal class DikcizAutomationControlPlane(
                 KEY_REQUEST_ID, KEY_TYPE, KEY_ACTION, KEY_WIDGET_ADDRESS, KEY_CONFIRM, KEY_TITLE,
                 KEY_ENABLED, KEY_LOCKED, KEY_STYLE, KEY_COMPONENT, KEY_DISPLAY_STYLE,
                 KEY_COMPONENTS, KEY_PACKAGE_ID, KEY_SHOW_TITLE,
-                KEY_SHOW_WHY_LABELS, KEY_MAX_COUNT, KEY_AUTO_SORT,
+                KEY_SHOW_WHY_LABELS, KEY_MAX_COUNT, KEY_AUTO_SORT, KEY_SIZE, KEY_OPTIONS,
             ),
             TYPE_THEME_APPLY to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_THEME_ID),
             TYPE_LAUNCHER_CATALOGUE to setOf(KEY_REQUEST_ID, KEY_TYPE),

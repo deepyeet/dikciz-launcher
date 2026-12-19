@@ -2299,6 +2299,10 @@ internal class HomeConfigStore(
                 null
             },
             displayStyle = optionalAppWidgetDisplayStyle(context),
+            iconSizeDp = DikcizWidgetOptionsCodec
+                .parsePersistedIconSizeDp(this, context),
+            showLabels = DikcizWidgetOptionsCodec
+                .parsePersistedShowLabels(this, context),
             enabled = requireBoolean(ENABLED_KEY, context),
             cell = requireWidgetCell(context),
             style = DikcizStyleCodec.parseOptionalStyle(this, context),
@@ -2317,6 +2321,12 @@ internal class HomeConfigStore(
             title = requireTitle(TITLE_KEY, context, limits),
             components = components,
             autoSort = parseOptionalAutoSort(context),
+            columns = DikcizWidgetOptionsCodec
+                .parsePersistedColumns(this, context),
+            iconSizeDp = DikcizWidgetOptionsCodec
+                .parsePersistedIconSizeDp(this, context),
+            showLabels = DikcizWidgetOptionsCodec
+                .parsePersistedShowLabels(this, context),
             enabled = requireBoolean(ENABLED_KEY, context),
             cell = requireWidgetCell(context),
             style = DikcizStyleCodec.parseOptionalStyle(this, context),
@@ -2421,6 +2431,12 @@ internal class HomeConfigStore(
                 .parseShowWhyLabels(this, context),
             maxCount = DikcizSuggestionsWidgetCodec
                 .parseMaxCount(this, context),
+            columns = DikcizWidgetOptionsCodec
+                .parsePersistedColumns(this, context),
+            iconSizeDp = DikcizWidgetOptionsCodec
+                .parsePersistedIconSizeDp(this, context),
+            showLabels = DikcizWidgetOptionsCodec
+                .parsePersistedShowLabels(this, context),
         )
     }
 
@@ -2863,12 +2879,27 @@ internal class HomeConfigStore(
         }
         when (widget) {
             is HtmlHomeWidget -> validateHtmlWidget(widget, limits)
-            is AppHomeWidget -> validateComponent(widget, limits)
-            is AppGroupHomeWidget -> validateAppGroup(widget, limits)
+            is AppHomeWidget -> {
+                validateComponent(widget, limits)
+                DikcizWidgetOptionsCodec.validatePersisted(
+                    null, widget.iconSizeDp, "widget ${widget.id}",
+                )
+            }
+            is AppGroupHomeWidget -> {
+                validateAppGroup(widget, limits)
+                DikcizWidgetOptionsCodec.validatePersisted(
+                    widget.columns, widget.iconSizeDp, "widget ${widget.id}",
+                )
+            }
             is ProviderHomeWidget -> validateProviderWidget(widget, limits)
             is ScriptDashboardHomeWidget -> Unit
-            is SuggestionsHomeWidget -> DikcizSuggestionsWidgetCodec
-                .validate(widget, "widget ${widget.id}")
+            is SuggestionsHomeWidget -> {
+                DikcizSuggestionsWidgetCodec
+                    .validate(widget, "widget ${widget.id}")
+                DikcizWidgetOptionsCodec.validatePersisted(
+                    widget.columns, widget.iconSizeDp, "widget ${widget.id}",
+                )
+            }
         }
     }
 
@@ -3289,6 +3320,9 @@ internal class HomeConfigStore(
                 json.put(COMPONENT_KEY, component)
                 shortcutId?.let { json.put(SHORTCUT_ID_KEY, it) }
                 json.put(DISPLAY_STYLE_KEY, displayStyle.persistedValue)
+                DikcizWidgetOptionsCodec.writePersisted(
+                    json, null, iconSizeDp, showLabels,
+                )
             }
             is AppGroupHomeWidget -> {
                 json.put(TYPE_KEY, APP_GROUP_WIDGET_TYPE)
@@ -3296,6 +3330,9 @@ internal class HomeConfigStore(
                     components.forEach(::put)
                 })
                 autoSort?.let { json.put(AUTO_SORT_KEY, it) }
+                DikcizWidgetOptionsCodec.writePersisted(
+                    json, columns, iconSizeDp, showLabels,
+                )
             }
             is ProviderHomeWidget -> {
                 json.put(TYPE_KEY, PROVIDER_WIDGET_TYPE)
@@ -3306,6 +3343,9 @@ internal class HomeConfigStore(
             is SuggestionsHomeWidget -> {
                 json.put(TYPE_KEY, SUGGESTIONS_WIDGET_TYPE)
                 DikcizSuggestionsWidgetCodec.write(json, this)
+                DikcizWidgetOptionsCodec.writePersisted(
+                    json, columns, iconSizeDp, showLabels,
+                )
             }
         }
         return json
@@ -3958,6 +3998,9 @@ internal class HomeConfigStore(
             SCRIPT_DASHBOARD_WIDGET_KEYS + setOf(
                 DikcizSuggestionsWidgetCodec.SHOW_WHY_LABELS_KEY,
                 DikcizSuggestionsWidgetCodec.MAX_COUNT_KEY,
+                DikcizWidgetOptionsCodec.COLUMNS_KEY,
+                DikcizWidgetOptionsCodec.ICON_SIZE_DP_KEY,
+                DikcizWidgetOptionsCodec.SHOW_LABELS_KEY,
             )
         private val LOGGING_KEYS = setOf(
             LOG_LEVEL_KEY,
@@ -4040,6 +4083,8 @@ internal class HomeConfigStore(
             COMPONENT_KEY,
             DISPLAY_STYLE_KEY,
             SHORTCUT_ID_KEY,
+            DikcizWidgetOptionsCodec.ICON_SIZE_DP_KEY,
+            DikcizWidgetOptionsCodec.SHOW_LABELS_KEY,
             ENABLED_KEY,
             CELL_KEY,
             DikcizStyleCodec.STYLE_KEY,
@@ -4051,6 +4096,9 @@ internal class HomeConfigStore(
             TITLE_KEY,
             COMPONENTS_KEY,
             AUTO_SORT_KEY,
+            DikcizWidgetOptionsCodec.COLUMNS_KEY,
+            DikcizWidgetOptionsCodec.ICON_SIZE_DP_KEY,
+            DikcizWidgetOptionsCodec.SHOW_LABELS_KEY,
             ENABLED_KEY,
             CELL_KEY,
             DikcizStyleCodec.STYLE_KEY,

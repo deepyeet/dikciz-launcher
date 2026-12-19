@@ -791,15 +791,26 @@ internal object DikcizSharePairStore {
 internal fun dikcizSuggestionWidgetCapacity(
     columnSpan: Int,
     rowSpan: Int,
+    columns: Int? = null,
 ): Int {
-    val perRow = (columnSpan / 2).coerceIn(1, 6)
+    // Unified options.columns (0.75.0) overrides the
+    // span-derived per-row count; the total cap still holds.
+    val perRow = columns?.coerceIn(
+        DikcizWidgetOptionsCodec.MINIMUM_COLUMNS,
+        DikcizWidgetOptionsCodec.MAXIMUM_COLUMNS,
+    ) ?: (columnSpan / 2).coerceIn(1, 6)
     val rows = rowSpan.coerceIn(1, 2)
     return (perRow * rows)
         .coerceAtMost(DikcizSuggestions.MAXIMUM_WIDGET_SUGGESTIONS)
 }
 
-internal fun dikcizSuggestionWidgetColumns(columnSpan: Int): Int =
-    (columnSpan / 2).coerceIn(1, 6)
+internal fun dikcizSuggestionWidgetColumns(
+    columnSpan: Int,
+    columns: Int? = null,
+): Int = columns?.coerceIn(
+    DikcizWidgetOptionsCodec.MINIMUM_COLUMNS,
+    DikcizWidgetOptionsCodec.MAXIMUM_COLUMNS,
+) ?: (columnSpan / 2).coerceIn(1, 6)
 
 /**
  * Effective suggestions shown: the owner cap when set,

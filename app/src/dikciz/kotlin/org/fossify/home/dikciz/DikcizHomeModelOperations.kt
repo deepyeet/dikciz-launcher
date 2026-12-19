@@ -425,6 +425,8 @@ internal fun HomePage.withoutAppGroupMember(
             title = survivorTitle ?: group.title,
             component = remaining.first(),
             displayStyle = AppWidgetDisplayStyle.IconWithLabel,
+            iconSizeDp = group.iconSizeDp,
+            showLabels = group.showLabels,
             enabled = group.enabled,
             cell = group.cell,
             style = group.style,

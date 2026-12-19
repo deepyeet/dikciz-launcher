@@ -111,7 +111,7 @@ class El {
     setPointerCapture() {}
 }
 
-function loadWidget() {
+function loadWidget(options) {
     const byId = {};
     for (const id of ["search", "clear", "gesture", "letter-pad", "letters",
         "gesture-query", "apps", "empty", "empty-title", "empty-hint", "status"]) {
@@ -161,6 +161,9 @@ function loadWidget() {
         innerWidth: 412,
         innerHeight: 270,
     };
+    if (options !== undefined) {
+        sandbox.selfWidget = {state: {options}};
+    }
     sandbox.window = {
         addEventListener: (type, fn) => {
             if (!windowListeners.has(type)) windowListeners.set(type, []);
@@ -413,6 +416,96 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
         ["Qapp0", "Tapp0", "Tapp1", "Zapp0"],
         "Other holds the remaining initials");
     up(w, direction(13));
+}
+
+// --- Unified options (0.75.0): columns/iconSizeDp override
+//     the fit, showLabels=false is icon-only and denser, a
+//     tall sectioned cell defaults to the smaller 48px icon,
+//     and invalid option values sanitize back to auto.
+{
+    // Flat default stays 56px / four columns.
+    const w = await loadedWidget();
+    assert.equal(w.card.style["--icon"], "56px", "flat default icon 56");
+}
+{
+    const many = Array.from({length: 60}, (_, i) => ({
+        label: "App " + i, component: "com.example.a" + i + "/.Main",
+        category: i % 2 ? "Odd" : "Even",
+    }));
+    const w = loadWidget();
+    w.card.clientHeight = 900;
+    w.sandbox.frecency = mockBridge(many);
+    w.fireWindow("frecency-ready");
+    await flush();
+    assert.equal(w.byId.apps.classList.contains("sectioned"), true);
+    assert.equal(w.card.style["--icon"], "48px",
+        "sectioned tall default icon is the smaller 48");
+}
+{
+    const w = loadWidget({columns: 6, iconSizeDp: 32});
+    w.sandbox.frecency = mockBridge(ITEMS);
+    w.fireWindow("frecency-ready");
+    await flush();
+    assert.match(w.byId.apps.style.gridTemplateColumns, /repeat\(6,/,
+        "options.columns overrides fit columns");
+    assert.equal(w.card.style["--icon"], "32px",
+        "options.iconSizeDp overrides icon size");
+    await flush(); await flush();
+    assert.equal(w.byId.apps.children[0].children[0].width, 32,
+        "tile icon element sized from options");
+    assert.equal(labels(w).length, 3, "labels still shown by default");
+}
+{
+    const many = Array.from({length: 40}, (_, i) => ({
+        label: "App " + i, component: "com.example.a" + i + "/.Main",
+        category: null,
+    }));
+    const labelled = loadWidget();
+    labelled.card.clientHeight = 300;
+    labelled.sandbox.frecency = mockBridge(many);
+    labelled.fireWindow("frecency-ready");
+    await flush();
+    const bare = loadWidget({showLabels: false});
+    bare.card.clientHeight = 300;
+    bare.sandbox.frecency = mockBridge(many);
+    bare.fireWindow("frecency-ready");
+    await flush();
+    assert.ok(bare.byId.apps.children.length >
+        labelled.byId.apps.children.length,
+        "showLabels=false packs more rows");
+    const tile = bare.byId.apps.children[0];
+    assert.equal(tile.children.length, 1, "icon-only tile has no label span");
+    assert.match(tile["aria-label"], /^Open App /,
+        "icon-only tile keeps its accessible name");
+    assert.equal(bare.card.classList.contains("no-labels"), true,
+        "no-labels class drives the denser CSS");
+}
+{
+    const w = loadWidget({columns: 99, iconSizeDp: 10, showLabels: "no"});
+    w.sandbox.frecency = mockBridge(ITEMS);
+    w.fireWindow("frecency-ready");
+    await flush();
+    assert.match(w.byId.apps.style.gridTemplateColumns, /repeat\(4,/,
+        "out-of-range columns sanitize to auto");
+    assert.equal(w.card.style["--icon"], "56px",
+        "out-of-range iconSizeDp sanitizes to auto");
+    assert.equal(labels(w).length, 3,
+        "non-boolean showLabels keeps labels");
+}
+{
+    // A widgetManage options patch lands as a state change:
+    // frecency-state re-renders with the new density.
+    const w = loadWidget({});
+    w.sandbox.frecency = mockBridge(ITEMS);
+    w.fireWindow("frecency-ready");
+    await flush();
+    assert.match(w.byId.apps.style.gridTemplateColumns, /repeat\(4,/);
+    w.sandbox.selfWidget.state.options = {columns: 2, iconSizeDp: 40};
+    w.fireWindow("frecency-state");
+    assert.match(w.byId.apps.style.gridTemplateColumns, /repeat\(2,/,
+        "state options patch re-renders columns");
+    assert.equal(w.card.style["--icon"], "40px",
+        "state options patch re-renders icon size");
 }
 
 console.log("frecency-apps widget tests passed");
