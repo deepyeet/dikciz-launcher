@@ -3,28 +3,7 @@
   {
    "authorities": null,
    "exported": "false",
-   "name": "com.google.android.gms.common.api.GoogleApiActivity",
-   "permission": null,
-   "tag": "activity"
-  },
-  {
-   "authorities": null,
-   "exported": "false",
-   "name": "org.fossify.home.dikciz.DikcizCompanionActivity",
-   "permission": null,
-   "tag": "activity"
-  },
-  {
-   "authorities": null,
-   "exported": "false",
-   "name": "org.fossify.home.dikciz.DikcizCustomAppActivity",
-   "permission": null,
-   "tag": "activity"
-  },
-  {
-   "authorities": null,
-   "exported": "false",
-   "name": "org.fossify.home.dikciz.DikcizCustomAppHostActivity",
+   "name": "org.fossify.home.dikciz.DikcizAutomationAlarmReceiver",
    "permission": null,
    "tag": "activity"
   },
@@ -38,14 +17,7 @@
   {
    "authorities": null,
    "exported": "false",
-   "name": "org.fossify.home.dikciz.DikcizHealthAccessActivity",
-   "permission": null,
-   "tag": "activity"
-  },
-  {
-   "authorities": null,
-   "exported": "true",
-   "name": "org.fossify.home.dikciz.DikcizHealthPermissionRationaleActivity",
+   "name": "org.fossify.home.dikciz.DikcizDictationActivity",
    "permission": null,
    "tag": "activity"
   },
@@ -86,20 +58,6 @@
   },
   {
    "authorities": null,
-   "exported": "false",
-   "name": "org.fossify.home.dikciz.DikcizWifiApprovalActivity",
-   "permission": null,
-   "tag": "activity"
-  },
-  {
-   "authorities": null,
-   "exported": "true",
-   "name": "org.fossify.home.dikciz.DikcizHealthPermissionUsageActivity",
-   "permission": "android.permission.START_VIEW_PERMISSION_USAGE",
-   "tag": "activity-alias"
-  },
-  {
-   "authorities": null,
    "exported": "true",
    "name": "org.fossify.home.dikciz.DikcizLauncherEntry",
    "permission": null,
@@ -120,13 +78,6 @@
    "tag": "provider"
   },
   {
-   "authorities": "eu.psyb0t.dikciz.launcher.mlkitinitprovider",
-   "exported": "false",
-   "name": "com.google.mlkit.common.internal.MlKitInitProvider",
-   "permission": null,
-   "tag": "provider"
-  },
-  {
    "authorities": "eu.psyb0t.dikciz.launcher.shizuku",
    "exported": "true",
    "name": "rikka.shizuku.ShizukuProvider",
@@ -143,49 +94,14 @@
   {
    "authorities": null,
    "exported": "false",
-   "name": "com.google.android.datatransport.runtime.scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver",
+   "name": "org.fossify.home.dikciz.DikcizArchiveResultReceiver",
    "permission": null,
    "tag": "receiver"
   },
   {
    "authorities": null,
    "exported": "false",
-   "name": "org.fossify.home.dikciz.DikcizApkInstallReceiver",
-   "permission": null,
-   "tag": "receiver"
-  },
-  {
-   "authorities": null,
-   "exported": "false",
-   "name": "org.fossify.home.dikciz.DikcizAutomationAlarmReceiver",
-   "permission": null,
-   "tag": "receiver"
-  },
-  {
-   "authorities": null,
-   "exported": "false",
-   "name": "org.fossify.home.dikciz.DikcizCustomAppAlarmReceiver",
-   "permission": null,
-   "tag": "receiver"
-  },
-  {
-   "authorities": null,
-   "exported": "false",
-   "name": "org.fossify.home.dikciz.DikcizJourneyAlarmReceiver",
-   "permission": null,
-   "tag": "receiver"
-  },
-  {
-   "authorities": null,
-   "exported": "false",
-   "name": "org.fossify.home.dikciz.DikcizPackageUpdateReceiver",
-   "permission": null,
-   "tag": "receiver"
-  },
-  {
-   "authorities": null,
-   "exported": "false",
-   "name": "org.fossify.home.dikciz.DikcizSmsStatusReceiver",
+   "name": "org.fossify.home.dikciz.DikcizAskMuseReceiver",
    "permission": null,
    "tag": "receiver"
   },
@@ -213,42 +129,7 @@
   {
    "authorities": null,
    "exported": "false",
-   "name": "org.fossify.home.dikciz.DikcizUsbPermissionReceiver",
-   "permission": null,
-   "tag": "receiver"
-  },
-  {
-   "authorities": null,
-   "exported": "true",
-   "name": "androidx.health.platform.client.impl.sdkservice.HealthDataSdkService",
-   "permission": null,
-   "tag": "service"
-  },
-  {
-   "authorities": null,
-   "exported": "false",
    "name": "androidx.room.MultiInstanceInvalidationService",
-   "permission": null,
-   "tag": "service"
-  },
-  {
-   "authorities": null,
-   "exported": "false",
-   "name": "com.google.android.datatransport.runtime.backends.TransportBackendDiscovery",
-   "permission": null,
-   "tag": "service"
-  },
-  {
-   "authorities": null,
-   "exported": "false",
-   "name": "com.google.android.datatransport.runtime.scheduling.jobscheduling.JobInfoSchedulerService",
-   "permission": "android.permission.BIND_JOB_SERVICE",
-   "tag": "service"
-  },
-  {
-   "authorities": null,
-   "exported": "false",
-   "name": "com.google.mlkit.common.internal.MlKitComponentDiscoveryService",
    "permission": null,
    "tag": "service"
   },
@@ -269,42 +150,7 @@
   {
    "authorities": null,
    "exported": "false",
-   "name": "org.fossify.home.dikciz.DikcizConnectionsService",
-   "permission": null,
-   "tag": "service"
-  },
-  {
-   "authorities": null,
-   "exported": "false",
    "name": "org.fossify.home.dikciz.DikcizControlPlaneService",
-   "permission": null,
-   "tag": "service"
-  },
-  {
-   "authorities": null,
-   "exported": "false",
-   "name": "org.fossify.home.dikciz.DikcizCustomAppService",
-   "permission": null,
-   "tag": "service"
-  },
-  {
-   "authorities": null,
-   "exported": "false",
-   "name": "org.fossify.home.dikciz.DikcizImageCaptureService",
-   "permission": null,
-   "tag": "service"
-  },
-  {
-   "authorities": null,
-   "exported": "false",
-   "name": "org.fossify.home.dikciz.DikcizJourneyService",
-   "permission": null,
-   "tag": "service"
-  },
-  {
-   "authorities": null,
-   "exported": "false",
-   "name": "org.fossify.home.dikciz.DikcizMicrophoneCaptureService",
    "permission": null,
    "tag": "service"
   },
@@ -319,7 +165,6 @@
  "permissions": [
   "android.permission.ACCESS_NETWORK_STATE",
   "android.permission.ACCESS_NOTIFICATION_POLICY",
-  "android.permission.ACCESS_WIFI_STATE",
   "android.permission.BIND_APPWIDGET",
   "android.permission.EXPAND_STATUS_BAR",
   "android.permission.FOREGROUND_SERVICE",
@@ -327,18 +172,16 @@
   "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
   "android.permission.INTERNET",
   "android.permission.MANAGE_EXTERNAL_STORAGE",
-  "android.permission.MODIFY_AUDIO_SETTINGS",
   "android.permission.PACKAGE_USAGE_STATS",
   "android.permission.POST_NOTIFICATIONS",
   "android.permission.QUERY_ALL_PACKAGES",
   "android.permission.READ_CALENDAR",
   "android.permission.READ_CONTACTS",
   "android.permission.READ_EXTERNAL_STORAGE",
+  "android.permission.REQUEST_DELETE_PACKAGES",
   "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
   "android.permission.SCHEDULE_EXACT_ALARM",
   "android.permission.SYSTEM_ALERT_WINDOW",
-  "android.permission.VIBRATE",
-  "android.permission.WAKE_LOCK",
   "android.permission.WRITE_EXTERNAL_STORAGE",
   "com.termux.permission.RUN_COMMAND",
   "moe.shizuku.manager.permission.API_V23",
