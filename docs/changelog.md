@@ -7,6 +7,29 @@ nav_order: 10
 
 # Changelog
 
+## [0.94.0] - 2026-12-19
+
+### Fixed
+
+- **Filter selection matches its list**: the Frequent
+  widget's category rows display as a list down the left
+  side (0.90.0), but selection still used the old
+  semicircle's angular mapping (left = first, down =
+  middle, down-right = last), so the gesture and the
+  display disagreed. Selection is now linear: vertical
+  thumb displacement from the Filter hold point steps
+  through rows top to bottom (20 px dead zone, 30 px per
+  row, 7 px hysteresis so a thumb resting on a boundary
+  does not jitter), horizontal movement is ignored, ends
+  clamp without wrapping, and a tick beside the thumb
+  shows scrub position. Re-entering with a filter held
+  anchors scrubbing at that row (slide up/down to adjust);
+  returning to the centre after an excursion clears;
+  plain hold changes nothing; release keeps, cancel
+  restores. Every category row, representative icons,
+  live narrowing and the denser filtered grid are
+  unchanged.
+
 ## [0.93.0] - 2026-12-19
 
 ### Fixed

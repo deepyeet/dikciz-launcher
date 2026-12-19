@@ -38,7 +38,7 @@ ul{list-style:none;margin:0;padding:0}
 .app-grid .label{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* frecency-apps delta: fit-to-cell grid, never scrolls;
    search row (36px + 10px margin, subtracted in fit()) and
-   the radial group-filter arc overlay */
+   the linear group-filter list overlay */
 .card{position:relative}
 .search-row{display:flex;gap:8px;height:36px;margin-bottom:10px;flex:0 0 auto}
 .search-row input{flex:1;min-width:0;height:36px;padding:0 10px;border:1px solid rgba(255,255,255,.12);border-radius:10px;background:rgba(255,255,255,.05);color:var(--ink);font:13px system-ui,sans-serif;outline:none}
@@ -64,16 +64,21 @@ ul{list-style:none;margin:0;padding:0}
 .gesture-query{position:absolute;top:52px;left:140px;right:8px;text-align:center;font-size:14px;font-weight:650;letter-spacing:.02em;color:var(--accent);text-shadow:0 1px 6px rgba(0,0,0,.8)}
 .gesture-help{position:absolute;left:140px;right:12px;bottom:10px;text-align:center;color:var(--muted);font-size:11.5px;line-height:1.4;text-shadow:0 1px 6px rgba(0,0,0,.8)}
 .letters{position:absolute;inset:0}
-/* Sector list row (0.90.0): representative icon + full
-   category name, stacked down the left side clear of the
-   thumb. Swipe direction maps onto rows top to bottom. */
+/* Filter list row (0.90.0 list, 0.94.0 linear scrub):
+   representative icon + full category name, stacked down
+   the left side clear of the thumb. Vertical thumb
+   displacement steps through rows top to bottom. */
 .group-chip{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:row;align-items:center;gap:8px;width:124px;padding:4px 10px 4px 6px;border-radius:14px;background:rgba(20,30,48,.94);border:1px solid rgba(255,255,255,.16);color:var(--ink)}
 .chip-icon{display:flex;align-items:center;justify-content:center;width:26px;height:26px;flex:0 0 26px;border-radius:9px;background:rgba(255,255,255,.14);font-size:14px;font-weight:700}
 .chip-icon-img{width:26px;height:26px;flex:0 0 26px;border-radius:9px;object-fit:contain}
 .chip-name{flex:1;min-width:0;font-size:11.5px;font-weight:650;line-height:1.1;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.group-chip.selected{background:var(--accent);color:#0b1220;border-color:var(--accent)}
-.radial-centre{position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;background:rgba(20,30,48,.92);border:2px solid rgba(255,255,255,.35)}
-.radial-centre.selected{border-color:var(--accent);background:var(--accent)}
+.group-chip.selected{background:var(--accent);color:#0b1220;border-color:var(--accent);transform:translate(-50%,-50%) scale(1.07);box-shadow:0 4px 18px rgba(0,0,0,.45);z-index:1}
+.group-chip.selected .chip-name{font-weight:800}
+/* Scrub tick beside the thumb: extends left from the hold
+   column and follows vertical displacement, so the thumb's
+   list position is visible outside the thumb pad. */
+.filter-thumb{position:absolute;transform:translate(-100%,-50%);width:44px;height:10px;border-radius:999px;background:rgba(20,30,48,.92);border:2px solid rgba(255,255,255,.35)}
+.filter-thumb.selected{border-color:var(--accent);background:var(--accent)}
 /* Tall cell: strict grid, always. Tiles occupy fixed
    columns/rows; category dividers are overlay markers on
    the first tile of each weak cluster (edge rail in the

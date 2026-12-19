@@ -12,10 +12,11 @@
     const SEARCH_ROW_HEIGHT = 46;
     let items = [];
     let query = "";
-    // Radial semantic pre-filter (0.82.0): one swipe
-    // direction picks a sector anchored by a representative
+    // Linear semantic pre-filter (0.94.0; radial 0.82.0):
+    // vertical thumb displacement picks a list row anchored
+    // by a representative
     // app you recognize (icon + name), not a letter to
-    // decode. The sector pre-filters the WHOLE pool —
+    // decode. The row pre-filters the WHOLE pool —
     // before the page-sized top-N cut — to apps related to
     // the representative: same category, or same starting
     // letter. The filtered pool stays frecency-sorted and
@@ -526,12 +527,12 @@
         groupFilter = null;
         applyQuery("");
     });
-    // Semantic pre-filter: hold Filter and the sector
-    // list opens down the left side, clear of the thumb.
-    // Sectors are semantic neighborhoods anchored by a
+    // Semantic pre-filter: hold Filter and the row list
+    // opens down the left side, clear of the thumb.
+    // Rows are semantic neighborhoods anchored by a
     // representative app (its icon): EVERY category in
-    // the pool earns a direction, alphabetical by category
-    // so directions stay put as usage shifts — muscle
+    // the pool earns a row, alphabetical by category
+    // so rows stay put as usage shifts — muscle
     // memory survives even if the representative changes.
     // (0.82 capped sectors at the seven highest-usage
     // categories, which made whole categories — Finance,
@@ -541,7 +542,7 @@
     // categories merge into one "More" sector, and
     // category-less apps get an Ungrouped sector, so
     // every app in the pool is reachable by some swipe.
-    // Swiping toward a representative pre-filters the
+    // Sliding to a representative's row pre-filters the
     // whole pool to its category set or its starting
     // letter; the grid behind the list live-narrows to
     // that set's frecency top-N, categorized, denser
@@ -615,10 +616,26 @@
         }
         return sectors;
     }
-    // Sector geometry: swipe direction from the hold
-    // point maps onto left-side list rows (see below).
-    const SELECT_RADIUS = 42;
-    const CENTRE_RADIUS = 30;
+    // Linear list geometry (0.94.0): rows render down the
+    // LEFT side, clear of the thumb, and selection is the
+    // same shape — vertical displacement from the hold
+    // point steps through the rows top to bottom. The
+    // 0.90 list kept the old semicircle's angular mapping
+    // (west=first, south=middle, south-east=last), which
+    // felt wrong: display was a list, selection was a fan.
+    // Horizontal movement is ignored entirely.
+    //
+    // Scrubbing anchors at the filter held when the gesture
+    // starts (or just above the first row when none): slide
+    // down to step to later rows, up for earlier ones, so
+    // re-entering with a filter set adjusts from that row
+    // instead of restarting. Returning to the centre after
+    // an excursion clears; a plain hold changes nothing.
+    // Ends clamp, never wrap.
+    const FILTER_DEAD_ZONE = 20;
+    const FILTER_STEP = 30;
+    const FILTER_HYSTERESIS = 7;
+    const FILTER_CENTRE = 12;
     let groupChips = [];
     function rebuildChips() {
         groups = computeGroups();
@@ -665,14 +682,21 @@
             lettersBox.append(chip);
             return chip;
         });
-        lettersBox.append(centreDot);
+        lettersBox.append(thumbMarker);
     }
-    const centreDot = document.createElement("span");
-    centreDot.className = "radial-centre";
-    lettersBox.append(centreDot);
+    // Tick beside the thumb showing scrub displacement; it
+    // extends left from the hold column so it stays visible
+    // instead of hiding under the thumb pad.
+    const thumbMarker = document.createElement("span");
+    thumbMarker.className = "filter-thumb";
+    lettersBox.append(thumbMarker);
     let gesturePointerId = null;
-    let radialCentre = null;
+    let gestureOrigin = null;
     let selectedGroup = null;
+    let selectedIndex = -1;
+    let anchorIndex = -1;
+    let gestureMoved = false;
+    let thumbDy = 0;
     let filterBeforeGesture = null;
     // Native carve-out: declare the Aa button's rect as a
     // gesture region ahead of any touch (like agenda's
@@ -701,25 +725,8 @@
         hostCommand("gestureRegion", region)
             .catch(() => { declaredGestureRegion = ""; });
     }
-    // Sector list geometry (0.90.0): sectors render as a
-    // vertical list down the LEFT side of the card, clear
-    // of the thumb, which holds Filter top-right and moves
-    // mostly vertically below it. The old arc put chips
-    // under the thumb, clipped east at phone width, and
-    // piled twelve chips into each other. Swipe direction
-    // from the hold point maps onto list rows top to
-    // bottom: west (left) is the first row, south (down)
-    // the middle rows, south-east (down-right) the last.
-    // The usable fan is 185..35 degrees; north selects
-    // nothing, centre clears.
-    const FAN_WEST = 185;
-    const FAN_EAST = 35;
-    function computeRadialCentre(clientX, clientY) {
-        const pad = letterPad.getBoundingClientRect();
-        return {x: clientX - pad.left, y: clientY - pad.top, pad};
-    }
-    function layoutRadial() {
-        const pad = radialCentre.pad;
+    function layoutFilterList() {
+        const pad = gestureOrigin.pad;
         const top = Math.min(96, Math.max(64, pad.height * 0.14));
         const bottom = Math.max(top, pad.height - 36);
         const step = groups.length > 1
@@ -728,41 +735,81 @@
         groupChips.forEach((chip, index) => {
             chip.style.left = "70px";
             chip.style.top = (top + index * step) + "px";
-            chip.classList.toggle("selected", groups[index] === selectedGroup);
+            const selected = index === selectedIndex;
+            chip.classList.toggle("selected", selected);
+            chip.dataset.selected = selected ? "true" : "false";
         });
-        centreDot.style.left = radialCentre.x + "px";
-        centreDot.style.top = radialCentre.y + "px";
-        centreDot.classList.toggle("selected", selectedGroup === null);
+        thumbMarker.style.left = (gestureOrigin.x - 18) + "px";
+        thumbMarker.style.top = Math.max(8, Math.min(
+            pad.height - 8, gestureOrigin.y + thumbDy)) + "px";
+        thumbMarker.classList.toggle("selected", selectedIndex >= 0);
         gestureQuery.textContent = selectedGroup
             ? "Like " + selectedGroup.label + " (" + selectedGroup.detail +
                 ", " + selectedGroup.count + " apps)"
-            : "Swipe left, down, or down-right";
+            : "Slide down the list";
     }
-    // Direction -> list row, or null inside the centre /
-    // north of the fan. Pure geometry, pinned by harness.
-    function groupAt(clientX, clientY) {
-        const dx = clientX - radialCentre.pad.left - radialCentre.x;
-        const dy = clientY - radialCentre.pad.top - radialCentre.y;
-        const distance = Math.hypot(dx, dy);
-        if (distance < SELECT_RADIUS) return null;
-        const degrees = Math.atan2(dy, dx) * 180 / Math.PI;
-        if (degrees < 0 || !groups.length) return null;
-        const t = (FAN_WEST - degrees) / (FAN_WEST - FAN_EAST);
-        const index = Math.max(0, Math.min(groups.length - 1,
-            Math.floor(t * groups.length)));
-        return groups[index];
+    // Displacement boundary between row k-1 and row k,
+    // relative to the anchor row: the first step away from
+    // the anchor sits at the dead zone, each further row
+    // one FILTER_STEP beyond. Pure geometry, pinned by
+    // harness.
+    function filterBoundary(k) {
+        return k > anchorIndex
+            ? FILTER_DEAD_ZONE + (k - anchorIndex - 1) * FILTER_STEP
+            : -(FILTER_DEAD_ZONE + (anchorIndex - k) * FILTER_STEP);
+    }
+    // Row for a vertical displacement, stateful only through
+    // selectedIndex: crossing a boundary takes the boundary
+    // plus hysteresis in the direction of travel, crossing
+    // back takes it minus hysteresis, so a thumb resting on
+    // a boundary does not jitter between rows. Clamps at
+    // both ends; above the first row is no selection.
+    function indexForDisplacement(dy) {
+        let index = selectedIndex;
+        while (index < groups.length - 1 &&
+                dy >= filterBoundary(index + 1) + FILTER_HYSTERESIS) {
+            index += 1;
+        }
+        while (index >= 0 &&
+                dy <= filterBoundary(index) - FILTER_HYSTERESIS) {
+            index -= 1;
+        }
+        return index;
     }
     function gestureTrack(event) {
-        const dx = event.clientX - radialCentre.pad.left - radialCentre.x;
-        const dy = event.clientY - radialCentre.pad.top - radialCentre.y;
-        const distance = Math.hypot(dx, dy);
-        const next = distance < CENTRE_RADIUS ? null : groupAt(event.clientX, event.clientY);
-        if (next === selectedGroup) return;
+        const dy = event.clientY - gestureOrigin.pad.top - gestureOrigin.y;
+        thumbDy = dy;
+        if (Math.abs(dy) >= FILTER_DEAD_ZONE + FILTER_HYSTERESIS) {
+            gestureMoved = true;
+        }
+        // A held filter whose row vanished from the fresh
+        // groups stays until a real excursion replaces or
+        // clears it; small wobble must not drop it.
+        if (selectedGroup && selectedIndex < 0 && !gestureMoved) {
+            layoutFilterList();
+            return;
+        }
+        let nextIndex;
+        if (gestureMoved && Math.abs(dy) <= FILTER_CENTRE) {
+            // Back at the centre after an excursion: clear,
+            // and re-anchor above the first row so sliding
+            // down again starts from the top of the list.
+            anchorIndex = -1;
+            nextIndex = -1;
+        } else {
+            nextIndex = indexForDisplacement(dy);
+        }
+        const next = nextIndex >= 0 ? groups[nextIndex] : null;
+        selectedIndex = nextIndex;
+        if (next === selectedGroup) {
+            layoutFilterList();
+            return;
+        }
         selectedGroup = next;
-        // Live-narrow the grid behind the list as the
-        // direction changes; release simply keeps this.
+        // Live-narrow the grid behind the list as the row
+        // changes; release simply keeps this.
         groupFilter = selectedGroup;
-        layoutRadial();
+        layoutFilterList();
         render();
     }
     function gestureEnd(apply) {
@@ -774,6 +821,10 @@
             render();
         }
         selectedGroup = null;
+        selectedIndex = -1;
+        anchorIndex = -1;
+        gestureMoved = false;
+        thumbDy = 0;
         filterBeforeGesture = null;
         gestureQuery.textContent = "";
     }
@@ -783,23 +834,32 @@
         gesturePointerId = event.pointerId;
         filterBeforeGesture = groupFilter;
         rebuildChips();
+        selectedGroup = null;
+        selectedIndex = -1;
         if (groupFilter) {
             const fresh = groups.find(group =>
                 group.category === groupFilter.category &&
                 group.initial === groupFilter.initial);
             if (fresh) groupFilter = fresh;
             selectedGroup = groupFilter;
-        } else {
-            selectedGroup = null;
+            selectedIndex = groups.indexOf(selectedGroup);
         }
+        anchorIndex = selectedIndex;
+        gestureMoved = false;
+        thumbDy = 0;
         letterPad.hidden = false;
-        radialCentre = computeRadialCentre(event.clientX, event.clientY);
+        const pad = letterPad.getBoundingClientRect();
+        gestureOrigin = {
+            x: event.clientX - pad.left,
+            y: event.clientY - pad.top,
+            pad,
+        };
         try {
             gestureButton.setPointerCapture(event.pointerId);
         } catch (error) { /* capture is best-effort */ }
         // Deliberately no gestureTrack(event) here: the hold
         // point itself must not select a group.
-        layoutRadial();
+        layoutFilterList();
     });
     gestureButton.addEventListener("pointermove", event => {
         if (event.pointerId === gesturePointerId) gestureTrack(event);

@@ -33,7 +33,7 @@ assert.match(html, /id="apps" class="app-grid"[^>]*hidden/);
 assert.match(css, /\.app-grid\{flex:1 1 auto;min-height:0/);
 assert.match(css, /\.app-grid\[hidden\]\{display:none\}/);
 assert.match(css, /\.group-chip\.selected\{/);
-assert.match(css, /\.radial-centre\{/);
+assert.match(css, /\.filter-thumb\{/);
 // Strict grid always: grouped is display:grid (never
 // flex-wrap, which gave variable tiles per line), fit
 // class hides overflow (top-N fits one page, no scroll),
@@ -444,23 +444,21 @@ async function tallWidget(items) {
         "clearing the search restores the full grouping");
 }
 
-// Sector-list helpers. The pad rect is 716x480 and the
-// hold point is the Filter button centre (670,34) top-
-// right; swipe direction from there maps onto left-side
-// list rows (west=first, south=middle, south-east=last).
-// Client coordinates equal pad coordinates (left/top 0).
+// Filter-list helpers (0.94.0 linear scrub). The pad rect
+// is 716x480 and the hold point is the Filter button
+// centre (670,34) top-right; vertical displacement from
+// there steps through the left-side list rows top to
+// bottom, horizontal movement is ignored. Client
+// coordinates equal pad coordinates (left/top 0).
 const CENTRE = {x: 670, y: 34};
-function direction(degrees, radius = 118) {
-    const radians = degrees * Math.PI / 180;
-    return {
-        x: CENTRE.x + radius * Math.cos(radians),
-        y: CENTRE.y + radius * Math.sin(radians),
-    };
+function slide(dy, x = CENTRE.x) {
+    return {x, y: CENTRE.y + dy};
 }
 // ITEMS categories: Media, Productivity, Travel — every
-// category earns a row, alphabetical top to bottom; fan
-// angles 150/90/30deg land on rows 0/1/2 of three.
-const SECTOR = {Media: 150, Prod: 90, Travel: 30};
+// category earns a row, alphabetical top to bottom. From
+// no held filter, row i selects at dy = 27 + 30*i (20px
+// dead zone + 7px hysteresis, then 30px per row).
+const ROW = {Media: 27, Prod: 57, Travel: 87};
 function pointer(w, type, x, y) {
     w.byId.gesture.dispatch(type, {
         pointerId: 1, clientX: x, clientY: y,
@@ -481,21 +479,21 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
     assert.equal(w.byId.clear.hidden, true, "no filter chip after a plain hold");
 }
 
-// --- One swipe direction semantic-pre-filters the whole
+// --- Sliding down the list semantic-pre-filters the whole
 //     pool: toward Gmail = Productivity or G-initial, in
 //     frecency order; release keeps it; dock apps appear
 //     while filtering; the chip clears it.
 {
     const w = await loadedWidget();
     down(w);
-    moveTo(w, direction(SECTOR.Prod));
+    moveTo(w, slide(ROW.Prod));
     assert.deepEqual(labels(w),
         ["Google Maps", "Gmail", "Calendar"],
         "like Gmail: G-initial plus Productivity, frecency order");
-    moveTo(w, direction(SECTOR.Media));
+    moveTo(w, slide(ROW.Media));
     assert.deepEqual(labels(w), ["Calendar", "Camera"],
         "like Camera: Media plus C-initial, dock app included");
-    up(w, direction(SECTOR.Media));
+    up(w, slide(ROW.Media));
     assert.deepEqual(labels(w), ["Calendar", "Camera"], "release keeps filter");
     assert.equal(w.byId.search.value, "", "filter is not a query string");
     assert.equal(w.byId.clear.hidden, false, "filter chip visible");
@@ -505,29 +503,90 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
 }
 
 // --- Returning to the centre clears the selection before
-//     release; north of the semicircle selects nothing.
+//     release; sliding up from no filter selects nothing
+//     (clamp above the first row, never wrap to the last).
 {
     const w = await loadedWidget();
     down(w);
-    moveTo(w, direction(SECTOR.Prod));
+    moveTo(w, slide(ROW.Prod));
     assert.equal(labels(w).length, 3, "like-Gmail narrows the pool");
     moveTo(w, CENTRE);
     assert.equal(labels(w).length, 3, "centre clears the selection");
-    moveTo(w, direction(-90));
-    assert.equal(labels(w).length, 3, "north selects no sector");
-    up(w, direction(-90));
+    moveTo(w, slide(-100));
+    assert.equal(labels(w).length, 3, "up from centre selects no row");
+    up(w, slide(-100));
     assert.equal(w.byId.clear.hidden, true, "no filter kept");
+}
+
+// --- Linear scrub (0.94.0): displacement steps rows with
+//     hysteresis, horizontal movement is ignored, ends
+//     clamp, and the selected row is marked. The old fan
+//     mapping would pick different rows for these points:
+//     far-left at Media's dy was west/first by angle too,
+//     but far-right at the same dy was south-east/last.
+{
+    const w = await loadedWidget();
+    down(w);
+    const chips = () => w.byId.letters.children
+        .filter(c => c.className.includes("group-chip"));
+    const selected = () => chips()
+        .findIndex(c => c.dataset.selected === "true");
+    moveTo(w, slide(26));
+    assert.equal(selected(), -1, "dead zone + hysteresis: no row yet");
+    moveTo(w, slide(27, 120));
+    assert.equal(selected(), 0, "27px down selects first row, x ignored");
+    moveTo(w, slide(56, 700));
+    assert.equal(selected(), 0, "56px still first row (next at 57)");
+    moveTo(w, slide(57));
+    assert.equal(selected(), 1, "57px selects second row");
+    moveTo(w, slide(50));
+    assert.equal(selected(), 1, "hysteresis holds second row at 50px");
+    moveTo(w, slide(42));
+    assert.equal(selected(), 0, "42px crosses back to first row");
+    moveTo(w, slide(1000));
+    assert.equal(selected(), 2, "far down clamps at last row, no wrap");
+    assert.deepEqual(labels(w), ["Google Maps", "Gmail"],
+        "last row live-narrows while scrubbing");
+    up(w, slide(1000));
+    assert.match(w.byId.clear.textContent, /^Google Maps/,
+        "release keeps the clamped last row");
+}
+
+// --- Re-entering with a filter held anchors scrubbing at
+//     that row: one step up is the previous row, a plain
+//     hold keeps it, centre after an excursion clears it.
+{
+    const w = await loadedWidget();
+    down(w);
+    moveTo(w, slide(ROW.Travel));
+    up(w, slide(ROW.Travel));
+    down(w);
+    up(w, CENTRE);
+    assert.match(w.byId.clear.textContent, /^Google Maps/,
+        "plain hold keeps the held filter");
+    down(w);
+    moveTo(w, slide(-27));
+    assert.deepEqual(labels(w),
+        ["Google Maps", "Gmail", "Calendar"],
+        "one step up from Travel is Productivity");
+    moveTo(w, CENTRE);
+    assert.equal(labels(w).length, 3, "centre clears after excursion");
+    moveTo(w, slide(27));
+    assert.deepEqual(labels(w), ["Calendar", "Camera"],
+        "sliding down again restarts from the first row");
+    up(w, slide(27));
 }
 
 // --- Cancel restores the filter from before the gesture.
 {
     const w = await loadedWidget();
     down(w);
-    moveTo(w, direction(SECTOR.Media));
-    up(w, direction(SECTOR.Media));
+    moveTo(w, slide(ROW.Media));
+    up(w, slide(ROW.Media));
     assert.deepEqual(labels(w), ["Calendar", "Camera"], "Media kept");
     down(w);
-    moveTo(w, direction(SECTOR.Prod));
+    // Anchored at Media: one 27px step down is Productivity.
+    moveTo(w, slide(27));
     assert.deepEqual(labels(w),
         ["Google Maps", "Gmail", "Calendar"], "like-Gmail live");
     pointer(w, "pointercancel", 670, 34);
@@ -544,11 +603,11 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
             "|Productivity", "Gmail", "Calendar"],
         "tall unfiltered flow hides the dock app");
     down(w);
-    moveTo(w, direction(SECTOR.Media));
+    moveTo(w, slide(ROW.Media));
     assert.deepEqual(flow(w),
         ["|Productivity", "Calendar", "|Media", "Camera"],
         "swipe filter regroups with refilled dividers");
-    up(w, direction(SECTOR.Media));
+    up(w, slide(ROW.Media));
     w.byId.clear.dispatch("click");
     assert.deepEqual(flow(w),
         ["|Travel", "Google Maps",
@@ -556,7 +615,7 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
         "clearing restores the unfiltered grouping");
 }
 
-// --- Every category earns a sector (0.83.0): twelve
+// --- Every category earns a row (0.83.0): twelve
 //     categories incl. low-usage Finance/Security, chips
 //     are compact icon+category, and 1Password (digit
 //     initial) is reachable by swiping to its category —
@@ -602,19 +661,18 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
     assert.equal(chipIcon.tagName, "img", "representative icon loaded");
     assert.match(chipIcon.src, /^data:image\/webp;base64,/,
         "chip icon src is the cached WebP URI, not double-prefixed");
-    // Security is row 8 of 12: fan angle for its centre is
-    // 185 - 150 * 7.5 / 12 = 91.25 degrees (due south).
-    moveTo(w, direction(91.25));
+    // Security is row 8 of 12 (index 7): dy = 27 + 30*7.
+    moveTo(w, slide(237));
     assert.ok(labels(w).includes("1Password"),
-        "1Password reachable via the Security sector");
+        "1Password reachable via the Security row");
     assert.ok(labels(w).includes("Security App"),
         "category members included");
-    up(w, direction(91.25));
+    up(w, slide(237));
     assert.match(w.byId.clear.textContent, /^Security App/,
         "chip names the representative");
 }
 
-// --- Category-less apps get an Ungrouped sector, so
+// --- Category-less apps get an Ungrouped row, so
 //     coverage is total even with no categories at all.
 {
     const pool = [
@@ -628,11 +686,11 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
     const chips = w.byId.letters.children
         .filter(c => c.className.includes("group-chip"))
         .map(c => c.children[1].textContent);
-    assert.deepEqual(chips, ["Ungrouped"], "ungrouped sector");
-    moveTo(w, direction(90));
+    assert.deepEqual(chips, ["Ungrouped"], "ungrouped row");
+    moveTo(w, slide(27));
     assert.deepEqual(labels(w), ["Zebra", "Yak"],
-        "ungrouped sector filters to category-less apps");
-    up(w, direction(90));
+        "ungrouped row filters to category-less apps");
+    up(w, slide(27));
 }
 
 // --- Gesture-filtered grid packs denser than the
@@ -647,14 +705,14 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
     const w = await tallWidget(pool);
     const unfiltered = labels(w).length;
     down(w);
-    moveTo(w, direction(90));
+    moveTo(w, slide(27));
     assert.ok(labels(w).length > unfiltered,
         "filtered top-N larger than unfiltered page");
     assert.match(w.byId.apps.style.gridTemplateColumns,
         /repeat\(6,/, "six columns while gesture-filtered");
     assert.equal(w.card.style["--icon"], "36px",
         "smaller icons while gesture-filtered");
-    up(w, direction(90));
+    up(w, slide(27));
 }
 
 // --- Semantic pre-filter, not post-filter: a category
@@ -678,15 +736,15 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
     assert.equal(labels(w).includes("Messenger"), false,
         "below the unfiltered top-N cut");
     down(w);
-    // Sectors alphabetical by category: Filler west,
-    // Social east.
-    moveTo(w, direction(45));
+    // Rows alphabetical by category: Filler first,
+    // Social second (dy 57 from no held filter).
+    moveTo(w, slide(57));
     assert.deepEqual(labels(w), ["WhatsApp", "Messenger", "WeChat"],
         "like WhatsApp pre-filters pool, frecency order");
     assert.deepEqual(flow(w),
         ["|Social", "WhatsApp", "Messenger", "WeChat"],
         "top-N of the filtered set, categorized");
-    up(w, direction(45));
+    up(w, slide(57));
     assert.match(w.byId.clear.textContent, /^WhatsApp/,
         "chip names the representative");
 }

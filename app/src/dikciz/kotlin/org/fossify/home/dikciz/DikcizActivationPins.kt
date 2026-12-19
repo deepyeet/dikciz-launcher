@@ -151,6 +151,10 @@ internal object DikcizActivationPins {
             "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
         ),
         "frecency-apps" to setOf(
+            // 0.94.0: linear vertical scrub selection for
+            // the left-side filter list (was angular fan
+            // mapping onto list rows). Fields unchanged.
+            "9d4f496a9eaa94e0f36a33cd9c22cc8c9337700cce2e436eb317013c3c01ca08",
             // 0.90.0: sector list down the left side (swipe
             // direction maps rows), representative icon fix.
             // Fields unchanged.
