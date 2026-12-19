@@ -64,6 +64,33 @@ class DikcizBundledWidgetChromeTest {
     }
 
     @Test
+    fun frequentAppsHasSearchAndGestureLetterPad() {
+        val html = source("frecency-apps", "index.html")
+        val script = source("frecency-apps", "script.js")
+        val css = source("frecency-apps", "style.css")
+        // Typed search, clear, and the hold-and-swipe pad.
+        assertTrue(html.contains("id=\"search\""))
+        assertTrue(html.contains("id=\"clear\""))
+        assertTrue(html.contains("id=\"gesture\""))
+        assertTrue(html.contains("id=\"letter-pad\""))
+        assertTrue(html.contains("id=\"gesture-query\""))
+        // Fuzzy subsequence filter over the frequent items,
+        // still one frecency projection (fields unchanged).
+        assertTrue(script.contains("fuzzyMatches"))
+        assertTrue(script.contains("kind: \"frecency\", limit: 24"))
+        // Gesture: pointer capture, consecutive-letter dedupe,
+        // release applies, cancel discards.
+        assertTrue(script.contains("setPointerCapture"))
+        assertTrue(script.contains("gestureEnd(true)"))
+        assertTrue(script.contains("gestureEnd(false)"))
+        // Fit-to-cell accounts for the search row height.
+        assertTrue(script.contains("SEARCH_ROW_HEIGHT"))
+        assertTrue(css.contains(".search-row"))
+        assertTrue(css.contains(".letter-pad"))
+        assertTrue(css.contains("touch-action:none"))
+    }
+
+    @Test
     fun showTitleDefaultsOff() {
         val widget = HtmlHomeWidget(
             id = "w1",

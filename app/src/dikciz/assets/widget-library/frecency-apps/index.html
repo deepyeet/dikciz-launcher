@@ -1,4 +1,9 @@
 <main class="card">
+<div class="search-row">
+<input id="search" type="search" placeholder="Search frequent apps" aria-label="Search frequent apps" autocomplete="off" autocapitalize="none" spellcheck="false">
+<button id="gesture" type="button" aria-label="Hold and swipe across letters to search">Aa</button>
+<button id="clear" type="button" aria-label="Clear search" hidden>Clear</button>
+</div>
 <div id="apps" class="app-grid" aria-label="Frequent apps"></div>
 <div id="empty" class="empty" hidden>
 <div class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="8" height="8" rx="2.5"/><rect x="13" y="3" width="8" height="8" rx="2.5"/><rect x="3" y="13" width="8" height="8" rx="2.5"/><rect x="13" y="13" width="8" height="8" rx="2.5"/></svg></div>
@@ -6,4 +11,8 @@
 <p id="empty-hint" class="hint"></p>
 </div>
 <p id="status" class="status" role="status"></p>
+<div id="letter-pad" class="letter-pad" hidden aria-hidden="true">
+<div id="gesture-query" class="gesture-query"></div>
+<div id="letters" class="letters"></div>
+</div>
 </main>

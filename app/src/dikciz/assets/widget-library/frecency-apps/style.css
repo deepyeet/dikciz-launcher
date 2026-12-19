@@ -36,4 +36,20 @@ ul{list-style:none;margin:0;padding:0}
 .app-grid img,.app-grid .initial{width:var(--icon);height:var(--icon);object-fit:contain;filter:drop-shadow(0 5px 6px rgba(0,0,0,.35))}
 .app-grid .initial{display:grid;place-items:center;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:13px;font-size:20px;color:var(--accent)}
 .app-grid .label{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* frecency-apps delta: fit-to-cell grid, never scrolls */
+/* frecency-apps delta: fit-to-cell grid, never scrolls;
+   search row (36px + 10px margin, subtracted in fit()) and
+   the gesture-search letter pad overlay */
+.card{position:relative}
+.search-row{display:flex;gap:8px;height:36px;margin-bottom:10px;flex:0 0 auto}
+.search-row input{flex:1;min-width:0;height:36px;padding:0 10px;border:1px solid rgba(255,255,255,.12);border-radius:10px;background:rgba(255,255,255,.05);color:var(--ink);font:13px system-ui,sans-serif;outline:none}
+.search-row input:focus{border-color:var(--accent)}
+.search-row button{height:36px;padding:0 12px;border:1px solid rgba(255,255,255,.12);border-radius:10px;background:rgba(255,255,255,.05);color:var(--ink);font:600 13px system-ui,sans-serif;cursor:pointer}
+.search-row button:active{transform:scale(.96)}
+#gesture{touch-action:none;user-select:none;-webkit-user-select:none}
+#clear[hidden]{display:none}
+.letter-pad{position:absolute;inset:8px;z-index:5;display:flex;flex-direction:column;padding:12px;border:1px solid rgba(255,255,255,.14);border-radius:16px;background:rgba(13,20,33,.97);touch-action:none;user-select:none;-webkit-user-select:none}
+.letter-pad[hidden]{display:none}
+.gesture-query{min-height:30px;text-align:center;font-size:20px;font-weight:650;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+.letters{flex:1;display:grid;grid-template-columns:repeat(7,1fr);grid-auto-rows:1fr;gap:6px}
+.letter{display:grid;place-items:center;border-radius:10px;background:rgba(255,255,255,.06);font-size:16px;font-weight:650;text-transform:uppercase}
+.letter.active{background:var(--accent);color:#0b1220}

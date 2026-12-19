@@ -151,6 +151,10 @@ internal object DikcizActivationPins {
             "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
         ),
         "frecency-apps" to setOf(
+            // 0.72.0: in-widget search + gesture letter pad.
+            // Fields version unchanged, so placed copies refresh
+            // and consent carries over without re-prompting.
+            "1aeaf55b2fed0f8e2ccdc0eeb9db227c6b22a1eb7deb221d7bc85e85da3b5af3",
             "21b4d63559ae227de12185a1e1afbe249fde410b00fc9518f0d5e9525aaf049f",
             "2a97dc647dce5e35ad5034224a6382012f46c02c93d72c4357d420f797b04709",
             "64275e294a33c046edd1d21b59cee9721a889f0d2db1d2d87694b66ccf3df913",

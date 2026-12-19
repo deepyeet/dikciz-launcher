@@ -16567,7 +16567,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         // and the group-order cache whenever either surface
         // needs scores.
         val needsScores = chrome.dockMode ==
-            DikcizDockMode.Frecency || frecency.suggestionsEnabled
+            DikcizDockMode.Frecency ||
+            chrome.dockMode == DikcizDockMode.Predictive ||
+            frecency.suggestionsEnabled
         val breakdowns: List<DikcizFrecencyBreakdown>
         var usageAvailable = false
         if (needsScores) {
@@ -16593,16 +16595,32 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             ?.any { page ->
                 page.widgets.any { it is SuggestionsHomeWidget }
             } == true
+        // Predictive dock mode computes suggestions even with
+        // no suggestions widget placed: the dock row is the
+        // surface. The limit covers a wide dock (dockCount up
+        // to 16) as well as the widget cap; widget binding
+        // still truncates to its own capacity.
         val suggestionEntries =
             if (frecency.suggestionsEnabled &&
-                hasSuggestionsWidget
+                dikcizDockNeedsSuggestionEntries(
+                    chrome.dockMode, hasSuggestionsWidget,
+                )
             ) {
                 runCatching {
                     buildSuggestionEntries(
                         lastFrecencyScores, applications,
                         frecency, drawer = false,
-                        limit = DikcizSuggestions
-                            .MAXIMUM_WIDGET_SUGGESTIONS,
+                        limit = maxOf(
+                            DikcizSuggestions
+                                .MAXIMUM_WIDGET_SUGGESTIONS,
+                            if (chrome.dockMode ==
+                                DikcizDockMode.Predictive
+                            ) {
+                                chrome.dockCount
+                            } else {
+                                0
+                            },
+                        ),
                     )
                 }.getOrElse { emptyList() }
             } else {
@@ -16713,6 +16731,31 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
             rankedPackages = planned.order
             variablePackage = planned.variablePackage
+        } else if (chrome.dockMode == DikcizDockMode.Predictive) {
+            // Suggestions first (hidden/excluded/dont-learn
+            // already filtered by buildSuggestionEntries),
+            // frecency ranking fills the rest. No stability
+            // state and no variable slot: the whole row is
+            // the prediction, variablePackage stays null so
+            // the mis-tap guard never arms, and switching
+            // back to frecency mode resumes its saved order.
+            // Dont-learn is excluded from the fill too, so
+            // it cannot re-enter through the back door.
+            rankedPackages = DikcizDockRanking.predictiveOrder(
+                suggestionPackages = suggestionEntries.map {
+                    it.key.substringBefore('/')
+                },
+                frecencyPackages =
+                    DikcizFrecencyScoring.dockPackages(
+                        breakdowns, usageAvailable,
+                    ),
+                // Overscan like recents: unlaunchable
+                // candidates drop while building entries.
+                count = chrome.dockCount +
+                    MAXIMUM_DOCK_CANDIDATE_OVERSCAN,
+                excludedPackages = blocked +
+                    frecency.dontLearnPackages,
+            )
         } else {
             val usage = DikcizAppUsage.dockSamples(applicationContext)
             usageAvailable = usage.available
@@ -18606,6 +18649,76 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
     }
 
+    private fun dockModeLabelResourceID(mode: DikcizDockMode): Int =
+        when (mode) {
+            DikcizDockMode.Static -> R.string.dikciz_dock_mode_static
+            DikcizDockMode.Recents -> R.string.dikciz_dock_mode_recents
+            DikcizDockMode.Frecency -> R.string.dikciz_dock_mode_frecency
+            DikcizDockMode.Predictive -> R.string.dikciz_dock_mode_predictive
+        }
+
+    /**
+     * Dock mode picker (0.72.0): the first on-phone surface for
+     * `launcher.chrome.dockMode`, which was MCP-only. Edits the
+     * base chrome configuration; an active profile dockMode
+     * override still wins at render (effectiveChrome), and the
+     * chrome shortcuts/toggles row is untouched.
+     */
+    private fun showDockModePicker(settingsBack: SettingsBack = SettingsBack.Clear) {
+        val configuration = homeConfiguration ?: return
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
+        }
+        lateinit var dialog: AlertDialog
+        DikcizDockMode.entries.forEach { mode ->
+            form.addView(Button(this).apply {
+                val label = getString(dockModeLabelResourceID(mode))
+                text = if (mode == configuration.chrome.dockMode) {
+                    "$label ✓"
+                } else {
+                    label
+                }
+                contentDescription = label
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                isAllCaps = false
+                setOnClickListener {
+                    val saved = withSettingsBackPreserved {
+                        updateConfiguration { current ->
+                            current.copy(
+                                chrome = current.chrome.copy(dockMode = mode),
+                            )
+                        }
+                    }
+                    if (!saved) {
+                        Toast.makeText(
+                            this@DikcizHomeActivity,
+                            R.string.dikciz_settings_dock_mode_failed,
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                        return@setOnClickListener
+                    }
+                    refreshDock()
+                    if (!popSettingsBack()) dialog.dismiss()
+                }
+                registerAutomationView(
+                    "dock-mode:${mode.persistedValue}", this,
+                )
+            })
+        }
+        dialog = DikcizDialogs.builder(this)
+            .setTitle(R.string.dikciz_settings_dock_mode_title)
+            .setView(form)
+            .setNegativeButton(R.string.dikciz_dialog_close, null)
+            .create()
+        showActiveDialog(dialog, settingsBack = settingsBack) {
+            automationViews.keys.removeAll { key ->
+                key.startsWith("dock-mode:")
+            }
+            publishAutomationUIRendered()
+        }
+    }
+
     private fun showSettingsDialog(settingsBack: SettingsBack = SettingsBack.Clear) {
         val configuration = homeConfiguration ?: return
         if (isSafeMode) {
@@ -18666,6 +18779,24 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     panelRouteLayoutParameters(),
                 )
             }
+            addView(createSettingsSectionHeading(getString(R.string.dikciz_settings_dock)))
+            addView(
+                createSettingsNavRow(
+                    title = getString(
+                        R.string.dikciz_settings_dock_mode,
+                        getString(dockModeLabelResourceID(configuration.chrome.dockMode)),
+                    ),
+                    contentDescription = getString(
+                        R.string.dikciz_settings_dock_mode,
+                        getString(dockModeLabelResourceID(configuration.chrome.dockMode)),
+                    ),
+                ) {
+                    showDockModePicker(
+                        SettingsBack.To(settingsReopen(::showSettingsDialog)),
+                    )
+                }.also { registerAutomationView("settings:dock-mode", it) },
+                panelRouteLayoutParameters(),
+            )
             addView(createSettingsSectionHeading(getString(R.string.dikciz_settings_themes)))
             addView(
                 createSettingsNavRow(

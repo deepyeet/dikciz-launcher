@@ -7944,7 +7944,7 @@
      "type": "integer"
     },
     "dockMode": {
-     "description": "Dock row mode: static, recents or frecency.",
+     "description": "Dock row mode: static, recents, frecency or predictive.",
      "maxLength": 32,
      "type": "string"
     },

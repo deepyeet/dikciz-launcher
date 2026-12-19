@@ -7,6 +7,34 @@ nav_order: 10
 
 # Changelog
 
+## [0.72.0] - 2026-12-19
+
+### Added
+
+- **Predictive dock mode** (`dockMode: "predictive"`): the
+  bottom app bar puts next-app suggestions first — the same
+  confidence-gated engine as the Suggested next apps widget,
+  computed even when no such widget is placed — and fills
+  the remaining `dockCount` slots (6–7 works well) from the
+  frecency ranking. Hidden, excluded and dont-learn apps
+  never appear from either source. There is no stability
+  state and no separate variable slot, so the whole row may
+  reorder on a refresh; with suggestions disabled it is a
+  plain frecency fill. Set it via `chromeSet` or on-phone
+  under Settings > Dock (new picker for all four modes).
+  The chrome shortcuts/toggles row below stays separate
+  and configurable. Downgrade note: older builds reject
+  the unknown `predictive` dock mode value.
+- **Frequent apps widget search**: a search bar inside the
+  widget filters the frequent items by fuzzy subsequence
+  (for example `gm` matches Google Maps), with a Clear
+  button. The **Aa** button is a gesture-search prototype:
+  hold it, swipe across the letter pad to build a query
+  (shown live, repeated letters deduped), release to apply
+  the filter. Fit-to-cell sizing accounts for the search
+  row. Placed copies refresh on upgrade and keep their
+  existing data consent (projection fields unchanged).
+
 ## [0.71.0] - 2026-12-19
 
 ### Added

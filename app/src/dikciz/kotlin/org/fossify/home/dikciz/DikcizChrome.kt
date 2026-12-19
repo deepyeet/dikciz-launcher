@@ -24,6 +24,16 @@ internal enum class DikcizDockMode(val persistedValue: String) {
 
     /** Frequency-plus-recency score over the same usage window. */
     Frecency("frecency"),
+
+    /**
+     * Next-app suggestions first (the 0.55.0 suggestion engine,
+     * confidence-gated), remaining slots filled from the frecency
+     * ranking (0.72.0). The whole row is the prediction surface:
+     * there is no separate variable slot and no stability state,
+     * so the row may reorder on any refresh. The chrome
+     * shortcuts/toggles row below stays separate and static.
+     */
+    Predictive("predictive"),
     ;
 
     companion object {
@@ -225,6 +235,20 @@ internal fun dikcizChromeEntriesStale(
  * actors without usage authority.
  */
 internal fun dikcizDockSemanticID(index: Int): String = "launcher:dock:$index"
+
+/**
+ * Whether a dock refresh must compute suggestion entries. A placed
+ * suggestions widget always needs them; predictive dock mode needs
+ * them even with no widget placed, because the dock row itself is
+ * the suggestion surface (0.72.0). The caller still gates on
+ * `suggestionsEnabled`: with suggestions off, predictive mode is a
+ * plain frecency fill.
+ */
+internal fun dikcizDockNeedsSuggestionEntries(
+    dockMode: DikcizDockMode,
+    hasSuggestionsWidget: Boolean,
+): Boolean =
+    hasSuggestionsWidget || dockMode == DikcizDockMode.Predictive
 
 /**
  * Strict JSON boundary for `launcher.chrome`, mirroring
@@ -678,15 +702,57 @@ internal object DikcizDockRanking {
                 compareByDescending<DikcizDockUsageSample> { it.lastResumedMilliseconds }
                     .thenBy { it.packageName },
             )
-            DikcizDockMode.Frecency -> eligible.sortedWith(
-                compareByDescending<DikcizDockUsageSample> {
-                    frecencyScore(it, nowMilliseconds)
-                }.thenByDescending { it.lastResumedMilliseconds }
-                    .thenBy { it.packageName },
-            )
+            // Predictive fill is the frecency ranking; the
+            // suggestion-first merge lives in predictiveOrder,
+            // which needs the suggestion engine's output that a
+            // usage-sample ranking cannot produce on its own.
+            DikcizDockMode.Frecency, DikcizDockMode.Predictive ->
+                eligible.sortedWith(
+                    compareByDescending<DikcizDockUsageSample> {
+                        frecencyScore(it, nowMilliseconds)
+                    }.thenByDescending { it.lastResumedMilliseconds }
+                        .thenBy { it.packageName },
+                )
             DikcizDockMode.Static -> emptyList()
         }
         return ordered.take(count)
+    }
+
+    /**
+     * Predictive dock order (0.72.0): suggestion packages first, in
+     * suggestion-engine order, then the frecency ranking fills the
+     * remaining slots. Duplicates keep their first (suggestion)
+     * position; [excludedPackages] (hidden/excluded/dont-learn/
+     * self) never appears from either source, so a dont-learn app
+     * cannot sneak back in through the fill. [count] is a
+     * candidate count: callers pass dockCount plus overscan and
+     * truncate after dropping unlaunchable entries, exactly like
+     * the recents path.
+     */
+    fun predictiveOrder(
+        suggestionPackages: List<String>,
+        frecencyPackages: List<String>,
+        count: Int,
+        excludedPackages: Set<String>,
+    ): List<String> {
+        if (count <= 0) {
+            return emptyList()
+        }
+        val seen = mutableSetOf<String>()
+        val ordered = mutableListOf<String>()
+        for (packageName in suggestionPackages + frecencyPackages) {
+            if (packageName.isBlank() ||
+                packageName in excludedPackages ||
+                !seen.add(packageName)
+            ) {
+                continue
+            }
+            ordered += packageName
+            if (ordered.size >= count) {
+                break
+            }
+        }
+        return ordered
     }
 
     /**

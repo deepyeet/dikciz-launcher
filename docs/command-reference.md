@@ -2243,7 +2243,7 @@ WebView invocation: `await frecency.command("capabilities", fields)`. Headless J
 
 ## frecency_chrome_get
 
-Read the native chrome configuration: dockMode (static, recents or frecency), dockCount, dockHeightDp, dockShowLabels, pageIndicatorMode (auto, compact, overlay, autoHide or hidden), the ordered chromeShortcuts mini-shortcut row, and usageAccessAvailable for the recents/frecency dock. Returns configuration only, never the dock app list or usage data.
+Read the native chrome configuration: dockMode (static, recents, frecency or predictive), dockCount, dockHeightDp, dockShowLabels, pageIndicatorMode (auto, compact, overlay, autoHide or hidden), the ordered chromeShortcuts mini-shortcut row, and usageAccessAvailable for the recents/frecency/predictive dock. Returns configuration only, never the dock app list or usage data.
 
 Ordinary command: `chromeGet`. [Token scope definitions](token-permissions.md#chromeget). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -2277,7 +2277,7 @@ WebView invocation: `await frecency.command("chromeGet", fields)`. Headless Java
 
 ## frecency_chrome_set
 
-Partially update the native chrome configuration; at least one field is required and omitted fields keep their values. dockMode static hides the native dock row (page dock widgets only), recents shows most recently foregrounded apps, frecency ranks by frequency plus recency; both need Android usage access and exclude Frecency itself. dockCount is 1 to 16 (the row scrolls horizontally past the screen width). dockHeightDp is the dock row height, 48 to 96, default 64; icons match the frequent-apps grid (48dp at the default height) with no pill background. dockShowLabels shows text labels under bottom chrome shortcut icons only (default false; toggle tiles always label; the frequent/recents dock row never labels). pageIndicatorMode auto is the full rail, compact shrinks it in layout, overlay floats it over the page, autoHide (default) floats it over the page taking no layout space and fades it after page changes, hidden removes it. Both axes use the same mode; a rail appears only when its axis has at least two pages. chromeShortcuts replaces the whole bottom mini-shortcut row (0 to 8 entries; empty hides the row unless page indicators are also hidden, in which case one launcher-control pill stays as a touch path to settings): each entry is {kind:app, component, label?} with a component from frecency_app_catalogue, {kind:action, action:appDrawer|pageSearch|assistant|launcherControl, label?}, {kind:toggle, toggle:mcp|tsnet|accessibilityGate|notificationGate|doNotDisturb|flashlight|safeMode, label?} quick-toggle tile with live state, or {kind:page, pageId, label?}. Saved under launcher.chrome; builds before 0.40.0 preserve but ignore it. Blocked in safe mode.
+Partially update the native chrome configuration; at least one field is required and omitted fields keep their values. dockMode static hides the native dock row (page dock widgets only), recents shows most recently foregrounded apps, frecency ranks by frequency plus recency, predictive puts next-app suggestions first and fills remaining slots from the frecency ranking (computed even with no suggestions widget placed; hidden/excluded/dont-learn never appear); the dynamic modes need Android usage access for their ranking and exclude Frecency itself. dockCount is 1 to 16 (the row scrolls horizontally past the screen width). dockHeightDp is the dock row height, 48 to 96, default 64; icons match the frequent-apps grid (48dp at the default height) with no pill background. dockShowLabels shows text labels under bottom chrome shortcut icons only (default false; toggle tiles always label; the frequent/recents dock row never labels). pageIndicatorMode auto is the full rail, compact shrinks it in layout, overlay floats it over the page, autoHide (default) floats it over the page taking no layout space and fades it after page changes, hidden removes it. Both axes use the same mode; a rail appears only when its axis has at least two pages. chromeShortcuts replaces the whole bottom mini-shortcut row (0 to 8 entries; empty hides the row unless page indicators are also hidden, in which case one launcher-control pill stays as a touch path to settings): each entry is {kind:app, component, label?} with a component from frecency_app_catalogue, {kind:action, action:appDrawer|pageSearch|assistant|launcherControl, label?}, {kind:toggle, toggle:mcp|tsnet|accessibilityGate|notificationGate|doNotDisturb|flashlight|safeMode, label?} quick-toggle tile with live state, or {kind:page, pageId, label?}. Saved under launcher.chrome; builds before 0.40.0 preserve but ignore it. Blocked in safe mode.
 
 Ordinary command: `chromeSet`. [Token scope definitions](token-permissions.md#chromeset). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -2290,7 +2290,7 @@ WebView invocation: `await frecency.command("chromeSet", fields)`. Headless Java
 | `chromeShortcuts` | No | `array` | `Not declared` | Ordered mini-shortcuts replacing the bottom chrome row. Each item is an object: {kind:app, component, label?}, {kind:action, action, label?}, {kind:toggle, toggle, label?} or {kind:page, pageId, label?}. {"maxItems": 8, "minItems": 0} |
 | `dockCount` | No | `integer` | `Not declared` | Dock entries to show, 1 to 16. {"maximum": 16, "minimum": 1} |
 | `dockHeightDp` | No | `integer` | `Not declared` | Dock row height in dp, 48 to 96, default 64. {"maximum": 96, "minimum": 48} |
-| `dockMode` | No | `string` | `Not declared` | Dock row mode: static, recents or frecency. {"maxLength": 32} |
+| `dockMode` | No | `string` | `Not declared` | Dock row mode: static, recents, frecency or predictive. {"maxLength": 32} |
 | `dockShowLabels` | No | `boolean` | `Not declared` | Show text labels under dock icons. |
 | `pageIndicatorMode` | No | `string` | `Not declared` | Page indicator mode: auto, compact, overlay, autoHide or hidden. {"maxLength": 32} |
 
@@ -2362,7 +2362,7 @@ WebView invocation: `await frecency.command("chromeSet", fields)`. Headless Java
       "type": "integer"
     },
     "dockMode": {
-      "description": "Dock row mode: static, recents or frecency.",
+      "description": "Dock row mode: static, recents, frecency or predictive.",
       "maxLength": 32,
       "type": "string"
     },

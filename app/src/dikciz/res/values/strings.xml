@@ -288,6 +288,14 @@
     <string name="dikciz_appearance_widget_title">Appearance: %1$s</string>
     <string name="dikciz_appearance_widget_default_title">New widget default appearance</string>
     <string name="dikciz_settings_appearance">Appearance defaults</string>
+    <string name="dikciz_settings_dock">Dock</string>
+    <string name="dikciz_settings_dock_mode">Dock mode: %1$s</string>
+    <string name="dikciz_settings_dock_mode_title">Dock mode</string>
+    <string name="dikciz_dock_mode_static">Static (no dock row)</string>
+    <string name="dikciz_dock_mode_recents">Recents</string>
+    <string name="dikciz_dock_mode_frecency">Frequent (frecency)</string>
+    <string name="dikciz_dock_mode_predictive">Predictive (suggestions, then frequent)</string>
+    <string name="dikciz_settings_dock_mode_failed">Could not save dock mode</string>
     <string name="dikciz_font_inter">Inter</string>
     <string name="dikciz_font_jetbrains_mono">JetBrains Mono</string>
     <string name="dikciz_font_space_grotesk">Space Grotesk</string>

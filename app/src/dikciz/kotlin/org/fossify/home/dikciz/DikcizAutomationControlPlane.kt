@@ -1825,7 +1825,7 @@ internal class DikcizAutomationControlPlane(
             if (DikcizDockMode.fromPersistedValue(value) == null) {
                 throw DikcizAutomationRequestException(
                     ERROR_VALIDATION_FAILED,
-                    "field dockMode must be static, recents or frecency",
+                    "field dockMode must be static, recents, frecency or predictive",
                 )
             }
         }

@@ -264,6 +264,170 @@ class DikcizChromeTest {
     }
 
     @Test
+    fun predictiveDockModeRoundTripsAndParses() {
+        assertEquals(
+            DikcizDockMode.Predictive,
+            DikcizDockMode.fromPersistedValue("predictive"),
+        )
+        val configuration = DikcizChromeConfiguration(
+            dockMode = DikcizDockMode.Predictive,
+            dockCount = 7,
+        )
+        val launcher = JSONObject().put(
+            DikcizChromeCodec.CHROME_KEY,
+            with(DikcizChromeCodec) { configuration.toJson() },
+        )
+        assertEquals(
+            configuration,
+            DikcizChromeCodec.parseOptional(launcher, "launcher"),
+        )
+        val parsed = DikcizChromeCodec.parseOptional(
+            JSONObject("""{"chrome":{"dockMode":"predictive","dockCount":6}}"""),
+            "launcher",
+        )
+        assertEquals(DikcizDockMode.Predictive, parsed.dockMode)
+        assertEquals(6, parsed.dockCount)
+    }
+
+    @Test
+    fun predictiveOrderPutsSuggestionsFirstAndFillsFromFrecency() {
+        val ordered = DikcizDockRanking.predictiveOrder(
+            suggestionPackages = listOf(
+                "com.example.maps", "com.example.mail",
+            ),
+            frecencyPackages = listOf(
+                "com.example.mail", "com.example.chat",
+                "com.example.maps", "com.example.bank",
+                "com.example.news", "com.example.music",
+                "com.example.photos",
+            ),
+            count = 7,
+            excludedPackages = emptySet(),
+        )
+        // Suggestions keep their engine order and their slot
+        // when the fill repeats them; frecency fills the rest
+        // in ranking order up to the slot count.
+        assertEquals(
+            listOf(
+                "com.example.maps", "com.example.mail",
+                "com.example.chat", "com.example.bank",
+                "com.example.news", "com.example.music",
+                "com.example.photos",
+            ),
+            ordered,
+        )
+    }
+
+    @Test
+    fun predictiveOrderExcludesBlockedFromBothSources() {
+        val ordered = DikcizDockRanking.predictiveOrder(
+            suggestionPackages = listOf(
+                "com.example.hidden", "com.example.maps",
+            ),
+            frecencyPackages = listOf(
+                "com.example.dontlearn", "com.example.excluded",
+                "com.example.chat", "com.example.maps",
+            ),
+            count = 7,
+            excludedPackages = setOf(
+                "com.example.hidden", "com.example.dontlearn",
+                "com.example.excluded", "eu.psyb0t.dikciz.launcher",
+            ),
+        )
+        assertEquals(
+            listOf("com.example.maps", "com.example.chat"),
+            ordered,
+        )
+    }
+
+    @Test
+    fun predictiveOrderHandlesEmptySuggestionsAndBounds() {
+        // Confidence gate closed: no suggestions, pure fill.
+        assertEquals(
+            listOf("a.one", "b.two"),
+            DikcizDockRanking.predictiveOrder(
+                emptyList(), listOf("a.one", "b.two", "c.three"),
+                count = 2, excludedPackages = emptySet(),
+            ),
+        )
+        // More suggestions than slots: truncated in order.
+        assertEquals(
+            listOf("a.one", "b.two"),
+            DikcizDockRanking.predictiveOrder(
+                listOf("a.one", "b.two", "c.three"),
+                listOf("d.four"),
+                count = 2, excludedPackages = emptySet(),
+            ),
+        )
+        assertEquals(
+            emptyList<String>(),
+            DikcizDockRanking.predictiveOrder(
+                listOf("a.one"), listOf("b.two"),
+                count = 0, excludedPackages = emptySet(),
+            ),
+        )
+        // Blank/duplicate candidates never occupy a slot.
+        assertEquals(
+            listOf("a.one"),
+            DikcizDockRanking.predictiveOrder(
+                listOf("", "a.one", "a.one"), listOf("a.one"),
+                count = 7, excludedPackages = emptySet(),
+            ),
+        )
+    }
+
+    @Test
+    fun predictiveModeNeedsSuggestionsWithoutWidget() {
+        assertTrue(
+            dikcizDockNeedsSuggestionEntries(
+                DikcizDockMode.Predictive, hasSuggestionsWidget = false,
+            ),
+        )
+        assertTrue(
+            dikcizDockNeedsSuggestionEntries(
+                DikcizDockMode.Frecency, hasSuggestionsWidget = true,
+            ),
+        )
+        assertFalse(
+            dikcizDockNeedsSuggestionEntries(
+                DikcizDockMode.Frecency, hasSuggestionsWidget = false,
+            ),
+        )
+        assertFalse(
+            dikcizDockNeedsSuggestionEntries(
+                DikcizDockMode.Recents, hasSuggestionsWidget = false,
+            ),
+        )
+        assertFalse(
+            dikcizDockNeedsSuggestionEntries(
+                DikcizDockMode.Static, hasSuggestionsWidget = false,
+            ),
+        )
+    }
+
+    @Test
+    fun predictiveRankingFallsBackToFrecencyOrder() {
+        val now = 100L * 24 * 60 * 60 * 1000
+        val hour = 60L * 60 * 1000
+        val daily = sample(
+            "com.example.daily", now - 2 * hour,
+            resumeCount = 40, foregroundMilliseconds = 300 * 60_000L,
+        )
+        val oneOff = sample("com.example.oneoff", now - hour, resumeCount = 1)
+        val ranked = DikcizDockRanking.rank(
+            listOf(oneOff, daily),
+            DikcizDockMode.Predictive,
+            count = 7,
+            nowMilliseconds = now,
+            excludedPackages = emptySet(),
+        )
+        assertEquals(
+            listOf("com.example.daily", "com.example.oneoff"),
+            ranked.map { it.packageName },
+        )
+    }
+
+    @Test
     fun widgetOriginsAreStableIsolatedAndUnresolvable() {
         val widget = DikcizWidgetOrigin.host(DikcizWidgetOriginKind.Widget, "clock")
         assertEquals(widget, DikcizWidgetOrigin.host(DikcizWidgetOriginKind.Widget, "clock"))
