@@ -114,7 +114,7 @@ class DikcizDataConsentPromptTest {
         val expected = mapOf(
             "agenda" to "calendar events",
             "contacts" to "starred contacts",
-            "frecency" to "most-used apps",
+            "frecency" to "all your apps in most-used order",
             "notifications" to "important notifications",
             "device" to "battery, storage and network",
             "clock" to "time and your next alarm",

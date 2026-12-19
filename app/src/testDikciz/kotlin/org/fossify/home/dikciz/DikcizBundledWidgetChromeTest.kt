@@ -74,10 +74,12 @@ class DikcizBundledWidgetChromeTest {
         assertTrue(html.contains("id=\"gesture\""))
         assertTrue(html.contains("id=\"letter-pad\""))
         assertTrue(html.contains("id=\"gesture-query\""))
-        // Fuzzy subsequence filter over the frequent items,
-        // still one frecency projection (fields unchanged).
+        // Fuzzy subsequence filter over the whole pool, one
+        // frecency projection (fields v2: category/dock).
         assertTrue(script.contains("fuzzyMatches"))
-        assertTrue(script.contains("kind: \"frecency\", limit: 48"))
+        assertTrue(script.contains("kind: \"frecency\", limit: 512"))
+        assertTrue(script.contains("sectionsOf"))
+        assertTrue(script.contains("computeGroups"))
         // Gesture: radial letter-group filter, not text
         // input. Pointer capture, release keeps the group
         // filter, cancel restores the previous filter.
@@ -86,7 +88,7 @@ class DikcizBundledWidgetChromeTest {
         assertTrue(script.contains("setPointerCapture"))
         assertTrue(script.contains("gestureEnd(true)"))
         assertTrue(script.contains("gestureEnd(false)"))
-        assertTrue(script.contains("GROUPS = [\"A-D\""))
+        assertFalse(script.contains("A-D"))
         assertTrue(script.contains("groupAt"))
         assertTrue(script.contains("inGroup"))
         val pointerDown = script
