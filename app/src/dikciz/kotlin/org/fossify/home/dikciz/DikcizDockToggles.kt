@@ -246,7 +246,20 @@ internal object DikcizToggleLogic {
         corrupt: Boolean,
         installed: Boolean,
         permissionGranted: Boolean,
+        // Cached proxy probe only (never a socket on render):
+        // not_configured/down/up/unauthorized/error/unprobed.
+        proxyState: String = "unprobed",
     ): DikcizToggleState {
+        val proxyNote = when (proxyState) {
+            "up" -> " Read-only proxy up (cached probe)."
+            "down" -> " Read-only proxy down (cached probe)."
+            "not_configured" ->
+                " Read-only proxy not paired (Bridges settings)."
+            "unauthorized" ->
+                " Read-only proxy token rejected; re-pair in " +
+                    "Bridges settings."
+            else -> ""
+        }
         val detail = when {
             corrupt ->
                 "Bridge state is corrupt and fails closed; " +
@@ -258,7 +271,11 @@ internal object DikcizToggleLogic {
             !bridgeEnabled ->
                 "Tasker bridge disabled; tap to enable on " +
                     "the phone. Any named task can then run " +
-                    "for explicit-grant callers"
+                    "for explicit-grant callers. Gate off stops " +
+                    "Frecency calling the proxy; it does not " +
+                    "close Tasker's 1821 listener (disable the " +
+                    "TaskerMCP HTTP profile in Tasker for that)." +
+                    proxyNote
             !permissionGranted ->
                 "Tasker bridge on, run-tasks permission not " +
                     "granted; tap again or long-press for " +
@@ -266,7 +283,7 @@ internal object DikcizToggleLogic {
             else ->
                 "Tasker bridge ready; Allow External Access " +
                     "in Tasker (Misc) is unverifiable " +
-                    "before a run"
+                    "before a run." + proxyNote
         }
         return state(
             DikcizDockToggle.Tasker,
@@ -351,6 +368,7 @@ internal class DikcizDockToggleController(
             )
         DikcizDockToggle.Tasker -> {
             DikcizBridges.attach(context)
+            DikcizTaskerProxy.attach(context)
             DikcizToggleLogic.taskerState(
                 bridgeEnabled =
                     DikcizBridges.state().tasker.enabled,
@@ -361,6 +379,14 @@ internal class DikcizDockToggleController(
                     DikcizBridges.TASKER_PERMISSION,
                 ) == android.content.pm.PackageManager
                     .PERMISSION_GRANTED,
+                proxyState = if (
+                    !DikcizTaskerProxy.isConfigured()
+                ) {
+                    "not_configured"
+                } else {
+                    DikcizTaskerProxy.cachedProbe()?.state
+                        ?: "unprobed"
+                },
             )
         }
         DikcizDockToggle.Termux -> {

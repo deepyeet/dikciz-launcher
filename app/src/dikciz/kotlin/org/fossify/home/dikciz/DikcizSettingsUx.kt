@@ -486,6 +486,9 @@ internal object DikcizBridgeUx {
         val taskerLegacyInboundEnabled: Boolean = false,
         /** Plain last-run line, or empty when nothing ran yet. */
         val taskerLastRun: String = "",
+        /** Read-only proxy pairing/probe posture (cached). */
+        val taskerProxyConfigured: Boolean = false,
+        val taskerProxyState: String = "not_configured",
         val museEnabled: Boolean = false,
         val museInstalled: Boolean = false,
         val museLaunchable: Boolean = false,
@@ -708,7 +711,11 @@ internal object DikcizBridgeUx {
                     "chrome tile) is the kill switch."
             } else {
                 "Off: no Tasker task can run through " +
-                    "Frecency, whatever grants exist."
+                    "Frecency and the read-only proxy refuses " +
+                    "before any socket, whatever grants exist. " +
+                    "This does not close Tasker's 1821 " +
+                    "listener: disable the TaskerMCP HTTP " +
+                    "profile in Tasker to close the port."
             },
             whereAppears =
                 "Nowhere visible — tasks run inside Tasker. " +
@@ -749,6 +756,37 @@ internal object DikcizBridgeUx {
                     "Frecency cannot read Tasker's setting; " +
                         "a submitted run that does not fire " +
                         "usually means it is off.",
+                ),
+                Prereq(
+                    "Read-only proxy paired (optional, for " +
+                        "tasker list/get/export)",
+                    if (input.taskerProxyConfigured) {
+                        PrereqState.Done
+                    } else {
+                        PrereqState.Missing
+                    },
+                    "State: " + input.taskerProxyState + ". " +
+                        "Export the vendored TaskerMCP project " +
+                        "below, import it in Tasker (replace " +
+                        "any existing TaskerMCP project or " +
+                        "other 1821 listener; do not " +
+                        "duplicate), enable the TaskerMCP " +
+                        "HTTP profile, run TaskerMCP.Setup, " +
+                        "then pair the token it shows. " +
+                        "Pairing rotates it immediately, so " +
+                        "the shown/clipboard token dies. " +
+                        "Tasker's socket binds all " +
+                        "interfaces; the vendored dispatcher " +
+                        "refuses non-loopback callers with " +
+                        "403, and mutating routes answer 405 " +
+                        "(read-only). Keep Tasker's Debug " +
+                        "To System Log preference off: it " +
+                        "logs the token during Setup. Each " +
+                        "proxy read makes Tasker write the " +
+                        "full configuration to shared " +
+                        "storage; Frecency tries to delete " +
+                        "that file after reading and says " +
+                        "so when it cannot.",
                 ),
             ),
             test = TestPlan(

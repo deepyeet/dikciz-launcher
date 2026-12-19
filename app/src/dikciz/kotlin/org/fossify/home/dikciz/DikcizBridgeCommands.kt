@@ -144,10 +144,55 @@ internal object DikcizBridgeCommands {
             DikcizBridges.TYPE_TASKER_STATUS, "frecency_tasker_status",
             "Tasker bridge posture, read-only: installed, package, version, run-tasks permission granted, " +
                 "phone-only gate enabled, externalAccess (always unknown: Tasker's Allow External Access " +
-                "setting cannot be read and is never probed with a real task), proxy state (not_configured " +
-                "until the vendored-proxy tranche), inbound (removed in 0.98.0) and the last run outcome " +
+                "setting cannot be read and is never probed with a real task), read-only proxy state " +
+                "(not_configured/down/up/unauthorized, cached authenticated ping to 127.0.0.1:1821, " +
+                "project version vs the vendored read-only asset), inbound (removed in 0.98.0) and the last run outcome " +
                 "(task and variable names only). Callable with the gate off so the gate state itself is " +
                 "reportable. Explicit command.taskerStatus grant only; no bundle.",
+            emptyMap(), readOnly = true,
+        ),
+        DikcizNativeCommands.Definition(
+            DikcizBridges.TYPE_TASKER_LIST, "frecency_tasker_list",
+            "List Tasker projects/profiles/tasks/scenes (kind, id, name) and global variable names " +
+                "(names only, never values) via the read-only vendored proxy on 127.0.0.1:1821. " +
+                "Requires the phone-only Tasker gate on and a paired proxy token; gate off refuses " +
+                "before any socket. Explicit command.taskerList grant only; no bundle. Each read makes " +
+                "Tasker write its full configuration to shared storage " +
+                "(/sdcard/Tasker/configs/user/tasker-mcp-live.xml); Frecency attempts to delete it " +
+                "after reading and reports sharedBackupFile honestly.",
+            mapOf(
+                "kind" to enumeration(
+                    "project", "profile", "task", "scene",
+                ),
+            ),
+            readOnly = true,
+        ),
+        DikcizNativeCommands.Definition(
+            DikcizBridges.TYPE_TASKER_GET, "frecency_tasker_get",
+            "Read one Tasker entity (project/profile/task/scene by exact name or id) as XML via the " +
+                "read-only vendored proxy, size-capped inline (default 256 KiB, max 1 MiB; over-cap " +
+                "returns summary only, use taskerExport). The proxy token is redacted from returned " +
+                "XML. Requires the phone-only Tasker gate on and a paired token. Explicit " +
+                "command.taskerGet grant only; no bundle. Shared-storage backup file handling as in " +
+                "taskerList.",
+            mapOf(
+                "kind" to enumeration(
+                    "project", "profile", "task", "scene",
+                ),
+                "entityName" to text(256),
+                "entityId" to text(32),
+                "includeXml" to bool(true),
+                "maxXmlBytes" to integer(1024, 1_048_576, 262_144),
+            ),
+            setOf("kind"), readOnly = true,
+        ),
+        DikcizNativeCommands.Definition(
+            DikcizBridges.TYPE_TASKER_EXPORT, "frecency_tasker_export",
+            "Snapshot the full Tasker configuration (token redacted) to a private Frecency file via " +
+                "the read-only vendored proxy; returns path, sha256, byte count and entity counts, " +
+                "never inline XML. Keeps the last 10 exports. Requires the phone-only Tasker gate on " +
+                "and a paired token. Explicit command.taskerExport grant only; no bundle. " +
+                "Shared-storage backup file handling as in taskerList.",
             emptyMap(), readOnly = true,
         ),
         DikcizNativeCommands.Definition(
@@ -332,6 +377,23 @@ internal object DikcizBridgeCommands {
         when (type) {
             DikcizBridges.TYPE_TERMUX_RUN -> validateTermuxRun(request)
             DikcizBridges.TYPE_TASKER_RUN -> validateTaskerRun(request)
+            DikcizBridges.TYPE_TASKER_GET -> {
+                val name = request.optString("entityName")
+                val id = request.optString("entityId")
+                if ((name.isEmpty()) == (id.isEmpty())) {
+                    DikcizNativeCommands.invalid(
+                        "exactly one of entityName and entityId " +
+                            "is required",
+                    )
+                }
+                if (name.any { it.isISOControl() } ||
+                    id.any { !it.isDigit() }
+                ) {
+                    DikcizNativeCommands.invalid(
+                        "entityName/entityId is invalid",
+                    )
+                }
+            }
             DikcizBridges.TYPE_MUSE_OPEN -> {
                 val action = request.getString("action")
                 val textValue = request.optString("text")
@@ -632,6 +694,7 @@ internal object DikcizBridgeCommands {
         actor: DikcizActor?,
     ): JSONObject {
         DikcizBridges.attach(context)
+        DikcizTaskerProxy.attach(context)
         return when (type) {
             DikcizBridges.TYPE_GET -> bridgesGet(context)
             DikcizBridges.TYPE_UPDATE -> bridgesUpdate(context, request, actor)
@@ -639,6 +702,33 @@ internal object DikcizBridgeCommands {
             DikcizBridges.TYPE_TERMUX_RUN -> termuxRun(context, request, actor)
             DikcizBridges.TYPE_TASKER_RUN -> taskerRun(context, request, actor)
             DikcizBridges.TYPE_TASKER_STATUS -> taskerStatus(context)
+            DikcizBridges.TYPE_TASKER_LIST ->
+                taskerProxyRead(context, actor) {
+                    DikcizTaskerProxy.list(
+                        request.optString("kind")
+                            .ifEmpty { null },
+                    )
+                }
+            DikcizBridges.TYPE_TASKER_GET ->
+                taskerProxyRead(context, actor) {
+                    DikcizTaskerProxy.get(
+                        kind = request.getString("kind"),
+                        name = request.optString("entityName")
+                            .ifEmpty { null },
+                        id = request.optString("entityId")
+                            .ifEmpty { null },
+                        includeXml = request.optBoolean(
+                            "includeXml", true,
+                        ),
+                        maxXmlBytes = request.optInt(
+                            "maxXmlBytes", 262_144,
+                        ),
+                    )
+                }
+            DikcizBridges.TYPE_TASKER_EXPORT ->
+                taskerProxyRead(context, actor) {
+                    DikcizTaskerProxy.export()
+                }
             DikcizBridges.TYPE_MUSE_STATUS -> museStatus(context, actor)
             DikcizBridges.TYPE_MUSE_OPEN -> museOpen(context, request, actor)
             DikcizBridges.TYPE_ROLES_LIST -> rolesList(context)
@@ -691,8 +781,11 @@ internal object DikcizBridgeCommands {
         if (!bridgeState.enabled) return emptyList()
         val grants = when (bridge) {
             DikcizBridges.BRIDGE_TERMUX -> setOf("command.termuxRun")
-            DikcizBridges.BRIDGE_TASKER ->
-                setOf("command.taskerRun", "command.taskerStatus")
+            DikcizBridges.BRIDGE_TASKER -> setOf(
+                "command.taskerRun", "command.taskerStatus",
+                "command.taskerList", "command.taskerGet",
+                "command.taskerExport",
+            )
             DikcizBridges.BRIDGE_MUSE -> setOf("command.museOpen")
             else -> setOf("command.shareSend")
         }
@@ -731,7 +824,26 @@ internal object DikcizBridgeCommands {
                         "legacyInboundEnabled",
                         state.legacyTaskerInboundEnabled,
                     )
-                    .put("lastRun", lastTaskerRunJson()),
+                    .put("lastRun", lastTaskerRunJson())
+                    .put(
+                        "proxy",
+                        JSONObject()
+                            .put(
+                                "configured",
+                                DikcizTaskerProxy.isConfigured(),
+                            )
+                            .put("port", DikcizTaskerProxy.PORT)
+                            .put(
+                                "expectedProjectVersion",
+                                DikcizTaskerProxy
+                                    .EXPECTED_PROJECT_VERSION,
+                            )
+                            .put(
+                                "lastProbeState",
+                                DikcizTaskerProxy.cachedProbe()
+                                    ?.state ?: "unprobed",
+                            ),
+                    ),
             )
             .put(
                 "muse",
@@ -1635,6 +1747,9 @@ internal object DikcizBridgeCommands {
         gateEnabled: Boolean,
         corrupt: Boolean,
         lastRun: Any,
+        proxy: JSONObject = JSONObject()
+            .put("state", "not_configured")
+            .put("port", DikcizTaskerProxy.PORT),
     ): JSONObject = JSONObject()
         .put("installed", installedPackage != null)
         .put("package", installedPackage ?: JSONObject.NULL)
@@ -1650,12 +1765,7 @@ internal object DikcizBridgeCommands {
         .put("gateEnabled", gateEnabled)
         .put("bridgeEnabled", gateEnabled)
         .put("corrupt", corrupt)
-        .put(
-            "proxy",
-            JSONObject()
-                .put("state", "not_configured")
-                .put("port", 1821),
-        )
+        .put("proxy", proxy)
         .put("inbound", "removed")
         .put("lastRun", lastRun)
 
@@ -1678,7 +1788,43 @@ internal object DikcizBridgeCommands {
                 !DikcizBridges.isCorrupt(),
             corrupt = DikcizBridges.isCorrupt(),
             lastRun = lastTaskerRunJson(),
+            // Cached authenticated ping (30s); status is the
+            // explicit-grant surface allowed to probe. Chrome
+            // render never probes.
+            proxy = DikcizTaskerProxy.statusJson(
+                DikcizTaskerProxy.probe(),
+            ),
         )
+    }
+
+    /**
+     * Gate first, socket second: a gate-off read refuses before
+     * any connection attempt, exactly like taskerRun. Proxy
+     * failures keep their distinct codes (down vs unauthorized
+     * vs not_configured) instead of collapsing into one error.
+     */
+    private fun taskerProxyRead(
+        context: Context,
+        actor: DikcizActor?,
+        read: () -> JSONObject,
+    ): JSONObject {
+        DikcizBridges.requireBridge(
+            actor, DikcizBridges.BRIDGE_TASKER,
+        )
+        if (installedTaskerPackage(context) == null) {
+            throw DikcizAutomationRequestException(
+                "bridge_target_unavailable",
+                "Tasker is not visible or not installed",
+            )
+        }
+        return try {
+            read()
+        } catch (exception: DikcizTaskerProxy.ProxyException) {
+            throw DikcizAutomationRequestException(
+                exception.code,
+                exception.message ?: "Tasker proxy read failed",
+            )
+        }
     }
 
     // ---- Muse -----------------------------------------------------------

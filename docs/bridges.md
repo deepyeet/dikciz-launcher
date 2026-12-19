@@ -135,10 +135,81 @@ name and variable names, never values.
 read-only) reports installed/package/version, run-tasks
 permission, gate state, `externalAccess: "unknown"` (Tasker's
 Allow External Access setting cannot be read and is never
-probed with a real task), proxy state (`not_configured`, port
-1821, until the vendored-proxy tranche), `inbound: "removed"`
-and the last run. It is callable with the gate off so the
-gate state itself is reportable.
+probed with a real task), read-only proxy state
+(`not_configured`/`down`/`up`/`unauthorized`, cached
+authenticated ping to 127.0.0.1:1821, project version vs the
+vendored asset), `inbound: "removed"` and the last run. It is
+callable with the gate off so the gate state itself is
+reportable.
+
+### Read-only proxy (0.99.0, tranche T-B)
+
+`taskerList` / `taskerGet` / `taskerExport` (explicit
+`command.taskerList` / `command.taskerGet` /
+`command.taskerExport` only, no bundle, read-only) read the
+Tasker configuration through a vendored, modified copy of the
+MIT-licensed pmaxhogan/tasker-mcp phone project (pinned commit
+`e45e576e2392841e6f1e2101c201fb9208aa6774`; see
+`third_party/tasker-mcp/NOTICE` for attribution, the
+modification list and the update procedure). Frecency dials a
+hardcoded `127.0.0.1:1821` — no host/port configuration exists
+in the MCP surface — with short timeouts, a response size cap
+and no redirects. The gate is checked before any socket:
+gate-off reads refuse without connecting.
+
+The vendored asset is read-only phone-side, not just in
+Frecency's tool surface: the upstream `%TaskerMCP_AllowRemote`
+bypass and the emulator shared-storage token write are
+stripped, and mutating routes (`/import`, `/config`, `/run`,
+`/stop`, `/vars/get`, `/vars/set`, `/profile`, `/command`)
+answer 405 in the dispatcher. Kept routes: `/ping`,
+`/backup`, `/list`, `/vars/list`, `/token/rotate`. Setup sets
+the project version to `1-frecency-ro1` so status can tell
+this asset from a stock upstream import (which is full Tasker
+control with a remote-access switch; do not use it).
+
+Setup is owner action in Tasker, never auto-import: Bridges
+settings exports `TaskerMCP.prj.xml` to Downloads; the owner
+imports it in Tasker (replacing any existing TaskerMCP
+project or other 1821 listener — Tasker honours one HTTP
+event per port+path, so duplicates silently shadow), enables
+the `TaskerMCP HTTP` profile, runs `TaskerMCP.Setup`, and
+pastes the shown token into Bridges settings. Pairing
+immediately rotates it: the shown/clipboard token dies and
+only the rotated token is stored, in Frecency private
+storage. Rotate/forget are phone-only; no MCP tool can pair,
+rotate, reveal or forget the token, and it is redacted from
+every XML document before storage or return (a restored
+redacted config gets `[redacted]` as that global; re-run
+Setup after a restore). Keep Tasker's Debug To System Log
+preference off: it logs the token during Setup.
+
+Honest limits. Tasker's HTTP server binds **all interfaces**
+with no bind-address setting; loopback-only is enforced by
+the vendored dispatcher (non-loopback callers get 403 before
+the token check), so the LAN can reach the socket, learn the
+project is installed, and flood dispatcher tasks — this is
+app-layer filtering on a wildcard socket, not a loopback
+bind, and the device check is "LAN caller gets 403 and no
+data", not connection-refused. Turning the Frecency gate off
+stops Frecency calling the proxy; it does **not** close the
+port. Closing it means disabling the `TaskerMCP HTTP`
+profile in Tasker. The token lives in a Tasker global
+(visible in the VARS tab, readable by any Tasker task); in
+this tranche a leaked token can read the full configuration
+but cannot write or run through the proxy. Every proxy read
+makes Tasker write the full configuration in plaintext to
+`/sdcard/Tasker/configs/user/tasker-mcp-live.xml` in shared
+storage; Frecency attempts to delete it after each read and
+reports `sharedBackupFile: deleted|absent|
+present_undeletable` — deletion needs all-files access, and
+when it fails the file (every task action, embedded secrets
+included) remains until deleted by hand. XML is parsed
+strictly (DOCTYPE/entities refused, size/depth/node caps);
+`taskerExport` writes the redacted snapshot to private
+storage (last 10 kept) and returns path + sha256 + size,
+never inline XML. Audit records tool, entity kind/name and
+byte counts, never XML bodies or variable values.
 
 Migration: a pre-0.98 bridges document loads with the facade
 fields dropped; the next save writes the new shape, so secrets

@@ -78,6 +78,9 @@ internal object DikcizAuditProjection {
         // variable values never enter the projection (names only
         // via FIELD_NAMES_ONLY below).
         "taskName",
+        // Tasker read proxy: entity kind/name auditable, XML
+        // bodies and variable values never enter the projection.
+        "entityName",
         "includeCrash", "includeTsnetLogs",
     )
     /** Allowlisted keys whose string values are enum/ID-like, never free text. */
@@ -94,6 +97,7 @@ internal object DikcizAuditProjection {
         "sensorType", "conditionField", "conditionOperator",
         "expectedRevision", "confirmationId", "decision", "commandType",
         "actorKind", "fieldClass", "scope", "taskName",
+        "entityName",
     )
     private val ACTIVITY_READ_ONLY = setOf("command", "actor", "outcome")
     private val NESTED_COMMAND_FIELDS = setOf("command")

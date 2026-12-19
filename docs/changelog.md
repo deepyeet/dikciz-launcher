@@ -7,6 +7,46 @@ nav_order: 10
 
 # Changelog
 
+## [0.99.0] - 2026-12-20
+
+### Added
+
+- **Tasker read-only proxy** (tranche T-B): `taskerList`,
+  `taskerGet` and `taskerExport` (187 -> 190 tools; explicit
+  `command.taskerList`/`command.taskerGet`/
+  `command.taskerExport` only, no bundle, read-only) read the
+  Tasker configuration through a vendored, modified copy of
+  the MIT pmaxhogan/tasker-mcp phone project (pinned
+  `e45e576e`; `third_party/tasker-mcp/LICENSE` + `NOTICE`,
+  in-app license asset, dependency-licenses entry). The
+  asset is read-only phone-side: the `%TaskerMCP_AllowRemote`
+  bypass and the emulator shared-storage token write are
+  stripped and mutating routes answer 405; project version
+  `1-frecency-ro1` distinguishes it from a stock import.
+  Frecency dials hardcoded `127.0.0.1:1821` (no MCP host/port
+  configuration), checks the phone-only gate before any
+  socket, caps timeouts/response size, parses XML strictly
+  (DOCTYPE refused) and redacts the token from all returned
+  or stored XML. Pairing is phone-only in Bridges settings
+  (export project file to Downloads, owner imports in
+  Tasker, runs Setup, pastes token; pairing rotates it
+  immediately and stores only the rotated token privately;
+  rotate/forget phone-only, no MCP reveal). `taskerStatus`
+  now reports real proxy state (cached authenticated ping);
+  the chrome tile shows cached proxy state. Honest limits,
+  stated in status/settings/docs: Tasker's socket is
+  wildcard-bound with dispatcher-enforced loopback (LAN gets
+  403, not connection-refused), gate off does not close the
+  port (disable the TaskerMCP HTTP profile in Tasker), and
+  every read leaves the full configuration at
+  `/sdcard/Tasker/configs/user/tasker-mcp-live.xml` unless
+  Frecency's delete-after-read succeeds
+  (`sharedBackupFile` reports which). No new permission.
+  Device acceptance owed: import/replace check, pairing +
+  rotate (old token 401), LAN 403, list/get/export vs Tasker
+  UI, gate-off refusal, backup-file deletion and token
+  redaction on a real backup.
+
 ## [0.98.0] - 2026-12-20
 
 ### Changed

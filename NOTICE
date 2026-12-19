@@ -11,3 +11,10 @@ the Dikciz launcher fork by psyb0t
 base remains in app/src/main; the Frecency product layer lives in
 app/src/dikciz. Third-party dependency licenses are listed in
 docs/dependency-licenses.md.
+
+The vendored Tasker project in third_party/tasker-mcp (shipped in
+the APK at assets/tasker/TaskerMCP.prj.xml) is MIT-licensed,
+Copyright (c) 2026 Max Hogan, from pmaxhogan/tasker-mcp pinned at
+e45e576e2392841e6f1e2101c201fb9208aa6774, modified for read-only
+use; see third_party/tasker-mcp/LICENSE and NOTICE. It is not
+relicensed under GPL-3.0.

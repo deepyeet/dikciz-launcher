@@ -440,7 +440,13 @@ like every other command: explicit grants or the new
 buckets, widget/custom denial, dormant-holder suspension on
 enablement. Tasker is a general bridge (0.98.0): any named
 task behind the phone-only gate, no per-task allowlist and no
-inbound path; `taskerStatus` is read-only. See
+inbound path; `taskerStatus` is read-only. The 0.99.0
+read-only proxy (`taskerList`/`taskerGet`/`taskerExport`,
+explicit grants, gate-first, hardcoded 127.0.0.1:1821,
+vendored MIT asset with mutating routes stripped) reads the
+Tasker configuration; its wildcard-bind, gate/port and
+shared-storage-backup limits are stated in status and docs.
+See
 [Bridges](bridges.md) for gates, allowlists and honest
 outcomes.
 

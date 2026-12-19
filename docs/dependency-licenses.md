@@ -16,3 +16,28 @@ Pinned direct AAR checksums are verified by the Frecency Gradle dependency check
 
 The flavor's ProGuard rules preserve ML Kit registrar constructors referenced through manifest metadata. Run recognition against the minified APK when checking a release; compilation does not exercise registrar loading.
 
+
+## Vendored Tasker project (tasker-mcp)
+
+The read-only Tasker proxy (0.99.0) ships a vendored, modified
+copy of the phone project from
+[pmaxhogan/tasker-mcp](https://github.com/pmaxhogan/tasker-mcp),
+pinned at commit `e45e576e2392841e6f1e2101c201fb9208aa6774`,
+under the MIT License, Copyright (c) 2026 Max Hogan. The
+vendored files live in `third_party/tasker-mcp/` (LICENSE,
+NOTICE, `TaskerMCP.prj.xml`, `js/*.js`); the same XML ships in
+the APK at `assets/tasker/TaskerMCP.prj.xml`, with the MIT text
+at `assets/licenses/tasker-mcp-MIT.txt`. Modifications: the
+`%TaskerMCP_AllowRemote` bypass and the emulator
+shared-storage token write are removed, mutating HTTP routes
+answer 405 (read-only asset, project version
+`1-frecency-ro1`), and MIT headers are added to the JavaScript
+sources. HTTP Request event and Set Clipboard arg layouts
+derive from dceluis/tasker-mcp (MIT, Copyright (c) 2025 Luis
+Sanchez). No upstream server code, action-spec data, fixtures
+or docs corpus is vendored, so no other upstream notices
+apply. The vendored files remain MIT-licensed and are not
+relicensed under Frecency's GPL-3.0. See
+`third_party/tasker-mcp/NOTICE` for the full record and the
+update procedure (re-audit the `tasker/` diff before bumping
+the pin).

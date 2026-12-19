@@ -1,0 +1,70 @@
+tasker-mcp (vendored Tasker phone project)
+==========================================
+
+Upstream: https://github.com/pmaxhogan/tasker-mcp
+Pinned commit: e45e576e2392841e6f1e2101c201fb9208aa6774 (2026-11-30)
+License: MIT, Copyright (c) 2026 Max Hogan. See LICENSE in this
+directory. The vendored files remain MIT-licensed; they are not
+relicensed under Frecency's GPL-3.0.
+
+Vendored files (only these ship):
+- TaskerMCP.prj.xml — Tasker project imported by the owner by hand.
+  The same bytes ship in the APK at assets/tasker/TaskerMCP.prj.xml
+  so Bridges settings can export it to Downloads for import.
+- js/dispatch.js, js/finish.js, js/setup.js, js/debug.js — readable
+  source of the JavaScriptlets embedded in the XML. The XML embeds
+  each file verbatim minus its trailing newline; a unit test pins
+  that, the route table, and the removals below.
+
+Local modifications (Frecency tranche T-B, read-only proxy):
+1. Removed the %TaskerMCP_AllowRemote bypass in dispatch.js.
+   Tasker's HTTP server binds all interfaces with no bind-address
+   setting, so loopback-only is enforced in the dispatcher,
+   unconditionally: non-loopback callers get 403 before the token
+   check. There is no remote-access switch.
+2. Removed the emulator branch in setup.js that wrote the token to
+   /sdcard/Download/tasker-mcp-token.txt. The token is never
+   written to a file by the vendored project.
+3. Stripped mutating routes in dispatch.js: POST /import, /config,
+   /run, /stop, /vars/get, /vars/set, /profile and /command answer
+   405. Kept: GET /ping, GET /backup, GET /list, POST /vars/list,
+   POST /token/rotate, GET /runlog (501 upstream). The Dispatch
+   task still contains the upstream Import/Perform/Stop/Command
+   actions, but they are gated on %route values the stripped
+   dispatcher never produces, so they are unreachable over HTTP.
+   A later write tranche must ship a new asset version re-adding
+   only the routes it exposes.
+4. Setup sets %TaskerMCP_Version to "1-frecency-ro1" (upstream "1")
+   so /ping and taskerStatus can distinguish this modified
+   read-only asset from a stock upstream import.
+5. MIT/SPDX header comment added to each js file (and therefore to
+   the embedded JavaScriptlets). No license comment was inserted
+   into the XML structure itself.
+
+Layout provenance: per upstream scripts/build-phone-project.ts
+(not vendored), the HTTP Request event and Set Clipboard action
+arg layouts were copied from dceluis/tasker-mcp (MIT, Copyright
+(c) 2025 Luis Sanchez); other arg layouts came from GUI exports.
+
+Not vendored: the TypeScript MCP server (src/), data/ action-spec
+tables (joaoapps string resources plus MapTasker / Tasker-XML-Info
+material), scripts/, test fixtures, and the docs corpus. No
+MapTasker, Tasker-XML-Info or joaoapps notices apply to what
+ships here; if that ever changes, upstream data/NOTICE entries
+must be carried then.
+
+Known residual exposure (accepted explicitly, see docs/bridges.md):
+the Tasker HTTP socket is wildcard-bound; loopback enforcement is
+app-layer in the dispatcher, so the LAN can reach the socket and
+receive 403. Turning the Frecency Tasker gate off stops Frecency
+calling the proxy; it does not close the port. Closing the port
+means disabling the "TaskerMCP HTTP" profile in Tasker. Every
+/backup leaves the full Tasker configuration at
+/sdcard/Tasker/configs/user/tasker-mcp-live.xml in shared storage;
+Frecency attempts to delete it after each read and reports whether
+that succeeded.
+
+Update procedure: re-audit the upstream diff of tasker/ before
+bumping the pin, re-apply modifications 1-5, and regenerate the
+XML by re-embedding the js files (verbatim minus trailing
+newline). Dependabot-only commits still get a diff read of tasker/.

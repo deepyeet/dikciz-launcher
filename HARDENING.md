@@ -347,6 +347,23 @@ says Frecency.
   is the control and `taskerRun` runs any named task for
   explicit-grant callers. Old state loads with facade fields
   dropped and secrets never re-saved. No new permission.
+- 0.99.0 (Tasker read-only proxy, tranche T-B): vendored
+  modified MIT tasker-mcp project (`third_party/tasker-mcp/`,
+  pinned e45e576e; AllowRemote bypass and emulator token-file
+  write stripped, mutating routes 405 phone-side, version
+  `1-frecency-ro1`). Frecency dials hardcoded 127.0.0.1:1821
+  only, gate checked before any socket, explicit
+  `command.taskerList/Get/Export` grants in no bundle, token
+  paired/rotated/forgotten phone-only and stored privately,
+  redacted from all returned/stored XML, strict XML parse
+  (DOCTYPE refused, caps). Accepted residuals, stated in
+  status/settings/docs: Tasker's socket is wildcard-bound
+  with dispatcher-enforced loopback (LAN gets 403), gate off
+  does not close the port (disable the TaskerMCP HTTP profile
+  in Tasker), the token is a Tasker global, and each read
+  leaves the full config in shared storage unless
+  delete-after-read succeeds (`sharedBackupFile` reports).
+  No new permission.
 - Two new declared permissions (merged total 22 -> 24):
   `com.termux.permission.RUN_COMMAND` and
   `net.dinglisch.android.tasker.PERMISSION_RUN_TASKS`. Both are

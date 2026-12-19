@@ -1361,6 +1361,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     "\"" + last.optString("taskName") +
                         "\" " + last.optString("outcome")
                 } ?: "",
+            taskerProxyConfigured = tasker
+                .optJSONObject("proxy")
+                ?.optBoolean("configured") ?: false,
+            taskerProxyState = tasker.optJSONObject("proxy")
+                ?.optString("lastProbeState")
+                ?.ifEmpty { "unprobed" } ?: "not_configured",
             museEnabled = muse.optBoolean("enabled"),
             museInstalled = installed(DikcizBridges.MUSE_PACKAGE),
             museLaunchable = packageManager
@@ -1547,6 +1553,138 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 },
             ),
         )
+    }
+
+    // ---- Tasker read-only proxy setup (phone-only) -------------
+    // Pairing/rotation/forget are owner-UI acts only; no MCP tool
+    // can pair, rotate, reveal or forget the proxy token.
+
+    private fun exportTaskerProxyProject() {
+        val result = runCatching {
+            val bytes = assets.open(DikcizTaskerProxy.ASSET_PATH)
+                .use { it.readBytes() }
+            val target = java.io.File(
+                "/storage/emulated/0/Download/TaskerMCP.prj.xml",
+            )
+            target.parentFile?.mkdirs()
+            target.writeBytes(bytes)
+            "Wrote ${bytes.size} bytes to ${target.path}. " +
+                "Import it in Tasker (replace any existing " +
+                "TaskerMCP project or other 1821 listener; do " +
+                "not duplicate), enable the TaskerMCP HTTP " +
+                "profile, run TaskerMCP.Setup, then pair the " +
+                "token it shows. Frecency does not auto-import " +
+                "into Tasker."
+        }
+        showBridgesSettings(
+            settingsBack = SettingsBack.Keep,
+            testResult = result.getOrElse {
+                "Project export failed: " +
+                    DikcizUserErrors.message(
+                        it, "could not write Downloads",
+                    ) +
+                    " (all-files access may be required)."
+            },
+        )
+    }
+
+    private fun showTaskerProxyPairDialog() {
+        val tokenField = EditText(this).apply {
+            hint = "Token from TaskerMCP.Setup"
+            contentDescription = "TaskerMCP proxy token"
+            setSingleLine(true)
+            inputType = android.text.InputType
+                .TYPE_CLASS_TEXT or android.text.InputType
+                .TYPE_TEXT_VARIATION_PASSWORD
+        }
+        DikcizDialogs.builder(this)
+            .setTitle("Pair proxy token")
+            .setMessage(
+                "Run TaskerMCP.Setup in Tasker first, then " +
+                    "paste the token it shows. Pairing rotates " +
+                    "it immediately: the shown/clipboard token " +
+                    "dies and only the rotated token is stored, " +
+                    "in Frecency private storage.",
+            )
+            .setView(tokenField)
+            .setPositiveButton("Pair") { _, _ ->
+                val entered = tokenField.text.toString()
+                taskerProxyAsync("Pairing proxy token...") {
+                    DikcizTaskerProxy.pair(entered)
+                }
+            }
+            .setNegativeButton(
+                R.string.dikciz_dialog_close, null,
+            )
+            .show()
+    }
+
+    private fun testTaskerProxy() {
+        taskerProxyAsync("Testing read-only proxy...") {
+            val probe = DikcizTaskerProxy.probe(force = true)
+            if (probe.state != "up") {
+                "Proxy ${probe.state}: ${probe.detail}"
+            } else {
+                val list = DikcizBridgeCommands.execute(
+                    applicationContext,
+                    DikcizBridges.TYPE_TASKER_LIST,
+                    JSONObject(),
+                    DikcizActor.ownerUi("bridges"),
+                )
+                val counts = list.optJSONObject("counts")
+                "Proxy up, project " +
+                    (probe.projectVersion ?: "unknown") +
+                    ". Listed " +
+                    (counts?.optInt("tasks") ?: 0) + " tasks, " +
+                    (counts?.optInt("profiles") ?: 0) +
+                    " profiles, " +
+                    (counts?.optInt("projects") ?: 0) +
+                    " projects. Shared backup file: " +
+                    list.optString("sharedBackupFile") + "."
+            }
+        }
+    }
+
+    private fun rotateTaskerProxyToken() {
+        taskerProxyAsync("Rotating proxy token...") {
+            DikcizTaskerProxy.rotate()
+        }
+    }
+
+    private fun forgetTaskerProxyToken() {
+        showBridgesSettings(
+            settingsBack = SettingsBack.Keep,
+            testResult = DikcizTaskerProxy.forget(),
+        )
+    }
+
+    private fun taskerProxyAsync(
+        running: String,
+        work: () -> String,
+    ) {
+        DikcizTaskerProxy.attach(applicationContext)
+        showBridgesSettings(
+            settingsBack = SettingsBack.Keep,
+            testResult = running,
+        )
+        Thread {
+            val text = runCatching { work() }.getOrElse {
+                DikcizUserErrors.message(
+                    it, "Tasker proxy action failed",
+                )
+            }
+            mainHandler.post {
+                if (!isFinishing && !isDestroyed) {
+                    showBridgesSettings(
+                        settingsBack = SettingsBack.Keep,
+                        testResult = text,
+                    )
+                }
+            }
+        }.apply {
+            name = "frecency-tasker-proxy"
+            isDaemon = true
+        }.start()
     }
 
     /**
@@ -1795,6 +1933,30 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         activeDialog?.dismiss()
                         openAutomationAppSettings()
                     })
+                }
+                if (bridge == DikcizBridges.BRIDGE_TASKER) {
+                    addView(policyDialogButton(
+                        "Export TaskerMCP project file",
+                        "policy:bridges:tasker:proxy-export",
+                    ) { exportTaskerProxyProject() })
+                    addView(policyDialogButton(
+                        "Pair proxy token",
+                        "policy:bridges:tasker:proxy-pair",
+                    ) { showTaskerProxyPairDialog() })
+                    if (input.taskerProxyConfigured) {
+                        addView(policyDialogButton(
+                            "Test read-only proxy",
+                            "policy:bridges:tasker:proxy-test",
+                        ) { testTaskerProxy() })
+                        addView(policyDialogButton(
+                            "Rotate proxy token",
+                            "policy:bridges:tasker:proxy-rotate",
+                        ) { rotateTaskerProxyToken() })
+                        addView(policyDialogButton(
+                            "Forget proxy token",
+                            "policy:bridges:tasker:proxy-forget",
+                        ) { forgetTaskerProxyToken() })
+                    }
                 }
                 addView(
                     policyDialogButton(

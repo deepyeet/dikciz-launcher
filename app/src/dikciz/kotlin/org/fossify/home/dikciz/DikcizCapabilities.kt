@@ -206,7 +206,10 @@ internal object DikcizCapabilities {
         ),
         Feature(
             "bridge.tasker",
-            listOf("taskerRun", "taskerStatus"),
+            listOf(
+                "taskerRun", "taskerStatus", "taskerList",
+                "taskerGet", "taskerExport",
+            ),
             bridge = "tasker",
         ),
         Feature(

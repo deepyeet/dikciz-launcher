@@ -53,6 +53,9 @@ internal object DikcizBridges {
     const val TYPE_TERMUX_RUN = "termuxRun"
     const val TYPE_TASKER_RUN = "taskerRun"
     const val TYPE_TASKER_STATUS = "taskerStatus"
+    const val TYPE_TASKER_LIST = "taskerList"
+    const val TYPE_TASKER_GET = "taskerGet"
+    const val TYPE_TASKER_EXPORT = "taskerExport"
     const val TYPE_MUSE_STATUS = "museStatus"
     const val TYPE_MUSE_OPEN = "museOpen"
     const val TYPE_ROLES_LIST = "rolesList"
@@ -69,6 +72,7 @@ internal object DikcizBridges {
     val TYPES = setOf(
         TYPE_GET, TYPE_UPDATE, TYPE_TERMUX_STATUS, TYPE_TERMUX_RUN,
         TYPE_TASKER_RUN, TYPE_TASKER_STATUS,
+        TYPE_TASKER_LIST, TYPE_TASKER_GET, TYPE_TASKER_EXPORT,
         TYPE_MUSE_STATUS, TYPE_MUSE_OPEN,
         TYPE_ROLES_LIST, TYPE_ROLE_REQUEST, TYPE_APP_SHORTCUTS,
         TYPE_SHORTCUT_LAUNCH, TYPE_SHORTCUT_PIN,

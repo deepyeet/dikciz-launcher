@@ -32,9 +32,26 @@ completed (Tasker completion is unauthenticated). Audit
 records task and variable names, never values. taskerStatus
 (explicit command.taskerStatus, read-only) reports
 installed/package/version, permission, gate,
-externalAccess unknown (unreadable, never probed), proxy
-not_configured port 1821, inbound removed, last run. There
-is no inbound Tasker-to-Frecency path.
+externalAccess unknown (unreadable, never probed), read-only
+proxy state (cached ping 127.0.0.1:1821), inbound removed,
+last run. There is no inbound Tasker-to-Frecency path.
+
+Read-only proxy (0.99.0): taskerList/taskerGet/taskerExport
+(explicit command.taskerList/Get/Export, no bundle) read the
+Tasker config via the vendored modified tasker-mcp project
+(MIT, pinned e45e576e; AllowRemote and emulator token write
+stripped, mutating routes 405 phone-side). Hardcoded
+127.0.0.1:1821, gate checked before any socket, token paired
+phone-only in Bridges settings (pairing rotates it; no MCP
+tool reveals/rotates/forgets it) and redacted from returned
+XML. Honest limits: Tasker's socket binds all interfaces
+(dispatcher 403s non-loopback; LAN reaches the port), gate
+off does not close the port (disable the TaskerMCP HTTP
+profile in Tasker), and each read leaves the full config at
+/sdcard/Tasker/configs/user/tasker-mcp-live.xml unless
+Frecency's delete-after-read succeeds (sharedBackupFile
+reports which). taskerExport returns private path+sha256+
+size, never inline XML.
 
 ## Muse
 
