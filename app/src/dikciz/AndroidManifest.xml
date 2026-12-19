@@ -43,7 +43,13 @@
          Android Settings. RUN_COMMAND is required by Termux's
          RUN_COMMAND intent; PERMISSION_RUN_TASKS by Tasker's
          external access. Without the declarations the bridges
-         could never function. See HARDENING.md. -->
+         could never function. See HARDENING.md.
+         RUN_COMMAND is kept even though the Google Play Termux
+         build does not define it (that build strips the whole
+         RUN_COMMAND API: no permission, no RunCommandService, so
+         nothing can be granted for it). The declaration is needed
+         for the F-Droid/GitHub Termux builds, which do define it,
+         and is harmless when no installed app defines it. -->
     <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
     <uses-permission
         android:name="net.dinglisch.android.tasker.PERMISSION_RUN_TASKS" />

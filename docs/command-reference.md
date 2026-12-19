@@ -8933,7 +8933,7 @@ WebView invocation: `await frecency.command("taskerRun", fields)`. Headless Java
 
 ## frecency_termux_run
 
-Run an argv-only command in Termux via the RUN_COMMAND intent. This is arbitrary code execution as the Termux user: explicit command.termuxRun grant only, no bundle, denied to widgets/custom apps; scripts need commandTermux. path must be absolute under an allowlisted root (default Termux home/prefix); no shell form, no environment map, workdir under allowlisted roots. Requires the bridge enabled on the phone, the com.termux.permission.RUN_COMMAND permission granted, and Termux allow-external-apps=true. Results return through a token-bound exactly-once PendingIntent; timeout reports outcome unknown, never success.
+Run an argv-only command in Termux via the RUN_COMMAND intent. This is arbitrary code execution as the Termux user: explicit command.termuxRun grant only, no bundle, denied to widgets/custom apps; scripts need commandTermux. path must be absolute under an allowlisted root (default Termux home/prefix); no shell form, no environment map, workdir under allowlisted roots. Requires the bridge enabled on the phone, the com.termux.permission.RUN_COMMAND permission granted, and Termux allow-external-apps=true. The Google Play Termux build lacks the RUN_COMMAND API entirely and fails bridge_target_unavailable before any permission check; install F-Droid/GitHub Termux for this bridge. Results return through a token-bound exactly-once PendingIntent; timeout reports outcome unknown, never success.
 
 Ordinary command: `termuxRun`. [Token scope definitions](token-permissions.md#termuxrun). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -9012,7 +9012,7 @@ WebView invocation: `await frecency.command("termuxRun", fields)`. Headless Java
 
 ## frecency_termux_status
 
-Termux bridge posture: installed, version, RUN_COMMAND permission granted, bridge enabled, allowed roots, recent run registry (metadata only). allow-external-apps is unverifiable before a run and is reported as such. Explicit command.termuxStatus grant only; no bundle.
+Termux bridge posture: installed, version, variant (google_play/run_command/unknown_no_run_command/not_installed), runCommandApiAvailable, runCommandServicePresent, plain detail, RUN_COMMAND permission granted, bridge enabled, allowed roots, recent run registry (metadata only). The Google Play Termux build has no RUN_COMMAND API at all (nothing to grant); only F-Droid/GitHub Termux defines it. allow-external-apps is unverifiable before a run and is reported as such. Explicit command.termuxStatus grant only; no bundle.
 
 Ordinary command: `termuxStatus`. [Token scope definitions](token-permissions.md#termuxstatus). [Result envelope and task guides](developer-manual.md#result-contract).
 

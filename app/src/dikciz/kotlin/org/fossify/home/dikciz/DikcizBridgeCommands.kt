@@ -87,8 +87,11 @@ internal object DikcizBridgeCommands {
         ),
         DikcizNativeCommands.Definition(
             DikcizBridges.TYPE_TERMUX_STATUS, "frecency_termux_status",
-            "Termux bridge posture: installed, version, RUN_COMMAND permission granted, bridge enabled, allowed roots, " +
-                "recent run registry (metadata only). allow-external-apps is unverifiable before a run and is reported as such. " +
+            "Termux bridge posture: installed, version, variant (google_play/run_command/unknown_no_run_command/" +
+                "not_installed), runCommandApiAvailable, runCommandServicePresent, plain detail, RUN_COMMAND " +
+                "permission granted, bridge enabled, allowed roots, recent run registry (metadata only). The Google " +
+                "Play Termux build has no RUN_COMMAND API at all (nothing to grant); only F-Droid/GitHub Termux " +
+                "defines it. allow-external-apps is unverifiable before a run and is reported as such. " +
                 "Explicit command.termuxStatus grant only; no bundle.",
             emptyMap(), readOnly = true,
         ),
@@ -98,7 +101,9 @@ internal object DikcizBridgeCommands {
                 "user: explicit command.termuxRun grant only, no bundle, denied to widgets/custom apps; scripts need " +
                 "commandTermux. path must be absolute under an allowlisted root (default Termux home/prefix); no shell form, " +
                 "no environment map, workdir under allowlisted roots. Requires the bridge enabled on the phone, the " +
-                "com.termux.permission.RUN_COMMAND permission granted, and Termux allow-external-apps=true. Results return " +
+                "com.termux.permission.RUN_COMMAND permission granted, and Termux allow-external-apps=true. The Google " +
+                "Play Termux build lacks the RUN_COMMAND API entirely and fails bridge_target_unavailable before any " +
+                "permission check; install F-Droid/GitHub Termux for this bridge. Results return " +
                 "through a token-bound exactly-once PendingIntent; timeout reports outcome unknown, never success.",
             mapOf(
                 "path" to text(1024, "Absolute executable/script path under an allowlisted root."),
@@ -1309,6 +1314,39 @@ internal object DikcizBridgeCommands {
             .put("externalAppsDisabled", externalAppsDisabled)
     }
 
+    /**
+     * Live RUN_COMMAND API probe: permission definition and
+     * RunCommandService presence in the installed Termux
+     * build, classified by [DikcizBridges.classifyTermuxApi].
+     * The Play build has neither, which is why no grant dialog
+     * or Settings toggle ever appears for it.
+     */
+    internal fun termuxApiInfo(
+        context: Context,
+    ): DikcizBridges.TermuxApiInfo {
+        val info = packageInfo(context, DikcizBridges.TERMUX_PACKAGE)
+        val permissionDefined = runCatching {
+            context.packageManager.getPermissionInfo(
+                DikcizBridges.TERMUX_PERMISSION, 0,
+            )
+        }.isSuccess
+        val servicePresent = runCatching {
+            context.packageManager.getServiceInfo(
+                ComponentName(
+                    DikcizBridges.TERMUX_PACKAGE,
+                    DikcizBridges.TERMUX_RUN_COMMAND_SERVICE,
+                ),
+                0,
+            )
+        }.isSuccess
+        return DikcizBridges.classifyTermuxApi(
+            installed = info != null,
+            versionName = info?.versionName,
+            permissionDefined = permissionDefined,
+            servicePresent = servicePresent,
+        )
+    }
+
     private fun termuxStatus(
         context: Context,
         actor: DikcizActor?,
@@ -1317,8 +1355,20 @@ internal object DikcizBridgeCommands {
         // get no roots, run history or handler inventory.
         DikcizBridges.requireBridge(actor, DikcizBridges.BRIDGE_TERMUX)
         val state = DikcizBridges.state()
+        val api = termuxApiInfo(context)
         return presenceJson(context, DikcizBridges.TERMUX_PACKAGE)
             .put("bridgeEnabled", state.termux.enabled)
+            .put("variant", api.variant)
+            .put("runCommandApiAvailable", api.runCommandApiAvailable)
+            .put(
+                "runCommandServicePresent",
+                api.runCommandServicePresent,
+            )
+            .put(
+                "runCommandPermissionDefined",
+                api.runCommandPermissionDefined,
+            )
+            .put("detail", api.detail)
             .put(
                 "runCommandPermissionGranted",
                 context.checkSelfPermission(DikcizBridges.TERMUX_PERMISSION) ==
@@ -1392,6 +1442,17 @@ internal object DikcizBridgeCommands {
                 "Termux is not visible or not installed",
             )
         }
+        // API availability before the permission check: on the
+        // Google Play build the permission does not exist, so
+        // "grant it" advice (Settings toggle, pm grant) is a
+        // dead end. Name the real fix instead.
+        val api = termuxApiInfo(context)
+        if (!api.runCommandApiAvailable) {
+            throw DikcizAutomationRequestException(
+                "bridge_target_unavailable",
+                api.detail,
+            )
+        }
         if (context.checkSelfPermission(DikcizBridges.TERMUX_PERMISSION) !=
             PackageManager.PERMISSION_GRANTED
         ) {
@@ -1425,7 +1486,7 @@ internal object DikcizBridgeCommands {
             .setComponent(
                 ComponentName(
                     DikcizBridges.TERMUX_PACKAGE,
-                    "com.termux.app.RunCommandService",
+                    DikcizBridges.TERMUX_RUN_COMMAND_SERVICE,
                 ),
             )
             .putExtra("com.termux.RUN_COMMAND_PATH", path)

@@ -1340,12 +1340,18 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     ?.optString("label")?.takeIf { it.isNotEmpty() }
             }
         }
+        val termuxApi =
+            DikcizBridgeCommands.termuxApiInfo(applicationContext)
         return DikcizBridgeUx.Input(
             corrupt = state.optBoolean("corrupt"),
             termuxEnabled = termux.optBoolean("enabled"),
             termuxInstalled = installed(DikcizBridges.TERMUX_PACKAGE),
             termuxPermissionGranted =
                 granted(DikcizBridges.TERMUX_PERMISSION),
+            termuxRunCommandApiAvailable =
+                termuxApi.runCommandApiAvailable,
+            termuxVariant = termuxApi.variant,
+            termuxApiDetail = termuxApi.detail,
             termuxRoots = strings(termux.optJSONArray("allowedRoots")),
             taskerEnabled = tasker.optBoolean("enabled"),
             taskerInstalled =
@@ -1540,6 +1546,22 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         permission: String,
         requestCode: Int,
     ) {
+        // Never request a permission the installed Termux
+        // build does not define (Google Play build): Android
+        // shows no dialog and there is no toggle to find.
+        if (permission == DikcizBridges.TERMUX_PERMISSION) {
+            val api = DikcizBridgeCommands
+                .termuxApiInfo(applicationContext)
+            if (!api.runCommandApiAvailable) {
+                Toast.makeText(
+                    this, api.detail, Toast.LENGTH_LONG,
+                ).show()
+                showBridgesSettings(
+                    settingsBack = SettingsBack.Keep,
+                )
+                return
+            }
+        }
         if (checkSelfPermission(permission) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
@@ -1718,8 +1740,15 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     },
                 )
                 // Grant routes for the other apps' permissions.
+                // Termux: only when the installed build defines
+                // RUN_COMMAND (F-Droid/GitHub). The Google Play
+                // build has no such permission, so a Grant
+                // button / app-settings route is a dead end;
+                // the checklist above explains the variant
+                // switch instead.
                 if (bridge == DikcizBridges.BRIDGE_TERMUX &&
-                    !input.termuxPermissionGranted
+                    !input.termuxPermissionGranted &&
+                    input.termuxRunCommandApiAvailable
                 ) {
                     addView(policyDialogButton(
                         "Grant Termux permission",
@@ -3486,12 +3515,25 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     checkSelfPermission(permission) ==
                     android.content.pm.PackageManager
                         .PERMISSION_GRANTED
+                val termuxApi = if (
+                    permission == DikcizBridges.TERMUX_PERMISSION
+                ) {
+                    DikcizBridgeCommands.termuxApiInfo(
+                        applicationContext,
+                    )
+                } else {
+                    null
+                }
+                val termuxApiAbsent =
+                    termuxApi != null &&
+                        !termuxApi.runCommandApiAvailable
                 Toast.makeText(
                     this,
                     when {
                         grantedNow ->
                             "Permission granted. Run the " +
                                 "bridge test to verify."
+                        termuxApiAbsent -> termuxApi!!.detail
                         permission != null &&
                             DikcizPermissionUx.grantState(
                                 this, permission,

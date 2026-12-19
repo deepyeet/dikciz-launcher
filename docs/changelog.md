@@ -7,6 +7,36 @@ nav_order: 10
 
 # Changelog
 
+## [0.92.0] - 2026-12-19
+
+### Fixed
+
+- **Termux bridge no longer dead-ends on the Google Play
+  build**: Play Termux strips the whole RUN_COMMAND API for
+  Play review — it defines no
+  `com.termux.permission.RUN_COMMAND` and has no
+  `RunCommandService` — so the 0.89 grant button could never
+  show a dialog, no Settings toggle exists, and `pm grant`
+  fails with "Unknown permission". Frecency now probes the
+  installed build (permission definition + service presence)
+  and classifies it (`google_play` / `run_command` /
+  `unknown_no_run_command` / `not_installed`).
+  `termux_status` reports `variant`,
+  `runCommandApiAvailable`, `runCommandServicePresent` and a
+  plain `detail`; `termux_run` checks API availability
+  before the permission check and fails
+  `bridge_target_unavailable` naming the real fix (install
+  the F-Droid/GitHub Termux build) instead of grant advice.
+  The Bridges checklist shows the API as Missing with the
+  reason, the futile Grant button and permission-route text
+  are gone when the API is absent, and the echo test
+  explains in place. When the API is present the existing
+  grant/permanent-denial flow is unchanged. Switching
+  Termux variant means a different signer: back up the
+  Termux home first, uninstall the Play build, install
+  F-Droid/GitHub, restore, and use matching plugins; the
+  Muse SSH route into Termux is unaffected.
+
 ## [0.91.0] - 2026-12-19
 
 ### Fixed

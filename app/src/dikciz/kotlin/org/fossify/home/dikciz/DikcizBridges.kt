@@ -83,6 +83,110 @@ internal object DikcizBridges {
 
     const val TERMUX_PACKAGE = "com.termux"
     const val TERMUX_PERMISSION = "com.termux.permission.RUN_COMMAND"
+    const val TERMUX_RUN_COMMAND_SERVICE =
+        "com.termux.app.RunCommandService"
+
+    /** Termux build variants for the RUN_COMMAND bridge. */
+    const val TERMUX_VARIANT_GOOGLE_PLAY = "google_play"
+    const val TERMUX_VARIANT_RUN_COMMAND = "run_command"
+    const val TERMUX_VARIANT_UNKNOWN_NO_RUN_COMMAND =
+        "unknown_no_run_command"
+    const val TERMUX_VARIANT_NOT_INSTALLED = "not_installed"
+
+    /**
+     * What the installed Termux build can actually do for this
+     * bridge. The Google Play build strips the whole
+     * RUN_COMMAND API for Play review: it defines neither
+     * [TERMUX_PERMISSION] nor [TERMUX_RUN_COMMAND_SERVICE], so
+     * there is no permission to grant, no Settings toggle and
+     * `pm grant` fails with "Unknown permission" (verified live
+     * 2026-12-19). Only the F-Droid/GitHub builds define it.
+     * [detail] is the plain explanation shown in status, run
+     * errors and the Bridges checklist; it must never tell the
+     * owner to grant a permission that does not exist.
+     */
+    data class TermuxApiInfo(
+        val variant: String,
+        val runCommandApiAvailable: Boolean,
+        val runCommandServicePresent: Boolean,
+        val runCommandPermissionDefined: Boolean,
+        val detail: String,
+    )
+
+    /**
+     * Pure classifier: the API is available only when the
+     * permission is defined AND the service exists. A
+     * `googleplay.*` versionName is the Play build even if a
+     * future Play build restores the API (then
+     * [TermuxApiInfo.runCommandApiAvailable] is true and the
+     * normal grant flow applies).
+     */
+    fun classifyTermuxApi(
+        installed: Boolean,
+        versionName: String?,
+        permissionDefined: Boolean,
+        servicePresent: Boolean,
+    ): TermuxApiInfo {
+        if (!installed) {
+            return TermuxApiInfo(
+                variant = TERMUX_VARIANT_NOT_INSTALLED,
+                runCommandApiAvailable = false,
+                runCommandServicePresent = false,
+                runCommandPermissionDefined = false,
+                detail = "Termux is not installed (or not " +
+                    "visible to Frecency).",
+            )
+        }
+        val available = permissionDefined && servicePresent
+        val variant = when {
+            versionName?.startsWith("googleplay.") == true ->
+                TERMUX_VARIANT_GOOGLE_PLAY
+            permissionDefined -> TERMUX_VARIANT_RUN_COMMAND
+            else -> TERMUX_VARIANT_UNKNOWN_NO_RUN_COMMAND
+        }
+        val detail = when {
+            available ->
+                "This Termux build includes the RUN_COMMAND " +
+                    "API. Grant RUN_COMMAND to Frecency and " +
+                    "set allow-external-apps=true in Termux."
+            variant == TERMUX_VARIANT_GOOGLE_PLAY ->
+                "Google Play Termux does not include the " +
+                    "RUN_COMMAND API: it defines no " +
+                    "RUN_COMMAND permission and has no " +
+                    "RunCommandService, so there is nothing " +
+                    "to grant and no Settings toggle exists. " +
+                    "Install the F-Droid or GitHub Termux " +
+                    "build to use this bridge. " +
+                    TERMUX_VARIANT_SWITCH_NOTE
+            !permissionDefined ->
+                "This Termux build does not define the " +
+                    "RUN_COMMAND permission, so there is " +
+                    "nothing to grant. Install the F-Droid " +
+                    "or GitHub Termux build to use this " +
+                    "bridge. " + TERMUX_VARIANT_SWITCH_NOTE
+            else ->
+                "This Termux build defines the RUN_COMMAND " +
+                    "permission but has no RunCommandService, " +
+                    "so commands cannot run. Install the " +
+                    "F-Droid or GitHub Termux build to use " +
+                    "this bridge. " +
+                    TERMUX_VARIANT_SWITCH_NOTE
+        }
+        return TermuxApiInfo(
+            variant = variant,
+            runCommandApiAvailable = available,
+            runCommandServicePresent = servicePresent,
+            runCommandPermissionDefined = permissionDefined,
+            detail = detail,
+        )
+    }
+
+    const val TERMUX_VARIANT_SWITCH_NOTE =
+        "Switching Termux variant means a different signer: " +
+            "back up your Termux home first, uninstall the " +
+            "current build, install the F-Droid/GitHub " +
+            "build, restore, and use matching plugins. " +
+            "The Muse SSH route into Termux is unaffected."
     const val TASKER_PACKAGE = "net.dinglisch.android.tasker"
     const val TASKER_PACKAGE_MARKET = "net.dinglisch.android.taskerm"
     const val TASKER_PERMISSION = "net.dinglisch.android.tasker.PERMISSION_RUN_TASKS"

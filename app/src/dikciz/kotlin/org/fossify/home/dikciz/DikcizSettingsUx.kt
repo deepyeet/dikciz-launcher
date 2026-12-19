@@ -465,6 +465,18 @@ internal object DikcizBridgeUx {
         val termuxEnabled: Boolean = false,
         val termuxInstalled: Boolean = false,
         val termuxPermissionGranted: Boolean = false,
+        /**
+         * RUN_COMMAND API presence in the installed Termux
+         * build (see DikcizBridges.classifyTermuxApi). The
+         * Google Play build has no API at all, so the grant
+         * route must not be offered for it. Defaults preserve
+         * the pre-0.92 grant flow for callers that do not
+         * probe; the dialog always probes live.
+         */
+        val termuxRunCommandApiAvailable: Boolean = true,
+        val termuxVariant: String =
+            DikcizBridges.TERMUX_VARIANT_RUN_COMMAND,
+        val termuxApiDetail: String = "",
         val termuxRoots: List<String> = emptyList(),
         val taskerEnabled: Boolean = false,
         val taskerInstalled: Boolean = false,
@@ -490,7 +502,11 @@ internal object DikcizBridgeUx {
      * can ask Android to show the prompt, but the permission
      * is Termux's — if Android shows no prompt and does not
      * list it under Frecency's permissions, Frecency cannot
-     * grant it from its own UI.
+     * grant it from its own UI. Only shown when the installed
+     * Termux build actually defines the permission
+     * (F-Droid/GitHub); the Google Play build has no
+     * RUN_COMMAND API, so this route (and the grant button)
+     * is replaced by the variant explanation.
      */
     const val TERMUX_PERMISSION_ROUTE =
         "Tap \"Grant Termux permission\" and Android should " +
@@ -528,6 +544,29 @@ internal object DikcizBridgeUx {
     )
 
     private fun termuxRow(input: Input): Row {
+        // No RUN_COMMAND API (Google Play Termux): the grant
+        // route is futile — no dialog, no toggle, pm grant
+        // fails "Unknown permission". Explain in place and
+        // never offer the grant button for it (the dialog
+        // hides it when termuxRunCommandApiAvailable is
+        // false).
+        val apiMissing = input.termuxInstalled &&
+            !input.termuxRunCommandApiAvailable
+        val apiDetail = input.termuxApiDetail.ifEmpty {
+            DikcizBridges.classifyTermuxApi(
+                installed = input.termuxInstalled,
+                versionName = if (
+                    input.termuxVariant ==
+                    DikcizBridges.TERMUX_VARIANT_GOOGLE_PLAY
+                ) {
+                    "googleplay."
+                } else {
+                    null
+                },
+                permissionDefined = false,
+                servicePresent = false,
+            ).detail
+        }
         val blocked = when {
             input.corrupt ->
                 "Bridge state is corrupt; reset it below first."
@@ -535,6 +574,7 @@ internal object DikcizBridgeUx {
                 "Turn the Termux bridge on first."
             !input.termuxInstalled ->
                 "Termux is not installed (or not visible)."
+            apiMissing -> apiDetail
             !input.termuxPermissionGranted ->
                 "RUN_COMMAND permission is not granted yet. " +
                     TERMUX_PERMISSION_ROUTE
@@ -569,25 +609,45 @@ internal object DikcizBridgeUx {
                         PrereqState.Missing
                     },
                 ),
+                // API presence first: when the installed build
+                // has no RUN_COMMAND API (Google Play), this
+                // Missing line replaces the permission line —
+                // there is no permission to grant.
                 Prereq(
-                    "RUN_COMMAND permission granted to Frecency",
-                    if (input.termuxPermissionGranted) {
-                        PrereqState.Done
-                    } else {
-                        PrereqState.Missing
+                    "Termux build with RUN_COMMAND API " +
+                        "(F-Droid/GitHub build)",
+                    when {
+                        !input.termuxInstalled ->
+                            PrereqState.Missing
+                        apiMissing -> PrereqState.Missing
+                        else -> PrereqState.Done
                     },
-                    if (input.termuxPermissionGranted) {
-                        ""
-                    } else {
-                        TERMUX_PERMISSION_ROUTE
-                    },
+                    if (apiMissing) apiDetail else "",
                 ),
-                Prereq(
-                    "allow-external-apps=true in Termux",
-                    PrereqState.Unknown,
-                    TERMUX_EXTERNAL_APPS_ROUTE,
-                ),
-            ),
+            ) + if (apiMissing) {
+                emptyList()
+            } else {
+                listOf(
+                    Prereq(
+                        "RUN_COMMAND permission granted to Frecency",
+                        if (input.termuxPermissionGranted) {
+                            PrereqState.Done
+                        } else {
+                            PrereqState.Missing
+                        },
+                        if (input.termuxPermissionGranted) {
+                            ""
+                        } else {
+                            TERMUX_PERMISSION_ROUTE
+                        },
+                    ),
+                    Prereq(
+                        "allow-external-apps=true in Termux",
+                        PrereqState.Unknown,
+                        TERMUX_EXTERNAL_APPS_ROUTE,
+                    ),
+                )
+            },
             test = TestPlan(
                 action = TestAction.TermuxEcho,
                 label = "Test: run echo in Termux",

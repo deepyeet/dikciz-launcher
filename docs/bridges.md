@@ -26,14 +26,15 @@ test proves them), and a Test button: open Muse, run `echo`
 in Termux, run an allowlisted Tasker task (completion is
 never claimed), or check the share inbox including its empty
 state. A blocked test explains the missing prerequisite in
-place instead of failing silently. The Termux `RUN_COMMAND`
-and Tasker run permissions get in-app grant buttons that ask
-Android to show the runtime prompt, plus an app-settings deep
-link; if Android shows no prompt and does not list the
+place instead of failing silently. The Tasker run permission
+gets an in-app grant button that asks Android to show the
+runtime prompt, plus an app-settings deep link; the Termux
+`RUN_COMMAND` grant button appears only when the installed
+Termux build actually defines that permission (see Termux
+below). If Android shows no prompt and does not list the
 permission under Frecency, Frecency cannot grant another
 app's permission from its own UI and the dialog says so
-plainly (with the `adb shell pm grant` last resort for
-Termux). The Tasker task allowlist is editable in the dialog.
+plainly. The Tasker task allowlist is editable in the dialog.
 
 Enabling a bridge bumps its dormant-grant epoch: scoped tokens
 created before enablement and script/rule holders are suspended
@@ -65,15 +66,37 @@ allowlisted roots (default Termux home and prefix, owner-editable)
 with no `..` segments. This is arbitrary code execution as the
 Termux user, so it is explicit `command.termuxRun` only, in no
 bundle; scripts need `commandTermux`. Prerequisites, all owner
-acts: bridge enabled, `com.termux.permission.RUN_COMMAND` granted
-in Android Settings, and `allow-external-apps=true` in
+acts: a Termux build that includes the RUN_COMMAND API (below),
+bridge enabled, `com.termux.permission.RUN_COMMAND` granted to
+Frecency, and `allow-external-apps=true` in
 `~/.termux/termux.properties`. Results return through a
 token-bound, exactly-once `PendingIntent` to a non-exported
 receiver; forged, late or duplicate results are dropped and
 counted. Timeout reports outcome unknown, never success.
-`termuxStatus` (explicit grant only) reports presence, permission
-and the run registry; `allow-external-apps` is unverifiable
-before a run and is reported as such.
+`termuxStatus` (explicit grant only) reports presence, variant,
+API availability, permission and the run registry;
+`allow-external-apps` is unverifiable before a run and is
+reported as such.
+
+**Termux variant matters.** The Google Play build strips the
+whole RUN_COMMAND API for Play review: it defines no
+`com.termux.permission.RUN_COMMAND` and has no
+`com.termux.app.RunCommandService`, so there is nothing to
+grant — no dialog ever shows, no Settings toggle exists, and
+`pm grant` fails with "Unknown permission". Only the F-Droid
+and GitHub builds define it. Frecency probes the installed
+build (permission definition + service presence) and
+classifies it in `termuxStatus` as `variant` (`google_play` /
+`run_command` / `unknown_no_run_command` / `not_installed`)
+with `runCommandApiAvailable`, `runCommandServicePresent` and
+a plain `detail`. `termuxRun` checks API availability before
+the permission check and fails `bridge_target_unavailable`
+naming the variant switch; the Bridges checklist shows the
+API as Missing with the reason and hides the futile Grant
+button. Switching variant means a different signer: back up
+the Termux home first, uninstall the Play build, install the
+F-Droid/GitHub build, restore, and use matching plugins. The
+Muse SSH route into Termux is unaffected by the variant.
 
 ## Tasker
 
@@ -249,7 +272,10 @@ Two new declared permissions, both defined by the target app,
 default ungranted, and useless until the owner enables the
 bridge and grants them: `com.termux.permission.RUN_COMMAND` and
 `net.dinglisch.android.tasker.PERMISSION_RUN_TASKS`. Without the
-declarations the bridges could never function. Merged permission
+declarations the bridges could never function. The
+`RUN_COMMAND` declaration is kept even though the Google Play
+Termux build does not define it: it is required for the
+F-Droid/GitHub builds and harmless otherwise. Merged permission
 total goes from 22 to 24. New exported components are the Tasker
 inbound receiver, Locale plugin edit/fire pair, share activity
 and own-shortcut activity, each checked as described above; the
