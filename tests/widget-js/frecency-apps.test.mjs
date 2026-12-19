@@ -439,9 +439,11 @@ function direction(degrees, radius = 118) {
         y: CENTRE.y + radius * Math.sin(radians),
     };
 }
-// ITEMS initials are G,G,C,C: two sectors, C west (135deg),
-// G east (45deg). Single common letters, no ranges.
-const SECTOR = {C: 135, G: 45};
+// ITEMS categories: Productivity x2 (representative Gmail,
+// the most-used), Travel/Media singletons. One category
+// sector (Productivity, west 135deg) plus one letter-fill
+// sector (C, representative Calendar, east 45deg).
+const SECTOR = {Prod: 135, C: 45};
 function pointer(w, type, x, y) {
     w.byId.gesture.dispatch(type, {
         pointerId: 1, clientX: x, clientY: y,
@@ -462,14 +464,17 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
     assert.equal(w.byId.clear.hidden, true, "no filter chip after a plain hold");
 }
 
-// --- One swipe direction live-narrows by starting letter;
-//     release keeps the filter; dock apps appear while
-//     filtering; the chip clears it.
+// --- One swipe direction semantic-pre-filters the whole
+//     pool: toward Gmail = Productivity or G-initial, in
+//     frecency order; release keeps it; dock apps appear
+//     while filtering; the chip clears it.
 {
     const w = await loadedWidget();
     down(w);
-    moveTo(w, direction(SECTOR.G));
-    assert.deepEqual(labels(w), ["Google Maps", "Gmail"], "G narrows live");
+    moveTo(w, direction(SECTOR.Prod));
+    assert.deepEqual(labels(w),
+        ["Google Maps", "Gmail", "Calendar"],
+        "like Gmail: G-initial plus Productivity, frecency order");
     moveTo(w, direction(SECTOR.C));
     assert.deepEqual(labels(w), ["Calendar", "Camera"],
         "C includes the dock app while filtering");
@@ -477,7 +482,7 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
     assert.deepEqual(labels(w), ["Calendar", "Camera"], "release keeps filter");
     assert.equal(w.byId.search.value, "", "filter is not a query string");
     assert.equal(w.byId.clear.hidden, false, "filter chip visible");
-    assert.match(w.byId.clear.textContent, /^C/, "chip names the letter");
+    assert.match(w.byId.clear.textContent, /^Calendar/, "chip names the representative app");
     w.byId.clear.dispatch("click");
     assert.equal(labels(w).length, 3, "chip clears back to unfiltered");
 }
@@ -487,12 +492,12 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
 {
     const w = await loadedWidget();
     down(w);
-    moveTo(w, direction(SECTOR.G));
-    assert.equal(labels(w).length, 2, "G narrows");
+    moveTo(w, direction(SECTOR.Prod));
+    assert.equal(labels(w).length, 3, "like-Gmail narrows the pool");
     moveTo(w, CENTRE);
     assert.equal(labels(w).length, 3, "centre clears the selection");
     moveTo(w, direction(-90));
-    assert.equal(labels(w).length, 3, "north selects no letter");
+    assert.equal(labels(w).length, 3, "north selects no sector");
     up(w, direction(-90));
     assert.equal(w.byId.clear.hidden, true, "no filter kept");
 }
@@ -505,15 +510,16 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
     up(w, direction(SECTOR.C));
     assert.deepEqual(labels(w), ["Calendar", "Camera"], "C kept");
     down(w);
-    moveTo(w, direction(SECTOR.G));
-    assert.deepEqual(labels(w), ["Google Maps", "Gmail"], "G live");
+    moveTo(w, direction(SECTOR.Prod));
+    assert.deepEqual(labels(w),
+        ["Google Maps", "Gmail", "Calendar"], "like-Gmail live");
     pointer(w, "pointercancel", 670, 34);
     assert.deepEqual(labels(w), ["Calendar", "Camera"],
         "cancel restores the previous filter");
 }
 
-// --- Letter filter in a tall cell refills dividers over
-//     the filtered set, dock apps included while filtering.
+// --- Swipe filter in a tall cell refills dividers over
+//     the pre-filtered set, dock apps included.
 {
     const w = await tallWidget(ITEMS);
     assert.deepEqual(flow(w),
@@ -524,7 +530,7 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
     moveTo(w, direction(SECTOR.C));
     assert.deepEqual(flow(w),
         ["|Productivity", "Calendar", "|Media", "Camera"],
-        "letter filter regroups with refilled dividers");
+        "swipe filter regroups with refilled dividers");
     up(w, direction(SECTOR.C));
     w.byId.clear.dispatch("click");
     assert.deepEqual(flow(w),
@@ -533,7 +539,8 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
         "clearing restores the unfiltered grouping");
 }
 
-// --- Many initials: seven most common letters, no Other.
+// --- No categories: letter neighborhoods anchored by
+//     representative apps fill the seven sectors.
 {
     const pool = [];
     const add = (letter, n) => {
@@ -552,17 +559,55 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
     down(w);
     const chips = w.byId.letters.children
         .filter(c => c.className.includes("group-chip"))
-        .map(c => c.textContent);
+        .map(c => c.children[1].children[0].textContent + "|" +
+            c.children[1].children[1].textContent);
     assert.deepEqual(chips,
-        ["A 3", "C 4", "G 3", "M 4", "P 2", "S 5", "T 2"],
-        "seven most common initials alphabetical, no Other");
+        ["Aapp0|A apps \u00b7 3", "Capp0|C apps \u00b7 4",
+            "Gapp0|G apps \u00b7 3", "Mapp0|M apps \u00b7 4",
+            "Papp0|P apps \u00b7 2", "Sapp0|S apps \u00b7 5",
+            "Tapp0|T apps \u00b7 2"],
+        "representative app anchors each letter sector");
     // T is the eastmost (7th) sector, centre ~13 degrees.
     // Q/Z initials have no sector: search reaches them.
     moveTo(w, direction(13));
     assert.deepEqual(labels(w).sort(),
         ["Tapp0", "Tapp1"],
-        "eastmost sector is a real letter, not a bucket");
+        "eastmost sector pre-filters to T-initial apps");
     up(w, direction(13));
+}
+
+// --- Semantic pre-filter, not post-filter: a category
+//     member ranked below the unfiltered page cut appears
+//     when swiping toward its representative, because the
+//     whole pool is filtered before top-N is picked.
+{
+    const pool = [
+        {label: "WhatsApp", category: "Social",
+            component: "com.example.wa/.Main"},
+        ...Array.from({length: 50}, (_, i) => ({
+            label: "Filler " + i, category: "Filler",
+            component: "com.example.f" + i + "/.Main",
+        })),
+        {label: "Messenger", category: "Social",
+            component: "com.example.msg/.Main"},
+        {label: "WeChat", category: "Social",
+            component: "com.example.wc/.Main"},
+    ];
+    const w = await tallWidget(pool);
+    assert.equal(labels(w).includes("Messenger"), false,
+        "below the unfiltered top-N cut");
+    down(w);
+    // Sectors alphabetical by category: Filler west,
+    // Social east.
+    moveTo(w, direction(45));
+    assert.deepEqual(labels(w), ["WhatsApp", "Messenger", "WeChat"],
+        "like WhatsApp pre-filters pool, frecency order");
+    assert.deepEqual(flow(w),
+        ["|Social", "WhatsApp", "Messenger", "WeChat"],
+        "top-N of the filtered set, categorized");
+    up(w, direction(45));
+    assert.match(w.byId.clear.textContent, /^WhatsApp/,
+        "chip names the representative");
 }
 
 // --- Unified options (0.75.0): columns/iconSizeDp override

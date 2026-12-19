@@ -151,6 +151,11 @@ internal object DikcizActivationPins {
             "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
         ),
         "frecency-apps" to setOf(
+            // 0.82.0: radial semantic pre-filter — sectors
+            // anchored by representative apps (category /
+            // starting letter), whole pool filtered before
+            // top-N. Fields version unchanged.
+            "8ea0e061515f58040748e90b26d6a9713dfe3ca1a7a10c0ffb625fe727ce3c4e",
             // 0.81.0: one cluster per category in the top-N
             // (no repeated dividers); radial filter drops the
             // "Other" bucket for seven real initials.

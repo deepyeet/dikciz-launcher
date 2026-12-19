@@ -12,20 +12,17 @@
     const SEARCH_ROW_HEIGHT = 46;
     let items = [];
     let query = "";
-    // Radial letter filter: one swipe direction picks a
-    // sector, or null. Sectors are the seven most common
-    // initials in the pool itself (single letters, e.g.
-    // "S") — no alphabet ranges to decode, and no "Other"
-    // bucket: that was every remaining initial lumped
-    // together (half the pool), which filters to nothing
-    // meaningful. Apps whose initial has no sector are
-    // reached by typing in search; the radial is a speed
-    // shortcut for common letters only. Counts are
-    // pool-wide, and a picked sector shows that letter's
-    // top-N by frecency, categorized — including apps not
-    // on the unfiltered page. {label, letters:Set} narrows
-    // the grid by label initial and persists after release
-    // until cleared; it is not a query string.
+    // Radial semantic pre-filter (0.82.0): one swipe
+    // direction picks a sector anchored by a representative
+    // app you recognize (icon + name), not a letter to
+    // decode. The sector pre-filters the WHOLE pool —
+    // before the page-sized top-N cut — to apps related to
+    // the representative: same category, or same starting
+    // letter. The filtered pool stays frecency-sorted and
+    // render() then picks its top-N and categorizes those,
+    // exactly like search. {label, category, initial}
+    // persists after release until cleared; it is not a
+    // query string.
     let groupFilter = null;
     // loading | ready | empty | consent | error. The widget
     // always paints one of these states; it is never a blank
@@ -80,21 +77,22 @@
     function initialOf(label) {
         return String(label || "").trim().slice(0, 1).toUpperCase();
     }
-    function inGroup(label, group) {
+    function inGroup(item, group) {
         if (!group) return true;
-        return group.letters.has(initialOf(label));
+        return (!!group.category && item.category === group.category) ||
+            initialOf(item.label) === group.initial;
     }
     // The pool is every launchable app (0.75.0), so search
     // and letter filtering never miss an app for ranking
     // below a page-sized cut. Predictive-dock apps are in
     // the pool flagged dock: hidden only in the unfiltered
     // view (the dock already shows them), included the
-    // moment a search or letter filter is active.
+    // moment a search or swipe filter is active.
     function visibleItems() {
         const filtering = !!query || !!groupFilter;
         return items.filter(item =>
             (filtering || !item.dock) &&
-            inGroup(item.label, groupFilter) &&
+            inGroup(item, groupFilter) &&
             fuzzyMatches(item.label, query));
     }
     // Category grouping for a tall cell, one cluster per
@@ -348,7 +346,7 @@
         if (grouped) {
             // Strict grid, top-N fits one page, no scroll:
             // take the top `count` apps by frecency (the
-            // filtered set when searching / letter-filtering,
+            // filtered set when searching / swipe-filtering,
             // so search picks its own top-N), weakly
             // categorize exactly those, and mark cluster
             // starts with overlay edge markers. Dividers
@@ -448,37 +446,86 @@
         groupFilter = null;
         applyQuery("");
     });
-    // Radial letter filter: hold Aa and a semicircle opens
-    // around the hold point, opening downward because Aa
-    // sits in the top corner. Sectors are computed from the
-    // pool: the seven most common initials as single
-    // letters (you swipe at the letter the app starts with
-    // — no alphabet-range decoding, no "Other" bucket).
-    // Chips show the letter and how many pool apps it
-    // holds. One swipe direction
-    // is the whole input: crossing into a sector live-narrows
-    // the grid behind the translucent arc, sweeping
+    // Radial semantic pre-filter: hold Filter and a
+    // semicircle opens around the hold point, opening
+    // downward because the button sits in the top corner.
+    // Sectors are semantic neighborhoods anchored by a
+    // representative app: the most-used app of each of the
+    // seven categories with the most aggregate usage
+    // (sum of 1/(rank+1) over the frecency-sorted pool, so
+    // usage decides which neighborhoods earn a direction).
+    // Sector order is alphabetical by category, so a
+    // direction stays put as usage shifts — muscle memory
+    // survives even if the representative app changes.
+    // Fewer than seven categories: remaining sectors are
+    // starting-letter neighborhoods anchored by their
+    // most-used app. Swiping toward a representative
+    // pre-filters the whole pool to its category or its
+    // starting letter; the grid behind the arc live-narrows
+    // to that set's frecency top-N, categorized. Sweeping
     // re-narrows, centre clears, release keeps the filter
-    // (search-row chip clears it). No query string is built;
-    // plain hold changes nothing; cancel restores.
+    // (search-row chip clears it). No query string is
+    // built; plain hold changes nothing; cancel restores.
     let groups = [];
     function computeGroups() {
-        const counts = new Map();
-        for (const item of items) {
-            const initial = initialOf(item.label) || "#";
-            counts.set(initial, (counts.get(initial) || 0) + 1);
+        const categories = new Map();
+        items.forEach((item, rank) => {
+            if (!item.category) return;
+            let entry = categories.get(item.category);
+            if (!entry) {
+                entry = {category: item.category, representative: item,
+                    score: 0, count: 0};
+                categories.set(item.category, entry);
+            }
+            entry.score += 1 / (rank + 1);
+            entry.count += 1;
+        });
+        const sectors = [...categories.values()]
+            .filter(entry => entry.count >= 2)
+            .sort((a, b) => b.score - a.score ||
+                a.category.localeCompare(b.category))
+            .slice(0, 7)
+            .sort((a, b) => a.category.localeCompare(b.category))
+            .map(entry => ({
+                label: entry.representative.label,
+                detail: entry.category + " / " +
+                    initialOf(entry.representative.label),
+                category: entry.category,
+                initial: initialOf(entry.representative.label),
+                representative: entry.representative,
+            }));
+        if (sectors.length < 7) {
+            const usedInitials = new Set(sectors.map(g => g.initial));
+            const byInitial = new Map();
+            for (const item of items) {
+                const initial = initialOf(item.label) || "#";
+                if (usedInitials.has(initial)) continue;
+                if (!byInitial.has(initial)) {
+                    byInitial.set(initial, {initial, representative: item,
+                        count: 0});
+                }
+                byInitial.get(initial).count += 1;
+            }
+            const letters = [...byInitial.values()]
+                .filter(entry => entry.count >= 2)
+                .sort((a, b) => b.count - a.count ||
+                    a.initial.localeCompare(b.initial))
+                .slice(0, 7 - sectors.length)
+                .sort((a, b) => a.initial.localeCompare(b.initial))
+                .map(entry => ({
+                    label: entry.representative.label,
+                    detail: entry.initial + " apps",
+                    category: null,
+                    initial: entry.initial,
+                    representative: entry.representative,
+                }));
+            sectors.push(...letters);
         }
-        // Seven most common initials, any script (a CJK or
-        // digit initial common enough earns its own sector
-        // labelled with itself). No "Other" sector.
-        const top = [...counts.keys()]
-            .sort((a, b) => counts.get(b) - counts.get(a) ||
-                a.localeCompare(b))
-            .slice(0, 7);
-        return top.sort().map(letter => ({
-            label: letter, letters: new Set([letter]),
-            count: counts.get(letter),
-        }));
+        for (const sector of sectors) {
+            sector.count = items.filter(item =>
+                inGroup(item, sector)).length;
+        }
+        return sectors;
     }
     // Sector geometry, screen angles (atan2, y down): the
     // semicircle runs west (180) through south (90) to east
@@ -494,8 +541,38 @@
         groupChips = groups.map(group => {
             const chip = document.createElement("span");
             chip.className = "group-chip";
-            chip.textContent = group.label + " " + group.count;
             chip.dataset.group = group.label;
+            const iconBox = document.createElement("span");
+            iconBox.className = "chip-icon";
+            iconBox.textContent =
+                initialOf(group.representative.label) || "?";
+            const text = document.createElement("span");
+            text.className = "chip-text";
+            const name = document.createElement("span");
+            name.className = "chip-name";
+            name.textContent = group.label;
+            const detail = document.createElement("span");
+            detail.className = "chip-detail";
+            detail.textContent = group.detail + " \u00b7 " + group.count;
+            text.append(name, detail);
+            chip.append(iconBox, text);
+            const component = group.representative.component;
+            if (component) {
+                const showIcon = pngBase64 => {
+                    if (typeof pngBase64 !== "string" || !pngBase64) return;
+                    const image = document.createElement("img");
+                    image.alt = "";
+                    image.width = image.height = 30;
+                    image.src = "data:image/png;base64," + pngBase64;
+                    if (iconBox.parentNode) iconBox.replaceWith(image);
+                    image.className = "chip-icon-img";
+                };
+                if (iconCache.has(component)) {
+                    showIcon(iconCache.get(component));
+                } else {
+                    queueIcon(component, showIcon, 30);
+                }
+            }
             lettersBox.append(chip);
             return chip;
         });
@@ -536,7 +613,7 @@
             .catch(() => { declaredGestureRegion = ""; });
     }
     // Centre of the semicircle: the hold point, shifted
-    // inward so the arc fits the card (Aa is in the corner,
+    // inward so the arc fits the card (the button is in the corner,
     // so an unshifted arc would clip east and north).
     function computeRadialCentre(clientX, clientY) {
         const pad = letterPad.getBoundingClientRect();
@@ -561,8 +638,9 @@
         centreDot.style.top = radialCentre.y + "px";
         centreDot.classList.toggle("selected", selectedGroup === null);
         gestureQuery.textContent = selectedGroup
-            ? selectedGroup.label + " apps (" + selectedGroup.count + ")"
-            : "Swipe toward a letter";
+            ? "Like " + selectedGroup.label + " (" + selectedGroup.detail +
+                ", " + selectedGroup.count + " apps)"
+            : "Swipe toward an app like the one you want";
     }
     // Direction -> group, or null inside the centre / above
     // the semicircle. Pure geometry, pinned by the harness.
@@ -611,7 +689,8 @@
         rebuildChips();
         if (groupFilter) {
             const fresh = groups.find(group =>
-                group.label === groupFilter.label);
+                group.category === groupFilter.category &&
+                group.initial === groupFilter.initial);
             if (fresh) groupFilter = fresh;
             selectedGroup = groupFilter;
         } else {

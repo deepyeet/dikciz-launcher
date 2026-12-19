@@ -7,6 +7,23 @@ nav_order: 10
 
 # Changelog
 
+## [0.82.0] - 2026-12-19
+
+### Changed
+
+- **Frequent widget swipe is a semantic pre-filter**:
+  holding **Filter** opens a semicircle of representative
+  apps (icon + name) — the most-used app of each of the
+  seven categories with the most aggregate usage, ordered
+  alphabetically by category so directions stay put.
+  Swiping toward a representative pre-filters the whole
+  app pool to apps related to it (same category, or same
+  starting letter) before the page-sized cut; the result
+  stays frecency-sorted and the widget shows its top N,
+  categorized, exactly like search. Fewer than seven
+  categories: remaining sectors are starting-letter
+  neighborhoods anchored by their most-used app.
+
 ## [0.81.0] - 2026-12-19
 
 ### Changed

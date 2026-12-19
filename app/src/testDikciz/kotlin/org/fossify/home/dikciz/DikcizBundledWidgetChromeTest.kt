@@ -64,7 +64,7 @@ class DikcizBundledWidgetChromeTest {
     }
 
     @Test
-    fun frequentAppsHasSearchAndRadialLetterGroupFilter() {
+    fun frequentAppsHasSearchAndRadialSemanticPreFilter() {
         val html = source("frecency-apps", "index.html")
         val script = source("frecency-apps", "script.js")
         val css = source("frecency-apps", "style.css")
@@ -80,9 +80,10 @@ class DikcizBundledWidgetChromeTest {
         assertTrue(script.contains("kind: \"frecency\", limit: 512"))
         assertTrue(script.contains("weaklyGrouped"))
         assertTrue(script.contains("computeGroups"))
-        // Gesture: radial letter-group filter, not text
-        // input. Pointer capture, release keeps the group
-        // filter, cancel restores the previous filter.
+        // Gesture: radial semantic pre-filter anchored by
+        // representative apps, not text input. Pointer
+        // capture, release keeps the filter, cancel
+        // restores the previous filter.
         // Nothing registers on pointerdown; direction from
         // the hold point selects a group sector.
         assertTrue(script.contains("setPointerCapture"))
@@ -91,6 +92,8 @@ class DikcizBundledWidgetChromeTest {
         assertFalse(script.contains("A-D"))
         assertTrue(script.contains("groupAt"))
         assertTrue(script.contains("inGroup"))
+        assertTrue(script.contains("representative"))
+        assertTrue(html.contains(">Filter</button>"))
         val pointerDown = script
             .substringAfter("addEventListener(\"pointerdown\"")
             .substringBefore("addEventListener(\"pointermove\"")
