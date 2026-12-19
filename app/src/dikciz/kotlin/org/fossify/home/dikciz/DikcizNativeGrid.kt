@@ -392,7 +392,7 @@ internal object DikcizGridLayoutEngine {
         if (span <= 1 || count % span != 0) {
             return index.coerceIn(FIRST_INDEX, count - span)
         }
-        val snapped = Math.round(index.toDouble() / span) * span
+        val snapped = (Math.round(index.toDouble() / span) * span).toInt()
         return snapped.coerceIn(FIRST_INDEX, count - span)
     }
 
