@@ -1027,7 +1027,7 @@ WebView invocation: `await frecency.command("agentCardsPolicy", fields)`. Headle
 
 ## frecency_app_action
 
-Run one app action on a launchable component: launch, addShortcut, appInfo, uninstall, or forceStop. Force stop needs root and reports root_unavailable otherwise. Uninstall hands off to Android, which asks for its own confirmation.
+Run one app action on a launchable component: launch, addShortcut, appInfo, uninstall, or forceStop. Force stop prefers the Shizuku shell bridge when ready, else root, and reports root_unavailable when neither is available. Uninstall asks Android to show its confirmation dialog; outcome uninstall_confirmation_requested means dispatched, not removed — removal is observed and logged separately.
 
 Ordinary command: `appAction`. [Token scope definitions](token-permissions.md#appaction). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -1237,7 +1237,7 @@ WebView invocation: `await frecency.command("appCatalogue", fields)`. Headless J
 
 ## frecency_app_icon
 
-Read launchable activity icons as bounded encoded images. Use `component` for one icon or `components` (up to 32) for a batch in one round trip; batch results are keyed by component under `icons`. `sizePixels` defaults to 64, accepts 16 through 128, and buckets to 64/96/128. `format` is `png` (default) or `webp` (smaller). Works through the shared HTML and network command API.
+Read launchable activity icons as bounded encoded images. Use component for one icon or components (up to 32) for a batch in one round trip; results keyed by component under icons. sizePixels defaults to 64, accepts 16 through 128, and buckets to 64/96/128. format png (default) or webp (smaller). Works through the shared HTML and network command API.
 
 Ordinary command: `appIcon`. [Token scope definitions](token-permissions.md#appicon). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -1247,11 +1247,52 @@ WebView invocation: `await frecency.command("appIcon", fields)`. Headless JavaSc
 | --- | --- | --- | --- | --- |
 | `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
 | `component` | No | `string` | `Not declared` | Exact launchable component from appCatalogue. {"maxLength": 512} |
-| `components` | No | `array` | `Not declared` | Up to 32 exact launchable components from appCatalogue. |
-| `format` | No | `string` | `png` | `png` or `webp`. |
-| `sizePixels` | No | `integer` | `64` | {"maximum": 128, "minimum": 16} |
+| `components` | No | `array` | `Not declared` | See the complete schema below. {"maxItems": 32, "minItems": 1} |
+| `format` | No | `string` | `Not declared` | png or webp. {"maxLength": 8} |
+| `sizePixels` | No | `integer` | `64` | See the complete schema below. {"maximum": 128, "minimum": 16} |
 
-One of `component` or `components` is required.
+
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
+      "type": "boolean"
+    },
+    "component": {
+      "description": "Exact launchable component from appCatalogue.",
+      "maxLength": 512,
+      "type": "string"
+    },
+    "components": {
+      "items": {
+        "description": "Exact launchable component from appCatalogue.",
+        "maxLength": 512,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "minItems": 1,
+      "type": "array"
+    },
+    "format": {
+      "description": "png or webp.",
+      "maxLength": 8,
+      "type": "string"
+    },
+    "sizePixels": {
+      "default": 64,
+      "maximum": 128,
+      "minimum": 16,
+      "type": "integer"
+    }
+  },
+  "required": [],
+  "type": "object"
+}
+```
 
 ## frecency_app_shortcuts
 
@@ -2393,7 +2434,7 @@ WebView invocation: `await frecency.command("categorySuggest", fields)`. Headles
 
 ## frecency_chrome_get
 
-Read the native chrome configuration: dockMode (static, recents, frecency or predictive), dockCount, dockHeightDp, dockShowLabels, pageIndicatorMode (auto, compact, overlay, autoHide or hidden), the ordered chromeShortcuts mini-shortcut row, and usageAccessAvailable for the recents/frecency/predictive dock. Returns configuration only, never the dock app list or usage data.
+Read the native chrome configuration: dockMode (static, recents, frecency or predictive), dockCount, dockHeightDp, dockShowLabels, rememberLastPage, groupAutoSort, pageIndicatorMode (auto, compact, overlay, autoHide or hidden), the ordered chromeShortcuts mini-shortcut row, and usageAccessAvailable for the recents/frecency/predictive dock. Returns configuration only, never the dock app list or usage data.
 
 Ordinary command: `chromeGet`. [Token scope definitions](token-permissions.md#chromeget). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -2427,7 +2468,7 @@ WebView invocation: `await frecency.command("chromeGet", fields)`. Headless Java
 
 ## frecency_chrome_set
 
-Partially update the native chrome configuration; at least one field is required and omitted fields keep their values. dockMode static hides the native dock row (page dock widgets only), recents shows most recently foregrounded apps, frecency ranks by frequency plus recency, predictive puts next-app suggestions first and fills remaining slots from the frecency ranking (computed even with no suggestions widget placed; hidden/excluded/dont-learn never appear); the dynamic modes need Android usage access for their ranking and exclude Frecency itself. dockCount is 1 to 16 (the row scrolls horizontally past the screen width). dockHeightDp is the dock row height, 48 to 96, default 64; icons match the frequent-apps grid (48dp at the default height) with no pill background. dockShowLabels shows text labels under bottom chrome shortcut icons only (default false; toggle tiles always label; the frequent/recents dock row never labels). pageIndicatorMode auto is the full rail, compact shrinks it in layout, overlay floats it over the page, autoHide (default) floats it over the page taking no layout space and fades it after page changes, hidden removes it. Both axes use the same mode; a rail appears only when its axis has at least two pages. chromeShortcuts replaces the whole bottom mini-shortcut row (0 to 8 entries; empty hides the row unless page indicators are also hidden, in which case one launcher-control pill stays as a touch path to settings): each entry is {kind:app, component, label?} with a component from frecency_app_catalogue, {kind:action, action:appDrawer|pageSearch|assistant|launcherControl, label?}, {kind:toggle, toggle:mcp|tsnet|accessibilityGate|notificationGate|doNotDisturb|flashlight|safeMode, label?} quick-toggle tile with live state, or {kind:page, pageId, label?}. Saved under launcher.chrome; builds before 0.40.0 preserve but ignore it. Blocked in safe mode.
+Partially update the native chrome configuration; at least one field is required and omitted fields keep their values. dockMode static hides the native dock row (page dock widgets only), recents shows most recently foregrounded apps, frecency ranks by frequency plus recency, predictive puts next-app suggestions first and fills remaining slots from the frecency ranking (computed even with no suggestions widget placed; hidden/excluded/dont-learn never appear); the dynamic modes need Android usage access for their ranking and exclude Frecency itself. dockCount is 1 to 16 (the row scrolls horizontally past the screen width). dockHeightDp is the dock row height, 48 to 96, default 64; icons match the frequent-apps grid (48dp at the default height) with no pill background. dockShowLabels shows text labels under bottom chrome shortcut icons only (default false; toggle tiles always label; the frequent/recents dock row never labels). rememberLastPage (default true) returns Home to the last selected page instead of the home page, across app launches and process death. groupAutoSort (default true) is the global default for in-group member order: pins first, then frecency plus next-app prediction, hysteresis-stable; a group widget autoSort field overrides it per group. pageIndicatorMode auto is the full rail, compact shrinks it in layout, overlay floats it over the page, autoHide (default) floats it over the page taking no layout space and fades it after page changes, hidden removes it. Both axes use the same mode; a rail appears only when its axis has at least two pages. chromeShortcuts replaces the whole bottom mini-shortcut row (0 to 8 entries; empty hides the row unless page indicators are also hidden, in which case one launcher-control pill stays as a touch path to settings): each entry is {kind:app, component, label?} with a component from frecency_app_catalogue, {kind:action, action:appDrawer|pageSearch|assistant|launcherControl, label?}, {kind:toggle, toggle:mcp|tsnet|accessibilityGate|notificationGate|doNotDisturb|flashlight|safeMode|shizuku|termux, label?} quick-toggle tile with live state, or {kind:page, pageId, label?}. Saved under launcher.chrome; builds before 0.40.0 preserve but ignore it. Blocked in safe mode.
 
 Ordinary command: `chromeSet`. [Token scope definitions](token-permissions.md#chromeset). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -2442,7 +2483,9 @@ WebView invocation: `await frecency.command("chromeSet", fields)`. Headless Java
 | `dockHeightDp` | No | `integer` | `Not declared` | Dock row height in dp, 48 to 96, default 64. {"maximum": 96, "minimum": 48} |
 | `dockMode` | No | `string` | `Not declared` | Dock row mode: static, recents, frecency or predictive. {"maxLength": 32} |
 | `dockShowLabels` | No | `boolean` | `Not declared` | Show text labels under dock icons. |
+| `groupAutoSort` | No | `boolean` | `Not declared` | Global default: auto-sort group members by frecency and prediction (default true). |
 | `pageIndicatorMode` | No | `string` | `Not declared` | Page indicator mode: auto, compact, overlay, autoHide or hidden. {"maxLength": 32} |
+| `rememberLastPage` | No | `boolean` | `Not declared` | Return Home to the last selected page (default true). |
 
 
 
@@ -2486,7 +2529,7 @@ WebView invocation: `await frecency.command("chromeSet", fields)`. Headless Java
             "type": "string"
           },
           "toggle": {
-            "description": "Quick toggle for kind toggle: mcp, tsnet, accessibilityGate, notificationGate, doNotDisturb, flashlight or safeMode.",
+            "description": "Quick toggle for kind toggle: mcp, tsnet, accessibilityGate, notificationGate, doNotDisturb, flashlight, safeMode, shizuku or termux.",
             "type": "string"
           }
         },
@@ -2520,10 +2563,18 @@ WebView invocation: `await frecency.command("chromeSet", fields)`. Headless Java
       "description": "Show text labels under dock icons.",
       "type": "boolean"
     },
+    "groupAutoSort": {
+      "description": "Global default: auto-sort group members by frecency and prediction (default true).",
+      "type": "boolean"
+    },
     "pageIndicatorMode": {
       "description": "Page indicator mode: auto, compact, overlay, autoHide or hidden.",
       "maxLength": 32,
       "type": "string"
+    },
+    "rememberLastPage": {
+      "description": "Return Home to the last selected page (default true).",
+      "type": "boolean"
     }
   },
   "type": "object"
@@ -3185,7 +3236,7 @@ WebView invocation: `await frecency.command("crashLogs", fields)`. Headless Java
 
 ## frecency_data_projection
 
-Read one narrow data projection: agenda (calendar instances in the next hours, title/begin/end/allDay/location only), contacts (display name, starred, hasPhone only; never numbers or emails), frecency (whole launchable pool ranked by frecency: label, component, package, app-group category or null, predictive-dock flag; hidden apps excluded, no counts or scores), notifications (the policy-filtered important projection, no action tokens), device (battery/charging/storage/network), clock (time, timezone, next alarm), muse (bridge/app state, pending Muse notification count or null when unknown, Frecency approvals pending; counts and booleans only, never notification content) or weather (current/today/hourly/daily for a manually chosen city via Open-Meteo; no location permission, city and units are request parameters). Agenda/contacts need the Android read permission plus phone enrolment and degrade to state=unavailable with a reason. Placed widgets need a per-widget consent for this exact kind and source; other actors need the explicit command.dataProjection.kind.<kind> grant. No bundle includes projections.
+Read one narrow data projection: agenda (calendar instances in the next hours, title/begin/end/allDay/location only), contacts (display name, starred, hasPhone only; never numbers or emails), frecency (whole launchable pool ranked by frecency: label, component, package, app category or null, predictive-dock flag; hidden apps excluded, no counts or scores), notifications (the policy-filtered important projection, no action tokens), device (battery/charging/storage/network), clock (time, timezone, next alarm), muse (bridge/app state, pending Muse notification count or null when unknown, Frecency approvals pending; counts and booleans only, never notification content) or weather (current/today/hourly/daily for a manually chosen city via Open-Meteo; no location permission, city and units are request parameters). Agenda/contacts need the Android read permission plus phone enrolment and degrade to state=unavailable with a reason. Placed widgets need a per-widget consent for this exact kind and source; other actors need the explicit command.dataProjection.kind.<kind> grant. No bundle includes projections.
 
 Ordinary command: `dataProjection`. [Token scope definitions](token-permissions.md#dataprojection). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -4643,7 +4694,6 @@ WebView invocation: `await frecency.command("htmlWidgetRendererCrash", fields)`.
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
-| `topCount` | No | `integer` | `Not declared` | Categories widget top-frecency row size for widgetManage patch: 0 to 16, or null for one row of the effective column count. {"maximum": 16, "minimum": 0} |
 | `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maxLength": 256} |
 
 
@@ -6351,7 +6401,7 @@ WebView invocation: `await frecency.command("policyValidate", fields)`. Headless
 
 ## frecency_privileged_get
 
-Read privileged surface state: accessibility/notification gates and epochs, dormant-holder suspension, and the per-app notification policy with migration proposals. Owner-only and non-delegable: explicit command.privilegedGet grants are inert. Works in safe mode.
+Read privileged surface state: accessibility/notification/Shizuku gates and epochs, dormant-holder suspension, and the per-app notification policy with migration proposals. Owner-only and non-delegable: explicit command.privilegedGet grants are inert. Works in safe mode.
 
 Ordinary command: `privilegedGet`. [Token scope definitions](token-permissions.md#privilegedget). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -6380,7 +6430,7 @@ WebView invocation: `await frecency.command("privilegedGet", fields)`. Headless 
 
 ## frecency_privileged_update
 
-Update privileged surface state. Owner-only. Gate enablement, dormant-holder reaffirmation and reset are phone-only enrolment acts refused for owner tokens and jobs; notification policy is sensitive admin (owner token allowed). patch fields: reset, accessibility{enabled}, notification{enabled}, notificationPolicy{defaultMode,apps,replyAllowedApps,actionAllowedApps,mediaAllowedApps,importantWidgetAddresses}, reaffirmHolders (feature:holder ids). Optional expectedRevision CAS from privilegedGet. Enabling a gate bumps its dormant-grant epoch: pre-existing scoped/script holders are suspended until reaffirmed on the phone.
+Update privileged surface state. Owner-only. Gate enablement, dormant-holder reaffirmation and reset are phone-only enrolment acts refused for owner tokens and jobs; notification policy is sensitive admin (owner token allowed). patch fields: reset, accessibility{enabled}, notification{enabled}, shizuku{enabled}, notificationPolicy{defaultMode,apps,replyAllowedApps,actionAllowedApps,mediaAllowedApps,importantWidgetAddresses}, reaffirmHolders (feature:holder ids). Optional expectedRevision CAS from privilegedGet. Enabling a gate bumps its dormant-grant epoch: pre-existing scoped/script holders are suspended until reaffirmed on the phone.
 
 Ordinary command: `privilegedUpdate`. [Token scope definitions](token-permissions.md#privilegedupdate). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -8194,7 +8244,7 @@ WebView invocation: `await frecency.command("shareSend", fields)`. Headless Java
 
 ## frecency_shell
 
-Run a command through su by default, or as the launcher app user when root is false.
+Run a shell command. backend selects the identity: app (launcher user), root (su), or shizuku (ADB shell uid 2000 via the owner-gated Shizuku bridge; refused when the bridge is disabled, not running, ungranted, or root-mode). Without backend, root=true means su and root absent/false means the app user. Shizuku runs are capped at 120s and 256KiB output and refuse plainly destructive package/device commands.
 
 Ordinary command: `shell`. [Token scope definitions](token-permissions.md#shell). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -8204,9 +8254,10 @@ WebView invocation: `await frecency.command("shell", fields)`. Headless JavaScri
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Return a slim acknowledgement (ok, scalar fields, nested key names, full-result byte size) instead of full structured content. Stripped before dispatch; default false keeps full state. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
+| `backend` | No | `string` | `Not declared` | Shell identity: app, root or shizuku (ADB shell uid 2000, owner-gated bridge). {"maxLength": 16} |
 | `command` | Yes | `string` | `Not declared` | Command run by Frecency. Root is requested by default. {"maxLength": 8192} |
 | `maxOutputBytes` | No | `integer` | `65536` | Maximum combined stdout and stderr bytes. Defaults to 65536; maximum 1048576. {"maximum": 1048576, "minimum": 1} |
-| `root` | No | `boolean` | `Not declared` | Run through su. Defaults to true. False runs as the launcher app user. |
+| `root` | No | `boolean` | `Not declared` | Legacy spelling: true runs through su, false/absent runs as the launcher app user. Prefer backend; a root value contradicting backend is rejected. |
 | `timeoutMilliseconds` | No | `integer` | `30000` | Command timeout in milliseconds. Defaults to 30000. {"maximum": 2147483647, "minimum": 1} |
 
 
@@ -8225,6 +8276,11 @@ WebView invocation: `await frecency.command("shell", fields)`. Headless JavaScri
       "description": "Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation.",
       "type": "boolean"
     },
+    "backend": {
+      "description": "Shell identity: app, root or shizuku (ADB shell uid 2000, owner-gated bridge).",
+      "maxLength": 16,
+      "type": "string"
+    },
     "command": {
       "description": "Command run by Frecency. Root is requested by default.",
       "maxLength": 8192,
@@ -8238,7 +8294,7 @@ WebView invocation: `await frecency.command("shell", fields)`. Headless JavaScri
       "type": "integer"
     },
     "root": {
-      "description": "Run through su. Defaults to true. False runs as the launcher app user.",
+      "description": "Legacy spelling: true runs through su, false/absent runs as the launcher app user. Prefer backend; a root value contradicting backend is rejected.",
       "type": "boolean"
     },
     "timeoutMilliseconds": {
@@ -8518,7 +8574,7 @@ WebView invocation: `await frecency.command("shellStream", fields)`. Headless Ja
 | `autoRequestPermissions` | No | `boolean` | `false` | Show owner permission recovery when required. Defaults to false; explicit permission-request tools always ask. Never grants access or retries an operation. |
 | `chunkBytes` | No | `integer` | `4096` | Maximum bytes per output chunk. Output is base64 encoded without a total output limit. {"maximum": 65536, "minimum": 1} |
 | `command` | Yes | `string` | `Not declared` | Command run by Frecency. Root is requested by default. {"maxLength": 8192} |
-| `root` | No | `boolean` | `Not declared` | Run through su. Defaults to true. False runs as the launcher app user. |
+| `root` | No | `boolean` | `Not declared` | Legacy spelling: true runs through su, false/absent runs as the launcher app user. Prefer backend; a root value contradicting backend is rejected. |
 | `timeoutMilliseconds` | No | `integer` | `0` | Deadline in milliseconds. Zero, the default, keeps streaming until stopped or disconnected. {"maximum": 2147483647, "minimum": 0} |
 
 
@@ -8550,7 +8606,7 @@ WebView invocation: `await frecency.command("shellStream", fields)`. Headless Ja
       "type": "string"
     },
     "root": {
-      "description": "Run through su. Defaults to true. False runs as the launcher app user.",
+      "description": "Legacy spelling: true runs through su, false/absent runs as the launcher app user. Prefer backend; a root value contradicting backend is rejected.",
       "type": "boolean"
     },
     "timeoutMilliseconds": {
@@ -9637,12 +9693,13 @@ WebView invocation: `await frecency.command("widgetManage", fields)`. Headless J
 | `maxCount` | No | `integer` | `Not declared` | Suggestions widget maximum shown count for widgetManage patch: 1 to 8, or null for Auto (span-derived capacity). {"maximum": 8, "minimum": 1} |
 | `options` | No | `object` | `Not declared` | Unified icon-grid options for widgetManage patch: {columns?, iconSizeDp?, showLabels?}; omitted fields keep their value, null resets to auto/default. HTML stores options in state.options (selfWidget.state.options); suggestions, appGroup and categories render columns/iconSizeDp/showLabels natively; app accepts iconSizeDp/showLabels only; provider and scriptDashboard reject options (no icon grid). Reported by frecency_widget_get/home_get with a supported flag. |
 | `packageId` | No | `string` | `Not declared` | Widget-library template package ID from frecency_launcher_catalogue. For addWidget it instantiates the template; for widgetManage saveToLibrary it names the saved package. {"maxLength": 80} |
-| `showTitle` | No | `boolean` | `Not declared` | HTML widget native title label visibility for widgetManage patch (default false). |
 | `showSearch` | No | `boolean` | `Not declared` | Categories widget search-field visibility for widgetManage patch (default true). |
+| `showTitle` | No | `boolean` | `Not declared` | HTML widget native title label visibility for widgetManage patch (default false). |
 | `showWhyLabels` | No | `boolean` | `Not declared` | Suggestions widget why-label visibility for widgetManage patch (default true). |
 | `size` | No | `object` | `Not declared` | Unified widget size for widgetManage patch, every type: {columnSpan?, rowSpan?} grid spans, either may be omitted to keep it. Resizes anchored at the current cell; grid_bounds/grid_collision reject and write nothing, like frecency_widget_resize. |
 | `style` | No | `object` | `Not declared` | Widget style override object in configuration style shape, or null to clear it. See frecency_widget_get style output. |
 | `title` | No | `string` | `Not declared` | Optional appGroup/categories label. Omit it to use the default label. {"maxLength": 8192} |
+| `topCount` | No | `integer` | `Not declared` | Categories widget top-frecency row size for widgetManage patch: 0 to 16, or null for one row of the effective column count. {"maximum": 16, "minimum": 0} |
 | `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maxLength": 256} |
 
 
