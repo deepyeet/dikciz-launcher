@@ -7,6 +7,33 @@ nav_order: 10
 
 # Changelog
 
+## [0.87.0] - 2026-12-19
+
+### Fixed
+
+- **Icons no longer jump ~1s after returning Home**: the
+  retained surface rendered instantly, then the async
+  frecency scan landed and rebound the predictive dock,
+  Frequent widget, categories widget and group previews in
+  place, moving icons under an already-aiming finger. The
+  displayed order now freezes while Home is visible: a
+  freshly computed order is held pending and applies at
+  the next Home return (synchronously, before the first
+  frame), off-screen after leaving Home (the refresh now
+  also runs on stop, so the next return's first frame
+  already carries the fresh order), or after 45s without a
+  touch. First fill and owner-initiated changes (pin, hide,
+  dock mode, widget edits) still apply immediately. Score
+  publication, dock-row flags and the persisted dock
+  stability state now publish at adoption, not at scan
+  completion, so a page-switch categories bind or a
+  Frequent refetch cannot reorder mid-aim either; the
+  Frequent projection serves its frozen pool while Home is
+  visible (blocked/uninstalled apps still drop out).
+  Categories and Frequent adoption merge through the
+  existing hysteresis margin, so near peers do not swap on
+  score noise even at an adoption boundary.
+
 ## [0.86.0] - 2026-12-19
 
 ### Changed

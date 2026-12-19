@@ -11,6 +11,7 @@ import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.os.PowerManager
 import android.os.StatFs
+import android.os.SystemClock
 import android.provider.CalendarContract
 import android.provider.ContactsContract
 import java.io.File
@@ -859,15 +860,77 @@ internal object DikcizDataSurfaceCommands {
             .put("items", items)
     }
 
+    /**
+     * Adopt a fresh Frequent pool off-screen (home activity
+     * onStop, 0.87.0) so the next return's first widget fetch
+     * serves the new order immediately instead of swapping it
+     * in under the owner's finger. Runs the full projection;
+     * the result is discarded, the cache adoption is the point.
+     */
+    internal fun prewarmFrequentOrder(context: Context) {
+        frecency(context, MAXIMUM_FRECENCY_PROJECTION_LIMIT)
+    }
+
+    private fun frecencyPoolJson(
+        pool: DikcizFrequentPool,
+        limit: Int,
+    ): JSONObject {
+        val ranked = pool.items
+            .take(limit.coerceIn(0, MAXIMUM_FRECENCY_PROJECTION_LIMIT))
+        // Ranked labels/components only: no counts, scores or
+        // timing leave through the projection (design R2).
+        return JSONObject()
+            .put("state", "available")
+            .put("usageAvailable", pool.usageAvailable)
+            .put("total", pool.items.size)
+            .put("truncated", ranked.size < pool.items.size)
+            .put(
+                "items",
+                JSONArray(ranked.map { item ->
+                    JSONObject()
+                        .put("label", item.label)
+                        .put("component", item.component)
+                        .put("packageName", item.packageName)
+                        .put(
+                            "category",
+                            item.category ?: JSONObject.NULL,
+                        )
+                        .put("dock", item.dock)
+                }),
+            )
+    }
+
     private fun frecency(context: Context, limit: Int): JSONObject {
         val configuration = runCatching {
             HomeConfigStore(context).loadOrCreate()
         }.getOrNull()
             ?: return unavailable("configuration_unavailable")
         val frecency = configuration.frecency
-        val applications = DikcizAppCatalogue.load(
+        val catalogue = DikcizAppCatalogue.load(
             context.packageManager, context.packageName,
-        ).filter {
+        )
+        // Order stability (0.87.0): while Home is visible and
+        // not idle, serve the frozen pool. A refetch after
+        // return previously recomputed the ranking and swapped
+        // Frequent icons ~1s in, under the owner's finger.
+        // Blocked/uninstalled packages still drop out of the
+        // frozen serve; adoption happens off-screen (prewarm),
+        // at idle, or on first fill.
+        DikcizFrequentOrderCache.frozenPool(
+            homeVisible = DikcizRuntimeState.homeVisible,
+            nowMilliseconds = SystemClock.elapsedRealtime(),
+            visibleSinceMilliseconds =
+                DikcizRuntimeState.homeVisibleSinceMilliseconds,
+            lastTouchMilliseconds =
+                DikcizRuntimeState.homeLastTouchMilliseconds,
+            blockedPackages = frecency.hiddenPackages +
+                frecency.excludedPackages,
+            installedPackages = catalogue
+                .map { it.component.packageName }.toSet(),
+        )?.let { frozen ->
+            return frecencyPoolJson(frozen, limit)
+        }
+        val applications = catalogue.filter {
             it.component.packageName !in frecency.hiddenPackages
         }
         val detailed = DikcizAppUsage.detailed(
@@ -955,30 +1018,36 @@ internal object DikcizDataSurfaceCommands {
         val pool = DikcizFrecencyScoring.rank(breakdowns)
             .filter { !it.hidden && !it.excluded }
             .distinctBy { it.packageName }
-        val ranked = pool
-            .take(limit.coerceIn(0, MAXIMUM_FRECENCY_PROJECTION_LIMIT))
-        // Ranked labels/components only: no counts, scores or
-        // timing leave through the projection (design R2).
-        return JSONObject()
-            .put("state", "available")
-            .put("usageAvailable", detailed.available)
-            .put("total", pool.size)
-            .put("truncated", ranked.size < pool.size)
-            .put(
-                "items",
-                JSONArray(ranked.map { breakdown ->
-                    JSONObject()
-                        .put("label", breakdown.label.take(120))
-                        .put("component", breakdown.component)
-                        .put("packageName", breakdown.packageName)
-                        .put(
-                            "category",
-                            categoryByPackage[breakdown.packageName]
-                                ?.take(60) ?: JSONObject.NULL,
+        // Adopt the whole pool (not just this request's
+        // limit) through hysteresis against the displayed
+        // order, then serve the requested slice (0.87.0).
+        val adopted = DikcizFrequentOrderCache.adoptFresh(
+            fresh = DikcizFrequentPool(
+                items = pool
+                    .take(MAXIMUM_FRECENCY_PROJECTION_LIMIT)
+                    .map { breakdown ->
+                        DikcizFrequentPoolItem(
+                            label = breakdown.label.take(120),
+                            component = breakdown.component,
+                            packageName = breakdown.packageName,
+                            category = categoryByPackage[
+                                breakdown.packageName
+                            ]?.take(60),
+                            dock = breakdown.packageName in
+                                dockPackages,
                         )
-                        .put("dock", breakdown.packageName in dockPackages)
-                }),
-            )
+                    },
+                usageAvailable = detailed.available,
+            ),
+            scores = pool.associate {
+                it.packageName to it.score
+            },
+            margin = frecency.effectiveHysteresisMargin(),
+            pinnedPackages = pool
+                .filter { it.pinned || it.tempPinned }
+                .map { it.packageName }.toSet(),
+        )
+        return frecencyPoolJson(adopted, limit)
     }
 
     private fun notifications(

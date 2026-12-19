@@ -392,6 +392,25 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private var dockRefreshGeneration = 0
     private var dockRefreshInFlight = false
     private var dockRefreshPending = false
+    private var dockRefreshPendingUserInitiated = false
+    // Home-return order stability (0.87.0): the displayed
+    // dock/Frequent/categories order freezes while Home is
+    // visible. An async refresh landing mid-aim is held in
+    // pendingDockRefresh and applied at the next return
+    // (synchronously, before the first frame), off-screen
+    // after a stop, or after a long no-touch idle stretch.
+    // Elapsed-realtime milliseconds.
+    private var homeVisibleSinceMilliseconds = 0L
+    private var homeLastTouchMilliseconds = 0L
+    private var pendingDockRefresh: DockRefreshResult? = null
+    private val pendingOrderIdleRunnable = Runnable {
+        applyPendingDockRefreshIfIdle()
+    }
+    /** Displayed category-section order by widget:section. */
+    // Process-scope: a recreated activity must render the
+    // order the owner last saw, not label order (0.87.0).
+    private val displayedCategoryOrder =
+        DikcizDisplayedOrderState.categoryOrder
     // Bumped on every package change; catalogue/group loads that started
     // before the change must not store their stale result afterwards.
     private var appCatalogueGeneration = 0
@@ -425,9 +444,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
      * scanning usage on the main thread at tap time.
      */
     @Volatile
-    private var lastFrecencyScores: Map<String, Double> = emptyMap()
+    private var lastFrecencyScores: Map<String, Double> =
+        DikcizDisplayedOrderState.scores
     @Volatile
-    private var lastFrecencyPins: Map<String, Int> = emptyMap()
+    private var lastFrecencyPins: Map<String, Int> =
+        DikcizDisplayedOrderState.pins
     private var horizontalIndicatorEligible = false
     private var verticalIndicatorEligible = false
     private val hidePageIndicatorsRunnable = Runnable { hidePageIndicators() }
@@ -641,6 +662,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     override fun onStart() {
         super.onStart()
         isActivityStarted = true
+        markHomeVisible()
         if (controlPlanesStarted) {
             mainHandler.removeCallbacks(pollControlConfigurationRunnable)
             mainHandler.post(pollControlConfigurationRunnable)
@@ -675,6 +697,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val initialLoadMilliseconds =
             SystemClock.elapsedRealtime() - startElapsedMilliseconds
         applyPendingConfigurationRenderIfIdle()
+        // Order stability: a refresh held during the previous
+        // visible stretch applies now, synchronously before
+        // the first frame, so the return shows one stable
+        // order instead of swapping ~1s in. The refresh below
+        // computes the next pending order.
+        applyPendingDockRefreshAtReturn()
         refreshDock()
         startLauncherServicesAfterFirstFrame(resumePrograms = true)
         logHomeReturnFirstFrame(
@@ -992,6 +1020,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         reselectHomePageSynchronously()
         reloadConfiguration(true, isLifecycleReload = true)
+        // Home pressed while already home is a return
+        // boundary: pending order applies synchronously here,
+        // before the owner aims at anything.
+        markHomeVisible()
+        applyPendingDockRefreshAtReturn()
         refreshDock()
         if (isActivityStarted) {
             startLauncherServicesAfterFirstFrame()
@@ -3270,8 +3303,27 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     override fun onStop() {
         isActivityStarted = false
+        DikcizRuntimeState.publishHomeVisibility(
+            visible = false,
+            visibleSinceMilliseconds = homeVisibleSinceMilliseconds,
+            lastTouchMilliseconds = homeLastTouchMilliseconds,
+        )
+        mainHandler.removeCallbacks(pendingOrderIdleRunnable)
         DikcizHomeProcessCache.process
             .recordStopped(SystemClock.elapsedRealtime())
+        // Order stability: compute and apply the fresh order
+        // off-screen (the just-launched app is already in the
+        // usage/launch records), so the next return's first
+        // frame carries it instead of swapping ~1s after
+        // return. The Frequent pool adopts off-screen too.
+        // A refresh still in flight at return simply becomes
+        // pending; the displayed order never moves mid-aim.
+        if (!isFinishing && !isDestroyed && homeConfiguration != null) {
+            // Frequent-pool adoption chains off the dock
+            // adoption (applyDockRefreshResult) so its dock
+            // flags read the just-published row.
+            refreshDock()
+        }
         mainHandler.removeCallbacks(cacheNeighborPageRunnable)
         appWidgetHost.stopListening()
         DikcizAutomationEventBus.setConfigurationChangeListener(applicationContext, null)
@@ -3425,6 +3477,16 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        // Order stability: any owner touch restarts the idle
+        // clock, so a held order can never apply mid-aim.
+        if (event.actionMasked == MotionEvent.ACTION_DOWN ||
+            event.actionMasked == MotionEvent.ACTION_UP ||
+            event.actionMasked == MotionEvent.ACTION_CANCEL
+        ) {
+            homeLastTouchMilliseconds = SystemClock.elapsedRealtime()
+            DikcizRuntimeState.homeLastTouchMilliseconds =
+                homeLastTouchMilliseconds
+        }
         if (dismissExpandedCategoryOnOutsideTouch(event)) {
             return true
         }
@@ -17099,8 +17161,17 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
     }
 
-    /** Bind category sections into every live categories widget. */
-    private fun bindCategoriesWidgets() {
+    /**
+     * Bind category sections into every live categories widget.
+     * Order stability (0.87.0): a rebind while Home is visible
+     * (page switch, reconcile) freezes each section's
+     * displayed order; only an adoption boundary
+     * ([adoptNewOrder], from an adopted dock refresh) merges
+     * the fresh score order in, through hysteresis.
+     */
+    private fun bindCategoriesWidgets(
+        adoptNewOrder: Boolean = false,
+    ) {
         pruneCategoriesWidgetViews()
         val configuration = homeConfiguration ?: return
         val widgets = configuration.pages.flatMap { page ->
@@ -17114,7 +17185,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 !page.locked && !isSafeMode
             view.setSections(
                 if (widget.enabled) {
-                    categorySections(configuration, widget)
+                    stabilizeCategorySections(
+                        widget,
+                        categorySections(configuration, widget),
+                        adoptNewOrder = adoptNewOrder,
+                        margin = configuration.frecency
+                            .effectiveHysteresisMargin(),
+                    )
                 } else {
                     emptyList()
                 },
@@ -17125,6 +17202,53 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             )
         }
         registerCategoryAutomationViews()
+    }
+
+    /**
+     * Freeze or hysteresis-merge section entry order against
+     * what is currently displayed, and record the result as
+     * the displayed order. The top row arrives with overscan
+     * candidates and truncates to its count after ordering,
+     * so an incumbent is not evicted by a near-peer newcomer.
+     */
+    private fun stabilizeCategorySections(
+        widget: CategoriesHomeWidget,
+        sections: List<DikcizCategorySection>,
+        adoptNewOrder: Boolean,
+        margin: Double,
+    ): List<DikcizCategorySection> {
+        val columns = widget.columns
+            ?: DikcizCategoriesWidgetView.DEFAULT_COLUMNS
+        val topCount = widget.topCount ?: columns
+        return sections.map { section ->
+            val key = "${widget.id}:${section.key}"
+            val displayed = displayedCategoryOrder[key].orEmpty()
+            val candidate = section.entries.map { it.packageName }
+            val order = when {
+                displayed.isEmpty() -> candidate
+                adoptNewOrder || !isActivityStarted ->
+                    DikcizHomeOrderStability.hysteresisOrder(
+                        previousOrder = displayed,
+                        candidateOrder = candidate,
+                        scores = lastFrecencyScores,
+                        margin = margin,
+                        pinned = lastFrecencyPins.keys,
+                    )
+                else -> DikcizHomeOrderStability.frozenOrder(
+                    displayedOrder = displayed,
+                    candidateOrder = candidate,
+                )
+            }
+            var entries = DikcizHomeOrderStability.reorderByKeys(
+                section.entries, order,
+            ) { it.packageName }
+            if (section.isTopRow && topCount > 0) {
+                entries = entries.take(topCount)
+            }
+            displayedCategoryOrder[key] =
+                entries.map { it.packageName }
+            section.copy(entries = entries)
+        }
     }
 
     /**
@@ -17187,7 +17311,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             sections += DikcizCategorySection(
                 categoryId = null,
                 title = getString(R.string.dikciz_categories_top_apps),
-                entries = ordered(catalogue).take(topCount)
+                // Overscan 2x: stabilizeCategorySections orders
+                // against the displayed row (freeze/hysteresis)
+                // and truncates to topCount, so a near-peer
+                // newcomer cannot evict an incumbent outright.
+                entries = ordered(catalogue).take(topCount * 2)
                     .map { entry(it, null) },
                 isTopRow = true,
             )
@@ -17342,7 +17470,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val configuration = homeConfiguration
         view.setSections(
             if (isEnabled && configuration != null) {
-                categorySections(configuration, widget)
+                stabilizeCategorySections(
+                    widget,
+                    categorySections(configuration, widget),
+                    adoptNewOrder = false,
+                    margin = configuration.frecency
+                        .effectiveHysteresisMargin(),
+                )
             } else {
                 emptyList()
             },
@@ -17474,9 +17608,197 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val usageAvailable: Boolean,
         val suggestionEntries: List<DikcizSuggestionStripView.Entry>,
         val variablePackage: String?,
+        // Order stability (0.87.0): scores/pins, the dock-row
+        // publication and the persisted stability state ride
+        // the result and publish only when the order is
+        // adopted, never when the scan merely finishes. A
+        // held result must not leak fresh scores into a
+        // page-switch categories bind or fresh dock flags
+        // into the Frequent projection mid-aim.
+        val scores: Map<String, Double> = emptyMap(),
+        val pins: Map<String, Int> = emptyMap(),
+        val dockMode: DikcizDockMode? = null,
+        val stabilityState: DikcizDockStabilityState.State? = null,
     )
 
-    private fun refreshDock() {
+    private fun markHomeVisible() {
+        val now = SystemClock.elapsedRealtime()
+        homeVisibleSinceMilliseconds = now
+        // A touch is imminent on return; the idle clock
+        // starts here, not at the last pre-return touch.
+        homeLastTouchMilliseconds = now
+        DikcizRuntimeState.publishHomeVisibility(
+            visible = true,
+            visibleSinceMilliseconds = now,
+            lastTouchMilliseconds = now,
+        )
+    }
+
+    /**
+     * Apply a held refresh at a return boundary, before the
+     * first frame. No-op when nothing is held.
+     */
+    private fun applyPendingDockRefreshAtReturn() {
+        val pending = pendingDockRefresh ?: return
+        pendingDockRefresh = null
+        mainHandler.removeCallbacks(pendingOrderIdleRunnable)
+        applyDockRefreshResult(pending)
+    }
+
+    /** Idle adoption: apply the held refresh once untouched. */
+    private fun applyPendingDockRefreshIfIdle() {
+        val pending = pendingDockRefresh ?: return
+        if (!isActivityStarted || isFinishing || isDestroyed) return
+        val now = SystemClock.elapsedRealtime()
+        if (!DikcizHomeOrderStability.isIdle(
+                now,
+                homeVisibleSinceMilliseconds,
+                homeLastTouchMilliseconds,
+            )
+        ) {
+            schedulePendingOrderIdleApply()
+            return
+        }
+        pendingDockRefresh = null
+        applyDockRefreshResult(pending)
+    }
+
+    private fun schedulePendingOrderIdleApply() {
+        mainHandler.removeCallbacks(pendingOrderIdleRunnable)
+        val deadline = DikcizHomeOrderStability
+            .idleDeadlineMilliseconds(
+                homeVisibleSinceMilliseconds,
+                homeLastTouchMilliseconds,
+            )
+        val delay = (deadline - SystemClock.elapsedRealtime())
+            .coerceAtLeast(1_000L)
+        mainHandler.postDelayed(pendingOrderIdleRunnable, delay)
+    }
+
+    /**
+     * Adopt a computed refresh: publish scores/pins/dock row,
+     * rebind dock, Frequent/suggestions, categories and group
+     * previews. Only called at an adoption boundary (return,
+     * off-screen, idle, first fill, owner-initiated change).
+     */
+    private fun applyDockRefreshResult(result: DockRefreshResult) {
+        runCatching {
+            if (result.scores.isNotEmpty()) {
+                lastFrecencyScores = result.scores
+                lastFrecencyPins = result.pins
+                DikcizDisplayedOrderState.publishScores(
+                    result.scores, result.pins,
+                )
+            }
+            result.stabilityState?.let { state ->
+                dockExecutor.execute {
+                    DikcizDockStabilityState.write(
+                        applicationContext, state,
+                    )
+                }
+            }
+            result.dockMode?.let { mode ->
+                DikcizDockRowState.publish(
+                    mode,
+                    result.entries.map {
+                        it.key.substringBefore('/')
+                    },
+                )
+            }
+            // Mis-tap guard clock: identity change of
+            // the variable slot starts the cooldown.
+            if (result.variablePackage != dockVariablePackage) {
+                dockVariablePackage = result.variablePackage
+                dockVariableChangedAtMilliseconds =
+                    System.currentTimeMillis()
+            }
+            dockView.setEntries(result.entries)
+            registerDockAutomationViews()
+            lastSuggestionEntries = result.suggestionEntries
+            bindSuggestionsWidgets()
+            bindCategoriesWidgets(adoptNewOrder = true)
+            // Fresh scores/prediction can reorder
+            // group previews; refresh the tiles.
+            cachedPageAutomationViews.values.forEach { views ->
+                views.values
+                    .filterIsInstance<AppGroupTile>()
+                    .forEach { refreshAppGroupTile(it) }
+            }
+            dikcizLogger.debug(
+                EVENT_DOCK_REFRESHED,
+                mapOf(
+                    FIELD_ENTRY_COUNT to result.entries.size,
+                    FIELD_USAGE_AVAILABLE to result.usageAvailable,
+                ),
+            )
+            publishAutomationUIRendered()
+            if (!isActivityStarted) {
+                // Off-screen adoption: adopt the Frequent pool
+                // now too, after the dock row published above,
+                // so the next return serves one stable order.
+                dockExecutor.execute {
+                    runCatching {
+                        DikcizDataSurfaceCommands
+                            .prewarmFrequentOrder(applicationContext)
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Whether [result] may adopt now or must hold as pending.
+     * Holds when any displayed surface (dock, suggestions,
+     * categories) already shows an order and Home is visible
+     * and not idle; the held result applies at the next
+     * return/off-screen/idle boundary.
+     */
+    private fun dockRefreshDecision(
+        result: DockRefreshResult,
+        userInitiated: Boolean,
+    ): DikcizHomeOrderStability.Decision {
+        val now = SystemClock.elapsedRealtime()
+        val surfaces = listOf(
+            dockView.entries.map { it.key } to
+                result.entries.map { it.key },
+            lastSuggestionEntries.map { it.key } to
+                result.suggestionEntries.map { it.key },
+        )
+        for ((displayed, candidate) in surfaces) {
+            if (DikcizHomeOrderStability.decide(
+                    homeVisible = isActivityStarted,
+                    displayedKeys = displayed,
+                    candidateKeys = candidate,
+                    nowMilliseconds = now,
+                    visibleSinceMilliseconds =
+                        homeVisibleSinceMilliseconds,
+                    lastTouchMilliseconds =
+                        homeLastTouchMilliseconds,
+                    userInitiated = userInitiated,
+                ) == DikcizHomeOrderStability.Decision.HoldPending
+            ) {
+                return DikcizHomeOrderStability.Decision.HoldPending
+            }
+        }
+        // Categories-only change: fresh scores would reorder
+        // the top row/members even when dock and suggestions
+        // happen to be unchanged.
+        if (!userInitiated && isActivityStarted &&
+            result.scores.isNotEmpty() &&
+            result.scores != lastFrecencyScores &&
+            displayedCategoryOrder.values.any { it.isNotEmpty() } &&
+            !DikcizHomeOrderStability.isIdle(
+                now,
+                homeVisibleSinceMilliseconds,
+                homeLastTouchMilliseconds,
+            )
+        ) {
+            return DikcizHomeOrderStability.Decision.HoldPending
+        }
+        return DikcizHomeOrderStability.Decision.ApplyNow
+    }
+
+    private fun refreshDock(userInitiated: Boolean = false) {
         val configuration = homeConfiguration ?: return
         // Effective dock: profile over chrome.
         val chrome = DikcizProfiles.effectiveChrome(configuration)
@@ -17492,15 +17814,26 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         ) {
             dockRefreshGeneration += 1
             dockRefreshPending = false
+            dockRefreshPendingUserInitiated = false
+            pendingDockRefresh = null
+            mainHandler.removeCallbacks(pendingOrderIdleRunnable)
             if (dockView.entries.isNotEmpty()) {
                 dockView.setEntries(emptyList())
                 registerDockAutomationViews()
             }
             lastSuggestionEntries = emptyList()
             bindSuggestionsWidgets()
-            bindCategoriesWidgets()
+            bindCategoriesWidgets(adoptNewOrder = true)
             dockVariablePackage = null
             DikcizDockRowState.clear()
+            if (!isActivityStarted && !isSafeMode) {
+                dockExecutor.execute {
+                    runCatching {
+                        DikcizDataSurfaceCommands
+                            .prewarmFrequentOrder(applicationContext)
+                    }
+                }
+            }
             return
         }
         // Coalesce: home return, package changes and configuration
@@ -17511,6 +17844,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         // suggestion strip rides the same scan.
         if (dockRefreshInFlight) {
             dockRefreshPending = true
+            dockRefreshPendingUserInitiated =
+                dockRefreshPendingUserInitiated || userInitiated
             return
         }
         dockRefreshInFlight = true
@@ -17533,47 +17868,34 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             mainHandler.post {
                 dockRefreshInFlight = false
                 val rerun = dockRefreshPending
+                val rerunUserInitiated =
+                    dockRefreshPendingUserInitiated
                 dockRefreshPending = false
+                dockRefreshPendingUserInitiated = false
                 if (!isDestroyed && !isFinishing && result != null &&
                     generation == dockRefreshGeneration
                 ) {
-                    runCatching {
-                        // Mis-tap guard clock: identity change of
-                        // the variable slot starts the cooldown.
-                        if (result.variablePackage !=
-                            dockVariablePackage
-                        ) {
-                            dockVariablePackage =
-                                result.variablePackage
-                            dockVariableChangedAtMilliseconds =
-                                System.currentTimeMillis()
+                    // Order stability (0.87.0): a scan landing
+                    // while Home is visible must not move icons
+                    // under the owner's finger. Hold it as
+                    // pending for the next return/off-screen/
+                    // idle boundary; the cached order stays.
+                    when (dockRefreshDecision(result, userInitiated)) {
+                        DikcizHomeOrderStability.Decision.ApplyNow -> {
+                            pendingDockRefresh = null
+                            mainHandler.removeCallbacks(
+                                pendingOrderIdleRunnable,
+                            )
+                            applyDockRefreshResult(result)
                         }
-                        dockView.setEntries(result.entries)
-                        registerDockAutomationViews()
-                        lastSuggestionEntries =
-                            result.suggestionEntries
-                        bindSuggestionsWidgets()
-                        bindCategoriesWidgets()
-                        // Fresh scores/prediction can reorder
-                        // group previews; refresh the tiles.
-                        cachedPageAutomationViews.values.forEach { views ->
-                            views.values
-                                .filterIsInstance<AppGroupTile>()
-                                .forEach { refreshAppGroupTile(it) }
+                        DikcizHomeOrderStability.Decision.HoldPending -> {
+                            pendingDockRefresh = result
+                            schedulePendingOrderIdleApply()
                         }
-                        dikcizLogger.debug(
-                            EVENT_DOCK_REFRESHED,
-                            mapOf(
-                                FIELD_ENTRY_COUNT to result.entries.size,
-                                FIELD_USAGE_AVAILABLE to
-                                    result.usageAvailable,
-                            ),
-                        )
-                        publishAutomationUIRendered()
                     }
                 }
                 if (rerun && !isDestroyed && !isFinishing) {
-                    refreshDock()
+                    refreshDock(userInitiated = rerunUserInitiated)
                 }
             }
         }
@@ -17605,16 +17927,22 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             } == true
         val breakdowns: List<DikcizFrecencyBreakdown>
         var usageAvailable = false
+        // Fresh scores/pins stay local to the scan and publish
+        // only when the result is adopted (0.87.0); writing
+        // the shared cache here let a page-switch categories
+        // bind reorder mid-aim before the dock even applied.
+        var freshScores: Map<String, Double> = emptyMap()
+        var freshPins: Map<String, Int> = emptyMap()
         if (needsScores) {
             val (ranked, detailed) = frecencyBreakdowns(
                 frecency, applications,
             )
             breakdowns = ranked
             usageAvailable = detailed.available
-            lastFrecencyScores = breakdowns.associate {
+            freshScores = breakdowns.associate {
                 it.packageName to it.score
             }
-            lastFrecencyPins = breakdowns.mapNotNull { breakdown ->
+            freshPins = breakdowns.mapNotNull { breakdown ->
                 val index = breakdown.pinIndex
                     ?: breakdown.tempPinIndex?.let {
                         DikcizFrecencyConfiguration.MAXIMUM_PINS + it
@@ -17641,7 +17969,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             ) {
                 runCatching {
                     buildSuggestionEntries(
-                        lastFrecencyScores, applications,
+                        freshScores, applications,
                         frecency, drawer = false,
                         limit = maxOf(
                             DikcizSuggestions
@@ -17660,13 +17988,19 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 emptyList()
             }
         if (chrome.dockMode == DikcizDockMode.Static) {
-            DikcizDockRowState.clear()
+            // Dock-row publication happens at adoption
+            // (dockMode rides the result), not at scan time.
             return DockRefreshResult(
                 emptyList(), usageAvailable, suggestionEntries, null,
+                scores = freshScores,
+                pins = freshPins,
+                dockMode = chrome.dockMode,
             )
         }
         val rankedPackages: List<String>
         var variablePackage: String? = null
+        var pendingStabilityState:
+            DikcizDockStabilityState.State? = null
         if (chrome.dockMode == DikcizDockMode.Frecency) {
             // Pins render without usage; non-pins need a positive
             // score (score floor). See dockPackages.
@@ -17747,15 +18081,16 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     variableEnabled =
                         frecency.dockVariableSlotEnabled,
                 )
-                DikcizDockStabilityState.write(
-                    applicationContext,
+                // Persisted only when this order is adopted
+                // (0.87.0): a held order must not become the
+                // stability baseline before it was ever shown.
+                pendingStabilityState =
                     DikcizDockStabilityState.State(
                         order = plan.order.take(16),
                         epochDay = today,
                         churnSpent = spent + stabilized.churn,
                         variablePackage = plan.variablePackage,
-                    ),
-                )
+                    )
                 plan
             }.getOrElse {
                 DikcizDockVariableSlot.Plan(
@@ -17875,16 +18210,17 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val renderedVariable = entries
             .firstOrNull { it.isVariable }
             ?.key?.substringBefore('/')
-        // Publish the row actually shown so the frecency
-        // projection can keep Frequent apps from duplicating
-        // the predictive dock (0.73.0).
-        DikcizDockRowState.publish(
-            chrome.dockMode,
-            entries.map { it.key.substringBefore('/') },
-        )
+        // The row actually shown publishes at adoption so
+        // the frecency projection keeps Frequent apps from
+        // duplicating the predictive dock (0.73.0) without
+        // changing dock flags under a visible widget (0.87.0).
         return DockRefreshResult(
             entries, usageAvailable, suggestionEntries,
             renderedVariable,
+            scores = freshScores,
+            pins = freshPins,
+            dockMode = chrome.dockMode,
+            stabilityState = pendingStabilityState,
         )
     }
 
@@ -18971,7 +19307,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         if (!updated) return
         configureLauncherControl()
-        refreshDock()
+        refreshDock(userInitiated = true)
         if (appDrawer.isOpen) {
             val frecency = homeConfiguration?.frecency
             appDrawer.searchAliases = frecency?.aliases ?: emptyMap()
@@ -18992,7 +19328,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         if (!updated) return
         if (appDrawer.isOpen) closeAppDrawer()
         configureLauncherControl()
-        refreshDock()
+        refreshDock(userInitiated = true)
         cachedPageAutomationViews.values.forEach { views ->
             views.values.filterIsInstance<AppGroupTile>().forEach { tile ->
                 refreshAppGroupTile(tile)
@@ -19056,7 +19392,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         if (appDrawer.isOpen) closeAppDrawer()
         configureLauncherControl()
-        refreshDock()
+        refreshDock(userInitiated = true)
         Toast.makeText(
             this,
             getString(
@@ -19252,7 +19588,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                                     )
                                 }
                                 configureLauncherControl()
-                                refreshDock()
+                                refreshDock(userInitiated = true)
                                                     }
                         }
                         showArchivedAppsDialog(
@@ -19386,7 +19722,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                                 )
                             }
                             configureLauncherControl()
-                            refreshDock()
+                            refreshDock(userInitiated = true)
                         }
                         }
                         showHiddenAppsDialog(settingsBack = SettingsBack.Keep)
@@ -19808,7 +20144,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         ).show()
                         return@setOnClickListener
                     }
-                    refreshDock()
+                    refreshDock(userInitiated = true)
                     if (!popSettingsBack()) dialog.dismiss()
                 }
                 registerAutomationView(
@@ -24140,7 +24476,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             cell = requestedCell(DikcizWidgetSpans.SUGGESTIONS),
         )
         if (insertWidget(target, widget)) {
-            refreshDock()
+            refreshDock(userInitiated = true)
         }
     }
 
@@ -24154,7 +24490,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             cell = fullPageCell(),
         )
         if (insertWidget(target, widget)) {
-            refreshDock()
+            refreshDock(userInitiated = true)
         }
     }
 

@@ -19,6 +19,27 @@ internal object DikcizRuntimeState {
     @Volatile var transports: JSONObject? = null
     @Volatile var profileId: String? = null
 
+    /**
+     * Home-surface visibility for order stability (0.87.0):
+     * the frecency projection freezes its ranked pool while
+     * Home is visible so a widget refetch cannot reorder
+     * icons under the owner's finger. Elapsed-realtime
+     * milliseconds; published by the home activity.
+     */
+    @Volatile var homeVisible: Boolean = false
+    @Volatile var homeVisibleSinceMilliseconds: Long = 0L
+    @Volatile var homeLastTouchMilliseconds: Long = 0L
+
+    fun publishHomeVisibility(
+        visible: Boolean,
+        visibleSinceMilliseconds: Long,
+        lastTouchMilliseconds: Long,
+    ) {
+        homeVisible = visible
+        homeVisibleSinceMilliseconds = visibleSinceMilliseconds
+        homeLastTouchMilliseconds = lastTouchMilliseconds
+    }
+
     fun publishProfile(profileId: String?) {
         this.profileId = profileId
     }
