@@ -86,9 +86,12 @@ class DikcizBundledWidgetChromeTest {
         assertTrue(script.contains("gestureEnd(true)"))
         assertTrue(script.contains("gestureEnd(false)"))
         assertTrue(script.contains("DWELL_MS = 180"))
+        val pointerDown = script
+            .substringAfter("addEventListener(\"pointerdown\"")
+            .substringBefore("addEventListener(\"pointermove\"")
         assertFalse(
             "pointerdown must not register the starting cell",
-            script.contains("gestureTrack(event);\n    });"),
+            pointerDown.contains("gestureTrack(event);"),
         )
         // Bridge-ready safety: the inline script runs before
         // the host injects window.frecency, so host calls go
