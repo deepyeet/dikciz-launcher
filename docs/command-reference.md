@@ -10,7 +10,7 @@ parent: "Remote control"
 
 <!-- Regenerate with make dikciz-command-docs from captured tools/list discovery. -->
 
-This reference contains 194 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
+This reference contains 191 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket, HTML and Lua. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [Lua](lua-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
 
 Schemas include nested fields, required values, defaults and bounds. autoRequestPermissions requests owner review; it never grants access or retries the operation. Inspect returned state and errors before continuing.
 
@@ -37,9 +37,6 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`appShortcuts`](#frecency_app_shortcuts) | [`frecency_app_shortcuts`](#frecency_app_shortcuts) |
 | [`appearanceGet`](#frecency_appearance_get) | [`frecency_appearance_get`](#frecency_appearance_get) |
 | [`appearanceSet`](#frecency_appearance_set) | [`frecency_appearance_set`](#frecency_appearance_set) |
-| [`assistantLibrary`](#frecency_assistant_library) | [`frecency_assistant_library`](#frecency_assistant_library) |
-| [`assistantLibraryManage`](#frecency_assistant_library_manage) | [`frecency_assistant_library_manage`](#frecency_assistant_library_manage) |
-| [`assistantLibraryValidate`](#frecency_assistant_library_validate) | [`frecency_assistant_library_validate`](#frecency_assistant_library_validate) |
 | [`automationDispatch`](#frecency_automation_dispatch) | [`frecency_automation_dispatch`](#frecency_automation_dispatch) |
 | [`automationHistory`](#frecency_automation_history) | [`frecency_automation_history`](#frecency_automation_history) |
 | [`automationHistoryEvent`](#frecency_automation_history_event) | [`frecency_automation_history_event`](#frecency_automation_history_event) |
@@ -1448,161 +1445,6 @@ WebView invocation: `await frecency.command("appearanceSet", fields)`. Headless 
 }
 ```
 
-## frecency_assistant_library
-
-Discover owner and bundled skills, agents and rules. list returns metadata. loadSkill uses an exact enabled skill name and returns its Markdown, directory and revision. read uses a relative path for exact UTF-8 files. Instructions are read fresh by external agent sessions and cannot raise tool permissions.
-
-Ordinary command: `assistantLibrary`. [Token scope definitions](token-permissions.md#assistantlibrary). [Result envelope and task guides](developer-manual.md#result-contract).
-
-WebView invocation: `await frecency.command("assistantLibrary", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "assistantLibrary"}))`. Lua: set `request.type = "assistantLibrary"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
-
-| Parameter | Required | Type | Default | Definition and bounds |
-| --- | --- | --- | --- | --- |
-| `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["list", "inspect", "read", "loadSkill"]} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
-| `name` | No | `string` | `Not declared` | Exact skill name. Required for loadSkill. {"maxLength": 64} |
-| `path` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 1024} |
-
-
-
-```json
-{
-  "additionalProperties": false,
-  "properties": {
-    "action": {
-      "enum": [
-        "list",
-        "inspect",
-        "read",
-        "loadSkill"
-      ],
-      "type": "string"
-    },
-    "autoRequestPermissions": {
-      "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
-      "type": "boolean"
-    },
-    "name": {
-      "description": "Exact skill name. Required for loadSkill.",
-      "maxLength": 64,
-      "type": "string"
-    },
-    "path": {
-      "maxLength": 1024,
-      "type": "string"
-    }
-  },
-  "required": [
-    "action"
-  ],
-  "type": "object"
-}
-```
-
-## frecency_assistant_library_manage
-
-Atomically save, enable, disable or delete one assistant instruction. Requires expectedRevision from assistantLibrary read; empty string means create only. save requires text; setEnabled requires enabled. Disabling renames to .disabled. Delete preserves support files. Bundled instructions are immutable; copy to an owner path to customize. Rule and skill catalogs are read fresh by external agent sessions. Instructions cannot elevate permissions.
-
-Ordinary command: `assistantLibraryManage`. [Token scope definitions](token-permissions.md#assistantlibrarymanage). [Result envelope and task guides](developer-manual.md#result-contract).
-
-WebView invocation: `await frecency.command("assistantLibraryManage", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "assistantLibraryManage"}))`. Lua: set `request.type = "assistantLibraryManage"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
-
-| Parameter | Required | Type | Default | Definition and bounds |
-| --- | --- | --- | --- | --- |
-| `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["save", "setEnabled", "delete"]} |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
-| `enabled` | No | `boolean` | `Not declared` | See the complete schema below. |
-| `expectedRevision` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
-| `path` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 1024} |
-| `text` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 65536} |
-
-
-
-```json
-{
-  "additionalProperties": false,
-  "properties": {
-    "action": {
-      "enum": [
-        "save",
-        "setEnabled",
-        "delete"
-      ],
-      "type": "string"
-    },
-    "autoRequestPermissions": {
-      "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
-      "type": "boolean"
-    },
-    "enabled": {
-      "type": "boolean"
-    },
-    "expectedRevision": {
-      "maxLength": 64,
-      "type": "string"
-    },
-    "path": {
-      "maxLength": 1024,
-      "type": "string"
-    },
-    "text": {
-      "maxLength": 65536,
-      "type": "string"
-    }
-  },
-  "required": [
-    "action",
-    "path",
-    "expectedRevision"
-  ],
-  "type": "object"
-}
-```
-
-## frecency_assistant_library_validate
-
-Validate a candidate UTF-8 skill, agent or rule without saving it. Supply a relative assistant path and full text. Validation does not grant permission or run instructions.
-
-Ordinary command: `assistantLibraryValidate`. [Token scope definitions](token-permissions.md#assistantlibraryvalidate). [Result envelope and task guides](developer-manual.md#result-contract).
-
-WebView invocation: `await frecency.command("assistantLibraryValidate", fields)`. Headless JavaScript: `context.request(Object.assign({}, fields, {type: "assistantLibraryValidate"}))`. Lua: set `request.type = "assistantLibraryValidate"`, then call `context.request(request)`. `fields`/`request` must contain the required parameters below. WebView `command` unwraps `result`; backend requests return the complete response envelope. [JavaScript methods](javascript-api.md) and [Lua types and errors](lua-api.md).
-
-| Parameter | Required | Type | Default | Definition and bounds |
-| --- | --- | --- | --- | --- |
-| `autoRequestPermissions` | No | `boolean` | `false` | Ask the owner to grant missing Android access. Never grants access or retries automatically. |
-| `path` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 1024} |
-| `text` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 65536} |
-
-
-
-```json
-{
-  "additionalProperties": false,
-  "properties": {
-    "autoRequestPermissions": {
-      "default": false,
-      "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
-      "type": "boolean"
-    },
-    "path": {
-      "maxLength": 1024,
-      "type": "string"
-    },
-    "text": {
-      "maxLength": 65536,
-      "type": "string"
-    }
-  },
-  "required": [
-    "path",
-    "text"
-  ],
-  "type": "object"
-}
-```
-
 ## frecency_automation_dispatch
 
 Run the same typed action array used by an HTML widget or Lua script. Action fields: frecency://docs/guides/actions-state; Accessibility actions and humanized gestures: frecency://docs/guides/actions-ui.
@@ -1976,7 +1818,7 @@ WebView invocation: `await frecency.command("automationTrigger", fields)`. Headl
 
 ## frecency_backup_create
 
-Create an AES-GCM encrypted portable home, widget-state, Lua, custom-app files/state/runtime and assistant skills/rules/agents snapshot. Passphrase required. Remote credentials and control ports always remain outside backups. Requires the matching explicit operation grant for scoped remote clients.
+Create an AES-GCM encrypted portable home, widget-state and Lua snapshot. Passphrase required. Remote credentials and control ports always remain outside backups. Requires the matching explicit operation grant for scoped remote clients.
 
 Ordinary command: `backupCreate`. [Token scope definitions](token-permissions.md#backupcreate). [Result envelope and task guides](developer-manual.md#result-contract).
 

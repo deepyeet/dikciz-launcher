@@ -91,9 +91,6 @@ Basic device/control/authentication status, self access information and packaged
 | [appShortcuts](#appshortcuts) | [frecency_app_shortcuts](command-reference.md#frecency_app_shortcuts) |
 | [appearanceGet](#appearanceget) | [frecency_appearance_get](command-reference.md#frecency_appearance_get) |
 | [appearanceSet](#appearanceset) | [frecency_appearance_set](command-reference.md#frecency_appearance_set) |
-| [assistantLibrary](#assistantlibrary) | [frecency_assistant_library](command-reference.md#frecency_assistant_library) |
-| [assistantLibraryManage](#assistantlibrarymanage) | [frecency_assistant_library_manage](command-reference.md#frecency_assistant_library_manage) |
-| [assistantLibraryValidate](#assistantlibraryvalidate) | [frecency_assistant_library_validate](command-reference.md#frecency_assistant_library_validate) |
 | [automationDispatch](#automationdispatch) | [frecency_automation_dispatch](command-reference.md#frecency_automation_dispatch) |
 | [automationHistory](#automationhistory) | [frecency_automation_history](command-reference.md#frecency_automation_history) |
 | [automationHistoryEvent](#automationhistoryevent) | [frecency_automation_history_event](command-reference.md#frecency_automation_history_event) |
@@ -506,43 +503,6 @@ MCP: [`frecency_appearance_set`](command-reference.md#frecency_appearance_set). 
 | `command.appearanceSet.scope.background` | scope=background | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 | `command.appearanceSet.scope.themeFile` | scope=themeFile | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
-## assistantLibrary
-
-Discover owner and bundled skills, agents and rules. list returns metadata. loadSkill uses an exact enabled skill name and returns its Markdown, directory and revision. read uses a relative path for exact UTF-8 files. Instructions are read fresh by external agent sessions and cannot raise tool permissions.
-
-MCP: [`frecency_assistant_library`](command-reference.md#frecency_assistant_library). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
-
-| Grant | Exact selectors | Definition |
-| --- | --- | --- |
-| `command.assistantLibrary` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.assistantLibrary.action.list` | action=list | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.assistantLibrary.action.inspect` | action=inspect | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.assistantLibrary.action.read` | action=read | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.assistantLibrary.action.loadSkill` | action=loadSkill | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-
-## assistantLibraryManage
-
-Atomically save, enable, disable or delete one assistant instruction. Requires expectedRevision from assistantLibrary read; empty string means create only. save requires text; setEnabled requires enabled. Disabling renames to .disabled. Delete preserves support files. Bundled instructions are immutable; copy to an owner path to customize. Rule and skill catalogs are read fresh by external agent sessions. Instructions cannot elevate permissions.
-
-MCP: [`frecency_assistant_library_manage`](command-reference.md#frecency_assistant_library_manage). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
-
-| Grant | Exact selectors | Definition |
-| --- | --- | --- |
-| `command.assistantLibraryManage` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.assistantLibraryManage.action.save` | action=save | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.assistantLibraryManage.action.setEnabled` | action=setEnabled | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-| `command.assistantLibraryManage.action.delete` | action=delete | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-
-## assistantLibraryValidate
-
-Validate a candidate UTF-8 skill, agent or rule without saving it. Supply a relative assistant path and full text. Validation does not grant permission or run instructions.
-
-MCP: [`frecency_assistant_library_validate`](command-reference.md#frecency_assistant_library_validate). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
-
-| Grant | Exact selectors | Definition |
-| --- | --- | --- |
-| `command.assistantLibraryValidate` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
-
 ## automationDispatch
 
 Run the same typed action array used by an HTML widget or Lua script. Action fields: frecency://docs/guides/actions-state; Accessibility actions and humanized gestures: frecency://docs/guides/actions-ui.
@@ -617,7 +577,7 @@ MCP: [`frecency_automation_trigger`](command-reference.md#frecency_automation_tr
 
 ## backupCreate
 
-Create an AES-GCM encrypted portable home, widget-state, Lua, custom-app files/state/runtime and assistant skills/rules/agents snapshot. Passphrase required. Remote credentials and control ports always remain outside backups. Requires the matching explicit operation grant for scoped remote clients.
+Create an AES-GCM encrypted portable home, widget-state and Lua snapshot. Passphrase required. Remote credentials and control ports always remain outside backups. Requires the matching explicit operation grant for scoped remote clients.
 
 MCP: [`frecency_backup_create`](command-reference.md#frecency_backup_create). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 

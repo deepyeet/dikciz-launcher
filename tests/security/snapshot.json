@@ -954,102 +954,6 @@
    "widgetAllowed": true
   },
   {
-   "bucket": "AUTOMATION",
-   "policyFamily": "automation",
-   "predicate": "action=list",
-   "readOnly": false,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandAutomation",
-   "type": "assistantLibrary",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "AUTOMATION",
-   "policyFamily": "automation",
-   "predicate": "action=inspect",
-   "readOnly": false,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandAutomation",
-   "type": "assistantLibrary",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "AUTOMATION",
-   "policyFamily": "automation",
-   "predicate": "action=read",
-   "readOnly": false,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandAutomation",
-   "type": "assistantLibrary",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "AUTOMATION",
-   "policyFamily": "automation",
-   "predicate": "action=loadSkill",
-   "readOnly": false,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandAutomation",
-   "type": "assistantLibrary",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "AUTOMATION",
-   "policyFamily": "automation",
-   "predicate": "action=save",
-   "readOnly": false,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandAutomation",
-   "type": "assistantLibraryManage",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "AUTOMATION",
-   "policyFamily": "automation",
-   "predicate": "action=setEnabled",
-   "readOnly": false,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandAutomation",
-   "type": "assistantLibraryManage",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "AUTOMATION",
-   "policyFamily": "automation",
-   "predicate": "action=delete",
-   "readOnly": false,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandAutomation",
-   "type": "assistantLibraryManage",
-   "widgetAllowed": false
-  },
-  {
-   "bucket": "AUTOMATION",
-   "policyFamily": "automation",
-   "predicate": "",
-   "readOnly": true,
-   "resultFilterClass": "standard",
-   "safeModeAllowed": false,
-   "schemaFilterClass": "standard",
-   "scriptGrant": "commandAutomation",
-   "type": "assistantLibraryValidate",
-   "widgetAllowed": false
-  },
-  {
    "bucket": "WRAPPER",
    "policyFamily": "wrapper",
    "predicate": "",
@@ -4985,22 +4889,6 @@
    "command.appearanceSet.scope.themeFile",
    "command.appearanceSet.scope.widgetDefault"
   ],
-  "assistantLibrary": [
-   "command.assistantLibrary",
-   "command.assistantLibrary.action.inspect",
-   "command.assistantLibrary.action.list",
-   "command.assistantLibrary.action.loadSkill",
-   "command.assistantLibrary.action.read"
-  ],
-  "assistantLibraryManage": [
-   "command.assistantLibraryManage",
-   "command.assistantLibraryManage.action.delete",
-   "command.assistantLibraryManage.action.save",
-   "command.assistantLibraryManage.action.setEnabled"
-  ],
-  "assistantLibraryValidate": [
-   "command.assistantLibraryValidate"
-  ],
   "automationDispatch": [
    "command.automationDispatch"
   ],
@@ -6640,21 +6528,6 @@
     "themeFile"
    ]
   },
-  "frecency_assistant_library": {
-   "action": [
-    "list",
-    "inspect",
-    "read",
-    "loadSkill"
-   ]
-  },
-  "frecency_assistant_library_manage": {
-   "action": [
-    "save",
-    "setEnabled",
-    "delete"
-   ]
-  },
   "frecency_automation_simulate": {
    "language": [
     "lua",
@@ -7661,100 +7534,6 @@
    },
    "required": [
     "scope"
-   ],
-   "type": "object"
-  },
-  "frecency_assistant_library": {
-   "additionalProperties": false,
-   "properties": {
-    "action": {
-     "enum": [
-      "list",
-      "inspect",
-      "read",
-      "loadSkill"
-     ],
-     "type": "string"
-    },
-    "autoRequestPermissions": {
-     "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
-     "type": "boolean"
-    },
-    "name": {
-     "description": "Exact skill name. Required for loadSkill.",
-     "maxLength": 64,
-     "type": "string"
-    },
-    "path": {
-     "maxLength": 1024,
-     "type": "string"
-    }
-   },
-   "required": [
-    "action"
-   ],
-   "type": "object"
-  },
-  "frecency_assistant_library_manage": {
-   "additionalProperties": false,
-   "properties": {
-    "action": {
-     "enum": [
-      "save",
-      "setEnabled",
-      "delete"
-     ],
-     "type": "string"
-    },
-    "autoRequestPermissions": {
-     "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
-     "type": "boolean"
-    },
-    "enabled": {
-     "type": "boolean"
-    },
-    "expectedRevision": {
-     "maxLength": 64,
-     "type": "string"
-    },
-    "path": {
-     "maxLength": 1024,
-     "type": "string"
-    },
-    "text": {
-     "maxLength": 65536,
-     "type": "string"
-    }
-   },
-   "required": [
-    "action",
-    "path",
-    "expectedRevision"
-   ],
-   "type": "object"
-  },
-  "frecency_assistant_library_validate": {
-   "additionalProperties": false,
-   "properties": {
-    "autoRequestPermissions": {
-     "default": false,
-     "description": "Ask the owner to grant missing Android access. Never grants access or retries automatically.",
-     "type": "boolean"
-    },
-    "path": {
-     "maxLength": 1024,
-     "type": "string"
-    },
-    "text": {
-     "maxLength": 65536,
-     "type": "string"
-    }
-   },
-   "required": [
-    "path",
-    "text"
    ],
    "type": "object"
   },
