@@ -215,11 +215,21 @@
     }
     // One app tile; icon swap/cache mechanics unchanged
     // from 0.74 (see comments inside).
-    function tile(item, icon, showLabels) {
+    function tile(item, icon, showLabels, clusterCategory) {
         const label = item.label || "App";
         const button = document.createElement("button");
         button.type = "button";
         button.setAttribute("aria-label", "Open " + label);
+        if (clusterCategory) {
+            // Overlay edge marker (CSS ::before rail in the
+            // column gap + ::after label chip over the tile
+            // top): marks where a weak category cluster
+            // starts without consuming a grid slot or
+            // shifting any tile.
+            button.className = "cluster-start";
+            button.dataset.category = clusterCategory;
+            button.title = clusterCategory;
+        }
         const initial = document.createElement("span");
         initial.className = "initial";
         initial.textContent = label.slice(0, 1).toUpperCase();
@@ -333,50 +343,36 @@
         }
         const scrollBefore = grid.scrollTop || 0;
         const filtering = !!query || !!groupFilter;
-        // Tall cell: one most-used flow, frecency first, with
-        // category as a weak local grouping — slim vertical
-        // divider rails sit inline between clusters
-        // (|Travel a b c |Work d e), never as separate
-        // sections, an index below the grid, or a whole tile
-        // slot per label. The whole pool scrolls in the one
-        // flow; icons stay lazy, so off-screen clusters
-        // fetch nothing. Filtering re-runs the same grouping
-        // over the filtered set, so dividers refill to match
-        // what is shown; the render stays capped while
-        // filtering so a broad letter never builds hundreds
-        // of tiles, with a "+N more" note.
+        // Tall cell: top-N by frecency that fits one page,
+        // weakly categorized, strict grid (see below).
         const grouped = cardHeight >= GROUPED_MIN_HEIGHT;
         grid.classList.toggle("grouped", grouped);
         grid.replaceChildren();
         if (grouped) {
-            // Flex-wrap flow (see style.css): tile width is
-            // derived from --cols with one divider rail's
-            // width reserved per row.
-            grid.style.gridTemplateColumns = "";
-            grid.style.gridTemplateRows = "";
-            grid.style.setProperty("--cols", String(cols));
-            const shown = filtering ? visible.slice(0, 64) : visible;
+            // Strict grid, top-N fits one page, no scroll:
+            // take the top `count` apps by frecency (the
+            // filtered set when searching / letter-filtering,
+            // so search picks its own top-N), weakly
+            // categorize exactly those, and mark cluster
+            // starts with overlay edge markers. Dividers
+            // never occupy a slot, so every row holds
+            // exactly `cols` tiles, aligned. The rest of
+            // the pool is reachable by searching/filtering,
+            // which re-picks and re-categorizes its top-N.
+            grid.classList.add("fit");
+            grid.style.gridTemplateColumns =
+                "repeat(" + cols + ",minmax(0,1fr))";
+            grid.style.gridTemplateRows =
+                "repeat(" + rows + ",minmax(0,1fr))";
+            const shown = visible.slice(0, count);
             for (const cluster of weaklyGrouped(shown, cols * 3)) {
-                const divider = document.createElement("div");
-                divider.className = "category-divider";
-                divider.textContent = cluster.category;
-                divider.title = cluster.category;
-                divider.setAttribute("role", "separator");
-                divider.setAttribute("aria-label",
-                    cluster.category + " apps");
-                grid.append(divider);
-                for (const item of cluster.items) {
-                    grid.append(tile(item, icon, showLabels));
-                }
-            }
-            if (visible.length > shown.length) {
-                const more = document.createElement("div");
-                more.className = "more-note";
-                more.textContent = "+" + (visible.length - shown.length) +
-                    " more — keep typing to narrow";
-                grid.append(more);
+                cluster.items.forEach((item, index) => {
+                    grid.append(tile(item, icon, showLabels,
+                        index === 0 ? cluster.category : null));
+                });
             }
         } else {
+            grid.classList.remove("fit");
             grid.style.gridTemplateColumns =
                 "repeat(" + cols + ",minmax(0,1fr))";
             // Rows share the full cell height so a tall widget
@@ -390,7 +386,7 @@
         if (grouped && scrollBefore) grid.scrollTop = scrollBefore;
         // Clear appearing/disappearing shifts the Aa button.
         declareGestureRegion();
-        declareScrollRegion(grid, grouped);
+        declareScrollRegion(grid, false);
     }
     const iconQueue = [];
     const iconQueued = new Set();

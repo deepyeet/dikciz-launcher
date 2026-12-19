@@ -151,6 +151,11 @@ internal object DikcizActivationPins {
             "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
         ),
         "frecency-apps" to setOf(
+            // 0.80.0: strict grid, top-N fits one page (no
+            // scroll), category markers overlay cluster-start
+            // tiles instead of flex-wrap divider rails.
+            // Fields version unchanged.
+            "bbe223f076351ee1099c48f0dbdbb965ead63d79bd9c040654516964f6d52de6",
             // 0.79.0: category dividers are slim vertical
             // rails in a flex-wrap flow, not a whole tile
             // slot per label. Fields version unchanged.

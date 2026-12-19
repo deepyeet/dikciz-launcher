@@ -34,13 +34,19 @@ assert.match(css, /\.app-grid\{flex:1 1 auto;min-height:0/);
 assert.match(css, /\.app-grid\[hidden\]\{display:none\}/);
 assert.match(css, /\.group-chip\.selected\{/);
 assert.match(css, /\.radial-centre\{/);
-assert.match(css, /\.app-grid\.grouped\{display:flex;flex-wrap:wrap;[^}]*overflow-y:auto/);
-// Dividers are slim vertical rails, not a whole tile slot:
-// fixed 18px flex basis, vertical label, hairline.
-assert.match(css, /\.category-divider\{flex:0 0 18px;[^}]*writing-mode:vertical-rl/);
-assert.doesNotMatch(css, /\.category-divider\{[^}]*border-radius:999px/);
-assert.match(css, /\.app-grid\.grouped button\{flex:1 1 calc\(\(100% - \(var\(--cols,4\)/);
-assert.match(script, /setProperty\("--cols", String\(cols\)\)/);
+// Strict grid always: grouped is display:grid (never
+// flex-wrap, which gave variable tiles per line), fit
+// class hides overflow (top-N fits one page, no scroll),
+// and dividers are overlay markers on cluster-start
+// tiles (::before rail in the gap, ::after label chip),
+// never layout elements consuming a slot.
+assert.match(css, /\.app-grid\.grouped\{display:grid;/);
+assert.doesNotMatch(css, /\.app-grid\.grouped\{display:flex/);
+assert.match(css, /\.app-grid\.grouped\.fit\{overflow:hidden/);
+assert.match(css, /button\.cluster-start::before\{[^}]*position:absolute;left:-5px/);
+assert.match(css, /button\.cluster-start::after\{content:attr\(data-category\);position:absolute/);
+assert.doesNotMatch(css, /\.category-divider\{/);
+assert.doesNotMatch(script, /category-divider/);
 // No separate category sections or collapsed index remain.
 assert.doesNotMatch(css, /category-row|section-header|section-grid/);
 assert.doesNotMatch(script, /category-row|expandedCategories|sectionsOf/);
@@ -217,12 +223,13 @@ const labels = w => {
     walk(w.byId.apps);
     return out;
 };
-// The grouped flow as tokens: "|Category" for an inline
-// divider chip, the label for a tile, in grid order.
-const flow = w => w.byId.apps.children.map(node =>
-    node.className === "category-divider"
-        ? "|" + node.textContent
-        : node.children[1].textContent);
+// The grouped flow as tokens: "|Category" before the
+// first tile of each cluster (overlay marker, no slot),
+// the label for each tile, in strict grid order.
+const flow = w => w.byId.apps.children.flatMap(node =>
+    node.className === "cluster-start"
+        ? ["|" + node.dataset.category, node.children[1].textContent]
+        : [node.children[1].textContent]);
 
 function mockBridge(items) {
     const calls = [];
@@ -315,12 +322,20 @@ async function tallWidget(items) {
     }));
     const w = await tallWidget(many);
     assert.equal(w.byId.apps.classList.contains("grouped"), true,
-        "tall cell scrolls internally");
-    assert.equal(labels(w).length, 60,
-        "whole pool in the one grid, nothing behind an index");
-    assert.deepEqual([...labels(w)].sort(
-        (a, b) => Number(a.slice(4)) - Number(b.slice(4))),
-        many.map(item => item.label), "grouping is a permutation");
+        "tall cell weakly categorizes");
+    assert.equal(w.byId.apps.classList.contains("fit"), true,
+        "top-N fits one page");
+    // 900px cell: 11 rows x 4 cols = top 44 by frecency,
+    // categorized; the rest is search-reachable, not a
+    // several-pages-long scroll.
+    assert.equal(labels(w).length, 44,
+        "condensed to the top-N that fits the page");
+    assert.equal(w.byId.apps.children.length, 44,
+        "markers consume no slots: children are tiles only");
+    assert.match(w.byId.apps.style.gridTemplateColumns, /repeat\(4,/,
+        "strict four-column grid");
+    assert.match(w.byId.apps.style.gridTemplateRows, /repeat\(11,/,
+        "strict rows fill the page");
     // Weak, not global: alternating categories cluster
     // locally and the divider repeats, instead of two
     // pool-wide Even/Odd sections. First cluster anchors on

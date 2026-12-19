@@ -7,6 +7,22 @@ nav_order: 10
 
 # Changelog
 
+## [0.80.0] - 2026-12-19
+
+### Changed
+
+- **Frequent widget is a strict grid again**: the
+  flex-wrap divider flow gave variable tiles per line and
+  a several-pages-long scroll. Now the top N apps by
+  frecency that fit the cell are shown on one page with
+  no scroll, weakly categorized; searching or
+  letter-filtering picks its own top N from the filtered
+  set and categorizes those. Category dividers are
+  overlay edge markers on the first tile of each cluster
+  (rail in the column gap + tiny label chip), so they
+  never consume a slot or shift a tile — every row holds
+  exactly the column count, aligned.
+
 ## [0.79.0] - 2026-12-19
 
 ### Changed
