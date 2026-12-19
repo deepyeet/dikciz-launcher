@@ -725,11 +725,16 @@ internal object DikcizTaskerProxy {
         return names.sorted()
     }
 
-    private fun childText(element: Element, tag: String): String? {
+    private fun childText(element: Element, tag: String): String? =
+        childTextRaw(element, tag)?.trim()?.ifEmpty { null }
+
+    /** Untrimmed child text: write paths refuse surrounding
+     * whitespace instead of trimming a name into compliance. */
+    private fun childTextRaw(element: Element, tag: String): String? {
         var child = element.firstChild
         while (child != null) {
             if (child is Element && child.tagName == tag) {
-                return child.textContent?.trim()?.ifEmpty { null }
+                return child.textContent
             }
             child = child.nextSibling
         }
@@ -1090,7 +1095,8 @@ internal object DikcizTaskerProxy {
         val all = entities(document)
         for (entity in all) {
             if (entity.kind in setOf("task", "profile", "scene")) {
-                val name = entity.name
+                val name = childTextRaw(entity.element, "nme")
+                    ?: childTextRaw(entity.element, "name")
                 if (name.isNullOrBlank() || name != name.trim() ||
                     name.any { it.isISOControl() }
                 ) {
@@ -1364,8 +1370,8 @@ internal object DikcizTaskerProxy {
             )
         }
         val entityElement = parseEntityXml(kind, xml)
-        val name = childText(entityElement, "nme")
-            ?: childText(entityElement, "name")
+        val name = childTextRaw(entityElement, "nme")
+            ?: childTextRaw(entityElement, "name")
         validateWriteName(name, prefix)
         val backup = fetchBackup(transport)
         val before = diffMap(backup.document)

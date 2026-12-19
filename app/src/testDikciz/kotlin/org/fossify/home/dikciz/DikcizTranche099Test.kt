@@ -462,6 +462,6 @@ class DikcizTranche099Test {
             installed = true, permissionGranted = true,
             proxyState = "up",
         )
-        assertTrue(ready.detail.contains("proxy up"))
+        assertTrue(ready.detail.contains("Proxy up"))
     }
 }
