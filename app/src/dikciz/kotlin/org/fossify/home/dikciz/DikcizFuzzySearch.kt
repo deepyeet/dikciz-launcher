@@ -1,25 +1,102 @@
 package org.fossify.home.dikciz
 
 /**
- * fzf-style fuzzy matching for app search (drawer, app catalogue,
- * search-provider apps).
+ * Which channel produced a text score, for explainability.
+ * See [DikcizFuzzySearch.explainApp].
+ */
+internal enum class DikcizMatchChannel {
+    NONE,
+    LABEL_EXACT,
+    LABEL_SEQUENCE,
+    LABEL_INITIALISM,
+    LABEL_TRANSLITERATED,
+    LABEL_WHOLE_WORD_FALLBACK,
+    PACKAGE_SEQUENCE,
+    EXTRA_TEXT,
+    OWNER_ALIAS,
+}
+
+/**
+ * Text-score components. Conservation identity, every channel:
+ * `baseMatchScore - editPenalty + caseAdjustment + exactBonus -
+ * sourcePenalty == textScore`. Flat-score channels (whole-word
+ * fallback, owner alias) set `baseMatchScore = textScore` and
+ * every other component to 0.
+ */
+internal data class DikcizTextScoreComponents(
+    /** Exact-equivalent match + boundary/consecutive score. */
+    val baseMatchScore: Int,
+    /** Total edits consumed across query terms. */
+    val editCount: Int,
+    /** Positive points deducted for edits. */
+    val editPenalty: Int,
+    /** Soft smart-case delta (+3 multi-upper hit, -3 mismatch). */
+    val caseAdjustment: Int,
+    /** +32 exact full-label match, else 0. */
+    val exactBonus: Int,
+    /** 0 label, 8 transliteration, 16 extraText, 24 package. */
+    val sourcePenalty: Int,
+) {
+    val textScore: Int
+        get() = baseMatchScore - editPenalty + caseAdjustment +
+            exactBonus - sourcePenalty
+}
+
+/** Ranking-side components of a breakdown (tier + bounded priors). */
+internal data class DikcizRankingComponents(
+    val tier: Int,
+    /** 0..8, Tier 2 only, computed on raw frecency. */
+    val frecencyBonus: Int,
+    /** 0..7, Tier 2 only, computed on clamped context. */
+    val contextBonus: Int,
+    /** min(12, frecencyBonus + contextBonus). */
+    val priorBonus: Int,
+    val pinIndex: Int?,
+    /** Raw frecency * clamped context multiplier. */
+    val effectiveFrecency: Double,
+)
+
+/**
+ * Diagnostic score breakdown. Invariant:
+ * `text.textScore + ranking.priorBonus == effectiveSearchScore`.
+ * [DikcizFuzzySearch.explainApp] knows no frecency/pin/context,
+ * so its ranking priors are 0; the frecency layer fills them in.
+ */
+internal data class DikcizSearchScoreBreakdown(
+    val matched: Boolean,
+    val channel: DikcizMatchChannel,
+    val text: DikcizTextScoreComponents,
+    val ranking: DikcizRankingComponents,
+    val effectiveSearchScore: Int,
+)
+
+/**
+ * Unified keyboard-aware app search scoring (drawer, categorized
+ * widget, universal search, MCP catalogue all rank through here).
  *
- * Design: a query matches when it is a subsequence of the target;
- * the score is the best alignment found by dynamic programming
- * (fzf's v2 algorithm shape, simplified to one pass with the same
- * constants), so consecutive runs, word boundaries, camelCase
- * humps and start-of-string matches outrank scattered matches and
- * every skipped character costs a gap penalty. Whitespace splits
- * the query into terms that must each match (fzf's AND), scored
- * independently and summed.
+ * Three channels per term, best wins:
+ * - A. Sequence alignment DP (fzf-v2 shape): exact subsequence
+ *   scoring plus a bounded edit budget spent on keyboard-proximate
+ *   substitutions ([DikcizKeyboardDistance], physical QWERTY
+ *   distance, never alphabet distance), adjacent transpositions,
+ *   duplicated keystrokes, and lookahead-gated fat-finger extra
+ *   keystrokes. Package names get no edit budget.
+ * - B. Contiguous segment-initialism matching (`AGV` ->
+ *   AdGuard VPN), same edit budget shape at initial granularity.
+ * - C. Diacritic folding / CJK pinyin transliteration at a
+ *   handicap, then an unweighted whole-word typo fallback at a
+ *   flat low score ([DikcizTextMatcher]).
  *
- * Smart case, per term: an all-lowercase term matches
- * case-insensitively; any uppercase letter makes that term
- * case-sensitive, so `gem` finds Gemini but `GEM` does not.
+ * Case is soft: matching always case-folds; a single leading
+ * uppercase (mobile auto-capitalization) is neutral, while
+ * multi-uppercase acronym intent earns +3 per uppercase hit and
+ * -3 per uppercase-to-lowercase alignment. Weak scattered
+ * matches are rejected by a per-term minimum score floor, so a
+ * package subsequence can no longer bury a 1-edit label match.
  *
- * Pure and allocation-light: targets are app labels and package
- * names, queries are typed text, so the O(query * target) table is
- * a few hundred cells at most.
+ * Whitespace splits the query into up to [MAX_QUERY_TERMS] terms
+ * (each truncated to [MAX_QUERY_TERM_LENGTH] chars) that must
+ * each match, in any order, scored independently and summed.
  */
 internal object DikcizFuzzySearch {
     // fzf's scoring constants (algo.go): a matched character is
@@ -49,67 +126,139 @@ internal object DikcizFuzzySearch {
      */
     const val PACKAGE_PENALTY = 24
 
+    /** Handicap for owner tags/notes (extraText) matches. */
+    const val EXTRA_TEXT_PENALTY = 16
+
+    /** Paste-bomb bounds: terms and term length per query. */
+    const val MAX_QUERY_TERMS = 8
+    const val MAX_QUERY_TERM_LENGTH = 32
+
+    /** Owner notes are capped before scoring (DP bound). */
+    const val MAX_EXTRA_TEXT_LENGTH = 256
+
+    /** Per consecutive segment initial after the first. */
+    const val BONUS_INITIALISM_STEP = 3
+
+    /** Floor on the leading-gap penalty (deep prefixes). */
+    const val LEADING_GAP_CAP = -9
+
+    const val TRANSPOSITION_PENALTY = 10
+    const val DUPLICATION_PENALTY = 6
+    const val ADJACENT_INSERTION_PENALTY = 12
+
+    /** Soft smart-case: multi-uppercase hit / mismatch delta. */
+    const val CASE_UPPER_BONUS = 3
+    const val CASE_MISMATCH_PENALTY = 3
+
     private const val NO_MATCH = Int.MIN_VALUE / 2
 
-    // Compiled once: score() runs per label/package per
-    // keystroke, so terms() must not recompile this per call.
+    // Compiled once: terms() runs per keystroke.
     private val WHITESPACE = Regex("\\s+")
 
-    /** True when [query] fuzzy-matches any of [values]. */
-    fun matches(query: String, vararg values: String): Boolean {
-        val terms = terms(query)
-        if (terms.isEmpty()) return true
-        return values.any { value -> scoreTerms(terms, value) != null }
+    /** Minimum valid score for a single term of [termLength]. */
+    fun minTermScore(termLength: Int): Int = when (termLength) {
+        0 -> 0
+        1 -> 6
+        2 -> 14
+        3 -> 20
+        4 -> 24
+        else -> 28
     }
 
     /**
-     * Score of [query] against one [target], or null when the
-     * query is not a subsequence of it. An empty query scores 0
-     * (callers keep their empty-query ordering untouched).
+     * Label/text match: true iff [score] is non-null for at
+     * least one of [values]. Do not pass a raw package name
+     * expecting app parity (no package handicap/floor applies);
+     * use [appMatches] for `(label, packageName)` pairs.
      */
-    fun score(query: String, target: String): Int? {
-        val terms = terms(query)
-        if (terms.isEmpty()) return 0
-        // Tranche D: transliteration/pinyin/typo fallback only
-        // when the direct subsequence match fails, at a handicap
-        // so it never outranks a real match.
-        return scoreTerms(terms, target)
-            ?: DikcizTextMatcher.fallbackScore(query, target)
-    }
-
-    /** Direct subsequence score with no fallback (matcher use). */
-    fun directScore(query: String, target: String): Int? {
-        val terms = terms(query)
-        if (terms.isEmpty()) return 0
-        return scoreTerms(terms, target)
+    fun matches(query: String, vararg values: String): Boolean {
+        val prepared = PreparedQuery(query)
+        if (prepared.isEmpty) return true
+        return values.any { prepared.score(it) != null }
     }
 
     /**
-     * App ranking score: the label score (plus the exact-match
-     * bonus), or the package score handicapped by
-     * [PACKAGE_PENALTY] when only the package matches well.
-     * Null when neither matches.
+     * Strict 0-edit label/text match (sequence + initialism, no
+     * typo edits, no transliteration/fallback), for grammar
+     * exclusions and group titles: `-nuse` must not typo-exclude
+     * Muse.
+     */
+    fun matchesStrict(query: String, vararg values: String): Boolean {
+        val prepared = PreparedQuery(query)
+        if (prepared.isEmpty) return true
+        return values.any { prepared.scoreStrict(it) != null }
+    }
+
+    /** App match invariant: true iff [appScore] is non-null. */
+    fun appMatches(
+        query: String,
+        label: String,
+        packageName: String,
+    ): Boolean = appScore(query, label, packageName) != null
+
+    /**
+     * Full score of [query] against one label/text [target]:
+     * keyboard-aware sequence + initialism, transliteration, and
+     * whole-word typo fallback. Null on no match; an empty query
+     * scores 0 (callers keep empty-query ordering untouched).
+     */
+    fun score(query: String, target: String): Int? =
+        PreparedQuery(query).score(target)
+
+    /**
+     * Keyboard-aware + initialism score with no transliteration
+     * or whole-word fallback. Empty query scores 0.
+     */
+    fun directScore(query: String, target: String): Int? =
+        PreparedQuery(query).directScore(target)
+
+    /**
+     * App text score: label score (+ [BONUS_EXACT] on an exact
+     * label), or package score handicapped by [PACKAGE_PENALTY]
+     * and gated by the minimum score, whichever is higher.
+     * Null when neither matches; empty query scores 0.
      */
     fun appScore(query: String, label: String, packageName: String): Int? =
         PreparedQuery(query).appScore(label, packageName)
 
     /**
-     * One query prepared for scoring many targets: the term
-     * split is done once, and the folded query the
-     * transliteration/typo fallback needs is folded lazily on
-     * the first direct-match miss and then reused, instead of
-     * re-splitting and re-folding per label/package. Scores are
-     * exactly [score]/[appScore] on the same inputs.
+     * Diagnostic breakdown for tests/debugging (cold path; the
+     * hot path returns primitive scores). Ranking priors are 0:
+     * frecency/pin/context belong to the frecency layer. An
+     * [aliasMatch] floors the text score at the owner-alias
+     * score; [extraText] competes at its handicap. Empty query
+     * matches at 0 with channel NONE, Tier 2.
+     */
+    fun explainApp(
+        query: String,
+        label: String,
+        packageName: String,
+        extraText: String = "",
+        aliasMatch: Boolean = false,
+    ): DikcizSearchScoreBreakdown =
+        PreparedQuery(query).explainApp(
+            label, packageName, extraText, aliasMatch,
+        )
+
+    /**
+     * One query prepared for scoring many targets: terms are
+     * split/capped once, the folded query is folded lazily once,
+     * and reusable flat [IntArray] DP scratch is owned here, so
+     * [appScore] on ASCII targets allocates nothing per app.
+     * NOT thread-safe; one instance per ranking pass. Scores are
+     * exactly the [DikcizFuzzySearch] functions on the same
+     * inputs.
      */
     internal class PreparedQuery(query: String) {
         private val trimmedQuery = query.trim()
         private val queryTerms = terms(trimmedQuery)
+        private val queryHasNonAscii =
+            DikcizTextMatcher.hasNonAscii(trimmedQuery)
+        private val scratch = DpScratch()
 
-        // Terms of the folded query for the fallback, computed
-        // at most once and only when a direct match misses.
-        // Null when the folded query is empty (fallback cannot
-        // match, mirroring fallbackScore's early return); an
-        // empty list is the distinct folded-but-termless case.
+        // Folded query terms for transliteration/typo channels,
+        // computed at most once. Null when the folded query is
+        // empty (those channels cannot match).
         private val foldedTerms: List<String>? by lazy {
             val foldedQuery = DikcizTextMatcher.fold(
                 trimmedQuery.lowercase(),
@@ -117,12 +266,71 @@ internal object DikcizFuzzySearch {
             if (foldedQuery.isEmpty()) null else terms(foldedQuery)
         }
 
+        val isEmpty: Boolean
+            get() = queryTerms.isEmpty()
+
+        /** Sum of per-term minimum scores for this query. */
+        val minimumScore: Int =
+            queryTerms.sumOf { minTermScore(it.length) }
+
+        private val foldedMinimumScore: Int
+            get() = foldedTerms?.sumOf { minTermScore(it.length) }
+                ?: 0
+
         /** [DikcizFuzzySearch.score] against one [target]. */
         fun score(target: String): Int? {
-            if (queryTerms.isEmpty()) return 0
-            return scoreTerms(queryTerms, target) ?: foldedTerms?.let {
-                DikcizTextMatcher.fallbackScorePrepared(it, target)
+            if (isEmpty) return 0
+            val direct = scoreTerms(queryTerms, target, scratch)
+            val transliterated = transliteratedScore(target)
+            val best = maxOfNullable(direct, transliterated)
+            if (best != null) return best
+            return typoFallbackScore(target)
+        }
+
+        /** Strict 0-edit score; see [matchesStrict]. */
+        fun scoreStrict(target: String): Int? {
+            if (isEmpty) return 0
+            return scoreTerms(
+                queryTerms, target, scratch, strict = true,
+            )
+        }
+
+        /** [DikcizFuzzySearch.directScore] against one [target]. */
+        internal fun directScore(target: String): Int? {
+            if (isEmpty) return 0
+            return scoreTerms(queryTerms, target, scratch)
+        }
+
+        /**
+         * Package score handicapped by [PACKAGE_PENALTY], gated
+         * at [minimumScore]; null when the package does not
+         * match strongly enough. Empty query scores 0.
+         */
+        fun packageScore(packageName: String): Int? {
+            if (isEmpty) return 0
+            val raw = scoreTerms(
+                queryTerms, packageName, scratch, isPackage = true,
+            ) ?: return null
+            val adjusted = raw - PACKAGE_PENALTY
+            return if (adjusted >= minimumScore) adjusted else null
+        }
+
+        /**
+         * Owner tags/notes score: full [score] over at most
+         * [MAX_EXTRA_TEXT_LENGTH] chars, handicapped by
+         * [EXTRA_TEXT_PENALTY] and gated at [minimumScore].
+         * Empty query scores 0.
+         */
+        fun extraTextScore(extraText: String): Int? {
+            if (isEmpty) return 0
+            val capped = if (extraText.length > MAX_EXTRA_TEXT_LENGTH) {
+                extraText.substring(0, MAX_EXTRA_TEXT_LENGTH)
+            } else {
+                extraText
             }
+            val raw = score(capped) ?: return null
+            val adjusted = raw - EXTRA_TEXT_PENALTY
+            return if (adjusted >= minimumScore) adjusted else null
         }
 
         /** [DikcizFuzzySearch.appScore] for one app. */
@@ -134,104 +342,1179 @@ internal object DikcizFuzzySearch {
                     value
                 }
             }
-            val packageScore = score(packageName)
-                ?.minus(PACKAGE_PENALTY)
-            return when {
-                labelScore == null -> packageScore
-                packageScore == null -> labelScore
-                else -> maxOf(labelScore, packageScore)
+            return maxOfNullable(labelScore, packageScore(packageName))
+        }
+
+        internal fun explainApp(
+            label: String,
+            packageName: String,
+            extraText: String,
+            aliasMatch: Boolean,
+        ): DikcizSearchScoreBreakdown {
+            val tier = explainTier(label, aliasMatch)
+            if (isEmpty) {
+                return breakdown(
+                    matched = true,
+                    channel = DikcizMatchChannel.NONE,
+                    text = zeroComponents(),
+                    tier = tier,
+                )
             }
+            var winner = labelDetail(label)?.let { detail ->
+                val exactBonus = if (
+                    label.equals(trimmedQuery, ignoreCase = true)
+                ) {
+                    BONUS_EXACT
+                } else {
+                    0
+                }
+                if (exactBonus > 0) {
+                    detail.copy(
+                        score = detail.score + exactBonus,
+                        channel = DikcizMatchChannel.LABEL_EXACT,
+                        exactBonus = exactBonus,
+                    )
+                } else {
+                    detail
+                }
+            }
+            // Label wins ties against package, package against
+            // extraText: replace only on a strictly higher score.
+            val packageDetail = packageDetail(packageName)
+            if (packageDetail != null &&
+                (winner == null || packageDetail.score > winner.score)
+            ) {
+                winner = packageDetail
+            }
+            val extraDetail = extraTextDetail(extraText)
+            if (extraDetail != null &&
+                (winner == null || extraDetail.score > winner.score)
+            ) {
+                winner = extraDetail
+            }
+            val aliasScore = DikcizFrecencyScoring.ALIAS_MATCH_SCORE
+            if (aliasMatch &&
+                (winner == null || aliasScore >= winner.score)
+            ) {
+                return breakdown(
+                    matched = true,
+                    channel = DikcizMatchChannel.OWNER_ALIAS,
+                    text = DikcizTextScoreComponents(
+                        baseMatchScore = aliasScore,
+                        editCount = 0,
+                        editPenalty = 0,
+                        caseAdjustment = 0,
+                        exactBonus = 0,
+                        sourcePenalty = 0,
+                    ),
+                    tier = tier,
+                )
+            }
+            val matched = winner ?: return breakdown(
+                matched = false,
+                channel = DikcizMatchChannel.NONE,
+                text = zeroComponents(),
+                tier = tier,
+            )
+            return breakdown(
+                matched = true,
+                channel = matched.channel,
+                text = DikcizTextScoreComponents(
+                    baseMatchScore = matched.score +
+                        matched.editPenalty - matched.caseAdjustment -
+                        matched.exactBonus + matched.sourcePenalty,
+                    editCount = matched.editCount,
+                    editPenalty = matched.editPenalty,
+                    caseAdjustment = matched.caseAdjustment,
+                    exactBonus = matched.exactBonus,
+                    sourcePenalty = matched.sourcePenalty,
+                ),
+                tier = tier,
+            )
+        }
+
+        private fun explainTier(label: String, aliasMatch: Boolean): Int =
+            when {
+                isEmpty -> 2
+                label.equals(trimmedQuery, ignoreCase = true) -> 0
+                aliasMatch ||
+                    label.startsWith(trimmedQuery, ignoreCase = true) -> 1
+                else -> 2
+            }
+
+        private fun breakdown(
+            matched: Boolean,
+            channel: DikcizMatchChannel,
+            text: DikcizTextScoreComponents,
+            tier: Int,
+        ): DikcizSearchScoreBreakdown = DikcizSearchScoreBreakdown(
+            matched = matched,
+            channel = channel,
+            text = text,
+            ranking = DikcizRankingComponents(
+                tier = tier,
+                frecencyBonus = 0,
+                contextBonus = 0,
+                priorBonus = 0,
+                pinIndex = null,
+                effectiveFrecency = 0.0,
+            ),
+            effectiveSearchScore = text.textScore,
+        )
+
+        private fun zeroComponents(): DikcizTextScoreComponents =
+            DikcizTextScoreComponents(0, 0, 0, 0, 0, 0)
+
+        /**
+         * Transliteration candidates for [target], or null when
+         * neither side has non-ASCII (pure ASCII fast path).
+         * Query-side diacritics evaluate the ASCII target itself,
+         * so `café` finds `Cafe` symmetrically.
+         */
+        private fun transliterationCandidates(
+            target: String,
+        ): List<String>? {
+            val targetNonAscii = DikcizTextMatcher.hasNonAscii(target)
+            if (!targetNonAscii && !queryHasNonAscii) return null
+            val candidates = DikcizTextMatcher.extraTargets(target)
+            return if (queryHasNonAscii && !targetNonAscii) {
+                candidates + target
+            } else {
+                candidates
+            }
+        }
+
+        private fun transliteratedScore(target: String): Int? {
+            val folded = foldedTerms ?: return null
+            val candidates = transliterationCandidates(target)
+                ?: return null
+            var best: Int? = null
+            for (candidate in candidates) {
+                val raw = scoreTerms(folded, candidate, scratch)
+                    ?: continue
+                val adjusted = raw -
+                    DikcizTextMatcher.TRANSLITERATION_PENALTY
+                if (adjusted >= foldedMinimumScore &&
+                    (best == null || adjusted > best)
+                ) {
+                    best = adjusted
+                }
+            }
+            return best
+        }
+
+        private fun typoFallbackScore(target: String): Int? {
+            val folded = foldedTerms ?: return null
+            return if (
+                DikcizTextMatcher.wholeWordTypoMatchesPrepared(
+                    folded, target,
+                )
+            ) {
+                DikcizTextMatcher.TYPO_SCORE
+            } else {
+                null
+            }
+        }
+
+        /** Cold-path detailed label/text score (no exact bonus). */
+        private fun labelDetail(target: String): ChannelDetail? {
+            val direct = scoreTermsDetailed(
+                queryTerms, target, scratch,
+            )?.let { detail ->
+                ChannelDetail(
+                    score = detail.score,
+                    editPenalty = detail.editPenalty,
+                    caseAdjustment = detail.caseAdjustment,
+                    editCount = detail.editCount,
+                    channel = if (detail.anyInitialism) {
+                        DikcizMatchChannel.LABEL_INITIALISM
+                    } else {
+                        DikcizMatchChannel.LABEL_SEQUENCE
+                    },
+                    exactBonus = 0,
+                    sourcePenalty = 0,
+                )
+            }
+            val transliterated = transliteratedDetail(target)
+            // Transliteration wins only when strictly higher.
+            val best = when {
+                direct == null -> transliterated
+                transliterated == null -> direct
+                transliterated.score > direct.score -> transliterated
+                else -> direct
+            }
+            if (best != null) return best
+            return typoFallbackScore(target)?.let { flat ->
+                ChannelDetail(
+                    score = flat,
+                    editPenalty = 0,
+                    caseAdjustment = 0,
+                    editCount = 0,
+                    channel = DikcizMatchChannel
+                        .LABEL_WHOLE_WORD_FALLBACK,
+                    exactBonus = 0,
+                    sourcePenalty = 0,
+                )
+            }
+        }
+
+        private fun transliteratedDetail(
+            target: String,
+        ): ChannelDetail? {
+            val folded = foldedTerms ?: return null
+            val candidates = transliterationCandidates(target)
+                ?: return null
+            var best: ChannelDetail? = null
+            for (candidate in candidates) {
+                val detail = scoreTermsDetailed(
+                    folded, candidate, scratch,
+                ) ?: continue
+                val adjusted = detail.score -
+                    DikcizTextMatcher.TRANSLITERATION_PENALTY
+                if (adjusted < foldedMinimumScore) continue
+                if (best == null || adjusted > best.score) {
+                    best = ChannelDetail(
+                        score = adjusted,
+                        editPenalty = detail.editPenalty,
+                        caseAdjustment = detail.caseAdjustment,
+                        editCount = detail.editCount,
+                        channel = DikcizMatchChannel
+                            .LABEL_TRANSLITERATED,
+                        exactBonus = 0,
+                        sourcePenalty = DikcizTextMatcher
+                            .TRANSLITERATION_PENALTY,
+                    )
+                }
+            }
+            return best
+        }
+
+        private fun packageDetail(packageName: String): ChannelDetail? {
+            val detail = scoreTermsDetailed(
+                queryTerms, packageName, scratch, isPackage = true,
+            ) ?: return null
+            val adjusted = detail.score - PACKAGE_PENALTY
+            if (adjusted < minimumScore) return null
+            return ChannelDetail(
+                score = adjusted,
+                editPenalty = detail.editPenalty,
+                caseAdjustment = detail.caseAdjustment,
+                editCount = detail.editCount,
+                channel = DikcizMatchChannel.PACKAGE_SEQUENCE,
+                exactBonus = 0,
+                sourcePenalty = PACKAGE_PENALTY,
+            )
+        }
+
+        private fun extraTextDetail(extraText: String): ChannelDetail? {
+            if (extraText.isEmpty()) return null
+            val capped = if (extraText.length > MAX_EXTRA_TEXT_LENGTH) {
+                extraText.substring(0, MAX_EXTRA_TEXT_LENGTH)
+            } else {
+                extraText
+            }
+            val detail = labelDetail(capped) ?: return null
+            val adjusted = detail.score - EXTRA_TEXT_PENALTY
+            if (adjusted < minimumScore) return null
+            return detail.copy(
+                score = adjusted,
+                channel = DikcizMatchChannel.EXTRA_TEXT,
+                // Stack on any handicap the label pass already
+                // took (transliteration -8), so sourcePenalty
+                // reports the true total (24), not just the
+                // extraText layer.
+                sourcePenalty = EXTRA_TEXT_PENALTY +
+                    detail.sourcePenalty,
+            )
+        }
+    }
+
+    /** Cold-path per-channel detailed score (explain only). */
+    private data class ChannelDetail(
+        val score: Int,
+        val editPenalty: Int,
+        val caseAdjustment: Int,
+        val editCount: Int,
+        val channel: DikcizMatchChannel,
+        val exactBonus: Int,
+        val sourcePenalty: Int,
+    )
+
+    /** Cold-path aggregated term detail (explain only). */
+    private class TermDetail(
+        var score: Int = 0,
+        var editPenalty: Int = 0,
+        var caseAdjustment: Int = 0,
+        var editCount: Int = 0,
+        var anyInitialism: Boolean = false,
+    )
+
+    /**
+     * Reusable flat DP buffers: three rolling rows (i-2, i-1, i)
+     * of matched/best, each `(maxEdits + 1) x stride` indexed
+     * `e * stride + j`, plus boundary bonuses and initialism
+     * scratch. Detail buffers (packed edit penalty / case
+     * adjustment / edit count per cell) allocate lazily on the
+     * first explain call and never on the hot path.
+     */
+    private class DpScratch {
+        var stride: Int = 64
+        var bonuses: IntArray = IntArray(stride)
+        var matchedRows: Array<IntArray> =
+            Array(3) { IntArray(3 * stride) }
+        var bestRows: Array<IntArray> =
+            Array(3) { IntArray(3 * stride) }
+        var matchedDetailRows: Array<IntArray>? = null
+        var bestDetailRows: Array<IntArray>? = null
+        var initialsIndex: IntArray = IntArray(16)
+        val initialismDp: IntArray =
+            IntArray((MAX_QUERY_TERM_LENGTH + 1) * 2)
+        var initialismDetail: IntArray? = null
+
+        // Last detailed term result, written by scoreTerm when
+        // detailed=true (cold path only).
+        var detailEditPenalty: Int = 0
+        var detailCaseAdjustment: Int = 0
+        var detailEditCount: Int = 0
+        var detailInitialism: Boolean = false
+
+        fun ensureStride(targetLength: Int) {
+            if (targetLength <= stride) return
+            while (stride < targetLength) stride *= 2
+            bonuses = IntArray(stride)
+            matchedRows = Array(3) { IntArray(3 * stride) }
+            bestRows = Array(3) { IntArray(3 * stride) }
+            if (matchedDetailRows != null) {
+                matchedDetailRows = Array(3) { IntArray(3 * stride) }
+                bestDetailRows = Array(3) { IntArray(3 * stride) }
+            }
+        }
+
+        fun ensureDetail() {
+            if (matchedDetailRows == null) {
+                matchedDetailRows = Array(3) { IntArray(3 * stride) }
+                bestDetailRows = Array(3) { IntArray(3 * stride) }
+            }
+            if (initialismDetail == null) {
+                initialismDetail =
+                    IntArray((MAX_QUERY_TERM_LENGTH + 1) * 2)
+            }
+        }
+
+        fun ensureInitialsCapacity(count: Int) {
+            if (count <= initialsIndex.size) return
+            var size = initialsIndex.size
+            while (size < count) size *= 2
+            initialsIndex = IntArray(size)
         }
     }
 
     internal fun terms(query: String): List<String> =
-        query.trim().split(WHITESPACE).filter { it.isNotEmpty() }
+        query.trim().split(WHITESPACE)
+            .filter { it.isNotEmpty() }
+            .take(MAX_QUERY_TERMS)
+            .map { it.take(MAX_QUERY_TERM_LENGTH) }
 
-    internal fun scoreTerms(terms: List<String>, target: String): Int? {
+    /**
+     * Sum of per-term direct scores (channels A+B), null when
+     * any term fails its minimum score. Empty terms score 0.
+     */
+    internal fun scoreTerms(
+        terms: List<String>,
+        target: String,
+        isPackage: Boolean = false,
+        strict: Boolean = false,
+    ): Int? = scoreTerms(terms, target, DpScratch(), isPackage, strict)
+
+    private fun scoreTerms(
+        terms: List<String>,
+        target: String,
+        scratch: DpScratch,
+        isPackage: Boolean = false,
+        strict: Boolean = false,
+    ): Int? {
         var total = 0
         for (term in terms) {
-            total += scoreTerm(term, target) ?: return null
+            total += scoreTerm(
+                term, target, isPackage, strict, scratch,
+                detailed = false,
+            ) ?: return null
         }
         return total
     }
 
+    private fun scoreTermsDetailed(
+        terms: List<String>,
+        target: String,
+        scratch: DpScratch,
+        isPackage: Boolean = false,
+    ): TermDetail? {
+        scratch.ensureDetail()
+        val total = TermDetail()
+        for (term in terms) {
+            val score = scoreTerm(
+                term, target, isPackage, strict = false, scratch,
+                detailed = true,
+            ) ?: return null
+            total.score += score
+            total.editPenalty += scratch.detailEditPenalty
+            total.caseAdjustment += scratch.detailCaseAdjustment
+            total.editCount += scratch.detailEditCount
+            total.anyInitialism = total.anyInitialism ||
+                scratch.detailInitialism
+        }
+        return total
+    }
+
+    private fun maxOfNullable(first: Int?, second: Int?): Int? =
+        when {
+            first == null -> second
+            second == null -> first
+            else -> maxOf(first, second)
+        }
+
+    private fun maxEdits(
+        termLength: Int,
+        isPackage: Boolean,
+        strict: Boolean,
+    ): Int = when {
+        isPackage || strict || termLength <= 2 -> 0
+        termLength <= 6 -> 1
+        else -> 2
+    }
+
     /**
-     * Best alignment of one term. `matched[i][j]` is the score
-     * when term[i] matches target[j]; `best[i][j]` is the best
-     * score for term[..i] inside target[..j], carrying the gap
-     * penalty for skipped target characters. The result is the
-     * best final-character match anywhere, so unmatched trailing
-     * characters are free (fzf breaks those ties by length; here
-     * frecency and label order do).
+     * Best direct term score: max(sequence, initialism), gated
+     * by [minTermScore]. Initialism wins ties only when strictly
+     * higher (explain channel rule).
      */
-    private fun scoreTerm(term: String, target: String): Int? {
-        val caseSensitive = term.any { it.isUpperCase() }
-        val queryLength = term.length
+    private fun scoreTerm(
+        term: String,
+        target: String,
+        isPackage: Boolean,
+        strict: Boolean,
+        scratch: DpScratch,
+        detailed: Boolean,
+    ): Int? {
+        val upperCount = term.count { it.isUpperCase() }
+        val multiUpper = upperCount >= 2
+        val activeCase = multiUpper ||
+            (upperCount == 1 && !term[0].isUpperCase())
+        val sequence = scoreSequence(
+            term, target, isPackage, strict, multiUpper,
+            activeCase, scratch, detailed,
+        )
+        val sequencePenalty = scratch.detailEditPenalty
+        val sequenceCase = scratch.detailCaseAdjustment
+        val sequenceEdits = scratch.detailEditCount
+        val initialism = if (isPackage) {
+            NO_MATCH
+        } else {
+            scoreInitialism(
+                term, target, strict, multiUpper, activeCase,
+                scratch, detailed,
+            )
+        }
+        val best: Int
+        if (initialism != NO_MATCH &&
+            (sequence == NO_MATCH || initialism > sequence)
+        ) {
+            best = initialism
+            if (detailed) scratch.detailInitialism = true
+        } else {
+            best = sequence
+            if (detailed) {
+                scratch.detailEditPenalty = sequencePenalty
+                scratch.detailCaseAdjustment = sequenceCase
+                scratch.detailEditCount = sequenceEdits
+                scratch.detailInitialism = false
+            }
+        }
+        if (best == NO_MATCH || best < minTermScore(term.length)) {
+            return null
+        }
+        return best
+    }
+
+    private fun caseDelta(
+        queryChar: Char,
+        targetChar: Char,
+        multiUpper: Boolean,
+        activeCase: Boolean,
+    ): Int {
+        if (!activeCase || !queryChar.isUpperCase()) return 0
+        return when {
+            targetChar.isUpperCase() ->
+                if (multiUpper) CASE_UPPER_BONUS else 0
+            targetChar.isLowerCase() -> -CASE_MISMATCH_PENALTY
+            else -> 0
+        }
+    }
+
+    // Packed per-cell detail: edits (bits 0-1), editPenalty
+    // (bits 2-9), caseAdjustment + 128 (bits 10-17). Ranges:
+    // edits <= 2, penalty <= 56, case in [-96, 96] for capped
+    // terms, so packing is lossless.
+    private fun packDetail(
+        editCount: Int,
+        editPenalty: Int,
+        caseAdjustment: Int,
+    ): Int = editCount or (editPenalty shl 2) or
+        ((caseAdjustment + 128) shl 10)
+
+    private fun adjustDetail(
+        source: Int,
+        deltaPenalty: Int,
+        deltaCase: Int,
+        deltaEdits: Int,
+    ): Int = packDetail(
+        (source and 3) + deltaEdits,
+        ((source shr 2) and 0xFF) + deltaPenalty,
+        ((source shr 10) and 0xFF) - 128 + deltaCase,
+    )
+
+    private fun unpackDetail(scratch: DpScratch, packed: Int) {
+        scratch.detailEditCount = packed and 3
+        scratch.detailEditPenalty = (packed shr 2) and 0xFF
+        scratch.detailCaseAdjustment =
+            ((packed shr 10) and 0xFF) - 128
+    }
+
+    /**
+     * Channel A: keyboard-aware sequence alignment DP.
+     * `matched[e][j]` aligns the term prefix ending at target[j]
+     * using e edits; `best[e][j]` carries gap extension. Returns
+     * the best final matched score or [NO_MATCH] (the caller
+     * applies the minimum-score gate after channel B).
+     */
+    private fun scoreSequence(
+        term: String,
+        target: String,
+        isPackage: Boolean,
+        strict: Boolean,
+        multiUpper: Boolean,
+        activeCase: Boolean,
+        scratch: DpScratch,
+        detailed: Boolean,
+    ): Int {
+        val termLength = term.length
         val targetLength = target.length
-        if (queryLength > targetLength) return null
-        val bonuses = IntArray(targetLength) { boundaryBonus(target, it) }
-        var previousBest = IntArray(targetLength) { NO_MATCH }
-        var previousMatched = IntArray(targetLength) { NO_MATCH }
-        for (i in 0 until queryLength) {
-            val matched = IntArray(targetLength) { NO_MATCH }
-            val best = IntArray(targetLength) { NO_MATCH }
-            for (j in 0 until targetLength) {
-                if (charactersMatch(term[i], target[j], caseSensitive)) {
-                    matched[j] = when {
-                        i == 0 -> leadingGapPenalty(j) + SCORE_MATCH +
-                            bonuses[j] * BONUS_FIRST_CHAR_MULTIPLIER
-                        j == 0 -> NO_MATCH
-                        else -> {
-                            val consecutive = previousMatched[j - 1] +
-                                SCORE_MATCH + maxOf(bonuses[j], BONUS_CONSECUTIVE)
-                            val afterGap = previousBest[j - 1] +
-                                SCORE_GAP_START + SCORE_MATCH + bonuses[j]
-                            maxOf(consecutive, afterGap)
+        val edits = maxEdits(termLength, isPackage, strict)
+        if (targetLength == 0 || termLength - edits > targetLength) {
+            return NO_MATCH
+        }
+        if (!passesPrefilter(term, target, edits)) return NO_MATCH
+        scratch.ensureStride(targetLength)
+        val stride = scratch.stride
+        val bonuses = scratch.bonuses
+        for (j in 0 until targetLength) {
+            bonuses[j] = boundaryBonus(target, j, isPackage)
+        }
+        val tight = termLength == 3
+        // Leading fat-finger slip gate, hoisted out of the DP.
+        val leadingSlip = !isPackage && termLength >= 5 &&
+            DikcizKeyboardDistance.isTightNeighbor(term[0], term[1])
+        for (i in 1..termLength) {
+            val queryChar = term[i - 1]
+            val queryLower = queryChar.lowercaseChar()
+            val curMatched = scratch.matchedRows[i % 3]
+            val curBest = scratch.bestRows[i % 3]
+            val prevMatched = scratch.matchedRows[(i + 2) % 3]
+            val prevBest = scratch.bestRows[(i + 2) % 3]
+            val prev2Matched = scratch.matchedRows[(i + 1) % 3]
+            val prev2Best = scratch.bestRows[(i + 1) % 3]
+            val curMatchedDetail = scratch.matchedDetailRows?.get(i % 3)
+            val curBestDetail = scratch.bestDetailRows?.get(i % 3)
+            val prevMatchedDetail =
+                scratch.matchedDetailRows?.get((i + 2) % 3)
+            val prevBestDetail =
+                scratch.bestDetailRows?.get((i + 2) % 3)
+            val prev2MatchedDetail =
+                scratch.matchedDetailRows?.get((i + 1) % 3)
+            val prev2BestDetail =
+                scratch.bestDetailRows?.get((i + 1) % 3)
+            for (e in 0..edits) {
+                curMatched.fill(
+                    NO_MATCH, e * stride, e * stride + targetLength,
+                )
+                curBest.fill(
+                    NO_MATCH, e * stride, e * stride + targetLength,
+                )
+            }
+            for (e in 0..edits) {
+                val rowBase = e * stride
+                val prevEditBase = (e - 1) * stride
+                for (j in 0 until targetLength) {
+                    val targetChar = target[j]
+                    val targetLower = targetChar.lowercaseChar()
+                    val deltaCase = caseDelta(
+                        queryChar, targetChar, multiUpper, activeCase,
+                    )
+                    var cellScore = NO_MATCH
+                    var cellDetail = 0
+                    if (queryLower == targetLower) {
+                        if (i == 1 && e == 0) {
+                            cellScore = leadingGapPenalty(j) +
+                                SCORE_MATCH +
+                                bonuses[j] *
+                                BONUS_FIRST_CHAR_MULTIPLIER + deltaCase
+                            if (detailed) {
+                                cellDetail = packDetail(
+                                    0, 0, deltaCase,
+                                )
+                            }
+                        }
+                        if (i == 2 && e == 1 && leadingSlip) {
+                            val candidate = leadingGapPenalty(j) +
+                                SCORE_MATCH +
+                                bonuses[j] *
+                                BONUS_FIRST_CHAR_MULTIPLIER -
+                                ADJACENT_INSERTION_PENALTY + deltaCase
+                            if (candidate > cellScore) {
+                                cellScore = candidate
+                                if (detailed) {
+                                    cellDetail = packDetail(
+                                        1,
+                                        ADJACENT_INSERTION_PENALTY,
+                                        deltaCase,
+                                    )
+                                }
+                            }
+                        }
+                        if (i > 1 && j > 0) {
+                            val consecutiveBonus = maxOf(
+                                bonuses[j], BONUS_CONSECUTIVE,
+                            )
+                            val priorMatched =
+                                prevMatched[rowBase + j - 1]
+                            if (priorMatched > NO_MATCH / 2) {
+                                val candidate = priorMatched +
+                                    SCORE_MATCH + consecutiveBonus +
+                                    deltaCase
+                                if (candidate > cellScore) {
+                                    cellScore = candidate
+                                    if (detailed) {
+                                        cellDetail = adjustDetail(
+                                            prevMatchedDetail!!
+                                                [rowBase + j - 1],
+                                            0, deltaCase, 0,
+                                        )
+                                    }
+                                }
+                            }
+                            if (!(termLength == 3 && e > 0)) {
+                                val priorBest =
+                                    prevBest[rowBase + j - 1]
+                                if (priorBest > NO_MATCH / 2) {
+                                    val candidate = priorBest +
+                                        SCORE_GAP_START + SCORE_MATCH +
+                                        bonuses[j] + deltaCase
+                                    if (candidate > cellScore) {
+                                        cellScore = candidate
+                                        if (detailed) {
+                                            cellDetail = adjustDetail(
+                                                prevBestDetail!!
+                                                    [rowBase + j - 1],
+                                                0, deltaCase, 0,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else if (e >= 1) {
+                        val penalty = DikcizKeyboardDistance
+                            .substitutionPenalty(
+                                queryLower, targetLower, tight,
+                            )
+                        if (penalty > 0) {
+                            val credit = SCORE_MATCH - penalty
+                            if (i == 1 && e == 1) {
+                                val candidate = leadingGapPenalty(j) +
+                                    credit + bonuses[j] + deltaCase
+                                if (candidate > cellScore) {
+                                    cellScore = candidate
+                                    if (detailed) {
+                                        cellDetail = packDetail(
+                                            1,
+                                            penalty + bonuses[j],
+                                            deltaCase,
+                                        )
+                                    }
+                                }
+                            }
+                            if (i > 1 && j > 0) {
+                                val consecutiveBonus = maxOf(
+                                    bonuses[j], BONUS_CONSECUTIVE,
+                                )
+                                val priorMatched = prevMatched[
+                                    prevEditBase + j - 1,
+                                ]
+                                if (priorMatched > NO_MATCH / 2) {
+                                    val candidate = priorMatched +
+                                        credit +
+                                        consecutiveBonus / 2 +
+                                        deltaCase
+                                    if (candidate > cellScore) {
+                                        cellScore = candidate
+                                        if (detailed) {
+                                            cellDetail = adjustDetail(
+                                                prevMatchedDetail!!
+                                                    [prevEditBase + j - 1],
+                                                penalty +
+                                                    consecutiveBonus -
+                                                    consecutiveBonus / 2,
+                                                deltaCase, 1,
+                                            )
+                                        }
+                                    }
+                                }
+                                if (termLength > 3) {
+                                    val priorBest = prevBest[
+                                        prevEditBase + j - 1,
+                                    ]
+                                    if (priorBest > NO_MATCH / 2) {
+                                        val candidate = priorBest +
+                                            SCORE_GAP_START + credit +
+                                            bonuses[j] / 2 + deltaCase
+                                        if (candidate > cellScore) {
+                                            cellScore = candidate
+                                            if (detailed) {
+                                                cellDetail =
+                                                    adjustDetail(
+                                                        prevBestDetail!![
+                                                            prevEditBase +
+                                                                j - 1,
+                                                        ],
+                                                        penalty +
+                                                            bonuses[j] -
+                                                            bonuses[j] / 2,
+                                                        deltaCase, 1,
+                                                    )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    // Adjacent transposition: term[i-2..i-1]
+                    // aligns swapped to target[j-1..j].
+                    if (e >= 1 && i >= 2 && j >= 1 &&
+                        queryLower ==
+                        target[j - 1].lowercaseChar() &&
+                        term[i - 2].lowercaseChar() == targetLower &&
+                        queryLower != term[i - 2].lowercaseChar()
+                    ) {
+                        val caseTotal = caseDelta(
+                            term[i - 2], targetChar,
+                            multiUpper, activeCase,
+                        ) + caseDelta(
+                            queryChar, target[j - 1],
+                            multiUpper, activeCase,
+                        )
+                        val secondGain = SCORE_MATCH + maxOf(
+                            bonuses[j], BONUS_CONSECUTIVE,
+                        )
+                        if (i == 2 && e == 1) {
+                            val candidate = leadingGapPenalty(j - 1) +
+                                SCORE_MATCH +
+                                bonuses[j - 1] *
+                                BONUS_FIRST_CHAR_MULTIPLIER +
+                                secondGain - TRANSPOSITION_PENALTY +
+                                caseTotal
+                            if (candidate > cellScore) {
+                                cellScore = candidate
+                                if (detailed) {
+                                    cellDetail = packDetail(
+                                        1, TRANSPOSITION_PENALTY,
+                                        caseTotal,
+                                    )
+                                }
+                            }
+                        }
+                        if (i >= 3 && j >= 2) {
+                            val firstGain = SCORE_MATCH + maxOf(
+                                bonuses[j - 1], BONUS_CONSECUTIVE,
+                            )
+                            val priorMatched = prev2Matched[
+                                prevEditBase + j - 2,
+                            ]
+                            if (priorMatched > NO_MATCH / 2) {
+                                val candidate = priorMatched +
+                                    firstGain + secondGain -
+                                    TRANSPOSITION_PENALTY + caseTotal
+                                if (candidate > cellScore) {
+                                    cellScore = candidate
+                                    if (detailed) {
+                                        cellDetail = adjustDetail(
+                                            prev2MatchedDetail!!
+                                                [prevEditBase + j - 2],
+                                            TRANSPOSITION_PENALTY,
+                                            caseTotal, 1,
+                                        )
+                                    }
+                                }
+                            }
+                            val priorBest = prev2Best[
+                                prevEditBase + j - 2,
+                            ]
+                            if (priorBest > NO_MATCH / 2) {
+                                val candidate = priorBest +
+                                    SCORE_GAP_START + SCORE_MATCH +
+                                    bonuses[j - 1] + secondGain -
+                                    TRANSPOSITION_PENALTY + caseTotal
+                                if (candidate > cellScore) {
+                                    cellScore = candidate
+                                    if (detailed) {
+                                        cellDetail = adjustDetail(
+                                            prev2BestDetail!!
+                                                [prevEditBase + j - 2],
+                                            TRANSPOSITION_PENALTY,
+                                            caseTotal, 1,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    // Duplication / gated fat-finger insertion:
+                    // consume the query char, stay at target[j].
+                    // The consecutive lookahead is what stops
+                    // insertion + omission bypassing keyboard
+                    // distance (settzngs, calqndar, gemqini).
+                    if (e >= 1 && i >= 2) {
+                        val priorMatched =
+                            prevMatched[prevEditBase + j]
+                        if (priorMatched > NO_MATCH / 2) {
+                            val previousLower =
+                                term[i - 2].lowercaseChar()
+                            val slipPenalty = when {
+                                queryLower == previousLower ->
+                                    DUPLICATION_PENALTY
+                                termLength >= 4 &&
+                                    DikcizKeyboardDistance
+                                        .isTightNeighbor(
+                                            queryLower, previousLower,
+                                        ) &&
+                                    (i == termLength ||
+                                        (j + 1 < targetLength &&
+                                            term[i]
+                                                .lowercaseChar() ==
+                                            target[j + 1]
+                                                .lowercaseChar())) ->
+                                    ADJACENT_INSERTION_PENALTY
+                                else -> 0
+                            }
+                            if (slipPenalty > 0) {
+                                val candidate =
+                                    priorMatched - slipPenalty
+                                if (candidate > cellScore) {
+                                    cellScore = candidate
+                                    if (detailed) {
+                                        cellDetail = adjustDetail(
+                                            prevMatchedDetail!!
+                                                [prevEditBase + j],
+                                            slipPenalty, 0, 1,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    curMatched[rowBase + j] = cellScore
+                    if (detailed) {
+                        curMatchedDetail!![rowBase + j] = cellDetail
+                    }
+                    val skipped = if (j == 0) {
+                        NO_MATCH
+                    } else {
+                        val priorBest = curBest[rowBase + j - 1]
+                        if (priorBest > NO_MATCH / 2) {
+                            priorBest + SCORE_GAP_EXTENSION
+                        } else {
+                            NO_MATCH
+                        }
+                    }
+                    if (cellScore >= skipped) {
+                        curBest[rowBase + j] = cellScore
+                        if (detailed) {
+                            curBestDetail!![rowBase + j] = cellDetail
+                        }
+                    } else {
+                        curBest[rowBase + j] = skipped
+                        if (detailed) {
+                            curBestDetail!![rowBase + j] =
+                                curBestDetail[rowBase + j - 1]
                         }
                     }
                 }
-                val skipped = if (j == 0) {
-                    NO_MATCH
-                } else {
-                    best[j - 1] + SCORE_GAP_EXTENSION
-                }
-                best[j] = maxOf(matched[j], skipped)
             }
-            previousMatched = matched
-            previousBest = best
         }
-        val result = previousMatched.max()
-        // Impossible alignments carry NO_MATCH plus a few bonuses;
-        // real scores are bounded by the string lengths.
-        return if (result < NO_MATCH / 2) null else result
+        val finalMatched = scratch.matchedRows[termLength % 3]
+        val finalDetail = scratch.matchedDetailRows
+            ?.get(termLength % 3)
+        var best = NO_MATCH
+        var bestDetail = 0
+        // Edit layers ascending: ties keep fewer edits, then the
+        // earliest ending position.
+        for (e in 0..edits) {
+            val rowBase = e * stride
+            for (j in 0 until targetLength) {
+                val value = finalMatched[rowBase + j]
+                if (value > best) {
+                    best = value
+                    if (detailed) bestDetail = finalDetail!![rowBase + j]
+                }
+            }
+        }
+        if (detailed && best != NO_MATCH) {
+            unpackDetail(scratch, bestDetail)
+        }
+        return best
+    }
+
+    /**
+     * O(n) pre-filter. Zero-edit terms need a plain subsequence;
+     * edit terms count query chars with no keyboard neighbor (or
+     * exact off-layout presence) in the target — each such miss
+     * needs an edit, so more misses than the budget cannot match.
+     */
+    private fun passesPrefilter(
+        term: String,
+        target: String,
+        edits: Int,
+    ): Boolean {
+        if (edits == 0) {
+            var targetIndex = 0
+            for (queryChar in term) {
+                val queryLower = queryChar.lowercaseChar()
+                var found = false
+                while (targetIndex < target.length) {
+                    val targetChar = target[targetIndex]
+                    targetIndex++
+                    if (targetChar.lowercaseChar() == queryLower) {
+                        found = true
+                        break
+                    }
+                }
+                if (!found) return false
+            }
+            return true
+        }
+        var targetMask = 0L
+        for (targetChar in target) {
+            targetMask = targetMask or
+                DikcizKeyboardDistance.charBit(targetChar)
+        }
+        val tight = term.length == 3
+        var misses = 0
+        for (queryChar in term) {
+            val neighbors = DikcizKeyboardDistance.neighborMask(
+                queryChar, tight,
+            )
+            if (neighbors and targetMask == 0L &&
+                !target.contains(queryChar, ignoreCase = true)
+            ) {
+                misses++
+                if (misses > edits) return false
+            }
+        }
+        return true
+    }
+
+    /**
+     * Channel B: contiguous segment-initialism scorer. Segment
+     * initials are alphanumeric chars with a boundary bonus
+     * (`AdGuard VPN` -> `AGV`, `1Password` -> `1P`). Returns the
+     * best score or [NO_MATCH]; caller applies the floor.
+     */
+    private fun scoreInitialism(
+        term: String,
+        target: String,
+        strict: Boolean,
+        multiUpper: Boolean,
+        activeCase: Boolean,
+        scratch: DpScratch,
+        detailed: Boolean,
+    ): Int {
+        val termLength = term.length
+        if (termLength < 2 || termLength > MAX_QUERY_TERM_LENGTH) {
+            return NO_MATCH
+        }
+        scratch.ensureInitialsCapacity(target.length)
+        var initialCount = 0
+        for (j in target.indices) {
+            if (target[j].isLetterOrDigit() &&
+                boundaryBonus(target, j, isPackage = false) > 0
+            ) {
+                scratch.initialsIndex[initialCount] = j
+                initialCount++
+            }
+        }
+        if (initialCount < 2 || termLength > initialCount) {
+            return NO_MATCH
+        }
+        val edits = if (termLength == 2 || strict) 0 else 1
+        val tight = termLength == 3
+        val dp = scratch.initialismDp
+        val dpDetail = scratch.initialismDetail
+        var best = NO_MATCH
+        var bestDetail = 0
+        for (start in 0..initialCount - termLength) {
+            dp.fill(NO_MATCH, 0, (termLength + 1) * 2)
+            dp[0] = -4 * start
+            if (detailed) {
+                dpDetail!!.fill(0, 0, (termLength + 1) * 2)
+                // Neutral packed detail (case offset by 128).
+                dpDetail[0] = packDetail(0, 0, 0)
+            }
+            for (idx in 0 until termLength) {
+                val queryChar = term[idx]
+                val queryLower = queryChar.lowercaseChar()
+                val initialChar = target[
+                    scratch.initialsIndex[start + idx],
+                ]
+                val initialLower = initialChar.lowercaseChar()
+                val exactGain = SCORE_MATCH +
+                    if (idx == 0 && start == 0) {
+                        BONUS_BOUNDARY_WHITE *
+                            BONUS_FIRST_CHAR_MULTIPLIER
+                    } else {
+                        BONUS_INITIALISM_STEP
+                    }
+                val deltaCase = caseDelta(
+                    queryChar, initialChar, multiUpper, activeCase,
+                )
+                for (e in 0..edits) {
+                    val current = dp[idx * 2 + e]
+                    if (current <= NO_MATCH / 2) continue
+                    val currentDetail = if (detailed) {
+                        dpDetail!![idx * 2 + e]
+                    } else {
+                        0
+                    }
+                    if (queryLower == initialLower) {
+                        val candidate = current + exactGain + deltaCase
+                        val slot = (idx + 1) * 2 + e
+                        if (candidate > dp[slot]) {
+                            dp[slot] = candidate
+                            if (detailed) {
+                                dpDetail!![slot] = adjustDetail(
+                                    currentDetail, 0, deltaCase, 0,
+                                )
+                            }
+                        }
+                    } else if (e + 1 <= edits) {
+                        val penalty = DikcizKeyboardDistance
+                            .substitutionPenalty(
+                                queryLower, initialLower, tight,
+                            )
+                        if (penalty > 0) {
+                            val firstInitial = idx == 0 && start == 0
+                            val gain = SCORE_MATCH - penalty +
+                                if (firstInitial) {
+                                    BONUS_BOUNDARY_WHITE
+                                } else {
+                                    1
+                                }
+                            val candidate = current + gain + deltaCase
+                            val slot = (idx + 1) * 2 + e + 1
+                            if (candidate > dp[slot]) {
+                                dp[slot] = candidate
+                                if (detailed) {
+                                    dpDetail!![slot] = adjustDetail(
+                                        currentDetail,
+                                        penalty +
+                                            if (firstInitial) {
+                                                BONUS_BOUNDARY_WHITE
+                                            } else {
+                                                2
+                                            },
+                                        deltaCase, 1,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (e + 1 <= edits && idx + 1 < termLength) {
+                        val nextInitial = target[
+                            scratch.initialsIndex[start + idx + 1],
+                        ]
+                        if (queryLower ==
+                            nextInitial.lowercaseChar() &&
+                            term[idx + 1].lowercaseChar() ==
+                            initialLower &&
+                            queryLower !=
+                            term[idx + 1].lowercaseChar()
+                        ) {
+                            val caseTotal = caseDelta(
+                                queryChar, nextInitial,
+                                multiUpper, activeCase,
+                            ) + caseDelta(
+                                term[idx + 1], initialChar,
+                                multiUpper, activeCase,
+                            )
+                            val candidate = current + exactGain +
+                                SCORE_MATCH + BONUS_INITIALISM_STEP -
+                                TRANSPOSITION_PENALTY + caseTotal
+                            val slot = (idx + 2) * 2 + e + 1
+                            if (candidate > dp[slot]) {
+                                dp[slot] = candidate
+                                if (detailed) {
+                                    dpDetail!![slot] = adjustDetail(
+                                        currentDetail,
+                                        TRANSPOSITION_PENALTY,
+                                        caseTotal, 1,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            for (e in 0..edits) {
+                val value = dp[termLength * 2 + e]
+                if (value > best) {
+                    best = value
+                    if (detailed) {
+                        bestDetail = dpDetail!![termLength * 2 + e]
+                    }
+                }
+            }
+        }
+        if (detailed && best != NO_MATCH) {
+            unpackDetail(scratch, bestDetail)
+        }
+        return best
     }
 
     private fun leadingGapPenalty(skipped: Int): Int =
         if (skipped == 0) {
             0
         } else {
-            SCORE_GAP_START + (skipped - 1) * SCORE_GAP_EXTENSION
+            maxOf(
+                LEADING_GAP_CAP,
+                SCORE_GAP_START + (skipped - 1) * SCORE_GAP_EXTENSION,
+            )
         }
 
-    private fun charactersMatch(
-        query: Char,
-        target: Char,
-        caseSensitive: Boolean,
-    ): Boolean = if (caseSensitive) {
-        query == target
-    } else {
-        query.lowercaseChar() == target.lowercaseChar()
-    }
-
     /**
-     * Bonus for matching at [index]: start of string and after
-     * whitespace are word boundaries, after a delimiter (the dots
-     * in a package name) nearly so, after other non-word
-     * characters less, and a camelCase hump or letter-to-digit
-     * transition is a boundary inside a word.
+     * Bonus for matching at [index]: start of label and after
+     * whitespace are word boundaries, after a delimiter nearly
+     * so, after other non-word characters less, and camelCase /
+     * digit transitions are boundaries inside a word. Package
+     * index 0 earns nothing, so reverse-DNS TLDs (`com.`) get no
+     * false start bonus.
      */
-    private fun boundaryBonus(target: String, index: Int): Int {
-        if (index == 0) return BONUS_BOUNDARY_WHITE
+    private fun boundaryBonus(
+        target: String,
+        index: Int,
+        isPackage: Boolean,
+    ): Int {
+        if (index == 0) {
+            return if (isPackage) 0 else BONUS_BOUNDARY_WHITE
+        }
         val previous = target[index - 1]
         val current = target[index]
         return when {
@@ -239,8 +1522,12 @@ internal object DikcizFuzzySearch {
             previous in "/,:;" -> BONUS_BOUNDARY_DELIMITER
             !previous.isLetterOrDigit() -> BONUS_NON_WORD
             (previous.isLowerCase() && current.isUpperCase()) ||
-                (!previous.isDigit() && current.isDigit()) ->
+                (!previous.isDigit() && current.isDigit()) ||
+                (previous.isDigit() && current.isLetter()) ->
                 BONUS_CAMEL_CASE
+            previous.isUpperCase() && current.isUpperCase() &&
+                index + 1 < target.length &&
+                target[index + 1].isLowerCase() -> BONUS_CAMEL_CASE
             else -> 0
         }
     }

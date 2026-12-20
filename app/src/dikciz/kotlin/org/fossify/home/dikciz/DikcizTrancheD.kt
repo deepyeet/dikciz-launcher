@@ -161,10 +161,22 @@ internal object DikcizTextMatcher {
         return targets.distinct()
     }
 
+    /** True when [value] has any non-ASCII character. */
+    internal fun hasNonAscii(value: String): Boolean {
+        for (character in value) {
+            if (character >= '\u0080') return true
+        }
+        return false
+    }
+
     /**
-     * Fallback score when the direct fzf match failed: folded
-     * query against extra targets (handicapped), then typo
-     * tolerance against label words. Null when nothing matches.
+     * Fallback score when the direct match failed: folded query
+     * against extra targets (handicapped and minimum-score
+     * gated), then whole-word typo tolerance at [TYPO_SCORE].
+     * Null when nothing matches. The query-side-diacritics case
+     * (folded query against an ASCII label itself) is handled by
+     * `DikcizFuzzySearch.PreparedQuery`, which knows whether the
+     * original query had non-ASCII characters.
      */
     fun fallbackScore(query: String, label: String): Int? {
         val foldedQuery = fold(query.trim().lowercase())
@@ -185,39 +197,52 @@ internal object DikcizTextMatcher {
         foldedTerms: List<String>,
         label: String,
     ): Int? {
+        val minimumScore = foldedTerms.sumOf {
+            DikcizFuzzySearch.minTermScore(it.length)
+        }
         var best: Int? = null
         for (target in extraTargets(label)) {
-            // directScore(foldedQuery, target) with the term
-            // split hoisted: empty terms score 0 there.
-            val score = if (foldedTerms.isEmpty()) {
-                0
-            } else {
-                DikcizFuzzySearch.scoreTerms(foldedTerms, target)
-            }
-            if (score != null) {
-                val adjusted = score - TRANSLITERATION_PENALTY
-                if (best == null || adjusted > best) best = adjusted
+            val score = DikcizFuzzySearch.scoreTerms(
+                foldedTerms, target,
+            ) ?: continue
+            val adjusted = score - TRANSLITERATION_PENALTY
+            if (adjusted >= minimumScore &&
+                (best == null || adjusted > best)
+            ) {
+                best = adjusted
             }
         }
         if (best != null) return best
-        // Typo tolerance needs every term to allow an edit, so
-        // any term under 4 characters (or no terms) can never
-        // typo-match: skip folding/splitting the label at all.
-        // foldedTerms is also exactly the split typoMatches
-        // would redo on the folded query.
-        if (foldedTerms.isEmpty() ||
-            foldedTerms.any { it.length < 4 }
-        ) {
-            return null
-        }
-        return if (typoMatchesTerms(
-                foldedTerms, fold(label.lowercase()),
-            )
-        ) {
+        return if (wholeWordTypoMatchesPrepared(foldedTerms, label)) {
             TYPO_SCORE
         } else {
             null
         }
+    }
+
+    /**
+     * Last-resort unweighted whole-word Damerau-Levenshtein
+     * check: every folded term (length >= 4) within edit
+     * distance 1 (2 for length >= 8) of a full label word.
+     * Catches non-keyboard cognitive substitutions the
+     * keyboard-aware channel rejects; the caller grants the
+     * flat [TYPO_SCORE], exempt from the minimum-score floor.
+     */
+    internal fun wholeWordTypoMatchesPrepared(
+        foldedTerms: List<String>,
+        label: String,
+    ): Boolean {
+        // Typo tolerance needs every term to allow an edit, so
+        // any term under 4 characters (or no terms) can never
+        // typo-match: skip folding/splitting the label at all.
+        if (foldedTerms.isEmpty() ||
+            foldedTerms.any { it.length < 4 }
+        ) {
+            return false
+        }
+        return typoMatchesTerms(
+            foldedTerms, fold(label.lowercase()),
+        )
     }
 
     fun typoMatches(query: String, label: String): Boolean {
@@ -813,11 +838,15 @@ internal object DikcizSmartGroups {
                 parsed.matchesExact(app.label, app.packageName) &&
                 parsed.matchesGroup(app.packageName, groupTitles) &&
                 (parsed.text.isBlank() ||
-                    DikcizFuzzySearch.matches(
+                    // (label, packageName) pairs go through
+                    // appMatches so the package handicap/floor
+                    // applies; tags are plain label text.
+                    DikcizFuzzySearch.appMatches(
                         parsed.text, app.label, app.packageName,
-                        *tagsByPackage[app.packageName]
-                            .orEmpty().toTypedArray(),
-                    ))
+                    ) ||
+                    tagsByPackage[app.packageName].orEmpty().any {
+                        DikcizFuzzySearch.matches(parsed.text, it)
+                    })
         }.map { it.packageName }.distinct()
     }
 
