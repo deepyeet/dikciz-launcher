@@ -138,7 +138,7 @@ class DikcizColdReachabilityIntegrationTest {
         assertTrue("ownerToken = automationInstanceID" in text)
         // Explicit-enable wrapper resets the block, then delegates.
         val wrapper = text.substringAfter(
-            "private fun startTsnetNode() {",
+            "fun startTsnetNode() {",
         ).take(200)
         assertTrue("resetNonTransientBlock()" in wrapper)
         assertTrue("startTsnetManaged()" in wrapper)
