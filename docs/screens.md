@@ -228,7 +228,6 @@ Open Settings and choose Reset Frecency home. Read the confirmation before conti
 
 <p><a href="images/screens/sos-countdown.png"><img src="images/screens/sos-countdown.png" alt="SOS countdown and cancellation" width="280"></a><br>SOS countdown and cancellation.</p>
 
-<p><a href="images/screens/custom-app-modal.png"><img src="images/screens/custom-app-modal.png" alt="An app-defined urgent alert in the shared native host" width="280"></a><br>The same dimmed host supports app-defined urgent alerts through customAppAlert. The app owns the pending work and its cancellation handler; see <a href="custom-apps.md#timers-and-alerts">timers and alerts</a>.</p>
 
 </details>
 

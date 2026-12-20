@@ -202,8 +202,6 @@ Connect the phone and controlling computer to your private network or Tailscale 
 
 Saving a changed endpoint closes existing connections, so reconnect with the new settings. Keep `127.0.0.1` if you prefer ADB forwarding. The [USB-free walkthrough](automation-control.md#connect-without-usb) covers client commands, password handling, network exposure and troubleshooting.
 
-### Transfer files, install APKs and run commands
-
 ### Choose log detail and retention
 
 Open **Settings**, **Configure logging**. Choose **DEBUG**, **INFO**, **WARN** or **ERROR**, set retention from 1 to 90 days, then save. Changes apply immediately. Defaults are INFO and seven days. DEBUG includes all four levels; each other setting includes its own level and more severe levels. Cancel leaves the saved settings unchanged.
@@ -212,7 +210,7 @@ Frecency appends structured records to `/sdcard/Frecency/logs/YYYY-MM-DD.log`, u
 
 ## Edit the public files directly
 
-All user-editable files live below `/sdcard/Frecency/`. `config.json` is the root. Pages, widgets, themes, fonts, wallpapers, HTML packages, remote-auth settings, and logs each have their own directory. Legacy `scripts/` and `automation/` directories from older versions are left untouched and ignored. Valid configuration and rendering-asset changes reload automatically. Direct edits to `control/ports.json` automatically restart both listeners when the listen address or ports change. Other valid file edits refresh their owning component. An invalid file leaves the last accepted home running and adds the reason to the local log.
+All user-editable files live below `/sdcard/Frecency/`. `config.json` is the root. Pages, widgets, themes, fonts, wallpapers, HTML packages, and logs each have their own directory. Listener and remote-auth records are not user-editable files: they live in private app storage, the listen address is set on the phone in Configure control ports, and a legacy public copy is migrated into private storage and deleted. Legacy `scripts/` and `automation/` directories from older versions are left untouched and ignored. Valid configuration and rendering-asset changes reload automatically and refresh their owning component. An invalid file leaves the last accepted home running and adds the reason to the local log.
 
 Use a file manager on the phone, an ADB connection, or a remote-control client to edit those files. The [configuration guide](configuration.md) lists every path, field, validation rule, and recovery path.
 

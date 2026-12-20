@@ -18,7 +18,7 @@ Ordinary MCP, WebSocket, HTTP and HTML command calls share validation, execution
 | Streamable HTTP MCP | `http://127.0.0.1:19002/mcp` | `http://127.0.0.1:19102/mcp` |
 | HTTP JSON commands | `http://127.0.0.1:19002/v1/automation` | `http://127.0.0.1:19102/v1/automation` |
 
-Both listeners default to device loopback. Set their listen address and ports through `control/ports.json` or Settings as described in [Control ports](configuration.md#control-ports). Use ADB forwarding with loopback binding, or configure a network address for direct private-network access without USB. `make forward` creates generic host-loopback forwards on `19001` and `19002`. `make dikciz-run` owns its separate `19101` and `19102` forwards.
+Both listeners default to device loopback. The embedded tsnet node is the primary private-network path (tailnet TLS, loopback listeners). For direct binding, the listen address is phone-only (Settings > Automation > Configure control ports; the record lives in private app storage, `filesDir/control/ports.json`); `controlPortsSet` changes ports only. See [Control ports](configuration.md#control-ports). Use ADB forwarding with loopback binding, or configure a network address for direct private-network access without USB. `make forward` creates generic host-loopback forwards on `19001` and `19002`. `make dikciz-run` owns its separate `19101` and `19102` forwards.
 
 ## Automation history
 
@@ -37,11 +37,12 @@ The assistant button opens the Muse app (`com.facebook.aura`); there is no built
 
 ## Connect without USB
 
-An embedded tailnet node (tsnet, default off) can replace the
-phone-Tailscale-app plus ingress-proxy path: Frecency joins the tailnet
-as its own tagged node and serves both planes over tailnet TLS. See
-[Embedded tailnet node](tsnet-embedded-node.md). The setup below remains
-the fallback until that node is proven on device.
+An embedded tailnet node (tsnet, default off) is the primary
+private-network path, replacing the phone-Tailscale-app plus
+ingress-proxy path: Frecency joins the tailnet as its own tagged
+node and serves both planes over tailnet TLS while the listeners
+stay on loopback. See [Embedded tailnet node](tsnet-embedded-node.md).
+The direct-bind setup below is the fallback.
 
 A signed release APK includes both interfaces. Direct access needs Python on the controlling computer or a native Streamable HTTP MCP client, a reachable private network, and the phone's own Android access grants. It does not need Android Lab, an emulator, ADB, root or a USB cable.
 
@@ -50,16 +51,7 @@ A signed release APK includes both interfaces. Direct access needs Python on the
 1. Install Frecency, select it as Home, and grant shared-storage access so it can read `/sdcard/Frecency/`.
 2. If using Tailscale, connect both devices to the tailnet. Check its access policy for traffic **from the computer running the client to the phone**, on TCP ports `19001` and `19002` or your configured replacements. An allowed connection in the reverse direction is insufficient.
 3. In Frecency, open **Settings**, **Automation**, **Configure remote bearer authentication**. Set a password and enable authentication before choosing a network binding.
-4. Open **Configure control ports**. Set **Listen address** to `0.0.0.0`, keep distinct WebSocket and MCP ports, and save. Alternatively, save this complete record at `/sdcard/Frecency/control/ports.json`:
-
-```json
-{
-  "version": 1,
-  "listenAddress": "0.0.0.0",
-  "websocketPort": 19001,
-  "mcpPort": 19002
-}
-```
+4. Open **Configure control ports**. Set **Listen address** to `0.0.0.0`, keep distinct WebSocket and MCP ports, and save. The listen address can only be set on the phone: the record lives in private app storage (`filesDir/control/ports.json`), there is no shared-storage file to edit (a legacy public copy is migrated into private storage and deleted), and remote `controlPortsSet` changes ports only, never the address.
 
 `0.0.0.0` binds all IPv4 interfaces, including Wi-Fi and a reachable VPN interface. It is not the address to enter in a client. A numeric address assigned to one local interface also works; it must exist when the listener binds. IPv6 bindings use numeric addresses such as `::1` or `::`. Existing files without `listenAddress` keep device loopback. The [configuration reference](configuration.md#control-ports) defines validation and fallback behavior.
 
@@ -69,12 +61,12 @@ Endpoint changes restart both listeners automatically, close current connections
 
 Replace `phone.example` below with the phone's reachable private hostname or IP. For Tailscale, use the phone's name shown in your tailnet or its Tailscale IP. Run the client on the computer your access policy allows. A build server or another SSH host can have different access rules even when it sees the same online phone.
 
-The Python client reads `DIKCIZ_REMOTE_BEARER_TOKEN` from its environment. Load the password from your secret store or ignored environment file. In an interactive Bash terminal, this prompts without echoing it or putting it in shell history:
+The Python client reads `FRECENCY_REMOTE_BEARER_TOKEN` from its environment (`DIKCIZ_REMOTE_BEARER_TOKEN` is a legacy alias). Load the password from your secret store or ignored environment file. In an interactive Bash terminal, this prompts without echoing it or putting it in shell history:
 
 ```bash
-read -r -s -p 'Frecency bearer password: ' DIKCIZ_REMOTE_BEARER_TOKEN
+read -r -s -p 'Frecency bearer password: ' FRECENCY_REMOTE_BEARER_TOKEN
 printf '\n'
-export DIKCIZ_REMOTE_BEARER_TOKEN
+export FRECENCY_REMOTE_BEARER_TOKEN
 python3 scripts/frecency-control.py websocket controlStatus --host phone.example --port 19001 --pretty
 python3 scripts/frecency-control.py mcp-tools --host phone.example --port 19002 --pretty
 python3 scripts/frecency-control.py mcp frecency_snapshot --host phone.example --port 19002 --pretty
@@ -100,11 +92,11 @@ The endpoints do not provide TLS themselves. An encrypted VPN protects traffic o
 
 From the controlling computer, `nc -vz phone.example 19001` and `nc -vz phone.example 19002` test TCP reachability when netcat is installed. If debugging through an authorized ADB connection, `adb -s "$SERIAL" shell 'nc -n -z -w 3 127.0.0.1 19001'` checks the listener internally. Repeat for port `19002`, and use the phone's interface IP to distinguish a loopback-only binding. Internal success does not prove another device can connect.
 
-If direct access is unwanted, keep `127.0.0.1` and use [ADB forwarding](https://github.com/psyb0t/dikciz-launcher/blob/main/.agents/skills/dikciz-launcher/references/setup.md#forward-the-control-ports). Deleting `control/ports.json` or choosing **Reset to defaults** restores loopback and the default device ports.
+If direct access is unwanted, keep `127.0.0.1` and use [ADB forwarding](https://github.com/psyb0t/dikciz-launcher/blob/main/.agents/skills/dikciz-launcher/references/setup.md#forward-the-control-ports), or use the embedded tsnet node. Choosing **Reset to defaults** in Configure control ports on the phone restores loopback and the default device ports.
 
 ## Files, APKs and CLI results
 
-All three APIs support `fileList`, `fileRead`, `fileWrite`, `fileMkdir`, `apkInstall`, `apkInstallStatus` and `shell`. MCP exposes their corresponding `frecency_file_*`, `frecency_apk_*` and `frecency_shell` tools. File commands accept absolute paths anywhere Android permits Frecency access. Use bounded binary chunks for transfers and poll the Android installer session for its final outcome.
+All three APIs support `fileList`, `fileRead`, `fileWrite`, `fileMkdir` and `shell`. MCP exposes their corresponding `frecency_file_*` and `frecency_shell` tools. (APK installation commands were removed in 0.53.0.) File commands accept absolute paths anywhere Android permits Frecency access. Use bounded binary chunks for transfers.
 
 
 
@@ -126,7 +118,7 @@ python3 scripts/frecency-control.py websocket automationStatus --port 19101 --pr
 python3 scripts/frecency-control.py mcp-tools --port 19102 --pretty
 ```
 
-`controlStatus.transports` reports `websocket`, `mcp` and `http` endpoints with their current `listenAddress`, `port` and `path`. HTTP shares the MCP listener. File edits restart the affected listeners automatically. The file watcher handles changes as they arrive. Its fallback scan runs every five seconds while Home is started and every ten seconds while Home is stopped. `controlStatus` lists the protocol version, commands, fields, matching MCP tools, input limits, safe-mode state, and persistent event schema. `automationStatus` lists current Android access and event subscription fields. Treat these responses as the source of truth for a running build.
+`controlStatus.transports` reports `websocket`, `mcp` and `http` endpoints with their current `listenAddress`, `port` and `path`. HTTP shares the MCP listener. Public configuration edits reload automatically; the configuration watcher's fallback scan runs every five seconds while Home is started and every ten seconds while Home is stopped. `controlStatus` lists the protocol version, commands, fields, matching MCP tools, input limits, safe-mode state, and persistent event schema. Endpoint changes restart the listeners when saved on the phone or through `controlPortsSet`; there is no public ports file to watch. `automationStatus` lists current Android access and event subscription fields. Treat these responses as the source of truth for a running build.
 
 The `automationStatus.deviceAccess` inventory contains ordinary SMS runtime permissions, without a default SMS role or a `role` kind.
 
@@ -158,7 +150,7 @@ When enabled, WebSocket upgrades and HTTP/MCP requests need:
 Authorization: Bearer <password-or-token>
 ```
 
-The client reads the value from `DIKCIZ_REMOTE_BEARER_TOKEN` by default. The remote-auth commands inspect, enable and disable the requirement; they cannot retrieve, replace or clear the password. File commands protect the verifier, while independent shell authority has separate limits; see [credential boundaries](android-access.md#credentials-and-privilege-limits). Disabling (pausing) it remotely requires an owner credential and keeps every token intact while refusing all remote callers; resuming is phone-only and restarts the listeners/tsnet. Only clearing authentication requires revoking tokens first. An invalid auth record refuses connections; repair or clear it from the phone.
+The client reads the value from `FRECENCY_REMOTE_BEARER_TOKEN` by default (legacy `DIKCIZ_REMOTE_BEARER_TOKEN` still accepted). The remote-auth commands inspect, enable and disable the requirement; they cannot retrieve, replace or clear the password. File commands protect the verifier, while independent shell authority has separate limits; see [credential boundaries](android-access.md#credentials-and-privilege-limits). Disabling (pausing) it remotely requires an owner credential and keeps every token intact while refusing all remote callers; resuming is phone-only and restarts the listeners/tsnet. Only clearing authentication requires revoking tokens first. An invalid auth record refuses connections; repair or clear it from the phone.
 
 ## WebSocket
 

@@ -39,6 +39,53 @@ of enablement; renaming resets it), accessibility view IDs,
 `data-dikciz-*` attributes and theme IDs. Everything user-visible
 says Frecency.
 
+## 0.100.0-0.103.0
+
+- 0.100.0: Tasker config writes (`taskerPut`/`taskerDelete`/
+  `taskerImport`, 190 -> 193 tools) behind a separate phone-only
+  write gate (default off) plus the bridge gate, a phone-configured
+  write-allow prefix (default `MCP_`), pre-write snapshots,
+  diff/refusal of out-of-target changes, and readback verification
+  (`applied_unverified` is never success); vendored asset v2
+  re-adds only `/import` and `/config`. Every write reports
+  `persisted: false` (Tasker editor save still owed). MCP
+  responses gzip at >= 1 KiB (never SSE); `_fields` projection
+  applies after grant/result filtering, so it can only remove
+  fields.
+- 0.101.0: Tasker write silent-failure fix (no synthesized token
+  `Variable`; task puts via `/import`, `sr` synced, `verifyDetail`
+  distinguishes rejected readbacks from an unreachable proxy).
+- 0.102.0: MCP pause/resume. Disabling remote auth pauses instead
+  of revoking: tokens stay intact, every remote caller is refused
+  while paused (fail closed, never headerless), resume is
+  phone-only and restarts listeners/tsnet, remote pause is
+  owner-only, and only clearing authentication still requires
+  revoking tokens first.
+- 0.103.0: cold-reachability self-heal and manifest narrowing.
+  A pure tsnet supervisor retries transient start failures with
+  bounded backoff (5s-300s), latches non-transient errors until an
+  explicit phone enable/resume/heal, heals dead loopback listeners
+  from any tsnet state (respecting the crash-loop degraded guard),
+  and detects tailnet-up/MCP-dead split-brain; Activity recreation
+  cannot kill the new instance's tsnet node or auth callback
+  (identity guards). The MCP tile stays on=true with honest
+  degraded detail and a Restart/Pause/Cancel confirm when
+  unhealthy, so the pause confirmation is never bypassed. MCP
+  accept-thread isolation: bounded worker queue, saturated
+  requests get a non-blocking `503 {"error":"mcp_server_busy"}`
+  with `Retry-After: 1` from a bounded rejector pool; `serverInfo`
+  reports the real build version. Remote-pause audit logs the
+  owner actor. Manifest strictly narrows 24 -> 22 merged
+  permissions: `SCHEDULE_EXACT_ALARM` removed (automation alarms
+  are inexact; the exact-alarm requirement reports unavailable)
+  and the Fossify `WRITE_GLOBAL_SETTINGS` leak suppressed with
+  `tools:node="remove"`; `DikcizAutomationAlarmReceiver` is
+  declared as a non-exported `<receiver>` (it was a misdeclared
+  `<activity>` that could never receive its broadcast). No new
+  tools, grants, or exported components; 193 tools / 348 registry
+  cells unchanged. Built and unit-tested off-device; physical-
+  device acceptance is owed before this is called proven.
+
 ## Auth and listeners
 - Remote auth fails closed: no password configured, or auth disabled, means
   no remote owner access. Headerless requests are never owner.
@@ -48,10 +95,13 @@ says Frecency.
   authentication is configured and enabled.
 
 ## Permissions and components
-- Flavor manifest: 92 -> 18 permissions. Kept: all-files storage, internet,
-  network/wifi state, audio settings, foreground service (dataSync/specialUse),
-  notifications, exact alarm, overlay, usage stats, battery-optimization
-  exemption, query-all-packages, vibrate, wake lock, legacy storage.
+- Merged manifest: 22 permissions (24 before 0.103.0; see above).
+  Kept: all-files storage, internet, network state, notification
+  policy, foreground service (dataSync/specialUse), notifications,
+  overlay, usage stats, battery-optimization exemption,
+  query-all-packages, package deletion requests, calendar/contacts
+  reads, legacy storage, and the Termux/Shizuku/Tasker bridge
+  permissions. `SCHEDULE_EXACT_ALARM` is not declared.
 - Removed: SMS, contacts, calendar, call log, phone, location (incl.
   background), camera, microphone, bluetooth, NFC, health connect, media,
   body sensors, activity recognition, write-settings, install-packages.
@@ -802,16 +852,25 @@ says Frecency.
 
 ## Supply chain
 - `mavenLocal()` removed; jitpack restricted to `com.github.*` groups.
-- Deferred: ML Kit closed AARs, dexmaker runtime codegen,
-  Health Connect client, and full Gradle dependency verification metadata
-  remain. Existing pinned checksums for five SDK artifacts still enforced.
+- Deferred: full Gradle dependency verification metadata. The
+  four Shizuku 13.1.5 artifacts are SHA-256 pinned and verified on
+  every dikciz variant build (`verify<Variant>SdkDependencies` in
+  `app/build.gradle.kts`): `dev.rikka.shizuku:api` =
+  `4def9bde498ef8626614c2fc5db9af4749c86f16f6c33e3f5658d35e70bab59b`,
+  `dev.rikka.shizuku:provider` =
+  `b0f18cd9812464ec171c53cac93a819fe411718a3965c311f01eb4de265381b3`,
+  `dev.rikka.shizuku:aidl` =
+  `33fe7191cdd69fcb66d649264f3b0c47acb2f3d6343afc05b98dbbff6f221963`,
+  `dev.rikka.shizuku:shared` =
+  `4659642c9339be0a26e9c65bb8648f7ad6d8f4a465f557993ccbc78802381635`.
+  A missing or mismatched artifact fails the build.
 
 ## Safe first run
-1. Install APK, open Dikciz, grant all-files access.
+1. Install APK, open Frecency, grant all-files access.
 2. Set a long owner password before changing any listen address.
 3. Grant usage access only if most-used apps should rank by real use.
 4. Keep 127.0.0.1; use adb/SSH forwarding or bind the Tailscale IP only
    after the password is set. Never 0.0.0.0.
 5. Give agents a scoped token with minimum grants, not the owner password.
-6. Choose Dikciz as default Home only when ready; previous launcher remains
+6. Choose Frecency as default Home only when ready; previous launcher remains
    the fallback.

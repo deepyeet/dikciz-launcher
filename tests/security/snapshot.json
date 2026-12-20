@@ -5126,14 +5126,6 @@
     {
      "authorities": null,
      "exported": "false",
-     "name": ".dikciz.DikcizAutomationAlarmReceiver",
-     "permission": null,
-     "removed": false,
-     "tag": "activity"
-    },
-    {
-     "authorities": null,
-     "exported": "false",
      "name": ".dikciz.DikcizDeviceAccessActivity",
      "permission": null,
      "removed": false,
@@ -5438,6 +5430,14 @@
     {
      "authorities": null,
      "exported": "false",
+     "name": ".dikciz.DikcizAutomationAlarmReceiver",
+     "permission": null,
+     "removed": false,
+     "tag": "receiver"
+    },
+    {
+     "authorities": null,
+     "exported": "false",
      "name": ".dikciz.DikcizTermuxResultReceiver",
      "permission": null,
      "removed": false,
@@ -5508,12 +5508,14 @@
     "android.permission.READ_EXTERNAL_STORAGE",
     "android.permission.REQUEST_DELETE_PACKAGES",
     "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
-    "android.permission.SCHEDULE_EXACT_ALARM",
     "android.permission.SYSTEM_ALERT_WINDOW",
     "android.permission.WRITE_EXTERNAL_STORAGE",
     "com.termux.permission.RUN_COMMAND",
     "moe.shizuku.manager.permission.API_V23",
     "net.dinglisch.android.tasker.PERMISSION_RUN_TASKS"
+   ],
+   "removedPermissions": [
+    "org.fossify.android.permission.WRITE_GLOBAL_SETTINGS"
    ]
   },
   "main": {
@@ -5731,7 +5733,9 @@
     "android.permission.BIND_APPWIDGET",
     "android.permission.EXPAND_STATUS_BAR",
     "android.permission.QUERY_ALL_PACKAGES",
-    "android.permission.REQUEST_DELETE_PACKAGES",
+    "android.permission.REQUEST_DELETE_PACKAGES"
+   ],
+   "removedPermissions": [
     "android.permission.USE_FINGERPRINT"
    ]
   }

@@ -3,7 +3,7 @@
 Use `frecency_search_query` to find a procedure before browsing the resource catalog. Search a short task, exact API identifier or a few keywords. No embeddings, provider key, network or model download are required.
 
 ```json
-{"collection":"docs","query":"custom event lua widget","limit":5,"offset":0}
+{"collection":"docs","query":"custom event html widget","limit":5,"offset":0}
 ```
 
 Results contain `items`, `total`, `hasMore`, `limit`, `offset`, `corrections` and `engine`. Each item has an exact `id`, `uri`, title, score and excerpt. Read the needed URI with MCP `resources/read`, or call `frecency_search_read` with its collection and ID for full text. Do not page through unrelated results after finding the procedure.

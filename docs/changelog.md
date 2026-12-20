@@ -7,6 +7,72 @@ nav_order: 10
 
 # Changelog
 
+## [0.103.0] - 2026-12-20
+
+### Fixed
+
+- **Cold reachability / tsnet self-heal**: a pure supervisor
+  retries transient tsnet start failures with bounded backoff
+  (5s, 15s, 45s, 120s, then 300s), latches non-transient errors
+  (disabled, auth required, unsupported ABI, not compiled in,
+  not enrolled) until an explicit phone enable/resume/heal, and
+  heals dead loopback listeners from any tsnet state while
+  respecting the crash-loop degraded guard. Tailnet-up with a
+  dead MCP/WebSocket listener (split-brain) is detected, logged
+  and healed; `tsnetStatus` gains `runtimeState`,
+  `consecutiveStartFailures`, `nextRetryAtElapsedMs` and
+  `retryBlocked`, and `listenerStatus` gains `tsnetSplitBrain`
+  (additive, read-only). Activity recreation can no longer kill
+  the recreated instance's tsnet node or remote-auth restart
+  callback (identity guards); permanent destroy is a clean
+  offline state instead of silent TLS-up/HTTP-dead. The watchdog
+  now runs even without shared-storage access and cannot spawn
+  duplicate poll chains or restart-loop on an inaccessible
+  directory.
+- **MCP tile honesty**: when auth is enabled but a listener is
+  dead or degraded, the tile stays on with an honest detail and
+  tapping offers Restart listeners / Pause MCP / Cancel; the
+  pause confirmation is never bypassed. Healthy behaviour is
+  unchanged.
+- **MCP backpressure**: dedicated accept thread (assigned before
+  start, so listening state never races), bounded worker queue,
+  and saturated requests receive a non-blocking
+  `503 {"error":"mcp_server_busy"}` with `Retry-After: 1` and
+  `Connection: close` from a bounded rejector pool instead of
+  stalling accepts. `serverInfo.version` now reports the real
+  build version instead of `1.0.0`.
+- **Remote-pause audit actor**: pausing remotely now logs the
+  owner actor instead of generic `remote`; remote pause while
+  already paused still fails closed, phone pause stays
+  idempotent, and tokens survive pause/resume unchanged.
+
+### Changed
+
+- **Manifest narrowing, 24 -> 22 merged permissions**:
+  `SCHEDULE_EXACT_ALARM` removed (automation alarms are inexact;
+  the exact-alarm device-access requirement now reports
+  unavailable) and the Fossify
+  `org.fossify.android.permission.WRITE_GLOBAL_SETTINGS` leak
+  suppressed. `DikcizAutomationAlarmReceiver` is declared as a
+  non-exported `<receiver>` instead of a misdeclared
+  `<activity>` that could never receive its broadcast. No new
+  permissions, tools, grants or exported components; 193 tools
+  and 348 registry cells unchanged.
+- Dead artifacts purged (orphaned Detekt Compose rules, dead
+  license asset and settings string, stale live-control tests)
+  and documentation corrected: listener record is private
+  storage with a phone-only listen address (no shared-storage
+  `ports.json` to edit; `controlPortsSet` is ports-only), the
+  embedded tsnet node is the primary private-network path,
+  `FRECENCY_REMOTE_BEARER_TOKEN` is the primary client env var,
+  and stale Lua/SDK-discovery/assistant-library prose removed.
+
+Developed off-device. Owed before this release is called proven:
+Gradle unit tests and merged-manifest/discovery regeneration on
+a Gradle host, then physical-device acceptance (cold
+reachability after process death, alarm-receiver delivery,
+manifest permission surface on the installed APK).
+
 ## [0.102.0] - 2026-12-20
 
 ### Fixed
