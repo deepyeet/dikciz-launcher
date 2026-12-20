@@ -246,6 +246,7 @@ Basic device/control/authentication status, self access information and packaged
 | [taskerGet](#taskerget) | [frecency_tasker_get](command-reference.md#frecency_tasker_get) |
 | [taskerImport](#taskerimport) | [frecency_tasker_import](command-reference.md#frecency_tasker_import) |
 | [taskerList](#taskerlist) | [frecency_tasker_list](command-reference.md#frecency_tasker_list) |
+| [taskerPersist](#taskerpersist) | [frecency_tasker_persist](command-reference.md#frecency_tasker_persist) |
 | [taskerPut](#taskerput) | [frecency_tasker_put](command-reference.md#frecency_tasker_put) |
 | [taskerRun](#taskerrun) | [frecency_tasker_run](command-reference.md#frecency_tasker_run) |
 | [taskerStatus](#taskerstatus) | [frecency_tasker_status](command-reference.md#frecency_tasker_status) |
@@ -1252,7 +1253,7 @@ MCP: [`frecency_intent_typed`](command-reference.md#frecency_intent_typed). The 
 
 ## jobCancel
 
-Cancel queued work or request interruption of running work. Cancellation never rolls back side effects or guarantees that Android stopped an operation. Read jobStatus for the final outcome.
+Cancel queued work or request interruption of running work. A running shell child process is destroyed (destroy, then destroyForcibly) before the worker is interrupted. Cancellation never rolls back side effects or guarantees that Android stopped an operation. Read jobStatus for the final outcome.
 
 MCP: [`frecency_job_cancel`](command-reference.md#frecency_job_cancel). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1262,7 +1263,7 @@ MCP: [`frecency_job_cancel`](command-reference.md#frecency_job_cancel). The link
 
 ## jobStart
 
-Persist and run one ordinary Frecency command asynchronously. Required idempotencyKey prevents duplicate submissions. Results survive disconnect and process death; interrupted work is never replayed automatically. Poll jobStatus for the original complete response including permission recovery. Jobs cannot start other jobs or change remote authentication.
+Persist and run one ordinary Frecency command asynchronously. Required idempotencyKey prevents duplicate submissions. Results survive disconnect and process death; interrupted work is never replayed automatically. Poll jobStatus for the original complete response including permission recovery and, for shell/termuxRun, the live redacted stdoutTail. Jobs cannot start other jobs, change remote authentication, or run taskerPersist (interactive owner-visible UI).
 
 MCP: [`frecency_job_start`](command-reference.md#frecency_job_start). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1272,7 +1273,7 @@ MCP: [`frecency_job_start`](command-reference.md#frecency_job_start). The linked
 
 ## jobStatus
 
-Read persisted job state and its full original command response. interrupted means outcome unknown after process loss. No automatic retry.
+Read persisted job state and its full original command response. interrupted means outcome unknown after process loss. No automatic retry. While running, shell/termuxRun jobs also return stdoutTail (live redacted trailing 8 KiB of combined output), stdoutTailTruncated, stdoutTotalBytes and lastOutputAtMs; the final redacted tail is retained on the terminal record. Termux output arrives at completion (no streaming); on the Google Play Termux build tailUnsupportedOnPlayTermux is true and no tail is produced.
 
 MCP: [`frecency_job_status`](command-reference.md#frecency_job_status). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -2185,6 +2186,16 @@ MCP: [`frecency_tasker_list`](command-reference.md#frecency_tasker_list). The li
 | `command.taskerList.kind.profile` | kind=profile | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 | `command.taskerList.kind.task` | kind=task | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 | `command.taskerList.kind.scene` | kind=scene | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## taskerPersist
+
+Assisted Tasker persist: make Tasker save its running configuration (taskerPut/Delete/Import report persisted=false) by visibly opening the Tasker editor and Backing out of it. Requires the Tasker bridge gate, the separate phone-only write gate, the accessibility second gate with a connected accessibility service, and an unlocked interactive device; dryRun=true reports those preconditions only. Remote callers first call without confirmId to create an owner-visible phone confirmation (outcome confirmation_required), the owner approves on the phone, then the caller repeats with confirmId within 120 seconds of approval; a direct owner-UI call needs no confirmation. At most two Back presses, stopping as soon as the observed foreground leaves Tasker; an unexpected dialog aborts with blocked_by_dialog and nothing is clicked. Success is outcome persist_completed with persisted=unverified_editor_exit and verifiedBackExit=true: the editor exit is observed, Tasker's own write is not independently verified. Explicit command.taskerPersist grant only, no bundle; cannot run inside jobStart, sequence or batch.
+
+MCP: [`frecency_tasker_persist`](command-reference.md#frecency_tasker_persist). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.taskerPersist` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## taskerPut
 

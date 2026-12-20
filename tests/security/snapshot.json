@@ -3667,6 +3667,17 @@
    "widgetAllowed": false
   },
   {
+   "bucket": "BRIDGE.tasker",
+   "policyFamily": "bridgeRun",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "type": "taskerPersist",
+   "widgetAllowed": false
+  },
+  {
    "bucket": "BRIDGE.muse",
    "policyFamily": "dataRead",
    "predicate": "",
@@ -5028,6 +5039,9 @@
    "command.taskerList.kind.project",
    "command.taskerList.kind.scene",
    "command.taskerList.kind.task"
+  ],
+  "taskerPersist": [
+   "command.taskerPersist"
   ],
   "taskerPut": [
    "command.taskerPut"
@@ -13348,6 +13362,47 @@
      ],
      "maxLength": 64,
      "type": "string"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
+  "frecency_tasker_persist": {
+   "additionalProperties": false,
+   "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Owner permission recovery; never grants or retries.",
+     "type": "boolean"
+    },
+    "confirmId": {
+     "description": "Confirmation id from the confirmation_required phase; omit on the first remote call.",
+     "maxLength": 64,
+     "type": "string"
+    },
+    "dryRun": {
+     "default": false,
+     "type": "boolean"
+    },
+    "timeoutMs": {
+     "default": 20000,
+     "maximum": 60000,
+     "minimum": 5000,
+     "type": "integer"
     }
    },
    "required": [],

@@ -10,7 +10,7 @@ parent: "Remote control"
 
 <!-- Regenerate with make dikciz-command-docs from captured tools/list discovery. -->
 
-This reference contains 194 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket and HTML widgets. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
+This reference contains 195 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket and HTML widgets. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
 
 Schemas include nested fields, required values, defaults and bounds. autoRequestPermissions requests owner review; it never grants access or retries the operation. Inspect returned state and errors before continuing.
 
@@ -192,6 +192,7 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`taskerGet`](#frecency_tasker_get) | [`frecency_tasker_get`](#frecency_tasker_get) |
 | [`taskerImport`](#frecency_tasker_import) | [`frecency_tasker_import`](#frecency_tasker_import) |
 | [`taskerList`](#frecency_tasker_list) | [`frecency_tasker_list`](#frecency_tasker_list) |
+| [`taskerPersist`](#frecency_tasker_persist) | [`frecency_tasker_persist`](#frecency_tasker_persist) |
 | [`taskerPut`](#frecency_tasker_put) | [`frecency_tasker_put`](#frecency_tasker_put) |
 | [`taskerRun`](#frecency_tasker_run) | [`frecency_tasker_run`](#frecency_tasker_run) |
 | [`taskerStatus`](#frecency_tasker_status) | [`frecency_tasker_status`](#frecency_tasker_status) |
@@ -5812,7 +5813,7 @@ WebView invocation: `await frecency.command("intentTyped", fields)`. `fields` mu
 
 ## frecency_job_cancel
 
-Cancel queued work or request interruption of running work. Cancellation never rolls back side effects or guarantees that Android stopped an operation. Read jobStatus for the final outcome.
+Cancel queued work or request interruption of running work. A running shell child process is destroyed (destroy, then destroyForcibly) before the worker is interrupted. Cancellation never rolls back side effects or guarantees that Android stopped an operation. Read jobStatus for the final outcome.
 
 Ordinary command: `jobCancel`. [Token scope definitions](token-permissions.md#jobcancel). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -5865,7 +5866,7 @@ WebView invocation: `await frecency.command("jobCancel", fields)`. `fields` must
 
 ## frecency_job_start
 
-Persist and run one ordinary Frecency command asynchronously. Required idempotencyKey prevents duplicate submissions. Results survive disconnect and process death; interrupted work is never replayed automatically. Poll jobStatus for the original complete response including permission recovery. Jobs cannot start other jobs or change remote authentication.
+Persist and run one ordinary Frecency command asynchronously. Required idempotencyKey prevents duplicate submissions. Results survive disconnect and process death; interrupted work is never replayed automatically. Poll jobStatus for the original complete response including permission recovery and, for shell/termuxRun, the live redacted stdoutTail. Jobs cannot start other jobs, change remote authentication, or run taskerPersist (interactive owner-visible UI).
 
 Ordinary command: `jobStart`. [Token scope definitions](token-permissions.md#jobstart). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -5931,7 +5932,7 @@ WebView invocation: `await frecency.command("jobStart", fields)`. `fields` must 
 
 ## frecency_job_status
 
-Read persisted job state and its full original command response. interrupted means outcome unknown after process loss. No automatic retry.
+Read persisted job state and its full original command response. interrupted means outcome unknown after process loss. No automatic retry. While running, shell/termuxRun jobs also return stdoutTail (live redacted trailing 8 KiB of combined output), stdoutTailTruncated, stdoutTotalBytes and lastOutputAtMs; the final redacted tail is retained on the terminal record. Termux output arrives at completion (no streaming); on the Google Play Termux build tailUnsupportedOnPlayTermux is true and no tail is produced.
 
 Ordinary command: `jobStatus`. [Token scope definitions](token-permissions.md#jobstatus). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -11065,6 +11066,69 @@ WebView invocation: `await frecency.command("taskerList", fields)`. `fields` mus
       ],
       "maxLength": 64,
       "type": "string"
+    }
+  },
+  "required": [],
+  "type": "object"
+}
+```
+
+## frecency_tasker_persist
+
+Assisted Tasker persist: make Tasker save its running configuration (taskerPut/Delete/Import report persisted=false) by visibly opening the Tasker editor and Backing out of it. Requires the Tasker bridge gate, the separate phone-only write gate, the accessibility second gate with a connected accessibility service, and an unlocked interactive device; dryRun=true reports those preconditions only. Remote callers first call without confirmId to create an owner-visible phone confirmation (outcome confirmation_required), the owner approves on the phone, then the caller repeats with confirmId within 120 seconds of approval; a direct owner-UI call needs no confirmation. At most two Back presses, stopping as soon as the observed foreground leaves Tasker; an unexpected dialog aborts with blocked_by_dialog and nothing is clicked. Success is outcome persist_completed with persisted=unverified_editor_exit and verifiedBackExit=true: the editor exit is observed, Tasker's own write is not independently verified. Explicit command.taskerPersist grant only, no bundle; cannot run inside jobStart, sequence or batch.
+
+Ordinary command: `taskerPersist`. [Token scope definitions](token-permissions.md#taskerpersist). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await frecency.command("taskerPersist", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
+| `confirmId` | No | `string` | `Not declared` | Confirmation id from the confirmation_required phase; omit on the first remote call. {"maxLength": 64} |
+| `dryRun` | No | `boolean` | `false` | See the complete schema below. |
+| `timeoutMs` | No | `integer` | `20000` | See the complete schema below. {"maximum": 60000, "minimum": 5000} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Owner permission recovery; never grants or retries.",
+      "type": "boolean"
+    },
+    "confirmId": {
+      "description": "Confirmation id from the confirmation_required phase; omit on the first remote call.",
+      "maxLength": 64,
+      "type": "string"
+    },
+    "dryRun": {
+      "default": false,
+      "type": "boolean"
+    },
+    "timeoutMs": {
+      "default": 20000,
+      "maximum": 60000,
+      "minimum": 5000,
+      "type": "integer"
     }
   },
   "required": [],
