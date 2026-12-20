@@ -83,7 +83,14 @@ internal data class DikcizToggleState(
 
 /** Pure state classification, unit-testable without Android. */
 internal object DikcizToggleLogic {
-    fun mcpState(configured: Boolean, enabled: Boolean, valid: Boolean): DikcizToggleState =
+    fun mcpState(
+        configured: Boolean,
+        enabled: Boolean,
+        valid: Boolean,
+        mcpListening: Boolean = true,
+        degraded: Boolean = false,
+        tsnetRunning: Boolean = false,
+    ): DikcizToggleState =
         when {
             !configured -> state(
                 DikcizDockToggle.Mcp, null,
@@ -95,12 +102,32 @@ internal object DikcizToggleLogic {
                 DikcizToggleAvailability.Unavailable,
                 "Remote auth record is invalid; repair it in launcher settings",
             )
-            else -> state(
-                DikcizDockToggle.Mcp, enabled,
+            !enabled -> state(
+                DikcizDockToggle.Mcp, false,
                 DikcizToggleAvailability.Available,
-                if (enabled) "Remote MCP access on" else "Remote MCP access paused; tokens kept, tap to resume",
+                "Remote MCP access paused; tokens kept, tap to resume",
+            )
+            else -> state(
+                // B8b owner-safe semantics: keep on=true while auth is enabled so
+                // requiresConfirm is never bypassed and tapping an unhealthy tile
+                // cannot silently flip auth state.
+                DikcizDockToggle.Mcp, true,
+                DikcizToggleAvailability.Available,
+                when {
+                    degraded -> "MCP listeners degraded — tap to restart or pause"
+                    !mcpListening && tsnetRunning ->
+                        "Tailnet up, MCP listener dead — tap to restart or pause"
+                    !mcpListening -> "MCP listener stopped — tap to restart or pause"
+                    else -> "Remote MCP access on"
+                },
             )
         }
+
+    fun mcpNeedsRecovery(
+        enabled: Boolean,
+        mcpListening: Boolean,
+        degraded: Boolean,
+    ): Boolean = enabled && (!mcpListening || degraded)
 
     fun tsnetState(
         enabled: Boolean,
@@ -328,8 +355,8 @@ internal object DikcizToggleLogic {
  * Android-backed toggle reads/writes. The activity supplies the
  * pieces only it owns (remote auth, safe mode, tsnet ports).
  */
-internal class DikcizDockToggleController(
-    private val context: Context,
+internal class DikcizDockToggleController private constructor(
+    private val context: Context?,
     private val remoteAuthStatus: () -> DikcizRemoteAccessAuthStatus,
     private val setRemoteAuthEnabled: (Boolean) -> Unit,
     private val safeMode: () -> Boolean,
@@ -342,22 +369,69 @@ internal class DikcizDockToggleController(
      * not just a flag flip over a possibly dead listener.
      */
     private val restartControlPlanes: () -> Unit = {},
+    private val mcpListening: () -> Boolean = { true },
+    private val listenersDegraded: () -> Boolean = { false },
+    private val tsnetRunning: () -> Boolean = { false },
+    @Suppress("UNUSED_PARAMETER") privateConstructorMarker: Unit,
 ) {
+    constructor(
+        context: Context,
+        remoteAuthStatus: () -> DikcizRemoteAccessAuthStatus,
+        setRemoteAuthEnabled: (Boolean) -> Unit,
+        safeMode: () -> Boolean,
+        restartTsnet: () -> Unit,
+        restartControlPlanes: () -> Unit = {},
+        mcpListening: () -> Boolean = { true },
+        listenersDegraded: () -> Boolean = { false },
+        tsnetRunning: () -> Boolean = { false },
+    ) : this(
+        context = context,
+        remoteAuthStatus = remoteAuthStatus,
+        setRemoteAuthEnabled = setRemoteAuthEnabled,
+        safeMode = safeMode,
+        restartTsnet = restartTsnet,
+        restartControlPlanes = restartControlPlanes,
+        mcpListening = mcpListening,
+        listenersDegraded = listenersDegraded,
+        tsnetRunning = tsnetRunning,
+        privateConstructorMarker = Unit,
+    )
+
     @Volatile private var torchOn: Boolean = false
     private var torchCallbackRegistered = false
+
+    private fun requireContext(): Context =
+        checkNotNull(context) { "Android context is required for this toggle" }
+
+    /**
+     * Restarts the MCP/WebSocket control planes and tsnet without
+     * changing remote-auth enabled state (B8b recovery action).
+     */
+    fun restartMcpListeners(): String {
+        restartControlPlanes()
+        return "Restarting MCP listeners"
+    }
 
     fun state(toggle: DikcizDockToggle): DikcizToggleState = when (toggle) {
         DikcizDockToggle.Mcp -> {
             val status = remoteAuthStatus()
-            DikcizToggleLogic.mcpState(status.configured, status.enabled, status.valid)
+            DikcizToggleLogic.mcpState(
+                configured = status.configured,
+                enabled = status.enabled,
+                valid = status.valid,
+                mcpListening = mcpListening(),
+                degraded = listenersDegraded(),
+                tsnetRunning = tsnetRunning(),
+            )
         }
         DikcizDockToggle.Tsnet -> {
+            val appContext = requireContext()
             val status = runCatching {
-                JSONObject(DikcizTsnetNode.statusJson(context))
+                JSONObject(DikcizTsnetNode.statusJson(appContext))
             }.getOrNull()
             DikcizToggleLogic.tsnetState(
-                enabled = DikcizTsnetNode.config(context).enabled,
-                enrolled = DikcizTsnetNode.isEnrolled(context),
+                enabled = DikcizTsnetNode.config(appContext).enabled,
+                enrolled = DikcizTsnetNode.isEnrolled(appContext),
                 compiledIn = DikcizTsnetNode.isCompiledIn(),
                 running = status?.optBoolean("running") ?: false,
             )
@@ -372,10 +446,13 @@ internal class DikcizDockToggleController(
             gateEnabled = DikcizPrivileged.state().notification.enabled,
             androidEnabled = androidNotificationListenerEnabled(),
         )
-        DikcizDockToggle.DoNotDisturb -> DikcizToggleLogic.dndState(
-            filter = DikcizDnd.currentFilter(context),
-            canSet = DikcizDnd.policyAccessGranted(context),
-        )
+        DikcizDockToggle.DoNotDisturb -> {
+            val appContext = requireContext()
+            DikcizToggleLogic.dndState(
+                filter = DikcizDnd.currentFilter(appContext),
+                canSet = DikcizDnd.policyAccessGranted(appContext),
+            )
+        }
         DikcizDockToggle.Flashlight -> {
             registerTorchCallback()
             DikcizToggleLogic.flashlightState(flashCameraId() != null, torchOn)
@@ -384,18 +461,19 @@ internal class DikcizDockToggleController(
             DikcizToggleLogic.safeModeState(safeMode())
         DikcizDockToggle.Shizuku ->
             DikcizToggleLogic.shizukuState(
-                DikcizShizukuClient.status(context),
+                DikcizShizukuClient.status(requireContext()),
             )
         DikcizDockToggle.Tasker -> {
-            DikcizBridges.attach(context)
-            DikcizTaskerProxy.attach(context)
+            val appContext = requireContext()
+            DikcizBridges.attach(appContext)
+            DikcizTaskerProxy.attach(appContext)
             DikcizToggleLogic.taskerState(
                 bridgeEnabled =
                     DikcizBridges.state().tasker.enabled,
                 corrupt = DikcizBridges.isCorrupt(),
                 installed = DikcizBridgeCommands
-                    .installedTaskerPackage(context) != null,
-                permissionGranted = context.checkSelfPermission(
+                    .installedTaskerPackage(appContext) != null,
+                permissionGranted = appContext.checkSelfPermission(
                     DikcizBridges.TASKER_PERMISSION,
                 ) == android.content.pm.PackageManager
                     .PERMISSION_GRANTED,
@@ -414,13 +492,14 @@ internal class DikcizDockToggleController(
             )
         }
         DikcizDockToggle.Termux -> {
-            DikcizBridges.attach(context)
+            val appContext = requireContext()
+            DikcizBridges.attach(appContext)
             DikcizToggleLogic.termuxState(
                 bridgeEnabled =
                     DikcizBridges.state().termux.enabled,
                 corrupt = DikcizBridges.isCorrupt(),
-                api = DikcizBridgeCommands.termuxApiInfo(context),
-                permissionGranted = context.checkSelfPermission(
+                api = DikcizBridgeCommands.termuxApiInfo(appContext),
+                permissionGranted = appContext.checkSelfPermission(
                     DikcizBridges.TERMUX_PERMISSION,
                 ) == android.content.pm.PackageManager
                     .PERMISSION_GRANTED,
@@ -456,8 +535,9 @@ internal class DikcizDockToggleController(
                     }
                 }
                 DikcizDockToggle.Tsnet -> {
-                    val config = DikcizTsnetNode.config(context)
-                    DikcizTsnetNode.saveConfig(context, config.copy(enabled = target))
+                    val appContext = requireContext()
+                    val config = DikcizTsnetNode.config(appContext)
+                    DikcizTsnetNode.saveConfig(appContext, config.copy(enabled = target))
                     if (target) restartTsnet() else DikcizTsnetNode.stopAsync()
                     if (target) "Tailscale node starting" else "Tailscale node stopping"
                 }
@@ -478,7 +558,7 @@ internal class DikcizDockToggleController(
                     } else {
                         DikcizDndFilter.All
                     }
-                    val result = DikcizDnd.setFilter(context, filter)
+                    val result = DikcizDnd.setFilter(requireContext(), filter)
                     when (result.optString("outcome")) {
                         "applied" -> if (target) "Do Not Disturb on" else "Do Not Disturb off"
                         "permission_required" ->
@@ -489,7 +569,7 @@ internal class DikcizDockToggleController(
                 DikcizDockToggle.Flashlight -> {
                     val cameraId = flashCameraId()
                         ?: return "No camera flash on this device"
-                    val manager = context.getSystemService(CameraManager::class.java)
+                    val manager = requireContext().getSystemService(CameraManager::class.java)
                         ?: return "Camera service unavailable"
                     manager.setTorchMode(cameraId, target)
                     torchOn = target
@@ -515,7 +595,8 @@ internal class DikcizDockToggleController(
      * Disabling is immediate and needs nothing remote.
      */
     private fun toggleShizuku(): String {
-        DikcizPrivileged.attach(context)
+        val appContext = requireContext()
+        DikcizPrivileged.attach(appContext)
         if (DikcizPrivileged.isCorrupt()) {
             return "Gate state is corrupt and fails closed; " +
                 "reset it in Privileged settings"
@@ -523,7 +604,7 @@ internal class DikcizDockToggleController(
         val enabled = DikcizPrivileged.state().shizuku.enabled
         val result = runCatching {
             DikcizPrivilegedCommands.execute(
-                context,
+                appContext,
                 DikcizPrivileged.TYPE_UPDATE,
                 org.json.JSONObject().put(
                     "patch",
@@ -540,10 +621,10 @@ internal class DikcizDockToggleController(
             return "Shizuku gate update failed"
         }
         if (enabled) return "Shizuku bridge disabled"
-        val status = DikcizShizukuClient.status(context)
+        val status = DikcizShizukuClient.status(appContext)
         if (status.state ==
             DikcizShizukuClient.STATE_PERMISSION_REQUIRED &&
-            DikcizShizukuClient.requestPermission(context)
+            DikcizShizukuClient.requestPermission(appContext)
         ) {
             return "Shizuku bridge enabled; grant Frecency " +
                 "access in the Shizuku prompt"
@@ -558,7 +639,8 @@ internal class DikcizDockToggleController(
      * settings, handled by the activity (no intent exists).
      */
     private fun toggleTermux(): String {
-        DikcizBridges.attach(context)
+        val appContext = requireContext()
+        DikcizBridges.attach(appContext)
         if (DikcizBridges.isCorrupt()) {
             return "Bridge state is corrupt and fails closed; " +
                 "reset it in Bridges settings"
@@ -566,7 +648,7 @@ internal class DikcizDockToggleController(
         val enabled = DikcizBridges.state().termux.enabled
         val result = runCatching {
             DikcizBridgeCommands.execute(
-                context,
+                appContext,
                 DikcizBridges.TYPE_UPDATE,
                 org.json.JSONObject().put(
                     "patch",
@@ -596,7 +678,8 @@ internal class DikcizDockToggleController(
      * immediate and needs nothing remote.
      */
     private fun toggleTasker(): String {
-        DikcizBridges.attach(context)
+        val appContext = requireContext()
+        DikcizBridges.attach(appContext)
         if (DikcizBridges.isCorrupt()) {
             return "Bridge state is corrupt and fails closed; " +
                 "reset it in Bridges settings"
@@ -604,7 +687,7 @@ internal class DikcizDockToggleController(
         val enabled = DikcizBridges.state().tasker.enabled
         val result = runCatching {
             DikcizBridgeCommands.execute(
-                context,
+                appContext,
                 DikcizBridges.TYPE_UPDATE,
                 org.json.JSONObject().put(
                     "patch",
@@ -619,15 +702,15 @@ internal class DikcizDockToggleController(
         }
         if (result.isFailure) return "Tasker bridge update failed"
         if (enabled) return "Tasker bridge disabled"
-        val permissionGranted = context.checkSelfPermission(
+        val permissionGranted = appContext.checkSelfPermission(
             DikcizBridges.TASKER_PERMISSION,
         ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        val activity = context as? android.app.Activity
+        val activity = appContext as? android.app.Activity
         if (!permissionGranted && activity != null &&
-            DikcizBridgeCommands.installedTaskerPackage(context) != null
+            DikcizBridgeCommands.installedTaskerPackage(appContext) != null
         ) {
             DikcizPermissionUx.markRequested(
-                context, DikcizBridges.TASKER_PERMISSION,
+                appContext, DikcizBridges.TASKER_PERMISSION,
             )
             activity.requestPermissions(
                 arrayOf(DikcizBridges.TASKER_PERMISSION),
@@ -648,17 +731,19 @@ internal class DikcizDockToggleController(
         DikcizDockToggle.DoNotDisturb ->
             Intent(DikcizDnd.SETTINGS_ACTION)
         DikcizDockToggle.Shizuku ->
-            context.packageManager.getLaunchIntentForPackage(
+            requireContext().packageManager.getLaunchIntentForPackage(
                 DikcizShizukuClient.PACKAGE,
             )
         // Long-press: Tasker itself; null when not installed,
         // and the activity falls back to Bridges settings.
-        DikcizDockToggle.Tasker ->
-            DikcizBridgeCommands.installedTaskerPackage(context)
+        DikcizDockToggle.Tasker -> {
+            val appContext = requireContext()
+            DikcizBridgeCommands.installedTaskerPackage(appContext)
                 ?.let {
-                    context.packageManager
+                    appContext.packageManager
                         .getLaunchIntentForPackage(it)
                 }
+        }
         else -> null
     }
 
@@ -680,20 +765,22 @@ internal class DikcizDockToggleController(
     }
 
     private fun androidAccessibilityEnabled(): Boolean {
+        val appContext = requireContext()
         val enabled = Settings.Secure.getString(
-            context.contentResolver,
+            appContext.contentResolver,
             Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
         ) ?: return false
-        return enabled.split(':').any { it.startsWith(context.packageName + "/") }
+        return enabled.split(':').any { it.startsWith(appContext.packageName + "/") }
     }
 
     private fun androidNotificationListenerEnabled(): Boolean {
-        val manager = context.getSystemService(NotificationManager::class.java)
+        val appContext = requireContext()
+        val manager = appContext.getSystemService(NotificationManager::class.java)
             ?: return false
         return runCatching {
             manager.isNotificationListenerAccessGranted(
                 android.content.ComponentName(
-                    context,
+                    appContext,
                     DikcizNotificationListenerService::class.java,
                 ),
             )
@@ -701,7 +788,7 @@ internal class DikcizDockToggleController(
     }
 
     private fun flashCameraId(): String? {
-        val manager = context.getSystemService(CameraManager::class.java)
+        val manager = requireContext().getSystemService(CameraManager::class.java)
             ?: return null
         return runCatching {
             manager.cameraIdList.firstOrNull { id ->
@@ -713,7 +800,7 @@ internal class DikcizDockToggleController(
 
     private fun registerTorchCallback() {
         if (torchCallbackRegistered) return
-        val manager = context.getSystemService(CameraManager::class.java) ?: return
+        val manager = requireContext().getSystemService(CameraManager::class.java) ?: return
         runCatching {
             manager.registerTorchCallback(
                 object : CameraManager.TorchCallback() {
@@ -725,6 +812,30 @@ internal class DikcizDockToggleController(
             )
             torchCallbackRegistered = true
         }
+    }
+
+    companion object {
+        internal fun createForTest(
+            remoteAuthStatus: () -> DikcizRemoteAccessAuthStatus,
+            setRemoteAuthEnabled: (Boolean) -> Unit = {},
+            safeMode: () -> Boolean = { false },
+            restartTsnet: () -> Unit = {},
+            restartControlPlanes: () -> Unit = {},
+            mcpListening: () -> Boolean = { true },
+            listenersDegraded: () -> Boolean = { false },
+            tsnetRunning: () -> Boolean = { false },
+        ): DikcizDockToggleController = DikcizDockToggleController(
+            context = null,
+            remoteAuthStatus = remoteAuthStatus,
+            setRemoteAuthEnabled = setRemoteAuthEnabled,
+            safeMode = safeMode,
+            restartTsnet = restartTsnet,
+            restartControlPlanes = restartControlPlanes,
+            mcpListening = mcpListening,
+            listenersDegraded = listenersDegraded,
+            tsnetRunning = tsnetRunning,
+            privateConstructorMarker = Unit,
+        )
     }
 }
 
