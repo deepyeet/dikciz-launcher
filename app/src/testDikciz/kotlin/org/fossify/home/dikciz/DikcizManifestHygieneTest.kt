@@ -14,7 +14,9 @@ import org.w3c.dom.Element
  * Pins the strictly narrowing permission surface: no
  * SCHEDULE_EXACT_ALARM declaration (automation scheduling is
  * inexact-only), the leaked Fossify WRITE_GLOBAL_SETTINGS
- * suppressed with tools:node="remove", and
+ * suppressed with tools:node="remove", SYSTEM_ALERT_WINDOW
+ * likewise suppressed (OD-5 / T2-4; its only consumer
+ * was dead code), and
  * DikcizAutomationAlarmReceiver declared as the receiver it is
  * rather than as an activity.
  */
@@ -99,9 +101,45 @@ class DikcizManifestHygieneTest {
             .toSet()
         assertTrue("android.permission.REQUEST_DELETE_PACKAGES" in live)
         assertTrue("moe.shizuku.manager.permission.API_V23" in live)
-        // SYSTEM_ALERT_WINDOW is owner-decision OD-5; FT-6 must
-        // not touch it in either direction.
-        assertTrue("android.permission.SYSTEM_ALERT_WINDOW" in live)
+    }
+
+    @Test
+    fun systemAlertWindowIsSuppressedNotLive() {
+        // OD-5 / T2-4: merged total 22 -> 21. The entry must be
+        // a tools:node="remove" suppression, never a live
+        // declaration, so no library manifest can re-add it.
+        val root = manifestRoot()
+        val entries = elements(root, "uses-permission")
+            .filter { androidName(it) == SYSTEM_ALERT_WINDOW }
+        assertEquals(1, entries.size)
+        assertTrue(
+            "SYSTEM_ALERT_WINDOW must carry tools:node=\"remove\"",
+            isRemoved(entries.single()),
+        )
+        val live = elements(root, "uses-permission")
+            .filter { !isRemoved(it) }
+            .map { androidName(it) }
+        assertTrue(
+            "SYSTEM_ALERT_WINDOW must not be a live permission",
+            SYSTEM_ALERT_WINDOW !in live,
+        )
+    }
+
+    @Test
+    fun overlayRequirementStaysInSchema() {
+        // Zero MCP schema/grant break, ExactAlarms precedent:
+        // the requirement entry is untouched and reports
+        // unavailable while its permission is undeclared
+        // (DikcizDeviceAccess.isDeclaredInBuild checks the
+        // installed package's requested permissions).
+        assertEquals(
+            "overlay",
+            DikcizDeviceAccessRequirement.Overlay.persistedValue,
+        )
+        assertEquals(
+            DikcizDeviceAccessKind.SystemSettings,
+            DikcizDeviceAccessRequirement.Overlay.kind,
+        )
     }
 
     @Test
@@ -126,5 +164,7 @@ class DikcizManifestHygieneTest {
         const val ALARM_RECEIVER = ".dikciz.DikcizAutomationAlarmReceiver"
         const val WRITE_GLOBAL_SETTINGS =
             "org.fossify.android.permission.WRITE_GLOBAL_SETTINGS"
+        const val SYSTEM_ALERT_WINDOW =
+            "android.permission.SYSTEM_ALERT_WINDOW"
     }
 }
