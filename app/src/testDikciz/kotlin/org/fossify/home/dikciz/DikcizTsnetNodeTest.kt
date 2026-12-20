@@ -207,6 +207,8 @@ class DikcizTsnetNodeTest {
         assertEquals(0, stub.getJSONArray("lines").length())
         assertFalse(stub.getBoolean("truncated"))
         assertEquals(0, stub.getInt("totalBytes"))
+        // N-3: the stub must not masquerade as an empty ring.
+        assertFalse(stub.getBoolean("available"))
 
         // Older AAR without Logs(): same stub, no throw.
         val oldAar = JSONObject(
@@ -217,6 +219,20 @@ class DikcizTsnetNodeTest {
             ),
         )
         assertEquals(0, oldAar.getJSONArray("lines").length())
+        assertFalse(oldAar.getBoolean("available"))
+
+        // A real Logs() result is marked available, even when
+        // the ring is genuinely empty.
+        val real = JSONObject(
+            DikcizTsnetNode.logsJson(
+                maxLines = 50,
+                bridgeReady = true,
+                invokeBridge = {
+                    "{\"lines\":[],\"truncated\":false,\"totalBytes\":0}"
+                },
+            ),
+        )
+        assertTrue(real.getBoolean("available"))
 
         // maxLines clamps to 1..200 before crossing the bridge.
         var seen = -1

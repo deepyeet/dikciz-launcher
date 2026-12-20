@@ -596,6 +596,78 @@ func TestObserveLogLineOnlyAdvancesFromControlPlane(t *testing.T) {
 	}
 }
 
+// N-2: a stale server's UserLogf must not repopulate authURL
+// after Stop/restart; only the current generation may set it.
+func TestRecordAuthURLGenerationGuard(t *testing.T) {
+	resetStateForTest()
+	mu.Lock()
+	gen := resetCertStateLocked()
+	mu.Unlock()
+	recordAuthURL(gen, "login at https://login.tailscale.com/a/current now")
+	mu.Lock()
+	got := authURL
+	mu.Unlock()
+	if got != "https://login.tailscale.com/a/current" {
+		t.Fatalf("authURL = %q, want current generation URL", got)
+	}
+	// Stop clears the (now dead) login URL but retains lastErr
+	// with failedStage for post-mortem reads.
+	mu.Lock()
+	lastErr = "previous failure"
+	failedStage = "control_plane"
+	mu.Unlock()
+	if err := Stop(); err != nil {
+		t.Fatalf("stop: %v", err)
+	}
+	mu.Lock()
+	if authURL != "" || lastErr != "previous failure" || failedStage != "control_plane" {
+		t.Fatalf("after stop authURL=%q lastErr=%q failed=%q", authURL, lastErr, failedStage)
+	}
+	mu.Unlock()
+	// The stopped generation is stale now: its late log line
+	// must not resurrect the URL.
+	recordAuthURL(gen, "login at https://login.tailscale.com/a/stale now")
+	mu.Lock()
+	defer mu.Unlock()
+	if authURL != "" {
+		t.Fatalf("stale generation repopulated authURL: %q", authURL)
+	}
+}
+
+// N-1/N-2: a fresh attempt enters state_dir and clears the
+// previous attempt's authURL/lastErr atomically with starting,
+// so Status during the attempt never shows the old stage/error.
+func TestStartClearsStaleAuthURLAndError(t *testing.T) {
+	resetStateForTest()
+	stubServerSeams(t)
+	mu.Lock()
+	authURL = "https://login.tailscale.com/a/previous"
+	lastErr = "previous failure"
+	startupStage = "running"
+	stageStartedAt = time.Now().Add(-time.Hour).UnixMilli()
+	mu.Unlock()
+	var seenStage, seenAuthURL, seenLastErr string
+	var seenElapsed int64
+	serverUp = func(context.Context, *tsnet.Server) error {
+		var st status
+		if err := json.Unmarshal([]byte(Status()), &st); err != nil {
+			return err
+		}
+		seenStage, seenAuthURL, seenLastErr = st.StartupStage, st.AuthURL, st.LastError
+		seenElapsed = st.StageElapsedMs
+		return errString("control unreachable")
+	}
+	if err := Start(startArgs(t.TempDir())); err == nil {
+		t.Fatal("up failure accepted")
+	}
+	if seenStage != "control_plane" || seenAuthURL != "" || seenLastErr != "" {
+		t.Fatalf("during start stage=%q authURL=%q lastErr=%q", seenStage, seenAuthURL, seenLastErr)
+	}
+	if seenElapsed < 0 || seenElapsed > 60_000 {
+		t.Fatalf("stageElapsedMs during start = %d, want fresh-stage elapsed", seenElapsed)
+	}
+}
+
 func TestSanitizeLogLineRedactsAllOccurrences(t *testing.T) {
 	line := sanitizeLogLine(
 		"a https://login.tailscale.com/a/one b https://login.tailscale.com/a/two " +
@@ -614,19 +686,77 @@ func TestSanitizeLogLineRedactsAllOccurrences(t *testing.T) {
 
 func TestSanitizeLogLineRedactionShapes(t *testing.T) {
 	jwt := "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.signaturepart"
-	for name, in := range map[string]string{
-		"quoted json":   `{"token": "jsonsecret", "ok": true}`,
-		"query token":   "GET /x?token=querysecret&y=1 HTTP/1.1",
-		"query secret":  "GET /x?a=1&secret=querysecret2 HTTP/1.1",
-		"jwt":           "auth " + jwt + " end",
-		"key=value":     "password=hunter2secret api_key: keysecret",
-		"authorization": "Authorization: Basic basicsecret",
+	// Every probe from the T2-2 review (B-2): compound keys,
+	// single quotes, Bearer colon, Digest params, and the tail
+	// of a quoted spaced password all leaked through the old
+	// \b(token|...) pattern into the stored ring.
+	for name, tc := range map[string]struct {
+		in      string
+		secrets []string
+	}{
+		"quoted json":    {`{"token": "jsonsecret", "ok": true}`, []string{"jsonsecret"}},
+		"query token":    {"GET /x?token=querysecret&y=1 HTTP/1.1", []string{"querysecret"}},
+		"query secret":   {"GET /x?a=1&secret=querysecret2 HTTP/1.1", []string{"querysecret2"}},
+		"jwt":            {"auth " + jwt + " end", []string{jwt}},
+		"key=value":      {"password=hunter2secret api_key: keysecret", []string{"hunter2secret", "keysecret"}},
+		"authorization":  {"Authorization: Basic basicsecret", []string{"basicsecret"}},
+		"access_token":   {"access_token=atsecret1 refresh_token=rtsecret2", []string{"atsecret1", "rtsecret2"}},
+		"client_secret":  {"client_secret=cssecret3", []string{"cssecret3"}},
+		"authKey":        {"authKey=aksecret4 apiKey: apisecret5", []string{"aksecret4", "apisecret5"}},
+		"camel compound": {"accessToken=atsecret6 clientSecret=cssecret7", []string{"atsecret6", "cssecret7"}},
+		"query compound": {"GET /cb?access_token=qsecret8&y=1", []string{"qsecret8"}},
+		"query auth_tok": {"GET /cb?auth_token=qsecret9&y=1", []string{"qsecret9"}},
+		"fragment":       {"https://x/cb#access_token=fsecret10&expires_in=3600", []string{"fsecret10"}},
+		"auth whole":     {"auth=authsecret11 key=keysecret12", []string{"authsecret11", "keysecret12"}},
+		"x-auth":         {"X-Auth: xauthsecret13", []string{"xauthsecret13"}},
+		"private_key":    {"private_key=pksecret14", []string{"pksecret14"}},
+		"cookie":         {"cookie=cksecret15", []string{"cksecret15"}},
+		"cookie list":    {"Cookie: theme=dark; session=cksecret16", []string{"cksecret16"}},
+		"set-cookie":     {"Set-Cookie: session=cksecret17; Path=/; HttpOnly", []string{"cksecret17"}},
+		"single quotes":  {`{'token': 'sqsecret18'}`, []string{"sqsecret18"}},
+		"bearer colon":   {"Bearer: bearersecret19", []string{"bearersecret19"}},
+		"bearer equals":  {"bearer=bearersecret20", []string{"bearersecret20"}},
+		"digest": {
+			`Authorization: Digest username="u", realm="r", nonce="nsecret21", response="respsecret22"`,
+			[]string{"nsecret21", "respsecret22"},
+		},
+		"spaced password": {
+			`{"password": "correct horse"}`,
+			[]string{"correct", "horse"},
+		},
+		"spaced single": {
+			"password='correct horse battery'",
+			[]string{"correct", "horse", "battery"},
+		},
+		"unclosed quote": {
+			`{"password": "correct horse`,
+			[]string{"correct", "horse"},
+		},
+		"presigned": {
+			"https://x/y?X-Amz-Signature=sigsecret23&X-Amz-Credential=credsecret24&ok=1",
+			[]string{"sigsecret23", "credsecret24"},
+		},
+		"proxy auth": {"Proxy-Authorization: Basic proxysecret28", []string{"proxysecret28"}},
+		"digest spaces": {
+			`Authorization: Digest username="u" response="respsecret29"`,
+			[]string{"respsecret29"},
+		},
+		"env secrets": {
+			"AWS_SECRET_ACCESS_KEY=awssecret30 GITHUB_TOKEN=ghsecret31",
+			[]string{"awssecret30", "ghsecret31"},
+		},
+		"header keys": {
+			"X-Api-Key: hdrsecret32 csrf_token=csrfsecret33 apikey=apisecret34",
+			[]string{"hdrsecret32", "csrfsecret33", "apisecret34"},
+		},
+		"url userinfo": {"fetch https://user:uipasssecret27@example.com/x", []string{"uipasssecret27"}},
+		"suffix keys": {
+			"token_value=tvsecret25 passwordHash=phsecret26",
+			[]string{"tvsecret25", "phsecret26"},
+		},
 	} {
-		line := sanitizeLogLine(in)
-		for _, secret := range []string{
-			"jsonsecret", "querysecret", "querysecret2", jwt,
-			"hunter2secret", "keysecret", "basicsecret",
-		} {
+		line := sanitizeLogLine(tc.in)
+		for _, secret := range tc.secrets {
 			if strings.Contains(line, secret) {
 				t.Errorf("%s: secret %q survived: %q", name, secret, line)
 			}
@@ -634,6 +764,14 @@ func TestSanitizeLogLineRedactionShapes(t *testing.T) {
 	}
 	if line := sanitizeLogLine("GET /x?token=abc&y=1"); !strings.Contains(line, "y=1") {
 		t.Fatalf("non-secret query param eaten: %q", line)
+	}
+	// Innocent keys that merely contain a credential substring
+	// must survive: whole-key auth/key and the suffix rule exist
+	// for exactly this.
+	innocent := "monkey=banana author=alice keyboard=us tokenizer=fast " +
+		"secretary=carol sort_key=name authentic=true keynote=speaker"
+	if line := sanitizeLogLine(innocent); !strings.Contains(line, innocent) {
+		t.Fatalf("innocent keys redacted: %q", line)
 	}
 }
 

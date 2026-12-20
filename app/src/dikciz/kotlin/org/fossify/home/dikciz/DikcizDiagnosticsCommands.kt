@@ -469,7 +469,19 @@ internal object DikcizDiagnosticsCommands {
             .put("startAttempts", goStatus?.optLong("startAttempts") ?: 0L)
             .put(
                 "logsAvailable",
-                goLogs != null || goStatus?.has("logs") == true,
+                // Honest availability: the empty-ring stub
+                // (bridge never loaded / older AAR) carries
+                // available=false and must not report logs as
+                // available. A real Logs() result marks
+                // available=true (even for a genuinely empty
+                // ring); non-empty lines/totalBytes are also
+                // evidence for direct callers. The Status tail
+                // remains a valid source for older AARs.
+                (goLogs != null && (
+                    goLogs.optBoolean("available") ||
+                        (goLogs.optJSONArray("lines")?.length() ?: 0) > 0 ||
+                        goLogs.optLong("totalBytes") > 0
+                    )) || goStatus?.has("logs") == true,
             )
             .put("logs", JSONArray(logs))
             .put(

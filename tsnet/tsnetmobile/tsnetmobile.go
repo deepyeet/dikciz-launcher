@@ -142,20 +142,77 @@ const (
 
 // Secret shapes redacted from every stored log line, all
 // occurrences per line (a line can carry two tokens; stripping
-// only the first was the B10 leak). The key/value pattern allows
-// an optional quote around the key and value so quoted JSON
-// ({"token": "..."}) is covered, not just key=value forms.
+// only the first was the B10 leak).
+//
+// Credential keys are compound-aware: a credential core may carry
+// any prefix (access_token, refreshToken, client_secret,
+// X-Api-Key, authKey, private_key, set-cookie, X-Amz-Signature)
+// and a separator/camelCase suffix (token_value, passwordHash),
+// because "_" is a word character and a plain \b(token|...) can
+// never match inside access_token. auth/key/sig/oauth match only
+// as whole keys (plus separator compounds like x-auth), so
+// innocent keys (monkey, author, keyboard, tokenizer, sort_key)
+// survive. Keys and values may be single- or double-quoted; a
+// quoted value is consumed whole, spaces included
+// ({"password": "correct horse"} must not leak "horse"), and an
+// unclosed quote consumes to end of line rather than leaking the
+// tail. The lead capture anchors the key at a non-key character
+// so a match cannot start mid-key.
+const (
+	credentialKey = `[A-Za-z0-9_-]*(?:token|secret|password|passwd|passphrase|` +
+		`credential|authorization|cookie|signature|api[_-]?key|` +
+		`auth[_-]?(?:key|code)|private[_-]?key|` +
+		`(?:access|encryption|signing|master|session)[_-]?key)s?` +
+		`(?:[._-][A-Za-z0-9]+|(?-i:[A-Z])[A-Za-z0-9]*)*` +
+		`|(?:[A-Za-z0-9]+[_-])+auth|auth|key|sig|oauth`
+	// Quoted (closed, else unclosed-to-EOL) before unquoted, so a
+	// spaced quoted secret is consumed whole.
+	quotedValue = `"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|` +
+		`"(?:\\.|[^"\\])*|'(?:\\.|[^'\\])*`
+	credentialValue = quotedValue + `|[^\s,"'&;}\]]+`
+	credentialSep   = `\s*(?::=|=>|[:=])\s*`
+)
+
 var (
-	authURLPattern     = regexp.MustCompile(`https://login\.tailscale\.com/\S+`)
-	tskeyPattern       = regexp.MustCompile(`tskey-[A-Za-z0-9-]+`)
-	bearerPattern      = regexp.MustCompile(`(?i)Bearer\s+\S+`)
-	jwtPattern         = regexp.MustCompile(`eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+`)
-	querySecretPattern = regexp.MustCompile(`(?i)([?&](?:token|key|secret|password|auth)=)[^&\s"]+`)
-	keyValuePattern    = regexp.MustCompile(`(?i)\b(token|secret|password|passwd|api_key|authorization)"?\s*[:=]\s*"?[^\s,"'&]+`)
+	authURLPattern = regexp.MustCompile(`https://login\.tailscale\.com/\S+`)
+	// URL userinfo password (scheme://user:pass@host).
+	userinfoPattern = regexp.MustCompile(`(://[^/\s:@]+:)[^/\s@]+@`)
+	tskeyPattern    = regexp.MustCompile(`tskey-[A-Za-z0-9-]+`)
+	// Bearer with a space, colon, or equals separator
+	// ("Bearer <tok>", "Bearer: <tok>", "bearer=<tok>").
+	bearerPattern = regexp.MustCompile(
+		`(?i)\bbearer(?:\s*[:=]\s*|\s+)(?:` + credentialValue + `|\S+)`)
+	jwtPattern = regexp.MustCompile(
+		`eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+`)
+	// URL query/fragment secrets, compound keys included
+	// (?access_token=..., #auth_token=...).
+	querySecretPattern = regexp.MustCompile(
+		`(?i)([?&#;](?:` + credentialKey + `)=)[^&\s"';]+`)
+	keyValuePattern = regexp.MustCompile(
+		`(?i)(^|[^A-Za-z0-9_])(` + credentialKey + `)["']?` +
+			credentialSep + `(?:` + credentialValue + `)`)
 	// Authorization carries a scheme word before the credential
-	// ("Authorization: Basic <base64>"); the generic key/value
+	// ("Authorization: Basic <base64>"), and Digest carries
+	// comma/space-separated auth params after it
+	// (username=..., response=<hash>); the generic key/value
 	// pattern would redact only the scheme and leak the rest.
-	authorizationPattern = regexp.MustCompile(`(?i)(authorization"?\s*[:=]\s*)(?:basic|bearer|digest|token)\s+\S+`)
+	// Consume the scheme plus every following key=value param.
+	authorizationPattern = regexp.MustCompile(
+		`(?i)(^|[^A-Za-z0-9_])([A-Za-z0-9_-]*authorization` +
+			`(?:[._-][A-Za-z0-9]+|(?-i:[A-Z])[A-Za-z0-9]*)*)["']?` +
+			credentialSep + `(?:` + quotedValue +
+			`|(?:basic|bearer|digest|token)\b(?:[ \t]+[^\s,;]+)?` +
+			`(?:(?:[ \t]*,[ \t]*|[ \t]+)[A-Za-z0-9_-]+[ \t]*=[ \t]*` +
+			`(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^,\s;]+))*` +
+			`|[^\s,;]+)`)
+	// A Cookie/Set-Cookie value is a semicolon-separated list of
+	// cookie pairs; redacting only the first pair would leak a
+	// session cookie in second position.
+	cookiePattern = regexp.MustCompile(
+		`(?i)(^|[^A-Za-z0-9_])([A-Za-z0-9_-]*cookie` +
+			`(?:[._-][A-Za-z0-9]+|(?-i:[A-Z])[A-Za-z0-9]*)*)["']?` +
+			credentialSep + `(?:` + quotedValue +
+			`|[^\s;]+(?:[ \t]*;[ \t]*[^\s;]+)*)`)
 )
 
 // sanitizeLogLine redacts every secret occurrence, prefixes the
@@ -168,12 +225,17 @@ var (
 // Logs() and the Kotlin tsnetStatus projection never carry it.
 func sanitizeLogLine(msg string) string {
 	msg = authURLPattern.ReplaceAllString(msg, "[auth-url]")
+	msg = userinfoPattern.ReplaceAllString(msg, "${1}[redacted]@")
 	msg = tskeyPattern.ReplaceAllString(msg, "[tskey-redacted]")
 	msg = bearerPattern.ReplaceAllString(msg, "Bearer [redacted]")
 	msg = jwtPattern.ReplaceAllString(msg, "[jwt-redacted]")
-	msg = querySecretPattern.ReplaceAllString(msg, "$1[redacted]")
-	msg = authorizationPattern.ReplaceAllString(msg, "$1[redacted]")
-	msg = keyValuePattern.ReplaceAllString(msg, "$1=[redacted]")
+	msg = querySecretPattern.ReplaceAllString(msg, "${1}[redacted]")
+	// Multi-token values first: Authorization (scheme + Digest
+	// params) and Cookie (semicolon pair list) before the
+	// generic single-value key/value pattern.
+	msg = authorizationPattern.ReplaceAllString(msg, "${1}${2}=[redacted]")
+	msg = cookiePattern.ReplaceAllString(msg, "${1}${2}=[redacted]")
+	msg = keyValuePattern.ReplaceAllString(msg, "${1}${2}=[redacted]")
 	msg = strings.TrimRight(msg, "\r\n")
 	line := time.Now().UTC().Format("15:04:05") + " " + msg
 	if len(line) > maxLogLineLen {
@@ -492,6 +554,22 @@ var (
 	}
 )
 
+// recordAuthURL captures the interactive login URL from a
+// UserLogf line for the phone-UI dialog. Generation-guarded: a
+// stale server logging after Stop/restart must not repopulate a
+// dead login URL as current.
+func recordAuthURL(gen int64, msg string) {
+	i := strings.Index(msg, "https://login.tailscale.com/")
+	if i < 0 {
+		return
+	}
+	mu.Lock()
+	if gen == certGeneration {
+		authURL = strings.Fields(msg[i:])[0]
+	}
+	mu.Unlock()
+}
+
 // Start brings the embedded node up and begins proxying. It blocks until
 // the node is running and both TLS listeners are bound, or upTimeout
 // passes. stateDir must be app-private storage; it holds the node key.
@@ -521,8 +599,18 @@ func Start(stateDir, host, authKey, tagsCSV string, mcpPort, wsPort int64) error
 	// real attempt. Monotonic, never reset (see startAttempts).
 	startAttempts++
 	failedStage = ""
+	// A fresh attempt must not present the previous attempt's
+	// login URL or error as current while it is starting.
+	authURL = ""
+	lastErr = ""
+	// Enter state_dir inside this lock: unlocking first would
+	// let Status observe starting=true with the previous
+	// attempt's stage and a live elapsed computed from its
+	// stageStartedAt.
+	startupStage = "state_dir"
+	stageStartedAt = time.Now().UnixMilli()
+	stageElapsedMs = 0
 	mu.Unlock()
-	setStage(gen, "state_dir")
 	defer func() {
 		mu.Lock()
 		starting = false
@@ -564,11 +652,7 @@ func Start(stateDir, host, authKey, tagsCSV string, mcpPort, wsPort int64) error
 			// Surface the interactive login URL as a diagnostic only;
 			// enrollment is by auth key entered on the phone.
 			msg := fmt.Sprintf(format, args...)
-			if i := strings.Index(msg, "https://login.tailscale.com/"); i >= 0 {
-				mu.Lock()
-				authURL = strings.Fields(msg[i:])[0]
-				mu.Unlock()
-			}
+			recordAuthURL(gen, msg)
 			appendLog(msg)
 		},
 	}
@@ -711,6 +795,11 @@ func Stop() error {
 	// in-flight prewarm/handshake results from this node carry a
 	// stale generation and cannot resurrect certReady.
 	resetCertStateLocked()
+	// The login URL dies with the node; presenting it after Stop
+	// would offer a dead enrollment link as current. lastErr is
+	// retained with failedStage for post-mortem reads and cleared
+	// when the next attempt starts.
+	authURL = ""
 	if startupStage == "running" {
 		// A stopped node is not in the running stage; a failed
 		// stage is retained for post-mortem reads. startAttempts
@@ -825,6 +914,14 @@ const backendUnavailableBody = `{"error":"mcp_backend_unreachable","stage":"prox
 // that has not sent yet cannot stall a connection slot), then
 // writes the 503 JSON response and half-closes. The caller
 // closes the connection.
+//
+// Residual risk (spec-pinned bound, T2-2 review N-4): a client
+// that already sent a request body larger than the 4 KiB drain
+// leaves unread bytes in the socket; the caller's deferred
+// Close after half-close can then RST and destroy the 503 in
+// flight, so a large MCP POST may still see an ambiguous reset
+// instead of the pre-dispatch classification. Raising the drain
+// bound is a T2-5 decision.
 func writeBackendUnavailable(client net.Conn) {
 	_ = client.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
 	_, _ = io.Copy(io.Discard, io.LimitReader(client, 4096))

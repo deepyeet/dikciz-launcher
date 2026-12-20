@@ -50,6 +50,9 @@ jobs:
 
   build-aar:
     if: github.event_name == 'workflow_dispatch'
+    # A dispatch also runs go-test; never upload an AAR built
+    # from a tree whose Go tests failed.
+    needs: go-test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
@@ -67,9 +70,14 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             "platforms;android-36" "ndk;28.2.13676358"
       - name: Build tsnet AAR (android/arm64, API 26)
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/28.2.13676358
-        run: ./scripts/build-tsnet-aar.sh
+        # ANDROID_HOME is a runner-image shell variable, not an
+        # env-context property: referencing it through the env
+        # context expands to empty, collapsing ANDROID_NDK_HOME to
+        # /ndk/28.2.13676358. Export it in the run shell instead,
+        # like the sdkmanager step above.
+        run: |
+          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" \
+            ./scripts/build-tsnet-aar.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: tsnetmobile-aar

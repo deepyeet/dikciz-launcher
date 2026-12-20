@@ -388,6 +388,45 @@ class DikcizSettingsDiagnosticsTest {
         assertEquals(0, noLogs.getJSONArray("logs").length())
         assertEquals("cert_tls", noLogs.optString("startupStage"))
 
+        // N-3 logsAvailable honesty: empty-ring stub (bridge
+        // never loaded) with no Status tail is NOT available;
+        // a genuinely empty real ring (available=true) is.
+        val stubLogs = JSONObject()
+            .put("lines", JSONArray())
+            .put("truncated", false)
+            .put("totalBytes", 0)
+            .put("available", false)
+        val noTail = JSONObject().put("running", false)
+        assertFalse(
+            DikcizDiagnosticsCommands.tsnetProjection(
+                enabled = true, hostname = "frecency", tags = "tag:frecency",
+                enrolled = true, compiledIn = true, supportedAbi = true,
+                goStatus = noTail, lastStartError = null,
+                lastStartErrorAt = null, includeLogs = true,
+                goLogs = stubLogs,
+            ).optBoolean("logsAvailable"),
+        )
+        assertTrue(
+            DikcizDiagnosticsCommands.tsnetProjection(
+                enabled = true, hostname = "frecency", tags = "tag:frecency",
+                enrolled = true, compiledIn = true, supportedAbi = true,
+                goStatus = noTail, lastStartError = null,
+                lastStartErrorAt = null, includeLogs = true,
+                goLogs = JSONObject(stubLogs.toString())
+                    .put("available", true),
+            ).optBoolean("logsAvailable"),
+        )
+        // Older AAR: stub Logs() but Status tail present.
+        assertTrue(
+            DikcizDiagnosticsCommands.tsnetProjection(
+                enabled = true, hostname = "frecency", tags = "tag:frecency",
+                enrolled = true, compiledIn = true, supportedAbi = true,
+                goStatus = JSONObject().put("logs", JSONArray()),
+                lastStartError = null, lastStartErrorAt = null,
+                includeLogs = true, goLogs = stubLogs,
+            ).optBoolean("logsAvailable"),
+        )
+
         // Schema: plain bool/int args, no string-enum selector
         // (an enum would explode the derived grant surface).
         val definition = DikcizDiagnosticsCommands.DEFINITIONS
