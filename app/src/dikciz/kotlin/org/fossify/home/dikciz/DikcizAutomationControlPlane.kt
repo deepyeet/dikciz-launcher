@@ -527,7 +527,7 @@ internal class DikcizAutomationControlPlane(
                         connectionSockets.remove(socket)
                     }
                 }
-            } catch (exception: RejectedExecutionException) {
+            } catch (ignored: RejectedExecutionException) {
                 // Bounded pool + queue saturated (or shut down):
                 // reject and close, mirroring the MCP plane. The
                 // close never blocks, so no rejector pool is
