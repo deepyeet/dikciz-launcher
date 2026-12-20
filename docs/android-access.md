@@ -69,7 +69,7 @@ Read the operation's terminal status. Request acceptance is not verified app lau
 
 ## Credentials and privilege limits
 
-File commands deny `/sdcard/Frecency/control/remote-auth.json`, its atomic `.bak`/`.new` aliases, record lock and canonical aliases. File management also refuses moves/deletes of containing ancestors. HTTP binary transfers use the same file-command checks. This restriction covers those APIs, not an independently authorized shell: an app-UID or root shell can access what its Android identity permits. The verifier is not guaranteed ADB-only.
+The credential record lives in private app storage (`filesDir/control/remote-auth.json`); file commands deny that private `control/` root and also the legacy public `/sdcard/Frecency/control/remote-auth.json` path, its atomic `.bak`/`.new` aliases, record lock and canonical aliases. File management also refuses moves/deletes of containing ancestors. HTTP binary transfers use the same file-command checks. This restriction covers those APIs, not an independently authorized shell: an app-UID or root shell can access what its Android identity permits. The verifier is not guaranteed ADB-only.
 
 Installing trusted HTML gives its command binding owner authority subject to the widget cell allowlist. Keep untrusted code out of enabled widgets. Safe mode blocks ordinary mutations while preserving documented diagnostics and recovery.
 

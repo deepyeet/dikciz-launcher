@@ -91,7 +91,7 @@ A valid credential calling an unauthorized operation gets `remote_permission_den
 
 ## Storage and local bindings
 
-The protected `/sdcard/Frecency/control/remote-auth.json` record retains the owner's bcrypt cost-12 verifier. Generated tokens contain 256 random secret bits; only their SHA-256 digests and metadata are stored. File APIs reject the credential record, its atomic aliases and lock file. Full shell/SDK authority is an independent privilege and can reach files available to its Android identity.
+The protected record in private app storage (`filesDir/control/remote-auth.json`; a legacy public copy under `/sdcard/Frecency/control/` is migrated in once and deleted) retains the owner's bcrypt cost-12 verifier. Generated tokens contain 256 random secret bits; only their SHA-256 digests and metadata are stored. File APIs reject the credential record, its atomic aliases and lock file. Full shell/SDK authority is an independent privilege and can reach files available to its Android identity.
 
 Existing password-only records remain compatible. Token records use an extended version, saved atomically under a shared record lock. Invalid records fail closed. Tokens survive activity recreation and app updates.
 

@@ -83,8 +83,10 @@ says Frecency.
   declared as a non-exported `<receiver>` (it was a misdeclared
   `<activity>` that could never receive its broadcast). No new
   tools, grants, or exported components; 193 tools / 348 registry
-  cells unchanged. Built and unit-tested off-device; physical-
-  device acceptance is owed before this is called proven.
+  cells unchanged. Developed off-device. Owed before this
+  release is called proven: Gradle unit tests and
+  merged-manifest/discovery regeneration on a Gradle host, then
+  physical-device acceptance.
 
 ## Auth and listeners
 - Remote auth fails closed: no password configured, or auth disabled, means

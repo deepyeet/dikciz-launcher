@@ -140,7 +140,7 @@ The Diagnostics log viewer exposes recent bounded records. Each record includes 
 
 ## Bearer authentication
 
-Remote access starts open for deliberate local forwarding. On the phone, open **Settings**, then **Automation**, then **Configure remote bearer authentication** to set a password. The phone can replace it without the old password. Pausing authentication keeps access tokens intact; revoke them only before clearing authentication. The public record stores a bcrypt verifier and enabled state at `/sdcard/Frecency/control/remote-auth.json`, never the plaintext password.
+Remote access starts open for deliberate local forwarding. On the phone, open **Settings**, then **Automation**, then **Configure remote bearer authentication** to set a password. The phone can replace it without the old password. Pausing authentication keeps access tokens intact; revoke them only before clearing authentication. The record stores a bcrypt verifier and enabled state in private app storage (`filesDir/control/remote-auth.json`), never the plaintext password. A legacy public copy at `/sdcard/Frecency/control/remote-auth.json` is migrated into private storage once and deleted; do not edit or recreate it.
 
 Create named credentials with per-token grants through **Manage access tokens**. See [remote access tokens](remote-access-tokens.md) for grant selection, native management, API arguments, revocation and discovery filtering. Local owner bindings keep their direct owner access; read-only actors are restricted independently.
 

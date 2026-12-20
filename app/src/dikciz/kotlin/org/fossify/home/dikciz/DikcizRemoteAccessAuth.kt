@@ -120,7 +120,21 @@ internal class DikcizRemoteAccessAuth(
             }
         }
 
-        override fun delete(file: File): Boolean = AtomicFile(file).delete()
+        override fun delete(file: File): Boolean {
+            // AtomicFile.delete() returns Unit; it removes the base
+            // record and its .bak. Remove any .new staging alias too
+            // (recordExists() counts it as the record), and report
+            // whether a record was present and is now gone.
+            val aliases = listOf(
+                file,
+                File(file.path + ".bak"),
+                File(file.path + ".new"),
+            )
+            val existed = aliases.any { it.exists() }
+            AtomicFile(file).delete()
+            File(file.path + ".new").delete()
+            return existed && aliases.none { it.exists() }
+        }
     }
 
     private class AndroidLineageStorage(file: File) : LineageStorage {
