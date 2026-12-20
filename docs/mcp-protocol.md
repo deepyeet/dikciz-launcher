@@ -38,7 +38,7 @@ Earlier Frecency custom clients used an initialized session with version 2026-07
 
 ## Tool list pagination and batch reads (0.104.0)
 
-`tools/list` without a cursor returns the full catalogue (194 tools for
+`tools/list` without a cursor returns the full catalogue (195 tools for
 the owner). Passing `"cursor": "tools1:0"` paginates at 40 tools per
 page; follow the returned `nextCursor` (`tools1:<offset>`) until it is
 absent. Cursors are strict: a non-string, negative, or out-of-range

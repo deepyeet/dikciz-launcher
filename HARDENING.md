@@ -39,7 +39,7 @@ of enablement; renaming resets it), accessibility view IDs,
 `data-dikciz-*` attributes and theme IDs. Everything user-visible
 says Frecency.
 
-## 0.100.0-0.104.0
+## 0.100.0-0.105.0
 
 - 0.100.0: Tasker config writes (`taskerPut`/`taskerDelete`/
   `taskerImport`, 190 -> 193 tools) behind a separate phone-only
@@ -127,6 +127,40 @@ says Frecency.
   permissions, no new exported components, no grant-bundle
   widening. Built and unit-tested off-device; physical-device
   acceptance is still owed.
+- 0.105.0: process-scoped control-plane runtime, assisted
+  Tasker persist, live job tail, Home decomposition, detekt CI.
+  Listeners/tsnet move from the Home Activity to
+  `DikcizControlPlaneRuntime`: process entry never starts
+  sockets/tsnet, Activity recreation detaches the UI delegate
+  (identity-guarded) and keeps the planes up only when keepalive
+  is enabled, no stop opt-out is latched and Frecency is default
+  Home; detached, a strict enumerated headless allowlist runs on
+  the application context and every UI command fails fast with
+  `launcher_ui_unavailable`. Safe mode and the shared-storage
+  gate are owned by the runtime and fail closed.
+  `frecency_tasker_persist` (194 -> 195 tools, 349 -> 350
+  registry cells, +1 explicit grant `command.taskerPersist`,
+  no named-bundle widening) drives a visible, owner-confirmed
+  Tasker editor exit: bridge gate + phone-only write gate +
+  accessibility second gate connected + unlocked/interactive,
+  two-phase confirmation (10 min pending / 120 s approved,
+  single-use, actor/command/digest-bound; owner-on-phone calls
+  bypass phase 1), unexpected-dialog abort with no clicks, at
+  most two Back presses stopping on observed foreground exit,
+  success reported as `persisted: "unverified_editor_exit"`.
+  It is refused inside jobs, sequences and batches. Job status
+  gains a live redacted 8 KiB stdout tail (redaction over a
+  10 KiB window before slicing, terminal tail persisted,
+  `jobCancel` destroys the registered child process).
+  `DikcizHomeActivity` decomposition is mechanical only
+  (26,647 -> 15,063 lines; dialogs/handlers extracted verbatim).
+  Detekt runs in CI on the frozen baseline; it covers the
+  upstream `main` source set only, not the `dikciz` flavor.
+  Merged manifest unchanged at 21 permissions / 20 components,
+  production provider authorities. No new Android permissions,
+  no new exported components, no grant-bundle widening. Built
+  and unit-tested off-device; physical-device acceptance is
+  still owed for 0.103.0-0.105.0.
 
 ## Auth and listeners
 - Remote auth fails closed: no password configured, or auth disabled, means

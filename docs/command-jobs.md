@@ -21,7 +21,7 @@ Older records without a caller tag belong to the local owner. Scoped tokens cann
 Submit a full ordinary command and a unique `idempotencyKey`:
 
 ```json
-{"type":"jobStart","idempotencyKey":"example-sample-1","command":{"type":"sensorReadings","timeoutMilliseconds":1000}}
+{"type":"jobStart","idempotencyKey":"example-sample-1","command":{"type":"deviceInfo"}}
 ```
 
 The response gives `jobId`, `state`, creation/expiry times, cancellation state and `deduplicated`. An identical key and command return the same job. Changed content returns `job_idempotency_conflict`. Retention is part of the original submission; reusing the key does not extend it. Set `retentionHours` from 1 to 720; default 168 hours. There are at most 256 retained jobs and two concurrent workers. Expired terminal records are removed when a job command runs. Full capacity returns `job_capacity`.
@@ -39,12 +39,31 @@ Use `jobStatus` with `jobId`. Its `response` preserves the original ordinary com
 
 `outcomeKnown` is false when process loss or an unexpected execution failure leaves the effect unknown. A completed command can itself report unavailable, submitted, pending or permission-required state. Job completion does not strengthen that claim.
 
+## Live output tail (0.105.0)
+
+While a job is `queued` or `running`, `jobStatus` also returns
+a live tail of its captured output: `stdoutTail` (the newest
+8 KiB, UTF-8 rune-safe), `stdoutTailTruncated`,
+`stdoutTotalBytes` and `lastOutputAtMs`. This applies to
+commands that stream output (shell backends, Termux); other
+commands report an empty tail. Redaction runs over a 10 KiB
+window before the 8 KiB slice, so a secret split across the
+slice boundary does not leak its tail. On a Play-build Termux
+install the tail is unavailable and the result says so
+(`tailUnsupportedOnPlayTermux`); the run_command Termux variant
+streams normally. The tail is actor-scoped like the rest of
+`jobStatus`: another caller's job is not readable. At terminal
+state the final redacted tail is snapshotted into the persisted
+record (the 1 MiB record cap wins; a dropped tail is reported
+as `stdoutTailDropped: "record_capacity"`), so the last output
+survives process restart with the record.
+
 ## Cancellation and recovery
 
-`jobCancel` cancels queued work or requests interruption of a running worker. `cancellationRequested` remains visible. Android operations may already have caused effects, may ignore interruption or may finish concurrently. A cancellation request never rolls back effects. Poll the final result before deciding whether to retry.
+`jobCancel` cancels queued work or requests interruption of a running worker; for shell/Termux jobs it first destroys the registered child process (`destroy()`, then `destroyForcibly()`) so a blocking child cannot outlive the cancel. `cancellationRequested` remains visible. Android operations may already have caused effects, may ignore interruption or may finish concurrently. A cancellation request never rolls back effects. Poll the final result before deciding whether to retry.
 
 Records survive transport disconnects, launcher recreation and process restart. On startup, retained queued/running work becomes `interrupted` with unknown outcome. Automatic replay would duplicate non-idempotent actions, so the caller must inspect the external effect and explicitly submit any replacement work.
 
-Job commands cannot enqueue other job commands or mutate remote authentication. Arguments and results are kept in app-private storage and excluded from operation logs. Requests still use the existing authentication and safe-mode rules. Permissions are checked when work executes. Set `autoRequestPermissions` on the nested command, or inherit it from `jobStart`, to request owner review. Granting permission does not retry a failed job automatically.
+Job commands cannot enqueue other job commands, mutate remote authentication, or run `taskerPersist` (the owner-visible Tasker editor exit cannot run as a background job). Arguments and results are kept in app-private storage and excluded from operation logs. Requests still use the existing authentication and safe-mode rules. Permissions are checked when work executes. Set `autoRequestPermissions` on the nested command, or inherit it from `jobStart`, to request owner review. Granting permission does not retry a failed job automatically.
 
 Malformed or oversized retained records fail job initialization with `job_storage_invalid`. Repeated calls keep failing rather than exposing a partial record set. Removing or repairing the damaged app-private record allows a later initialization attempt; this does not replay interrupted work.

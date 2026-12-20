@@ -7,6 +7,72 @@ nav_order: 10
 
 # Changelog
 
+## [0.105.0] - 2026-12-20
+
+### Added
+
+- **`frecency_tasker_persist`** (194 -> 195 tools): assisted,
+  owner-visible Tasker editor exit so config writes made through
+  `taskerPut`/`taskerDelete`/`taskerImport` can be saved instead
+  of vanishing on Tasker restart. Remote callers complete a
+  two-phase phone confirmation (10-minute pending, 120-second
+  approved, single-use, bound to actor and command); `dryRun`
+  reports blockers without touching the UI. The sequence launches
+  Tasker visibly, aborts on an unexpected dialog without clicking
+  anything, and presses Back at most twice, stopping as soon as
+  the observed foreground leaves Tasker. Success is reported
+  honestly as `persisted: "unverified_editor_exit"` — the editor
+  save itself is not machine-verified. Needs the Tasker bridge
+  gate, the separate phone-only write gate, the accessibility
+  second gate connected, and an unlocked, interactive device.
+  Scoped tokens need the explicit `command.taskerPersist` grant;
+  no named grant bundle widens, and it cannot run inside a job,
+  sequence or batch.
+- **Live job stdout tail**: `jobStatus` for a queued/running job
+  returns the newest 8 KiB of redacted output
+  (`stdoutTail`, `stdoutTailTruncated`, `stdoutTotalBytes`,
+  `lastOutputAtMs`), so a long shell/Termux job can be watched
+  without waiting for completion. Redaction runs over a wider
+  window before the 8 KiB slice, so a secret split across the
+  boundary does not leak its tail. The final tail is kept in the
+  persisted record at terminal state, and `jobCancel` now
+  destroys the registered child process instead of only
+  interrupting the worker thread.
+
+### Changed
+
+- **Process-scoped control-plane runtime**: listeners and the
+  embedded tsnet node are owned by a process-scoped runtime, not
+  the Home Activity. Activity recreation detaches the UI delegate
+  and keeps the planes running when keepalive is enabled and
+  Frecency is the default Home; detached, only an enumerated
+  headless allowlist runs and UI commands fail fast with
+  `launcher_ui_unavailable`. Process entry alone (receiver/alarm)
+  never starts sockets or tsnet. Notification Stop, default-home
+  loss while detached, launcher handoff and foreground-service
+  timeout each have a pinned stop rule.
+- **Home Activity decomposition**: settings dialogs and UI
+  command handlers moved verbatim into
+  `DikcizSettingsDialogs.kt` / `DikcizHomeCommandHandlers.kt`
+  (Activity 26,647 -> 15,063 lines). No behavior, identifier,
+  view-ID or config-key change.
+- **Detekt CI gate** on the frozen baseline (no baseline
+  regeneration), plus an automation-service audit documenting
+  the dual `packageChanged` producers. The gate covers the
+  upstream `main` source set; the `dikciz` flavor is not yet
+  detekt-gated.
+- Stale sensor-trigger claims removed from the data-surface
+  docs: sensor triggers were removed in 0.53.0 and the legacy
+  `sensorTriggers` patch field is accepted and ignored.
+
+No new Android permissions (21 merged, unchanged), no new
+exported components (20, unchanged), no grant-bundle widening.
+Built and unit-tested off-device; physical-device acceptance is
+still owed for 0.103.0-0.105.0, including
+`frecency_tasker_persist` on a real Tasker install and the
+runtime's sticky foreground-service restart / Activity
+recreation behaviour, before this release is called proven.
+
 ## [0.104.0] - 2026-12-20
 
 ### Added

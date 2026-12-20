@@ -648,11 +648,10 @@ device/clock/weather, each its own cell, script bucket and explicit
 grant; placed widgets only under per-widget consent bound to
 address + source hash), a metadata-only file index over
 owner-enrolled bounded roots (`fileIndexStatus`,
-`fileIndexRebuild`, search `collection:"files"` under the new
-`files.read.v2` bundle only), and hysteresis sensor triggers
-(`sensorTriggerStatus`, `sensorTrigger` events with coarsened
-value bands, new `sensors.read.v2` bundle and `sensorTriggers`
-automation capability). Administration
+`fileIndexRebuild`, search `collection:"files"` under the
+`files.read.v2` bundle only). Sensor triggers were removed in
+0.53.0; the legacy `sensorTriggers` patch field is accepted
+and ignored. Administration
 (`dataSurfaceGet`/`dataSurfaceUpdate`) is owner-only;
 enrolment, consent, roots and reset are phone-only. Only
 `READ_CALENDAR`/`READ_CONTACTS` are re-declared and enrolment

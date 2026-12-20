@@ -271,13 +271,48 @@ proxy unreachable), never as success.
 
 **Persist caveat:** every write result carries
 `persisted: false`. Edits land in Tasker's running copy and
-are lost on Tasker restart unless the owner opens Tasker and
-backs out of the editor to save. Frecency does not drive the
-Tasker editor (assisted persist is deferred; silent
-background editor driving will not be built). `taskerStatus`
+are lost on Tasker restart unless the Tasker editor is backed
+out of to save. Since 0.105.0 `frecency_tasker_persist` does
+that exit visibly and with owner confirmation (below); silent
+background editor driving will not be built. `taskerStatus`
 reports the write gate, prefix and last write (names only,
 `persisted: false`). Audit records tool, entity kind/name,
 dry-run and the import confirm sha, never XML or values.
+
+### Assisted persist (0.105.0)
+
+`taskerPersist` / `frecency_tasker_persist` (explicit
+`command.taskerPersist` only, no bundle, not safe-mode) saves
+config writes by driving the Tasker editor exit in the open.
+Preconditions, probed fresh on every call: Tasker bridge gate
+on, the separate phone-only write gate on, the accessibility
+second gate enabled and connected, and the device unlocked and
+interactive. `dryRun: true` reports `ready` or the named
+blockers and touches nothing.
+
+Remote callers use two phases: a call without `confirmId`
+creates a phone confirmation (10-minute pending TTL) and
+launches nothing; after the owner approves on the phone, a
+second call with that `confirmId` runs the sequence within the
+120-second approved window. Confirmations are single-use and
+bound to the requesting actor and the command; a replayed,
+expired or wrong-actor `confirmId` is refused. A direct
+owner-on-phone call skips phase 1 — the owner is already
+holding the device.
+
+The sequence launches Tasker visibly, waits for it to reach
+the foreground, and aborts (`blocked_by_dialog`) if an
+unexpected modal or permission dialog is showing — it never
+clicks unknown buttons. It then presses Back, re-checks the
+observed foreground package (and the lock state) before any
+second Back, and stops as soon as Tasker is no longer in the
+foreground, at most two Back presses. Success returns
+`outcome: "persist_completed"` with
+`persisted: "unverified_editor_exit"` and
+`verifiedBackExit: true`: the exit was observed, the editor
+save itself is not machine-verified, so re-read the
+configuration if the save matters. It cannot run inside a
+job, sequence or batch.
 
 Migration: a pre-0.98 bridges document loads with the facade
 fields dropped; the next save writes the new shape, so secrets
