@@ -376,13 +376,20 @@ class DikcizTaskerPersistTest {
                 nowMilliseconds = now + 10 * 60 * 1000L + 1,
             ),
         )
-        // Approved, then past the 120-second approved TTL.
-        DikcizPolicy.confirm(pending.id, "approve", ownerUi())
+        // Approved, then past the 120-second approved TTL. The
+        // pruned record above is gone, so create a fresh one.
+        val approved = DikcizPolicy.createToolConfirmation(
+            actorId = actor.policyKey,
+            commandType = DikcizTaskerPersist.TYPE,
+            bindingDigest = DikcizTaskerPersist.bindingDigest,
+            summary = "test",
+        )!!
+        DikcizPolicy.confirm(approved.id, "approve", ownerUi())
         val approvedAt = System.currentTimeMillis()
         assertEquals(
             DikcizPolicy.ConsumeResult.EXPIRED,
             DikcizPolicy.consumeToolConfirmation(
-                pending.id, actor.policyKey,
+                approved.id, actor.policyKey,
                 DikcizTaskerPersist.TYPE,
                 DikcizTaskerPersist.bindingDigest,
                 nowMilliseconds = approvedAt + 121_000L,
