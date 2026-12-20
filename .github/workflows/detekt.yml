@@ -1,22 +1,14 @@
-# Detekt gate (PLAN-REMAINDER.md v4 T3-4).
+# Detekt gate (OD-10, owner reframing 2026-12-21).
 #
-# Runs ./gradlew :app:detekt with the frozen baseline
-# app/detekt-baseline.xml (136 entries, maxIssues: 0 in
-# detekt.yml). A new violation fails the job; the baseline is
-# never regenerated in CI to hide one.
-#
-# Scope, measured 2026-12-20 at 0.104.0 (d93194e): the detekt
-# task analyzes the 42 Kotlin files of the upstream `main`
-# source set only. The 170-file `dikciz` product flavor is not
-# in the task's source yet; pointing detekt at it under the
-# current config reports 3,333 findings (2,598 unique
-# signatures), so widening the gate is a separate owner
-# decision with its own baseline, not a silent config change
-# here. The path filter still includes every Kotlin file so a
-# change that touches the analyzed set always runs the gate.
-# No Compose ruleset is wired: detekt.yml only exempts
-# @Composable/@Preview from a few rules, and the tree has no
-# Compose code.
+# Correctness / performance / AI-edit-risk rules only — see
+# detekt.yml header for the philosophy (no human-readability
+# linting; AI doesn't care about line length). Scope: upstream
+# main + dikciz flavor + flavor tests (300 Kotlin files),
+# wired in app/build.gradle.kts. Baseline holds accepted
+# upstream-main entries only, shrink-only; flavor/test sites
+# are fixed or suppressed in code with a reason, enforced by
+# scripts/check-detekt-discipline.py. The baseline is never
+# regenerated in CI to hide a finding.
 #
 # Never triggers pipeline.yml release or signing paths; no
 # secrets, safe on fork PRs.
@@ -35,6 +27,7 @@ on:
       - "gradle.properties"
       - "gradle/wrapper/**"
       - ".github/workflows/detekt.yml"
+      - "scripts/check-detekt-discipline.py"
   pull_request:
     paths:
       - "app/src/**/*.kt"
@@ -47,6 +40,7 @@ on:
       - "gradle.properties"
       - "gradle/wrapper/**"
       - ".github/workflows/detekt.yml"
+      - "scripts/check-detekt-discipline.py"
 
 permissions:
   contents: read
@@ -75,5 +69,7 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             "platforms;android-36"
-      - name: Run detekt against the frozen baseline
+      - name: Detekt discipline (baseline/suppression guards)
+        run: python3 scripts/check-detekt-discipline.py
+      - name: Run detekt (main + dikciz flavor + flavor tests)
         run: ./gradlew :app:detekt --no-daemon

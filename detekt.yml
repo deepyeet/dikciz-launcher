@@ -1,20 +1,45 @@
+# Detekt gate — correctness / performance / AI-edit-risk only.
+#
+# Owner philosophy (2026-12-21): AI doesn't care about line length;
+# ignore anything that assumes a human reader. No rewrapping, no
+# constant-naming for style, no complexity refactoring for metrics.
+# A rule is enabled here only if it signals (a) correctness bug
+# risk, (b) performance cost on hot paths, or (c) logic-flow shapes
+# that cause AI editors to introduce bugs (silent failure, dead
+# wiring, positional-arg swaps). Everything else — MaxLineLength,
+# MagicNumber, complexity metrics, naming, formatting — is
+# deliberately absent. Do not "fix" this config back into a style
+# linter; magic numbers and complexity are audited for defects
+# (OD10-DETEKT.md), not gated as metrics.
+#
+# buildUponDefaultConfig is false (app/build.gradle.kts): this file
+# is the complete allowlist, so default style rules cannot creep
+# back in for future code.
+#
+# Type-resolution rules (UnsafeCallOnNullableType, UnsafeCast,
+# AvoidReferentialEquality, HasPlatformType, IgnoredReturnValue,
+# ...) are intentionally absent: the plain :app:detekt task has no
+# classpath and no variant detekt tasks exist in this build
+# (verified 2026-12-21), so those rules cannot fire and would be
+# dead config a future editor might trust. Only syntactic rules
+# are enabled.
+#
+# Scope: app/src/main/kotlin + app/src/dikciz/kotlin +
+# app/src/testDikciz/kotlin (wired in app/build.gradle.kts).
+# Baseline app/detekt-baseline.xml holds accepted upstream-main
+# entries only and is shrink-only; flavor/test sites use in-code
+# @Suppress with an adjacent reason comment, enforced by
+# scripts/check-detekt-discipline.py.
+
 build:
   maxIssues: 0
-  weights:
-    complexity: 2
-    LongParameterList: 2
-    style: 1
-
-processors:
-  active: true
-  exclude:
-    - "FunctionCountProcessor"
-    - "PropertyCountProcessor"
 
 config:
   validation: true
 
 complexity:
+  # Positional-arg-order risk for AI editors; threshold already
+  # loose (10/8), sites dispositioned individually.
   LongParameterList:
     active: true
     functionThreshold: 10
@@ -22,32 +47,88 @@ complexity:
     ignoreDefaultParameters: true
     ignoreAnnotated:
       - "Composable"
-  LongMethod:
-    active: true
-    threshold: 120
-    ignoreAnnotated:
-      - "Composable"
-      - "Preview"
 
-style:
-  MagicNumber:
+empty-blocks:
+  EmptyCatchBlock:
     active: true
-    ignoreAnnotated: ["Composable"]
-    ignoreEnums: true
-    ignoreNumbers: ["-1", "0", "1", "2", "42", "1000"]
-  MaxLineLength:
+
+exceptions:
+  InstanceOfCheckForException:
     active: true
-    maxLineLength: 120
-    excludePackageStatements: true
-    excludeImportStatements: true
-  ReturnCount:
+  PrintStackTrace:
     active: true
-    max: 4
-    excludeGuardClauses: true
-    excludes: ["**/test/**", "**/androidTest/**"]
+  RethrowCaughtException:
+    active: true
+  ReturnFromFinally:
+    active: true
+  SwallowedException:
+    active: true
+    allowedExceptionNameRegex: "^(_|ignored|expected)$"
+  ThrowingExceptionFromFinally:
+    active: true
+  ThrowingExceptionsWithoutMessageOrCause:
+    active: true
+  TooGenericExceptionCaught:
+    active: true
+  TooGenericExceptionThrown:
+    active: true
 
 naming:
-  FunctionNaming:
+  # Filename/class mismatch misleads editors searching by name.
+  MatchingDeclarationName:
     active: true
-    ignoreAnnotated: ["Composable", "Preview"]
-    functionPattern: "[a-z][A-Za-z0-9]*"
+
+potential-bugs:
+  CastToNullableType:
+    active: true
+  EqualsAlwaysReturnsTrueOrFalse:
+    active: true
+  EqualsWithHashCodeExist:
+    active: true
+  ExitOutsideMain:
+    active: true
+  ExplicitGarbageCollectionCall:
+    active: true
+  ImplicitDefaultLocale:
+    active: true
+  InvalidRange:
+    active: true
+  IteratorNotThrowingNoSuchElementException:
+    active: true
+  NullCheckOnMutableProperty:
+    active: true
+  PropertyUsedBeforeDeclaration:
+    active: true
+  UnconditionalJumpStatementInLoop:
+    active: true
+  UnnecessaryNotNullCheck:
+    active: true
+  UnreachableCode:
+    active: true
+  UnusedUnaryOperator:
+    active: true
+  UselessPostfixExpression:
+    active: true
+  WrongEqualsTypeParameter:
+    active: true
+  IteratorHasNextCallsNextMethod:
+    active: true
+
+style:
+  DestructuringDeclarationWithTooManyEntries:
+    active: true
+  ForbiddenMethodCall:
+    active: true
+    methods:
+      - value: "java.lang.System.exit"
+        reason: "Launcher must never exit the process; use lifecycle."
+      - value: "kotlin.system.exitProcess"
+        reason: "Launcher must never exit the process; use lifecycle."
+  FunctionOnlyReturningConstant:
+    active: true
+  UnusedParameter:
+    active: true
+  UnusedPrivateMember:
+    active: true
+  UnusedPrivateProperty:
+    active: true

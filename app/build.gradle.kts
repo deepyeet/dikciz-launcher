@@ -160,10 +160,22 @@ android {
 }
 
 detekt {
+    // OD-10: gate covers upstream main + dikciz flavor + flavor
+    // tests (previously main only, 42 files). detekt.yml is a
+    // complete allowlist (correctness/perf/AI-edit-risk rules);
+    // buildUponDefaultConfig stays false so default style rules
+    // cannot creep back. See detekt.yml header.
     baseline = file("detekt-baseline.xml")
     config.setFrom("$rootDir/detekt.yml")
-    buildUponDefaultConfig = true
+    buildUponDefaultConfig = false
     allRules = false
+    source.setFrom(
+        files(
+            "src/main/kotlin",
+            "src/dikciz/kotlin",
+            "src/testDikciz/kotlin",
+        ),
+    )
 }
 
 dependencies {
