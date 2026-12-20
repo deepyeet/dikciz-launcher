@@ -100,6 +100,7 @@ Basic device/control/authentication status, self access information and packaged
 | [backupPreview](#backuppreview) | [frecency_backup_preview](command-reference.md#frecency_backup_preview) |
 | [backupRestore](#backuprestore) | [frecency_backup_restore](command-reference.md#frecency_backup_restore) |
 | [backupsList](#backupslist) | [frecency_backups_list](command-reference.md#frecency_backups_list) |
+| [batch](#batch) | [frecency_batch](command-reference.md#frecency_batch) |
 | [bridgesGet](#bridgesget) | [frecency_bridges_get](command-reference.md#frecency_bridges_get) |
 | [bridgesUpdate](#bridgesupdate) | [frecency_bridges_update](command-reference.md#frecency_bridges_update) |
 | [capabilities](#capabilities) | [frecency_capabilities](command-reference.md#frecency_capabilities) |
@@ -594,6 +595,16 @@ MCP: [`frecency_backups_list`](command-reference.md#frecency_backups_list). The 
 | --- | --- | --- |
 | `command.backupsList` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
+## batch
+
+Execute 1 to 16 read-only calls in parallel on the phone in one round trip. Each call is {type, request?, id?}: type is a frecency_*/dikciz_* tool name or ordinary command type, request its arguments (inner _ack/_fields are stripped and applied per call; autoRequestPermissions is rejected), id an optional unique 1..64 character label echoed in results. Only selector-cell read-only operations are allowed; wrappers, jobs, shell, remote-auth/token administration, screenshots, diagnosticsBundle, policySimulate, long-poll eventJournalRead and file hash=true are rejected, and any invalid or ungranted call denies the whole batch before anything executes. Every call is grant/policy pre-checked under your actor, then dispatched through the full pipeline with its own execution identity and result filtering. timeoutMs bounds the whole batch (1000..30000, default 15000). Results are per-call {index, type, id?, ok, result|error, elapsedMilliseconds} in call order; the response is capped at 2 MiB with explicit per-call truncation markers. Needs explicit command.batch plus each inner command grant; no bundle includes it.
+
+MCP: [`frecency_batch`](command-reference.md#frecency_batch). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.batch` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
 ## bridgesGet
 
 Read bridge enablement, allowlists, destinations and dormant-holder suspension. Owner-only and non-delegable: explicit command.bridgesGet grants are inert. Tasker is a general bridge: its section is the gate plus last-run outcome and any pre-0.98 migration notice (previously allowlisted task names; inbound removed). Works in safe mode.
@@ -1064,7 +1075,7 @@ MCP: [`frecency_file_index_status`](command-reference.md#frecency_file_index_sta
 
 ## fileList
 
-List one directory page in filesystem enumeration order. Follow hasMore with offset plus the returned item count; directory changes can alter enumeration order.
+List one directory page in filesystem enumeration order. Follow hasMore with offset plus the returned item count; directory changes can alter enumeration order. hash=true adds whole-file sha256 per regular file within the hash caps.
 
 MCP: [`frecency_file_list`](command-reference.md#frecency_file_list). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1099,7 +1110,7 @@ MCP: [`frecency_file_mkdir`](command-reference.md#frecency_file_mkdir). The link
 
 ## fileRead
 
-Read a bounded binary file chunk as base64. Follow nextOffset until eof is true.
+Read a bounded binary file chunk as base64. Follow nextOffset until eof is true. hash=true adds the whole-file sha256 regardless of offset/limit, capped at 32 MiB.
 
 MCP: [`frecency_file_read`](command-reference.md#frecency_file_read). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -2263,7 +2274,7 @@ MCP: [`frecency_tsnet_set`](command-reference.md#frecency_tsnet_set). The linked
 
 ## tsnetStatus
 
-Embedded tsnet node status: enabled/compiledIn/supportedAbi/enrolled/running, hostname, tags, fqdn, IPs, certDomains, certReady/certError/prewarmState, handshake errors, lastError and lastStartError, runtimeState (IDLE/STARTING/RUNNING/FAILED), consecutiveStartFailures, nextRetryAtElapsedMs (elapsed-realtime retry deadline or null), retryBlocked (non-transient error latched until explicit enable/resume/heal), and a bounded redacted log tail. The auth URL is never returned. diagnostics.read; works in safe mode. healthy requires running and certReady.
+Embedded tsnet node status: enabled/compiledIn/supportedAbi/enrolled/running, hostname, tags, fqdn, IPs, certDomains, certReady/certError/prewarmState, handshake errors, lastError and lastStartError, runtimeState (IDLE/STARTING/RUNNING/FAILED), startupStage/failedStage/stageElapsedMs (honest observable startup stage; elapsed live while starting, frozen on exit), startAttempts (monotonic per process), logsTruncated, consecutiveStartFailures, nextRetryAtElapsedMs (elapsed-realtime retry deadline or null), retryBlocked (non-transient error latched until explicit enable/resume/heal). Optional includeLogs (default false) adds a bounded redacted log tail of at most maxLogLines (1..200, default 50) lines. The auth URL is never returned. diagnostics.read; works in safe mode. healthy requires running and certReady.
 
 MCP: [`frecency_tsnet_status`](command-reference.md#frecency_tsnet_status). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 

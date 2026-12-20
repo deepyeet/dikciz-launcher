@@ -419,15 +419,12 @@
  ],
  "bundledWidgetPackages": [
   "agenda",
-  "app-launcher",
-  "brightness",
   "clock-alarm",
   "command-deck",
   "contacts-quick",
   "device-status",
   "frecency-apps",
   "home-dashboard",
-  "most-used-apps",
   "muse-status",
   "notifications-important",
   "quick-apps",
@@ -3417,6 +3414,17 @@
    "widgetAllowed": false
   },
   {
+   "bucket": "WRAPPER",
+   "policyFamily": "wrapper",
+   "predicate": "",
+   "readOnly": true,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
+   "type": "batch",
+   "widgetAllowed": false
+  },
+  {
    "bucket": "UI_CONTROL",
    "policyFamily": "ui_control",
    "predicate": "",
@@ -4451,6 +4459,9 @@
   ],
   "backupsList": [
    "command.backupsList"
+  ],
+  "batch": [
+   "command.batch"
   ],
   "bridgesGet": [
    "command.bridgesGet"
@@ -5508,13 +5519,13 @@
     "android.permission.READ_EXTERNAL_STORAGE",
     "android.permission.REQUEST_DELETE_PACKAGES",
     "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
-    "android.permission.SYSTEM_ALERT_WINDOW",
     "android.permission.WRITE_EXTERNAL_STORAGE",
     "com.termux.permission.RUN_COMMAND",
     "moe.shizuku.manager.permission.API_V23",
     "net.dinglisch.android.tasker.PERMISSION_RUN_TASKS"
    ],
    "removedPermissions": [
+    "android.permission.SYSTEM_ALERT_WINDOW",
     "org.fossify.android.permission.WRITE_GLOBAL_SETTINGS"
    ]
   },
@@ -5792,21 +5803,21 @@
     "tag": "activity-alias"
    },
    {
-    "authorities": "eu.psyb0t.dikciz.launcher.debug.sharefiles",
+    "authorities": "eu.psyb0t.dikciz.launcher.sharefiles",
     "exported": "false",
     "name": "androidx.core.content.FileProvider",
     "permission": null,
     "tag": "provider"
    },
    {
-    "authorities": "eu.psyb0t.dikciz.launcher.debug.androidx-startup",
+    "authorities": "eu.psyb0t.dikciz.launcher.androidx-startup",
     "exported": "false",
     "name": "androidx.startup.InitializationProvider",
     "permission": null,
     "tag": "provider"
    },
    {
-    "authorities": "eu.psyb0t.dikciz.launcher.debug.shizuku",
+    "authorities": "eu.psyb0t.dikciz.launcher.shizuku",
     "exported": "true",
     "name": "rikka.shizuku.ShizukuProvider",
     "permission": "android.permission.INTERACT_ACROSS_USERS_FULL",
@@ -5901,7 +5912,6 @@
    "android.permission.READ_EXTERNAL_STORAGE",
    "android.permission.REQUEST_DELETE_PACKAGES",
    "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
-   "android.permission.SYSTEM_ALERT_WINDOW",
    "android.permission.WRITE_EXTERNAL_STORAGE",
    "com.termux.permission.RUN_COMMAND",
    "moe.shizuku.manager.permission.API_V23",
@@ -6214,7 +6224,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -6276,7 +6286,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -6388,7 +6398,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -6429,7 +6439,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -6454,7 +6464,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -6486,7 +6496,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -6526,7 +6536,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -6590,7 +6600,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -6654,7 +6664,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -6700,7 +6710,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -6799,7 +6809,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -6840,7 +6850,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -6910,7 +6920,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -6956,7 +6966,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -7020,7 +7030,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -7085,7 +7095,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -7137,7 +7147,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -7183,7 +7193,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -7224,7 +7234,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -7272,7 +7282,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -7310,7 +7320,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -7366,7 +7376,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -7398,7 +7408,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -7423,7 +7433,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -7448,7 +7458,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -7482,7 +7492,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -7521,7 +7531,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -7571,7 +7581,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -7598,6 +7608,50 @@
    "required": [],
    "type": "object"
   },
+  "frecency_batch": {
+   "additionalProperties": false,
+   "properties": {
+    "_ack": {
+     "default": false,
+     "description": "Slim ack instead of full result; stripped before dispatch.",
+     "type": "boolean"
+    },
+    "_fields": {
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
+     "items": {
+      "maxLength": 128,
+      "type": "string"
+     },
+     "maxItems": 32,
+     "type": "array"
+    },
+    "autoRequestPermissions": {
+     "default": false,
+     "description": "Owner permission recovery; never grants or retries.",
+     "type": "boolean"
+    },
+    "calls": {
+     "description": "Call objects: {type, request?, id?}.",
+     "items": {
+      "type": "object"
+     },
+     "maxItems": 16,
+     "minItems": 1,
+     "type": "array"
+    },
+    "timeoutMs": {
+     "default": 15000,
+     "description": "Whole-batch deadline, 1000 to 30000 ms. Defaults to 15000.",
+     "maximum": 30000,
+     "minimum": 1000,
+     "type": "integer"
+    }
+   },
+   "required": [
+    "calls"
+   ],
+   "type": "object"
+  },
   "frecency_bridges_get": {
    "additionalProperties": false,
    "properties": {
@@ -7607,7 +7661,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -7633,7 +7687,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -7674,7 +7728,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -7700,7 +7754,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -7731,7 +7785,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -7805,7 +7859,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -7836,7 +7890,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -7861,7 +7915,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -7959,7 +8013,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -7999,7 +8053,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -8024,7 +8078,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -8065,7 +8119,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -8099,7 +8153,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -8140,7 +8194,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -8172,7 +8226,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -8249,7 +8303,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -8324,7 +8378,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -8383,7 +8437,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -8409,7 +8463,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -8448,7 +8502,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -8473,7 +8527,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -8509,7 +8563,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -8574,7 +8628,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -8600,7 +8654,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -8640,7 +8694,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -8665,7 +8719,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -8691,7 +8745,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -8716,7 +8770,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -8754,7 +8808,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -8779,7 +8833,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -8804,7 +8858,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -8837,7 +8891,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -8875,7 +8929,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -8907,7 +8961,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -8959,7 +9013,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -8995,7 +9049,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -9036,7 +9090,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -9096,7 +9150,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -9122,7 +9176,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -9148,7 +9202,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -9174,7 +9228,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -9185,6 +9239,10 @@
     "autoRequestPermissions": {
      "default": false,
      "description": "Owner permission recovery; never grants or retries.",
+     "type": "boolean"
+    },
+    "hash": {
+     "description": "Also return whole-file SHA-256 (sha256) per regular file, capped at 32 MiB per file; fileList hashes at most 64 files and 64 MiB total per call. Skipped files report sha256 null with hashSkippedReason. Defaults to false.",
      "type": "boolean"
     },
     "limit": {
@@ -9214,7 +9272,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -9292,7 +9350,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -9328,7 +9386,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -9339,6 +9397,10 @@
     "autoRequestPermissions": {
      "default": false,
      "description": "Owner permission recovery; never grants or retries.",
+     "type": "boolean"
+    },
+    "hash": {
+     "description": "Also return whole-file SHA-256 (sha256) per regular file, capped at 32 MiB per file; fileList hashes at most 64 files and 64 MiB total per call. Skipped files report sha256 null with hashSkippedReason. Defaults to false.",
      "type": "boolean"
     },
     "limit": {
@@ -9368,7 +9430,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -9413,7 +9475,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -9446,7 +9508,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -9494,7 +9556,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -9519,7 +9581,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -9551,7 +9613,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -9576,7 +9638,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -9613,7 +9675,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -9668,7 +9730,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -9693,7 +9755,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -9726,7 +9788,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -9770,7 +9832,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -9821,7 +9883,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -9887,7 +9949,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -9920,7 +9982,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -9964,7 +10026,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -9997,7 +10059,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -10035,7 +10097,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -10068,7 +10130,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -10093,7 +10155,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -10126,7 +10188,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -10180,7 +10242,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -10227,7 +10289,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -10253,7 +10315,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -10279,7 +10341,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -10315,7 +10377,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -10341,7 +10403,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -10366,7 +10428,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -10398,7 +10460,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -10424,7 +10486,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -10450,7 +10512,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -10486,7 +10548,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -10519,7 +10581,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -10567,7 +10629,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -10593,7 +10655,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -10619,7 +10681,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -10677,7 +10739,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -10708,7 +10770,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -10746,7 +10808,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -10771,7 +10833,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -10835,7 +10897,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -10868,7 +10930,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -10942,7 +11004,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -10984,7 +11046,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -11010,7 +11072,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -11072,7 +11134,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -11110,7 +11172,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -11142,7 +11204,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -11168,7 +11230,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -11208,7 +11270,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -11250,7 +11312,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -11275,7 +11337,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -11312,7 +11374,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -11356,7 +11418,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -11413,7 +11475,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -11439,7 +11501,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -11464,7 +11526,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -11489,7 +11551,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -11514,7 +11576,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -11590,7 +11652,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -11623,7 +11685,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -11681,7 +11743,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -11707,7 +11769,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -11736,7 +11798,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -11775,7 +11837,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -11801,7 +11863,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -11826,7 +11888,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -11860,7 +11922,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -11893,7 +11955,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -11931,7 +11993,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -12030,7 +12092,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -12074,7 +12136,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -12099,7 +12161,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -12138,7 +12200,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -12175,7 +12237,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -12232,7 +12294,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -12273,7 +12335,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -12306,7 +12368,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -12347,7 +12409,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -12386,7 +12448,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -12412,7 +12474,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -12458,7 +12520,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -12520,7 +12582,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -12576,7 +12638,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -12608,7 +12670,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -12658,7 +12720,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -12724,7 +12786,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -12756,7 +12818,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -12794,7 +12856,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -12845,7 +12907,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -12878,7 +12940,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -12915,7 +12977,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -12960,7 +13022,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -12985,7 +13047,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -13025,7 +13087,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -13066,7 +13128,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -13099,7 +13161,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -13141,7 +13203,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -13167,7 +13229,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -13223,7 +13285,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -13264,7 +13326,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -13300,7 +13362,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -13343,7 +13405,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -13392,7 +13454,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -13418,7 +13480,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -13487,7 +13549,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -13513,7 +13575,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -13546,7 +13608,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -13592,7 +13654,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -13630,7 +13692,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -13642,6 +13704,16 @@
      "default": false,
      "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
+    },
+    "includeLogs": {
+     "default": false,
+     "type": "boolean"
+    },
+    "maxLogLines": {
+     "default": 50,
+     "maximum": 200,
+     "minimum": 1,
+     "type": "integer"
     }
    },
    "required": [],
@@ -13656,7 +13728,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -13681,7 +13753,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -13727,7 +13799,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -13767,7 +13839,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -13803,7 +13875,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -13864,7 +13936,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -13915,7 +13987,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -13955,7 +14027,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -13988,7 +14060,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -14148,7 +14220,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"
@@ -14186,7 +14258,7 @@
      "type": "boolean"
     },
     "_fields": {
-     "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+     "description": "Keep only listed dot-paths from result; overrides _ack.",
      "items": {
       "maxLength": 128,
       "type": "string"

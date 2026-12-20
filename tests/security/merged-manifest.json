@@ -50,21 +50,21 @@
    "tag": "activity-alias"
   },
   {
-   "authorities": "eu.psyb0t.dikciz.launcher.debug.sharefiles",
+   "authorities": "eu.psyb0t.dikciz.launcher.sharefiles",
    "exported": "false",
    "name": "androidx.core.content.FileProvider",
    "permission": null,
    "tag": "provider"
   },
   {
-   "authorities": "eu.psyb0t.dikciz.launcher.debug.androidx-startup",
+   "authorities": "eu.psyb0t.dikciz.launcher.androidx-startup",
    "exported": "false",
    "name": "androidx.startup.InitializationProvider",
    "permission": null,
    "tag": "provider"
   },
   {
-   "authorities": "eu.psyb0t.dikciz.launcher.debug.shizuku",
+   "authorities": "eu.psyb0t.dikciz.launcher.shizuku",
    "exported": "true",
    "name": "rikka.shizuku.ShizukuProvider",
    "permission": "android.permission.INTERACT_ACROSS_USERS_FULL",
@@ -159,7 +159,6 @@
   "android.permission.READ_EXTERNAL_STORAGE",
   "android.permission.REQUEST_DELETE_PACKAGES",
   "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
-  "android.permission.SYSTEM_ALERT_WINDOW",
   "android.permission.WRITE_EXTERNAL_STORAGE",
   "com.termux.permission.RUN_COMMAND",
   "moe.shizuku.manager.permission.API_V23",
