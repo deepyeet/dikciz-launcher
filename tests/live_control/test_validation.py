@@ -9,7 +9,8 @@ CURRENT_WIDGET_TYPES = (
     "app",
     "appGroup",
     "provider",
-    "scriptDashboard",
+    "suggestions",
+    "categories",
 )
 REMOVED_WIDGET_Z_INDEX_TITLE = "Removed z index"
 REMOVED_WIDGET_Z_INDEX_HTML = "<p>Removed z index</p>"
@@ -26,7 +27,8 @@ REMOVED_WIDGET_Z_INDEX_TYPE_PROPERTIES = {
         "provider": UNAVAILABLE_PROVIDER_COMPONENT,
         "appWidgetId": REMOVED_WIDGET_Z_INDEX_APP_WIDGET_ID,
     },
-    "scriptDashboard": {},
+    "suggestions": {},
+    "categories": {},
 }
 
 
@@ -91,6 +93,59 @@ def test_websocket_rejects_removed_z_index_for_every_widget_type(
             AUTOMATION.request(websocket_control, AUTOMATION.TYPE_CONFIG_GET),
         )
         assert current == original, widget_type
+
+
+def test_websocket_drops_removed_script_dashboard_widget(
+    websocket_control: socket.socket,
+) -> None:
+    # excision/migration guard: scriptDashboard was removed with the
+    # script runtime (0.97.0); a placed legacy copy is dropped on load
+    # so the rest of the layout keeps working, not rejected wholesale.
+    original = AUTOMATION.require_configuration(
+        AUTOMATION.request(websocket_control, AUTOMATION.TYPE_CONFIG_GET),
+    )
+    migrated = copy.deepcopy(original)
+    widget = configuration_widget(migrated, "welcome")
+    cell = copy.deepcopy(widget["cell"])
+    widget.clear()
+    widget.update(
+        {
+            "id": "welcome",
+            "type": "scriptDashboard",
+            "title": "Removed script dashboard",
+            "enabled": True,
+            "cell": cell,
+        },
+    )
+    try:
+        AUTOMATION.request(
+            websocket_control,
+            AUTOMATION.TYPE_CONFIG_REPLACE,
+            config=migrated,
+        )
+        current = AUTOMATION.require_configuration(
+            AUTOMATION.request(websocket_control, AUTOMATION.TYPE_CONFIG_GET),
+        )
+        assert all(
+            row["type"] != "scriptDashboard"
+            for page in current["launcher"]["home"]["pages"]
+            for row in page["widgets"]
+        )
+        assert all(
+            row["id"] != "welcome"
+            for page in current["launcher"]["home"]["pages"]
+            for row in page["widgets"]
+        )
+    finally:
+        AUTOMATION.request(
+            websocket_control,
+            AUTOMATION.TYPE_CONFIG_REPLACE,
+            config=original,
+        )
+        restored = AUTOMATION.require_configuration(
+            AUTOMATION.request(websocket_control, AUTOMATION.TYPE_CONFIG_GET),
+        )
+        assert restored == original
 
 
 @pytest.mark.parametrize(
