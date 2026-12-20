@@ -33,6 +33,8 @@ internal class DikcizNativeData(
         DikcizShellSessions.attachLogger(logger)
     }
 
+    // detekt: boundary - typed and SecurityException failures handled in their own clauses; any other native failure is logged by class and converted with cause, never escapes raw
+    @Suppress("TooGenericExceptionCaught")
     fun execute(command: DikcizAutomationCommand): JSONObject {
         // Validate before any committing policy check, so a
         // malformed request never spends a rate slot or approval.

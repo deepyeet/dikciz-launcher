@@ -785,7 +785,7 @@ class DikcizHomeActivity : Activity() {
         // computes the next pending order.
         applyPendingDockRefreshAtReturn()
         refreshDock()
-        startLauncherServicesAfterFirstFrame(resumePrograms = true)
+        startLauncherServicesAfterFirstFrame()
         logHomeReturnFirstFrame(
             startElapsedMilliseconds,
             recreated = recreated,
@@ -987,9 +987,7 @@ class DikcizHomeActivity : Activity() {
      * start here is idempotent, and a stop before the frame just
      * defers to the next start.
      */
-    private fun startLauncherServicesAfterFirstFrame(
-        resumePrograms: Boolean = false,
-    ) {
+    private fun startLauncherServicesAfterFirstFrame() {
         window.decorView.postOnAnimation {
             if (!isActivityStarted || isFinishing || isDestroyed) {
                 return@postOnAnimation
@@ -9196,7 +9194,7 @@ class DikcizHomeActivity : Activity() {
         return when (shortcut.kind) {
             DikcizChromeShortcutKind.Action -> {
                 val action = checkNotNull(shortcut.action)
-                val (labelResourceID, iconResourceID, iconSizeDP, tintResourceID, semanticID) =
+                val presentation =
                     when (action) {
                         DikcizChromeAction.AppDrawer -> ChromeActionPresentation(
                             R.string.dikciz_launcher_control_app_drawer,
@@ -9228,17 +9226,17 @@ class DikcizHomeActivity : Activity() {
                         )
                     }
                 DikcizLauncherControlView.Entry(
-                    label = shortcut.label ?: getString(labelResourceID),
+                    label = shortcut.label ?: getString(presentation.labelResourceID),
                     icon = chromeGlyphDrawable(
                         this,
-                        iconResourceID,
-                        densityPixels(iconSizeDP),
-                        tintResourceID,
+                        presentation.iconResourceID,
+                        densityPixels(presentation.iconSizeDP),
+                        presentation.tintResourceID,
                     ),
-                    semanticID = semanticID,
+                    semanticID = presentation.semanticID,
                     displayLabel = chromeDisplayLabel(
                         shortcut.kind,
-                        shortcut.label ?: getString(labelResourceID),
+                        shortcut.label ?: getString(presentation.labelResourceID),
                     ),
                     onLongPressed = { showDockEditSheet(index) },
                 ) {
@@ -10863,6 +10861,7 @@ class DikcizHomeActivity : Activity() {
             // Placeholder; refreshDock assigns the opaque slot index once
             // filtering settles which entries actually render.
             semanticID = SEMANTIC_DOCK,
+            isVariable = isVariable,
             onSelected = {
                 launchExplicitComponent(
                     component, DikcizLaunchSource.Dock,

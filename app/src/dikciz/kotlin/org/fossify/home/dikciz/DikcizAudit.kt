@@ -1081,7 +1081,12 @@ internal object DikcizAudit {
                 )
             }
         }
-        for ((id, actor, command, started, mutating) in running) {
+        for (row in running) {
+            val id = row[0]
+            val actor = row[1]
+            val command = row[2]
+            val started = row[3]
+            val mutating = row[4]
             if (readRow(db, id) == null) {
                 intent(id, actor, command, JSONObject(), null, mutating == "1", started.toLong())
             }

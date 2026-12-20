@@ -353,6 +353,72 @@ class DikcizT3ReviewTest {
     }
 
     @Test
+    fun hiddenLoadFingerprintCacheSkipsReparse() {
+        DikcizHiddenApps.resetForTest()
+        try {
+            var reads = 0
+            var fingerprint: DikcizHiddenApps.ConfigFingerprint? =
+                DikcizHiddenApps.ConfigFingerprint(100, 1_000)
+            var stored: Set<String>? = setOf("com.hidden")
+            fun load() = DikcizHiddenApps.loadWithFingerprint(
+                fingerprint = { fingerprint },
+                reader = { reads += 1; stored },
+            )
+            assertEquals(setOf("com.hidden"), load())
+            assertEquals(1, reads)
+            // Unchanged fingerprint: cached, reader not run,
+            // even though the stored list would now differ.
+            stored = setOf("com.other")
+            assertEquals(setOf("com.hidden"), load())
+            assertEquals(1, reads)
+            // Remembering the same list (per-publish path)
+            // keeps the fingerprint cache valid.
+            DikcizHiddenApps.remember(setOf("com.hidden"))
+            assertEquals(setOf("com.hidden"), load())
+            assertEquals(1, reads)
+            // Changed fingerprint re-parses.
+            fingerprint =
+                DikcizHiddenApps.ConfigFingerprint(101, 2_000)
+            assertEquals(setOf("com.other"), load())
+            assertEquals(2, reads)
+            // Remembering a different list invalidates the
+            // fingerprint: next load re-parses even though
+            // the fingerprint itself did not move.
+            DikcizHiddenApps.remember(setOf("com.third"))
+            stored = setOf("com.third")
+            assertEquals(setOf("com.third"), load())
+            assertEquals(3, reads)
+            assertEquals(setOf("com.third"), load())
+            assertEquals(3, reads)
+            // Failure under a changed fingerprint fails
+            // closed to last-known and does not pin the new
+            // fingerprint: the next load retries the parse.
+            fingerprint =
+                DikcizHiddenApps.ConfigFingerprint(102, 3_000)
+            stored = null
+            assertEquals(setOf("com.third"), load())
+            assertEquals(4, reads)
+            stored = setOf("com.fourth")
+            assertEquals(setOf("com.fourth"), load())
+            assertEquals(5, reads)
+            // Unknown fingerprint (manifest absent) always
+            // parses, and a successful parse under it does
+            // not establish a cache entry.
+            fingerprint = null
+            assertEquals(setOf("com.fourth"), load())
+            assertEquals(6, reads)
+            fingerprint =
+                DikcizHiddenApps.ConfigFingerprint(102, 3_000)
+            assertEquals(setOf("com.fourth"), load())
+            assertEquals(7, reads)
+            assertEquals(setOf("com.fourth"), load())
+            assertEquals(7, reads)
+        } finally {
+            DikcizHiddenApps.resetForTest()
+        }
+    }
+
+    @Test
     fun stateSnapshotCountsNullOnRefilter() {
         // Notification section rechecks the second gate on
         // read (T7 review B2); this test is about count nulling

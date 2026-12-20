@@ -203,7 +203,7 @@ internal object DikcizOperations {
     @Synchronized
     fun execute(type: String, request: JSONObject, actor: DikcizActor? = null): JSONObject = when (type) {
         TYPE_READ -> read(request)
-        TYPE_RESOURCES -> resources(actor)
+        TYPE_RESOURCES -> resources()
         TYPE_CONTROL -> control(request, actor)
         TYPE_CANCEL -> {
             val id = request.getString("activityId")
@@ -461,7 +461,7 @@ internal object DikcizOperations {
         return result
     }
 
-    private fun resources(actor: DikcizActor? = null): JSONObject {
+    private fun resources(): JSONObject {
         val actors = JSONArray()
         database().rawQuery("""SELECT actor, COUNT(*), SUM(duration), SUM(cpu),
             SUM(CASE WHEN outcome = 'running' THEN 1 ELSE 0 END)

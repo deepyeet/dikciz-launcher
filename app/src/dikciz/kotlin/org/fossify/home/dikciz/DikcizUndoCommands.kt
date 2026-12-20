@@ -157,7 +157,7 @@ internal object DikcizUndoCommands {
                 else -> DikcizNativeCommands.invalid()
             }
         } catch (exception: DikcizUndoException) {
-            throw DikcizAutomationRequestException(exception.code, exception.message.orEmpty())
+            throw DikcizAutomationRequestException(exception.code, exception.message.orEmpty(), cause = exception)
         }
 
     // ---- authority -------------------------------------------------

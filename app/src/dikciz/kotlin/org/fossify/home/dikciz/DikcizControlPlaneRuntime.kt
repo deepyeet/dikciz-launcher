@@ -707,9 +707,14 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
         )
         val mcp = DikcizMcpControlPlane(
             mainHandler, this, logger, remoteAccessAuth,
-            { request, authorization, readOnly, remote ->
+            { request, authorization, readOnly, remote, verifiedAccess ->
+                // Transport already resolved this credential
+                // once at the MCP gate; thread it through so
+                // dispatch does not resolve (bcrypt) again.
+                // Currency is re-checked in the pipeline.
                 automation.executeLocalCommand(
                     request, authorization, readOnly, remote,
+                    verifiedAccess = verifiedAccess,
                     transport = "mcp",
                 )
             },
@@ -1032,6 +1037,7 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
             throw DikcizAutomationRequestException(
                 DikcizAutomationControlPlane.ERROR_VALIDATION_FAILED,
                 exception.message.orEmpty(),
+                cause = exception,
             )
         }
         applyKeepalivePreference(enabled)

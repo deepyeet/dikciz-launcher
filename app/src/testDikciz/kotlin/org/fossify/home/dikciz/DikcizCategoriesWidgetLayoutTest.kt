@@ -131,6 +131,91 @@ class DikcizCategoriesWidgetLayoutTest {
     }
 
     @Test
+    fun sectionSemanticEqualityForRenderShortCircuit() {
+        fun entry(
+            label: String = "Alpha",
+            component: String = "com.alpha/com.alpha.Main",
+            packageName: String = "com.alpha",
+            sourceCategoryId: String? = "tools",
+            ungrouped: Boolean = false,
+        ) = DikcizCategoryTileEntry(
+            label = label,
+            component = component,
+            packageName = packageName,
+            icon = null,
+            sourceCategoryId = sourceCategoryId,
+            ungrouped = ungrouped,
+        )
+        fun section(
+            title: String = "Tools",
+            entries: List<DikcizCategoryTileEntry> = listOf(entry()),
+        ) = DikcizCategorySection(
+            categoryId = "tools",
+            title = title,
+            entries = entries,
+        )
+        // Fresh instances with identical fields: equal, so
+        // setSections can skip the rebuild.
+        assertTrue(
+            dikcizCategorySectionsSemanticallyEqual(
+                listOf(section()), listOf(section()),
+            ),
+        )
+        assertTrue(
+            dikcizCategorySectionsSemanticallyEqual(
+                emptyList(), emptyList(),
+            ),
+        )
+        // Every rendered field breaks equality.
+        assertFalse(
+            dikcizCategorySectionsSemanticallyEqual(
+                listOf(section()), listOf(section(title = "Games")),
+            ),
+        )
+        assertFalse(
+            dikcizCategorySectionsSemanticallyEqual(
+                listOf(section()),
+                listOf(section(entries = listOf(entry(label = "Beta")))),
+            ),
+        )
+        assertFalse(
+            dikcizCategorySectionsSemanticallyEqual(
+                listOf(section()),
+                listOf(section(entries = listOf(
+                    entry(sourceCategoryId = null, ungrouped = true),
+                ))),
+            ),
+        )
+        // Order and count matter.
+        val two = section(
+            entries = listOf(
+                entry(),
+                entry(
+                    label = "Beta",
+                    component = "com.beta/com.beta.Main",
+                    packageName = "com.beta",
+                ),
+            ),
+        )
+        assertFalse(
+            dikcizCategorySectionsSemanticallyEqual(
+                listOf(two),
+                listOf(section(entries = two.entries.reversed())),
+            ),
+        )
+        assertFalse(
+            dikcizCategorySectionsSemanticallyEqual(
+                listOf(two), listOf(section()),
+            ),
+        )
+        assertFalse(
+            dikcizCategorySectionsSemanticallyEqual(
+                listOf(section()), emptyList(),
+            ),
+        )
+    }
+
+    @Test
     fun bridgePermissionPermanentDenialIsExplicit() {
         val activity = source("DikcizHomeActivity.kt")
         assertTrue(activity.contains("GrantState.PermanentlyDenied"))

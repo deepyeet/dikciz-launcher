@@ -61,6 +61,7 @@ internal class DikcizRemoteAccessAuth(
     private val recordStorage: RecordStorage = AndroidAtomicRecordStorage,
     lineageStorage: LineageStorage? = null,
     logSink: LogSink? = null,
+    private val verifyObserver: () -> Unit = {},
 ) {
     /**
      * Record-IO seam (FT-1): production uses [AndroidAtomicRecordStorage]
@@ -71,7 +72,10 @@ internal class DikcizRemoteAccessAuth(
      * writes through AtomicFile, and DikcizLogger's logcat call throws
      * the android stub before the record is enqueued, so neither can
      * run in a JVM test. Defaults delegate to the production classes
-     * unchanged; only tests override them.
+     * unchanged; only tests override them. [verifyObserver] is
+     * the same kind of seam: tests count bcrypt verifies and
+     * mutate the record mid-verify to prove the out-of-lock
+     * verify still fails closed; production leaves it a no-op.
      */
     internal interface RecordStorage {
         fun read(file: File): ByteArray?
@@ -315,102 +319,123 @@ internal class DikcizRemoteAccessAuth(
 
     fun status(): DikcizRemoteAccessAuthStatus = locked { readState().status(recordFile.absolutePath) }
 
-    fun acceptsAuthorization(authorization: String?): Boolean = resolve(authorization) != null
-
-    fun authorizationMonitor(authorization: String?): () -> Boolean {
-        val access = resolve(authorization)
-        return { access?.isCurrent() == true }
+    /**
+     * Resolve a bearer credential exactly once per request.
+     *
+     * The owner-password bcrypt verify (cost 12) runs OUTSIDE
+     * [locked]: holding the global record lock across it let any
+     * unauthenticated peer with a syntactically valid bearer stall
+     * every other auth check and the watchdog's status() for the
+     * full verify duration, repeated per resolve. The snapshot
+     * read and the grant both happen under the lock; only the
+     * expensive verify is outside it. After a successful verify
+     * the record identity is re-checked under the lock (still
+     * enabled, same verifier) before granting, so a password
+     * rotation or pause that lands during the verify rejects the
+     * grant instead of honouring the stale snapshot. Token
+     * digests are cheap SHA-256 and stay under the lock, where
+     * lineage/effective-state evaluation already ran.
+     */
+    fun resolve(authorization: String?): DikcizRemoteAccess? {
+        // Fail closed: no password configured, or auth disabled,
+        // means no remote owner access at all. Headerless is
+        // never owner.
+        val secret = parseBearerPassword(authorization) ?: return null
+        val record = locked { readState().record } ?: return null
+        if (!record.enabled) return null
+        val tokenId = TOKEN_PATTERN.matchEntire(secret)?.groupValues?.get(1)
+        if (tokenId != null) {
+            val tokenAccess = locked {
+                // Re-read under the lock: grant only against the
+                // record as it stands now, never the snapshot.
+                val current = readState().record ?: return@locked null
+                if (!current.enabled) return@locked null
+                val token = current.tokens.find {
+                    it.id == tokenId && it.enabled && it.rules.isActive() &&
+                        digestMatches(it.digest, secret)
+                } ?: return@locked null
+                val rows = ensureLineage(current)?.rows.orEmpty()
+                if (!effectiveState(current, rows, token).enabled) return@locked null
+                accessFor(current, rows, token)
+            }
+            if (tokenAccess != null) return tokenAccess
+            // Fall through to the owner verify, as before: a
+            // token-shaped secret that matches no live token may
+            // still be the owner password.
+        }
+        if (!verifies(record, secret)) return null
+        return locked {
+            val current = readState().record ?: return@locked null
+            if (!current.enabled || current.verifier != record.verifier) {
+                return@locked null
+            }
+            ownerAccess(current)
+        }
     }
 
-    fun resolve(authorization: String?): DikcizRemoteAccess? = locked {
-        val initial = readState()
-        val record = initial.record
-        val secret = parseBearerPassword(authorization)
-        val token = secret?.let { value ->
-            val id = TOKEN_PATTERN.matchEntire(value)?.groupValues?.get(1)
-            record?.tokens?.find { it.id == id && it.enabled && it.rules.isActive() && digestMatches(it.digest, value) }
-        }
-        if (token != null && record?.enabled == true) {
-            val rows = ensureLineage(record)?.rows.orEmpty()
-            if (!effectiveState(record, rows, token).enabled) return@locked null
-            return@locked accessFor(record, rows, token)
-        }
-        // Fail closed: no password configured, or auth disabled, means no
-        // remote owner access at all. Headerless is never owner.
-        val owner = record != null && record.enabled && secret != null && verifies(record, secret)
-        if (!owner) return@locked null
+    private fun ownerAccess(record: AuthRecord): DikcizRemoteAccess =
         DikcizRemoteAccess(OWNER_ID, "Owner", setOf(DikcizRemotePolicy.OWNER)) {
             locked {
-                val current = readState()
-                record != null && current.record?.let {
-                    it.enabled && it.enabled == record.enabled && it.verifier == record.verifier
-                } == true
+                val current = readState().record
+                current != null && current.enabled &&
+                    current.verifier == record.verifier
             }
         }
-    }
 
+    /**
+     * Remote auth administration. [verifiedAccess] is the access
+     * the transport already resolved for this request; when it is
+     * absent the credential is resolved here, before the write
+     * lock is taken, so bcrypt never runs under it. Either way
+     * the caller's currency is re-checked under the write lock
+     * against the record being mutated, and the capability check
+     * (requireCommand: currency + grant + rules) runs there too,
+     * exactly where the old in-lock re-resolve enforced them.
+     */
     fun executeRemoteCommand(
         commandType: String,
         authorization: String?,
         request: JSONObject = JSONObject(),
-    ): JSONObject = locked(write = true) {
+        verifiedAccess: DikcizRemoteAccess? = null,
+    ): JSONObject {
         if (commandType == DikcizAutomationControlPlane.TYPE_REMOTE_AUTH_STATUS) {
-            return@locked readState().status(recordFile.absolutePath).toJson()
+            return locked { readState().status(recordFile.absolutePath).toJson() }
         }
-        if (commandType == DikcizRemotePolicy.TYPE_INFO) {
-            return@locked (resolveUnlocked(authorization)?.toJson()
-                ?: throw DikcizRemoteAccessAuthException(ERROR_AUTH_REQUIRED, MESSAGE_AUTH_REQUIRED))
-        }
-        if (commandType == DikcizRemotePolicy.TYPE_TOKENS) {
-            requireCapability(authorization, commandType, request, localAllowed = false)
-            val caller = resolveUnlocked(authorization)
-                ?: throw DikcizRemoteAccessAuthException(ERROR_AUTH_REQUIRED, MESSAGE_AUTH_REQUIRED)
-            return@locked manageTokens(request, Caller.Remote(caller))
-        }
-        requireCapability(authorization, commandType, request, localAllowed = false)
-        val record = requireValidRecord()
-        val enabled = when (commandType) {
-            DikcizAutomationControlPlane.TYPE_REMOTE_AUTH_ENABLE -> true
-            DikcizAutomationControlPlane.TYPE_REMOTE_AUTH_DISABLE -> false
-            else -> throw DikcizRemoteAccessAuthException(ERROR_UNKNOWN_COMMAND, MESSAGE_UNKNOWN_COMMAND)
-        }
-        // Pausing (enabled=false) keeps every token intact:
-        // resolve() fails closed while disabled, so no caller
-        // gains access and no credential is destroyed. Only
-        // clearing the record (which deletes the tokens with
-        // it) still requires revoking them first.
-        // Capture the actor BEFORE the write: pausing flips
-        // record.enabled to false, after which resolveUnlocked
-        // fail-closed returns null and the log would lose the
-        // owner identity to the generic remote actor.
-        val actorId = resolveUnlocked(authorization)?.id ?: ACTOR_REMOTE
-        writeRecord(record.copy(enabled = enabled))
-        log.info(EVENT_REMOTE_AUTH_CHANGED, mapOf(FIELD_ACTOR to actorId, FIELD_ENABLED to enabled))
-        restartCallback?.invoke()
-        record.copy(enabled = enabled).let { RecordState.Valid(it).status(recordFile.absolutePath).toJson() }
-    }
-
-    private fun resolveUnlocked(authorization: String?): DikcizRemoteAccess? {
-        val record = readState().record ?: return null
-        if (!record.enabled) return null
-        val secret = parseBearerPassword(authorization) ?: return null
-        val token = record.tokens.find { it.enabled && it.rules.isActive() && digestMatches(it.digest, secret) }
-        if (token != null) {
-            val rows = ensureLineage(record)?.rows.orEmpty()
-            if (!effectiveState(record, rows, token).enabled) return null
-            return accessFor(record, rows, token)
-        }
-        if (verifies(record, secret)) {
-            return DikcizRemoteAccess(OWNER_ID, "Owner", setOf(DikcizRemotePolicy.OWNER)) { true }
-        }
-        return null
-    }
-
-    private fun requireCapability(authorization: String?, type: String, request: JSONObject, localAllowed: Boolean) {
-        if (localAllowed && authorization == null) return
-        val access = resolveUnlocked(authorization)
+        val access = verifiedAccess ?: resolve(authorization)
             ?: throw DikcizRemoteAccessAuthException(ERROR_AUTH_REQUIRED, MESSAGE_AUTH_REQUIRED)
-        access.requireCommand(type, request)
+        return locked(write = true) {
+            try {
+                access.requireCurrent()
+            } catch (exception: DikcizAutomationRequestException) {
+                throw DikcizRemoteAccessAuthException(
+                    ERROR_AUTH_REQUIRED, MESSAGE_AUTH_REQUIRED,
+                ).apply { initCause(exception) }
+            }
+            if (commandType == DikcizRemotePolicy.TYPE_INFO) {
+                return@locked access.toJson()
+            }
+            access.requireCommand(commandType, request)
+            if (commandType == DikcizRemotePolicy.TYPE_TOKENS) {
+                return@locked manageTokens(request, Caller.Remote(access))
+            }
+            val record = requireValidRecord()
+            val enabled = when (commandType) {
+                DikcizAutomationControlPlane.TYPE_REMOTE_AUTH_ENABLE -> true
+                DikcizAutomationControlPlane.TYPE_REMOTE_AUTH_DISABLE -> false
+                else -> throw DikcizRemoteAccessAuthException(ERROR_UNKNOWN_COMMAND, MESSAGE_UNKNOWN_COMMAND)
+            }
+            // Pausing (enabled=false) keeps every token intact:
+            // resolve() fails closed while disabled, so no caller
+            // gains access and no credential is destroyed. Only
+            // clearing the record (which deletes the tokens with
+            // it) still requires revoking them first. The actor
+            // is the already-verified caller, captured before the
+            // write flips enabled=false.
+            writeRecord(record.copy(enabled = enabled))
+            log.info(EVENT_REMOTE_AUTH_CHANGED, mapOf(FIELD_ACTOR to access.id, FIELD_ENABLED to enabled))
+            restartCallback?.invoke()
+            record.copy(enabled = enabled).let { RecordState.Valid(it).status(recordFile.absolutePath).toJson() }
+        }
     }
 
     fun tokenCommandFromPhone(request: JSONObject): JSONObject = locked(write = true) {
@@ -793,6 +818,10 @@ internal class DikcizRemoteAccessAuth(
         } catch (_: Exception) {
             throw DikcizRemoteAccessAuthException(ERROR_RECORD_WRITE, MESSAGE_CLEAR_FAILED)
         }
+        cachedRecord = CachedRecord(
+            recordFile.absolutePath, recordFingerprint(),
+            RecordState.Missing,
+        )
         log.info(EVENT_REMOTE_AUTH_CLEARED, mapOf(FIELD_ACTOR to ACTOR_PHONE))
     }
 
@@ -816,6 +845,7 @@ internal class DikcizRemoteAccessAuth(
     }
 
     private fun verifies(record: AuthRecord, password: String): Boolean {
+        verifyObserver()
         val passwordCharacters = password.toCharArray()
         return try {
             BCrypt.verifyer().verify(passwordCharacters, record.verifier).verified
@@ -880,6 +910,24 @@ internal class DikcizRemoteAccessAuth(
         } catch (ignored: Exception) {
             throw DikcizRemoteAccessAuthException(ERROR_RECORD_WRITE, MESSAGE_RECORD_WRITE_FAILED)
         }
+        // Refresh the parse cache with exactly what a re-read
+        // would produce (dropped grants are not persisted, a
+        // zero-grant token re-parses disabled), so mtime
+        // granularity can never serve the previous record after
+        // our own write -- a same-length verifier rotation
+        // within one millisecond included.
+        val persisted = record.copy(
+            tokens = record.tokens.map { token ->
+                token.copy(
+                    enabled = token.enabled && token.permissions.isNotEmpty(),
+                    droppedPermissions = emptyList(),
+                )
+            },
+        )
+        cachedRecord = CachedRecord(
+            recordFile.absolutePath, recordFingerprint(),
+            RecordState.Valid(persisted),
+        )
     }
 
     /**
@@ -933,9 +981,64 @@ internal class DikcizRemoteAccessAuth(
         }
     }
 
+    /**
+     * Parsed-record cache keyed by file fingerprint (path,
+     * length, mtime and inode where available, for the record
+     * and its AtomicFile .bak/.new aliases; same pattern as
+     * DikcizSearchProviderStore). Every resolve/isCurrent/status
+     * used to re-read and re-parse the whole record, several
+     * times per request. The cache is process-global because
+     * several auth instances share the one record file, and
+     * every in-process write refreshes it (writeRecord /
+     * clearPasswordFromPhone), so only an external writer
+     * depends on the fingerprint changing -- AtomicFile writes
+     * replace the inode, and any length/mtime change also
+     * invalidates. Invalid is never cached: a transient read
+     * failure must not brick auth until the file changes.
+     * Callers hold [locked] (the snapshot/grant phases of
+     * resolve included), so cache access is lock-guarded.
+     */
+    private fun readState(): RecordState {
+        val fingerprint = recordFingerprint()
+        cachedRecord?.let { cached ->
+            if (cached.path == recordFile.absolutePath &&
+                cached.fingerprint == fingerprint
+            ) {
+                return cached.state
+            }
+        }
+        val state = readStateUncached()
+        if (state !is RecordState.Invalid &&
+            recordFingerprint() == fingerprint
+        ) {
+            cachedRecord = CachedRecord(
+                recordFile.absolutePath, fingerprint, state,
+            )
+        }
+        return state
+    }
+
+    private fun recordFingerprint(): String {
+        fun part(candidate: File): String =
+            if (candidate.exists()) {
+                "${candidate.length()}:${candidate.lastModified()}:" +
+                    inodeOf(candidate)
+            } else {
+                "absent"
+            }
+        return recordFile.absolutePath + "|" + part(recordFile) +
+            "|" + part(File(recordFile.path + ".bak")) +
+            "|" + part(File(recordFile.path + ".new"))
+    }
+
+    private fun inodeOf(file: File): String =
+        runCatching {
+            java.nio.file.Files.getAttribute(file.toPath(), "unix:ino")
+        }.getOrNull()?.toString() ?: "unknown"
+
     // detekt: parse fallback - any record read/parse failure is Invalid, so auth fails closed
     @Suppress("TooGenericExceptionCaught")
-    private fun readState(): RecordState {
+    private fun readStateUncached(): RecordState {
         if (!recordExists()) return RecordState.Missing
         val document = try {
             val bytes = recordStorage.read(recordFile) ?: return RecordState.Invalid
@@ -1170,7 +1273,6 @@ internal class DikcizRemoteAccessAuth(
         }.getOrNull()
 
         const val ACTOR_PHONE = "phone"
-        const val ACTOR_REMOTE = "remote"
         const val BEARER_SCHEME = "Bearer"
         const val BEARER_PASSWORD_SYMBOLS = "-._~+/="
         const val BCRYPT_ALGORITHM = "bcrypt"
@@ -1213,6 +1315,15 @@ internal class DikcizRemoteAccessAuth(
         const val ERROR_LINEAGE_UNAVAILABLE = "remote_token_lineage_unavailable"
         const val ERROR_LINEAGE_MISSING = "remote_token_lineage_missing"
         private val RECORD_LOCK = Any()
+
+        private data class CachedRecord(
+            val path: String,
+            val fingerprint: String,
+            val state: RecordState,
+        )
+
+        @Volatile
+        private var cachedRecord: CachedRecord? = null
         private val LOCK_DEPTH = object : ThreadLocal<Int>() {
             override fun initialValue(): Int = 0
         }

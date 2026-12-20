@@ -180,6 +180,7 @@ internal object DikcizTaskerProxy {
                         "the vendored TaskerMCP project, enable the " +
                         "TaskerMCP HTTP profile and pair the token " +
                         "in Bridges settings.",
+                    cause = exception,
                 )
             } finally {
                 runCatching { socket.close() }
@@ -194,7 +195,8 @@ internal object DikcizTaskerProxy {
     internal class ProxyException(
         val code: String,
         message: String,
-    ) : IllegalStateException(message)
+        cause: Throwable? = null,
+    ) : IllegalStateException(message, cause)
 
     /** Parse a raw HTTP response; pure, unit-tested. */
     internal fun parseHttpResponse(
@@ -1930,6 +1932,7 @@ internal object DikcizTaskerProxy {
                 "tasker_proxy_bad_xml",
                 "Tasker configuration is not well-formed XML " +
                     "(${exception.javaClass.simpleName}).",
+                cause = exception,
             )
         }
         checkXmlLimits(document.documentElement, 1, intArrayOf(0))

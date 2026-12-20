@@ -255,10 +255,8 @@ internal val DikcizThemeState.persistedValue: String
     }
 
 internal fun HomeConfiguration.themeWidgetCount(): Int {
-    return pages.sumOf { page -> page.widgets.sumOf { widget -> widget.themeWidgetCount() } }
+    return pages.sumOf { page -> page.widgets.size }
 }
-
-private fun HomeWidget.themeWidgetCount(): Int = 1
 
 private fun HomeWidget.withoutStyleOverride(): HomeWidget {
     return when (this) {

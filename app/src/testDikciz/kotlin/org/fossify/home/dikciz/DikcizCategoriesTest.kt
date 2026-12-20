@@ -255,6 +255,39 @@ class DikcizCategoriesTest {
     }
 
     @Test
+    fun frecencyOrderFullTiesKeepInputOrderAndKeysComputedOnce() {
+        // No final tiebreak: equal pin, score and lowercased
+        // label keep input order (stable sort), including
+        // labels that differ only by case.
+        val apps = listOf(
+            app("beta", "com.one"),
+            app("Beta", "com.two"),
+            app("BETA", "com.three"),
+            app("alpha", "com.four"),
+        )
+        var labelCalls = 0
+        var packageCalls = 0
+        val ordered = DikcizCategories.frecencyOrder(
+            apps,
+            packageName = { packageCalls += 1; it.packageName },
+            label = { labelCalls += 1; it.label },
+            scores = mapOf(
+                "com.one" to 5.0, "com.two" to 5.0,
+                "com.three" to 5.0, "com.four" to 5.0,
+            ),
+            pinIndexByPackage = emptyMap(),
+        )
+        assertEquals(
+            listOf("alpha", "beta", "Beta", "BETA"),
+            ordered.map { it.label },
+        )
+        // Decorated sort: keys precomputed once per item,
+        // not once per comparison.
+        assertEquals(apps.size, labelCalls)
+        assertEquals(apps.size, packageCalls)
+    }
+
+    @Test
     fun widgetCodecDefaultsAndRoundTrip() {
         val widget = CategoriesHomeWidget(
             id = "categories", title = "Categories",

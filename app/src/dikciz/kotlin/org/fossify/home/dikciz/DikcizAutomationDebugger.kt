@@ -73,6 +73,8 @@ internal object DikcizAutomationDebugger {
         } finally { current.set(span.previous) }
     }
 
+    // detekt: boundary-rethrow - any action failure is marked failed by class, then rethrown unchanged
+    @Suppress("TooGenericExceptionCaught")
     fun <T> dispatch(reference: JSONObject, name: String, action: () -> T): T {
         val span = begin("event", name, event = reference)
         try { return action() }

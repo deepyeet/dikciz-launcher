@@ -14,6 +14,7 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -39,17 +40,9 @@ class DikcizMcpBackpressureTest {
             permissions = setOf(DikcizRemotePolicy.OWNER),
         ) { true }
 
-        override fun acceptsAuthorization(authorization: String?): Boolean =
-            authorization == testToken
-
         override fun resolve(authorization: String?): DikcizRemoteAccess? =
             if (authorization == testToken) ownerAccess else null
 
-        override fun authorizationMonitor(authorization: String?): () -> Boolean =
-            { authorization == testToken }
-
-        override fun executeRemoteCommand(commandType: String, authorization: String?): JSONObject =
-            JSONObject()
     }
 
     private val noopTarget = object : DikcizAutomationTarget {
@@ -68,7 +61,7 @@ class DikcizMcpBackpressureTest {
             target = noopTarget,
             logger = testLogger(),
             authGate = allowTestTokenAuth,
-            executeHttpCommand = { command, _, _, _ ->
+            executeHttpCommand = { command, _, _, _, _ ->
                 JSONObject()
                     .put(DikcizAutomationControlPlane.KEY_TYPE, DikcizAutomationControlPlane.TYPE_RESULT)
                     .put(
@@ -160,7 +153,7 @@ class DikcizMcpBackpressureTest {
             target = noopTarget,
             logger = testLogger(),
             authGate = allowTestTokenAuth,
-            executeHttpCommand = { _, _, _, _ -> JSONObject().toString() },
+            executeHttpCommand = { _, _, _, _, _ -> JSONObject().toString() },
         )
         try {
             assertTrue(plane.start(InetSocketAddress(InetAddress.getLoopbackAddress(), 0)))
@@ -201,7 +194,7 @@ class DikcizMcpBackpressureTest {
             target = noopTarget,
             logger = testLogger(),
             authGate = allowTestTokenAuth,
-            executeHttpCommand = { command, _, _, _ ->
+            executeHttpCommand = { command, _, _, _, _ ->
                 workersEntered.countDown()
                 releaseWorkers.await(10, TimeUnit.SECONDS)
                 JSONObject()
@@ -321,7 +314,7 @@ class DikcizMcpBackpressureTest {
             target = noopTarget,
             logger = testLogger(),
             authGate = allowTestTokenAuth,
-            executeHttpCommand = { _, _, _, _ ->
+            executeHttpCommand = { _, _, _, _, _ ->
                 workersEntered.countDown()
                 releaseWorkers.await(10, TimeUnit.SECONDS)
                 JSONObject().toString()
@@ -392,13 +385,13 @@ class DikcizMcpBackpressureTest {
             target = noopTarget,
             logger = testLogger(),
             authGate = allowTestTokenAuth,
-            executeHttpCommand = { _, _, _, _ -> JSONObject().toString() },
+            executeHttpCommand = { _, _, _, _, _ -> JSONObject().toString() },
         )
         val second = DikcizMcpControlPlane.createForTest(
             target = noopTarget,
             logger = testLogger(),
             authGate = allowTestTokenAuth,
-            executeHttpCommand = { _, _, _, _ -> JSONObject().toString() },
+            executeHttpCommand = { _, _, _, _, _ -> JSONObject().toString() },
         )
         try {
             assertTrue(first.start(InetSocketAddress(InetAddress.getLoopbackAddress(), 0)))
@@ -413,6 +406,96 @@ class DikcizMcpBackpressureTest {
         } finally {
             first.stop()
             second.stop()
+        }
+    }
+
+
+    @Test
+    fun eachRequestResolvesCredentialOnceAndThreadsVerifiedAccess() {
+        // OD-10 B1: gate + session check + tools/call dispatch
+        // used to resolve the same credential 3-4 times per
+        // request (owner bcrypt each time). Now the gate
+        // resolves once and the verified access instance is
+        // threaded into executeHttpCommand.
+        val resolveCount = java.util.concurrent.atomic.AtomicInteger()
+        val ownerAccess = DikcizRemoteAccess(
+            id = "owner",
+            name = "Owner",
+            permissions = setOf(DikcizRemotePolicy.OWNER),
+        ) { true }
+        val countingGate = object : DikcizMcpControlPlane.AuthGate {
+            override fun resolve(authorization: String?): DikcizRemoteAccess? {
+                resolveCount.incrementAndGet()
+                return if (authorization == testToken) ownerAccess else null
+            }
+        }
+        val threadedAccess = java.util.concurrent.atomic.AtomicReference<DikcizRemoteAccess?>()
+        val plane = DikcizMcpControlPlane.createForTest(
+            target = noopTarget,
+            logger = testLogger(),
+            authGate = countingGate,
+            executeHttpCommand = { command, _, _, _, verifiedAccess ->
+                threadedAccess.set(verifiedAccess)
+                JSONObject()
+                    .put(DikcizAutomationControlPlane.KEY_TYPE, DikcizAutomationControlPlane.TYPE_RESULT)
+                    .put(
+                        DikcizAutomationControlPlane.KEY_REQUEST_ID,
+                        command.optString(DikcizAutomationControlPlane.KEY_REQUEST_ID),
+                    )
+                    .put(DikcizAutomationControlPlane.KEY_RESULT, JSONObject().put("ok", true))
+                    .toString()
+            },
+        )
+        try {
+            assertTrue(plane.start(InetSocketAddress(InetAddress.getLoopbackAddress(), 0)))
+            val accept = mapOf("Accept" to "application/json, text/event-stream")
+            val initBody = JSONObject()
+                .put("jsonrpc", "2.0").put("id", 1).put("method", "initialize")
+                .put(
+                    "params",
+                    JSONObject()
+                        .put("protocolVersion", DikcizMcpControlPlane.PROTOCOL_VERSION)
+                        .put("capabilities", JSONObject())
+                        .put("clientInfo", JSONObject().put("name", "test-client").put("version", "1.0")),
+                ).toString()
+            val initResp = sendPost(plane.port, DikcizMcpControlPlane.MCP_PATH, initBody, accept)
+            assertEquals("HTTP/1.1 200 OK", initResp.statusLine)
+            assertEquals(1, resolveCount.get())
+            val sessionHeaders = accept + mapOf(
+                "Mcp-Session-Id" to initResp.headers.getValue("mcp-session-id"),
+                "MCP-Protocol-Version" to DikcizMcpControlPlane.PROTOCOL_VERSION,
+            )
+            val initializedBody = JSONObject()
+                .put("jsonrpc", "2.0").put("method", "notifications/initialized")
+                .toString()
+            val initializedResp = sendPost(
+                plane.port, DikcizMcpControlPlane.MCP_PATH, initializedBody, sessionHeaders,
+            )
+            assertEquals("HTTP/1.1 202 Accepted", initializedResp.statusLine)
+            assertEquals(2, resolveCount.get())
+
+            val callBody = JSONObject()
+                .put("jsonrpc", "2.0").put("id", 2).put("method", "tools/call")
+                .put(
+                    "params",
+                    JSONObject().put("name", "frecency_home_get").put("arguments", JSONObject()),
+                ).toString()
+            val callResp = sendPost(plane.port, DikcizMcpControlPlane.MCP_PATH, callBody, sessionHeaders)
+            assertEquals("HTTP/1.1 200 OK", callResp.statusLine)
+            assertEquals(3, resolveCount.get())
+            assertSame(ownerAccess, threadedAccess.get())
+
+            // The plain HTTP command path resolves once too and
+            // threads the same verified access.
+            threadedAccess.set(null)
+            val commandResp = sendPost(
+                plane.port, DikcizMcpControlPlane.HTTP_COMMAND_PATH, automationRequestBody(),
+            )
+            assertEquals("HTTP/1.1 200 OK", commandResp.statusLine)
+            assertEquals(4, resolveCount.get())
+            assertSame(ownerAccess, threadedAccess.get())
+        } finally {
+            plane.stop()
         }
     }
 

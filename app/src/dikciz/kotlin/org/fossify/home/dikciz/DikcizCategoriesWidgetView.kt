@@ -48,6 +48,44 @@ internal data class DikcizCategoryTileEntry(
     val ungrouped: Boolean = false,
 )
 
+/**
+ * Semantic equality of two section lists for the render
+ * short-circuit in [DikcizCategoriesWidgetView.setSections]:
+ * every field a tile/bubble renders from, in order. The icon
+ * compares by identity — a different drawable instance
+ * re-renders (it may carry a new bitmap), while the same
+ * instance is by construction what the current tiles already
+ * show. Data-class equality is not used because it would
+ * compare drawables with equals(), which is identity for
+ * most drawables but not a contract worth leaning on.
+ */
+internal fun dikcizCategorySectionsSemanticallyEqual(
+    first: List<DikcizCategorySection>,
+    second: List<DikcizCategorySection>,
+): Boolean {
+    if (first === second) return true
+    if (first.size != second.size) return false
+    return first.indices.all { index ->
+        val a = first[index]
+        val b = second[index]
+        a.categoryId == b.categoryId &&
+            a.title == b.title &&
+            a.isTopRow == b.isTopRow &&
+            a.isUngrouped == b.isUngrouped &&
+            a.entries.size == b.entries.size &&
+            a.entries.indices.all { entryIndex ->
+                val x = a.entries[entryIndex]
+                val y = b.entries[entryIndex]
+                x.label == y.label &&
+                    x.component == y.component &&
+                    x.packageName == y.packageName &&
+                    x.icon === y.icon &&
+                    x.sourceCategoryId == y.sourceCategoryId &&
+                    x.ungrouped == y.ungrouped
+            }
+    }
+}
+
 internal data class DikcizCategorySection(
     /** Category id; null for the top row and Ungrouped. */
     val categoryId: String?,
@@ -104,6 +142,25 @@ internal class DikcizCategoriesWidgetView(context: Context) :
     private var query: String = ""
     /** Expanded category key, null = bubble grid. */
     private var expandedKey: String? = null
+
+    /**
+     * Inputs of the most recent [render], for the
+     * [setSections] short-circuit. Internal state (query,
+     * expandedKey) needs no snapshot: every change to it
+     * renders immediately, so the live view always reflects
+     * it. [editingEnabled] is assigned externally without a
+     * render, so it is snapshotted here and compared.
+     */
+    private data class RenderedInputs(
+        val sections: List<DikcizCategorySection>,
+        val columns: Int,
+        val iconSizeDp: Int,
+        val showLabels: Boolean,
+        val showSearch: Boolean,
+        val editingEnabled: Boolean,
+    )
+
+    private var renderedInputs: RenderedInputs? = null
 
     /** App tile views of the current render, in render order. */
     val tileViews = mutableListOf<Pair<DikcizCategoryTileEntry, View>>()
@@ -402,8 +459,30 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         ) {
             expandedKey = null
         }
+        val expandedCleared = hadExpanded && expandedKey == null
+        // Rebinds (page switch, reconcile, publish) hand back
+        // semantically identical sections most of the time;
+        // rebuilding every tile/bubble view then is pure
+        // churn and resets scroll/touch state. Skip the
+        // rebuild when nothing render() reads has changed.
+        // onRendered still fires so automation registration
+        // (which also keys off visibility) stays exact.
+        val rendered = renderedInputs
+        if (!expandedCleared && rendered != null &&
+            rendered.columns == this.columns &&
+            rendered.iconSizeDp == this.iconSizeDp &&
+            rendered.showLabels == this.showLabels &&
+            rendered.showSearch == this.showSearch &&
+            rendered.editingEnabled == editingEnabled &&
+            dikcizCategorySectionsSemanticallyEqual(
+                rendered.sections, sections,
+            )
+        ) {
+            onRendered()
+            return
+        }
         render()
-        if (hadExpanded && expandedKey == null) onExpandedChanged()
+        if (expandedCleared) onExpandedChanged()
     }
 
     fun effectiveColumns(): Int = columns
@@ -413,6 +492,14 @@ internal class DikcizCategoriesWidgetView(context: Context) :
             entry.packageName.lowercase().contains(query)
 
     private fun render() {
+        renderedInputs = RenderedInputs(
+            sections = sections,
+            columns = columns,
+            iconSizeDp = iconSizeDp,
+            showLabels = showLabels,
+            showSearch = showSearch,
+            editingEnabled = editingEnabled,
+        )
         searchRow.visibility = if (showSearch) VISIBLE else GONE
         content.removeAllViews()
         tileViews.clear()

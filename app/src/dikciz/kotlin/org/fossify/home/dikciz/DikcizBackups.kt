@@ -502,6 +502,7 @@ internal object DikcizBackups {
                         } else {
                             throw DikcizAutomationRequestException(
                                 exception.code, exception.message.orEmpty(),
+                                cause = exception,
                             )
                         }
                     }

@@ -2319,20 +2319,63 @@ internal fun dikcizPackageOfComponent(component: String): String? {
  * because storage hiccuped. Only a process that has never seen a
  * config returns empty (no hide list could have been set through
  * this launcher yet in that state).
+ *
+ * A full config load parses the whole home tree (every page and
+ * widget document), and publish/snapshot paths ask for the hide
+ * list several times per cycle, so [load] first stats the root
+ * manifest — the one file carrying `launcher.frecency`, hence
+ * the hide list — and serves the cached list while its
+ * (length, mtime) fingerprint is unchanged. Any save that
+ * changes the hide list rewrites that manifest, so the next
+ * load re-parses; [remember] with a different list also drops
+ * the fingerprint, covering an in-process save landing in the
+ * same mtime tick at the same byte length. The bounded stale
+ * risk that remains: an external edit (or a save path that
+ * never calls [remember]) that changes the hide list while
+ * preserving both the manifest's byte length and its mtime
+ * tick is served stale until the fingerprint next changes or
+ * a differing list is remembered. That is the same
+ * name:length:mtime fingerprint shape the config-watch polls
+ * already trust for reload detection.
  */
 internal object DikcizHiddenApps {
+    /** Identity of the root manifest a cached list was parsed from. */
+    internal data class ConfigFingerprint(
+        val length: Long,
+        val lastModified: Long,
+    )
+
     @Volatile
     private var lastKnown: Set<String>? = null
 
+    /**
+     * Fingerprint of the manifest [lastKnown] was parsed from;
+     * null when the list came from [remember] or a load whose
+     * manifest identity is unknown, so the next load re-parses
+     * once to establish it.
+     */
+    @Volatile
+    private var cachedFingerprint: ConfigFingerprint? = null
+
     /** Publish the authoritative list whenever config loads/saves. */
     fun remember(hidden: Set<String>) {
-        lastKnown = hidden.toSet()
+        val next = hidden.toSet()
+        if (next != lastKnown) {
+            // A changed list may not have moved the manifest
+            // fingerprint (same length, same mtime tick); force
+            // the next load to re-parse and re-establish it.
+            // Remembering the same list — the per-publish hot
+            // path — keeps the fingerprint cache valid.
+            cachedFingerprint = null
+        }
+        lastKnown = next
     }
 
     internal fun lastKnownForTest(): Set<String>? = lastKnown
 
     internal fun resetForTest() {
         lastKnown = null
+        cachedFingerprint = null
     }
 
     /**
@@ -2340,22 +2383,64 @@ internal object DikcizHiddenApps {
      * is unit-testable: success replaces the cache, failure (null)
      * returns the cache.
      */
-    internal fun loadWith(reader: () -> Set<String>?): Set<String> {
+    internal fun loadWith(reader: () -> Set<String>?): Set<String> =
+        loadWithFingerprint(fingerprint = { null }, reader = reader)
+
+    /**
+     * Fingerprint-cached load, injectable for tests: an unchanged
+     * fingerprint serves the cached list without running
+     * [reader]; a changed or unknown fingerprint runs it. Success
+     * caches the list under the fingerprint taken *before* the
+     * parse, so a manifest rewritten during (or by) the parse —
+     * seeding, bundled-widget refresh — mismatches on the next
+     * load and re-parses once instead of pinning a stale list.
+     * Failure returns the last-known list and leaves the
+     * fingerprint untouched, so the next call retries the parse
+     * exactly as the uncached load did.
+     */
+    internal fun loadWithFingerprint(
+        fingerprint: () -> ConfigFingerprint?,
+        reader: () -> Set<String>?,
+    ): Set<String> {
+        val current = runCatching(fingerprint).getOrNull()
+        val cached = lastKnown
+        if (current != null && cached != null &&
+            current == cachedFingerprint
+        ) {
+            return cached
+        }
         val loaded = runCatching(reader).getOrNull()
         if (loaded != null) {
             lastKnown = loaded
+            cachedFingerprint = current
             return loaded
         }
         return lastKnown ?: emptySet()
     }
 
-    fun load(context: Context): Set<String> = loadWith {
-        val store = HomeConfigStore(context)
-        if (!store.hasSharedStorageAccess()) {
-            null
-        } else {
-            store.loadOrCreate().frecency.hiddenPackages
-        }
+    fun load(context: Context): Set<String> {
+        // Store construction and the access check stay inside
+        // the fail-closed lambdas, as they were inside the
+        // uncached reader: any failure there returns the
+        // last-known list instead of escaping.
+        val store by lazy { HomeConfigStore(context) }
+        return loadWithFingerprint(
+            fingerprint = {
+                val file = store.configurationFile
+                if (store.hasSharedStorageAccess() && file.isFile) {
+                    ConfigFingerprint(file.length(), file.lastModified())
+                } else {
+                    null
+                }
+            },
+            reader = {
+                if (store.hasSharedStorageAccess()) {
+                    store.loadOrCreate().frecency.hiddenPackages
+                } else {
+                    null
+                }
+            },
+        )
     }
 
     fun visibleTo(context: Context, actor: DikcizActor?): Set<String> =
