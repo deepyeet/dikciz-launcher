@@ -55,8 +55,8 @@ internal object DikcizActivationPins {
     // Mirrors DikcizHtmlWidgetLibrary's seeded packages; the grant/manifest
     // snapshot tests pin this list against the assets tree.
     private val BUNDLED_PACKAGE_IDS = listOf(
-        "app-launcher", "home-dashboard", "most-used-apps", "command-deck",
-        "quick-apps", "quick-note", "brightness",
+        "home-dashboard", "command-deck",
+        "quick-apps", "quick-note",
         "notifications-important",
         // T8 consented data widgets (grandfathered as bundled;
         // data access still needs per-widget consent).
@@ -65,8 +65,10 @@ internal object DikcizActivationPins {
     )
     /**
      * SHA-256 of html + NUL + css + NUL + javascript (UTF-8) for
-     * every bundled widget-library package version ever shipped,
-     * grouped by package id. The grouping is load-bearing: seeded
+     * every active bundled widget-library package version ever
+     * shipped, grouped by package id. Retired packages live in
+     * [RETIRED_BUNDLED_SOURCE_HASHES] instead. The grouping is
+     * load-bearing: seeded
      * library copies and placed widgets whose source hash is in
      * their package set are refreshed from APK assets on upgrade
      * (owner-edited source, whose hash is in no set, is never
@@ -74,29 +76,12 @@ internal object DikcizActivationPins {
      * grandfathering working. See the drift note above.
      */
     internal val BUNDLED_SOURCE_HASHES_BY_PACKAGE: Map<String, Set<String>> = mapOf(
-        "app-launcher" to setOf(
-            "15f229c1ad58efb6e1dc0957a05274e54fc40825edefb5f7a4831b8354f64681",
-            "6582434bf9dd587a7dc09f23182acde8c493cfd110e1094724c2a1d4c88c2590",
-            "b99c4a1041ef10d0fff2867c0f5fe312ce1e05be30051e4164194a60f20febec",
-            "bf842894b264fe943cd880f199996263fcea203de5543a6e478e73d8d1b2cff2",
-            "d0f1e87bb8df16648413ba18cea11f77534ca22309e7ad37464fe25a4e9b9e8d",
-        ),
         "home-dashboard" to setOf(
             "30158b8c84006d9b4749462871dd6f651c81f7c9691a64311726b9cfbcd5f8d6",
             "40b66f768b359c9ed8ebde7ff1a27be1c689b199d242337d84bdfbe4f83bdd73",
             "4785de480725250c0b257fb4865ba5839da65996ffb165112e8f37785ae1dc69",
             "acc0b27f4bd678d64db6ba7133eadcfd01b02505dfb812e9c50a5e5e1049ca14",
             "d38d42e076e415ddb09d98a0323e6a732f7d04a2e552b6d5406c90b2751facd9",
-        ),
-        "most-used-apps" to setOf(
-            "0221528efbcd93647cb733382bc46ba9dd4cd2b933caff6bfc27cbd70b6ced50",
-            "25c97d71fc10bdb1108d5bca77076358904ac9fc79ba79961bea238f140d23c3",
-            "422a42122e280afc0c13d427bf34a1f94f15e9dc7cc706a8617da323287a9950",
-            "6f3775d74263ef71eb2ea00ad8c048b8374d54454907be57cf7f71e0f0283451",
-            "87f2b62b555cfc98033cbf0eb487cc1ddbd37c1efdf4178ee54d59790a6039f7",
-            "97d735b31b44fbc48264d565795e950332fed011013e23b7168aee996b9b09cd",
-            "b01318407c699aaf161a86e0b42aa75899cddfd67cd056497057c01b01d7bd82",
-            "d3e14544d476655620049c4bb4ba7c843d70795053963e7a10be2f3506409acd",
         ),
         "command-deck" to setOf(
             "870db2b5f86814c482202f52a4783956da38908b11b30462353b6ecb042803aa",
@@ -114,13 +99,6 @@ internal object DikcizActivationPins {
             "1131f88d1f0c2a1e990a65badcd9b655d91bf38b9f222f00f93776c3d81990bd",
             "746bf064d7b480c049faeb923424fcaec14d5f225797e682406581d3b4a8b588",
             "8e8912b375cf3e6cf69cdb2191a29593bd4ba0263a2df083d4d0ec60dc6e4208",
-        ),
-        "brightness" to setOf(
-            "0b15424d39f7217cfe578f9a9ec98cca1222f9a7b5fd55cdc3ef3ac3fe0181ea",
-            "0e159302894ee91a68b0e18ff06b20913ee88638961d79372acdb2f57acb1ca1",
-            "93541e76d2e9c05a40488678bf9656ba743122741e82f0a7e3f2642ba285f436",
-            "a44f7deb3a7e5e21e6bb0221ed808faa3bfba3098f66e949dcbb07b74a1a0681",
-            "afd4e01759467442a7ca3a6f8022e3ffbb2b5986d2f5439fa43dd9738f73aed7",
         ),
         "lock-screen" to setOf(
             "a0662517bcfb7f4a5d3a5b9ff921c374a78a68ebd8ca3c80110cefce357b7355",
@@ -268,18 +246,75 @@ internal object DikcizActivationPins {
     )
 
 
-    /** Flat union of every shipped bundled source hash. */
+    /**
+     * Historical source hashes of bundled packages retired in
+     * 0.104.0 (`most-used-apps`, `app-launcher`, `brightness`):
+     * no longer seeded from APK assets, so they are absent from
+     * [BUNDLED_PACKAGE_IDS] and [BUNDLED_SOURCE_HASHES_BY_PACKAGE].
+     * The hashes stay folded into the flat [BUNDLED_SOURCE_HASHES]
+     * union, so an already-placed unedited copy stays
+     * grandfathered (active, no activation prompt), while
+     * [bundledPackageIdForHash] and [isBundledSourceHash] check
+     * the active map only and never match them — placed-refresh
+     * and library-refresh therefore never touch a retired copy.
+     * Already-seeded copies under
+     * `/sdcard/Frecency/widget-library/` are never deleted and
+     * keep listing in the picker; retirement stops new seeding
+     * only.
+     */
+    internal val RETIRED_BUNDLED_SOURCE_HASHES: Map<String, Set<String>> = mapOf(
+        "most-used-apps" to setOf(
+            "0221528efbcd93647cb733382bc46ba9dd4cd2b933caff6bfc27cbd70b6ced50",
+            "25c97d71fc10bdb1108d5bca77076358904ac9fc79ba79961bea238f140d23c3",
+            "422a42122e280afc0c13d427bf34a1f94f15e9dc7cc706a8617da323287a9950",
+            "6f3775d74263ef71eb2ea00ad8c048b8374d54454907be57cf7f71e0f0283451",
+            "87f2b62b555cfc98033cbf0eb487cc1ddbd37c1efdf4178ee54d59790a6039f7",
+            "97d735b31b44fbc48264d565795e950332fed011013e23b7168aee996b9b09cd",
+            "b01318407c699aaf161a86e0b42aa75899cddfd67cd056497057c01b01d7bd82",
+            "d3e14544d476655620049c4bb4ba7c843d70795053963e7a10be2f3506409acd",
+        ),
+        "app-launcher" to setOf(
+            "15f229c1ad58efb6e1dc0957a05274e54fc40825edefb5f7a4831b8354f64681",
+            "6582434bf9dd587a7dc09f23182acde8c493cfd110e1094724c2a1d4c88c2590",
+            "b99c4a1041ef10d0fff2867c0f5fe312ce1e05be30051e4164194a60f20febec",
+            "bf842894b264fe943cd880f199996263fcea203de5543a6e478e73d8d1b2cff2",
+            "d0f1e87bb8df16648413ba18cea11f77534ca22309e7ad37464fe25a4e9b9e8d",
+        ),
+        "brightness" to setOf(
+            "0b15424d39f7217cfe578f9a9ec98cca1222f9a7b5fd55cdc3ef3ac3fe0181ea",
+            "0e159302894ee91a68b0e18ff06b20913ee88638961d79372acdb2f57acb1ca1",
+            "93541e76d2e9c05a40488678bf9656ba743122741e82f0a7e3f2642ba285f436",
+            "a44f7deb3a7e5e21e6bb0221ed808faa3bfba3098f66e949dcbb07b74a1a0681",
+            "afd4e01759467442a7ca3a6f8022e3ffbb2b5986d2f5439fa43dd9738f73aed7",
+        ),
+    )
+
+
+    /**
+     * Flat union of every shipped bundled source hash, active
+     * and retired: the activation-grandfathering predicate.
+     */
     internal val BUNDLED_SOURCE_HASHES: Set<String> =
-        BUNDLED_SOURCE_HASHES_BY_PACKAGE.values.flatten().toSet()
+        (BUNDLED_SOURCE_HASHES_BY_PACKAGE.values +
+            RETIRED_BUNDLED_SOURCE_HASHES.values)
+            .flatten().toSet()
 
     /** Seeded bundled package ids, in seeding order. */
     internal val BUNDLED_PACKAGE_ID_LIST: List<String> = BUNDLED_PACKAGE_IDS
 
-    /** True when [hash] is a shipped source of [packageId]. */
+    /**
+     * True when [hash] is a shipped source of the active
+     * bundled [packageId]. Retired packages never match, so
+     * library refresh never overwrites a retired copy.
+     */
     internal fun isBundledSourceHash(packageId: String, hash: String): Boolean =
         hash in (BUNDLED_SOURCE_HASHES_BY_PACKAGE[packageId] ?: emptySet())
 
-    /** The package whose shipped set contains [hash], if any. */
+    /**
+     * The active package whose shipped set contains [hash],
+     * if any. Retired hashes return null, so placed-refresh
+     * never touches an already-placed retired widget.
+     */
     internal fun bundledPackageIdForHash(hash: String): String? =
         BUNDLED_SOURCE_HASHES_BY_PACKAGE.entries
             .firstOrNull { hash in it.value }?.key

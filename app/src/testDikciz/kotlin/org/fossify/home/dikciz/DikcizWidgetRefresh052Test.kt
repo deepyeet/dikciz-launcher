@@ -1,6 +1,8 @@
 package org.fossify.home.dikciz
 
+import android.content.ContextWrapper
 import java.io.File
+import java.nio.file.Files
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -670,8 +672,8 @@ class DikcizWidgetRefresh052Test {
         val core = File(shared, "card.css").readText()
         for (packageId in listOf(
             "agenda", "clock-alarm", "frecency-apps",
-            "most-used-apps", "device-status", "contacts-quick",
-            "notifications-important", "weather",
+            "device-status", "contacts-quick",
+            "notifications-important", "weather", "muse-status",
         )) {
             val delta = File(shared, "$packageId.css").readText()
             val shipped = File(library(), "$packageId/style.css")
@@ -682,5 +684,178 @@ class DikcizWidgetRefresh052Test {
                 core.trimEnd('\n') + "\n" + delta, shipped,
             )
         }
+    }
+
+    // ---- retired bundled packages (0.104.0) ------------------------
+
+    @Test
+    fun bundledPackageIdsMatchAssets() {
+        val assets = library().listFiles().orEmpty()
+            .filter { it.isDirectory && !it.name.startsWith("_") }
+            .map { it.name }
+            .sorted()
+        assertEquals(12, assets.size)
+        assertEquals(
+            assets,
+            DikcizActivationPins.BUNDLED_PACKAGE_ID_LIST.sorted(),
+        )
+    }
+
+    @Test
+    fun retiredWidgetsStayGrandfatheredButUntouched() {
+        // Retirement stops new seeding only: every historical
+        // hash of the three retired packages stays in the flat
+        // grandfathering union, so an already-placed unedited
+        // copy stays active with no activation prompt. The
+        // active-map lookups behind placed/library refresh
+        // never match a retired hash, so refresh never touches
+        // (or overwrites) a retired copy.
+        assertEquals(
+            setOf("most-used-apps", "app-launcher", "brightness"),
+            DikcizActivationPins.RETIRED_BUNDLED_SOURCE_HASHES.keys,
+        )
+        for ((packageId, hashes) in
+            DikcizActivationPins.RETIRED_BUNDLED_SOURCE_HASHES) {
+            assertTrue("$packageId hashes retained", hashes.isNotEmpty())
+            assertFalse(
+                "$packageId no longer seeded",
+                packageId in DikcizActivationPins.BUNDLED_PACKAGE_ID_LIST,
+            )
+            assertFalse(
+                "$packageId absent from active hash map",
+                packageId in
+                    DikcizActivationPins.BUNDLED_SOURCE_HASHES_BY_PACKAGE,
+            )
+            for (hash in hashes) {
+                assertTrue(
+                    "$packageId hash grandfathered",
+                    hash in DikcizActivationPins.BUNDLED_SOURCE_HASHES,
+                )
+                assertNull(
+                    "$packageId hash invisible to placed refresh",
+                    DikcizActivationPins.bundledPackageIdForHash(hash),
+                )
+                assertFalse(
+                    "$packageId hash invisible to library refresh",
+                    DikcizActivationPins.isBundledSourceHash(
+                        packageId, hash,
+                    ),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun seededRetiredPackageStillListsInPicker() {
+        // An existing install keeps its already-seeded retired
+        // package under /sdcard/Frecency/widget-library/: the
+        // picker lists on-disk packages, not just the seeded
+        // set, and listing deletes nothing.
+        val root = Files.createTempDirectory("dikciz-library").toFile()
+        try {
+            val seeded = File(root, "most-used-apps")
+            assertTrue(seeded.mkdirs())
+            val files = mapOf(
+                "index.html" to "<section>Most used</section>\n",
+                "style.css" to ".card{}\n",
+                "script.js" to "void 0;\n",
+                "widget.json" to JSONObject()
+                    .put("version", 2)
+                    .put("id", "most-used-apps")
+                    .put("title", "Most used apps")
+                    .put(
+                        "description",
+                        "Your most-used apps, sized to fit.",
+                    )
+                    .put(
+                        "span",
+                        JSONObject()
+                            .put("columnSpan", 8)
+                            .put("rowSpan", 3),
+                    )
+                    .toString(),
+            )
+            files.forEach { (name, content) ->
+                File(seeded, name).writeText(content)
+            }
+            // listPackages never touches the Context (only
+            // installBundledPackages reads assets); allocate a
+            // stub without running Android stub constructors.
+            val unsafe = Class.forName("sun.misc.Unsafe")
+                .getDeclaredField("theUnsafe")
+                .apply { isAccessible = true }
+                .get(null)
+            val context = unsafe.javaClass
+                .getMethod("allocateInstance", Class::class.java)
+                .invoke(unsafe, ContextWrapper::class.java)
+                as ContextWrapper
+            val listed = DikcizHtmlWidgetLibrary(context, root)
+                .listPackages()
+            assertEquals(listOf("most-used-apps"), listed.map { it.id })
+            assertEquals("Most used apps", listed.single().title)
+            files.forEach { (name, content) ->
+                assertEquals(content, File(seeded, name).readText())
+            }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun starterHomePlacesFrequentApps() {
+        val configFile = File("src/dikciz/assets/config.json")
+            .takeIf { it.isFile }
+            ?: File("app/src/dikciz/assets/config.json")
+        val pages = JSONObject(configFile.readText())
+            .getJSONObject("launcher")
+            .getJSONObject("home")
+            .getJSONArray("pages")
+        val widgets = pages.getJSONObject(0).getJSONArray("widgets")
+        val htmlWidgets = (0 until widgets.length())
+            .map { widgets.getJSONObject(it) }
+            .filter { it.getString("type") == "html" }
+        assertEquals(
+            listOf("quick-apps", "frecency-apps"),
+            htmlWidgets.map { it.getString("id") },
+        )
+        val frequent = htmlWidgets.single {
+            it.getString("id") == "frecency-apps"
+        }
+        assertEquals("Frequent apps", frequent.getString("title"))
+        assertTrue(frequent.getBoolean("enabled"))
+        assertEquals("fixed", frequent.getString("heightMode"))
+        assertEquals(0, frequent.getJSONObject("state").length())
+        assertEquals(0, frequent.getJSONObject("itemStates").length())
+        val cell = frequent.getJSONObject("cell")
+        assertEquals(0, cell.getInt("column"))
+        assertEquals(2, cell.getInt("row"))
+        assertEquals(8, cell.getInt("columnSpan"))
+        assertEquals(3, cell.getInt("rowSpan"))
+        val subscriptions = frequent.getJSONArray("eventSubscriptions")
+        assertEquals(1, subscriptions.length())
+        assertEquals(
+            "packageChanged",
+            subscriptions.getJSONObject(0).getString("event"),
+        )
+        assertEquals(
+            0,
+            subscriptions.getJSONObject(0)
+                .getInt("minimumIntervalMilliseconds"),
+        )
+        // Starter source is the shipped package verbatim, so
+        // activation grandfathering covers it; data access
+        // still needs the one-tap Allow card (consent).
+        val source = assetSource("frecency-apps")
+        assertEquals(source.html, frequent.getString("html"))
+        assertEquals(source.css, frequent.getString("css"))
+        assertEquals(source.javascript, frequent.getString("javascript"))
+        assertEquals(
+            "frecency-apps",
+            DikcizActivationPins.bundledPackageIdForHash(
+                DikcizActivationPins.bundledSourceHash(
+                    source.html, source.css, source.javascript,
+                ),
+            ),
+        )
     }
 }
