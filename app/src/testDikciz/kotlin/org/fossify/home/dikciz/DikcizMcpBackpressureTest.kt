@@ -313,6 +313,109 @@ class DikcizMcpBackpressureTest {
         }
     }
 
+    @Test
+    fun stopClosesQueuedSocketsIsIdempotentAndAllowsRestart() {
+        val workersEntered = CountDownLatch(DikcizMcpControlPlane.MAXIMUM_CONNECTION_COUNT)
+        val releaseWorkers = CountDownLatch(1)
+        val plane = DikcizMcpControlPlane.createForTest(
+            target = noopTarget,
+            logger = testLogger(),
+            authGate = allowTestTokenAuth,
+            executeHttpCommand = { _, _, _, _ ->
+                workersEntered.countDown()
+                releaseWorkers.await(10, TimeUnit.SECONDS)
+                JSONObject().toString()
+            },
+        )
+        val clientPool = Executors.newCachedThreadPool()
+        var queuedSocket: Socket? = null
+        try {
+            assertTrue(plane.start(InetSocketAddress(InetAddress.getLoopbackAddress(), 0)))
+            val boundPort = plane.port
+            repeat(DikcizMcpControlPlane.MAXIMUM_CONNECTION_COUNT) {
+                clientPool.execute {
+                    runCatching {
+                        sendPost(
+                            port = boundPort,
+                            path = DikcizMcpControlPlane.HTTP_COMMAND_PATH,
+                            body = automationRequestBody(),
+                            timeoutMs = 10_000,
+                        )
+                    }
+                }
+            }
+            assertTrue(workersEntered.await(5, TimeUnit.SECONDS))
+
+            // One more connection sits in the bounded worker queue,
+            // its handler task never runs before stop().
+            val queued = Socket(InetAddress.getLoopbackAddress(), boundPort)
+            queuedSocket = queued
+            queued.soTimeout = 2_000
+            queued.getOutputStream().write(
+                buildPostBytes(DikcizMcpControlPlane.HTTP_COMMAND_PATH, automationRequestBody()),
+            )
+            queued.getOutputStream().flush()
+            val queueDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (plane.queuedWorkerCountForTest() < 1 && System.nanoTime() < queueDeadline) {
+                Thread.sleep(10)
+            }
+            assertEquals(1, plane.queuedWorkerCountForTest())
+
+            plane.stop()
+            assertFalse(plane.isListening())
+            // shutdownNow discards the queued task; stop() must still
+            // close its socket instead of leaking the FD. EOF or a
+            // reset both prove closure; a read timeout would not.
+            try {
+                assertEquals(-1, queued.getInputStream().read())
+            } catch (reset: java.net.SocketException) {
+                assertTrue(reset.message.orEmpty().isNotEmpty())
+            }
+
+            // Idempotent, and the same endpoint can bind again.
+            plane.stop()
+            assertTrue(plane.start(InetSocketAddress(InetAddress.getLoopbackAddress(), boundPort)))
+            assertTrue(plane.isListening())
+            plane.stop()
+            assertFalse(plane.isListening())
+        } finally {
+            releaseWorkers.countDown()
+            runCatching { queuedSocket?.close() }
+            clientPool.shutdownNow()
+            plane.stop()
+        }
+    }
+
+    @Test
+    fun failedBindCleansUpAndLaterStartSucceeds() {
+        val first = DikcizMcpControlPlane.createForTest(
+            target = noopTarget,
+            logger = testLogger(),
+            authGate = allowTestTokenAuth,
+            executeHttpCommand = { _, _, _, _ -> JSONObject().toString() },
+        )
+        val second = DikcizMcpControlPlane.createForTest(
+            target = noopTarget,
+            logger = testLogger(),
+            authGate = allowTestTokenAuth,
+            executeHttpCommand = { _, _, _, _ -> JSONObject().toString() },
+        )
+        try {
+            assertTrue(first.start(InetSocketAddress(InetAddress.getLoopbackAddress(), 0)))
+            val boundPort = first.port
+            assertFalse(second.start(InetSocketAddress(InetAddress.getLoopbackAddress(), boundPort)))
+            assertFalse(second.isListening())
+            assertTrue(first.isListening())
+            second.stop()
+            first.stop()
+            assertTrue(second.start(InetSocketAddress(InetAddress.getLoopbackAddress(), boundPort)))
+            assertTrue(second.isListening())
+        } finally {
+            first.stop()
+            second.stop()
+        }
+    }
+
     private fun automationRequestBody(): String = JSONObject()
         .put(DikcizAutomationControlPlane.KEY_TYPE, DikcizAutomationControlPlane.TYPE_HOME_GET)
         .put(DikcizAutomationControlPlane.KEY_REQUEST_ID, UUID.randomUUID().toString())

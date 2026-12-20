@@ -58,6 +58,7 @@ internal object DikcizTsnetNode {
     private const val ERROR_UNSUPPORTED_ABI = "unsupported_abi"
     private const val ERROR_NOT_COMPILED_IN = "not_compiled_in"
     private const val ERROR_NOT_ENROLLED = "not_enrolled"
+    private const val ERROR_CANCELLED = "cancelled"
     private const val TEST_DRAIN_TIMEOUT_SECONDS = 5L
 
     private const val CONFIG_DIRECTORY = "control"
@@ -77,7 +78,7 @@ internal object DikcizTsnetNode {
     private val stateLock = Any()
 
     /**
-     * True once a start has been dispatched to the bridge class
+     * True once an executing start has claimed the bridge class
      * (whose static init loads libgojni and starts the Go runtime).
      * Gates stop/status so a disabled feature never loads libgojni.
      */
@@ -266,10 +267,19 @@ internal object DikcizTsnetNode {
         onResult: (String?) -> Unit,
     ) {
         synchronized(stateLock) {
-            runtimeState = if (error == ERROR_DISABLED) {
-                RuntimeState.IDLE
-            } else {
-                RuntimeState.FAILED
+            // A rejected redundant start must not clobber a node that
+            // is already starting/running: reporting FAILED/IDLE while
+            // the Go node serves would hide split-brain from the
+            // supervisor and spin its restart loop. The rejection is
+            // still recorded and reported to this caller.
+            if (runtimeState != RuntimeState.STARTING &&
+                runtimeState != RuntimeState.RUNNING
+            ) {
+                runtimeState = if (error == ERROR_DISABLED) {
+                    RuntimeState.IDLE
+                } else {
+                    RuntimeState.FAILED
+                }
             }
         }
         recordStartResult(error)
@@ -284,9 +294,11 @@ internal object DikcizTsnetNode {
      * phone dialog ([allowEnrollmentAttempt]). [ownerToken] binds the
      * lifecycle of this start to the owning instance so a stale
      * [stopAsync] from a destroyed predecessor cannot stop it.
-     * [onResult] receives null on success or a short error string;
-     * it is called on the background thread, except for pre-dispatch
-     * rejections which call it synchronously.
+     * [onResult] is invoked exactly once with null on success or a
+     * short error string ("cancelled" when a stop or a newer start
+     * supersedes this attempt before it takes effect); it is called
+     * on the background thread, except for pre-dispatch rejections
+     * which call it synchronously.
      */
     fun startAsync(
         context: Context,
@@ -316,71 +328,123 @@ internal object DikcizTsnetNode {
         val generation = synchronized(stateLock) {
             currentOwnerToken = ownerToken
             runtimeState = RuntimeState.STARTING
-            bridgeLoaded = true
             ++startGeneration
         }
-        executor.execute {
-            if (generation != startGeneration) {
-                return@execute
-            }
-            // Re-read config at execution time: a disable pressed while
-            // this start sat in the queue must not bring the node up.
-            if (!config(appContext).enabled) {
-                synchronized(stateLock) {
-                    if (generation == startGeneration) {
-                        currentOwnerToken = null
-                        runtimeState = RuntimeState.IDLE
-                    }
-                }
-                recordStartResult(ERROR_DISABLED)
-                onResult(ERROR_DISABLED)
-                return@execute
-            }
-            val error = try {
-                val bridge = Class.forName(BRIDGE_CLASS)
-                bridge.getMethod(
-                    "start",
-                    String::class.java, String::class.java, String::class.java,
-                    String::class.java, Long::class.javaPrimitiveType,
-                    Long::class.javaPrimitiveType,
-                ).invoke(
-                    null,
-                    stateDir(appContext).absolutePath,
-                    config.hostname,
-                    authKey,
-                    config.tags,
-                    mcpPort.toLong(),
-                    wsPort.toLong(),
+        try {
+            executor.execute {
+                startOnExecutor(
+                    generation, appContext, config, authKey, mcpPort, wsPort, onResult,
                 )
-                // First successful start completes enrollment; mark it
-                // so later auto-starts need no key and no dialog.
-                runCatching {
-                    val dir = stateDir(appContext)
-                    dir.mkdirs()
-                    File(dir, ENROLLED_MARKER).writeText("enrolled\n")
-                }
-                null
-            } catch (throwable: Throwable) {
-                // InvocationTargetException wraps the Go error; its cause
-                // message is diagnostic, never the auth key. Throwable,
-                // not Exception: a LinkageError loading libgojni must
-                // still report instead of silently killing the task.
-                (throwable.cause ?: throwable).message
-                    ?: throwable.javaClass.simpleName
             }
+        } catch (exception: RuntimeException) {
+            synchronized(stateLock) {
+                if (generation == startGeneration) {
+                    currentOwnerToken = null
+                    runtimeState = RuntimeState.FAILED
+                }
+            }
+            recordStartResult(exception.javaClass.simpleName)
+            onResult(exception.javaClass.simpleName)
+        }
+    }
+
+    private fun startOnExecutor(
+        generation: Long,
+        appContext: Context,
+        config: Config,
+        authKey: String,
+        mcpPort: Int,
+        wsPort: Int,
+        onResult: (String?) -> Unit,
+    ) {
+        if (generation != startGeneration) {
+            onResult(ERROR_CANCELLED)
+            return
+        }
+        // Re-read config at execution time: a disable pressed while
+        // this start sat in the queue must not bring the node up.
+        if (!config(appContext).enabled) {
             val current = synchronized(stateLock) {
                 if (generation == startGeneration) {
-                    runtimeState = if (error == null) RuntimeState.RUNNING else RuntimeState.FAILED
+                    currentOwnerToken = null
+                    runtimeState = RuntimeState.IDLE
                     true
                 } else {
                     false
                 }
             }
             if (current) {
-                recordStartResult(error)
-                if (error == null) enrolledObserved = true
-                onResult(error)
+                recordStartResult(ERROR_DISABLED)
+                onResult(ERROR_DISABLED)
+            } else {
+                onResult(ERROR_CANCELLED)
             }
+            return
+        }
+        // Claim the bridge load only once this start is really
+        // executing: a start cancelled while queued must not make
+        // a later stopAsync load libgojni just to stop nothing.
+        val claimed = synchronized(stateLock) {
+            if (generation == startGeneration) {
+                bridgeLoaded = true
+                true
+            } else {
+                false
+            }
+        }
+        if (!claimed) {
+            onResult(ERROR_CANCELLED)
+            return
+        }
+        val error = try {
+            val bridge = Class.forName(BRIDGE_CLASS)
+            bridge.getMethod(
+                "start",
+                String::class.java, String::class.java, String::class.java,
+                String::class.java, Long::class.javaPrimitiveType,
+                Long::class.javaPrimitiveType,
+            ).invoke(
+                null,
+                stateDir(appContext).absolutePath,
+                config.hostname,
+                authKey,
+                config.tags,
+                mcpPort.toLong(),
+                wsPort.toLong(),
+            )
+            // First successful start completes enrollment; mark it
+            // so later auto-starts need no key and no dialog.
+            runCatching {
+                val dir = stateDir(appContext)
+                dir.mkdirs()
+                File(dir, ENROLLED_MARKER).writeText("enrolled\n")
+            }
+            null
+        } catch (throwable: Throwable) {
+            // InvocationTargetException wraps the Go error; its cause
+            // message is diagnostic, never the auth key. Throwable,
+            // not Exception: a LinkageError loading libgojni must
+            // still report instead of silently killing the task.
+            (throwable.cause ?: throwable).message
+                ?: throwable.javaClass.simpleName
+        }
+        val current = synchronized(stateLock) {
+            if (generation == startGeneration) {
+                runtimeState = if (error == null) RuntimeState.RUNNING else RuntimeState.FAILED
+                true
+            } else {
+                false
+            }
+        }
+        if (error == null) enrolledObserved = true
+        if (current) {
+            recordStartResult(error)
+            onResult(error)
+        } else {
+            // Superseded while Go start was executing: the queued
+            // stop/newer start owns the node now, but this caller
+            // still gets its exactly-once result.
+            onResult(ERROR_CANCELLED)
         }
     }
 
@@ -402,8 +466,8 @@ internal object DikcizTsnetNode {
             runtimeState = RuntimeState.IDLE
             bridgeLoaded
         }
-        // Never touch the bridge unless a start was dispatched: loading
-        // it starts the Go runtime even when the feature is disabled.
+        // Never touch the bridge unless an executing start claimed it:
+        // loading it starts the Go runtime even when disabled.
         if (!shouldQueueStop) return
         executor.execute {
             val hook = stopBridgeHookForTest
@@ -475,6 +539,9 @@ internal object DikcizTsnetNode {
         bridgeLoaded: Boolean,
     ) {
         synchronized(stateLock) {
+            // Invalidate any queued real start so it cannot overwrite
+            // the state this test just installed.
+            startGeneration += 1
             this.runtimeState = state
             this.currentOwnerToken = ownerToken
             this.bridgeLoaded = bridgeLoaded
@@ -486,7 +553,10 @@ internal object DikcizTsnetNode {
             bridgeLoaded = false
             runtimeState = RuntimeState.IDLE
             currentOwnerToken = null
-            startGeneration = 0L
+            // Bump, never reset to a fixed value: a start queued
+            // before the reset must not collide with the generation
+            // of the next start dispatched after it.
+            startGeneration += 1
         }
         stopBridgeHookForTest = null
         enrolledObserved = false

@@ -147,6 +147,14 @@ internal class DikcizMcpControlPlane private constructor(
     @Volatile
     private var rejectorPool: ThreadPoolExecutor? = null
 
+    /**
+     * Every accepted socket from accept() until its worker/rejector
+     * task finishes. shutdownNow() discards queued tasks without
+     * running them, so without this registry stop() would leak the
+     * FDs of queued (and in-flight) connections forever.
+     */
+    private val connectionSockets = ConcurrentHashMap.newKeySet<Socket>()
+
     internal fun queuedWorkerCountForTest(): Int = workerPool?.queue?.size ?: 0
 
     @Synchronized
@@ -156,9 +164,13 @@ internal class DikcizMcpControlPlane private constructor(
         }
         try {
             listenAddress = endpoint.address.hostAddress ?: DikcizControlPorts.DEFAULT_LISTEN_ADDRESS
+            port = endpoint.port
             val boundSocket = ServerSocket().apply { reuseAddress = true }
-            boundSocket.bind(endpoint)
+            // Publish before bind so the failure path below closes it:
+            // a bind failure (port in use) must not leak the socket FD
+            // on every heal/retry attempt.
             serverSocket = boundSocket
+            boundSocket.bind(endpoint)
             port = boundSocket.localPort
             val pool = ThreadPoolExecutor(
                 MAXIMUM_CONNECTION_COUNT,
@@ -214,6 +226,8 @@ internal class DikcizMcpControlPlane private constructor(
             return true
         } catch (exception: Exception) {
             isRunning.set(false)
+            listenerGeneration += 1
+            acceptThread?.interrupt()
             acceptThread = null
             DikcizWorkerGuard.closeQuietly(serverSocket)
             serverSocket = null
@@ -221,6 +235,7 @@ internal class DikcizMcpControlPlane private constructor(
             workerPool = null
             rejectorPool?.shutdownNow()
             rejectorPool = null
+            closeConnectionSockets()
             logger.error(
                 EVENT_MCP_CONTROL_PLANE_START_FAILED,
                 mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName, FIELD_PORT to port),
@@ -248,7 +263,19 @@ internal class DikcizMcpControlPlane private constructor(
         workerPool = null
         rejectorPool?.shutdownNow()
         rejectorPool = null
+        // After shutdownNow: queued worker/rejector tasks are discarded
+        // without running, and in-flight workers block on socket reads
+        // that interrupt() cannot wake. Closing every tracked socket
+        // releases queued FDs and unblocks in-flight handlers. A socket
+        // accepted after this sweep can only reach a shut-down pool,
+        // whose rejection path closes it.
+        closeConnectionSockets()
         logger.info(EVENT_MCP_CONTROL_PLANE_STOPPED)
+    }
+
+    private fun closeConnectionSockets() {
+        connectionSockets.forEach { DikcizWorkerGuard.closeQuietly(it) }
+        connectionSockets.clear()
     }
 
     private fun acceptConnections(
@@ -290,14 +317,20 @@ internal class DikcizMcpControlPlane private constructor(
                 continue
             }
             consecutiveFailures = 0
+            connectionSockets.add(socket)
             try {
                 pool.execute {
-                    DikcizWorkerGuard.runGuarded(logger, EVENT_MCP_WORKER_FAILED) {
-                        handleConnection(socket)
+                    try {
+                        DikcizWorkerGuard.runGuarded(logger, EVENT_MCP_WORKER_FAILED) {
+                            handleConnection(socket)
+                        }
+                    } finally {
+                        connectionSockets.remove(socket)
                     }
                 }
             } catch (_: RejectedExecutionException) {
                 if (!isRunning.get() || generation != listenerGeneration) {
+                    connectionSockets.remove(socket)
                     DikcizWorkerGuard.closeQuietly(socket)
                 } else {
                     logger.warn(
@@ -309,15 +342,21 @@ internal class DikcizMcpControlPlane private constructor(
                     )
                     try {
                         rejector.execute {
-                            DikcizWorkerGuard.runGuarded(logger, EVENT_MCP_WORKER_FAILED) {
-                                rejectSaturated(socket)
+                            try {
+                                DikcizWorkerGuard.runGuarded(logger, EVENT_MCP_WORKER_FAILED) {
+                                    rejectSaturated(socket)
+                                }
+                            } finally {
+                                connectionSockets.remove(socket)
                             }
                         }
                     } catch (_: RuntimeException) {
+                        connectionSockets.remove(socket)
                         DikcizWorkerGuard.closeQuietly(socket)
                     }
                 }
             } catch (_: RuntimeException) {
+                connectionSockets.remove(socket)
                 DikcizWorkerGuard.closeQuietly(socket)
             }
         }

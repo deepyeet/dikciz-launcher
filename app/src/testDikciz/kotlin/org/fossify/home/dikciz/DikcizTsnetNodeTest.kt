@@ -165,4 +165,30 @@ class DikcizTsnetNodeTest {
         assertFalse(DikcizTsnetNode.bridgeLoadedSnapshot())
         assertEquals("remote_auth_required", DikcizTsnetNode.lastStartError().first)
     }
+
+    @Test
+    fun preDispatchRejectionDoesNotClobberStartingOrRunningNode() {
+        val owner = Any()
+        for (activeState in listOf(RuntimeState.STARTING, RuntimeState.RUNNING)) {
+            DikcizTsnetNode.setStateForTest(
+                state = activeState,
+                ownerToken = owner,
+                bridgeLoaded = true,
+            )
+            var callbackError: String? = "unset"
+            val rejected = DikcizTsnetNode.evaluatePreDispatchForTest(
+                config = DikcizTsnetNode.Config(enabled = false),
+                remoteAuthValid = true,
+                supportedAbi = true,
+                compiledIn = true,
+                enrolled = true,
+            ) { callbackError = it }
+            // Caller still gets the rejection, but the live node's
+            // state/owner survive so the supervisor sees the truth.
+            assertEquals("disabled", rejected)
+            assertEquals("disabled", callbackError)
+            assertEquals(activeState, DikcizTsnetNode.runtimeStateSnapshot())
+            assertSame(owner, DikcizTsnetNode.ownerTokenSnapshot())
+        }
+    }
 }
