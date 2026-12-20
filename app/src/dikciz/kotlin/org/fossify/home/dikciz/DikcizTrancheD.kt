@@ -520,6 +520,8 @@ internal object DikcizSignalAdjustments {
         return result
     }
 
+    // detekt: private batch helper, single call site, named arguments
+    @Suppress("LongParameterList")
     private fun adjustmentFor(
         aggregate: Aggregate,
         bypasses: Int,
