@@ -667,7 +667,7 @@ class DikcizHomeActivity : Activity(),
 
     override fun snapshot(): JSONObject = automationSnapshot()
 
-    override fun executeCommand(
+    internal override fun executeCommand(
         command: DikcizAutomationCommand,
     ): JSONObject {
         return try {
@@ -885,7 +885,7 @@ class DikcizHomeActivity : Activity(),
             visualChangeMask = VISUAL_CONFIGURATION_CHANGE_MASK,
             hasActiveWidgetInteraction = hasActiveInteraction,
         )
-        if (::dikcizLogger.isInitialized) dikcizLogger.info(
+        dikcizLogger.info(
             EVENT_CONFIGURATION_CHANGED,
             mapOf(
                 FIELD_CHANGE_MASK to changeMask,
@@ -909,7 +909,7 @@ class DikcizHomeActivity : Activity(),
         // the next reload renders from disk state.
         runCatching { renderConfiguration(refreshAssets = true) }
             .onFailure { exception ->
-                if (::dikcizLogger.isInitialized) dikcizLogger.warn(
+                dikcizLogger.warn(
                     EVENT_CONFIGURATION_CHANGED,
                     mapOf(
                         FIELD_ERROR_CLASS to

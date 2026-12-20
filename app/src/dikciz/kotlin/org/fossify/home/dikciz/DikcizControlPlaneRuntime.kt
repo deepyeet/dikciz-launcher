@@ -1167,9 +1167,9 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
      * planes exist. Does not start listeners; the activity start
      * path does that after the first frame, as before.
      */
-    fun onUiAttached(delegate: UiDelegate, version: String) {
+    fun onUiAttached(delegate: UiDelegate, serverVersion: String) {
         attachUiDelegate(delegate)
-        ensurePlanes(version)
+        ensurePlanes(serverVersion)
         mainHandler.post {
             if (uiAttached) {
                 cancelDetachedPoll()
