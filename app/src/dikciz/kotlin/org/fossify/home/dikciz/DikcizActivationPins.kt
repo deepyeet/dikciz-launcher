@@ -129,6 +129,11 @@ internal object DikcizActivationPins {
             "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
         ),
         "frecency-apps" to setOf(
+            // Search ranking: unified keyboard-aware scorer
+            // (pure-JS port of the launcher ranking, with
+            // neighbor-mask pre-filter and per-item cache).
+            // Fields unchanged.
+            "0978c2795de25675ca48b7c0da4ffb28bcf716018fc579e0ee8f9837550a99ae",
             // 0.95.0: search x clear button + Enter clears.
             // Fields unchanged.
             "39476b5ee7b1a60ca22f47f410713c5da6dac3d8ce3de98ac0d1d9294eea1236",

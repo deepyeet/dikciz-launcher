@@ -1,0 +1,1054 @@
+{
+  "version": 1,
+  "plan": "SEARCH-RANKING-PLAN.md v1.1 sections 3-4.6, 5.1 tiers, 8.1-8.2, unit U5b",
+  "scope": "ASCII label/package parity between the Kotlin scorer and the pure-JS port in assets/widget-library/frecency-apps/script.js. Excludes section 4.7 (diacritic folding, CJK pinyin, whole-word TYPO_SCORE=12 fallback), owner aliases, extraText notes, and frecency/context priors, which the widget projection withholds; non-keyboard-rejection cases therefore expect null here even though Kotlin score() falls back to 12.",
+  "scoreSemantics": "expectedScore is appScore(query, label, packageName): per-term max(scoreSequence, scoreInitialism) on the label, each term gated by minTermScore, summed, +32 when the label equals the trimmed query ignoring case; against the package channel (exact-subsequence scoreSequence with maxEdits=0, per-term minTermScore gate, sum minus PACKAGE_PENALTY=24, gated at >= sum of minTermScore). Null means no match. Where plan section 8.2 quotes score() for an exact-label case (Mpv/mpv 76), this corpus records the appScore value (108).",
+  "tierSemantics": "expectedTier per section 5.1: 0 exact label, 1 literal label prefix (case-insensitive, whole trimmed query), 2 otherwise; empty query is tier 2. Null when expectedScore is null.",
+  "rankingSemantics": "Sort matched items by tier ascending, expectedScore descending, frecencyIndex ascending (projected list position, the widget tiebreak in place of raw frecency), then label ascending. Competitors are given better (lower) frecencyIndex values so relevance must beat list position. expectedOrder lists matched labels only.",
+  "jsScorerExtraction": "The JS scorer is the self-contained block between the 'search-ranking scorer begin/end' marker comments in script.js; a node parity runner extracts it and calls SearchScorer.appScore(SearchScorer.prepareQuery(query), label, packageName), SearchScorer.tierFor(...), and SearchScorer.rankEntries(entries, preparedQuery).",
+  "cases": [
+    {
+      "id": "case-001",
+      "category": "acceptance-1-rddt",
+      "query": "Rddt",
+      "label": "Reddit",
+      "packageName": "com.reddit.frontpage",
+      "expectedScore": 80,
+      "expectedTier": 2
+    },
+    {
+      "id": "case-002",
+      "category": "acceptance-1-rddt",
+      "query": "Rddt",
+      "label": "RedReader",
+      "packageName": "org.quantumbadger.redreader",
+      "expectedScore": 56,
+      "expectedTier": 2,
+      "note": "nearest competitor; loses even at max frecency prior"
+    },
+    {
+      "id": "case-003",
+      "category": "acceptance-1-rddt",
+      "query": "Rddtt",
+      "label": "Reddit",
+      "packageName": "com.reddit.frontpage",
+      "expectedScore": 74,
+      "expectedTier": 2,
+      "note": "duplication variant, -6"
+    },
+    {
+      "id": "case-004",
+      "category": "acceptance-2-nuse",
+      "query": "Nuse",
+      "label": "Muse",
+      "packageName": "com.muse.app",
+      "expectedScore": 72,
+      "expectedTier": 2,
+      "note": "n<->m adjacent-key substitution"
+    },
+    {
+      "id": "case-005",
+      "category": "acceptance-2-nuse",
+      "query": "Nuse",
+      "label": "muse",
+      "packageName": "com.muse.app",
+      "expectedScore": 72,
+      "expectedTier": 2,
+      "note": "single leading auto-cap is case-neutral; exact-label bonus applies, 40+32"
+    },
+    {
+      "id": "case-006",
+      "category": "acceptance-2-nuse",
+      "query": "nuse",
+      "label": "Muse",
+      "packageName": "com.muse.app",
+      "expectedScore": 72,
+      "expectedTier": 2
+    },
+    {
+      "id": "case-007",
+      "category": "acceptance-2-nuse",
+      "query": "Nuse",
+      "label": "Pushover",
+      "packageName": "net.superblock.pushover",
+      "expectedScore": null,
+      "expectedTier": null,
+      "note": "package raw 44-24=20 < minTermScore(4)=24"
+    },
+    {
+      "id": "case-008",
+      "category": "acceptance-2-nuse",
+      "query": "nuse",
+      "label": "Pushover",
+      "packageName": "net.superblock.pushover",
+      "expectedScore": null,
+      "expectedTier": null
+    },
+    {
+      "id": "case-009",
+      "category": "acceptance-2-nuse",
+      "query": "Nuse",
+      "label": "Ouse",
+      "packageName": "com.example.ouse",
+      "expectedScore": null,
+      "expectedTier": null,
+      "note": "alphabet neighbour, keyboard distance 2.658; Kotlin whole-word fallback 12 is outside JS scope"
+    },
+    {
+      "id": "case-010",
+      "category": "acceptance-3-2pass",
+      "query": "2pass",
+      "label": "1Password",
+      "packageName": "com.agilebits.onepassword",
+      "expectedScore": 95,
+      "expectedTier": 2,
+      "note": "2<->1 number-row substitution"
+    },
+    {
+      "id": "case-011",
+      "category": "acceptance-3-2pass",
+      "query": "2pass",
+      "label": "KeePassDX",
+      "packageName": "com.kunzisoft.keepass.libre",
+      "expectedScore": 79,
+      "expectedTier": 2,
+      "note": "nearest competitor"
+    },
+    {
+      "id": "case-012",
+      "category": "acceptance-4-agv",
+      "query": "AGV",
+      "label": "AdGuard VPN",
+      "packageName": "com.adguard.vpn",
+      "expectedScore": 83,
+      "expectedTier": 2,
+      "note": "initialism + multi-upper case bonus"
+    },
+    {
+      "id": "case-013",
+      "category": "acceptance-4-agv",
+      "query": "agv",
+      "label": "AdGuard VPN",
+      "packageName": "com.adguard.vpn",
+      "expectedScore": 74,
+      "expectedTier": 2
+    },
+    {
+      "id": "case-014",
+      "category": "acceptance-4-agv",
+      "query": "AGV",
+      "label": "Agave",
+      "packageName": "com.example.agave",
+      "expectedScore": 65,
+      "expectedTier": 2,
+      "note": "nearest competitor"
+    },
+    {
+      "id": "case-015",
+      "category": "acceptance-5-sgv",
+      "query": "sgv",
+      "label": "AdGuard VPN",
+      "packageName": "com.adguard.vpn",
+      "expectedScore": 50,
+      "expectedTier": 2,
+      "note": "initialism with s<->a substitution, tight cap"
+    },
+    {
+      "id": "case-016",
+      "category": "acceptance-5-sgv",
+      "query": "sgv",
+      "label": "AdGuard",
+      "packageName": "com.adguard.android",
+      "expectedScore": null,
+      "expectedTier": null,
+      "note": "only 2 initials, no v; 2 edits would be needed"
+    },
+    {
+      "id": "case-017",
+      "category": "acceptance-5-sgv",
+      "query": "sgv",
+      "label": "Voice",
+      "packageName": "com.google.android.apps.googlevoice",
+      "expectedScore": null,
+      "expectedTier": null,
+      "note": "package raw 35-24=11 < minTermScore(3)=20"
+    },
+    {
+      "id": "case-018",
+      "category": "exact-prefix-substring-package",
+      "query": "cam",
+      "label": "Cam",
+      "packageName": "com.cam",
+      "expectedScore": 108,
+      "expectedTier": 0,
+      "note": "76 + 32 exact bonus"
+    },
+    {
+      "id": "case-019",
+      "category": "exact-prefix-substring-package",
+      "query": "cam",
+      "label": "Camera",
+      "packageName": "com.example.camera",
+      "expectedScore": 76,
+      "expectedTier": 1
+    },
+    {
+      "id": "case-020",
+      "category": "exact-prefix-substring-package",
+      "query": "cam",
+      "label": "Scam Shield",
+      "packageName": "com.example.scamshield",
+      "expectedScore": 53,
+      "expectedTier": 2
+    },
+    {
+      "id": "case-021",
+      "category": "exact-prefix-substring-package",
+      "query": "cam",
+      "label": "Photos",
+      "packageName": "com.cam.photos",
+      "expectedScore": 42,
+      "expectedTier": 2,
+      "note": "package channel"
+    },
+    {
+      "id": "case-022",
+      "category": "prefix-vs-acronym",
+      "query": "gm",
+      "label": "Gmail",
+      "packageName": "com.google.android.gm",
+      "expectedScore": 56,
+      "expectedTier": 1
+    },
+    {
+      "id": "case-023",
+      "category": "prefix-vs-acronym",
+      "query": "gm",
+      "label": "Google Maps",
+      "packageName": "com.google.android.apps.maps",
+      "expectedScore": 55,
+      "expectedTier": 2,
+      "note": "initialism 1pt below literal prefix"
+    },
+    {
+      "id": "case-024",
+      "category": "prefix-vs-acronym",
+      "query": "GM",
+      "label": "Gmail",
+      "packageName": "com.google.android.gm",
+      "expectedScore": 56,
+      "expectedTier": 1,
+      "note": "drawer tier 1 keeps Gmail first despite lower raw score"
+    },
+    {
+      "id": "case-025",
+      "category": "prefix-vs-acronym",
+      "query": "GM",
+      "label": "Google Maps",
+      "packageName": "com.google.android.apps.maps",
+      "expectedScore": 61,
+      "expectedTier": 2,
+      "note": "raw score beats Gmail"
+    },
+    {
+      "id": "case-026",
+      "category": "prefix-vs-acronym",
+      "query": "gm",
+      "label": "Sigma",
+      "packageName": "com.example.sigma",
+      "expectedScore": 32,
+      "expectedTier": 2
+    },
+    {
+      "id": "case-027",
+      "category": "soft-smart-case",
+      "query": "Mpv",
+      "label": "mpv",
+      "packageName": "is.xyz.mpv",
+      "expectedScore": 108,
+      "expectedTier": 0,
+      "note": "plan quotes score()=76; appScore adds 32 exact bonus"
+    },
+    {
+      "id": "case-028",
+      "category": "soft-smart-case",
+      "query": "Gem",
+      "label": "Gemini",
+      "packageName": "com.google.gemini",
+      "expectedScore": 76,
+      "expectedTier": 1
+    },
+    {
+      "id": "case-029",
+      "category": "soft-smart-case",
+      "query": "Gem",
+      "label": "gemini",
+      "packageName": "com.google.gemini",
+      "expectedScore": 76,
+      "expectedTier": 1,
+      "note": "auto-cap neutral against lowercase target"
+    },
+    {
+      "id": "case-030",
+      "category": "soft-smart-case",
+      "query": "GEM",
+      "label": "GEMINI",
+      "packageName": "com.google.gemini",
+      "expectedScore": 85,
+      "expectedTier": 1
+    },
+    {
+      "id": "case-031",
+      "category": "soft-smart-case",
+      "query": "GEM",
+      "label": "Gemini",
+      "packageName": "com.google.gemini",
+      "expectedScore": 73,
+      "expectedTier": 1
+    },
+    {
+      "id": "case-032",
+      "category": "soft-smart-case",
+      "query": "REDDIT",
+      "label": "Reddit",
+      "packageName": "com.reddit.frontpage",
+      "expectedScore": 156,
+      "expectedTier": 0,
+      "note": "124 + 32 exact bonus; caps-lock never hard-rejects"
+    },
+    {
+      "id": "case-033",
+      "category": "soft-smart-case",
+      "query": "MPV",
+      "label": "mpv",
+      "packageName": "is.xyz.mpv",
+      "expectedScore": 99,
+      "expectedTier": 0,
+      "note": "67 + 32 exact bonus"
+    },
+    {
+      "id": "case-034",
+      "category": "keyboard-typo-rows",
+      "query": "3eddit",
+      "label": "Reddit",
+      "packageName": "com.reddit.frontpage",
+      "expectedScore": 110,
+      "expectedTier": 2,
+      "note": "d(3,r)=1.414 row0-row1 diagonal"
+    },
+    {
+      "id": "case-035",
+      "category": "keyboard-typo-rows",
+      "query": "Youtibe",
+      "label": "YouTube",
+      "packageName": "com.google.android.youtube",
+      "expectedScore": 143,
+      "expectedTier": 2,
+      "note": "d(i,u)=1.00 top row"
+    },
+    {
+      "id": "case-036",
+      "category": "keyboard-typo-rows",
+      "query": "Wpotify",
+      "label": "Spotify",
+      "packageName": "com.spotify.music",
+      "expectedScore": 131,
+      "expectedTier": 2,
+      "note": "d(w,s)=1.118 row1-row2 stagger"
+    },
+    {
+      "id": "case-037",
+      "category": "keyboard-typo-rows",
+      "query": "calender",
+      "label": "Calendar",
+      "packageName": "com.example.calendar",
+      "expectedScore": 156,
+      "expectedTier": 2,
+      "note": "d(e,a)=1.803 wide cap, m>=4"
+    },
+    {
+      "id": "case-038",
+      "category": "keyboard-typo-rows",
+      "query": "Dignal",
+      "label": "Signal",
+      "packageName": "org.thoughtcrime.securesms",
+      "expectedScore": 112,
+      "expectedTier": 2,
+      "note": "d(d,s)=1.00 home row"
+    },
+    {
+      "id": "case-039",
+      "category": "keyboard-typo-rows",
+      "query": "Xoom",
+      "label": "Zoom",
+      "packageName": "us.zoom.videomeetings",
+      "expectedScore": 72,
+      "expectedTier": 2,
+      "note": "d(x,z)=1.00 bottom row"
+    },
+    {
+      "id": "case-040",
+      "category": "keyboard-typo-rows",
+      "query": "Vitwarden",
+      "label": "Bitwarden",
+      "packageName": "com.x8bit.bitwarden",
+      "expectedScore": 172,
+      "expectedTier": 2,
+      "note": "d(v,b)=1.00"
+    },
+    {
+      "id": "case-041",
+      "category": "keyboard-typo-rows",
+      "query": "mlv",
+      "label": "Live Mail Video",
+      "packageName": "com.example.lmv",
+      "expectedScore": 64,
+      "expectedTier": 2,
+      "note": "initialism LMV with l/m transposition; d(l,m)=1.601 within tight cap"
+    },
+    {
+      "id": "case-042",
+      "category": "non-keyboard-rejection",
+      "query": "Qhone",
+      "label": "Phone",
+      "packageName": "com.example.phone",
+      "expectedScore": null,
+      "expectedTier": null
+    },
+    {
+      "id": "case-043",
+      "category": "non-keyboard-rejection",
+      "query": "settzngs",
+      "label": "Settings",
+      "packageName": "com.android.settings",
+      "expectedScore": null,
+      "expectedTier": null,
+      "note": "insertion+omission bypass closed"
+    },
+    {
+      "id": "case-044",
+      "category": "non-keyboard-rejection",
+      "query": "calxndar",
+      "label": "Calendar",
+      "packageName": "com.example.calendar",
+      "expectedScore": null,
+      "expectedTier": null
+    },
+    {
+      "id": "case-045",
+      "category": "non-keyboard-rejection",
+      "query": "calqndar",
+      "label": "Calendar",
+      "packageName": "com.example.calendar",
+      "expectedScore": null,
+      "expectedTier": null
+    },
+    {
+      "id": "case-046",
+      "category": "non-keyboard-rejection",
+      "query": "gemqini",
+      "label": "Gemini",
+      "packageName": "com.google.gemini",
+      "expectedScore": null,
+      "expectedTier": null
+    },
+    {
+      "id": "case-047",
+      "category": "non-keyboard-rejection",
+      "query": "Aitwarden",
+      "label": "Bitwarden",
+      "packageName": "com.x8bit.bitwarden",
+      "expectedScore": null,
+      "expectedTier": null,
+      "note": "alphabet neighbour a, keyboard distance 4.85"
+    },
+    {
+      "id": "case-048",
+      "category": "transposition",
+      "query": "Chorme",
+      "label": "Chrome",
+      "packageName": "com.android.chrome",
+      "expectedScore": 126,
+      "expectedTier": 2
+    },
+    {
+      "id": "case-049",
+      "category": "transposition",
+      "query": "Claendar",
+      "label": "Calendar",
+      "packageName": "com.example.calendar",
+      "expectedScore": 166,
+      "expectedTier": 2
+    },
+    {
+      "id": "case-050",
+      "category": "transposition",
+      "query": "avg",
+      "label": "AdGuard VPN",
+      "packageName": "com.adguard.vpn",
+      "expectedScore": 64,
+      "expectedTier": 2,
+      "note": "initialism transposition"
+    },
+    {
+      "id": "case-051",
+      "category": "duplication",
+      "query": "geminii",
+      "label": "Gemini",
+      "packageName": "com.google.gemini",
+      "expectedScore": 130,
+      "expectedTier": 2
+    },
+    {
+      "id": "case-052",
+      "category": "fat-finger-insertion",
+      "query": "12pass",
+      "label": "1Password",
+      "packageName": "com.agilebits.onepassword",
+      "expectedScore": 107,
+      "expectedTier": 2
+    },
+    {
+      "id": "case-053",
+      "category": "fat-finger-insertion",
+      "query": "21pass",
+      "label": "1Password",
+      "packageName": "com.agilebits.onepassword",
+      "expectedScore": 107,
+      "expectedTier": 2,
+      "note": "leading fat-finger slip"
+    },
+    {
+      "id": "case-054",
+      "category": "fat-finger-insertion",
+      "query": "Rewddit",
+      "label": "Reddit",
+      "packageName": "com.reddit.frontpage",
+      "expectedScore": 124,
+      "expectedTier": 2
+    },
+    {
+      "id": "case-055",
+      "category": "initialism",
+      "query": "md",
+      "label": "McDonald",
+      "packageName": "com.example.mcdonald",
+      "expectedScore": 55,
+      "expectedTier": 2
+    },
+    {
+      "id": "case-056",
+      "category": "initialism",
+      "query": "ip",
+      "label": "iPhone",
+      "packageName": "com.example.iphone",
+      "expectedScore": 59,
+      "expectedTier": 1,
+      "note": "sequence channel beats initialism 55; literal prefix tier"
+    },
+    {
+      "id": "case-057",
+      "category": "initialism",
+      "query": "yt",
+      "label": "YouTube",
+      "packageName": "com.google.android.youtube",
+      "expectedScore": 55,
+      "expectedTier": 2
+    },
+    {
+      "id": "case-058",
+      "category": "initialism",
+      "query": "yt",
+      "label": "Yeti",
+      "packageName": "com.example.yeti",
+      "expectedScore": 48,
+      "expectedTier": 2
+    },
+    {
+      "id": "case-059",
+      "category": "initialism",
+      "query": "ag",
+      "label": "AdGuard",
+      "packageName": "com.adguard.android",
+      "expectedScore": 55,
+      "expectedTier": 2
+    },
+    {
+      "id": "case-060",
+      "category": "initialism",
+      "query": "ag",
+      "label": "AdGuard VPN",
+      "packageName": "com.adguard.vpn",
+      "expectedScore": 55,
+      "expectedTier": 2,
+      "note": "tie with AdGuard; frecency index decides"
+    },
+    {
+      "id": "case-061",
+      "category": "initialism",
+      "query": "pass",
+      "label": "1Password",
+      "packageName": "com.agilebits.onepassword",
+      "expectedScore": 87,
+      "expectedTier": 2,
+      "note": "digit-to-letter boundary bonus"
+    },
+    {
+      "id": "case-062",
+      "category": "multi-term",
+      "query": "goo maps",
+      "label": "Google Maps",
+      "packageName": "com.google.android.apps.maps",
+      "expectedScore": 163,
+      "expectedTier": 2
+    },
+    {
+      "id": "case-063",
+      "category": "multi-term",
+      "query": "goo  maps",
+      "label": "Google Maps",
+      "packageName": "com.google.android.apps.maps",
+      "expectedScore": 163,
+      "expectedTier": 2,
+      "note": "whitespace runs invariant"
+    },
+    {
+      "id": "case-064",
+      "category": "multi-term",
+      "query": "goo\tmaps",
+      "label": "Google Maps",
+      "packageName": "com.google.android.apps.maps",
+      "expectedScore": 163,
+      "expectedTier": 2,
+      "note": "tab separator invariant"
+    },
+    {
+      "id": "case-065",
+      "category": "multi-term",
+      "query": "adg vpn",
+      "label": "AdGuard VPN",
+      "packageName": "com.adguard.vpn",
+      "expectedScore": 146,
+      "expectedTier": 2
+    },
+    {
+      "id": "case-066",
+      "category": "multi-term",
+      "query": "goo zzz",
+      "label": "Google Maps",
+      "packageName": "com.google.android.apps.maps",
+      "expectedScore": null,
+      "expectedTier": null,
+      "note": "every term required"
+    },
+    {
+      "id": "case-067",
+      "category": "non-match-floor",
+      "query": "xyz",
+      "label": "Gemini",
+      "packageName": "com.google.gemini",
+      "expectedScore": null,
+      "expectedTier": null
+    },
+    {
+      "id": "case-068",
+      "category": "non-match-floor",
+      "query": "qqqq",
+      "label": "Gemini",
+      "packageName": "com.google.gemini",
+      "expectedScore": null,
+      "expectedTier": null
+    },
+    {
+      "id": "case-069",
+      "category": "non-match-floor",
+      "query": "9999",
+      "label": "Gemini",
+      "packageName": "com.google.gemini",
+      "expectedScore": null,
+      "expectedTier": null
+    },
+    {
+      "id": "case-070",
+      "category": "non-match-floor",
+      "query": "zzzzzz",
+      "label": "Gemini",
+      "packageName": "com.google.gemini",
+      "expectedScore": null,
+      "expectedTier": null
+    },
+    {
+      "id": "case-071",
+      "category": "non-match-floor",
+      "query": "asdfjkl",
+      "label": "Gemini",
+      "packageName": "com.google.gemini",
+      "expectedScore": null,
+      "expectedTier": null
+    },
+    {
+      "id": "case-072",
+      "category": "non-match-floor",
+      "query": "gemx",
+      "label": "Gemini",
+      "packageName": "com.google.gemini",
+      "expectedScore": null,
+      "expectedTier": null
+    },
+    {
+      "id": "case-073",
+      "category": "non-match-floor",
+      "query": "img",
+      "label": "Gemini",
+      "packageName": "com.google.gemini",
+      "expectedScore": null,
+      "expectedTier": null
+    },
+    {
+      "id": "case-074",
+      "category": "package-fallback",
+      "query": "gmn",
+      "label": "Assistant",
+      "packageName": "com.google.gemini",
+      "expectedScore": 23,
+      "expectedTier": 2,
+      "note": "raw 47-24, clears minTermScore(3)=20"
+    },
+    {
+      "id": "case-075",
+      "category": "package-fallback",
+      "query": "fossify",
+      "label": "Gallery",
+      "packageName": "org.fossify.gallery",
+      "expectedScore": 122,
+      "expectedTier": 2
+    },
+    {
+      "id": "case-076",
+      "category": "preserved-pins",
+      "query": "gem",
+      "label": "Gemini",
+      "packageName": "com.google.gemini",
+      "expectedScore": 76,
+      "expectedTier": 1
+    },
+    {
+      "id": "case-077",
+      "category": "preserved-pins",
+      "query": "gmi",
+      "label": "Gemini",
+      "packageName": "com.google.gemini",
+      "expectedScore": 68,
+      "expectedTier": 2
+    },
+    {
+      "id": "case-078",
+      "category": "preserved-pins",
+      "query": "gmn",
+      "label": "Gemini",
+      "packageName": "com.google.gemini",
+      "expectedScore": 60,
+      "expectedTier": 2,
+      "note": "gem > gmi > gmn"
+    },
+    {
+      "id": "case-079",
+      "category": "preserved-pins",
+      "query": "",
+      "label": "Cam",
+      "packageName": "com.cam",
+      "expectedScore": 0,
+      "expectedTier": 2,
+      "note": "empty query scores 0, tier 2"
+    },
+    {
+      "id": "case-080",
+      "category": "preserved-pins",
+      "query": "g",
+      "label": "Gemini",
+      "packageName": "com.google.gemini",
+      "expectedScore": 36,
+      "expectedTier": 1
+    },
+    {
+      "id": "case-081",
+      "category": "preserved-pins",
+      "query": "nu",
+      "label": "Muse",
+      "packageName": "com.muse.app",
+      "expectedScore": null,
+      "expectedTier": null,
+      "note": "m<=2 allows no substitutions"
+    }
+  ],
+  "rankingCases": [
+    {
+      "id": "rank-rddt",
+      "query": "Rddt",
+      "items": [
+        {
+          "label": "RedReader",
+          "packageName": "org.quantumbadger.redreader",
+          "frecencyIndex": 0,
+          "expectedScore": 56,
+          "expectedTier": 2
+        },
+        {
+          "label": "Reddit",
+          "packageName": "com.reddit.frontpage",
+          "frecencyIndex": 5,
+          "expectedScore": 80,
+          "expectedTier": 2
+        }
+      ],
+      "expectedOrder": [
+        "Reddit",
+        "RedReader"
+      ]
+    },
+    {
+      "id": "rank-nuse",
+      "query": "Nuse",
+      "items": [
+        {
+          "label": "Pushover",
+          "packageName": "net.superblock.pushover",
+          "frecencyIndex": 0,
+          "expectedScore": null,
+          "expectedTier": null
+        },
+        {
+          "label": "Ouse",
+          "packageName": "com.example.ouse",
+          "frecencyIndex": 1,
+          "expectedScore": null,
+          "expectedTier": null
+        },
+        {
+          "label": "Muse",
+          "packageName": "com.muse.app",
+          "frecencyIndex": 3,
+          "expectedScore": 72,
+          "expectedTier": 2
+        }
+      ],
+      "expectedOrder": [
+        "Muse"
+      ]
+    },
+    {
+      "id": "rank-2pass",
+      "query": "2pass",
+      "items": [
+        {
+          "label": "KeePassDX",
+          "packageName": "com.kunzisoft.keepass.libre",
+          "frecencyIndex": 0,
+          "expectedScore": 79,
+          "expectedTier": 2
+        },
+        {
+          "label": "1Password",
+          "packageName": "com.agilebits.onepassword",
+          "frecencyIndex": 4,
+          "expectedScore": 95,
+          "expectedTier": 2
+        }
+      ],
+      "expectedOrder": [
+        "1Password",
+        "KeePassDX"
+      ]
+    },
+    {
+      "id": "rank-agv",
+      "query": "AGV",
+      "items": [
+        {
+          "label": "Agave",
+          "packageName": "com.example.agave",
+          "frecencyIndex": 0,
+          "expectedScore": 65,
+          "expectedTier": 2
+        },
+        {
+          "label": "AdGuard VPN",
+          "packageName": "com.adguard.vpn",
+          "frecencyIndex": 2,
+          "expectedScore": 83,
+          "expectedTier": 2
+        }
+      ],
+      "expectedOrder": [
+        "AdGuard VPN",
+        "Agave"
+      ]
+    },
+    {
+      "id": "rank-sgv",
+      "query": "sgv",
+      "items": [
+        {
+          "label": "Voice",
+          "packageName": "com.google.android.apps.googlevoice",
+          "frecencyIndex": 0,
+          "expectedScore": null,
+          "expectedTier": null
+        },
+        {
+          "label": "AdGuard",
+          "packageName": "com.adguard.android",
+          "frecencyIndex": 1,
+          "expectedScore": null,
+          "expectedTier": null
+        },
+        {
+          "label": "AdGuard VPN",
+          "packageName": "com.adguard.vpn",
+          "frecencyIndex": 6,
+          "expectedScore": 50,
+          "expectedTier": 2
+        }
+      ],
+      "expectedOrder": [
+        "AdGuard VPN"
+      ]
+    },
+    {
+      "id": "rank-cam",
+      "query": "cam",
+      "items": [
+        {
+          "label": "Photos",
+          "packageName": "com.cam.photos",
+          "frecencyIndex": 0,
+          "expectedScore": 42,
+          "expectedTier": 2
+        },
+        {
+          "label": "Scam Shield",
+          "packageName": "com.example.scamshield",
+          "frecencyIndex": 1,
+          "expectedScore": 53,
+          "expectedTier": 2
+        },
+        {
+          "label": "Camera",
+          "packageName": "com.example.camera",
+          "frecencyIndex": 2,
+          "expectedScore": 76,
+          "expectedTier": 1
+        },
+        {
+          "label": "Cam",
+          "packageName": "com.cam",
+          "frecencyIndex": 3,
+          "expectedScore": 108,
+          "expectedTier": 0
+        }
+      ],
+      "expectedOrder": [
+        "Cam",
+        "Camera",
+        "Scam Shield",
+        "Photos"
+      ]
+    },
+    {
+      "id": "rank-gm",
+      "query": "gm",
+      "items": [
+        {
+          "label": "Google Maps",
+          "packageName": "com.google.android.apps.maps",
+          "frecencyIndex": 0,
+          "expectedScore": 55,
+          "expectedTier": 2
+        },
+        {
+          "label": "Gmail",
+          "packageName": "com.google.android.gm",
+          "frecencyIndex": 1,
+          "expectedScore": 56,
+          "expectedTier": 1
+        }
+      ],
+      "expectedOrder": [
+        "Gmail",
+        "Google Maps"
+      ]
+    },
+    {
+      "id": "rank-GM",
+      "query": "GM",
+      "items": [
+        {
+          "label": "Google Maps",
+          "packageName": "com.google.android.apps.maps",
+          "frecencyIndex": 0,
+          "expectedScore": 61,
+          "expectedTier": 2
+        },
+        {
+          "label": "Gmail",
+          "packageName": "com.google.android.gm",
+          "frecencyIndex": 1,
+          "expectedScore": 56,
+          "expectedTier": 1
+        }
+      ],
+      "expectedOrder": [
+        "Gmail",
+        "Google Maps"
+      ]
+    },
+    {
+      "id": "rank-yt",
+      "query": "yt",
+      "items": [
+        {
+          "label": "Yeti",
+          "packageName": "com.example.yeti",
+          "frecencyIndex": 0,
+          "expectedScore": 48,
+          "expectedTier": 2
+        },
+        {
+          "label": "YouTube",
+          "packageName": "com.google.android.youtube",
+          "frecencyIndex": 1,
+          "expectedScore": 55,
+          "expectedTier": 2
+        }
+      ],
+      "expectedOrder": [
+        "YouTube",
+        "Yeti"
+      ]
+    },
+    {
+      "id": "rank-ag-tie",
+      "query": "ag",
+      "items": [
+        {
+          "label": "AdGuard",
+          "packageName": "com.adguard.android",
+          "frecencyIndex": 5,
+          "expectedScore": 55,
+          "expectedTier": 2
+        },
+        {
+          "label": "AdGuard VPN",
+          "packageName": "com.adguard.vpn",
+          "frecencyIndex": 2,
+          "expectedScore": 55,
+          "expectedTier": 2
+        }
+      ],
+      "expectedOrder": [
+        "AdGuard VPN",
+        "AdGuard"
+      ]
+    }
+  ]
+}
