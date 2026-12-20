@@ -1,7 +1,6 @@
 package org.fossify.home.dikciz
 
 import android.util.AtomicFile
-import android.util.Base64
 import at.favre.lib.crypto.bcrypt.BCrypt
 import java.io.File
 import java.io.FileOutputStream
@@ -59,12 +58,88 @@ internal class DikcizRemoteAccessAuth(
     privateDirectory: File,
     legacyConfigurationDirectory: File,
     private val logger: DikcizLogger,
+    private val recordStorage: RecordStorage = AndroidAtomicRecordStorage,
+    lineageStorage: LineageStorage? = null,
+    logSink: LogSink? = null,
 ) {
+    /**
+     * Record-IO seam (FT-1): production uses [AndroidAtomicRecordStorage]
+     * (AtomicFile + fd.sync(), byte-identical to the pre-seam code);
+     * JVM unit tests inject a plain-file implementation because
+     * android.util.AtomicFile is stubbed off-device. The lineage and
+     * log seams exist for the same reason: DikcizTokenLineageStore
+     * writes through AtomicFile, and DikcizLogger's logcat call throws
+     * the android stub before the record is enqueued, so neither can
+     * run in a JVM test. Defaults delegate to the production classes
+     * unchanged; only tests override them.
+     */
+    internal interface RecordStorage {
+        fun read(file: File): ByteArray?
+        fun write(file: File, bytes: ByteArray)
+        fun delete(file: File): Boolean
+    }
+
+    internal interface LineageStorage {
+        fun read(): DikcizTokenLineageStore.State?
+        fun write(state: DikcizTokenLineageStore.State)
+    }
+
+    internal interface LogSink {
+        fun info(event: String, fields: Map<String, Any>)
+        fun warn(event: String, fields: Map<String, Any>)
+    }
+
+    private object AndroidAtomicRecordStorage : RecordStorage {
+        override fun read(file: File): ByteArray? =
+            AtomicFile(file).openRead().use { input ->
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(4096)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    output.write(buffer, 0, count)
+                    // Cap at one byte past the limit: the caller
+                    // rejects oversized records without this ever
+                    // buffering an unbounded file.
+                    if (output.size() > DikcizRemoteAccessAuth.MAXIMUM_RECORD_BYTES) break
+                }
+                output.toByteArray()
+            }
+
+        override fun write(file: File, bytes: ByteArray) {
+            val atomicFile = AtomicFile(file)
+            var output: FileOutputStream? = null
+            try {
+                output = atomicFile.startWrite()
+                output.write(bytes)
+                output.fd.sync()
+                atomicFile.finishWrite(output)
+            } catch (exception: Exception) {
+                output?.let(atomicFile::failWrite)
+                throw exception
+            }
+        }
+
+        override fun delete(file: File): Boolean = AtomicFile(file).delete()
+    }
+
+    private class AndroidLineageStorage(file: File) : LineageStorage {
+        private val delegate = DikcizTokenLineageStore(file)
+        override fun read(): DikcizTokenLineageStore.State? = delegate.read()
+        override fun write(state: DikcizTokenLineageStore.State) = delegate.write(state)
+    }
+
     // Hardened fork: auth record lives in private app storage, never shared
     // /sdcard, where any all-files app could delete it to restore open access.
     private val recordFile = File(privateDirectory, "$CONTROL_DIRECTORY_NAME/$RECORD_FILE_NAME")
     private val legacyRecordFile =
         File(legacyConfigurationDirectory, "$CONTROL_DIRECTORY_NAME/$RECORD_FILE_NAME")
+    private val lineageStore: LineageStorage = lineageStorage
+        ?: AndroidLineageStorage(File(recordFile.parentFile, LINEAGE_FILE_NAME))
+    private val log: LogSink = logSink ?: object : LogSink {
+        override fun info(event: String, fields: Map<String, Any>) = logger.info(event, fields)
+        override fun warn(event: String, fields: Map<String, Any>) = logger.warn(event, fields)
+    }
 
     init {
         migrateLegacyRecord()
@@ -79,7 +154,7 @@ internal class DikcizRemoteAccessAuth(
             legacyRecordFile.delete()
             File(legacyRecordFile.path + ".bak").delete()
             File(legacyRecordFile.path + ".new").delete()
-            logger.info("remote_auth_record_migrated", mapOf("from" to "shared_storage"))
+            log.info("remote_auth_record_migrated", mapOf("from" to "shared_storage"))
         } catch (_: Exception) {
             // Migration failure leaves the legacy record in place; auth still
             // fails closed below until a password is set from the phone.
@@ -87,7 +162,6 @@ internal class DikcizRemoteAccessAuth(
     }
 
     private val lockFile = File(recordFile.parentFile, "$RECORD_FILE_NAME.lock")
-    private val lineageStore = DikcizTokenLineageStore(File(recordFile.parentFile, LINEAGE_FILE_NAME))
     private val attenuationCache = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
 
     private sealed interface Caller {
@@ -132,7 +206,7 @@ internal class DikcizRemoteAccessAuth(
                 state
             }
         } catch (_: Exception) {
-            logger.warn("token_lineage_unavailable", emptyMap())
+            log.warn("token_lineage_unavailable", emptyMap())
             null
         }
     }
@@ -189,6 +263,15 @@ internal class DikcizRemoteAccessAuth(
     }
 
     private fun <T> locked(write: Boolean = false, action: () -> T): T = synchronized(RECORD_LOCK) {
+        // Reentrant on the holding thread: credential currency
+        // checks (DikcizRemoteAccess.isCurrent) re-enter locked()
+        // from inside executeRemoteCommand's write lock. The
+        // synchronized RECORD_LOCK already allows that; a second
+        // FileChannel.lock() from the same JVM does not
+        // (OverlappingFileLockException off-device, and flock
+        // semantics on-device are not a contract to rely on).
+        // The outer lock still excludes other processes.
+        if (LOCK_DEPTH.get() > 0) return@synchronized action()
         if (!write && !recordExists()) return@synchronized action()
         val parent = recordFile.parentFile
             ?: throw DikcizRemoteAccessAuthException(ERROR_RECORD_WRITE, MESSAGE_RECORD_WRITE_FAILED)
@@ -196,7 +279,14 @@ internal class DikcizRemoteAccessAuth(
             throw DikcizRemoteAccessAuthException(ERROR_RECORD_WRITE, MESSAGE_RECORD_WRITE_FAILED)
         }
         FileOutputStream(lockFile, true).channel.use { channel ->
-            channel.lock().use { action() }
+            channel.lock().use {
+                LOCK_DEPTH.set(LOCK_DEPTH.get() + 1)
+                try {
+                    action()
+                } finally {
+                    LOCK_DEPTH.set(LOCK_DEPTH.get() - 1)
+                }
+            }
         }
     }
 
@@ -269,8 +359,13 @@ internal class DikcizRemoteAccessAuth(
         // gains access and no credential is destroyed. Only
         // clearing the record (which deletes the tokens with
         // it) still requires revoking them first.
+        // Capture the actor BEFORE the write: pausing flips
+        // record.enabled to false, after which resolveUnlocked
+        // fail-closed returns null and the log would lose the
+        // owner identity to the generic remote actor.
+        val actorId = resolveUnlocked(authorization)?.id ?: ACTOR_REMOTE
         writeRecord(record.copy(enabled = enabled))
-        logger.info(EVENT_REMOTE_AUTH_CHANGED, mapOf(FIELD_ACTOR to (resolveUnlocked(authorization)?.id ?: ACTOR_REMOTE), FIELD_ENABLED to enabled))
+        log.info(EVENT_REMOTE_AUTH_CHANGED, mapOf(FIELD_ACTOR to actorId, FIELD_ENABLED to enabled))
         restartCallback?.invoke()
         record.copy(enabled = enabled).let { RecordState.Valid(it).status(recordFile.absolutePath).toJson() }
     }
@@ -408,10 +503,9 @@ internal class DikcizRemoteAccessAuth(
                     createdAt = System.currentTimeMillis(),
                 )
                 lineageStore.write(lineage.copy(rows = lineageRows))
-                createdSecret = "dkt1.$id." + Base64.encodeToString(
-                    ByteArray(TOKEN_SECRET_BYTES).also(RANDOM::nextBytes),
-                    Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP,
-                )
+                createdSecret = "dkt1.$id." + java.util.Base64.getUrlEncoder()
+                    .withoutPadding()
+                    .encodeToString(ByteArray(TOKEN_SECRET_BYTES).also(RANDOM::nextBytes))
                 changed = TokenRecord(
                     id, request.getString(KEY_NAME).trim(), permissions,
                     true, System.currentTimeMillis(), digest(createdSecret), rules,
@@ -440,10 +534,9 @@ internal class DikcizRemoteAccessAuth(
                 if (action == ACTION_REVOKE) {
                     updated.removeAt(index)
                 } else if (action == DikcizRemotePolicy.ACTION_ROTATE) {
-                    createdSecret = "dkt1.${previous.id}." + Base64.encodeToString(
-                        ByteArray(TOKEN_SECRET_BYTES).also(RANDOM::nextBytes),
-                        Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP,
-                    )
+                    createdSecret = "dkt1.${previous.id}." + java.util.Base64.getUrlEncoder()
+                        .withoutPadding()
+                        .encodeToString(ByteArray(TOKEN_SECRET_BYTES).also(RANDOM::nextBytes))
                     changed = previous.copy(digest = digest(createdSecret))
                     updated[index] = changed
                 } else {
@@ -536,7 +629,7 @@ internal class DikcizRemoteAccessAuth(
         } else if (lineageRows != rows) {
             lineageStore.write(lineage.copy(rows = lineageRows))
         }
-        logger.info("remote_token_changed", mapOf(
+        log.info("remote_token_changed", mapOf(
             FIELD_ACTOR to caller.label, KEY_ACTION to action, KEY_ID to (changed?.id ?: request.optString(KEY_ID)),
             KEY_PERMISSIONS to changed?.permissions.orEmpty().sorted(), FIELD_ENABLED to (changed?.enabled ?: false),
         ))
@@ -612,7 +705,7 @@ internal class DikcizRemoteAccessAuth(
                     },
                 ),
             )
-            logger.info(
+            log.info(
                 "remote_tokens_pruned_expired",
                 mapOf(
                     FIELD_ACTOR to (caller?.id ?: ACTOR_PHONE),
@@ -651,7 +744,7 @@ internal class DikcizRemoteAccessAuth(
             locked(write = true) {
                 writeRecord(AuthRecord(enabled = true, verifier = verifier, tokens = readState().record?.tokens.orEmpty()))
             }
-            logger.info(EVENT_REMOTE_AUTH_CHANGED, mapOf(FIELD_ACTOR to ACTOR_PHONE, FIELD_ENABLED to true))
+            log.info(EVENT_REMOTE_AUTH_CHANGED, mapOf(FIELD_ACTOR to ACTOR_PHONE, FIELD_ENABLED to true))
         } finally {
             password.fill(PASSWORD_CLEAR_CHARACTER)
         }
@@ -666,19 +759,19 @@ internal class DikcizRemoteAccessAuth(
     fun setEnabledFromPhone(enabled: Boolean) = locked(write = true) {
         val record = requireValidRecord()
         writeRecord(record.copy(enabled = enabled))
-        logger.info(EVENT_REMOTE_AUTH_CHANGED, mapOf(FIELD_ACTOR to ACTOR_PHONE, FIELD_ENABLED to enabled))
+        log.info(EVENT_REMOTE_AUTH_CHANGED, mapOf(FIELD_ACTOR to ACTOR_PHONE, FIELD_ENABLED to enabled))
     }
 
     fun clearPasswordFromPhone() = locked(write = true) {
         if (!recordExists()) return@locked
         readState().record?.let { requireMayClear(it) }
         try {
-            AtomicFile(recordFile).delete()
+            recordStorage.delete(recordFile)
             if (recordExists()) throw IllegalStateException(MESSAGE_CLEAR_FAILED)
         } catch (_: Exception) {
             throw DikcizRemoteAccessAuthException(ERROR_RECORD_WRITE, MESSAGE_CLEAR_FAILED)
         }
-        logger.info(EVENT_REMOTE_AUTH_CLEARED, mapOf(FIELD_ACTOR to ACTOR_PHONE))
+        log.info(EVENT_REMOTE_AUTH_CLEARED, mapOf(FIELD_ACTOR to ACTOR_PHONE))
     }
 
     /**
@@ -758,15 +851,9 @@ internal class DikcizRemoteAccessAuth(
         if (serialized.toByteArray(StandardCharsets.UTF_8).size > MAXIMUM_RECORD_BYTES) {
             throw DikcizRemoteAccessAuthException(ERROR_RECORD_WRITE, "Access-token record exceeds storage capacity")
         }
-        val atomicFile = AtomicFile(recordFile)
-        var output: FileOutputStream? = null
         try {
-            output = atomicFile.startWrite()
-            output.write(serialized.toByteArray(StandardCharsets.UTF_8))
-            output.fd.sync()
-            atomicFile.finishWrite(output)
+            recordStorage.write(recordFile, serialized.toByteArray(StandardCharsets.UTF_8))
         } catch (exception: Exception) {
-            output?.let(atomicFile::failWrite)
             throw DikcizRemoteAccessAuthException(ERROR_RECORD_WRITE, MESSAGE_RECORD_WRITE_FAILED)
         }
     }
@@ -825,17 +912,8 @@ internal class DikcizRemoteAccessAuth(
     private fun readState(): RecordState {
         if (!recordExists()) return RecordState.Missing
         val document = try {
-            val bytes = AtomicFile(recordFile).openRead().use { input ->
-                val output = java.io.ByteArrayOutputStream()
-                val buffer = ByteArray(4096)
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    output.write(buffer, 0, count)
-                    if (output.size() > MAXIMUM_RECORD_BYTES) return RecordState.Invalid
-                }
-                output.toByteArray()
-            }
+            val bytes = recordStorage.read(recordFile) ?: return RecordState.Invalid
+            if (bytes.size > MAXIMUM_RECORD_BYTES) return RecordState.Invalid
             if (bytes.size < MINIMUM_RECORD_BYTES) return RecordState.Invalid
             JSONObject(String(bytes, StandardCharsets.UTF_8))
         } catch (_: JSONException) {
@@ -879,7 +957,7 @@ internal class DikcizRemoteAccessAuth(
                             val key = token.id + ":" +
                                 token.droppedPermissions.joinToString(",")
                             if (DROPPED_GRANT_WARNINGS.add(key)) {
-                                logger.warn(
+                                log.warn(
                                     "remote_token_grants_dropped",
                                     mapOf(
                                         "tokenId" to token.id,
@@ -1109,11 +1187,14 @@ internal class DikcizRemoteAccessAuth(
         const val ERROR_LINEAGE_UNAVAILABLE = "remote_token_lineage_unavailable"
         const val ERROR_LINEAGE_MISSING = "remote_token_lineage_missing"
         private val RECORD_LOCK = Any()
+        private val LOCK_DEPTH = object : ThreadLocal<Int>() {
+            override fun initialValue(): Int = 0
+        }
         private val DROPPED_GRANT_WARNINGS =
             java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
         private val RANDOM = SecureRandom()
         private val TOKEN_PATTERN = Regex("dkt1\\.([a-f0-9]{16})\\.[A-Za-z0-9_-]{43}")
-        private const val OWNER_ID = "owner"
+        internal const val OWNER_ID = "owner"
         private const val TOKEN_RECORD_VERSION = 2
         private const val MAXIMUM_TOKENS = 32
         private const val TOKEN_ID_BYTES = 8
