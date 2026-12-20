@@ -165,7 +165,7 @@ internal object DikcizConnectivityCheck {
      * RestOfWorld only). https_url goes first so a partial
      * write already points the primary probe at the target
      * profile's endpoint (or back to stock); the auxiliary
-     * other_*/probe_specs/server keys are deleted on every
+     * auxiliary/probe_specs/server keys are deleted on every
      * write so a leftover override cannot keep the result
      * Custom.
      */
