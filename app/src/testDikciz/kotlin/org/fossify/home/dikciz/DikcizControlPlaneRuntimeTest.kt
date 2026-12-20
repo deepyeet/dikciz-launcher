@@ -6,6 +6,8 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -507,5 +509,261 @@ class DikcizControlPlaneRuntimeTest {
         assertFalse("mcpControlPlane.stop()" in onDestroy)
         assertFalse("automationControlPlane.stop()" in onDestroy)
         assertTrue("decision.keepRunning" in onDestroy)
+    }
+
+    // ---- B-1/B-2 regression: destroy -> recreate transitions ----
+
+    /** Simulates the dying activity's identity-guarded clears. */
+    private fun clearProcessCallbacks() {
+        DikcizRemoteAccessAuth.restartCallback = null
+        DikcizLifecycle.healCallback = null
+        DikcizAccessibilityDemandCoordinator.remoteDemandProvider =
+            null
+    }
+
+    private fun assertProcessCallbacksInstalled() {
+        assertSame(
+            DikcizControlPlaneRuntime.authRestartCallback,
+            DikcizRemoteAccessAuth.restartCallback,
+        )
+        assertSame(
+            DikcizControlPlaneRuntime.healCallback,
+            DikcizLifecycle.healCallback,
+        )
+        assertSame(
+            DikcizControlPlaneRuntime.remoteDemandProvider,
+            DikcizAccessibilityDemandCoordinator
+                .remoteDemandProvider,
+        )
+    }
+
+    private fun assertProcessCallbacksCleared() {
+        assertNull(DikcizRemoteAccessAuth.restartCallback)
+        assertNull(DikcizLifecycle.healCallback)
+        assertNull(
+            DikcizAccessibilityDemandCoordinator
+                .remoteDemandProvider,
+        )
+    }
+
+    @Test
+    fun stopDecisionDestroyThenRecreateRestoresProcessCallbacks() {
+        val runtime = DikcizControlPlaneRuntime
+        // First Home in the process: attach installs callbacks.
+        assertEquals(
+            DikcizControlPlaneRuntime.StartDrive.NONE,
+            runtime.onUiAttachedCore(FakeDelegate("ui-a")),
+        )
+        assertProcessCallbacksInstalled()
+        // Keepalive off, permanent destroy: the activity
+        // identity-clears all three callbacks and the stop-rule
+        // table stops everything. Nothing re-registers them
+        // while stopped/detached.
+        clearProcessCallbacks()
+        val destroyed = runtime.onUiDestroyedCore(
+            uiInstanceId = "ui-a",
+            recreating = false,
+            keepaliveEnabled = false,
+            stopOptOutLatched = false,
+            isDefaultHome = true,
+        )
+        assertTrue(destroyed.decision.stopListeners)
+        assertTrue(destroyed.decision.stopTsnet)
+        assertEquals(
+            DikcizControlPlaneRuntime.StartDrive.NONE,
+            destroyed.startDrive,
+        )
+        assertFalse(runtime.uiAttached)
+        assertProcessCallbacksCleared()
+        // Reopen Home in the same process (init early-returns):
+        // attach must restore auth-pause restart, listenerHeal
+        // and accessibility remote demand.
+        assertEquals(
+            DikcizControlPlaneRuntime.StartDrive.NONE,
+            runtime.onUiAttachedCore(FakeDelegate("ui-b")),
+        )
+        assertEquals("ui-b", runtime.uiInstanceId)
+        assertProcessCallbacksInstalled()
+    }
+
+    @Test
+    fun detachedRetryPendingThenAttachDrivesAttachedStart() {
+        val runtime = DikcizControlPlaneRuntime
+        // Detached bind failure scheduled the runtime retry;
+        // the user opens Home before it fires. Attach consumes
+        // the retry and drives the attached start path instead
+        // of the activity start path returning on the flag and
+        // the retry later no-oping because UI is attached.
+        runtime.isControlPlaneStartRetryScheduled = true
+        val drive = runtime.onUiAttachedCore(FakeDelegate("ui-a"))
+        assertEquals(
+            DikcizControlPlaneRuntime.StartDrive.ATTACHED,
+            drive,
+        )
+        assertFalse(runtime.isControlPlaneStartRetryScheduled)
+        assertProcessCallbacksInstalled()
+    }
+
+    @Test
+    fun attachedRetryPendingThenKeepRunningDestroyDrivesDetached() {
+        val runtime = DikcizControlPlaneRuntime
+        runtime.onUiAttachedCore(FakeDelegate("ui-a"))
+        // Attached bind failure scheduled the (now runtime-owned)
+        // retry; Home is permanently destroyed with keepalive on
+        // before it fires. The destroy transition consumes the
+        // retry, restores the callbacks the dying activity
+        // cleared, and drives the detached start — the headless
+        // listeners must come up.
+        runtime.isControlPlaneStartRetryScheduled = true
+        clearProcessCallbacks()
+        val destroyed = runtime.onUiDestroyedCore(
+            uiInstanceId = "ui-a",
+            recreating = false,
+            keepaliveEnabled = true,
+            stopOptOutLatched = false,
+            isDefaultHome = true,
+        )
+        assertTrue(destroyed.decision.keepRunning)
+        assertEquals(
+            DikcizControlPlaneRuntime.StartDrive.DETACHED,
+            destroyed.startDrive,
+        )
+        assertTrue(destroyed.retryConsumed)
+        assertFalse(runtime.isControlPlaneStartRetryScheduled)
+        assertFalse(runtime.uiAttached)
+        assertProcessCallbacksInstalled()
+    }
+
+    @Test
+    fun stopAndRecreatingDestroysConsumeRetryDriveNothing() {
+        val runtime = DikcizControlPlaneRuntime
+        // Stop-decision destroy with a retry pending: consumed,
+        // nothing driven (the retry must not resurrect listeners
+        // after the stop).
+        runtime.onUiAttachedCore(FakeDelegate("ui-a"))
+        runtime.isControlPlaneStartRetryScheduled = true
+        clearProcessCallbacks()
+        val stopped = runtime.onUiDestroyedCore(
+            uiInstanceId = "ui-a",
+            recreating = false,
+            keepaliveEnabled = true,
+            stopOptOutLatched = true,
+            isDefaultHome = true,
+        )
+        assertTrue(stopped.decision.stopListeners)
+        assertEquals(
+            DikcizControlPlaneRuntime.StartDrive.NONE,
+            stopped.startDrive,
+        )
+        assertTrue(stopped.retryConsumed)
+        assertFalse(runtime.isControlPlaneStartRetryScheduled)
+
+        // Recreating destroy with keepalive off: keep-running
+        // only because a replacement is imminent, so no detached
+        // start is driven against the opt-out; the replacement
+        // attach restores callbacks and its own start path runs
+        // (no retry left to consume).
+        runtime.onUiAttachedCore(FakeDelegate("ui-b"))
+        runtime.isControlPlaneStartRetryScheduled = true
+        clearProcessCallbacks()
+        val recreating = runtime.onUiDestroyedCore(
+            uiInstanceId = "ui-b",
+            recreating = true,
+            keepaliveEnabled = false,
+            stopOptOutLatched = false,
+            isDefaultHome = true,
+        )
+        assertTrue(recreating.decision.keepRunning)
+        assertEquals(
+            DikcizControlPlaneRuntime.StartDrive.NONE,
+            recreating.startDrive,
+        )
+        assertTrue(recreating.retryConsumed)
+        assertFalse(runtime.isControlPlaneStartRetryScheduled)
+        assertEquals(
+            DikcizControlPlaneRuntime.StartDrive.NONE,
+            runtime.onUiAttachedCore(FakeDelegate("ui-c")),
+        )
+        assertProcessCallbacksInstalled()
+    }
+
+    @Test
+    fun staleDestroyDoesNotConsumeReplacementRetry() {
+        val runtime = DikcizControlPlaneRuntime
+        runtime.onUiAttachedCore(FakeDelegate("ui-a"))
+        // Replacement attaches first; its era schedules a retry.
+        // The stale instance's destroy must neither detach the
+        // replacement nor consume its retry.
+        runtime.onUiAttachedCore(FakeDelegate("ui-b"))
+        runtime.isControlPlaneStartRetryScheduled = true
+        val stale = runtime.onUiDestroyedCore(
+            uiInstanceId = "ui-a",
+            recreating = true,
+            keepaliveEnabled = false,
+            stopOptOutLatched = false,
+            isDefaultHome = true,
+        )
+        assertTrue(stale.decision.keepRunning)
+        assertEquals(
+            DikcizControlPlaneRuntime.StartDrive.NONE,
+            stale.startDrive,
+        )
+        assertFalse(stale.retryConsumed)
+        assertTrue(runtime.isControlPlaneStartRetryScheduled)
+        assertEquals("ui-b", runtime.uiInstanceId)
+        assertProcessCallbacksInstalled()
+    }
+
+    @Test
+    fun singleRuntimeRetryRunnableWiring() {
+        val runtime = source(
+            "src/dikciz/kotlin/org/fossify/home/dikciz/" +
+                "DikcizControlPlaneRuntime.kt",
+        )
+        // Attach restores callbacks via the core transition and
+        // drives the attached start when a retry was pending.
+        val onUiAttached = runtime
+            .substringAfter(
+                "fun onUiAttached(delegate: UiDelegate",
+            )
+            .substringBefore("fun onUiDestroyed(")
+        assertTrue("onUiAttachedCore(delegate)" in onUiAttached)
+        assertTrue("StartDrive.ATTACHED" in onUiAttached)
+        assertTrue("delegate.startControlPlanesUi()" in onUiAttached)
+        // Destroy goes through the core transition and re-drives
+        // the detached start behind the stop-rule guard.
+        val onUiDestroyed = runtime
+            .substringAfter("fun onUiDestroyed(")
+            .substringBefore("private fun registerProcessCallbacks()")
+        assertTrue("onUiDestroyedCore(" in onUiDestroyed)
+        assertTrue("StartDrive.DETACHED" in onUiDestroyed)
+        assertTrue("detachedStartAllowed()" in onUiDestroyed)
+        // One retry runnable routes by attach state at fire time.
+        val retry = runtime
+            .substringAfter("private val retryStartRunnable")
+            .substringBefore("fun scheduleControlPlaneStartRetry()")
+        assertTrue("delegate.startControlPlanesUi()" in retry)
+        assertTrue("detachedStartAllowed()" in retry)
+        assertTrue("startControlPlanes()" in retry)
+        // The activity has no second retry runnable/flag writer:
+        // it schedules/cancels through the runtime only, and
+        // onDestroy no longer removes a retry runnable.
+        val activity = source(
+            "src/dikciz/kotlin/org/fossify/home/dikciz/" +
+                "DikcizHomeActivity.kt",
+        )
+        assertFalse("retryControlPlaneStartRunnable" in activity)
+        assertTrue(
+            "DikcizControlPlaneRuntime" +
+                ".scheduleControlPlaneStartRetry()" in activity,
+        )
+        assertTrue(
+            "DikcizControlPlaneRuntime" +
+                ".cancelControlPlaneStartRetry()" in activity,
+        )
+        val onDestroy = activity
+            .substringAfter("override fun onDestroy() {")
+            .substringBefore("override fun onRequestPermissionsResult(")
+        assertFalse("removeCallbacks(retry" in onDestroy)
     }
 }

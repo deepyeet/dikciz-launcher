@@ -535,10 +535,10 @@ class DikcizHomeActivity : Activity() {
     private var horizontalIndicatorEligible = false
     private var verticalIndicatorEligible = false
     private val hidePageIndicatorsRunnable = Runnable { hidePageIndicators() }
-    private val retryControlPlaneStartRunnable = Runnable {
-        isControlPlaneStartRetryScheduled = false
-        startControlPlanesIfNeeded()
-    }
+    // The control-plane start retry (flag + runnable + delay
+    // policy) is runtime-owned: attached and detached bind
+    // failures share it, and attach/destroy transitions cancel
+    // and re-drive it. No activity-local retry runnable.
 
     private val isSafeMode: Boolean
         get() = intent.getBooleanExtra(EXTRA_SAFE_MODE, false)
@@ -622,9 +622,10 @@ class DikcizHomeActivity : Activity() {
         }
         // T3-1: attach as UI delegate. The runtime owns the
         // planes, callbacks and demand provider; mirrors below
-        // keep the identity-guarded destroy clears working, and
-        // the runtime re-registers its callbacks when the
-        // listeners keep running past this activity.
+        // keep the identity-guarded destroy clears working.
+        // Attach re-registers the process callbacks (a previous
+        // stop-decision destroy cleared them in this process)
+        // and re-drives start if a detached retry was pending.
         DikcizControlPlaneRuntime.onUiAttached(
             uiDelegate,
             // Real release version (dikciz flavor versionName is
@@ -3668,8 +3669,9 @@ class DikcizHomeActivity : Activity() {
         // Identity guards (B4): a dying instance during Activity
         // recreation must not clear callbacks the recreated
         // instance already registered. The callbacks themselves
-        // are runtime-owned; the runtime re-registers them when
-        // the listeners keep running.
+        // are runtime-owned; the runtime re-registers them on a
+        // keep-running destroy and on the next attach after a
+        // stop-decision destroy.
         if (lifecycleHealCallback != null &&
             DikcizLifecycle.healCallback === lifecycleHealCallback
         ) {
@@ -3704,7 +3706,11 @@ class DikcizHomeActivity : Activity() {
         dockExecutor.shutdown()
         catalogueExecutor.shutdown()
         mainHandler.removeCallbacks(hidePageIndicatorsRunnable)
-        mainHandler.removeCallbacks(retryControlPlaneStartRunnable)
+        // The start retry is runtime-owned: onUiDestroyed below
+        // consumes/cancels it and re-drives the detached start
+        // when keepalive still owes headless listeners. Removing
+        // it here without clearing the shared flag stranded the
+        // headless start.
         mainHandler.removeCallbacks(agentCardTimerRunnable)
         if (wasCurrentDelegate) {
             DikcizAccessibilityAutomation.publishAgentCardBounds(null)
@@ -4486,7 +4492,7 @@ class DikcizHomeActivity : Activity() {
         if (!automationStarted || !mcpStarted) {
             automationControlPlane.stop()
             mcpControlPlane.stop()
-            scheduleControlPlaneStartRetry()
+            DikcizControlPlaneRuntime.scheduleControlPlaneStartRetry()
             return
         }
         DikcizAutomationEventBus.setRemoteEventListener(
@@ -4874,8 +4880,7 @@ class DikcizHomeActivity : Activity() {
         // stale-instance restart paths are isDestroyed-guarded).
         DikcizTsnetNode.stopAsync()
         DikcizControlPlaneService.setListenersRunning(this, false)
-        mainHandler.removeCallbacks(retryControlPlaneStartRunnable)
-        isControlPlaneStartRetryScheduled = false
+        DikcizControlPlaneRuntime.cancelControlPlaneStartRetry()
         DikcizAutomationEventBus.setRemoteEventListener(applicationContext, null)
         mcpControlPlane.stop()
         automationControlPlane.stop()
@@ -4883,20 +4888,6 @@ class DikcizHomeActivity : Activity() {
         DikcizRuntimeState.transports = null
         controlPlaneStartAttemptsRemaining = CONTROL_PLANE_START_ATTEMPTS
         startControlPlanesIfNeeded()
-    }
-
-    private fun scheduleControlPlaneStartRetry() {
-        val delayMilliseconds = if (controlPlaneStartAttemptsRemaining == NO_CONTROL_PLANE_START_ATTEMPTS) {
-            CONTROL_PLANE_RECOVERY_RETRY_DELAY_MILLISECONDS
-        } else {
-            controlPlaneStartAttemptsRemaining -= ONE_CONTROL_PLANE_START_ATTEMPT
-            CONTROL_PLANE_START_RETRY_DELAY_MILLISECONDS
-        }
-        isControlPlaneStartRetryScheduled = true
-        mainHandler.postDelayed(
-            retryControlPlaneStartRunnable,
-            delayMilliseconds,
-        )
     }
 
     private fun startConfigurationObserver() {
@@ -9651,8 +9642,7 @@ class DikcizHomeActivity : Activity() {
     }
 
     private fun performLauncherHandoff(targetPackage: String) {
-        mainHandler.removeCallbacks(retryControlPlaneStartRunnable)
-        isControlPlaneStartRetryScheduled = false
+        DikcizControlPlaneRuntime.cancelControlPlaneStartRetry()
         // Stop-rule table: listeners, tsnet, FGS and the
         // automation service stop atomically before the target
         // launcher is started.
@@ -26303,10 +26293,6 @@ class DikcizHomeActivity : Activity() {
         const val LAUNCHER_HANDOFF_POLL_MILLISECONDS = 250L
         const val LAUNCHER_HANDOFF_CONNECT_TIMEOUT_MILLISECONDS = 250
         const val CONTROL_PLANE_START_ATTEMPTS = 3
-        const val CONTROL_PLANE_RECOVERY_RETRY_DELAY_MILLISECONDS = 30_000L
-        const val NO_CONTROL_PLANE_START_ATTEMPTS = 0
-        const val ONE_CONTROL_PLANE_START_ATTEMPT = 1
-        const val CONTROL_PLANE_START_RETRY_DELAY_MILLISECONDS = 500L
         const val WIDGET_PICKER_CHILD_INDENT_DP = 12
         const val WIDGET_PICKER_ICON_SIZE_DP = 40
         const val WIDGET_PICKER_PREVIEW_HEIGHT_DP = 72

@@ -160,7 +160,16 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
         fun restartControlPlanesUi()
     }
 
-    /** Lifecycle exits pinned by the v4 stop-rule table. */
+    /**
+     * Lifecycle exits pinned by the v4 stop-rule table.
+     * [RemoteAuthPaused] and [Restart] are table-only rows: no
+     * production caller applies them through [applyStopDecision].
+     * The wired paths are behaviorally equivalent —
+     * [authRestartCallback] restarts the planes with tsnet
+     * withheld on pause, and [responseSent] bumps the runtime id
+     * and recreates the UI after the restart acknowledgement.
+     * The rows stay so the unit matrix pins the whole table.
+     */
     internal enum class StopEvent {
         UiDestroyed,
         KeepaliveDisabled,
@@ -298,6 +307,121 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
         return true
     }
 
+    /**
+     * Which start path a UI attach/destroy transition must drive
+     * immediately. A pending start retry belongs to the era that
+     * scheduled it: crossing an attach/destroy boundary cancels
+     * it and re-drives the now-appropriate start path instead of
+     * letting the shared retry flag strand the listeners (the
+     * retry runnable is runtime-owned and routes by attach
+     * state, but a transition must not wait out its delay — up
+     * to the 30 s recovery retry — with nobody driving start).
+     */
+    internal enum class StartDrive { NONE, ATTACHED, DETACHED }
+
+    /** Outcome of the pure destroy transition (see [onUiDestroyedCore]). */
+    internal data class UiDestroyTransition(
+        val decision: StopDecision,
+        val startDrive: StartDrive,
+        /** True when this transition consumed the pending retry flag. */
+        val retryConsumed: Boolean,
+    )
+
+    /**
+     * Installs the runtime-owned process callbacks. Idempotent;
+     * called from [init], from every UI attach, and from a
+     * keep-running UI destroy. The attach call is load-bearing:
+     * a stop-decision destroy identity-clears all three
+     * callbacks in the dying activity and nothing re-registers
+     * them while detached/stopped, so without it the auth-pause
+     * stop rule, `listenerHeal` and accessibility remote demand
+     * stay dead for the rest of the process after Home reopens.
+     */
+    internal fun installProcessCallbacks() {
+        DikcizRemoteAccessAuth.restartCallback = authRestartCallback
+        DikcizLifecycle.healCallback = healCallback
+        DikcizAccessibilityDemandCoordinator.remoteDemandProvider =
+            remoteDemandProvider
+    }
+
+    /** Clears the shared start-retry flag; true if one was pending. */
+    @Synchronized
+    internal fun consumeStartRetryFlag(): Boolean {
+        val wasScheduled = isControlPlaneStartRetryScheduled
+        isControlPlaneStartRetryScheduled = false
+        return wasScheduled
+    }
+
+    /**
+     * Pure attach transition: attach the delegate, restore the
+     * process callbacks a stop-decision destroy cleared, and
+     * consume any pending start retry. [StartDrive.ATTACHED]
+     * means a retry was pending and the caller must cancel the
+     * posted retry runnable and drive the attached start path
+     * now; with no retry pending the activity's own start path
+     * (after the first frame) drives start as before.
+     */
+    @Synchronized
+    internal fun onUiAttachedCore(delegate: UiDelegate): StartDrive {
+        attachUiDelegate(delegate)
+        installProcessCallbacks()
+        return if (consumeStartRetryFlag()) {
+            StartDrive.ATTACHED
+        } else {
+            StartDrive.NONE
+        }
+    }
+
+    /**
+     * Pure destroy transition: identity-guarded detach, the
+     * stop-rule decision, process-callback restore on a
+     * keep-running destroy, and start-retry ownership. Only the
+     * current delegate's destroy (or a destroy with no delegate
+     * attached) owns the pending retry; a stale destroy behind
+     * an attached replacement must not consume the replacement
+     * era's retry. A stop decision consumes the retry and
+     * drives nothing. A keep-running destroy with no delegate
+     * left and listeners not started drives the detached start
+     * only when [serviceStartAllowed] holds — keep-running
+     * solely because recreation is in flight (keepalive off /
+     * latched / not default Home) must not resurrect listeners
+     * headless; the replacement attach drives the attached
+     * start instead.
+     */
+    @Synchronized
+    internal fun onUiDestroyedCore(
+        uiInstanceId: String,
+        recreating: Boolean,
+        keepaliveEnabled: Boolean,
+        stopOptOutLatched: Boolean,
+        isDefaultHome: Boolean,
+    ): UiDestroyTransition {
+        val wasCurrentDelegate = detachUiDelegate(uiInstanceId)
+        val decision = stopDecision(
+            StopEvent.UiDestroyed,
+            uiAttached = uiAttached,
+            keepaliveEnabled = keepaliveEnabled,
+            stopOptOutLatched = stopOptOutLatched,
+            isDefaultHome = isDefaultHome,
+            recreating = recreating,
+        )
+        val ownsRetry = wasCurrentDelegate || !uiAttached
+        val retryConsumed = ownsRetry && consumeStartRetryFlag()
+        if (decision.keepRunning) {
+            installProcessCallbacks()
+        }
+        val startDrive = when {
+            !decision.keepRunning -> StartDrive.NONE
+            uiAttached -> StartDrive.NONE
+            controlPlanesStarted -> StartDrive.NONE
+            serviceStartAllowed(
+                keepaliveEnabled, stopOptOutLatched, isDefaultHome,
+            ) -> StartDrive.DETACHED
+            else -> StartDrive.NONE
+        }
+        return UiDestroyTransition(decision, startDrive, retryConsumed)
+    }
+
     internal fun currentDelegate(): UiDelegate? = uiDelegate
 
     /** Publishes safe mode (activity intent / restart) and mirrors it. */
@@ -360,6 +484,14 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
         uiDelegate = null
         safeMode = true
         runtimeInstanceId = UUID.randomUUID().toString()
+        isControlPlaneStartRetryScheduled = false
+        controlPlanesStarted = false
+        controlPlaneStartAttemptsRemaining =
+            CONTROL_PLANE_START_ATTEMPTS
+        DikcizRemoteAccessAuth.restartCallback = null
+        DikcizLifecycle.healCallback = null
+        DikcizAccessibilityDemandCoordinator.remoteDemandProvider =
+            null
     }
 
     // ---- Android runtime state ----
@@ -458,8 +590,10 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
 
     /**
      * The remote-auth restart callback owned by the runtime
-     * (registered in [init], re-registered after a keep-running UI
-     * destroy). Pause stops tsnet and restarts the loopback planes
+     * (registered in [init], on every UI attach, and after a
+     * keep-running UI destroy — a stop-decision destroy clears
+     * it, and the next attach restores it). Pause stops tsnet
+     * and restarts the loopback planes
      * so auth fails closed; resume clears any tsnet retry block
      * latched while paused, then restarts.
      */
@@ -521,11 +655,8 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
         )
         DikcizRuntimeState.instanceId = runtimeInstanceId
         DikcizRuntimeState.safeMode = safeMode
-        DikcizRemoteAccessAuth.restartCallback = authRestartCallback
-        DikcizLifecycle.healCallback = healCallback
+        installProcessCallbacks()
         DikcizAccessibilityDemandCoordinator.setSafeMode(safeMode)
-        DikcizAccessibilityDemandCoordinator.remoteDemandProvider =
-            remoteDemandProvider
         attachLocalCommands()
     }
 
@@ -917,7 +1048,11 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
      * the opt-out and stops the FGS; listeners stay up while the
      * UI is attached and stop (after the response, for the command
      * path) when detached. Enabling is the one path that clears
-     * the latch.
+     * the latch. Enabling while detached with listeners stopped
+     * deliberately starts neither listeners nor FGS (the result
+     * document honestly reports `listenersRunning=false`):
+     * keepalive returns on the next Home attach/start, or
+     * immediately for the FGS only when listeners already run.
      */
     fun applyKeepalivePreference(enabled: Boolean) {
         val context = requireContext()
@@ -1169,14 +1304,30 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
     // ---- Lifecycle: start / stop / heal / restart ----
 
     /**
-     * Activity attach: cancel the detached poll chain (the
-     * activity chain takes over on start) and make sure the
-     * planes exist. Does not start listeners; the activity start
-     * path does that after the first frame, as before.
+     * Activity attach: restore the process callbacks (a
+     * stop-decision destroy cleared them; `init` early-returns
+     * in the same process, so attach is the restore point),
+     * cancel the detached poll chain (the activity chain takes
+     * over on start) and make sure the planes exist. Normally
+     * does not start listeners — the activity start path does
+     * that after the first frame, as before — but a start retry
+     * pending from the detached era is cancelled and the
+     * attached start path driven immediately, so the shared
+     * retry flag cannot strand the listeners while Home is open.
      */
     fun onUiAttached(delegate: UiDelegate, serverVersion: String) {
-        attachUiDelegate(delegate)
+        val startDrive = onUiAttachedCore(delegate)
         ensurePlanes(serverVersion)
+        DikcizAccessibilityDemandCoordinator.syncAsync(
+            requireContext(),
+        )
+        if (startDrive == StartDrive.ATTACHED) {
+            // Cancel the stale posted retry before driving start:
+            // the drive may schedule a fresh retry on the same
+            // runnable, which must not be removed after the fact.
+            mainHandler.removeCallbacks(retryStartRunnable)
+            delegate.startControlPlanesUi()
+        }
         mainHandler.post {
             if (uiAttached) {
                 cancelDetachedPoll()
@@ -1188,24 +1339,30 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
      * Activity destroy: identity-guarded detach, then the
      * stop-rule table decides. Keep-running re-registers the
      * process callbacks the dying activity identity-cleared and,
-     * when no delegate remains, starts the detached watchdog.
+     * when no delegate remains, starts the detached watchdog. A
+     * pending start retry is consumed by the transition (never
+     * left for a runnable the dying activity removed) and the
+     * detached start is re-driven when keepalive still owes
+     * headless listeners.
      */
     fun onUiDestroyed(
         uiInstanceId: String,
         recreating: Boolean,
     ): StopDecision {
-        detachUiDelegate(uiInstanceId)
-        val decision = stopDecision(
-            StopEvent.UiDestroyed,
-            uiAttached = uiAttached,
+        val transition = onUiDestroyedCore(
+            uiInstanceId = uiInstanceId,
+            recreating = recreating,
             keepaliveEnabled =
                 runCatching { controlPorts.status().keepaliveEnabled }
                     .getOrDefault(false),
             stopOptOutLatched =
                 DikcizControlPlaneService.stopOptOutLatched,
             isDefaultHome = isDefaultHome(),
-            recreating = recreating,
         )
+        if (transition.retryConsumed) {
+            mainHandler.removeCallbacks(retryStartRunnable)
+        }
+        val decision = transition.decision
         if (decision.keepRunning) {
             registerProcessCallbacks()
             if (!uiAttached && controlPlanesStarted) {
@@ -1217,13 +1374,17 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
                 )
                 scheduleDetachedPoll()
             }
-            if (!uiAttached && !controlPlanesStarted) {
-                // Destroyed before the activity start path ran:
-                // keepalive still owes headless listeners. A
-                // recreating activity re-attaches first and the
-                // posted check then no-ops.
+            if (transition.startDrive == StartDrive.DETACHED) {
+                // Destroyed before the activity start path ran (or
+                // with a start retry pending): keepalive still
+                // owes headless listeners. A recreating activity
+                // re-attaches first and the posted check then
+                // no-ops; the stop-rule guard is re-read at fire
+                // time so an opt-out in between still wins.
                 mainHandler.post {
-                    if (!uiAttached) startControlPlanes()
+                    if (!uiAttached && detachedStartAllowed()) {
+                        startControlPlanes()
+                    }
                 }
             }
         }
@@ -1234,14 +1395,27 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
     }
 
     private fun registerProcessCallbacks() {
-        DikcizRemoteAccessAuth.restartCallback = authRestartCallback
-        DikcizLifecycle.healCallback = healCallback
-        DikcizAccessibilityDemandCoordinator.remoteDemandProvider =
-            remoteDemandProvider
+        installProcessCallbacks()
         DikcizAccessibilityDemandCoordinator.syncAsync(
             requireContext(),
         )
     }
+
+    /**
+     * Stop-rule guard for runtime-driven detached starts (the
+     * destroy re-drive and the start-retry runnable): keepalive
+     * enabled, no stop latch, still default Home, re-read at
+     * fire time. Explicit heal/auth-restart detached starts keep
+     * their existing semantics and do not route through here.
+     */
+    private fun detachedStartAllowed(): Boolean = serviceStartAllowed(
+        keepaliveEnabled =
+            runCatching { controlPorts.status().keepaliveEnabled }
+                .getOrDefault(false),
+        stopOptOutLatched =
+            DikcizControlPlaneService.stopOptOutLatched,
+        isDefaultHome = isDefaultHome(),
+    )
 
     /** Notification Stop / keepalive opt-out from the service. */
     fun onKeepaliveDisabledFromService() {
@@ -1329,8 +1503,7 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
         }
         if (decision.stopListeners) {
             cancelDetachedPoll()
-            mainHandler.removeCallbacks(retryStartRunnable)
-            isControlPlaneStartRetryScheduled = false
+            cancelControlPlaneStartRetry()
             DikcizAutomationEventBus.setRemoteEventListener(
                 context, null,
             )
@@ -1360,9 +1533,45 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
         publishLifecycleHealth()
     }
 
+    /**
+     * The single start-retry runnable for both start paths
+     * (attached activity bind failure and detached headless bind
+     * failure share the flag, so they must share the runnable).
+     * Routes by attach state at fire time: attached drives the
+     * activity start path, detached drives the headless start
+     * behind the stop-rule guard. Attach/destroy transitions
+     * cancel it and re-drive immediately instead of waiting.
+     */
     private val retryStartRunnable = Runnable {
         isControlPlaneStartRetryScheduled = false
-        if (!uiAttached) startControlPlanes()
+        val delegate = uiDelegate
+        if (delegate != null) {
+            delegate.startControlPlanesUi()
+        } else if (detachedStartAllowed()) {
+            startControlPlanes()
+        }
+    }
+
+    /**
+     * Schedules the shared start retry after a bind failure on
+     * either start path. Attempts/delay policy is runtime-owned
+     * so the attached and detached paths cannot drift.
+     */
+    fun scheduleControlPlaneStartRetry() {
+        val delay = if (controlPlaneStartAttemptsRemaining == 0) {
+            CONTROL_PLANE_RECOVERY_RETRY_DELAY_MILLISECONDS
+        } else {
+            controlPlaneStartAttemptsRemaining -= 1
+            CONTROL_PLANE_START_RETRY_DELAY_MILLISECONDS
+        }
+        isControlPlaneStartRetryScheduled = true
+        mainHandler.postDelayed(retryStartRunnable, delay)
+    }
+
+    /** Cancels the pending start retry; true if one was pending. */
+    fun cancelControlPlaneStartRetry(): Boolean {
+        mainHandler.removeCallbacks(retryStartRunnable)
+        return consumeStartRetryFlag()
     }
 
     /**
@@ -1431,7 +1640,7 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
         if (!automationStarted || !mcpStarted) {
             automation.stop()
             mcp.stop()
-            scheduleStartRetry()
+            scheduleControlPlaneStartRetry()
             return
         }
         DikcizAutomationEventBus.setRemoteEventListener(
@@ -1460,17 +1669,6 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
         startTsnetManaged()
     }
 
-    private fun scheduleStartRetry() {
-        val delay = if (controlPlaneStartAttemptsRemaining == 0) {
-            CONTROL_PLANE_RECOVERY_RETRY_DELAY_MILLISECONDS
-        } else {
-            controlPlaneStartAttemptsRemaining -= 1
-            CONTROL_PLANE_START_RETRY_DELAY_MILLISECONDS
-        }
-        isControlPlaneStartRetryScheduled = true
-        mainHandler.postDelayed(retryStartRunnable, delay)
-    }
-
     /** Routes a restart to the attached activity path or headless. */
     fun restartControlPlanes() {
         val delegate = uiDelegate
@@ -1495,8 +1693,7 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
         val context = requireContext()
         DikcizTsnetNode.stopAsync()
         DikcizControlPlaneService.setListenersRunning(context, false)
-        mainHandler.removeCallbacks(retryStartRunnable)
-        isControlPlaneStartRetryScheduled = false
+        cancelControlPlaneStartRetry()
         DikcizAutomationEventBus.setRemoteEventListener(context, null)
         mcpPlane?.stop()
         automationPlane?.stop()
