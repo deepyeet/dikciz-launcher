@@ -651,8 +651,10 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
     override fun execute(command: DikcizAutomationCommand): JSONObject {
         requireExecutable(
             command,
-            storageAvailable =
-                homeConfigStore.hasSharedStorageAccess(),
+            // Fail closed if storage state cannot be read.
+            storageAvailable = runCatching {
+                homeConfigStore.hasSharedStorageAccess()
+            }.getOrDefault(false),
         )
         val delegate = uiDelegate
         if (delegate != null) {
