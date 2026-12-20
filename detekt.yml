@@ -22,7 +22,11 @@
 # classpath and no variant detekt tasks exist in this build
 # (verified 2026-12-21), so those rules cannot fire and would be
 # dead config a future editor might trust. Only syntactic rules
-# are enabled.
+# are enabled. ForbiddenMethodCall is likewise absent: it needs
+# type resolution, proven dead on the plain task 2026-12-21
+# (planted System.exit, detekt exit 0, zero findings); the
+# System.exit/exitProcess ban is instead a grep in
+# scripts/check-detekt-discipline.py.
 #
 # Scope: app/src/main/kotlin + app/src/dikciz/kotlin +
 # app/src/testDikciz/kotlin (wired in app/build.gradle.kts).
@@ -117,13 +121,6 @@ potential-bugs:
 style:
   DestructuringDeclarationWithTooManyEntries:
     active: true
-  ForbiddenMethodCall:
-    active: true
-    methods:
-      - value: "java.lang.System.exit"
-        reason: "Launcher must never exit the process; use lifecycle."
-      - value: "kotlin.system.exitProcess"
-        reason: "Launcher must never exit the process; use lifecycle."
   FunctionOnlyReturningConstant:
     active: true
   UnusedParameter:

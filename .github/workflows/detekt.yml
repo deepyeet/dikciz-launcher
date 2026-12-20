@@ -28,6 +28,7 @@ on:
       - "gradle/wrapper/**"
       - ".github/workflows/detekt.yml"
       - "scripts/check-detekt-discipline.py"
+      - "scripts/detekt-ignored-catch-floor.txt"
   pull_request:
     paths:
       - "app/src/**/*.kt"
@@ -41,6 +42,7 @@ on:
       - "gradle/wrapper/**"
       - ".github/workflows/detekt.yml"
       - "scripts/check-detekt-discipline.py"
+      - "scripts/detekt-ignored-catch-floor.txt"
 
 permissions:
   contents: read
@@ -55,6 +57,12 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          # Full history: the discipline check compares the
+          # baseline entry set against the merge-base of the
+          # PR base / push before SHA, which a shallow clone
+          # cannot resolve (and the script fails closed).
+          fetch-depth: 0
       - uses: actions/setup-java@3a4f6e1af504cf6a31855fa899c6aa5355ba6c12 # v4.7.0
         with:
           distribution: temurin
@@ -70,6 +78,32 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             "platforms;android-36"
       - name: Detekt discipline (baseline/suppression guards)
-        run: python3 scripts/check-detekt-discipline.py
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          base="${PR_BASE_SHA:-}"
+          if [ -z "$base" ]; then
+            base="${PUSH_BEFORE_SHA:-}"
+          fi
+          # First push of a branch reports an all-zero before
+          # SHA (or no base at all): fall back to the parent
+          # commit, and fail loudly if there is none rather
+          # than skipping the shrink-only check.
+          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ]; then
+            if git rev-parse --verify -q 'HEAD~1^{commit}' > /dev/null; then
+              base='HEAD~1'
+            else
+              echo "::error::cannot determine detekt baseline comparison ref: no PR base / push before SHA and no HEAD~1 (first commit?)"
+              exit 1
+            fi
+          fi
+          if ! against="$(git merge-base "$base" HEAD)"; then
+            echo "::error::cannot resolve merge-base of $base and HEAD for detekt baseline comparison"
+            exit 1
+          fi
+          echo "Comparing detekt baseline against $against (base $base)"
+          python3 scripts/check-detekt-discipline.py --against "$against"
       - name: Run detekt (main + dikciz flavor + flavor tests)
         run: ./gradlew :app:detekt --no-daemon
