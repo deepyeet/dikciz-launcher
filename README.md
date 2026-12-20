@@ -64,7 +64,7 @@ and subscriptions for removed events are dropped with a warning.
 
 ## MCP surface
 
-190 tools, listed as `frecency_*`. Pre-0.53 `dikciz_*` names remain
+195 tools, listed as `frecency_*`. Pre-0.53 `dikciz_*` names remain
 accepted in calls. Documentation resources are listed as
 `frecency://docs/...`; `dikciz://` URIs remain readable. The server
 name is `frecency`. The control script reads its bearer token from

@@ -1,6 +1,6 @@
 ---
 title: "Tutorial"
-description: "Install Frecency and follow illustrated exercises for home editing, remote commands, event scripts, hardware and Android SDK discovery."
+description: "Install Frecency and follow illustrated exercises for home editing, remote commands, event pipelines and hardware."
 permalink: /tutorial/
 nav_order: 2
 has_children: true
@@ -26,8 +26,7 @@ For menus, forms and recovery dialogs, use [Screens and guided workflows](screen
 6. [Build an event pipeline](#6-build-an-event-pipeline)
 7. [Use Android data and hardware](#7-use-android-data-and-hardware)
 8. [Manage files, installs and long-running work](#8-manage-files-installs-and-long-running-work)
-9. [Discover public Android SDK calls](#9-discover-public-android-sdk-calls)
-10. [Check results and recover](#10-check-results-and-recover)
+9. [Check results and recover](#9-check-results-and-recover)
 11. [Complete template gallery](#complete-template-gallery)
 
 ## 1. Install and grant access
@@ -60,7 +59,7 @@ The bundled home has four pages. Some data needs a grant or an explicit refresh;
 
 Weather can use permitted phone location when no city is set. Check the age and error state of fetched data. Whole-phone CPU counters may be protected even when ordinary permissions are granted; CPU frequency is not CPU utilization.
 
-The library includes nineteen complete HTML templates, including Live sensors, BTC and economic news, app search, notes and combined dashboards. The [starter catalog](starter-home.md) describes every template, trigger, data source and cleanup behavior.
+The library includes twelve complete HTML templates, including app search, frequent apps, notes and combined dashboards. The [starter catalog](starter-home.md) describes every template, trigger, data source and cleanup behavior.
 
 
 <p><a href="images/user-guide/01-first-launch.png"><img src="images/user-guide/01-first-launch.png" alt="Home with populated weather, app icons and the native dock." width="280"></a><br>Home with populated weather, app icons and the native dock.</p>
@@ -139,7 +138,7 @@ Add native app shortcuts or Android provider widgets through the same page contr
 
 ## 4. Open the assistant
 
-Tap the assistant button beside the launcher controls to open the Muse app if it is installed; otherwise Frecency says so and opens the app drawer. There is no built-in chat or provider setup in the launcher. Assistant skills, agents and rules under `/sdcard/Frecency/assistant/` remain available to external agents through the assistant library tools.
+Tap the assistant button beside the launcher controls to open the Muse app if it is installed; otherwise Frecency says so and opens the app drawer. There is no built-in chat or provider setup in the launcher. There is no assistant instruction library (removed in 0.96.0); any existing `/sdcard/Frecency/assistant/` files are left untouched on disk.
 
 ## 5. Connect without USB
 
@@ -151,9 +150,9 @@ On the phone:
 2. Open **Configure control ports**. Set **Listen address** to `0.0.0.0` for direct IPv4 access and save. The default `127.0.0.1` accepts only phone-local or forwarded connections.
 3. Allow computer-to-phone TCP traffic on the chosen ports. Defaults are WebSocket `19001` and MCP/HTTP `19002`.
 
-Listener configuration lives in `control/ports.json` under the public home. Valid address/port changes restart the listeners automatically, including while another app is foreground. `0.0.0.0` is a bind address; clients connect to the actual phone hostname or IP. The listeners supply no TLS themselves, so use a trusted private network or encrypted VPN. Tailscale ping alone does not prove the application ports are reachable.
+The listener record lives in private app storage (`filesDir/control/ports.json`), not in the public home; a legacy public copy is migrated into private storage and deleted, and there is no shared-storage file to edit. The listen address is phone-only; remote `controlPortsSet` changes ports only. The embedded tsnet node is the primary private-network path and needs no network bind. Saving a changed address or port restarts the listeners, including while another app is foreground. `0.0.0.0` is a bind address; clients connect to the actual phone hostname or IP. The listeners supply no TLS themselves, so use a trusted private network or encrypted VPN. Tailscale ping alone does not prove the application ports are reachable.
 
-From a checkout on the controlling computer, load the password into `DIKCIZ_REMOTE_BEARER_TOKEN` through your secret environment. Keep it outside tracked files and command arguments. Replace `phone.example` below with the reachable phone address.
+From a checkout on the controlling computer, load the password into `FRECENCY_REMOTE_BEARER_TOKEN` through your secret environment (`DIKCIZ_REMOTE_BEARER_TOKEN` is a legacy alias). Keep it outside tracked files and command arguments. Replace `phone.example` below with the reachable phone address.
 
 ```bash
 python3 scripts/frecency-control.py websocket controlStatus --host phone.example --port 19001 --pretty
@@ -203,7 +202,7 @@ Discover the installed tools for the task, grant its access, call the read opera
 
 | Task | Exercise and guide |
 | --- | --- |
-| Other platform services | Consult declared coverage for Health Connect, inventories, administration and restricted paths. [Coverage](capability-coverage.md) |
+| Other platform services | Consult declared coverage for inventories, administration and restricted paths. [Coverage](capability-coverage.md) |
 
 **Check:** each result describes the source, freshness and actual outcome. A permission grant cannot create absent hardware or privileged Android access. Ordinary app access does not provide unrestricted cellular-call audio interception/injection, other apps private data or fastboot control.
 
@@ -270,27 +269,7 @@ For work that outlives one request, use a durable command job and retain its ide
 
 <p><a href="images/tutorial/api-event-journal.png"><img src="images/tutorial/api-event-journal.png" alt="Event-journal retention and replay status." width="280"></a><br>Event-journal retention and replay status.</p>
 
-## 9. Discover public Android SDK calls
-
-The generic SDK bridge covers exact public classes and signatures from a pinned API catalogue. Discovery is broader than permission to invoke a method. Prefer a dedicated native tool when it already expresses your task.
-
-After the network checks, discover a battery overload and read it:
-
-```bash
-python3 scripts/frecency-control.py http androidApiDiscover --host phone.example --port 19002 --pretty \
-  --arguments '{"className":"android.os.BatteryManager","query":"getIntProperty"}'
-python3 scripts/frecency-control.py http androidApiRead --host phone.example --port 19002 --pretty \
-  --arguments '{"className":"android.os.BatteryManager","member":"getIntProperty(int)","target":"service:batterymanager","arguments":[4]}'
-```
-
-Property `4` is Android `BATTERY_PROPERTY_CAPACITY`. Compare its returned value with the dedicated battery state. For another method, inspect `bridgePermitted`, `runtimeAvailable`, exact positional types, permission annotations and pagination before calling. Supply `arguments`, including `[]` for a no-argument member; the bridge does not guess overloads.
-
-`androidApiRead` permits only explicitly approved reads, even for writable callers. Writable invocation uses `androidApiInvoke` and requires an idempotency key. Object results use process-scoped handles. Page their contents with `androidApiObjects`; unregister/stop SDK sessions before releasing handles. Callbacks record events and can publish `android_api_callback` on the shared bus. A timeout can mean unknown completion, not cancellation.
-
-
-<p><a href="images/tutorial/api-sdk.png"><img src="images/tutorial/api-sdk.png" alt="The exact BatteryManager overload returned through androidApiRead." width="280"></a><br>The exact BatteryManager overload returned through androidApiRead.</p>
-
-## 10. Check results and recover
+## 9. Check results and recover
 
 Read the response at the layer that owns the effect. These are different outcomes:
 
@@ -301,15 +280,14 @@ Read the response at the layer that owns the effect. These are different outcome
 | APK install requested | Android confirmation, terminal install status and installed version |
 | Permission review shown | Actual Android grant, then a deliberate retry |
 | Agent turn queued | Conversation state, tool outcomes and final reply |
-| SDK method returned | Any separate callback, session or external completion |
 
 Daily UTC JSON Lines logs live under `/sdcard/Frecency/logs/`. **Settings**, **Configure logging** selects DEBUG, INFO, WARN or ERROR and retention. Defaults are INFO and seven days. Use DEBUG for investigation, inspect tool failures and keep sensitive phone data out of shared bug reports.
 
 Valid home/configuration and asset edits reload automatically. Invalid input reports an error rather than making a working configuration proof of a valid new edit. If a widget breaks, edit that document or restore its saved source before resetting the home. APK updates preserve placed custom documents; a new bundled template does not overwrite an old placed copy automatically.
 
-When updating, Frecency reopens if it is default Home or has overlay access. If Android prevents it, tap **Frecency updated** or open the app. Recheck device identity and listeners afterward. Back up wanted public files and exports before any reset.
+When updating, Frecency reopens if it is default Home. If Android prevents it, tap **Frecency updated** or open the app. Recheck device identity and listeners afterward. Back up wanted public files and exports before any reset.
 
-Finish an experiment by stopping recordings/streams/jobs/effects, unregistering SDK callbacks and restoring settings you changed. Leaving a page is not a universal undo.
+Finish an experiment by stopping recordings/streams/jobs/effects and restoring settings you changed. Leaving a page is not a universal undo.
 
 For a specific failure, use the [documentation index](index.md), [command schemas](command-reference.md) and [capability coverage](capability-coverage.md). Report the installed version, operation, exact structured error and relevant redacted log lines.
 
@@ -326,16 +304,12 @@ For a specific failure, use the [documentation index](index.md), [command schema
 
 ## Complete template gallery
 
-These captures show the bundled documents as separate WebViews. The starter above shows the normal mixed-size layout. Data sources, required access and intended spans are listed in the [template catalog](starter-home.md#complete-bundled-widget-catalog). Action templates wait for a tap; a screenshot of their controls does not prove the effect ran.
+These captures show the bundled documents as separate WebViews. The starter above shows the normal mixed-size layout. Data sources, required access and intended spans are listed in the [template catalog](starter-home.md#bundled-widget-catalog). Action templates wait for a tap; a screenshot of their controls does not prove the effect ran.
 
 <details>
 <summary>Show the captured HTML templates</summary>
 
 <p><a href="images/tutorial/template-agenda.png"><img src="images/tutorial/template-agenda.png" alt="Agenda" width="280"></a><br>Agenda</p>
-
-<p><a href="images/tutorial/template-app-launcher.png"><img src="images/tutorial/template-app-launcher.png" alt="Android app settings" width="280"></a><br>Android app settings</p>
-
-<p><a href="images/tutorial/template-brightness.png"><img src="images/tutorial/template-brightness.png" alt="Android display settings" width="280"></a><br>Android display settings</p>
 
 <p><a href="images/tutorial/template-command-deck.png"><img src="images/tutorial/template-command-deck.png" alt="Clock and search" width="280"></a><br>Clock and search</p>
 
@@ -347,8 +321,6 @@ These captures show the bundled documents as separate WebViews. The starter abov
 <p><a href="images/tutorial/template-lock-screen.png"><img src="images/tutorial/template-lock-screen.png" alt="Lock screen" width="280"></a><br>Lock screen</p>
 
 <p><a href="images/tutorial/template-markets-news.png"><img src="images/tutorial/template-markets-news.png" alt="BTC and economic news" width="280"></a><br>BTC and economic news. The quote fetched successfully; GDELT returned HTTP 429 for news.</p>
-
-<p><a href="images/tutorial/template-most-used-apps.png"><img src="images/tutorial/template-most-used-apps.png" alt="Most used apps" width="280"></a><br>Most used apps</p>
 
 <p><a href="images/tutorial/template-notifications.png"><img src="images/tutorial/template-notifications.png" alt="Post a notification" width="280"></a><br>Post a notification</p>
 

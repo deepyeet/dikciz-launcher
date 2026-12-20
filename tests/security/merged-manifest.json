@@ -3,13 +3,6 @@
   {
    "authorities": null,
    "exported": "false",
-   "name": "org.fossify.home.dikciz.DikcizAutomationAlarmReceiver",
-   "permission": null,
-   "tag": "activity"
-  },
-  {
-   "authorities": null,
-   "exported": "false",
    "name": "org.fossify.home.dikciz.DikcizDeviceAccessActivity",
    "permission": null,
    "tag": "activity"
@@ -101,6 +94,13 @@
   {
    "authorities": null,
    "exported": "false",
+   "name": "org.fossify.home.dikciz.DikcizAutomationAlarmReceiver",
+   "permission": null,
+   "tag": "receiver"
+  },
+  {
+   "authorities": null,
+   "exported": "false",
    "name": "org.fossify.home.dikciz.DikcizTermuxResultReceiver",
    "permission": null,
    "tag": "receiver"
@@ -159,12 +159,9 @@
   "android.permission.READ_EXTERNAL_STORAGE",
   "android.permission.REQUEST_DELETE_PACKAGES",
   "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
-  "android.permission.SCHEDULE_EXACT_ALARM",
-  "android.permission.SYSTEM_ALERT_WINDOW",
   "android.permission.WRITE_EXTERNAL_STORAGE",
   "com.termux.permission.RUN_COMMAND",
   "moe.shizuku.manager.permission.API_V23",
-  "net.dinglisch.android.tasker.PERMISSION_RUN_TASKS",
-  "org.fossify.android.permission.WRITE_GLOBAL_SETTINGS"
+  "net.dinglisch.android.tasker.PERMISSION_RUN_TASKS"
  ]
 }

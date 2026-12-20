@@ -1,6 +1,6 @@
 ---
 title: "Data surface"
-description: "Read-only content projections with owner enrolment and per-widget consent, a metadata-only file index over bounded roots, and hysteresis sensor triggers."
+description: "Read-only content projections with owner enrolment and per-widget consent, and a metadata-only file index over bounded roots."
 permalink: /data-surface/
 nav_order: 16
 parent: "Remote control"
@@ -166,41 +166,16 @@ and `searchIndex` refuses `files` as reserved — rebuild with
 `fileIndexStatus` reports roots, per-root state/counts/skips,
 truncation, entry count, build time and staleness.
 
-## Sensor triggers: hysteresis, coarsened, battery-bounded
+## Sensor triggers: removed in 0.53.0
 
-Triggers (`light`, `proximity`, `motion`, `step`) are
-owner-authored definitions with enter/exit thresholds forming a
-hysteresis band (`above`: enter at ≥ enter, exit at ≤ exit with
-exit < enter; `below` mirrored; motion/step above-only), a
-cooldown (`minimumIntervalMilliseconds`, default 60 s), and
-bounded ranges. The first reading establishes the baseline
-without an event; transitions inside the cooldown update state
-but emit nothing.
-
-Events are `sensorTrigger` with payload
-`{triggerId, kind, state, valueBand}` only — the value band is
-coarsened (`dark/dim/indoor/bright`, `near/far`,
-`still/moving/vigorous`, `steps`); raw readings never leave the
-engine, and a trigger-only registration never dispatches or
-journals raw `sensor` events. Motion is accelerometer magnitude
-deviation from gravity. Light/proximity/motion are
-permission-free; step needs `ACTIVITY_RECOGNITION`, which is not
-declared, so a step trigger can be defined but honestly never
-arms (`activity_recognition_not_declared`).
-
-Battery: trigger sensors register only while at least one
-enabled script/rule subscribes to `sensorTrigger` (new
-`sensorTriggers` automation capability, so existing `sensors`
-policies gain nothing), at slow sampling with batching latency.
-A placed widget subscribing to a removed sensor trigger
-holds no such grant or consent: it neither arms the sensors
-nor receives the events.
-No subscriber means no sensor registration and no wakeups;
-`sensorTriggerStatus` (new `sensors.read.v2` bundle, a superset
-of `sensors.read`) reports present/permission-free/armed,
-unavailable reason, state and last band per trigger. Authoring
-a visual rule on `sensorTrigger` remotely additionally requires
-`sensors.read.v2`.
+Hysteresis sensor triggers (`sensorTriggerStatus`,
+`sensorTrigger` events, the `sensors.read.v2` bundle) were
+removed with the rest of the sensors/presence/wake surface in
+0.53.0. No sensor tool, event or bundle exists in the current
+catalogue. Old configuration still loads: the legacy
+`sensorTriggers` patch field is accepted and ignored, unknown
+grants are inert, and a placed widget that subscribed to a
+removed trigger holds no grant or consent and arms nothing.
 
 ## Administration and grants (G1)
 
@@ -209,8 +184,8 @@ non-delegable; explicit grants and the inert
 `commandDataSurfaceAdmin` script bucket grant nothing.
 Enrolments, widget consents, file-index enable/roots and reset
 are phone-only owner-UI acts — the owner token is refused. The
-owner token may author only sensor-trigger definitions and
-file-index `maximumFiles`/`extensions`. Patches support
+owner token may author only file-index
+`maximumFiles`/`extensions`. Patches support
 `expectedRevision` compare-and-swap; consent source hashes are
 captured server-side from the current widget, never supplied by
 the caller. Updates are transactional: the read, the CAS
@@ -224,13 +199,11 @@ Calendar/contacts observers recheck enrolment and Android
 permission at every dispatch, not only at registration, so
 unenrolling stops observer events immediately.
 
-New bundles are new IDs only: `files.read.v2` and
-`sensors.read.v2`. Projections and `fileIndexRebuild` are
-explicit-grant only. Existing bundles, script buckets and
-`BASE_TOOLS` gain nothing. Tool count 302 → 308; merged
-permissions 25 → 27 (`READ_CALENDAR`, `READ_CONTACTS`).
-Downgrade: older builds ignore the private state and do not
-declare the permissions; re-upgrade finds enrolments intact.
+The file-index collection requires the `files.read.v2`
+bundle; projections and `fileIndexRebuild` are explicit-grant
+only. Existing bundles, script buckets and `BASE_TOOLS` gain
+nothing from them. Downgrade: older builds ignore the private
+state; re-upgrade finds enrolments intact.
 
 Muse projection (0.57.0): counts and booleans only, never
 notification text. `museNotificationsPending` is null when

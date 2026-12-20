@@ -71,17 +71,34 @@ internal object DikcizDiagnosticsCommands {
             "Embedded tsnet node status: enabled/compiledIn/" +
                 "supportedAbi/enrolled/running, hostname, tags, fqdn, " +
                 "IPs, certDomains, certReady/certError/prewarmState, " +
-                "handshake errors, lastError and lastStartError, and " +
-                "a bounded redacted log tail. The auth URL is never " +
+                "handshake errors, lastError and lastStartError, " +
+                "runtimeState (IDLE/STARTING/RUNNING/FAILED), " +
+                "startupStage/failedStage/stageElapsedMs " +
+                "(honest observable startup stage; elapsed live " +
+                "while starting, frozen on exit), startAttempts " +
+                "(monotonic per process), logsTruncated, " +
+                "consecutiveStartFailures, nextRetryAtElapsedMs " +
+                "(elapsed-realtime retry deadline or null), " +
+                "retryBlocked (non-transient error latched until " +
+                "explicit enable/resume/heal). Optional " +
+                "includeLogs (default false) adds a bounded " +
+                "redacted log tail of at most maxLogLines " +
+                "(1..200, default 50) lines. The auth URL is never " +
                 "returned. diagnostics.read; works in safe mode. " +
                 "healthy requires running and certReady.",
-            emptyMap(), readOnly = true, mainThread = true,
+            mapOf(
+                "includeLogs" to bool(false),
+                "maxLogLines" to integer(1, 200, 50),
+            ),
+            readOnly = true, mainThread = true,
         ),
         DikcizNativeCommands.Definition(
             TYPE_LISTENER_STATUS, "frecency_listener_status",
             "Control listener status: configured vs applied vs live " +
                 "accepting per plane (websocket/mcp/http), bind " +
-                "refusal for non-loopback, keepalive, watchdog and " +
+                "refusal for non-loopback, keepalive, watchdog, " +
+                "tsnetSplitBrain (tailnet node running while a " +
+                "loopback listener is dead) and " +
                 "remote-auth booleans. No file paths. " +
                 "diagnostics.read; works in safe mode.",
             emptyMap(), readOnly = true, mainThread = true,
@@ -307,11 +324,34 @@ internal object DikcizDiagnosticsCommands {
         lastStartError: String?,
         lastStartErrorAt: Long?,
         includeLogs: Boolean,
+        // FT-5 supervisor diagnostics; defaulted so existing
+        // callers/tests keep compiling, activity passes live
+        // values. Additive read-only fields only.
+        runtimeState: String = "IDLE",
+        consecutiveStartFailures: Int = 0,
+        nextRetryAtElapsedMs: Long? = null,
+        retryBlocked: Boolean = false,
+        // T2-2: bounded log tail size and the parsed Go Logs()
+        // result. Defaulted so existing callers/tests keep
+        // compiling; when goLogs is absent (older AAR) the
+        // Status log tail is the fallback source.
+        maxLogLines: Int = 50,
+        goLogs: JSONObject? = null,
     ): JSONObject {
         val running = goStatus?.optBoolean("running") == true
         val certReady = goStatus?.optBoolean("certReady") == true
+        val logCap = maxLogLines.coerceIn(1, 200)
         val logs = if (includeLogs) {
-            val raw = goStatus?.optJSONArray("logs")
+            // Prefer the dedicated pre-redacted Logs() ring;
+            // re-redact every line regardless of source (defense
+            // in depth, and the auth URL must never leave).
+            // An empty Logs() result is also the older-AAR /
+            // bridge-unloaded stub; fall through to the Status
+            // tail then (a genuinely empty ring has an empty
+            // Status tail too, so nothing is lost).
+            val raw = goLogs?.optJSONArray("lines")
+                ?.takeIf { it.length() > 0 }
+                ?: goStatus?.optJSONArray("logs")
             val lines = mutableListOf<String>()
             if (raw != null) {
                 for (index in 0 until raw.length()) {
@@ -320,7 +360,7 @@ internal object DikcizDiagnosticsCommands {
                     )
                 }
             }
-            lines.takeLast(50)
+            lines.takeLast(logCap)
         } else {
             emptyList()
         }
@@ -400,15 +440,57 @@ internal object DikcizDiagnosticsCommands {
                     ?: JSONObject.NULL,
             )
             .put("lastStartErrorAt", lastStartErrorAt ?: JSONObject.NULL)
+            .put("runtimeState", runtimeState)
+            .put("consecutiveStartFailures", consecutiveStartFailures)
+            .put(
+                "nextRetryAtElapsedMs",
+                nextRetryAtElapsedMs ?: JSONObject.NULL,
+            )
+            .put("retryBlocked", retryBlocked)
             // Healthy gates on the certificate, not just the node:
             // a running node whose cert fetch fails rejects every
             // handshake with TLSV1_ALERT_INTERNAL_ERROR.
             .put("healthy", running && certReady)
-            .put("logsAvailable", goStatus?.has("logs") == true)
+            .put(
+                "startupStage",
+                DikcizRedaction.redactText(
+                    goStatus?.optString("startupStage").orEmpty(),
+                    MAX_TSNET_ERROR_CHARS,
+                ),
+            )
+            .put(
+                "failedStage",
+                DikcizRedaction.redactText(
+                    goStatus?.optString("failedStage").orEmpty(),
+                    MAX_TSNET_ERROR_CHARS,
+                ),
+            )
+            .put("stageElapsedMs", goStatus?.optLong("stageElapsedMs") ?: 0L)
+            .put("startAttempts", goStatus?.optLong("startAttempts") ?: 0L)
+            .put(
+                "logsAvailable",
+                // Honest availability: the empty-ring stub
+                // (bridge never loaded / older AAR) carries
+                // available=false and must not report logs as
+                // available. A real Logs() result marks
+                // available=true (even for a genuinely empty
+                // ring); non-empty lines/totalBytes are also
+                // evidence for direct callers. The Status tail
+                // remains a valid source for older AARs.
+                (goLogs != null && (
+                    goLogs.optBoolean("available") ||
+                        (goLogs.optJSONArray("lines")?.length() ?: 0) > 0 ||
+                        goLogs.optLong("totalBytes") > 0
+                    )) || goStatus?.has("logs") == true,
+            )
             .put("logs", JSONArray(logs))
             .put(
                 "logsTruncated",
-                (goStatus?.optJSONArray("logs")?.length() ?: 0) > logs.size,
+                goLogs?.optBoolean("truncated") == true ||
+                    goStatus?.optBoolean("logsTruncated") == true ||
+                    ((goLogs?.optJSONArray("lines")?.length()
+                        ?: goStatus?.optJSONArray("logs")?.length()
+                        ?: 0) > logs.size && includeLogs),
             )
     }
 

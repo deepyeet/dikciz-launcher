@@ -1,4 +1,4 @@
-"""Real files, HTTP, shell and Android installer behavior through remote controls."""
+"""Real files, HTTP and shell behavior through remote controls."""
 
 import base64
 from contextlib import ExitStack
@@ -28,14 +28,11 @@ TOOL_NAMES = {
     "fileRead": "dikciz_file_read",
     "fileWrite": "dikciz_file_write",
     "fileMkdir": "dikciz_file_mkdir",
-    "apkInstall": "dikciz_apk_install",
-    "apkInstallStatus": "dikciz_apk_install_status",
     "shell": "dikciz_shell",
     "controlStatus": "dikciz_control_status",
 }
 BINARY_DATA = bytes(range(256)) * 513
 CLI_PATH = LAB_ROOT / "scripts/frecency-control.py"
-INSTALL_WAIT_SECONDS = 90
 
 
 def http_request(message, headers=None, method="POST", path=HTTP_COMMAND_PATH):
@@ -170,8 +167,6 @@ def test_device_files_validation_and_write_conflicts(file_controls, protocol):
     request_file(file_controls, protocol, "fileWrite", path=path, dataBase64=base64.b64encode(exact).decode(), overwrite=True)
     result = request_file(file_controls, protocol, "fileRead", path=path, limit=MAXIMUM_CHUNK_BYTES)
     assert base64.b64decode(result["dataBase64"]) == exact and result["eof"] is True
-    request_file(file_controls, protocol, "apkInstall", error="invalid_apk", path=path)
-    request_file(file_controls, protocol, "apkInstallStatus", error="apk_install_not_found", sessionId=2147483647)
 
 
 @pytest.mark.parametrize("protocol", PROTOCOLS)
@@ -224,92 +219,6 @@ def test_device_files_http_obeys_phone_bearer_auth(websocket_control):
             with connected_bearer_websocket(password) as connection:
                 clear_phone_password(connection)
 
-
-def wait_for_install_state(controls, session_id, expected):
-    deadline = time.monotonic() + INSTALL_WAIT_SECONDS
-    state = None
-    while time.monotonic() < deadline:
-        state = request_file(controls, "http", "apkInstallStatus", sessionId=session_id)
-        if state["state"] in expected:
-            return state
-        assert state["state"] not in {"failed", "cancelled"}, state
-        time.sleep(0.25)
-    raise AssertionError(f"APK installation did not reach {expected}: {state}")
-
-
-def tap_installer_positive():
-    deadline = time.monotonic() + INSTALL_WAIT_SECONDS
-    while time.monotonic() < deadline:
-        for label in ("Install", "Update"):
-            try:
-                bounds = physical_button_bounds(label)
-            except AssertionError:
-                continue
-            run_device_operation("screenshot")
-            shutil.copyfile(ARTIFACT_DIRECTORY / "screenshot.png", ARTIFACT_DIRECTORY / "apk-install-confirmation.png")
-            direct_tap(bounds)
-            return
-        time.sleep(0.25)
-    raise AssertionError("Android installer did not show Install or Update")
-
-
-def test_device_files_apk_confirmation_success_cancel_and_checksum(file_controls):
-    apk = LAB_ROOT / CONFIGURABLE_PROVIDER_FIXTURE_APK_PATH
-    assert apk.is_file(), "Build the configurable provider fixture before this selector"
-    package = CONFIGURABLE_PROVIDER_FIXTURE_EXPECTED_PACKAGE
-    already_installed = device_command("pm path " + package + " || true").strip().startswith("package:")
-    path = file_controls["root"] + "/fixture.apk"
-    data = apk.read_bytes()
-    for offset in range(0, len(data), FILE_CHUNK_BYTES):
-        request_file(file_controls, "mcp", "fileWrite", path=path, offset=offset,
-                     dataBase64=base64.b64encode(data[offset:offset + FILE_CHUNK_BYTES]).decode())
-    try:
-        device_command("appops set " + DIKCIZ_DEBUG_PACKAGE + " REQUEST_INSTALL_PACKAGES deny")
-        permission = request_file(file_controls, "mcp", "apkInstall", path=path)
-        assert permission["state"] == "permission_required"
-        assert permission["settingsRequested"] is False
-        assert permission["permissionRequest"]["state"] == "permission_required"
-        assert permission["permissionRequest"]["requirementId"] == "installPackages"
-        snapshot = AUTOMATION.request(file_controls["ws"], AUTOMATION.TYPE_SNAPSHOT)
-        assert not any(node.get("semanticId") == "permission:allow" for node in snapshot["nodes"])
-        permission = request_file(file_controls, "mcp", "apkInstall", path=path, autoRequestPermissions=True)
-        assert permission["permissionRequest"]["state"] == "user_action_required"
-        wait_for_snapshot_node(file_controls["ws"], "permission:allow")
-        AUTOMATION.request(file_controls["ws"], AUTOMATION.TYPE_TAP, semanticId="permission:allow")
-        wait_for_foreground_application(ANDROID_SETTINGS_PACKAGE)
-        wait_for_physical_text_bounds("Allow from this source")
-        run_device_operation("screenshot")
-        shutil.copyfile(ARTIFACT_DIRECTORY / "screenshot.png", ARTIFACT_DIRECTORY / "apk-unknown-source-access.png")
-        device_command("appops set " + DIKCIZ_DEBUG_PACKAGE + " REQUEST_INSTALL_PACKAGES allow")
-        restore_system_home()
-        bad = request_file(file_controls, "http", "apkInstall", path=path, sha256="0" * 64)
-        failed = wait_for_install_state(file_controls, bad["sessionId"], {"failed"})
-        assert failed["reason"] == "apk_checksum_mismatch"
-        submitted = request_file(file_controls, "mcp", "apkInstall", path=path, sha256=hashlib.sha256(data).hexdigest())
-        assert submitted["state"] == "preparing"
-        session_id = submitted["sessionId"]
-        wait_for_install_state(file_controls, session_id, {"pending_user_action"})
-        tap_installer_positive()
-        completed = wait_for_install_state(file_controls, session_id, {"succeeded"})
-        assert completed["packageName"] == package
-        assert completed["sha256"] == hashlib.sha256(data).hexdigest()
-        assert device_command("pm path " + package).strip().startswith("package:")
-        restore_system_home()
-        second = request_file(file_controls, "websocket", "apkInstall", path=path)
-        wait_for_install_state(file_controls, second["sessionId"], {"pending_user_action"})
-        direct_tap(wait_for_physical_button_bounds("Cancel"))
-        wait_for_install_state(file_controls, second["sessionId"], {"cancelled"})
-    finally:
-        try:
-            # Release the session before restoring access can restart the listeners.
-            file_controls["close_mcp"]()
-        finally:
-            device_command("appops set " + DIKCIZ_DEBUG_PACKAGE + " REQUEST_INSTALL_PACKAGES default")
-            restore_system_home()
-            if not already_installed:
-                installed_packages = device_command("pm list packages " + package).splitlines()
-                if "package:" + package in installed_packages:
-                    uninstall_configurable_provider_fixture(package)
 
 
 @pytest.mark.parametrize("protocol", PROTOCOLS)

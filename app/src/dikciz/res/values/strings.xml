@@ -59,7 +59,6 @@
     <string name="dikciz_dialog_remove">Remove</string>
     <string name="dikciz_settings_title">Frecency settings</string>
     <string name="dikciz_settings_companion">Safety, journeys and devices</string>
-    <string name="dikciz_settings_companion_subtitle">Phone companion, journeys and paired devices</string>
     <string name="dikciz_settings_diagnostics_subtitle">Health, debugger, activity, resources and logs</string>
     <string name="dikciz_settings_visual_rules">Visual automation rules</string>
     <string name="dikciz_settings_visual_rules_subtitle">Create and manage visual automation rules</string>
@@ -533,6 +532,7 @@
     <string name="dikciz_control_service_channel">Control listeners</string>
     <string name="dikciz_control_service_text_running">Keeping Frecency reachable: MCP and WebSocket control listeners are running</string>
     <string name="dikciz_control_service_text_stopped">Control listeners are stopped. Tap to reopen Home.</string>
+    <string name="dikciz_control_service_text_detached">Keeping Frecency reachable without Home open: MCP and WebSocket control listeners are running</string>
     <string name="dikciz_control_service_stop">Stop keepalive</string>
     <string name="dikciz_control_keepalive_toggle">Keep control listeners reachable in the background</string>
     <string name="dikciz_control_keepalive_message">Shows an ongoing notification and keeps Frecency at foreground importance while other apps are open, so the MCP and WebSocket listeners stay reachable. Turning it off may let Android kill the listeners until Home is reopened.</string>

@@ -64,6 +64,118 @@ class DikcizDockToggleTest {
     }
 
     @Test
+    fun mcpStateKeepsOnTrueWithHonestDetailWhenEnabledAndUnhealthy() {
+        val degraded = DikcizToggleLogic.mcpState(
+            configured = true,
+            enabled = true,
+            valid = true,
+            mcpListening = false,
+            degraded = true,
+            tsnetRunning = true,
+        )
+        assertEquals(true, degraded.on)
+        assertEquals(DikcizToggleAvailability.Available, degraded.availability)
+        assertEquals("MCP listeners degraded — tap to restart or pause", degraded.detail)
+
+        val splitBrain = DikcizToggleLogic.mcpState(
+            configured = true,
+            enabled = true,
+            valid = true,
+            mcpListening = false,
+            degraded = false,
+            tsnetRunning = true,
+        )
+        assertEquals(true, splitBrain.on)
+        assertEquals(DikcizToggleAvailability.Available, splitBrain.availability)
+        assertEquals(
+            "Tailnet up, MCP listener dead — tap to restart or pause",
+            splitBrain.detail,
+        )
+
+        val stopped = DikcizToggleLogic.mcpState(
+            configured = true,
+            enabled = true,
+            valid = true,
+            mcpListening = false,
+            degraded = false,
+            tsnetRunning = false,
+        )
+        assertEquals(true, stopped.on)
+        assertEquals(DikcizToggleAvailability.Available, stopped.availability)
+        assertEquals("MCP listener stopped — tap to restart or pause", stopped.detail)
+
+        val healthy = DikcizToggleLogic.mcpState(
+            configured = true,
+            enabled = true,
+            valid = true,
+            mcpListening = true,
+            degraded = false,
+            tsnetRunning = true,
+        )
+        assertEquals(true, healthy.on)
+        assertEquals("Remote MCP access on", healthy.detail)
+
+        // Recovery predicate matches owner-safe 3-choice confirm rule.
+        assertTrue(DikcizToggleLogic.mcpNeedsRecovery(enabled = true, mcpListening = false, degraded = false))
+        assertTrue(DikcizToggleLogic.mcpNeedsRecovery(enabled = true, mcpListening = true, degraded = true))
+        assertFalse(DikcizToggleLogic.mcpNeedsRecovery(enabled = true, mcpListening = true, degraded = false))
+        assertFalse(DikcizToggleLogic.mcpNeedsRecovery(enabled = false, mcpListening = false, degraded = true))
+    }
+
+    @Test
+    fun controllerRestartMcpListenersDoesNotDisableAuth() {
+        var authEnabled = true
+        var setEnabledCalls = 0
+        var restartCalls = 0
+        var listening = false
+        var degraded = false
+        var tsnetUp = true
+        val controller = DikcizDockToggleController.createForTest(
+            remoteAuthStatus = {
+                DikcizRemoteAccessAuthStatus(
+                    configured = true,
+                    enabled = authEnabled,
+                    valid = true,
+                    state = if (authEnabled) "enabled" else "disabled",
+                    file = "/private/remote-auth.json",
+                )
+            },
+            setRemoteAuthEnabled = {
+                setEnabledCalls += 1
+                authEnabled = it
+            },
+            restartControlPlanes = { restartCalls += 1 },
+            mcpListening = { listening },
+            listenersDegraded = { degraded },
+            tsnetRunning = { tsnetUp },
+        )
+
+        val unhealthy = controller.state(DikcizDockToggle.Mcp)
+        assertEquals(true, unhealthy.on)
+        assertEquals(
+            "Tailnet up, MCP listener dead — tap to restart or pause",
+            unhealthy.detail,
+        )
+
+        val outcome = controller.restartMcpListeners()
+        assertEquals("Restarting MCP listeners", outcome)
+        assertEquals(1, restartCalls)
+        assertEquals(0, setEnabledCalls)
+        assertTrue(authEnabled)
+
+        degraded = true
+        assertEquals(
+            "MCP listeners degraded — tap to restart or pause",
+            controller.state(DikcizDockToggle.Mcp).detail,
+        )
+
+        degraded = false
+        listening = true
+        tsnetUp = false
+        assertEquals("Remote MCP access on", controller.state(DikcizDockToggle.Mcp).detail)
+    }
+
+    @Test
     fun tsnetStateDistinguishesEnrolledRunning() {
         val notEnrolled = DikcizToggleLogic.tsnetState(
             enabled = true, enrolled = false, compiledIn = true, running = false,

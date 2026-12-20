@@ -100,6 +100,7 @@ Basic device/control/authentication status, self access information and packaged
 | [backupPreview](#backuppreview) | [frecency_backup_preview](command-reference.md#frecency_backup_preview) |
 | [backupRestore](#backuprestore) | [frecency_backup_restore](command-reference.md#frecency_backup_restore) |
 | [backupsList](#backupslist) | [frecency_backups_list](command-reference.md#frecency_backups_list) |
+| [batch](#batch) | [frecency_batch](command-reference.md#frecency_batch) |
 | [bridgesGet](#bridgesget) | [frecency_bridges_get](command-reference.md#frecency_bridges_get) |
 | [bridgesUpdate](#bridgesupdate) | [frecency_bridges_update](command-reference.md#frecency_bridges_update) |
 | [capabilities](#capabilities) | [frecency_capabilities](command-reference.md#frecency_capabilities) |
@@ -245,6 +246,7 @@ Basic device/control/authentication status, self access information and packaged
 | [taskerGet](#taskerget) | [frecency_tasker_get](command-reference.md#frecency_tasker_get) |
 | [taskerImport](#taskerimport) | [frecency_tasker_import](command-reference.md#frecency_tasker_import) |
 | [taskerList](#taskerlist) | [frecency_tasker_list](command-reference.md#frecency_tasker_list) |
+| [taskerPersist](#taskerpersist) | [frecency_tasker_persist](command-reference.md#frecency_tasker_persist) |
 | [taskerPut](#taskerput) | [frecency_tasker_put](command-reference.md#frecency_tasker_put) |
 | [taskerRun](#taskerrun) | [frecency_tasker_run](command-reference.md#frecency_tasker_run) |
 | [taskerStatus](#taskerstatus) | [frecency_tasker_status](command-reference.md#frecency_tasker_status) |
@@ -593,6 +595,16 @@ MCP: [`frecency_backups_list`](command-reference.md#frecency_backups_list). The 
 | Grant | Exact selectors | Definition |
 | --- | --- | --- |
 | `command.backupsList` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
+## batch
+
+Execute 1 to 16 read-only calls in parallel on the phone in one round trip. Each call is {type, request?, id?}: type is a frecency_*/dikciz_* tool name or ordinary command type, request its arguments (inner _ack/_fields are stripped and applied per call; autoRequestPermissions is rejected), id an optional unique 1..64 character label echoed in results. Only selector-cell read-only operations are allowed; wrappers, jobs, shell, remote-auth/token administration, screenshots, diagnosticsBundle, policySimulate, long-poll eventJournalRead and file hash=true are rejected, and any invalid or ungranted call denies the whole batch before anything executes. Every call is grant/policy pre-checked under your actor, then dispatched through the full pipeline with its own execution identity and result filtering. timeoutMs bounds the whole batch (1000..30000, default 15000). Results are per-call {index, type, id?, ok, result|error, elapsedMilliseconds} in call order; the response is capped at 2 MiB with explicit per-call truncation markers. Needs explicit command.batch plus each inner command grant; no bundle includes it.
+
+MCP: [`frecency_batch`](command-reference.md#frecency_batch). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.batch` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
 ## bridgesGet
 
@@ -1064,7 +1076,7 @@ MCP: [`frecency_file_index_status`](command-reference.md#frecency_file_index_sta
 
 ## fileList
 
-List one directory page in filesystem enumeration order. Follow hasMore with offset plus the returned item count; directory changes can alter enumeration order.
+List one directory page in filesystem enumeration order. Follow hasMore with offset plus the returned item count; directory changes can alter enumeration order. hash=true adds whole-file sha256 per regular file within the hash caps.
 
 MCP: [`frecency_file_list`](command-reference.md#frecency_file_list). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1099,7 +1111,7 @@ MCP: [`frecency_file_mkdir`](command-reference.md#frecency_file_mkdir). The link
 
 ## fileRead
 
-Read a bounded binary file chunk as base64. Follow nextOffset until eof is true.
+Read a bounded binary file chunk as base64. Follow nextOffset until eof is true. hash=true adds the whole-file sha256 regardless of offset/limit, capped at 32 MiB.
 
 MCP: [`frecency_file_read`](command-reference.md#frecency_file_read). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1241,7 +1253,7 @@ MCP: [`frecency_intent_typed`](command-reference.md#frecency_intent_typed). The 
 
 ## jobCancel
 
-Cancel queued work or request interruption of running work. Cancellation never rolls back side effects or guarantees that Android stopped an operation. Read jobStatus for the final outcome.
+Cancel queued work or request interruption of running work. A running shell child process is destroyed (destroy, then destroyForcibly) before the worker is interrupted. Cancellation never rolls back side effects or guarantees that Android stopped an operation. Read jobStatus for the final outcome.
 
 MCP: [`frecency_job_cancel`](command-reference.md#frecency_job_cancel). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1251,7 +1263,7 @@ MCP: [`frecency_job_cancel`](command-reference.md#frecency_job_cancel). The link
 
 ## jobStart
 
-Persist and run one ordinary Frecency command asynchronously. Required idempotencyKey prevents duplicate submissions. Results survive disconnect and process death; interrupted work is never replayed automatically. Poll jobStatus for the original complete response including permission recovery. Jobs cannot start other jobs or change remote authentication.
+Persist and run one ordinary Frecency command asynchronously. Required idempotencyKey prevents duplicate submissions. Results survive disconnect and process death; interrupted work is never replayed automatically. Poll jobStatus for the original complete response including permission recovery and, for shell/termuxRun, the live redacted stdoutTail. Jobs cannot start other jobs, change remote authentication, or run taskerPersist (interactive owner-visible UI).
 
 MCP: [`frecency_job_start`](command-reference.md#frecency_job_start). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1261,7 +1273,7 @@ MCP: [`frecency_job_start`](command-reference.md#frecency_job_start). The linked
 
 ## jobStatus
 
-Read persisted job state and its full original command response. interrupted means outcome unknown after process loss. No automatic retry.
+Read persisted job state and its full original command response. interrupted means outcome unknown after process loss. No automatic retry. While running, shell/termuxRun jobs also return stdoutTail (live redacted trailing 8 KiB of combined output), stdoutTailTruncated, stdoutTotalBytes and lastOutputAtMs; the final redacted tail is retained on the terminal record. Termux output arrives at completion (no streaming); on the Google Play Termux build tailUnsupportedOnPlayTermux is true and no tail is produced.
 
 MCP: [`frecency_job_status`](command-reference.md#frecency_job_status). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1391,7 +1403,7 @@ MCP: [`frecency_listener_keepalive_set`](command-reference.md#frecency_listener_
 
 ## listenerStatus
 
-Control listener status: configured vs applied vs live accepting per plane (websocket/mcp/http), bind refusal for non-loopback, keepalive, watchdog and remote-auth booleans. No file paths. diagnostics.read; works in safe mode.
+Control listener status: configured vs applied vs live accepting per plane (websocket/mcp/http), bind refusal for non-loopback, keepalive, watchdog, tsnetSplitBrain (tailnet node running while a loopback listener is dead) and remote-auth booleans. No file paths. diagnostics.read; works in safe mode.
 
 MCP: [`frecency_listener_status`](command-reference.md#frecency_listener_status). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1690,7 +1702,7 @@ MCP: [`frecency_remote_auth_disable`](command-reference.md#frecency_remote_auth_
 
 ## remoteAuthEnable
 
-Resume remote access: require the existing phone-configured bearer <redacted> and access tokens (kept intact while paused) on both remote control planes.
+Resume remote access: require the existing phone-configured bearer authentication and access tokens (kept intact while paused) on both remote control planes.
 
 MCP: [`frecency_remote_auth_enable`](command-reference.md#frecency_remote_auth_enable). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -2175,9 +2187,19 @@ MCP: [`frecency_tasker_list`](command-reference.md#frecency_tasker_list). The li
 | `command.taskerList.kind.task` | kind=task | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 | `command.taskerList.kind.scene` | kind=scene | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
 
+## taskerPersist
+
+Assisted Tasker persist: make Tasker save its running configuration (taskerPut/Delete/Import report persisted=false) by visibly opening the Tasker editor and Backing out of it. Requires the Tasker bridge gate, the separate phone-only write gate, the accessibility second gate with a connected accessibility service, and an unlocked interactive device; dryRun=true reports those preconditions only. Remote callers first call without confirmId to create an owner-visible phone confirmation (outcome confirmation_required), the owner approves on the phone, then the caller repeats with confirmId within 120 seconds of approval; a direct owner-UI call needs no confirmation. At most two Back presses, stopping as soon as the observed foreground leaves Tasker; an unexpected dialog aborts with blocked_by_dialog and nothing is clicked. Success is outcome persist_completed with persisted=unverified_editor_exit and verifiedBackExit=true: the editor exit is observed, Tasker's own write is not independently verified. Explicit command.taskerPersist grant only, no bundle; cannot run inside jobStart, sequence or batch.
+
+MCP: [`frecency_tasker_persist`](command-reference.md#frecency_tasker_persist). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
+
+| Grant | Exact selectors | Definition |
+| --- | --- | --- |
+| `command.taskerPersist` | All accepted arguments | Allows this command with the listed explicit selectors; other arguments retain the command's validation and documented scope. |
+
 ## taskerPut
 
-Create or replace one Tasker task/profile (entity XML, optionally wrapped in a single-entity TaskerData export) via the vendored proxy. The entity name must carry the phone-configured write-allow prefix (default MCP_; empty prefix disables writes). Requires the Tasker gate on, the separate phone-only write gate on (default off), a paired token and the explicit command.taskerPut grant (no bundle). A snapshot of the current config is kept before writing; the fresh-vs-proposed diff must touch only the target (plus project membership) or the write refuses. dryRun returns the diff without applying. Result always carries persisted=false: edits live in Tasker's running copy and vanish on Tasker restart unless saved in the Tasker editor. Verified by re-reading the config after applying; applied_unverified is reported honestly, never as success.
+Create or replace one Tasker task/profile (entity XML, optionally wrapped in a single-entity TaskerData export) via the vendored proxy. The entity name must carry the phone-configured write-allow prefix (default MCP_; empty prefix disables writes). Requires the Tasker gate on, the separate phone-only write gate on (default off), a paired token and the explicit command.taskerPut grant (no bundle). A snapshot of the current config is kept before writing; the fresh-vs-proposed diff must touch only the target (plus project membership) or the write refuses. dryRun returns the diff without applying. Result always carries persisted=false: edits live in Tasker's running copy and vanish on Tasker restart unless saved in the Tasker editor. Tasks apply via Import Data in place by name (Tasker's own refusal surfaces as tasker_import_failed); profiles apply as a whole-config import. Verified by re-reading the config after applying; applied_unverified is reported honestly with verifyDetail naming whether readbacks showed the change, never as success.
 
 MCP: [`frecency_tasker_put`](command-reference.md#frecency_tasker_put). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -2263,7 +2285,7 @@ MCP: [`frecency_tsnet_set`](command-reference.md#frecency_tsnet_set). The linked
 
 ## tsnetStatus
 
-Embedded tsnet node status: enabled/compiledIn/supportedAbi/enrolled/running, hostname, tags, fqdn, IPs, certDomains, certReady/certError/prewarmState, handshake errors, lastError and lastStartError, and a bounded redacted log tail. The auth URL is never returned. diagnostics.read; works in safe mode. healthy requires running and certReady.
+Embedded tsnet node status: enabled/compiledIn/supportedAbi/enrolled/running, hostname, tags, fqdn, IPs, certDomains, certReady/certError/prewarmState, handshake errors, lastError and lastStartError, runtimeState (IDLE/STARTING/RUNNING/FAILED), startupStage/failedStage/stageElapsedMs (honest observable startup stage; elapsed live while starting, frozen on exit), startAttempts (monotonic per process), logsTruncated, consecutiveStartFailures, nextRetryAtElapsedMs (elapsed-realtime retry deadline or null), retryBlocked (non-transient error latched until explicit enable/resume/heal). Optional includeLogs (default false) adds a bounded redacted log tail of at most maxLogLines (1..200, default 50) lines. The auth URL is never returned. diagnostics.read; works in safe mode. healthy requires running and certReady.
 
 MCP: [`frecency_tsnet_status`](command-reference.md#frecency_tsnet_status). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 

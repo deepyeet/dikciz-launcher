@@ -174,6 +174,12 @@ internal object DikcizControlStatus {
     }
 
     private fun sideEffect(commandType: String): String {
+        // T3-3: assisted Tasker persist is a device write (it
+        // drives the Tasker editor); pin it explicitly instead of
+        // relying on the native-fields fallthrough below.
+        if (commandType == DikcizTaskerPersist.TYPE) {
+            return SIDE_EFFECT_DEVICE
+        }
         if (commandType in DikcizNativeCommands.READ_ONLY_TYPES) return SIDE_EFFECT_READ
         if (commandType in DikcizNativeCommands.FIELDS) return SIDE_EFFECT_DEVICE
         if (commandType in DikcizFileCommands.READ_ONLY_TYPES) return SIDE_EFFECT_READ
@@ -199,6 +205,7 @@ internal object DikcizControlStatus {
             DikcizAutomationControlPlane.TYPE_LAUNCHER_CATALOGUE,
             DikcizAutomationControlPlane.TYPE_PROVIDER_CATALOGUE,
             DikcizAutomationControlPlane.TYPE_CONFIG_VALIDATE,
+            DikcizAutomationControlPlane.TYPE_BATCH,
             -> SIDE_EFFECT_READ
 
             DikcizAutomationControlPlane.TYPE_APP_ACTION,

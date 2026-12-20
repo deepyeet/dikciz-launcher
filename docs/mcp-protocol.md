@@ -36,6 +36,44 @@ Responses are gzip-compressed when the client sends `Accept-Encoding: gzip` (exp
 
 Earlier Frecency custom clients used an initialized session with version 2026-07-28. That compatibility path remains accepted, including its request metadata. New clients should use the standard stateless modern flow or a negotiated legacy version. The supplied Python client manages its connection automatically.
 
+## Tool list pagination and batch reads (0.104.0)
+
+`tools/list` without a cursor returns the full catalogue (195 tools for
+the owner). Passing `"cursor": "tools1:0"` paginates at 40 tools per
+page; follow the returned `nextCursor` (`tools1:<offset>`) until it is
+absent. Cursors are strict: a non-string, negative, or out-of-range
+offset returns JSON-RPC `-32602`. There is no page-size parameter.
+
+`frecency_batch` runs 1-16 strictly read-only calls in parallel in one
+request. Every inner call is grant/policy pre-checked before any of
+them executes, so a denied inner denies the whole batch with nothing
+run; inners then dispatch through the same actor pipeline as direct
+calls (result filtering included) under one whole-batch deadline
+(`timeoutMs`, default 15000). Write commands, wrappers (`batch`,
+`sequence`, jobs), long-polls, screenshots, diagnostics bundles and
+`fileList`/`fileRead` with `hash=true` are refused as inners. The
+aggregate response is capped at 2 MiB; an inner result that would
+exceed the cap is replaced with a `batch_response_limit` truncation
+marker, never dropped. Scoped tokens need the explicit
+`command.batch` grant plus each inner call's grants.
+
+Actor-filtered tool resources avoid the full catalogue download:
+`frecency://tools/compact` (name, one-line summary, required fields,
+read-only flag per tool), `frecency://tools/{name}` (one tool's full
+filtered schema), and owner-only `frecency://grants/named` (named
+grant catalogue). All three derive from the caller's filtered
+catalogue, so a scoped token never sees tools or enum values outside
+its grants, and they fail closed without access. See
+[resources](mcp-resources.md).
+
+When the embedded tsnet node's loopback backend is unreachable, the
+MCP TLS port answers a pre-dispatch
+`503 {"error":"mcp_backend_unreachable"}` with `Retry-After: 1`:
+nothing reached the launcher, so the request may be retried. A
+saturated worker pool answers `503 {"error":"mcp_server_busy"}`
+instead, with the same pre-dispatch meaning. Any other 503 is
+ambiguous; check state before retrying a write.
+
 ## Results and operation access
 
 Tool results preserve ordinary command data in structuredContent and add text/image content for MCP clients. isError identifies a tool failure; its structured code and permissionRequest match the shared dispatcher. Successful protocol delivery does not prove the requested external effect. Poll the documented operation status or read the observed state.

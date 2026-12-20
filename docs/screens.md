@@ -26,7 +26,7 @@ Use the [main tutorial](tutorial.md) for the complete first-run path and the [ho
 
 ## First run and version
 
-Cold start goes straight to the home screen; there is no startup splash. The launcher controls show the serving version, so release and debug installs can be distinguished. Installation and shared-storage setup are in the [home user guide](user-guide.md#install-dikciz-and-make-it-your-home-screen).
+Cold start goes straight to the home screen; there is no startup splash. The launcher controls show the serving version, so release and debug installs can be distinguished. Installation and shared-storage setup are in the [home user guide](user-guide.md#install-frecency-and-make-it-your-home-screen).
 
 <details>
 <summary>View the screens</summary>
@@ -139,12 +139,6 @@ Open Settings, Diagnostics, Command activity. Choose the activity filter to insp
 
 <p><a href="images/screens/resource-confirmation.png"><img src="images/screens/resource-confirmation.png" alt="Pause confirmation" width="280"></a><br>Pause confirmation.</p>
 
-<p><a href="images/screens/rule-list.png"><img src="images/screens/rule-list.png" alt="Saved visual rules" width="280"></a><br>Saved visual rules.</p>
-
-<p><a href="images/screens/rule-editor-top.png"><img src="images/screens/rule-editor-top.png" alt="Rule trigger and condition" width="280"></a><br>Rule trigger and condition.</p>
-
-<p><a href="images/screens/rule-editor-test.png"><img src="images/screens/rule-editor-test.png" alt="Rule preview" width="280"></a><br>Rule preview.</p>
-
 <p><a href="images/screens/activity-filter.png"><img src="images/screens/activity-filter.png" alt="Activity outcome filters" width="280"></a><br>Activity outcome filters.</p>
 
 </details>
@@ -228,7 +222,6 @@ Open Settings and choose Reset Frecency home. Read the confirmation before conti
 
 <p><a href="images/screens/sos-countdown.png"><img src="images/screens/sos-countdown.png" alt="SOS countdown and cancellation" width="280"></a><br>SOS countdown and cancellation.</p>
 
-<p><a href="images/screens/custom-app-modal.png"><img src="images/screens/custom-app-modal.png" alt="An app-defined urgent alert in the shared native host" width="280"></a><br>The same dimmed host supports app-defined urgent alerts through customAppAlert. The app owns the pending work and its cancellation handler; see <a href="custom-apps.md#timers-and-alerts">timers and alerts</a>.</p>
 
 </details>
 

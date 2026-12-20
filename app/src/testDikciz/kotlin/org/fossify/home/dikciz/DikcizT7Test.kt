@@ -368,7 +368,7 @@ class DikcizT7Test {
     fun toolCatalogueHas190ToolsAndDumpsDiscoveryOnRequest() {
         val catalogue = DikcizMcpControlPlane.toolCatalogue()
         val tools = catalogue.getJSONArray("tools")
-        assertEquals(193, tools.length())
+        assertEquals(195, tools.length())
         val names = (0 until tools.length())
             .map { tools.getJSONObject(it).getString("name") }.toSet()
         for (tool in listOf(
@@ -376,6 +376,7 @@ class DikcizT7Test {
             "frecency_accessibility_gesture",
             "frecency_accessibility_global_action",
             "frecency_notifications_important",
+            "frecency_batch",
         )) {
             assertTrue(tool, tool in names)
         }
@@ -406,12 +407,21 @@ class DikcizT7Test {
             ?: System.getProperty("dikciz.docsDiscoveryDir")
         if (!directory.isNullOrBlank()) {
             val root = File(directory).apply { mkdirs() }
+            // T2-1 (v4 B5): named grants + base tools ride the
+            // discovery dump so discovery.py no longer needs a
+            // separate repo grant capture to close the gap.
             File(root, "mcp-command-discovery.json").writeText(
-                JSONObject().put("tools", tools).toString(),
+                JSONObject()
+                    .put("tools", tools)
+                    .put("namedGrants", DikcizRemotePolicy.namedGrants())
+                    .put("baseTools", DikcizRemotePolicy.baseTools())
+                    .toString(),
             )
             File(root, "remote-grant-discovery.json").writeText(
                 JSONObject()
                     .put("permissions", DikcizRemotePolicy.catalogue())
+                    .put("namedGrants", DikcizRemotePolicy.namedGrants())
+                    .put("baseTools", DikcizRemotePolicy.baseTools())
                     .toString(),
             )
         }

@@ -10,7 +10,7 @@ parent: "Remote control"
 
 <!-- Regenerate with make dikciz-command-docs from captured tools/list discovery. -->
 
-This reference contains 193 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket and HTML widgets. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
+This reference contains 195 discovered MCP tools and their complete input schemas. Discovery from the installed build is authoritative. Transport-independent procedures, Android permissions and results are described in the [automation guide](automation-control.md), [documentation index](index.md) and focused task guides. MCP tools use the same ordinary commands as HTTP, WebSocket and HTML widgets. The [developer manual](developer-manual.md) defines runtimes, results and the task-guide index. [JavaScript](javascript-api.md), [typed actions](typed-actions.md) and [token permissions](token-permissions.md) provide the language and authorization contracts.
 
 Schemas include nested fields, required values, defaults and bounds. autoRequestPermissions requests owner review; it never grants access or retries the operation. Inspect returned state and errors before continuing.
 
@@ -46,6 +46,7 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`backupPreview`](#frecency_backup_preview) | [`frecency_backup_preview`](#frecency_backup_preview) |
 | [`backupRestore`](#frecency_backup_restore) | [`frecency_backup_restore`](#frecency_backup_restore) |
 | [`backupsList`](#frecency_backups_list) | [`frecency_backups_list`](#frecency_backups_list) |
+| [`batch`](#frecency_batch) | [`frecency_batch`](#frecency_batch) |
 | [`bridgesGet`](#frecency_bridges_get) | [`frecency_bridges_get`](#frecency_bridges_get) |
 | [`bridgesUpdate`](#frecency_bridges_update) | [`frecency_bridges_update`](#frecency_bridges_update) |
 | [`capabilities`](#frecency_capabilities) | [`frecency_capabilities`](#frecency_capabilities) |
@@ -191,6 +192,7 @@ Schemas include nested fields, required values, defaults and bounds. autoRequest
 | [`taskerGet`](#frecency_tasker_get) | [`frecency_tasker_get`](#frecency_tasker_get) |
 | [`taskerImport`](#frecency_tasker_import) | [`frecency_tasker_import`](#frecency_tasker_import) |
 | [`taskerList`](#frecency_tasker_list) | [`frecency_tasker_list`](#frecency_tasker_list) |
+| [`taskerPersist`](#frecency_tasker_persist) | [`frecency_tasker_persist`](#frecency_tasker_persist) |
 | [`taskerPut`](#frecency_tasker_put) | [`frecency_tasker_put`](#frecency_tasker_put) |
 | [`taskerRun`](#frecency_tasker_run) | [`frecency_tasker_run`](#frecency_tasker_run) |
 | [`taskerStatus`](#frecency_tasker_status) | [`frecency_tasker_status`](#frecency_tasker_status) |
@@ -223,7 +225,7 @@ WebView invocation: `await frecency.command("accessibilityAction", fields)`. `fi
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | Node action from the snapshot. Copy and paste use the Android clipboard and require a focused node. {"enum": ["click", "longClick", "focus", "clearFocus", "scrollForward", "scrollBackward", "setText", "select", "copy", "paste"], "maxLength": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `nodeId` | Yes | `string` | `Not declared` | Node ID from the same accessibility snapshot. {"maxLength": 128} |
@@ -242,7 +244,7 @@ WebView invocation: `await frecency.command("accessibilityAction", fields)`. `fi
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -308,7 +310,7 @@ WebView invocation: `await frecency.command("accessibilityGesture", fields)`. `f
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `durationMilliseconds` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 10000, "minimum": 1} |
 | `endX` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 100000, "minimum": 0} |
@@ -339,7 +341,7 @@ WebView invocation: `await frecency.command("accessibilityGesture", fields)`. `f
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -455,7 +457,7 @@ WebView invocation: `await frecency.command("accessibilityGlobalAction", fields)
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["back", "home", "recents", "notifications", "quickSettings", "lockScreen", "takeScreenshot"], "maxLength": 64} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
@@ -471,7 +473,7 @@ WebView invocation: `await frecency.command("accessibilityGlobalAction", fields)
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -516,7 +518,7 @@ WebView invocation: `await frecency.command("accessibilitySnapshot", fields)`. `
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -531,7 +533,7 @@ WebView invocation: `await frecency.command("accessibilitySnapshot", fields)`. `
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -560,7 +562,7 @@ WebView invocation: `await frecency.command("activityCancel", fields)`. `fields`
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `activityId` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 36} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
@@ -576,7 +578,7 @@ WebView invocation: `await frecency.command("activityCancel", fields)`. `fields`
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -612,7 +614,7 @@ WebView invocation: `await frecency.command("activityConfigure", fields)`. `fiel
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `maximumRecords` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 100000, "minimum": 100} |
 | `retentionDays` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 90, "minimum": 1} |
@@ -630,7 +632,7 @@ WebView invocation: `await frecency.command("activityConfigure", fields)`. `fiel
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -674,7 +676,7 @@ WebView invocation: `await frecency.command("activityRead", fields)`. `fields` m
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `actor` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `command` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
@@ -698,7 +700,7 @@ WebView invocation: `await frecency.command("activityRead", fields)`. `fields` m
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -766,7 +768,7 @@ WebView invocation: `await frecency.command("addWidget", fields)`. `fields` must
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `components` | No | `array` | `Not declared` | Required for appGroup. Unique Android component strings from frecency_app_catalogue, in display order. {"maxItems": 32, "minItems": 1} |
 | `packageId` | No | `string` | `Not declared` | Widget-library template package ID from frecency_launcher_catalogue. For addWidget it instantiates the template; for widgetManage saveToLibrary it names the saved package. {"maxLength": 80} |
@@ -786,7 +788,7 @@ WebView invocation: `await frecency.command("addWidget", fields)`. `fields` must
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -854,7 +856,7 @@ WebView invocation: `await frecency.command("agentCardManage", fields)`. `fields
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["dismiss", "snooze"]} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `cardId` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
@@ -872,7 +874,7 @@ WebView invocation: `await frecency.command("agentCardManage", fields)`. `fields
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -922,7 +924,7 @@ WebView invocation: `await frecency.command("agentCardPost", fields)`. `fields` 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `actions` | No | `array` | `Not declared` | See the complete schema below. {"maxItems": 4} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `body` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 600} |
@@ -944,7 +946,7 @@ WebView invocation: `await frecency.command("agentCardPost", fields)`. `fields` 
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -1047,7 +1049,7 @@ WebView invocation: `await frecency.command("agentCardsList", fields)`. `fields`
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `includeResolved` | No | `boolean` | `Not declared` | See the complete schema below. |
 | `limit` | No | `integer` | `50` | See the complete schema below. {"maximum": 200, "minimum": 1} |
@@ -1065,7 +1067,7 @@ WebView invocation: `await frecency.command("agentCardsList", fields)`. `fields`
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -1110,7 +1112,7 @@ WebView invocation: `await frecency.command("agentCardsPolicy", fields)`. `field
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["get", "set"]} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `maximumActiveCards` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 100, "minimum": 1} |
@@ -1134,7 +1136,7 @@ WebView invocation: `await frecency.command("agentCardsPolicy", fields)`. `field
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -1208,7 +1210,7 @@ WebView invocation: `await frecency.command("appAction", fields)`. `fields` must
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | One of launch, addShortcut, appInfo, uninstall, forceStop. {"enum": ["launch", "addShortcut", "appInfo", "uninstall", "forceStop"], "maxLength": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `component` | Yes | `string` | `Not declared` | Flattened Android component from frecency_app_catalogue, such as com.example/com.example.MainActivity. {"maxLength": 512} |
@@ -1225,7 +1227,7 @@ WebView invocation: `await frecency.command("appAction", fields)`. `fields` must
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -1275,7 +1277,7 @@ WebView invocation: `await frecency.command("appArchive", fields)`. `fields` mus
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["list", "archive", "unarchive", "unused"], "maxLength": 16} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `limit` | No | `integer` | `50` | See the complete schema below. {"maximum": 200, "minimum": 1} |
@@ -1296,7 +1298,7 @@ WebView invocation: `await frecency.command("appArchive", fields)`. `fields` mus
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -1364,7 +1366,7 @@ WebView invocation: `await frecency.command("appCatalogue", fields)`. `fields` m
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `includeHidden` | No | `boolean` | `Not declared` | Include hidden apps (flagged hidden). Defaults to false. Requires frecency/hidden authority; plain apps.read/launcher.read holders are denied. |
 | `limit` | No | `integer` | `512` | Maximum entries to return. Defaults to 512. {"maximum": 512, "minimum": 1} |
@@ -1385,7 +1387,7 @@ WebView invocation: `await frecency.command("appCatalogue", fields)`. `fields` m
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -1454,7 +1456,7 @@ WebView invocation: `await frecency.command("appIcon", fields)`. `fields` must c
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `component` | No | `string` | `Not declared` | Exact launchable component from appCatalogue. {"maxLength": 512} |
 | `components` | No | `array` | `Not declared` | See the complete schema below. {"maxItems": 32, "minItems": 1} |
@@ -1473,7 +1475,7 @@ WebView invocation: `await frecency.command("appIcon", fields)`. `fields` must c
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -1529,7 +1531,7 @@ WebView invocation: `await frecency.command("appShortcuts", fields)`. `fields` m
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `limit` | No | `integer` | `50` | See the complete schema below. {"maximum": 200, "minimum": 1} |
 | `offset` | No | `integer` | `0` | See the complete schema below. {"maximum": 1000000, "minimum": 0} |
@@ -1548,7 +1550,7 @@ WebView invocation: `await frecency.command("appShortcuts", fields)`. `fields` m
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -1598,7 +1600,7 @@ WebView invocation: `await frecency.command("appearanceGet", fields)`. `fields` 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `scope` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["widgetDefault", "background", "themeFile"], "maxLength": 64} |
 | `themeId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
@@ -1615,7 +1617,7 @@ WebView invocation: `await frecency.command("appearanceGet", fields)`. `fields` 
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -1660,7 +1662,7 @@ WebView invocation: `await frecency.command("appearanceSet", fields)`. `fields` 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `clear` | No | `boolean` | `Not declared` | See the complete schema below. |
 | `document` | No | `object` | `Not declared` | Style or background document. |
@@ -1679,7 +1681,7 @@ WebView invocation: `await frecency.command("appearanceSet", fields)`. `fields` 
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -1731,7 +1733,7 @@ WebView invocation: `await frecency.command("automationDispatch", fields)`. `fie
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `actions` | Yes | `array` | `Not declared` | Non-empty typed action array for HTML widgets. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `sourceWidgetAddress` | Yes | `string` | `Not declared` | Stable source HTML widget address in 1H2V-widget-id form. {"maxLength": 256} |
@@ -1748,7 +1750,7 @@ WebView invocation: `await frecency.command("automationDispatch", fields)`. `fie
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -1790,7 +1792,7 @@ WebView invocation: `await frecency.command("automationHistory", fields)`. `fiel
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `kind` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 160} |
 | `limit` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 200, "minimum": 1} |
@@ -1812,7 +1814,7 @@ WebView invocation: `await frecency.command("automationHistory", fields)`. `fiel
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -1872,7 +1874,7 @@ WebView invocation: `await frecency.command("automationHistoryEvent", fields)`. 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `recordId` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 36} |
 
@@ -1888,7 +1890,7 @@ WebView invocation: `await frecency.command("automationHistoryEvent", fields)`. 
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -1924,7 +1926,7 @@ WebView invocation: `await frecency.command("automationServiceSync", fields)`. `
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -1939,7 +1941,7 @@ WebView invocation: `await frecency.command("automationServiceSync", fields)`. `
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -1968,7 +1970,7 @@ WebView invocation: `await frecency.command("automationStatus", fields)`. `field
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -1983,7 +1985,7 @@ WebView invocation: `await frecency.command("automationStatus", fields)`. `field
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -2012,7 +2014,7 @@ WebView invocation: `await frecency.command("backupCreate", fields)`. `fields` m
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `passphrase` | Yes | `string` | `Not declared` | Backup encryption passphrase. Never log or put it in prompts. {"maxLength": 1024, "minLength": 12} |
 
@@ -2028,7 +2030,7 @@ WebView invocation: `await frecency.command("backupCreate", fields)`. `fields` m
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -2066,7 +2068,7 @@ WebView invocation: `await frecency.command("backupPreview", fields)`. `fields` 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `passphrase` | Yes | `string` | `Not declared` | Backup encryption passphrase. Never log or put it in prompts. {"maxLength": 1024, "minLength": 12} |
 | `path` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 4096} |
@@ -2083,7 +2085,7 @@ WebView invocation: `await frecency.command("backupPreview", fields)`. `fields` 
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -2126,7 +2128,7 @@ WebView invocation: `await frecency.command("backupRestore", fields)`. `fields` 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `activateAutomation` | No | `boolean` | `false` | See the complete schema below. |
 | `allowWithoutUndo` | No | `boolean` | `false` | See the complete schema below. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
@@ -2146,7 +2148,7 @@ WebView invocation: `await frecency.command("backupRestore", fields)`. `fields` 
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -2200,7 +2202,7 @@ WebView invocation: `await frecency.command("backupsList", fields)`. `fields` mu
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `limit` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 200, "minimum": 1} |
 | `offset` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 1000000, "minimum": 0} |
@@ -2217,7 +2219,7 @@ WebView invocation: `await frecency.command("backupsList", fields)`. `fields` mu
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -2246,6 +2248,71 @@ WebView invocation: `await frecency.command("backupsList", fields)`. `fields` mu
 }
 ```
 
+## frecency_batch
+
+Execute 1 to 16 read-only calls in parallel on the phone in one round trip. Each call is {type, request?, id?}: type is a frecency_*/dikciz_* tool name or ordinary command type, request its arguments (inner _ack/_fields are stripped and applied per call; autoRequestPermissions is rejected), id an optional unique 1..64 character label echoed in results. Only selector-cell read-only operations are allowed; wrappers, jobs, shell, remote-auth/token administration, screenshots, diagnosticsBundle, policySimulate, long-poll eventJournalRead and file hash=true are rejected, and any invalid or ungranted call denies the whole batch before anything executes. Every call is grant/policy pre-checked under your actor, then dispatched through the full pipeline with its own execution identity and result filtering. timeoutMs bounds the whole batch (1000..30000, default 15000). Results are per-call {index, type, id?, ok, result|error, elapsedMilliseconds} in call order; the response is capped at 2 MiB with explicit per-call truncation markers. Needs explicit command.batch plus each inner command grant; no bundle includes it.
+
+Ordinary command: `batch`. [Token scope definitions](token-permissions.md#batch). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await frecency.command("batch", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
+| `calls` | Yes | `array` | `Not declared` | Call objects: {type, request?, id?}. {"maxItems": 16, "minItems": 1} |
+| `timeoutMs` | No | `integer` | `15000` | Whole-batch deadline, 1000 to 30000 ms. Defaults to 15000. {"maximum": 30000, "minimum": 1000} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Owner permission recovery; never grants or retries.",
+      "type": "boolean"
+    },
+    "calls": {
+      "description": "Call objects: {type, request?, id?}.",
+      "items": {
+        "type": "object"
+      },
+      "maxItems": 16,
+      "minItems": 1,
+      "type": "array"
+    },
+    "timeoutMs": {
+      "default": 15000,
+      "description": "Whole-batch deadline, 1000 to 30000 ms. Defaults to 15000.",
+      "maximum": 30000,
+      "minimum": 1000,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "calls"
+  ],
+  "type": "object"
+}
+```
+
 ## frecency_bridges_get
 
 Read bridge enablement, allowlists, destinations and dormant-holder suspension. Owner-only and non-delegable: explicit command.bridgesGet grants are inert. Tasker is a general bridge: its section is the gate plus last-run outcome and any pre-0.98 migration notice (previously allowlisted task names; inbound removed). Works in safe mode.
@@ -2257,7 +2324,7 @@ WebView invocation: `await frecency.command("bridgesGet", fields)`. `fields` mus
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -2272,7 +2339,7 @@ WebView invocation: `await frecency.command("bridgesGet", fields)`. `fields` mus
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -2302,7 +2369,7 @@ WebView invocation: `await frecency.command("bridgesUpdate", fields)`. `fields` 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `expectedRevision` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
 | `fieldClass` | No | `string` | `Not declared` | Optional claim: admin or enrolment. Derived server-side from patch keys; a mismatched claim is denied. Absent is accepted for admin patches only. {"maxLength": 16} |
@@ -2320,7 +2387,7 @@ WebView invocation: `await frecency.command("bridgesUpdate", fields)`. `fields` 
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -2365,7 +2432,7 @@ WebView invocation: `await frecency.command("capabilities", fields)`. `fields` m
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -2380,7 +2447,7 @@ WebView invocation: `await frecency.command("capabilities", fields)`. `fields` m
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -2410,7 +2477,7 @@ WebView invocation: `await frecency.command("categoriesList", fields)`. `fields`
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `limit` | No | `integer` | `Not declared` | Maximum ungrouped apps to return, 1 to 512. Defaults to 512. {"maximum": 512, "minimum": 1} |
 
@@ -2426,7 +2493,7 @@ WebView invocation: `await frecency.command("categoriesList", fields)`. `fields`
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -2461,7 +2528,7 @@ WebView invocation: `await frecency.command("categoryManage", fields)`. `fields`
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | One of create, rename, delete, assign, or unassign. {"enum": ["create", "rename", "delete", "assign", "unassign"], "maxLength": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `categoryId` | No | `string` | `Not declared` | Category id from frecency_categories_list. Required except create, where it optionally names the new category. {"maxLength": 80} |
@@ -2483,7 +2550,7 @@ WebView invocation: `await frecency.command("categoryManage", fields)`. `fields`
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -2561,7 +2628,7 @@ WebView invocation: `await frecency.command("categorySuggest", fields)`. `fields
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `limit` | No | `integer` | `Not declared` | Maximum suggestions to return, 1 to 512. Defaults to 512. {"maximum": 512, "minimum": 1} |
 
@@ -2577,7 +2644,7 @@ WebView invocation: `await frecency.command("categorySuggest", fields)`. `fields
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -2612,7 +2679,7 @@ WebView invocation: `await frecency.command("chromeGet", fields)`. `fields` must
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -2627,7 +2694,7 @@ WebView invocation: `await frecency.command("chromeGet", fields)`. `fields` must
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -2656,7 +2723,7 @@ WebView invocation: `await frecency.command("chromeSet", fields)`. `fields` must
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `chromeShortcuts` | No | `array` | `Not declared` | Ordered mini-shortcuts replacing the bottom chrome row. Each item is an object: {kind:app, component, label?}, {kind:action, action, label?}, {kind:toggle, toggle, label?} or {kind:page, pageId, label?}. {"maxItems": 8, "minItems": 0} |
 | `dockCount` | No | `integer` | `Not declared` | Dock entries to show, 1 to 16. {"maximum": 16, "minimum": 1} |
@@ -2679,7 +2746,7 @@ WebView invocation: `await frecency.command("chromeSet", fields)`. `fields` must
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -2781,7 +2848,7 @@ WebView invocation: `await frecency.command("configDiff", fields)`. `fields` mus
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `from` | No | `object` | `Not declared` | See the complete schema below. |
 | `fromRevision` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
@@ -2800,7 +2867,7 @@ WebView invocation: `await frecency.command("configDiff", fields)`. `fields` mus
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -2844,7 +2911,7 @@ WebView invocation: `await frecency.command("configGet", fields)`. `fields` must
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -2859,7 +2926,7 @@ WebView invocation: `await frecency.command("configGet", fields)`. `fields` must
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -2888,7 +2955,7 @@ WebView invocation: `await frecency.command("configReplace", fields)`. `fields` 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `allowWithoutUndo` | No | `boolean` | `Not declared` | Owner only: proceed even when the undo pre-image exceeds the journal cap. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `config` | Yes | `object` | `Not declared` | Complete Frecency configuration document. |
@@ -2906,7 +2973,7 @@ WebView invocation: `await frecency.command("configReplace", fields)`. `fields` 
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -2951,7 +3018,7 @@ WebView invocation: `await frecency.command("reset", fields)`. `fields` must con
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `allowWithoutUndo` | No | `boolean` | `Not declared` | Owner only: proceed even when the undo pre-image exceeds the journal cap. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `expectedCurrentRevision` | No | `string` | `Not declared` | Optional CAS guard: structural configRevision the caller last read. Mismatch fails with revision_conflict. {"maxLength": 80} |
@@ -2968,7 +3035,7 @@ WebView invocation: `await frecency.command("reset", fields)`. `fields` must con
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -3006,7 +3073,7 @@ WebView invocation: `await frecency.command("configSeed", fields)`. `fields` mus
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `allowWithoutUndo` | No | `boolean` | `Not declared` | Owner only: proceed even when the undo pre-image exceeds the journal cap. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `config` | Yes | `object` | `Not declared` | Complete Frecency configuration document. |
@@ -3024,7 +3091,7 @@ WebView invocation: `await frecency.command("configSeed", fields)`. `fields` mus
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -3069,7 +3136,7 @@ WebView invocation: `await frecency.command("configValidate", fields)`. `fields`
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `config` | Yes | `object` | `Not declared` | Complete Frecency configuration document. |
 
@@ -3085,7 +3152,7 @@ WebView invocation: `await frecency.command("configValidate", fields)`. `fields`
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -3121,7 +3188,7 @@ WebView invocation: `await frecency.command("contentBatch", fields)`. `fields` m
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `operations` | Yes | `array` | `Not declared` | See the complete schema below. {"maxItems": 32, "minItems": 1} |
 
@@ -3137,7 +3204,7 @@ WebView invocation: `await frecency.command("contentBatch", fields)`. `fields` m
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -3218,7 +3285,7 @@ WebView invocation: `await frecency.command("contentQuery", fields)`. `fields` m
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `columns` | No | `array` | `Not declared` | See the complete schema below. {"maxItems": 32, "minItems": 1} |
 | `filter` | No | `object` | `Not declared` | Exact equality filters on allowlisted columns. Null matches SQL NULL. |
@@ -3239,7 +3306,7 @@ WebView invocation: `await frecency.command("contentQuery", fields)`. `fields` m
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -3318,7 +3385,7 @@ WebView invocation: `await frecency.command("contentWrite", fields)`. `fields` m
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `id` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 2147483647, "minimum": 1} |
 | `operation` | Yes | `string` | `Not declared` | create, update or delete. Updates and deletes require one positive row id. {"enum": ["create", "update", "delete"], "maxLength": 16} |
@@ -3337,7 +3404,7 @@ WebView invocation: `await frecency.command("contentWrite", fields)`. `fields` m
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -3400,7 +3467,7 @@ WebView invocation: `await frecency.command("controlPortsGet", fields)`. `fields
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -3415,7 +3482,7 @@ WebView invocation: `await frecency.command("controlPortsGet", fields)`. `fields
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -3445,7 +3512,7 @@ WebView invocation: `await frecency.command("controlPortsSet", fields)`. `fields
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `mcpPort` | Yes | `integer` | `Not declared` | See the complete schema below. {"maximum": 65535, "minimum": 1024} |
 | `websocketPort` | Yes | `integer` | `Not declared` | See the complete schema below. {"maximum": 65535, "minimum": 1024} |
@@ -3462,7 +3529,7 @@ WebView invocation: `await frecency.command("controlPortsSet", fields)`. `fields
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -3505,7 +3572,7 @@ WebView invocation: `await frecency.command("controlStatus", fields)`. `fields` 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -3520,7 +3587,7 @@ WebView invocation: `await frecency.command("controlStatus", fields)`. `fields` 
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -3549,7 +3616,7 @@ WebView invocation: `await frecency.command("crashLogs", fields)`. `fields` must
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `maxBytes` | No | `integer` | `32768` | See the complete schema below. {"maximum": 65536, "minimum": 4096} |
 | `name` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
@@ -3566,7 +3633,7 @@ WebView invocation: `await frecency.command("crashLogs", fields)`. `fields` must
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -3606,7 +3673,7 @@ WebView invocation: `await frecency.command("dataProjection", fields)`. `fields`
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `city` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
 | `hours` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 168, "minimum": 1} |
@@ -3626,7 +3693,7 @@ WebView invocation: `await frecency.command("dataProjection", fields)`. `fields`
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -3695,7 +3762,7 @@ WebView invocation: `await frecency.command("dataSurfaceGet", fields)`. `fields`
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -3710,7 +3777,7 @@ WebView invocation: `await frecency.command("dataSurfaceGet", fields)`. `fields`
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -3740,7 +3807,7 @@ WebView invocation: `await frecency.command("dataSurfaceUpdate", fields)`. `fiel
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `expectedRevision` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
 | `fieldClass` | No | `string` | `Not declared` | Optional claim: admin or enrolment. Derived server-side from patch keys; a mismatched claim is denied. Absent is accepted for admin patches only. {"maxLength": 16} |
@@ -3758,7 +3825,7 @@ WebView invocation: `await frecency.command("dataSurfaceUpdate", fields)`. `fiel
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -3802,7 +3869,7 @@ WebView invocation: `await frecency.command("deviceInfo", fields)`. `fields` mus
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -3817,7 +3884,7 @@ WebView invocation: `await frecency.command("deviceInfo", fields)`. `fields` mus
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -3846,7 +3913,7 @@ WebView invocation: `await frecency.command("deviceState", fields)`. `fields` mu
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -3861,7 +3928,7 @@ WebView invocation: `await frecency.command("deviceState", fields)`. `fields` mu
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -3891,7 +3958,7 @@ WebView invocation: `await frecency.command("diagnostics", fields)`. `fields` mu
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -3906,7 +3973,7 @@ WebView invocation: `await frecency.command("diagnostics", fields)`. `fields` mu
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -3935,7 +4002,7 @@ WebView invocation: `await frecency.command("diagnosticsBundle", fields)`. `fiel
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `includeCrash` | No | `boolean` | `true` | See the complete schema below. |
 | `includeLogs` | No | `boolean` | `true` | See the complete schema below. |
@@ -3953,7 +4020,7 @@ WebView invocation: `await frecency.command("diagnosticsBundle", fields)`. `fiel
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -3995,7 +4062,7 @@ WebView invocation: `await frecency.command("displayScreenshot", fields)`. `fiel
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -4010,7 +4077,7 @@ WebView invocation: `await frecency.command("displayScreenshot", fields)`. `fiel
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -4039,7 +4106,7 @@ WebView invocation: `await frecency.command("dndGet", fields)`. `fields` must co
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -4054,7 +4121,7 @@ WebView invocation: `await frecency.command("dndGet", fields)`. `fields` must co
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -4083,7 +4150,7 @@ WebView invocation: `await frecency.command("dndSet", fields)`. `fields` must co
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `filter` | Yes | `string` | `Not declared` | Interruption filter: all, priority, none or alarms. {"maxLength": 32} |
 
@@ -4099,7 +4166,7 @@ WebView invocation: `await frecency.command("dndSet", fields)`. `fields` must co
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -4136,7 +4203,7 @@ WebView invocation: `await frecency.command("eventConsumerAck", fields)`. `field
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `cursor` | Yes | `integer` | `Not declared` | See the complete schema below. {"maximum": 9007199254740991, "minimum": 0} |
 | `name` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
@@ -4153,7 +4220,7 @@ WebView invocation: `await frecency.command("eventConsumerAck", fields)`. `field
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -4195,7 +4262,7 @@ WebView invocation: `await frecency.command("eventConsumerForget", fields)`. `fi
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `name` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
 
@@ -4211,7 +4278,7 @@ WebView invocation: `await frecency.command("eventConsumerForget", fields)`. `fi
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -4247,7 +4314,7 @@ WebView invocation: `await frecency.command("eventConsumerRead", fields)`. `fiel
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `eventTypes` | No | `array` | `Not declared` | See the complete schema below. {"maxItems": 32, "minItems": 1} |
 | `limit` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 200, "minimum": 1} |
@@ -4266,7 +4333,7 @@ WebView invocation: `await frecency.command("eventConsumerRead", fields)`. `fiel
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -4322,7 +4389,7 @@ WebView invocation: `await frecency.command("eventConsumersList", fields)`. `fie
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `limit` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 200, "minimum": 1} |
 | `offset` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 1000000, "minimum": 0} |
@@ -4339,7 +4406,7 @@ WebView invocation: `await frecency.command("eventConsumersList", fields)`. `fie
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -4379,7 +4446,7 @@ WebView invocation: `await frecency.command("eventJournalConfigure", fields)`. `
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `bufferBytes` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 33554432, "minimum": 65536} |
 | `maximumEvents` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 16384, "minimum": 1} |
@@ -4397,7 +4464,7 @@ WebView invocation: `await frecency.command("eventJournalConfigure", fields)`. `
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -4442,7 +4509,7 @@ WebView invocation: `await frecency.command("eventJournalRead", fields)`. `field
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `cursor` | No | `integer` | `0` | See the complete schema below. {"maximum": 9007199254740991, "minimum": 0} |
 | `eventTypes` | No | `array` | `Not declared` | See the complete schema below. {"maxItems": 32, "minItems": 1} |
@@ -4462,7 +4529,7 @@ WebView invocation: `await frecency.command("eventJournalRead", fields)`. `field
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -4526,7 +4593,7 @@ WebView invocation: `await frecency.command("eventJournalStatus", fields)`. `fie
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -4541,7 +4608,7 @@ WebView invocation: `await frecency.command("eventJournalStatus", fields)`. `fie
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -4571,7 +4638,7 @@ WebView invocation: `await frecency.command("fileIndexRebuild", fields)`. `field
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -4586,7 +4653,7 @@ WebView invocation: `await frecency.command("fileIndexRebuild", fields)`. `field
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -4616,7 +4683,7 @@ WebView invocation: `await frecency.command("fileIndexStatus", fields)`. `fields
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -4631,7 +4698,7 @@ WebView invocation: `await frecency.command("fileIndexStatus", fields)`. `fields
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -4652,7 +4719,7 @@ WebView invocation: `await frecency.command("fileIndexStatus", fields)`. `fields
 
 ## frecency_file_list
 
-List one directory page in filesystem enumeration order. Follow hasMore with offset plus the returned item count; directory changes can alter enumeration order.
+List one directory page in filesystem enumeration order. Follow hasMore with offset plus the returned item count; directory changes can alter enumeration order. hash=true adds whole-file sha256 per regular file within the hash caps.
 
 Ordinary command: `fileList`. [Token scope definitions](token-permissions.md#filelist). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -4661,8 +4728,9 @@ WebView invocation: `await frecency.command("fileList", fields)`. `fields` must 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
+| `hash` | No | `boolean` | `Not declared` | Also return whole-file SHA-256 (sha256) per regular file, capped at 32 MiB per file; fileList hashes at most 64 files and 64 MiB total per call. Skipped files report sha256 null with hashSkippedReason. Defaults to false. |
 | `limit` | No | `boolean` | `Not declared` | Maximum directory entries (1 to 500) or file bytes (1 to 262144). |
 | `offset` | No | `boolean` | `Not declared` | Nonnegative byte offset, or directory entry offset. Defaults to zero. |
 | `path` | Yes | `string` | `Not declared` | Absolute filesystem path, using Android permissions granted to Frecency. |
@@ -4679,7 +4747,7 @@ WebView invocation: `await frecency.command("fileList", fields)`. `fields` must 
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -4690,6 +4758,10 @@ WebView invocation: `await frecency.command("fileList", fields)`. `fields` must 
     "autoRequestPermissions": {
       "default": false,
       "description": "Owner permission recovery; never grants or retries.",
+      "type": "boolean"
+    },
+    "hash": {
+      "description": "Also return whole-file SHA-256 (sha256) per regular file, capped at 32 MiB per file; fileList hashes at most 64 files and 64 MiB total per call. Skipped files report sha256 null with hashSkippedReason. Defaults to false.",
       "type": "boolean"
     },
     "limit": {
@@ -4723,7 +4795,7 @@ WebView invocation: `await frecency.command("fileManage", fields)`. `fields` mus
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | stat, copy, move, delete or search. {"enum": ["stat", "copy", "move", "delete", "search"], "maxLength": 16} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `destination` | No | `string` | `Not declared` | New absolute path, copy/move only. Existing destinations are never overwritten. {"maxLength": 4096} |
@@ -4746,7 +4818,7 @@ WebView invocation: `await frecency.command("fileManage", fields)`. `fields` mus
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -4828,7 +4900,7 @@ WebView invocation: `await frecency.command("fileMkdir", fields)`. `fields` must
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `parents` | No | `boolean` | `Not declared` | Create missing parent directories. Defaults to false. |
 | `path` | Yes | `string` | `Not declared` | Absolute filesystem path, using Android permissions granted to Frecency. |
@@ -4845,7 +4917,7 @@ WebView invocation: `await frecency.command("fileMkdir", fields)`. `fields` must
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -4876,7 +4948,7 @@ WebView invocation: `await frecency.command("fileMkdir", fields)`. `fields` must
 
 ## frecency_file_read
 
-Read a bounded binary file chunk as base64. Follow nextOffset until eof is true.
+Read a bounded binary file chunk as base64. Follow nextOffset until eof is true. hash=true adds the whole-file sha256 regardless of offset/limit, capped at 32 MiB.
 
 Ordinary command: `fileRead`. [Token scope definitions](token-permissions.md#fileread). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -4885,8 +4957,9 @@ WebView invocation: `await frecency.command("fileRead", fields)`. `fields` must 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
+| `hash` | No | `boolean` | `Not declared` | Also return whole-file SHA-256 (sha256) per regular file, capped at 32 MiB per file; fileList hashes at most 64 files and 64 MiB total per call. Skipped files report sha256 null with hashSkippedReason. Defaults to false. |
 | `limit` | No | `boolean` | `Not declared` | Maximum directory entries (1 to 500) or file bytes (1 to 262144). |
 | `offset` | No | `boolean` | `Not declared` | Nonnegative byte offset, or directory entry offset. Defaults to zero. |
 | `path` | Yes | `string` | `Not declared` | Absolute filesystem path, using Android permissions granted to Frecency. |
@@ -4903,7 +4976,7 @@ WebView invocation: `await frecency.command("fileRead", fields)`. `fields` must 
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -4914,6 +4987,10 @@ WebView invocation: `await frecency.command("fileRead", fields)`. `fields` must 
     "autoRequestPermissions": {
       "default": false,
       "description": "Owner permission recovery; never grants or retries.",
+      "type": "boolean"
+    },
+    "hash": {
+      "description": "Also return whole-file SHA-256 (sha256) per regular file, capped at 32 MiB per file; fileList hashes at most 64 files and 64 MiB total per call. Skipped files report sha256 null with hashSkippedReason. Defaults to false.",
       "type": "boolean"
     },
     "limit": {
@@ -4947,7 +5024,7 @@ WebView invocation: `await frecency.command("fileWrite", fields)`. `fields` must
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `dataBase64` | Yes | `string` | `Not declared` | Strict base64 file bytes, at most 262144 decoded bytes per chunk. |
 | `offset` | No | `boolean` | `Not declared` | Nonnegative byte offset, or directory entry offset. Defaults to zero. |
@@ -4966,7 +5043,7 @@ WebView invocation: `await frecency.command("fileWrite", fields)`. `fields` must
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -5015,7 +5092,7 @@ WebView invocation: `await frecency.command("find", fields)`. `fields` must cont
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from frecency_snapshot. {"maxLength": 256} |
 
@@ -5031,7 +5108,7 @@ WebView invocation: `await frecency.command("find", fields)`. `fields` must cont
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -5068,7 +5145,7 @@ WebView invocation: `await frecency.command("frecencyExplain", fields)`. `fields
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `includeHidden` | No | `boolean` | `Not declared` | Include hidden apps (flagged hidden). Defaults to false. Requires frecency/hidden authority; plain apps.read/launcher.read holders are denied. |
 | `limit` | No | `integer` | `512` | Maximum entries to return. Defaults to 512. {"maximum": 512, "minimum": 1} |
@@ -5087,7 +5164,7 @@ WebView invocation: `await frecency.command("frecencyExplain", fields)`. `fields
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -5139,7 +5216,7 @@ WebView invocation: `await frecency.command("frecencyGet", fields)`. `fields` mu
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -5154,7 +5231,7 @@ WebView invocation: `await frecency.command("frecencyGet", fields)`. `fields` mu
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -5183,7 +5260,7 @@ WebView invocation: `await frecency.command("frecencyUpdate", fields)`. `fields`
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `patch` | Yes | `object` | `Not declared` | Patch object: {simulate?, weights?, halfLifeDays?, windowDays?, pins?, tempPins?, boosts?, demotions?, dontLearn?, aliases?, preset?, hysteresisMargin?, churnBudgetPerDay?, suggestionsEnabled?, dockVariableSlotEnabled?, chargingContext?, bluetoothContext?, calendarChip?, unlockPageAutoSelect?, unlockPageRules?, negativeSignals?, coldStartGrace?, seasonalReactivation?, freezeStartedAtEpochMilliseconds?, freezeUntilEpochMilliseconds?, freezeLabel?, tags?, notes?, smartGroups?, savedSearches?, providerConditionalRanking?, exclusions?, hidden?, archived?}. At least one field. |
 
@@ -5199,7 +5276,7 @@ WebView invocation: `await frecency.command("frecencyUpdate", fields)`. `fields`
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -5235,7 +5312,7 @@ WebView invocation: `await frecency.command("gesturesGet", fields)`. `fields` mu
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -5250,7 +5327,7 @@ WebView invocation: `await frecency.command("gesturesGet", fields)`. `fields` mu
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -5279,7 +5356,7 @@ WebView invocation: `await frecency.command("gesturesUpdate", fields)`. `fields`
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS; mismatch fails with config_revision_conflict. {"maxLength": 80} |
 | `patch` | Yes | `object` | `Not declared` | Patch object with a mappings object keyed by gesture name. |
@@ -5296,7 +5373,7 @@ WebView invocation: `await frecency.command("gesturesUpdate", fields)`. `fields`
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -5337,7 +5414,7 @@ WebView invocation: `await frecency.command("gridSet", fields)`. `fields` must c
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `columns` | Yes | `integer` | `Not declared` | Grid columns for every page. {"maximum": 12, "minimum": 1} |
 | `gapDp` | Yes | `integer` | `Not declared` | Gap between cells in density pixels. {"maximum": 64, "minimum": 0} |
@@ -5356,7 +5433,7 @@ WebView invocation: `await frecency.command("gridSet", fields)`. `fields` must c
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -5415,7 +5492,7 @@ WebView invocation: `await frecency.command("homeGet", fields)`. `fields` must c
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -5430,7 +5507,7 @@ WebView invocation: `await frecency.command("homeGet", fields)`. `fields` must c
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -5459,7 +5536,7 @@ WebView invocation: `await frecency.command("htmlWidgetRendererCrash", fields)`.
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maxLength": 256} |
 
@@ -5475,7 +5552,7 @@ WebView invocation: `await frecency.command("htmlWidgetRendererCrash", fields)`.
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -5512,7 +5589,7 @@ WebView invocation: `await frecency.command("intent", fields)`. `fields` must co
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | Android intent action. {"maxLength": 2048} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `data` | No | `string` | `Not declared` | Optional absolute Android intent data URI, such as an HTTPS browser destination. {"maxLength": 2048} |
@@ -5530,7 +5607,7 @@ WebView invocation: `await frecency.command("intent", fields)`. `fields` must co
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -5578,7 +5655,7 @@ WebView invocation: `await frecency.command("intentCatalogue", fields)`. `fields
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `kind` | No | `string` | `Not declared` | exportedActivities (default), deepLinks or shortcuts. {"maxLength": 32} |
 | `limit` | No | `integer` | `50` | See the complete schema below. {"maximum": 200, "minimum": 1} |
@@ -5598,7 +5675,7 @@ WebView invocation: `await frecency.command("intentCatalogue", fields)`. `fields
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -5653,7 +5730,7 @@ WebView invocation: `await frecency.command("intentTyped", fields)`. `fields` mu
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 256} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `component` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 512} |
@@ -5675,7 +5752,7 @@ WebView invocation: `await frecency.command("intentTyped", fields)`. `fields` mu
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -5736,7 +5813,7 @@ WebView invocation: `await frecency.command("intentTyped", fields)`. `fields` mu
 
 ## frecency_job_cancel
 
-Cancel queued work or request interruption of running work. Cancellation never rolls back side effects or guarantees that Android stopped an operation. Read jobStatus for the final outcome.
+Cancel queued work or request interruption of running work. A running shell child process is destroyed (destroy, then destroyForcibly) before the worker is interrupted. Cancellation never rolls back side effects or guarantees that Android stopped an operation. Read jobStatus for the final outcome.
 
 Ordinary command: `jobCancel`. [Token scope definitions](token-permissions.md#jobcancel). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -5745,7 +5822,7 @@ WebView invocation: `await frecency.command("jobCancel", fields)`. `fields` must
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `jobId` | Yes | `string` | `Not declared` | Job ID from jobStart. {"maxLength": 36} |
 
@@ -5761,7 +5838,7 @@ WebView invocation: `await frecency.command("jobCancel", fields)`. `fields` must
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -5789,7 +5866,7 @@ WebView invocation: `await frecency.command("jobCancel", fields)`. `fields` must
 
 ## frecency_job_start
 
-Persist and run one ordinary Frecency command asynchronously. Required idempotencyKey prevents duplicate submissions. Results survive disconnect and process death; interrupted work is never replayed automatically. Poll jobStatus for the original complete response including permission recovery. Jobs cannot start other jobs or change remote authentication.
+Persist and run one ordinary Frecency command asynchronously. Required idempotencyKey prevents duplicate submissions. Results survive disconnect and process death; interrupted work is never replayed automatically. Poll jobStatus for the original complete response including permission recovery and, for shell/termuxRun, the live redacted stdoutTail. Jobs cannot start other jobs, change remote authentication, or run taskerPersist (interactive owner-visible UI).
 
 Ordinary command: `jobStart`. [Token scope definitions](token-permissions.md#jobstart). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -5798,7 +5875,7 @@ WebView invocation: `await frecency.command("jobStart", fields)`. `fields` must 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `command` | Yes | `object` | `Not declared` | Full ordinary command with type and its fields, optionally autoRequestPermissions. |
 | `idempotencyKey` | Yes | `string` | `Not declared` | Unique caller key; changed content with the same key conflicts. {"maxLength": 80} |
@@ -5816,7 +5893,7 @@ WebView invocation: `await frecency.command("jobStart", fields)`. `fields` must 
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -5855,7 +5932,7 @@ WebView invocation: `await frecency.command("jobStart", fields)`. `fields` must 
 
 ## frecency_job_status
 
-Read persisted job state and its full original command response. interrupted means outcome unknown after process loss. No automatic retry.
+Read persisted job state and its full original command response. interrupted means outcome unknown after process loss. No automatic retry. While running, shell/termuxRun jobs also return stdoutTail (live redacted trailing 8 KiB of combined output), stdoutTailTruncated, stdoutTotalBytes and lastOutputAtMs; the final redacted tail is retained on the terminal record. Termux output arrives at completion (no streaming); on the Google Play Termux build tailUnsupportedOnPlayTermux is true and no tail is produced.
 
 Ordinary command: `jobStatus`. [Token scope definitions](token-permissions.md#jobstatus). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -5864,7 +5941,7 @@ WebView invocation: `await frecency.command("jobStatus", fields)`. `fields` must
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `jobId` | Yes | `string` | `Not declared` | Job ID from jobStart. {"maxLength": 36} |
 
@@ -5880,7 +5957,7 @@ WebView invocation: `await frecency.command("jobStatus", fields)`. `fields` must
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -5917,7 +5994,7 @@ WebView invocation: `await frecency.command("jobsList", fields)`. `fields` must 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `limit` | No | `integer` | `50` | See the complete schema below. {"maximum": 200, "minimum": 1} |
 | `offset` | No | `integer` | `0` | See the complete schema below. {"maximum": 1000000, "minimum": 0} |
@@ -5934,7 +6011,7 @@ WebView invocation: `await frecency.command("jobsList", fields)`. `fields` must 
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -5976,7 +6053,7 @@ WebView invocation: `await frecency.command("launchApp", fields)`. `fields` must
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from frecency_snapshot. {"maxLength": 256} |
 
@@ -5992,7 +6069,7 @@ WebView invocation: `await frecency.command("launchApp", fields)`. `fields` must
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -6029,7 +6106,7 @@ WebView invocation: `await frecency.command("launcherCatalogue", fields)`. `fiel
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -6044,7 +6121,7 @@ WebView invocation: `await frecency.command("launcherCatalogue", fields)`. `fiel
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -6073,7 +6150,7 @@ WebView invocation: `await frecency.command("launcherHandoff", fields)`. `fields
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `packageName` | Yes | `string` | `Not declared` | Installed Android package name. {"maxLength": 255} |
 
@@ -6089,7 +6166,7 @@ WebView invocation: `await frecency.command("launcherHandoff", fields)`. `fields
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -6126,7 +6203,7 @@ WebView invocation: `await frecency.command("launcherLogsTail", fields)`. `field
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `component` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
 | `eventContains` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
@@ -6147,7 +6224,7 @@ WebView invocation: `await frecency.command("launcherLogsTail", fields)`. `field
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -6205,7 +6282,7 @@ WebView invocation: `await frecency.command("layoutApply", fields)`. `fields` mu
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `dryRun` | No | `boolean` | `Not declared` | Preview only: return diff, write nothing. Defaults to false. |
 | `expectedConfigRevision` | Yes | `string` | `Not declared` | Mandatory CAS: structural configRevision the batch was planned against. {"maxLength": 128} |
@@ -6223,7 +6300,7 @@ WebView invocation: `await frecency.command("layoutApply", fields)`. `fields` mu
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -6274,7 +6351,7 @@ WebView invocation: `await frecency.command("lifecycleStatus", fields)`. `fields
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -6289,7 +6366,7 @@ WebView invocation: `await frecency.command("lifecycleStatus", fields)`. `fields
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -6319,7 +6396,7 @@ WebView invocation: `await frecency.command("limitsGet", fields)`. `fields` must
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -6334,7 +6411,7 @@ WebView invocation: `await frecency.command("limitsGet", fields)`. `fields` must
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -6364,7 +6441,7 @@ WebView invocation: `await frecency.command("limitsSet", fields)`. `fields` must
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `expectedConfigRevision` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
 | `fields` | Yes | `object` | `Not declared` | Partial limits fields; unknown keys rejected. |
@@ -6381,7 +6458,7 @@ WebView invocation: `await frecency.command("limitsSet", fields)`. `fields` must
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -6421,7 +6498,7 @@ WebView invocation: `await frecency.command("listenerHeal", fields)`. `fields` m
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -6436,7 +6513,7 @@ WebView invocation: `await frecency.command("listenerHeal", fields)`. `fields` m
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -6466,7 +6543,7 @@ WebView invocation: `await frecency.command("listenerKeepaliveGet", fields)`. `f
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -6481,7 +6558,7 @@ WebView invocation: `await frecency.command("listenerKeepaliveGet", fields)`. `f
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -6510,7 +6587,7 @@ WebView invocation: `await frecency.command("listenerKeepaliveSet", fields)`. `f
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `enabled` | Yes | `boolean` | `Not declared` | True to keep the listeners reachable in the background, false to opt out. |
 
@@ -6526,7 +6603,7 @@ WebView invocation: `await frecency.command("listenerKeepaliveSet", fields)`. `f
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -6553,7 +6630,7 @@ WebView invocation: `await frecency.command("listenerKeepaliveSet", fields)`. `f
 
 ## frecency_listener_status
 
-Control listener status: configured vs applied vs live accepting per plane (websocket/mcp/http), bind refusal for non-loopback, keepalive, watchdog and remote-auth booleans. No file paths. diagnostics.read; works in safe mode.
+Control listener status: configured vs applied vs live accepting per plane (websocket/mcp/http), bind refusal for non-loopback, keepalive, watchdog, tsnetSplitBrain (tailnet node running while a loopback listener is dead) and remote-auth booleans. No file paths. diagnostics.read; works in safe mode.
 
 Ordinary command: `listenerStatus`. [Token scope definitions](token-permissions.md#listenerstatus). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -6562,7 +6639,7 @@ WebView invocation: `await frecency.command("listenerStatus", fields)`. `fields`
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -6577,7 +6654,7 @@ WebView invocation: `await frecency.command("listenerStatus", fields)`. `fields`
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -6607,7 +6684,7 @@ WebView invocation: `await frecency.command("loggingGet", fields)`. `fields` mus
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -6622,7 +6699,7 @@ WebView invocation: `await frecency.command("loggingGet", fields)`. `fields` mus
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -6652,7 +6729,7 @@ WebView invocation: `await frecency.command("loggingSet", fields)`. `fields` mus
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `expectedConfigRevision` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
 | `fields` | Yes | `object` | `Not declared` | Partial logging fields; unknown keys rejected. |
@@ -6669,7 +6746,7 @@ WebView invocation: `await frecency.command("loggingSet", fields)`. `fields` mus
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -6709,7 +6786,7 @@ WebView invocation: `await frecency.command("longPress", fields)`. `fields` must
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from frecency_snapshot. {"maxLength": 256} |
 
@@ -6725,7 +6802,7 @@ WebView invocation: `await frecency.command("longPress", fields)`. `fields` must
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -6762,7 +6839,7 @@ WebView invocation: `await frecency.command("museOpen", fields)`. `fields` must 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["launch", "shareText", "processText", "deepLink", "dictate", "askNotification"], "maxLength": 64} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `chatId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
@@ -6780,7 +6857,7 @@ WebView invocation: `await frecency.command("museOpen", fields)`. `fields` must 
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -6832,7 +6909,7 @@ WebView invocation: `await frecency.command("museStatus", fields)`. `fields` mus
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -6847,7 +6924,7 @@ WebView invocation: `await frecency.command("museStatus", fields)`. `fields` mus
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -6877,7 +6954,7 @@ WebView invocation: `await frecency.command("nativeDataStatus", fields)`. `field
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -6892,7 +6969,7 @@ WebView invocation: `await frecency.command("nativeDataStatus", fields)`. `field
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -6922,7 +6999,7 @@ WebView invocation: `await frecency.command("notificationManage", fields)`. `fie
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | dismiss, snooze or reply. {"enum": ["dismiss", "snooze", "reply"], "maxLength": 16} |
 | `actionToken` | No | `string` | `Not declared` | Single-use action token supporting inline reply; reply only. {"maxLength": 128} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
@@ -6942,7 +7019,7 @@ WebView invocation: `await frecency.command("notificationManage", fields)`. `fie
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -7004,7 +7081,7 @@ WebView invocation: `await frecency.command("notificationsImportant", fields)`. 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `limit` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 50, "minimum": 1} |
 
@@ -7020,7 +7097,7 @@ WebView invocation: `await frecency.command("notificationsImportant", fields)`. 
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -7055,7 +7132,7 @@ WebView invocation: `await frecency.command("notificationsList", fields)`. `fiel
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `limit` | No | `integer` | `50` | See the complete schema below. {"maximum": 200, "minimum": 1} |
 | `offset` | No | `integer` | `0` | See the complete schema below. {"maximum": 1000000, "minimum": 0} |
@@ -7072,7 +7149,7 @@ WebView invocation: `await frecency.command("notificationsList", fields)`. `fiel
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -7114,7 +7191,7 @@ WebView invocation: `await frecency.command("openAutomationSetup", fields)`. `fi
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -7129,7 +7206,7 @@ WebView invocation: `await frecency.command("openAutomationSetup", fields)`. `fi
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -7158,7 +7235,7 @@ WebView invocation: `await frecency.command("ownShortcutsPublish", fields)`. `fi
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `shortcuts` | Yes | `array` | `Not declared` | See the complete schema below. {"maxItems": 8} |
 
@@ -7174,7 +7251,7 @@ WebView invocation: `await frecency.command("ownShortcutsPublish", fields)`. `fi
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -7242,7 +7319,7 @@ WebView invocation: `await frecency.command("packageInfo", fields)`. `fields` mu
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `packageName` | Yes | `string` | `Not declared` | Installed Android package name. {"maxLength": 255} |
 
@@ -7258,7 +7335,7 @@ WebView invocation: `await frecency.command("packageInfo", fields)`. `fields` mu
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -7295,7 +7372,7 @@ WebView invocation: `await frecency.command("pageManage", fields)`. `fields` mus
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | One of create, delete, rename, move, lock, or setHome. {"enum": ["create", "delete", "rename", "move", "lock", "setHome"], "maxLength": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `axis` | No | `string` | `Not declared` | pageManage create axis: horizontal or vertical. Defaults to horizontal. {"maxLength": 32} |
@@ -7318,7 +7395,7 @@ WebView invocation: `await frecency.command("pageManage", fields)`. `fields` mus
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -7396,7 +7473,7 @@ WebView invocation: `await frecency.command("policyConfirm", fields)`. `fields` 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `confirmationId` | Yes | `string` | `Not declared` | Pending confirmation id. {"maxLength": 64} |
 | `decision` | Yes | `string` | `Not declared` | approve or deny. {"enum": ["approve", "deny"]} |
@@ -7413,7 +7490,7 @@ WebView invocation: `await frecency.command("policyConfirm", fields)`. `fields` 
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -7459,7 +7536,7 @@ WebView invocation: `await frecency.command("policyGet", fields)`. `fields` must
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -7474,7 +7551,7 @@ WebView invocation: `await frecency.command("policyGet", fields)`. `fields` must
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -7504,7 +7581,7 @@ WebView invocation: `await frecency.command("policySimulate", fields)`. `fields`
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `action` | No | `string` | `Not declared` | Automation action to simulate. {"maxLength": 80} |
 | `actorId` | No | `string` | `Not declared` | Actor id to simulate as. {"maxLength": 128} |
 | `actorKind` | No | `string` | `Not declared` | Actor kind to simulate as (closed enum); default caller. {"maxLength": 40} |
@@ -7527,7 +7604,7 @@ WebView invocation: `await frecency.command("policySimulate", fields)`. `fields`
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -7593,7 +7670,7 @@ WebView invocation: `await frecency.command("policyUpdate", fields)`. `fields` m
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `document` | Yes | `object` | `Not declared` | {version:1, emergencyDisabled?, rules:[{id, effect:deny\|require\|allow, enabled?, commands?, families?, actions?, actors?{kinds,ids}, when?, require?, reason?}]}. Closed vocabularies; at most 64 rules. |
 | `expectedRevision` | Yes | `string` | `Not declared` | Current policy revision (sha256:...) for CAS. {"maxLength": 80} |
@@ -7610,7 +7687,7 @@ WebView invocation: `await frecency.command("policyUpdate", fields)`. `fields` m
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -7652,7 +7729,7 @@ WebView invocation: `await frecency.command("policyValidate", fields)`. `fields`
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `document` | Yes | `object` | `Not declared` | Candidate policy document. |
 
@@ -7668,7 +7745,7 @@ WebView invocation: `await frecency.command("policyValidate", fields)`. `fields`
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -7704,7 +7781,7 @@ WebView invocation: `await frecency.command("privilegedGet", fields)`. `fields` 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -7719,7 +7796,7 @@ WebView invocation: `await frecency.command("privilegedGet", fields)`. `fields` 
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -7749,7 +7826,7 @@ WebView invocation: `await frecency.command("privilegedUpdate", fields)`. `field
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `expectedRevision` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
 | `fieldClass` | No | `string` | `Not declared` | Optional claim: admin or enrolment. Derived server-side from patch keys; a mismatched claim is denied. Absent is accepted for admin patches only. {"maxLength": 16} |
@@ -7767,7 +7844,7 @@ WebView invocation: `await frecency.command("privilegedUpdate", fields)`. `field
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -7811,7 +7888,7 @@ WebView invocation: `await frecency.command("profileSwitch", fields)`. `fields` 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `dryRun` | No | `boolean` | `Not declared` | Preview only: return diff, write nothing. |
 | `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS. {"maxLength": 80} |
@@ -7829,7 +7906,7 @@ WebView invocation: `await frecency.command("profileSwitch", fields)`. `fields` 
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -7875,7 +7952,7 @@ WebView invocation: `await frecency.command("profilesList", fields)`. `fields` m
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -7890,7 +7967,7 @@ WebView invocation: `await frecency.command("profilesList", fields)`. `fields` m
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -7919,7 +7996,7 @@ WebView invocation: `await frecency.command("profilesUpdate", fields)`. `fields`
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS. {"maxLength": 80} |
 | `patch` | Yes | `object` | `Not declared` | Patch object: upsert, delete, activeProfileId, saveCurrentAs. |
@@ -7936,7 +8013,7 @@ WebView invocation: `await frecency.command("profilesUpdate", fields)`. `fields`
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -7977,7 +8054,7 @@ WebView invocation: `await frecency.command("providerCatalogue", fields)`. `fiel
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `limit` | No | `integer` | `512` | Maximum entries to return. Defaults to 512. {"maximum": 512, "minimum": 1} |
 | `offset` | No | `integer` | `0` | Entries to skip. Defaults to 0; follow nextOffset while hasMore. {"maximum": 100000, "minimum": 0} |
@@ -7995,7 +8072,7 @@ WebView invocation: `await frecency.command("providerCatalogue", fields)`. `fiel
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -8043,7 +8120,7 @@ WebView invocation: `await frecency.command("providerManage", fields)`. `fields`
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | One of add or reconfigure. {"enum": ["add", "reconfigure"], "maxLength": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `pageId` | No | `string` | `Not declared` | Stable Frecency page ID from frecency_snapshot. {"maxLength": 256} |
@@ -8063,7 +8140,7 @@ WebView invocation: `await frecency.command("providerManage", fields)`. `fields`
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -8124,7 +8201,7 @@ WebView invocation: `await frecency.command("remoteAccessInfo", fields)`. `field
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -8139,7 +8216,7 @@ WebView invocation: `await frecency.command("remoteAccessInfo", fields)`. `field
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -8169,7 +8246,7 @@ WebView invocation: `await frecency.command("remoteAuthDisable", fields)`. `fiel
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -8184,7 +8261,7 @@ WebView invocation: `await frecency.command("remoteAuthDisable", fields)`. `fiel
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -8204,7 +8281,7 @@ WebView invocation: `await frecency.command("remoteAuthDisable", fields)`. `fiel
 
 ## frecency_remote_auth_enable
 
-Resume remote access: require the existing phone-configured bearer <redacted> and access tokens (kept intact while paused) on both remote control planes.
+Resume remote access: require the existing phone-configured bearer authentication and access tokens (kept intact while paused) on both remote control planes.
 
 Ordinary command: `remoteAuthEnable`. [Token scope definitions](token-permissions.md#remoteauthenable). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -8213,7 +8290,7 @@ WebView invocation: `await frecency.command("remoteAuthEnable", fields)`. `field
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -8228,7 +8305,7 @@ WebView invocation: `await frecency.command("remoteAuthEnable", fields)`. `field
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -8257,7 +8334,7 @@ WebView invocation: `await frecency.command("remoteAuthStatus", fields)`. `field
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -8272,7 +8349,7 @@ WebView invocation: `await frecency.command("remoteAuthStatus", fields)`. `field
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -8301,7 +8378,7 @@ WebView invocation: `await frecency.command("remoteTokens", fields)`. `fields` m
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["catalog", "list", "create", "update", "revoke", "rotate"], "maxLength": 16} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `enabled` | No | `boolean` | `Not declared` | See the complete schema below. |
@@ -8323,7 +8400,7 @@ WebView invocation: `await frecency.command("remoteTokens", fields)`. `fields` m
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -8403,7 +8480,7 @@ WebView invocation: `await frecency.command("requestDeviceAccess", fields)`. `fi
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `requirementId` | Yes | `string` | `Not declared` | Exact requirement ID from automationStatus.deviceAccess.requirements. {"maxLength": 64} |
 
@@ -8419,7 +8496,7 @@ WebView invocation: `await frecency.command("requestDeviceAccess", fields)`. `fi
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -8456,7 +8533,7 @@ WebView invocation: `await frecency.command("resourceControl", fields)`. `fields
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `expectedHashes` | No | `object` | `Not declared` | See the complete schema below. |
 | `id` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 160} |
@@ -8476,7 +8553,7 @@ WebView invocation: `await frecency.command("resourceControl", fields)`. `fields
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -8538,7 +8615,7 @@ WebView invocation: `await frecency.command("resourceUsage", fields)`. `fields` 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -8553,7 +8630,7 @@ WebView invocation: `await frecency.command("resourceUsage", fields)`. `fields` 
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -8583,7 +8660,7 @@ WebView invocation: `await frecency.command("restart", fields)`. `fields` must c
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `safeMode` | No | `boolean` | `Not declared` | Restart into safe mode. Defaults to false. Entering safe mode needs the launcher.safeMode grant; leaving it needs command.restart. |
 
@@ -8599,7 +8676,7 @@ WebView invocation: `await frecency.command("restart", fields)`. `fields` must c
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -8632,7 +8709,7 @@ WebView invocation: `await frecency.command("roleRequest", fields)`. `fields` mu
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `role` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["home", "sms", "browser", "dialer", "assistant"], "maxLength": 64} |
 
@@ -8648,7 +8725,7 @@ WebView invocation: `await frecency.command("roleRequest", fields)`. `fields` mu
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -8691,7 +8768,7 @@ WebView invocation: `await frecency.command("rolesList", fields)`. `fields` must
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -8706,7 +8783,7 @@ WebView invocation: `await frecency.command("rolesList", fields)`. `fields` must
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -8736,7 +8813,7 @@ WebView invocation: `await frecency.command("screenshot", fields)`. `fields` mus
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -8751,7 +8828,7 @@ WebView invocation: `await frecency.command("screenshot", fields)`. `fields` mus
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -8780,7 +8857,7 @@ WebView invocation: `await frecency.command("scrollBy", fields)`. `fields` must 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `deltaY` | Yes | `integer` | `Not declared` | Vertical pixel delta. Positive moves down. {"maximum": 10000, "minimum": -10000} |
 
@@ -8796,7 +8873,7 @@ WebView invocation: `await frecency.command("scrollBy", fields)`. `fields` must 
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -8834,7 +8911,7 @@ WebView invocation: `await frecency.command("scrollTo", fields)`. `fields` must 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from frecency_snapshot. {"maxLength": 256} |
 
@@ -8850,7 +8927,7 @@ WebView invocation: `await frecency.command("scrollTo", fields)`. `fields` must 
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -8887,7 +8964,7 @@ WebView invocation: `await frecency.command("searchCollections", fields)`. `fiel
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `limit` | No | `integer` | `5` | See the complete schema below. {"maximum": 20, "minimum": 1} |
 | `offset` | No | `integer` | `0` | See the complete schema below. {"maximum": 10000, "minimum": 0} |
@@ -8904,7 +8981,7 @@ WebView invocation: `await frecency.command("searchCollections", fields)`. `fiel
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -8946,7 +9023,7 @@ WebView invocation: `await frecency.command("searchIndex", fields)`. `fields` mu
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["upsert", "remove", "clear"], "maxLength": 16} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `collection` | Yes | `string` | `Not declared` | Lowercase collection name. docs and tools are protected built-ins; other names scope explicitly indexed owner text. {"maxLength": 64, "pattern": "^[a-z][a-z0-9_.-]{0,63}$"} |
@@ -8965,7 +9042,7 @@ WebView invocation: `await frecency.command("searchIndex", fields)`. `fields` mu
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -9068,7 +9145,7 @@ WebView invocation: `await frecency.command("searchProviderExecute", fields)`. `
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `actionId` | Yes | `string` | `Not declared` | Action id from the query result. {"maxLength": 512} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `providerId` | Yes | `string` | `Not declared` | Provider id from the query result. {"maxLength": 80} |
@@ -9086,7 +9163,7 @@ WebView invocation: `await frecency.command("searchProviderExecute", fields)`. `
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -9134,7 +9211,7 @@ WebView invocation: `await frecency.command("searchProvidersGet", fields)`. `fie
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -9149,7 +9226,7 @@ WebView invocation: `await frecency.command("searchProvidersGet", fields)`. `fie
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -9178,7 +9255,7 @@ WebView invocation: `await frecency.command("searchProvidersQuery", fields)`. `f
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `limit` | No | `integer` | `Not declared` | Maximum results, 1 to 100. Defaults to 30. {"maximum": 100, "minimum": 1} |
 | `query` | Yes | `string` | `Not declared` | Search query, at most 128 characters. {"maxLength": 128} |
@@ -9195,7 +9272,7 @@ WebView invocation: `await frecency.command("searchProvidersQuery", fields)`. `f
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -9238,7 +9315,7 @@ WebView invocation: `await frecency.command("searchProvidersUpdate", fields)`. `
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS. {"maxLength": 80} |
 | `patch` | Yes | `object` | `Not declared` | Patch object: providers, customActions, fileRoots, webSearchUrlTemplate. |
@@ -9255,7 +9332,7 @@ WebView invocation: `await frecency.command("searchProvidersUpdate", fields)`. `
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -9296,7 +9373,7 @@ WebView invocation: `await frecency.command("searchQuery", fields)`. `fields` mu
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `collection` | No | `string` | `"docs"` | Lowercase collection name. docs and tools are protected built-ins; other names scope explicitly indexed owner text. {"maxLength": 64, "pattern": "^[a-z][a-z0-9_.-]{0,63}$"} |
 | `fuzzy` | No | `boolean` | `true` | See the complete schema below. |
@@ -9316,7 +9393,7 @@ WebView invocation: `await frecency.command("searchQuery", fields)`. `fields` mu
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -9377,7 +9454,7 @@ WebView invocation: `await frecency.command("searchRead", fields)`. `fields` mus
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `collection` | No | `string` | `"docs"` | Lowercase collection name. docs and tools are protected built-ins; other names scope explicitly indexed owner text. {"maxLength": 64, "pattern": "^[a-z][a-z0-9_.-]{0,63}$"} |
 | `id` | Yes | `string` | `Not declared` | Exact opaque document ID. It is a database key, never a file path. {"maxLength": 256, "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/#-]{0,255}$"} |
@@ -9394,7 +9471,7 @@ WebView invocation: `await frecency.command("searchRead", fields)`. `fields` mus
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -9439,7 +9516,7 @@ WebView invocation: `await frecency.command("selectPage", fields)`. `fields` mus
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `pageId` | Yes | `string` | `Not declared` | Stable Frecency page ID from frecency_snapshot. {"maxLength": 256} |
 
@@ -9455,7 +9532,7 @@ WebView invocation: `await frecency.command("selectPage", fields)`. `fields` mus
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -9492,7 +9569,7 @@ WebView invocation: `await frecency.command("sequence", fields)`. `fields` must 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `continueOnError` | No | `boolean` | `Not declared` | Continue past a failed step. Defaults to false. |
 | `steps` | Yes | `array` | `Not declared` | Step objects: {type, request, delayMs?}. {"maxItems": 64, "minItems": 1} |
@@ -9509,7 +9586,7 @@ WebView invocation: `await frecency.command("sequence", fields)`. `fields` must 
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -9554,7 +9631,7 @@ WebView invocation: `await frecency.command("setText", fields)`. `fields` must c
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from frecency_snapshot. {"maxLength": 256} |
 | `text` | Yes | `string` | `Not declared` | New editable input or text widget value. {"maxLength": 8192} |
@@ -9571,7 +9648,7 @@ WebView invocation: `await frecency.command("setText", fields)`. `fields` must c
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -9614,7 +9691,7 @@ WebView invocation: `await frecency.command("shareInboxList", fields)`. `fields`
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -9629,7 +9706,7 @@ WebView invocation: `await frecency.command("shareInboxList", fields)`. `fields`
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -9659,7 +9736,7 @@ WebView invocation: `await frecency.command("shareInboxManage", fields)`. `field
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["forward", "discard", "saveNote"], "maxLength": 64} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `destinationId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
@@ -9677,7 +9754,7 @@ WebView invocation: `await frecency.command("shareInboxManage", fields)`. `field
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -9727,7 +9804,7 @@ WebView invocation: `await frecency.command("shareSend", fields)`. `fields` must
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `chooserTitle` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 120} |
 | `destinationId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
@@ -9750,7 +9827,7 @@ WebView invocation: `await frecency.command("shareSend", fields)`. `fields` must
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -9816,7 +9893,7 @@ WebView invocation: `await frecency.command("shell", fields)`. `fields` must con
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `backend` | No | `string` | `Not declared` | Shell identity: app, root or shizuku (ADB shell uid 2000, owner-gated bridge). {"maxLength": 16} |
 | `command` | Yes | `string` | `Not declared` | Command run by Frecency. Root is requested by default. {"maxLength": 8192} |
@@ -9836,7 +9913,7 @@ WebView invocation: `await frecency.command("shell", fields)`. `fields` must con
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -9896,7 +9973,7 @@ WebView invocation: `await frecency.command("shellSessionForget", fields)`. `fie
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `streamId` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 36} |
 
@@ -9912,7 +9989,7 @@ WebView invocation: `await frecency.command("shellSessionForget", fields)`. `fie
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -9948,7 +10025,7 @@ WebView invocation: `await frecency.command("shellSessionRead", fields)`. `field
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `cursor` | No | `integer` | `0` | See the complete schema below. {"maximum": 9223372036854775807, "minimum": 0} |
 | `limit` | No | `integer` | `50` | See the complete schema below. {"maximum": 200, "minimum": 1} |
@@ -9967,7 +10044,7 @@ WebView invocation: `await frecency.command("shellSessionRead", fields)`. `field
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -10021,7 +10098,7 @@ WebView invocation: `await frecency.command("shellSessionStart", fields)`. `fiel
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `bufferBytes` | No | `integer` | `1048576` | See the complete schema below. {"maximum": 8388608, "minimum": 65536} |
 | `chunkBytes` | No | `integer` | `4096` | See the complete schema below. {"maximum": 65536, "minimum": 1} |
@@ -10043,7 +10120,7 @@ WebView invocation: `await frecency.command("shellSessionStart", fields)`. `fiel
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -10113,7 +10190,7 @@ WebView invocation: `await frecency.command("shellSessionStop", fields)`. `field
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `streamId` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 36} |
 
@@ -10129,7 +10206,7 @@ WebView invocation: `await frecency.command("shellSessionStop", fields)`. `field
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -10165,7 +10242,7 @@ WebView invocation: `await frecency.command("shellSessionsList", fields)`. `fiel
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `limit` | No | `integer` | `50` | See the complete schema below. {"maximum": 200, "minimum": 1} |
 | `offset` | No | `integer` | `0` | See the complete schema below. {"maximum": 1000000, "minimum": 0} |
@@ -10182,7 +10259,7 @@ WebView invocation: `await frecency.command("shellSessionsList", fields)`. `fiel
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -10224,7 +10301,7 @@ WebView invocation: `await frecency.command("shellStream", fields)`. `fields` mu
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `chunkBytes` | No | `integer` | `4096` | Maximum bytes per output chunk. Output is base64 encoded without a total output limit. {"maximum": 65536, "minimum": 1} |
 | `command` | Yes | `string` | `Not declared` | Command run by Frecency. Root is requested by default. {"maxLength": 8192} |
@@ -10243,7 +10320,7 @@ WebView invocation: `await frecency.command("shellStream", fields)`. `fields` mu
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -10298,7 +10375,7 @@ WebView invocation: `await frecency.command("shellStreamStop", fields)`. `fields
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `streamId` | Yes | `string` | `Not declared` | Stream UUID from the started notification. {"maxLength": 36} |
 
@@ -10314,7 +10391,7 @@ WebView invocation: `await frecency.command("shellStreamStop", fields)`. `fields
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -10351,7 +10428,7 @@ WebView invocation: `await frecency.command("shortcutLaunch", fields)`. `fields`
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `packageName` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 255} |
 | `shortcutId` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 256} |
@@ -10368,7 +10445,7 @@ WebView invocation: `await frecency.command("shortcutLaunch", fields)`. `fields`
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -10409,7 +10486,7 @@ WebView invocation: `await frecency.command("shortcutPin", fields)`. `fields` mu
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `packageName` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 255} |
 | `pinned` | No | `boolean` | `true` | See the complete schema below. |
@@ -10428,7 +10505,7 @@ WebView invocation: `await frecency.command("shortcutPin", fields)`. `fields` mu
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -10477,7 +10554,7 @@ WebView invocation: `await frecency.command("snapshot", fields)`. `fields` must 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -10492,7 +10569,7 @@ WebView invocation: `await frecency.command("snapshot", fields)`. `fields` must 
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -10521,7 +10598,7 @@ WebView invocation: `await frecency.command("stateDiff", fields)`. `fields` must
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `from` | No | `object` | `Not declared` | See the complete schema below. |
 | `fromId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 36} |
@@ -10540,7 +10617,7 @@ WebView invocation: `await frecency.command("stateDiff", fields)`. `fields` must
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -10584,7 +10661,7 @@ WebView invocation: `await frecency.command("stateSnapshot", fields)`. `fields` 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `baselineId` | No | `string` | `Not declared` | Earlier snapshotId of yours to diff against. {"maxLength": 36} |
 | `sections` | No | `array` | `Not declared` | Subset of device, launcher, foreground, notifications, apps. {"maxItems": 5} |
@@ -10601,7 +10678,7 @@ WebView invocation: `await frecency.command("stateSnapshot", fields)`. `fields` 
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -10646,7 +10723,7 @@ WebView invocation: `await frecency.command("tap", fields)`. `fields` must conta
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from frecency_snapshot. {"maxLength": 256} |
 
@@ -10662,7 +10739,7 @@ WebView invocation: `await frecency.command("tap", fields)`. `fields` must conta
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -10699,7 +10776,7 @@ WebView invocation: `await frecency.command("taskerDelete", fields)`. `fields` m
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `dryRun` | No | `boolean` | `false` | See the complete schema below. |
 | `entityName` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 256} |
@@ -10717,7 +10794,7 @@ WebView invocation: `await frecency.command("taskerDelete", fields)`. `fields` m
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -10763,7 +10840,7 @@ WebView invocation: `await frecency.command("taskerExport", fields)`. `fields` m
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -10778,7 +10855,7 @@ WebView invocation: `await frecency.command("taskerExport", fields)`. `fields` m
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -10808,7 +10885,7 @@ WebView invocation: `await frecency.command("taskerGet", fields)`. `fields` must
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `entityId` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 32} |
 | `entityName` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 256} |
@@ -10828,7 +10905,7 @@ WebView invocation: `await frecency.command("taskerGet", fields)`. `fields` must
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -10888,7 +10965,7 @@ WebView invocation: `await frecency.command("taskerImport", fields)`. `fields` m
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `confirmSnapshotSha256` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 64} |
 | `dryRun` | No | `boolean` | `false` | See the complete schema below. |
@@ -10906,7 +10983,7 @@ WebView invocation: `await frecency.command("taskerImport", fields)`. `fields` m
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -10951,7 +11028,7 @@ WebView invocation: `await frecency.command("taskerList", fields)`. `fields` mus
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `kind` | No | `string` | `Not declared` | See the complete schema below. {"enum": ["project", "profile", "task", "scene"], "maxLength": 64} |
 
@@ -10967,7 +11044,7 @@ WebView invocation: `await frecency.command("taskerList", fields)`. `fields` mus
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -10996,9 +11073,72 @@ WebView invocation: `await frecency.command("taskerList", fields)`. `fields` mus
 }
 ```
 
+## frecency_tasker_persist
+
+Assisted Tasker persist: make Tasker save its running configuration (taskerPut/Delete/Import report persisted=false) by visibly opening the Tasker editor and Backing out of it. Requires the Tasker bridge gate, the separate phone-only write gate, the accessibility second gate with a connected accessibility service, and an unlocked interactive device; dryRun=true reports those preconditions only. Remote callers first call without confirmId to create an owner-visible phone confirmation (outcome confirmation_required), the owner approves on the phone, then the caller repeats with confirmId within 120 seconds of approval; a direct owner-UI call needs no confirmation. At most two Back presses, stopping as soon as the observed foreground leaves Tasker; an unexpected dialog aborts with blocked_by_dialog and nothing is clicked. Success is outcome persist_completed with persisted=unverified_editor_exit and verifiedBackExit=true: the editor exit is observed, Tasker's own write is not independently verified. Explicit command.taskerPersist grant only, no bundle; cannot run inside jobStart, sequence or batch.
+
+Ordinary command: `taskerPersist`. [Token scope definitions](token-permissions.md#taskerpersist). [Result envelope and task guides](developer-manual.md#result-contract).
+
+WebView invocation: `await frecency.command("taskerPersist", fields)`. `fields` must contain the required parameters below. WebView `command` unwraps `result`; HTTP/WebSocket requests return the complete response envelope. [JavaScript methods](javascript-api.md).
+
+| Parameter | Required | Type | Default | Definition and bounds |
+| --- | --- | --- | --- | --- |
+| `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
+| `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
+| `confirmId` | No | `string` | `Not declared` | Confirmation id from the confirmation_required phase; omit on the first remote call. {"maxLength": 64} |
+| `dryRun` | No | `boolean` | `false` | See the complete schema below. |
+| `timeoutMs` | No | `integer` | `20000` | See the complete schema below. {"maximum": 60000, "minimum": 5000} |
+
+
+
+```json
+{
+  "additionalProperties": false,
+  "properties": {
+    "_ack": {
+      "default": false,
+      "description": "Slim ack instead of full result; stripped before dispatch.",
+      "type": "boolean"
+    },
+    "_fields": {
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
+      "items": {
+        "maxLength": 128,
+        "type": "string"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
+    "autoRequestPermissions": {
+      "default": false,
+      "description": "Owner permission recovery; never grants or retries.",
+      "type": "boolean"
+    },
+    "confirmId": {
+      "description": "Confirmation id from the confirmation_required phase; omit on the first remote call.",
+      "maxLength": 64,
+      "type": "string"
+    },
+    "dryRun": {
+      "default": false,
+      "type": "boolean"
+    },
+    "timeoutMs": {
+      "default": 20000,
+      "maximum": 60000,
+      "minimum": 5000,
+      "type": "integer"
+    }
+  },
+  "required": [],
+  "type": "object"
+}
+```
+
 ## frecency_tasker_put
 
-Create or replace one Tasker task/profile (entity XML, optionally wrapped in a single-entity TaskerData export) via the vendored proxy. The entity name must carry the phone-configured write-allow prefix (default MCP_; empty prefix disables writes). Requires the Tasker gate on, the separate phone-only write gate on (default off), a paired token and the explicit command.taskerPut grant (no bundle). A snapshot of the current config is kept before writing; the fresh-vs-proposed diff must touch only the target (plus project membership) or the write refuses. dryRun returns the diff without applying. Result always carries persisted=false: edits live in Tasker's running copy and vanish on Tasker restart unless saved in the Tasker editor. Verified by re-reading the config after applying; applied_unverified is reported honestly, never as success.
+Create or replace one Tasker task/profile (entity XML, optionally wrapped in a single-entity TaskerData export) via the vendored proxy. The entity name must carry the phone-configured write-allow prefix (default MCP_; empty prefix disables writes). Requires the Tasker gate on, the separate phone-only write gate on (default off), a paired token and the explicit command.taskerPut grant (no bundle). A snapshot of the current config is kept before writing; the fresh-vs-proposed diff must touch only the target (plus project membership) or the write refuses. dryRun returns the diff without applying. Result always carries persisted=false: edits live in Tasker's running copy and vanish on Tasker restart unless saved in the Tasker editor. Tasks apply via Import Data in place by name (Tasker's own refusal surfaces as tasker_import_failed); profiles apply as a whole-config import. Verified by re-reading the config after applying; applied_unverified is reported honestly with verifyDetail naming whether readbacks showed the change, never as success.
 
 Ordinary command: `taskerPut`. [Token scope definitions](token-permissions.md#taskerput). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -11007,7 +11147,7 @@ WebView invocation: `await frecency.command("taskerPut", fields)`. `fields` must
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `dryRun` | No | `boolean` | `false` | See the complete schema below. |
 | `kind` | Yes | `string` | `Not declared` | task or profile. {"maxLength": 16} |
@@ -11025,7 +11165,7 @@ WebView invocation: `await frecency.command("taskerPut", fields)`. `fields` must
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -11072,7 +11212,7 @@ WebView invocation: `await frecency.command("taskerRun", fields)`. `fields` must
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `parameters` | No | `array` | `Not declared` | See the complete schema below. {"maxItems": 8} |
 | `priority` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 10, "minimum": 0} |
@@ -11091,7 +11231,7 @@ WebView invocation: `await frecency.command("taskerRun", fields)`. `fields` must
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -11144,7 +11284,7 @@ WebView invocation: `await frecency.command("taskerStatus", fields)`. `fields` m
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -11159,7 +11299,7 @@ WebView invocation: `await frecency.command("taskerStatus", fields)`. `fields` m
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -11189,7 +11329,7 @@ WebView invocation: `await frecency.command("termuxRun", fields)`. `fields` must
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `args` | No | `array` | `Not declared` | See the complete schema below. {"maxItems": 64} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `background` | No | `boolean` | `true` | See the complete schema below. |
@@ -11211,7 +11351,7 @@ WebView invocation: `await frecency.command("termuxRun", fields)`. `fields` must
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -11284,7 +11424,7 @@ WebView invocation: `await frecency.command("termuxStatus", fields)`. `fields` m
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -11299,7 +11439,7 @@ WebView invocation: `await frecency.command("termuxStatus", fields)`. `fields` m
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -11329,7 +11469,7 @@ WebView invocation: `await frecency.command("themeApply", fields)`. `fields` mus
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `themeId` | Yes | `string` | `Not declared` | Theme ID from frecency_launcher_catalogue. {"maxLength": 256} |
 
@@ -11345,7 +11485,7 @@ WebView invocation: `await frecency.command("themeApply", fields)`. `fields` mus
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -11382,7 +11522,7 @@ WebView invocation: `await frecency.command("tokenLifecycle", fields)`. `fields`
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["status", "pruneExpired"], "maxLength": 16} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `ids` | No | `array` | `Not declared` | See the complete schema below. {"maxItems": 512} |
@@ -11399,7 +11539,7 @@ WebView invocation: `await frecency.command("tokenLifecycle", fields)`. `fields`
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -11449,7 +11589,7 @@ WebView invocation: `await frecency.command("tsnetSet", fields)`. `fields` must 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `enabled` | No | `boolean` | `Not declared` | See the complete schema below. |
 | `hostname` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 63} |
@@ -11467,7 +11607,7 @@ WebView invocation: `await frecency.command("tsnetSet", fields)`. `fields` must 
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -11500,7 +11640,7 @@ WebView invocation: `await frecency.command("tsnetSet", fields)`. `fields` must 
 
 ## frecency_tsnet_status
 
-Embedded tsnet node status: enabled/compiledIn/supportedAbi/enrolled/running, hostname, tags, fqdn, IPs, certDomains, certReady/certError/prewarmState, handshake errors, lastError and lastStartError, and a bounded redacted log tail. The auth URL is never returned. diagnostics.read; works in safe mode. healthy requires running and certReady.
+Embedded tsnet node status: enabled/compiledIn/supportedAbi/enrolled/running, hostname, tags, fqdn, IPs, certDomains, certReady/certError/prewarmState, handshake errors, lastError and lastStartError, runtimeState (IDLE/STARTING/RUNNING/FAILED), startupStage/failedStage/stageElapsedMs (honest observable startup stage; elapsed live while starting, frozen on exit), startAttempts (monotonic per process), logsTruncated, consecutiveStartFailures, nextRetryAtElapsedMs (elapsed-realtime retry deadline or null), retryBlocked (non-transient error latched until explicit enable/resume/heal). Optional includeLogs (default false) adds a bounded redacted log tail of at most maxLogLines (1..200, default 50) lines. The auth URL is never returned. diagnostics.read; works in safe mode. healthy requires running and certReady.
 
 Ordinary command: `tsnetStatus`. [Token scope definitions](token-permissions.md#tsnetstatus). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -11509,8 +11649,10 @@ WebView invocation: `await frecency.command("tsnetStatus", fields)`. `fields` mu
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
+| `includeLogs` | No | `boolean` | `false` | See the complete schema below. |
+| `maxLogLines` | No | `integer` | `50` | See the complete schema below. {"maximum": 200, "minimum": 1} |
 
 
 
@@ -11524,7 +11666,7 @@ WebView invocation: `await frecency.command("tsnetStatus", fields)`. `fields` mu
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -11536,6 +11678,16 @@ WebView invocation: `await frecency.command("tsnetStatus", fields)`. `fields` mu
       "default": false,
       "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
+    },
+    "includeLogs": {
+      "default": false,
+      "type": "boolean"
+    },
+    "maxLogLines": {
+      "default": 50,
+      "maximum": 200,
+      "minimum": 1,
+      "type": "integer"
     }
   },
   "required": [],
@@ -11554,7 +11706,7 @@ WebView invocation: `await frecency.command("uiDump", fields)`. `fields` must co
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 
 
@@ -11569,7 +11721,7 @@ WebView invocation: `await frecency.command("uiDump", fields)`. `fields` must co
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -11598,7 +11750,7 @@ WebView invocation: `await frecency.command("undoApply", fields)`. `fields` must
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `allowWithoutUndo` | No | `boolean` | `false` | See the complete schema below. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `confirm` | Yes | `boolean` | `false` | See the complete schema below. |
@@ -11617,7 +11769,7 @@ WebView invocation: `await frecency.command("undoApply", fields)`. `fields` must
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -11667,7 +11819,7 @@ WebView invocation: `await frecency.command("undoList", fields)`. `fields` must 
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `actor` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 80} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `limit` | No | `integer` | `Not declared` | See the complete schema below. {"maximum": 200, "minimum": 1} |
@@ -11685,7 +11837,7 @@ WebView invocation: `await frecency.command("undoList", fields)`. `fields` must 
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -11729,7 +11881,7 @@ WebView invocation: `await frecency.command("undoPreview", fields)`. `fields` mu
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `includeSource` | No | `boolean` | `false` | See the complete schema below. |
 | `undoId` | Yes | `string` | `Not declared` | See the complete schema below. {"maxLength": 36} |
@@ -11746,7 +11898,7 @@ WebView invocation: `await frecency.command("undoPreview", fields)`. `fields` mu
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -11786,7 +11938,7 @@ WebView invocation: `await frecency.command("usageAnalytics", fields)`. `fields`
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `compareWindowDays` | No | `integer` | `Not declared` | Previous comparison window in days, 1 to 90. Defaults to windowDays. {"maximum": 90, "minimum": 1} |
 | `includeHidden` | No | `boolean` | `Not declared` | Include hidden apps (flagged hidden). Defaults to false. Requires frecency/hidden authority; plain apps.read/launcher.read holders are denied. |
@@ -11807,7 +11959,7 @@ WebView invocation: `await frecency.command("usageAnalytics", fields)`. `fields`
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -11872,7 +12024,7 @@ WebView invocation: `await frecency.command("verifiedAction", fields)`. `fields`
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `action` | Yes | `object` | `Not declared` | Inner action object: {type, request} with the inner command type and its fields. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `pollIntervalMilliseconds` | No | `integer` | `250` | Postcondition poll interval, 50 to 5000 ms. Defaults to 250. {"maximum": 5000, "minimum": 50} |
@@ -11891,7 +12043,7 @@ WebView invocation: `await frecency.command("verifiedAction", fields)`. `fields`
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -11946,7 +12098,7 @@ WebView invocation: `await frecency.command("waitFor", fields)`. `fields` must c
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `semanticId` | Yes | `string` | `Not declared` | Stable Frecency semantic ID from frecency_snapshot. {"maxLength": 256} |
 | `timeoutMilliseconds` | Yes | `integer` | `Not declared` | Maximum time to wait for the semantic ID, in milliseconds. {"maximum": 5000, "minimum": 1} |
@@ -11963,7 +12115,7 @@ WebView invocation: `await frecency.command("waitFor", fields)`. `fields` must c
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -12007,7 +12159,7 @@ WebView invocation: `await frecency.command("widgetGet", fields)`. `fields` must
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maxLength": 256} |
 
@@ -12023,7 +12175,7 @@ WebView invocation: `await frecency.command("widgetGet", fields)`. `fields` must
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -12060,7 +12212,7 @@ WebView invocation: `await frecency.command("widgetManage", fields)`. `fields` m
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `action` | Yes | `string` | `Not declared` | One of delete, patch, or saveToLibrary. {"enum": ["delete", "patch", "saveToLibrary"], "maxLength": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `autoSort` | No | `boolean` | `Not declared` | App-group member auto-sort for widgetManage patch: true forces frecency+prediction order, false keeps configured order, null follows the global chrome groupAutoSort default. |
@@ -12094,7 +12246,7 @@ WebView invocation: `await frecency.command("widgetManage", fields)`. `fields` m
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -12258,7 +12410,7 @@ WebView invocation: `await frecency.command("widgetMove", fields)`. `fields` mus
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `cell` | Yes | `object` | `Not declared` | Grid rectangle with column, row, columnSpan, and rowSpan. |
 | `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maxLength": 256} |
@@ -12275,7 +12427,7 @@ WebView invocation: `await frecency.command("widgetMove", fields)`. `fields` mus
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"
@@ -12317,7 +12469,7 @@ WebView invocation: `await frecency.command("widgetResize", fields)`. `fields` m
 | Parameter | Required | Type | Default | Definition and bounds |
 | --- | --- | --- | --- | --- |
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
-| `_fields` | No | `array` | `Not declared` | Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack. {"maxItems": 32} |
+| `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `cell` | Yes | `object` | `Not declared` | Grid rectangle with column, row, columnSpan, and rowSpan. |
 | `widgetAddress` | Yes | `string` | `Not declared` | Stable Frecency widget address in 1H2V-widget-id form. {"maxLength": 256} |
@@ -12334,7 +12486,7 @@ WebView invocation: `await frecency.command("widgetResize", fields)`. `fields` m
       "type": "boolean"
     },
     "_fields": {
-      "description": "Return only these result field paths (dot-separated; numeric segments index arrays). Stripped before dispatch; outcome scalars always kept. Takes precedence over _ack.",
+      "description": "Keep only listed dot-paths from result; overrides _ack.",
       "items": {
         "maxLength": 128,
         "type": "string"

@@ -39,14 +39,49 @@ internal class DikcizPrivilegedShell {
         useRoot: Boolean,
         timeoutMilliseconds: Long = DEFAULT_SHELL_TIMEOUT_MILLISECONDS,
         maxOutputBytes: Int = DEFAULT_SHELL_OUTPUT_BYTES,
+        onOutputChunk: ((ByteArray, Int) -> Unit)? = null,
+        shellPathOverride: String? = null,
     ): DikcizShellResult {
-        val shellPath = if (useRoot) ROOT_SHELL_PATH else ANDROID_SHELL_PATH
+        val shellPath = shellPathOverride
+            ?: if (useRoot) ROOT_SHELL_PATH else ANDROID_SHELL_PATH
         val process = ProcessBuilder(listOf(shellPath, SHELL_COMMAND_ARGUMENT, command))
             .redirectErrorStream(true)
             .start()
+        // T3-3 (B14): when this shell runs inside a command job,
+        // register the child for jobCancel destroy and capture
+        // the job's output sink explicitly into the reader
+        // thread. An explicit onOutputChunk wins; otherwise the
+        // sink resolves from the propagated job actor lineage.
+        val jobId = DikcizCommandJobs.registerCurrentProcess {
+            runCatching { process.destroy() }
+            runCatching { process.destroyForcibly() }
+        }
+        val outputSink = onOutputChunk
+            ?: DikcizCommandJobs.currentOutputSink()
+        try {
+            return runProcess(
+                process, timeoutMilliseconds, maxOutputBytes,
+                outputSink,
+            )
+        } finally {
+            jobId?.let(DikcizCommandJobs::unregisterActiveProcess)
+        }
+    }
+
+    private fun runProcess(
+        process: Process,
+        timeoutMilliseconds: Long,
+        maxOutputBytes: Int,
+        onOutputChunk: ((ByteArray, Int) -> Unit)?,
+    ): DikcizShellResult {
         val outputCollector = ShellOutputCollector(maxOutputBytes)
         val reader = Thread(
-            { collectShellOutput(process.inputStream, outputCollector) },
+            {
+                collectShellOutput(
+                    process.inputStream, outputCollector,
+                    onOutputChunk,
+                )
+            },
             SHELL_OUTPUT_READER_THREAD_NAME,
         )
         reader.isDaemon = true
@@ -69,7 +104,11 @@ internal class DikcizPrivilegedShell {
         )
     }
 
-    private fun collectShellOutput(input: InputStream, collector: ShellOutputCollector) {
+    private fun collectShellOutput(
+        input: InputStream,
+        collector: ShellOutputCollector,
+        onOutputChunk: ((ByteArray, Int) -> Unit)? = null,
+    ) {
         try {
             input.use { stream ->
                 val buffer = ByteArray(SHELL_OUTPUT_READ_BUFFER_BYTES)
@@ -79,6 +118,11 @@ internal class DikcizPrivilegedShell {
                         return
                     }
                     collector.append(buffer, bytesRead)
+                    // The sink copies what it retains; a failing
+                    // sink must never break output collection.
+                    runCatching {
+                        onOutputChunk?.invoke(buffer, bytesRead)
+                    }
                 }
             }
         } catch (exception: Exception) {

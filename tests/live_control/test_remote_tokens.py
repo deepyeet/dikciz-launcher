@@ -535,7 +535,14 @@ def test_remote_tokens_each_grant_has_discoverable_operations(token_owner):
         visible = set(catalogue(token))
         assert expected <= visible, (grant, expected - visible)
         assert "dikciz_remote_tokens" not in visible
-        assert not visible.intersection({"dikciz_shell", "dikciz_android_api_invoke", "dikciz_chat"})
+        # excision/migration guard: android_api/chat tools were removed
+        # (0.53.0) and must never reappear in scoped discovery; shell is
+        # live but owner-only, so it must stay hidden from scoped tokens.
+        assert not visible.intersection({
+            "frecency_shell", "dikciz_shell",
+            "frecency_android_api_invoke", "dikciz_android_api_invoke",
+            "frecency_chat", "dikciz_chat",
+        })
         admin(admin_token, "revoke", id=identifier)
 
 

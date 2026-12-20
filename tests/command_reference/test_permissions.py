@@ -38,7 +38,7 @@ def test_command_reference_names_bindings_parameters_and_defaults():
     _, tools = discovery()
     text = COMMAND.render(tools)
     assert 'frecency.command("example", fields)' in text
-    assert 'context.request(request)' in text
+    assert 'context.request' not in text
     assert '| `action` | Yes | `string` | `"read"` |' in text
     assert 'token-permissions.md#example' in text
     assert "## Command index" in text

@@ -18,7 +18,6 @@ This is the reference for the injected WebView API. There is no background/headl
 - [Current widget](#current-widget)
 - [Item state and files](#item-state-and-files)
 - [Events](#events)
-- [Background JavaScript](#background-javascript)
 - [Errors, timeouts and authority](#errors-timeouts-and-authority)
 
 ## Runtime and readiness
@@ -36,7 +35,7 @@ window.addEventListener("frecency-ready", async () => {
 });
 ```
 
-An HTML widget's WebView and event listeners depend on its rendered page. Background scripts and app backends run without that WebView. Put durable timers and background subscriptions in a backend. Stop unnecessary polling when `selfWidget.visible` becomes false. See [background lifetime](background-javascript.md#background-lifetime-and-limits).
+An HTML widget's WebView and event listeners depend on its rendered page; there is no background script runtime (removed in 0.97.0), so durable timers and background subscriptions belong in an external app or a remote client reading the event journal. Stop unnecessary polling when `selfWidget.visible` becomes false. See the [scripting tutorial](scripting-tutorial.md).
 
 ## Command transport
 

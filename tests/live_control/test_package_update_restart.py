@@ -1,6 +1,5 @@
 """Real PackageManager replacement must recover the updated launcher."""
 
-import re
 import time
 
 from . import *
@@ -9,11 +8,14 @@ from .test_automation_service_lifecycle import wait_for_service_state
 from .alarm_lifecycle_support import pending_alarm_records
 
 
-UPDATE_MODES = ("home", "overlay", "notification", "no_notifications")
+# No "overlay" mode: SYSTEM_ALERT_WINDOW was dropped in 0.104.0
+# (OD-5), so overlay access can no longer reopen the launcher and
+# there is no app-op left to toggle. The remaining modes cover the
+# Home-role and notification recovery paths.
+UPDATE_MODES = ("home", "notification", "no_notifications")
 UPDATE_TITLE = "Dikciz updated"
 RECOVERY_SECONDS = 40
 NOTIFICATION_PERMISSION = "android.permission.POST_NOTIFICATIONS"
-OVERLAY_OPERATION = "SYSTEM_ALERT_WINDOW"
 HOME_ROLE_COMMAND = "cmd role get-role-holders --user 0 android.app.role.HOME"
 
 
@@ -39,9 +41,6 @@ def wait_for_updated_launcher(before):
 def test_package_update_restart_preserves_configuration_and_connections(mode):
     assert DIKCIZ_DEBUG_APK_PATH
     original_home = device_command(HOME_ROLE_COMMAND).strip()
-    overlay_state = device_command(f"appops get {DIKCIZ_DEBUG_PACKAGE} {OVERLAY_OPERATION}")
-    overlay_match = re.search(r"SYSTEM_ALERT_WINDOW: (allow|ignore|deny|default)", overlay_state)
-    original_overlay = overlay_match.group(1) if overlay_match else "default"
     permissions = device_command(f"dumpsys package {DIKCIZ_DEBUG_PACKAGE}")
     notifications_granted = f"{NOTIFICATION_PERMISSION}: granted=true" in permissions
     before = remote_call("http", "deviceInfo")["application"]
@@ -56,8 +55,6 @@ def test_package_update_restart_preserves_configuration_and_connections(mode):
                 if "/" in line and not line.strip().startswith(DIKCIZ_DEBUG_PACKAGE)
             )
             run_device_operation("home-role-set", PACKAGE_NAME=other_home)
-        overlay_mode = "allow" if mode == "overlay" else "deny"
-        device_command(f"appops set {DIKCIZ_DEBUG_PACKAGE} {OVERLAY_OPERATION} {overlay_mode}")
         notification_mode = "revoke" if mode == "no_notifications" else "grant"
         device_command(f"pm {notification_mode} {DIKCIZ_DEBUG_PACKAGE} {NOTIFICATION_PERMISSION}")
         device_command(f"am start -n {SETTINGS_ACTIVITY_COMPONENT}")
@@ -83,7 +80,6 @@ def test_package_update_restart_preserves_configuration_and_connections(mode):
         device_command("cmd statusbar collapse")
     finally:
         device_command("cmd statusbar collapse")
-        device_command(f"appops set {DIKCIZ_DEBUG_PACKAGE} {OVERLAY_OPERATION} {original_overlay}")
         restore_notifications = "grant" if notifications_granted else "revoke"
         device_command(f"pm {restore_notifications} {DIKCIZ_DEBUG_PACKAGE} {NOTIFICATION_PERMISSION}")
         run_device_operation("home-role-set", PACKAGE_NAME=original_home)
@@ -94,9 +90,6 @@ def test_package_update_restart_preserves_configuration_and_connections(mode):
 def test_package_update_restores_background_services_without_home(notification_access):
     assert DIKCIZ_DEBUG_APK_PATH
     original_home = device_command(HOME_ROLE_COMMAND).strip()
-    overlay_state = device_command(f"appops get {DIKCIZ_DEBUG_PACKAGE} {OVERLAY_OPERATION}")
-    overlay_match = re.search(r"SYSTEM_ALERT_WINDOW: (allow|ignore|deny|default)", overlay_state)
-    original_overlay = overlay_match.group(1) if overlay_match else "default"
     original_listeners = device_command("settings get secure enabled_notification_listeners").strip()
     originally_enabled = AUTOMATION_NOTIFICATION_COMPONENT in original_listeners.split(":")
     accessibility_component = f"{DIKCIZ_DEBUG_PACKAGE}/{DIKCIZ_ACCESSIBILITY_SERVICE_CLASS}"
@@ -132,7 +125,6 @@ def test_package_update_restores_background_services_without_home(notification_a
             if "/" in line and not line.strip().startswith(DIKCIZ_DEBUG_PACKAGE)
         )
         run_device_operation("home-role-set", PACKAGE_NAME=other_home)
-        device_command(f"appops set {DIKCIZ_DEBUG_PACKAGE} {OVERLAY_OPERATION} deny")
         listener_operation = "allow_listener" if notification_access else "disallow_listener"
         device_command(f"cmd notification {listener_operation} {AUTOMATION_NOTIFICATION_COMPONENT}")
         emulator_dikciz_accessibility_set(notification_access)
@@ -170,7 +162,6 @@ def test_package_update_restores_background_services_without_home(notification_a
                 connection.close()
         assert "ForegroundServiceDidNotStartInTimeException" not in device_command("logcat -d -b crash")
     finally:
-        device_command(f"appops set {DIKCIZ_DEBUG_PACKAGE} {OVERLAY_OPERATION} {original_overlay}")
         emulator_dikciz_accessibility_set(accessibility_enabled)
         listener_operation = "allow_listener" if originally_enabled else "disallow_listener"
         device_command(f"cmd notification {listener_operation} {AUTOMATION_NOTIFICATION_COMPONENT}")

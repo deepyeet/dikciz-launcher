@@ -7,6 +7,203 @@ nav_order: 10
 
 # Changelog
 
+## [0.105.0] - 2026-12-20
+
+### Added
+
+- **`frecency_tasker_persist`** (194 -> 195 tools): assisted,
+  owner-visible Tasker editor exit so config writes made through
+  `taskerPut`/`taskerDelete`/`taskerImport` can be saved instead
+  of vanishing on Tasker restart. Remote callers complete a
+  two-phase phone confirmation (10-minute pending, 120-second
+  approved, single-use, bound to actor and command); `dryRun`
+  reports blockers without touching the UI. The sequence launches
+  Tasker visibly, aborts on an unexpected dialog without clicking
+  anything, and presses Back at most twice, stopping as soon as
+  the observed foreground leaves Tasker. Success is reported
+  honestly as `persisted: "unverified_editor_exit"` — the editor
+  save itself is not machine-verified. Needs the Tasker bridge
+  gate, the separate phone-only write gate, the accessibility
+  second gate connected, and an unlocked, interactive device.
+  Scoped tokens need the explicit `command.taskerPersist` grant;
+  no named grant bundle widens, and it cannot run inside a job,
+  sequence or batch.
+- **Live job stdout tail**: `jobStatus` for a queued/running job
+  returns the newest 8 KiB of redacted output
+  (`stdoutTail`, `stdoutTailTruncated`, `stdoutTotalBytes`,
+  `lastOutputAtMs`), so a long shell/Termux job can be watched
+  without waiting for completion. Redaction runs over a wider
+  window before the 8 KiB slice, so a secret split across the
+  boundary does not leak its tail. The final tail is kept in the
+  persisted record at terminal state, and `jobCancel` now
+  destroys the registered child process instead of only
+  interrupting the worker thread.
+
+### Changed
+
+- **Process-scoped control-plane runtime**: listeners and the
+  embedded tsnet node are owned by a process-scoped runtime, not
+  the Home Activity. Activity recreation detaches the UI delegate
+  and keeps the planes running when keepalive is enabled and
+  Frecency is the default Home; detached, only an enumerated
+  headless allowlist runs and UI commands fail fast with
+  `launcher_ui_unavailable`. Process entry alone (receiver/alarm)
+  never starts sockets or tsnet. Notification Stop, default-home
+  loss while detached, launcher handoff and foreground-service
+  timeout each have a pinned stop rule.
+- **Home Activity decomposition**: settings dialogs and UI
+  command handlers moved verbatim into
+  `DikcizSettingsDialogs.kt` / `DikcizHomeCommandHandlers.kt`
+  (Activity 26,647 -> 15,063 lines). No behavior, identifier,
+  view-ID or config-key change.
+- **Detekt CI gate** on the frozen baseline (no baseline
+  regeneration), plus an automation-service audit documenting
+  the dual `packageChanged` producers. The gate covers the
+  upstream `main` source set; the `dikciz` flavor is not yet
+  detekt-gated.
+- Stale sensor-trigger claims removed from the data-surface
+  docs: sensor triggers were removed in 0.53.0 and the legacy
+  `sensorTriggers` patch field is accepted and ignored.
+
+No new Android permissions (21 merged, unchanged), no new
+exported components (20, unchanged), no grant-bundle widening.
+Built and unit-tested off-device; physical-device acceptance is
+still owed for 0.103.0-0.105.0, including
+`frecency_tasker_persist` on a real Tasker install and the
+runtime's sticky foreground-service restart / Activity
+recreation behaviour, before this release is called proven.
+
+## [0.104.0] - 2026-12-20
+
+### Added
+
+- **`frecency_batch`** (193 -> 194 tools): run 1-16 strictly
+  read-only calls in parallel in one request. Every inner call is
+  grant/policy pre-checked before any executes, so a denied inner
+  denies the whole batch with nothing run; inners dispatch through
+  the same actor pipeline as direct calls, under one whole-batch
+  deadline, with a 2 MiB aggregate response cap. Write commands,
+  wrappers, long-polls, screenshots, diagnostics bundles and hashed
+  file reads are refused as inners. Scoped tokens need the explicit
+  `command.batch` grant plus each inner call's grants; no named
+  grant bundle widens.
+- **Tool discovery without the full catalogue**: `tools/list`
+  cursor pagination (`tools1:<offset>`, 40 per page; omitting the
+  cursor still returns the full list), actor-filtered
+  `frecency://tools/compact` and `frecency://tools/{name}`
+  resources, and owner-only `frecency://grants/named`. All derive
+  from the caller's filtered catalogue and fail closed without
+  access.
+- **Whole-file SHA-256** on `fileList`/`fileRead` with
+  `hash=true`: streamed digest of the entire file regardless of
+  read offset/limit, capped at 32 MiB per file and 64 files /
+  64 MiB aggregate per list, with per-entry skip/error reporting.
+- **tsnet startup stages and log ring**: `tsnetStatus` reports
+  observable `startupStage`/`failedStage`/`stageElapsedMs`/
+  `startAttempts` and, with `includeLogs`, the Go node's
+  pre-redacted log ring (`maxLogLines` 1-200). Secrets are redacted
+  in Go before storage; the login `authURL` stays phone-UI-only.
+  When the loopback MCP backend is unreachable, the tsnet MCP port
+  answers a pre-dispatch
+  `503 {"error":"mcp_backend_unreachable"}`; stopping the node now
+  tears down established proxy connections too.
+
+### Changed
+
+- **Starter home**: `quick-apps` + `frecency-apps` (Frequent
+  apps). Fresh installs show the native Allow card on Frequent
+  apps before it reads the usage ranking; that is the same
+  consented data surface every data widget uses.
+- **Bundled widgets 15 -> 12**: `most-used-apps`, `app-launcher`
+  and `brightness` are retired and no longer seeded. Already-seeded
+  copies in shared storage are never deleted, keep listing in the
+  picker, and already-placed copies stay active, grandfathered and
+  untouched by refresh.
+
+### Removed
+
+- **`SYSTEM_ALERT_WINDOW`, 22 -> 21 merged permissions**: the
+  overlay permission is suppressed and the dead alert-modal code
+  deleted. The overlay device-access requirement remains in the
+  schema and reports unavailable; APK-update reopening relies on
+  the default-Home role. No new Android permissions, no new
+  exported components.
+
+Built and unit-tested off-device; physical-device acceptance is
+still owed before this release is called proven.
+
+## [0.103.0] - 2026-12-20
+
+### Fixed
+
+- **Cold reachability / tsnet self-heal**: a pure supervisor
+  retries transient tsnet start failures with bounded backoff
+  (5s, 15s, 45s, 120s, then 300s), latches non-transient errors
+  (disabled, auth required, unsupported ABI, not compiled in,
+  not enrolled) until an explicit phone enable/resume/heal, and
+  heals dead loopback listeners from any tsnet state while
+  respecting the crash-loop degraded guard. Tailnet-up with a
+  dead MCP/WebSocket listener (split-brain) is detected, logged
+  and healed; `tsnetStatus` gains `runtimeState`,
+  `consecutiveStartFailures`, `nextRetryAtElapsedMs` and
+  `retryBlocked`, and `listenerStatus` gains `tsnetSplitBrain`
+  (additive, read-only). Activity recreation can no longer kill
+  the recreated instance's tsnet node or remote-auth restart
+  callback (identity guards); permanent destroy is a clean
+  offline state instead of silent TLS-up/HTTP-dead. The watchdog
+  now runs even without shared-storage access and cannot spawn
+  duplicate poll chains or restart-loop on an inaccessible
+  directory.
+- **MCP tile honesty**: when auth is enabled but a listener is
+  dead or degraded, the tile stays on with an honest detail and
+  tapping offers Restart listeners / Pause MCP / Cancel; the
+  pause confirmation is never bypassed. Healthy behaviour is
+  unchanged.
+- **MCP backpressure**: dedicated accept thread (assigned before
+  start, so listening state never races), bounded worker queue,
+  and saturated requests receive a non-blocking
+  `503 {"error":"mcp_server_busy"}` with `Retry-After: 1` and
+  `Connection: close` from a bounded rejector pool instead of
+  stalling accepts. `serverInfo.version` now reports the real
+  build version instead of `1.0.0`.
+- **Remote-pause audit actor**: pausing remotely now logs the
+  owner actor instead of generic `remote`; remote pause while
+  already paused still fails closed, phone pause stays
+  idempotent, and tokens survive pause/resume unchanged.
+
+### Changed
+
+- **Manifest narrowing, 24 -> 22 merged permissions**:
+  `SCHEDULE_EXACT_ALARM` removed (automation alarms are inexact;
+  the exact-alarm device-access requirement now reports
+  unavailable) and the Fossify
+  `org.fossify.android.permission.WRITE_GLOBAL_SETTINGS` leak
+  suppressed. `DikcizAutomationAlarmReceiver` is declared as a
+  non-exported `<receiver>` instead of a misdeclared
+  `<activity>` that could never receive its broadcast. No new
+  permissions, tools, grants or exported components; 193 tools
+  and 348 registry cells unchanged.
+- Dead artifacts purged (orphaned Detekt Compose rules, dead
+  license asset and settings string, stale live-control tests)
+  and documentation corrected: listener record is private
+  storage with a phone-only listen address (no shared-storage
+  `ports.json` to edit; `controlPortsSet` is ports-only), the
+  embedded tsnet node is the primary private-network path,
+  `FRECENCY_REMOTE_BEARER_TOKEN` is the primary client env var,
+  and stale Lua/SDK-discovery/assistant-library prose removed.
+
+- No MCP registry or directory identity is claimed for this
+  fork: the stale upstream `server.json` / `glama.json` identity
+  files and the registry-publish CI job were removed rather
+  than re-pointed at a new namespace.
+
+Built and unit-tested off-device (Gradle JVM unit tests,
+debug APK assembly, merged-manifest and discovery
+regeneration); physical-device acceptance is still owed
+before this release is called proven (cold reachability
+after process death, alarm-receiver delivery, manifest
+permission surface on the installed APK).
+
 ## [0.102.0] - 2026-12-20
 
 ### Fixed
@@ -1522,44 +1719,44 @@ built or device-verified at branch time.
 
 ### Fixed
 
-- T10 final residuals. Sync publish retention on an https target now gets the same protections as a folder target: the head manifest is re-read before each retention delete (pruning stops if the head cannot be read, instead of deleting blind), and the final head verification checks that the head bundle is still present where a listing is available (https PROPFIND when the server supports it; an unavailable listing proves nothing). This narrows the race with a concurrent publish whose clock is behind; it does not close it — the head can still move between a re-check and its delete or after the final check — and the documentation no longer claims otherwise. A publish now validates the manifest it is about to write against the same strict rules readers apply, before writing anything, so it cannot brick the remote head: the stored `deviceId` is canonicalised on load and when handed out (`UUID.fromString` also accepts uppercase/short forms manifest validation refuses), and a recorded base revision that is not a `sha256:<64 hex>` revision becomes an empty `parentRevision` instead of being written into the manifest. No new commands, grants or Android permissions (336 tools, 27 merged permissions unchanged). See [Lifecycle](lifecycle.md).
+- T10 final residuals. Sync publish retention on an https target now gets the same protections as a folder target: the head manifest is re-read before each retention delete (pruning stops if the head cannot be read, instead of deleting blind), and the final head verification checks that the head bundle is still present where a listing is available (https PROPFIND when the server supports it; an unavailable listing proves nothing). This narrows the race with a concurrent publish whose clock is behind; it does not close it — the head can still move between a re-check and its delete or after the final check — and the documentation no longer claims otherwise. A publish now validates the manifest it is about to write against the same strict rules readers apply, before writing anything, so it cannot brick the remote head: the stored `deviceId` is canonicalised on load and when handed out (`UUID.fromString` also accepts uppercase/short forms manifest validation refuses), and a recorded base revision that is not a `sha256:<64 hex>` revision becomes an empty `parentRevision` instead of being written into the manifest. No new commands, grants or Android permissions (336 tools, 27 merged permissions unchanged).
 
 ## [0.50.2] - 2026-12-18
 
 ### Fixed
 
-- T10 residual blockers. Lifecycle state now round-trips through `parse(toDocument(state))` before it is persisted or cached, so a state the reload parser would reject (out-of-range retention/interval, oversized strings, over-cap lists) can no longer be written and then fail closed as corrupt, losing every configured target; bookkeeping records drop such a state instead of caching it. Remote sync manifest fields are strictly bounded and typed — `deviceId` must be a canonical UUID, `revision`/`parentRevision` must be `sha256:<64 hex>` (parent may be empty), and the bundle name must be the exact generated name for that device and bundle hash — because those values are recorded into private state. The dormant-reaffirmation cap is cumulative across patches, not per request. Folder sync publish retention re-reads the head manifest immediately before pruning, keeps the current head bundle (re-checked before each delete, so a concurrent publish with a behind clock cannot be pruned as old), and re-verifies the head after retention before reporting success. A weak (`W/"..."`) or malformed ETag no longer rides `If-Match` (it could never satisfy strong comparison); it falls back to the recheck plus post-write verification, like a server with no validator. A conditional manifest PUT that receives a redirect now fails closed instead of stripping its validators and replaying unconditional. No new commands, grants or Android permissions (336 tools, 27 merged permissions unchanged). See [Lifecycle](lifecycle.md).
+- T10 residual blockers. Lifecycle state now round-trips through `parse(toDocument(state))` before it is persisted or cached, so a state the reload parser would reject (out-of-range retention/interval, oversized strings, over-cap lists) can no longer be written and then fail closed as corrupt, losing every configured target; bookkeeping records drop such a state instead of caching it. Remote sync manifest fields are strictly bounded and typed — `deviceId` must be a canonical UUID, `revision`/`parentRevision` must be `sha256:<64 hex>` (parent may be empty), and the bundle name must be the exact generated name for that device and bundle hash — because those values are recorded into private state. The dormant-reaffirmation cap is cumulative across patches, not per request. Folder sync publish retention re-reads the head manifest immediately before pruning, keeps the current head bundle (re-checked before each delete, so a concurrent publish with a behind clock cannot be pruned as old), and re-verifies the head after retention before reporting success. A weak (`W/"..."`) or malformed ETag no longer rides `If-Match` (it could never satisfy strong comparison); it falls back to the recheck plus post-write verification, like a server with no validator. A conditional manifest PUT that receives a redirect now fails closed instead of stripping its validators and replaying unconditional. No new commands, grants or Android permissions (336 tools, 27 merged permissions unchanged).
 
 ## [0.50.1] - 2026-12-18
 
 ### Fixed
 
-- T10 review blockers. Keystore wrapping now lets the cipher generate the GCM IV (AndroidKeyStore refuses caller-supplied IVs under randomized encryption, so wrapped secrets could not be stored on device) and key generation is serialized. A `-1` packages-watch baseline (watched package not installed) now reloads instead of corrupting lifecycle state, and state is validated before it is persisted. Config-sync revision now covers the whole archive — structural configuration plus archived file hashes and custom-app install records, runtime churn excluded — and is derived from the exact snapshot inside the bundle; sync status/publish/apply CAS therefore sees theme/script/automation/assistant/app changes that leave config.json untouched. Note the revision semantics change: a base/manifest revision recorded by 0.50.0 will read as diverged/unknown until one owner-forced publish or apply re-bases it, and mixed 0.50.0/0.50.1 sync refuses rather than guessing. Sync apply no longer deadlocks against a concurrent backup (canonical backup → custom-app → configuration lock order, local CAS rechecked inside it); publish and apply recheck the remote manifest immediately before the manifest write/restore, the https manifest PUT is conditional (`If-Match`/`If-None-Match`) where the server provides a validator, and a lost folder race is reported as a conflict instead of success. Lifecycle state, folder-target files and backup checkpoint/marker/preview metadata are read through AtomicFile so a crash-leftover `.bak` recovers instead of reading as absent. Retention orders bundles by their embedded timestamp across devices and only deletes exact generated names. Dormant suspension follows token lineage: a token minted after the epoch by a pre-epoch parent suspends (and is enumerable for reaffirmation) instead of laundering the grant. No new commands, grants or Android permissions (336 tools, 27 merged permissions unchanged). See [Lifecycle](lifecycle.md).
+- T10 review blockers. Keystore wrapping now lets the cipher generate the GCM IV (AndroidKeyStore refuses caller-supplied IVs under randomized encryption, so wrapped secrets could not be stored on device) and key generation is serialized. A `-1` packages-watch baseline (watched package not installed) now reloads instead of corrupting lifecycle state, and state is validated before it is persisted. Config-sync revision now covers the whole archive — structural configuration plus archived file hashes and custom-app install records, runtime churn excluded — and is derived from the exact snapshot inside the bundle; sync status/publish/apply CAS therefore sees theme/script/automation/assistant/app changes that leave config.json untouched. Note the revision semantics change: a base/manifest revision recorded by 0.50.0 will read as diverged/unknown until one owner-forced publish or apply re-bases it, and mixed 0.50.0/0.50.1 sync refuses rather than guessing. Sync apply no longer deadlocks against a concurrent backup (canonical backup → custom-app → configuration lock order, local CAS rechecked inside it); publish and apply recheck the remote manifest immediately before the manifest write/restore, the https manifest PUT is conditional (`If-Match`/`If-None-Match`) where the server provides a validator, and a lost folder race is reported as a conflict instead of success. Lifecycle state, folder-target files and backup checkpoint/marker/preview metadata are read through AtomicFile so a crash-leftover `.bak` recovers instead of reading as absent. Retention orders bundles by their embedded timestamp across devices and only deletes exact generated names. Dormant suspension follows token lineage: a token minted after the epoch by a pre-epoch parent suspends (and is enumerable for reaffirmation) instead of laundering the grant. No new commands, grants or Android permissions (336 tools, 27 merged permissions unchanged).
 
 ## [0.50.0] - 2026-12-18
 
 ### Added
 
-- T10 tranche: lifecycle (336 tools; no new Android permissions, merged total stays 27). Eleven new commands, classified in the registry (14 new cells, 758 total) and denied to widgets/custom apps: owner-only administration (`lifecycleGet`/`lifecycleUpdate`; update source, NAS target, passphrase opt-in, schedule, heartbeat, dormant reaffirmation and reset are phone-only, owner token may set watch packages and token policy only, revision CAS), self-healing health (`lifecycleStatus`, capabilities `health`, watchdog last-check/restarts/degraded, network-callback rebind only to the configured address, five-heals-in-ten-minutes crash-loop guard with phone notice, `listenerHeal` explicit retry, optional owner-configured heartbeat POST of health + audit chain head only), self-update awareness (`updateCheck` against the phone-configured GitHub-releases or manifest source, check only — never downloads or installs, returns release URL and published apk sha256; `packagesWatch` baselines for sideloaded packages, Play pending updates honestly unknown), scheduled NAS backup (`nasBackupRun` encrypted archive to a synced folder outside the config tree or https PUT/WebDAV target, sha256 read-back verification, pattern-scoped retention, Keystore-wrapped passphrase opt-in, watchdog scheduler with recorded failures and one catch-up), config sync (`configSyncStatus`/`configSyncPublish`/`configSyncApply`: versioned manifest + encrypted bundle at the same target, mandatory local/remote revision CAS, diverged/ahead/behind conflict refusal with owner-only force, bundle-before-manifest publish, manifest/staged-revision verification, restore rollback + undo journal, destination auth/ports/private state preserved, synced executable config inactive unless owner-activated, no automatic merge), and token lifecycle completion (`tokenLifecycle` status with expiry/rotation-due/lineage/dormant state and expired prune reporting orphaned descendants; rotation times recorded in private state; owner-over-network capabilities hint plus downgrade guide recipe). Material lifecycle configuration bumps the dormant epoch: pre-existing scoped/script holders suspend until phone reaffirmation. State is private `filesDir/control/lifecycle.json` (secrets Keystore-wrapped, never in config, excluded from backup/sync/undo); corrupt state fails closed. See [Lifecycle](lifecycle.md).
+- T10 tranche: lifecycle (336 tools; no new Android permissions, merged total stays 27). Eleven new commands, classified in the registry (14 new cells, 758 total) and denied to widgets/custom apps: owner-only administration (`lifecycleGet`/`lifecycleUpdate`; update source, NAS target, passphrase opt-in, schedule, heartbeat, dormant reaffirmation and reset are phone-only, owner token may set watch packages and token policy only, revision CAS), self-healing health (`lifecycleStatus`, capabilities `health`, watchdog last-check/restarts/degraded, network-callback rebind only to the configured address, five-heals-in-ten-minutes crash-loop guard with phone notice, `listenerHeal` explicit retry, optional owner-configured heartbeat POST of health + audit chain head only), self-update awareness (`updateCheck` against the phone-configured GitHub-releases or manifest source, check only — never downloads or installs, returns release URL and published apk sha256; `packagesWatch` baselines for sideloaded packages, Play pending updates honestly unknown), scheduled NAS backup (`nasBackupRun` encrypted archive to a synced folder outside the config tree or https PUT/WebDAV target, sha256 read-back verification, pattern-scoped retention, Keystore-wrapped passphrase opt-in, watchdog scheduler with recorded failures and one catch-up), config sync (`configSyncStatus`/`configSyncPublish`/`configSyncApply`: versioned manifest + encrypted bundle at the same target, mandatory local/remote revision CAS, diverged/ahead/behind conflict refusal with owner-only force, bundle-before-manifest publish, manifest/staged-revision verification, restore rollback + undo journal, destination auth/ports/private state preserved, synced executable config inactive unless owner-activated, no automatic merge), and token lifecycle completion (`tokenLifecycle` status with expiry/rotation-due/lineage/dormant state and expired prune reporting orphaned descendants; rotation times recorded in private state; owner-over-network capabilities hint plus downgrade guide recipe). Material lifecycle configuration bumps the dormant epoch: pre-existing scoped/script holders suspend until phone reaffirmation. State is private `filesDir/control/lifecycle.json` (secrets Keystore-wrapped, never in config, excluded from backup/sync/undo); corrupt state fails closed.
 - Grants (G1): one new bundle ID only — `lifecycle.read` (status, packages watch, sync status). Update check (egress), NAS backup, sync publish/apply, listener heal and token lifecycle are explicit-grant only; administration grants and the `commandLifecycleAdmin` script bucket are inert; scripts need `commandLifecycle.read`/`.run` or `commandTokenLifecycle`. Existing bundles, script buckets, `BASE_TOOLS` and schemas gain nothing. Downgrade: older builds ignore the private state and target bundles/manifest; archives remain the unchanged backup format.
 
 ## [0.49.2] - 2026-12-18
 
 ### Fixed
 
-- T9 residual review blockers. Detection honesty: a `*Present` predicate whose target is not found in a truncated or redaction-filtered accessibility/semantic snapshot, or in capped/hidden/policy-filtered notification detail, is now unverifiable for all three kinds (`accessibilityNodePresent`, `semanticNodePresent`, `notificationPresent`) instead of verified false — an incomplete source proves presence when the target is found, but not-found proves neither absence nor a false Present. Complete sources still verify not-found as false. Advance marker: after a successful `appStateMachineAdvance`, the persisted machine cursor now pins the post-advance re-derivation's journal (`afterMachine.journal`, epoch and head) in both the history-gap reset branch and the normal branch, instead of the stale pre-execution journal. No new commands, grants or Android permissions (325 tools, 27 merged permissions unchanged). See [Playbooks](playbooks.md).
+- T9 residual review blockers. Detection honesty: a `*Present` predicate whose target is not found in a truncated or redaction-filtered accessibility/semantic snapshot, or in capped/hidden/policy-filtered notification detail, is now unverifiable for all three kinds (`accessibilityNodePresent`, `semanticNodePresent`, `notificationPresent`) instead of verified false — an incomplete source proves presence when the target is found, but not-found proves neither absence nor a false Present. Complete sources still verify not-found as false. Advance marker: after a successful `appStateMachineAdvance`, the persisted machine cursor now pins the post-advance re-derivation's journal (`afterMachine.journal`, epoch and head) in both the history-gap reset branch and the normal branch, instead of the stale pre-execution journal. No new commands, grants or Android permissions (325 tools, 27 merged permissions unchanged).
 
 ## [0.49.1] - 2026-12-18
 
 ### Fixed
 
-- T9 review blockers B1-B8. Idempotency (B1): the same-key check now runs again inside the execution lock on both `playbookRun` and `appStateMachineAdvance`, so a run that completes while a duplicate waits for the lock is replayed, never executed twice. Machine guards (B2): guards are evaluated live at derivation/advance time through grant-filtered detection — a verifiably false guard skips the event, an unverifiable guard stops derivation at that event (`guard_blocked`, cursor never jumps it) — and an action transition with required verification must declare a postcondition or a detectable target state at validate time (`allowUnverified` remains the explicit escape, outcome `completed_unverified`); state-kind guard/postcondition references must be detectable, and passive transitions may not carry verification fields. Journal gaps (B3): retention pruning and payload omission after an established machine cursor are detected and reported (`historyGap`/`lostEvents`/`resetReason` in status and advance); advance resets to entry at the journal head (`history_gap_reset`) and executes nothing derived past lost events, and a journal-epoch change resets the same way. Rollback (B4): rollback reads stored run data only — the run record pins the definition package and each step pins its from-state detect — and never re-reads the shared-storage definition, so an edited or deleted definition cannot redirect rollback or its verification. Inactive oracle (B5): inactive machine status and inactive dry-run report the document and the caller's own grant denials only, with no journal derivation, live detection or gate probing through untrusted predicates; activated detection is grant-filtered throughout (device state needs the presence read, package presence needs `packageInfo`). State resolution (B6): the expected state wins over the goal when predicates overlap, entry wins an entry/goal overlap, and a missing expected state is a mismatch abort, never a goal shortcut. Rollback validation (B7): the substituted rollback action is validated before the forward action dispatches and in dry-run/pre-check for every actor including the owner. Absence honesty (B8): truncated or redaction-filtered accessibility/semantic snapshots and capped or hidden/policy-filtered notification detail prove presence but never absence; `*Absent` predicates over them are unverifiable. No new commands, grants or Android permissions (325 tools, 27 merged permissions unchanged). See [Playbooks](playbooks.md).
+- T9 review blockers B1-B8. Idempotency (B1): the same-key check now runs again inside the execution lock on both `playbookRun` and `appStateMachineAdvance`, so a run that completes while a duplicate waits for the lock is replayed, never executed twice. Machine guards (B2): guards are evaluated live at derivation/advance time through grant-filtered detection — a verifiably false guard skips the event, an unverifiable guard stops derivation at that event (`guard_blocked`, cursor never jumps it) — and an action transition with required verification must declare a postcondition or a detectable target state at validate time (`allowUnverified` remains the explicit escape, outcome `completed_unverified`); state-kind guard/postcondition references must be detectable, and passive transitions may not carry verification fields. Journal gaps (B3): retention pruning and payload omission after an established machine cursor are detected and reported (`historyGap`/`lostEvents`/`resetReason` in status and advance); advance resets to entry at the journal head (`history_gap_reset`) and executes nothing derived past lost events, and a journal-epoch change resets the same way. Rollback (B4): rollback reads stored run data only — the run record pins the definition package and each step pins its from-state detect — and never re-reads the shared-storage definition, so an edited or deleted definition cannot redirect rollback or its verification. Inactive oracle (B5): inactive machine status and inactive dry-run report the document and the caller's own grant denials only, with no journal derivation, live detection or gate probing through untrusted predicates; activated detection is grant-filtered throughout (device state needs the presence read, package presence needs `packageInfo`). State resolution (B6): the expected state wins over the goal when predicates overlap, entry wins an entry/goal overlap, and a missing expected state is a mismatch abort, never a goal shortcut. Rollback validation (B7): the substituted rollback action is validated before the forward action dispatches and in dry-run/pre-check for every actor including the owner. Absence honesty (B8): truncated or redaction-filtered accessibility/semantic snapshots and capped or hidden/policy-filtered notification detail prove presence but never absence; `*Absent` predicates over them are unverifiable. No new commands, grants or Android permissions (325 tools, 27 merged permissions unchanged).
 
 ## [0.49.0] - 2026-12-18
 
 ### Added
 
-- T9 tranche: playbooks + app state machines (325 tools; no new Android permissions, merged total stays 27). Seventeen new commands, classified in the registry (27 new cells, 744 total) and denied to widgets/custom apps: definition list/read/validate/save/delete over shared-storage JSON (`Dikciz/playbooks`, `Dikciz/app-state-machines`; revision = SHA-256, `expectedRevision` CAS, symlink/escape refusal, saving never activates), owner-only activation pinning the exact revision in private storage (any edit deactivates; explicit grants and the `commandPlaybooksAdmin` script bucket are inert; Settings > Automation > Playbooks on the phone), verified execution (`playbookRun`/`playbookRollback`/`appStateMachineAdvance` with dry-run that executes nothing and writes no record, state detection before every step from verifiable sources only, unknown-state abort, unverifiable-postcondition refusal before acting, guards/branching, `retryOnce`/`goto` failure handling, bounded steps/time, one execution at a time, idempotency keys, full step-log run records with scoped visibility, resumable verified rollback including implicit select-page rollback and opt-in rollback-on-failure), and per-app state machines (passive transitions derived deterministically from stripped journal payloads, package-scoped, content match fields rejected; action-bearing transitions pending until an authorized advance, never unattended; failed advance leaves the cursor unmoved). Actions are a closed allowlist — accessibility action without clipboard verbs, app launch/app-info, select page, notification dismiss/snooze (reply excluded), bounded wait — revalidated after typed/bounded input substitution; shell, intents, config, token, privileged, bridge and layout actions are rejected. Every inner dispatch re-runs the full actor pipeline under a playbook actor delegating to the originator (N1), with all-or-nothing inner-grant pre-checks, policy families `playbook`/`appStateMachine` and presence gates. Private state `filesDir/control/playbooks.json` (run records, machine cursors) is excluded from backup/sync/undo; corrupt state fails closed with owner `resetRunState` recovery, interrupted runs are marked and never replayed. See [Playbooks](playbooks.md).
+- T9 tranche: playbooks + app state machines (325 tools; no new Android permissions, merged total stays 27). Seventeen new commands, classified in the registry (27 new cells, 744 total) and denied to widgets/custom apps: definition list/read/validate/save/delete over shared-storage JSON (`Dikciz/playbooks`, `Dikciz/app-state-machines`; revision = SHA-256, `expectedRevision` CAS, symlink/escape refusal, saving never activates), owner-only activation pinning the exact revision in private storage (any edit deactivates; explicit grants and the `commandPlaybooksAdmin` script bucket are inert; Settings > Automation > Playbooks on the phone), verified execution (`playbookRun`/`playbookRollback`/`appStateMachineAdvance` with dry-run that executes nothing and writes no record, state detection before every step from verifiable sources only, unknown-state abort, unverifiable-postcondition refusal before acting, guards/branching, `retryOnce`/`goto` failure handling, bounded steps/time, one execution at a time, idempotency keys, full step-log run records with scoped visibility, resumable verified rollback including implicit select-page rollback and opt-in rollback-on-failure), and per-app state machines (passive transitions derived deterministically from stripped journal payloads, package-scoped, content match fields rejected; action-bearing transitions pending until an authorized advance, never unattended; failed advance leaves the cursor unmoved). Actions are a closed allowlist — accessibility action without clipboard verbs, app launch/app-info, select page, notification dismiss/snooze (reply excluded), bounded wait — revalidated after typed/bounded input substitution; shell, intents, config, token, privileged, bridge and layout actions are rejected. Every inner dispatch re-runs the full actor pipeline under a playbook actor delegating to the originator (N1), with all-or-nothing inner-grant pre-checks, policy families `playbook`/`appStateMachine` and presence gates. Private state `filesDir/control/playbooks.json` (run records, machine cursors) is excluded from backup/sync/undo; corrupt state fails closed with owner `resetRunState` recovery, interrupted runs are marked and never replayed.
 - Grants (G1): one new bundle ID only — `playbooks.read` (playbook/machine list, read, validate and machine status). Execution, authoring and run history are explicit-grant only (boolean selectors do not split explicit grants: `command.playbookRun` covers dry-run and real runs; policy constrains further); scripts need dedicated `commandPlaybooks.read`/`.write`/`.run` buckets. Existing bundles, script buckets, `BASE_TOOLS` and schemas gain nothing. Downgrade: older builds ignore the definition directories and private state; re-upgrade finds pins, history and cursors intact if files are unchanged.
 
 ## [0.48.1] - 2026-12-17

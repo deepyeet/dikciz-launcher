@@ -14,7 +14,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 LIBRARY = ROOT / "app/src/dikciz/assets/widget-library"
 SHARED = LIBRARY / "_shared"
 PACKAGES = [
-    "agenda", "clock-alarm", "frecency-apps", "most-used-apps",
+    "agenda", "clock-alarm", "frecency-apps",
     "device-status", "contacts-quick", "notifications-important",
     "weather", "muse-status",
 ]

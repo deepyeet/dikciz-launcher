@@ -526,13 +526,10 @@ internal class DikcizHtmlWidgetLibrary(
         // Hardened fork: only search/frequent-apps oriented packages are
         // seeded; sensor/notification/markets packages are not installed.
         val BUNDLED_PACKAGE_IDS = listOf(
-            "app-launcher",
             "home-dashboard",
-            "most-used-apps",
             "command-deck",
             "quick-apps",
             "quick-note",
-            "brightness",
             "notifications-important",
             // T8 consented data widgets: each renders nothing but
             // an enrolment hint until the owner consents its exact

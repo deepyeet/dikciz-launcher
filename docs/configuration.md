@@ -24,13 +24,13 @@ Frecency keeps its editable home under `/sdcard/Frecency/`. The directory is the
 ├── widget-library/<package-id>/index.html
 ├── widget-library/<package-id>/style.css
 ├── widget-library/<package-id>/script.js
-├── control/remote-auth.json
-├── control/ports.json
 ├── themes/<theme-id>.json
 ├── fonts/
 ├── wallpapers/
 └── logs/YYYY-MM-DD.log
 ```
+
+Listener and remote-auth records are not in this tree: `ports.json` and `remote-auth.json` live in private app storage (`filesDir/control/`). A legacy public copy under `control/` is migrated into private storage once and deleted; do not edit or recreate it.
 
 On first run, Android must grant Frecency access to this directory. The storage screen links to Android's own access panel. Until Android grants it, the control planes still expose the storage screen for inspection but cannot load or change configuration.
 
@@ -363,11 +363,11 @@ consent and a copied widget inherits none. See
 
 ### Complete WebView templates
 
-The library contains whole documents: `agenda`, `clock-alarm`, `contacts-quick`, `device-status`, `frecency-apps`, `most-used-apps`, `notifications-important`, `weather`, `home-dashboard`, `command-deck`, `quick-apps`, `quick-note`, `app-launcher`, `brightness` and `lock-screen`. Each placed widget owns its full HTML, CSS, JavaScript and state. Library source is copied at insertion; there are no native card preset objects or fragment picker. Ordinary DOM sections remain programmable through the document's own JavaScript.
+The library contains whole documents: `agenda`, `clock-alarm`, `contacts-quick`, `device-status`, `frecency-apps`, `notifications-important`, `weather`, `home-dashboard`, `command-deck`, `quick-apps`, `quick-note` and `muse-status`. Each placed widget owns its full HTML, CSS, JavaScript and state. Library source is copied at insertion; there are no native card preset objects or fragment picker. Ordinary DOM sections remain programmable through the document's own JavaScript.
 
-The device and system templates draw a battery ring, RAM/storage bars, bounded process CPU history and per-core tiles from `deviceState`. Process CPU uses the available-processor capacity scale. System/per-core load and clock frequencies appear only where Android exposes them; protected values stay unknown and cannot be unlocked by a runtime permission. Effects respect reduced motion and visibility. Sensor inventory lists hardware, not live readings. The market template uses explicit Coinbase and GDELT requests and retains dated results in its widget state. See [starter templates](starter-home.md#optional-complete-templates) for sources and refresh behavior.
+The device and system templates draw a battery ring, RAM/storage bars, bounded process CPU history and per-core tiles from `deviceState`. Process CPU uses the available-processor capacity scale. System/per-core load and clock frequencies appear only where Android exposes them; protected values stay unknown and cannot be unlocked by a runtime permission. Effects respect reduced motion and visibility. Sensor inventory lists hardware, not live readings. The market template uses explicit Coinbase and GDELT requests and retains dated results in its widget state. See [starter templates](starter-home.md#bundled-widget-catalog) for sources and refresh behavior.
 
-Frecency seeds a bundled package when that package ID has no public directory yet, and on upgrade overwrites a library copy whose source is an unedited shipped bundled version (manifest included). A user-edited starter remains the user's version: its source hash matches no shipped version, so it is never overwritten.
+Frecency seeds a bundled package when that package ID has no public directory yet, and on upgrade overwrites a library copy whose source is an unedited shipped bundled version (manifest included). A user-edited starter remains the user's version: its source hash matches no shipped version, so it is never overwritten. Retired bundled packages (`most-used-apps`, `app-launcher`, `brightness`, retired in 0.104.0) are no longer seeded; already-seeded copies in shared storage are never deleted, keep listing in the picker, and already-placed copies stay grandfathered and untouched by refresh.
 
 The JavaScript bridge and event model are documented in [Automation control](automation-control.md#html-widget-javascript).
 
@@ -381,7 +381,7 @@ Migration is non-destructive: legacy top-level `scripts`/`automation` config sec
 
 ## Android access
 
-The Frecency manifest declares a bounded Android access surface: network state, notification policy (DND), accessibility and notification-listener services, foreground services, internet, shared-storage management, usage access, notifications, package queries and deletion requests, battery-optimization exemption, exact alarms, overlays, calendar and contacts reads. Telephony/SMS, camera, microphone, Bluetooth, sensors, health, clipboard and device-administration access were removed in 0.53 and are not declared.
+The Frecency manifest declares a bounded Android access surface: network state, notification policy (DND), accessibility and notification-listener services, foreground services, internet, shared-storage management, usage access, notifications, package queries and deletion requests, battery-optimization exemption, calendar and contacts reads. Overlay (`SYSTEM_ALERT_WINDOW`) permission is not declared (removed in 0.104.0; the overlay device-access requirement reports unavailable). Exact-alarm permission is not declared (removed in 0.103.0; automation alarms use inexact scheduling and the exact-alarm device-access requirement reports unavailable). Telephony/SMS, camera, microphone, Bluetooth, sensors, health, clipboard and device-administration access were removed in 0.53 and are not declared.
 
 The declaration allows Frecency to request access. Android, the installer, the selected device role, the OEM, and root manager still decide whether it is available. Enable the automation policy first, then use **Settings**, then **Automation**, then **Set up full device access**. Setup opens a separate **Full device access** task in Recents. Its checklist refreshes when you return from an Android access panel or another app, including after activity recreation. Closing it removes the setup task. Each missing access has its own button, and the next setup button follows current Android grants. `automationStatus` and `frecency_automation_status` return the same machine-readable status.
 
@@ -391,26 +391,58 @@ The local `shell` command and `frecency_shell` tool request `su` by default. Fre
 
 ## Remote bearer authentication
 
-`control/remote-auth.json` is separate from `config.json`. It stores the owner bcrypt verifier, cost and enabled state. Named-token records add bounded metadata, grant lists and generated-token SHA-256 digests. Plaintext credentials are never stored. Password-only records retain their existing format. Set, replace, clear, enable, or disable the password from **Settings**, then **Automation**. The phone does not ask for the old password when changing it.
+`remote-auth.json` lives in private app storage (`filesDir/control/`), separate from `config.json` and outside the public tree. It stores the owner bcrypt verifier, cost and enabled state. Named-token records add bounded metadata, grant lists and generated-token SHA-256 digests. Plaintext credentials are never stored. Password-only records retain their existing format. Set, replace, clear, enable, or disable the password from **Settings**, then **Automation**. The phone does not ask for the old password when changing it.
 
 Create named credentials through **Manage access tokens**; see [token grants and administration](remote-access-tokens.md). Pausing authentication keeps every token intact and refuses all remote callers until resumed on the phone; only clearing authentication requires revoking tokens first. When enabled, HTTP, WebSocket and MCP requests on every interface need `Authorization: Bearer <password-or-token>`. A remote client can check, enable, or disable the setting with the documented remote-auth commands. The remote-auth commands cannot retrieve, replace or clear the password. File APIs deny the verifier and its atomic aliases, but an independently authorized app-UID/root shell is not restricted by those file-command guards; see [Android access](android-access.md#credentials-and-privilege-limits). Disabling (pausing) remotely requires an owner credential; while paused no remote caller resolves, so resuming is phone-only (MCP tile or Settings), which also restarts the listeners/tsnet. An invalid auth record refuses connections until repaired or cleared on the phone.
 
 ## Control ports
 
+The listener record (`ports.json`) lives in private app storage
+(`filesDir/control/ports.json`), not in the public tree. A legacy
+public copy at `/sdcard/Frecency/control/ports.json` is migrated
+into private storage once and deleted; editing or recreating the
+public file has no effect. The embedded tsnet node is the primary
+private-network path and needs no network bind at all; direct
+binding below is the fallback.
 
-Example:
+Change the listen address and ports in **Settings**, then
+**Automation**, then **Configure control ports**. The listen
+address is phone-only by design: no remote command can widen the
+bind, just as none can set, replace or clear the owner password.
+Remotely, `controlPortsGet`/`frecency_control_ports_get` reads the
+current address and ports, and the owner-only
+`controlPortsSet`/`frecency_control_ports_set` changes the two
+ports only, preserving the phone-set listen address. Saving a
+changed address or port restarts both listeners and closes their
+open connections. **Reset to defaults** on the phone restores
+loopback and the default ports.
 
-```json
-{ "version": 1, "listenAddress": "0.0.0.0", "websocketPort": 19001, "mcpPort": 19002 }
-```
+`listenAddress` is a numeric IPv4 or IPv6 address, defaulting to
+`127.0.0.1`. The owner can set it to `0.0.0.0` on the phone to
+accept connections on all IPv4 interfaces, including Wi-Fi and a
+reachable VPN interface, or choose a specific local interface
+address. Hostnames, empty values and malformed addresses are
+rejected. A non-loopback bind is refused (forced to loopback)
+until owner authentication is configured and enabled. Network
+binding preserves the existing bearer authentication and browser
+Origin checks.
 
-Change them in **Settings**, then **Automation**, then **Configure control ports**. Writing control-port configuration is phone-only by design: there is no remote/MCP command for it, just as there is none for setting, replacing or clearing the owner password. Saving a changed address or port restarts both listeners and closes their open connections. **Reset to defaults** deletes the file. Direct file edits also apply automatically, including atomic file replacements and writes through ADB. The configuration watcher restarts both listeners when their address or ports change, without restarting the launcher or rebuilding the home. Rewriting the same endpoints keeps existing connections open. Deleting the file restores the defaults.
+Ports must be whole numbers from 1024 to 65535 and must differ.
+Without a record, Frecency uses `127.0.0.1` on ports 19001 and
+19002. If the record is invalid, Frecency logs
+`control_ports_invalid`, uses the defaults and says so in
+Settings, and reports the fallback in its status. A port conflict
+can still prevent a listener from starting. `controlStatus`
+reports each listener's `listenAddress` and `port` under
+`transports`.
 
-`listenAddress` is an optional numeric IPv4 or IPv6 address. It defaults to `127.0.0.1` for existing records. Set it to `0.0.0.0` to accept connections on all IPv4 interfaces, including Wi-Fi and a reachable VPN interface, or choose a specific local interface address. Hostnames, empty values and malformed addresses are rejected. Network binding preserves the existing bearer authentication and browser Origin checks.
-
-Ports must be whole numbers from 1024 to 65535 and must differ. Without the file, Frecency uses `127.0.0.1` on ports 19001 and 19002. If the file is invalid, Frecency logs `control_ports_invalid`, uses the defaults and says so in Settings, and reports the fallback in its status. A port conflict can still prevent a listener from starting. There is no dedicated command for changing listener settings. `controlStatus` reports each listener's `listenAddress` and `port` under `transports`.
-
-For direct access, connect to the phone's reachable private hostname or IP and the configured device ports. Enable bearer authentication and allow computer-to-phone traffic in the network policy. `0.0.0.0` is a binding value, not a client destination; it also accepts reachable Wi-Fi clients. Follow [Connect without USB](automation-control.md#connect-without-usb) for setup and troubleshooting.
+For direct access, connect to the phone's reachable private
+hostname or IP and the configured device ports. Enable bearer
+authentication and allow computer-to-phone traffic in the network
+policy. `0.0.0.0` is a binding value, not a client destination; it
+also accepts reachable Wi-Fi clients. Follow [Connect without
+USB](automation-control.md#connect-without-usb) for setup and
+troubleshooting.
 
 If using ADB forwarding, update the mappings after a port change, for example `make forward ANDROID_LAB_FORWARD_DEVICE_PORT=<websocket-port> ANDROID_LAB_MCP_DEVICE_PORT=<mcp-port>`.
 

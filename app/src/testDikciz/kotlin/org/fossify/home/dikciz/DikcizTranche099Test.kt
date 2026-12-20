@@ -78,7 +78,7 @@ class DikcizTranche099Test {
     fun catalogueGainsThreeReadOnlyProxyTools() {
         val tools = DikcizMcpControlPlane.toolCatalogue()
             .getJSONArray("tools")
-        assertEquals(193, tools.length())
+        assertEquals(195, tools.length()) // 0.105.0: +frecency_tasker_persist
         val names = (0 until tools.length())
             .map { tools.getJSONObject(it).getString("name") }
             .toSet()

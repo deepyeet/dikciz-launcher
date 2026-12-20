@@ -60,6 +60,16 @@ internal object DikcizSlimAck {
  */
 internal object DikcizFieldProjection {
     const val KEY_FIELDS = "_fields"
+
+    /**
+     * The one _fields schema description shared by every tool
+     * definition site (DikcizMcpControlPlane ToolDefinition and
+     * DikcizNativeCommands.Definition both embed [schema]).
+     * Shortened in T2-1 (PLAN-REMAINDER.md v4 B8): the previous
+     * text cost ~130 extra bytes on each of ~194 tools.
+     */
+    const val FIELDS_DESCRIPTION =
+        "Keep only listed dot-paths from result; overrides _ack."
     const val MAXIMUM_FIELDS = 32
     private val PATH_PATTERN =
         Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*")
@@ -180,12 +190,5 @@ internal object DikcizFieldProjection {
             JSONObject().put("type", "string")
                 .put("maxLength", 128),
         )
-        .put(
-            "description",
-            "Return only these result field paths " +
-                "(dot-separated; numeric segments index " +
-                "arrays). Stripped before dispatch; outcome " +
-                "scalars always kept. Takes precedence " +
-                "over _ack.",
-        )
+        .put("description", FIELDS_DESCRIPTION)
 }

@@ -6,6 +6,6 @@ WebView: await frecency.command(type, fields) unwraps result; dikciz.request({ty
 
 There is no background script runtime (removed in 0.97.0): HTML widgets run only while rendered, and background work belongs in an external app or a remote client.
 
-Every current command has an exact command.<type> token grant. Finite string enum selectors add narrower grants. Read remoteTokens catalog and tool _meta.frecency.command/operationGrants rather than guessing IDs. Existing feature groups remain compatible. Explicit executable-code, shell, SDK and credential grants can delegate broad authority. Job wrappers retain caller grants and reject unauthorized nested commands.
+Every current command has an exact command.<type> token grant. Finite string enum selectors add narrower grants. Read remoteTokens catalog and tool _meta.frecency.command/operationGrants rather than guessing IDs. Existing feature groups remain compatible. Explicit executable-code, shell and credential grants can delegate broad authority. Job wrappers retain caller grants and reject unauthorized nested commands.
 
-Public references: https://github.com/psyb0t/dikciz-launcher/blob/main/docs/developer-manual.md, docs/javascript-api.md and docs/token-permissions.md. Installed schemas remain authoritative for this build.
+docs/javascript-api.md is the HTML-widget WebView bridge only (`window.frecency` inside a rendered widget); it is not a background script runtime and does not run outside the WebView. Public references: https://github.com/psyb0t/dikciz-launcher/blob/main/docs/developer-manual.md, docs/javascript-api.md and docs/token-permissions.md. Installed schemas remain authoritative for this build.

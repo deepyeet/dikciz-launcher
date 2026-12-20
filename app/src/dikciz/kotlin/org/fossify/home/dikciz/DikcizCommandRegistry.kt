@@ -429,6 +429,10 @@ internal object DikcizCommandRegistry {
         cell("undoPreview", "", "CONFIG", false, true, true, "standard", "standard", "config"),
         cell("verifiedAction", "", "WRAPPER", false, false, false, "standard", "standard", "wrapper"),
         cell("sequence", "", "WRAPPER", false, false, false, "standard", "standard", "wrapper"),
+        // T2-1 batch: read-only wrapper (inners are selector-cell
+        // read-only and re-checked individually); safeMode=false
+        // mirrors sequence -- recovery reads stay directly callable.
+        cell("batch", "", "WRAPPER", false, false, true, "standard", "standard", "wrapper"),
         cell("waitFor", "", "UI_CONTROL", false, true, true, "standard", "standard", "ui_control"),
         cell("usageAnalytics", "includeHidden=false", "DATA_READ.usage", false, false, true, "standard", "standard", "dataRead"),
         cell("usageAnalytics", "includeHidden=<absent>", "DATA_READ.usage", false, false, true, "standard", "standard", "dataRead"),
@@ -456,6 +460,9 @@ internal object DikcizCommandRegistry {
         cell("taskerPut", "", "BRIDGE.tasker", false, false, false, "standard", "standard", "bridgeRun"),
         cell("taskerDelete", "", "BRIDGE.tasker", false, false, false, "standard", "standard", "bridgeRun"),
         cell("taskerImport", "", "BRIDGE.tasker", false, false, false, "standard", "standard", "bridgeRun"),
+        // T3-3 assisted persist: write-class bridge cell, no
+        // selector fields, so exactly one explicit grant derives.
+        cell("taskerPersist", "", "BRIDGE.tasker", false, false, false, "standard", "standard", "bridgeRun"),
         cell("museStatus", "", "BRIDGE.muse", false, true, true, "standard", "standard", "dataRead"),
         cell("museOpen", "action=launch", "BRIDGE.muse", false, false, false, "standard", "standard", "bridgeRun"),
         cell("museOpen", "action=shareText", "BRIDGE.muse", false, false, false, "standard", "standard", "bridgeRun"),

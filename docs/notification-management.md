@@ -2,8 +2,8 @@
 title: "Notification management"
 description: "Read permitted notifications and dismiss, snooze or reply through allowlisted Android actions with listener access and explicit outcomes."
 permalink: /notification-management/
-nav_order: 14
-parent: "Phone APIs"
+nav_order: 12
+parent: "Remote control"
 ---
 
 # Notification management

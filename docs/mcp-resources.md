@@ -20,14 +20,26 @@ Call `resources/read` with one exact URI. It returns one `text/markdown` content
 {"method":"resources/read","params":{"uri":"frecency://docs/recipes/event-setup"}}
 ```
 
-This shows the method and parameters only. A real request needs the JSON-RPC envelope and its protocol mode: modern request metadata/routing headers, or a negotiated legacy session. Existing clients handle those details. `resources/templates/list` returns an empty template list. These packaged resources do not advertise subscriptions or list-change notifications.
+Tool and grant resources (0.104.0) sit alongside the packaged guides,
+appended after them in `resources/list`:
+`frecency://tools/compact` returns the caller's actor-filtered tool
+catalogue in compact form (name, summary, required fields, read-only
+flag); the `frecency://tools/{name}` template in
+`resources/templates/list` returns one tool's full filtered schema
+(`frecency_*`, `dikciz_*`, or bare base name; unknown or unauthorized
+names return not-found without leaking existence); and owner-only
+`frecency://grants/named` returns the named-grant catalogue. These
+derive from the same filtered catalogue as `tools/list`, including
+enum narrowing for scoped tokens, and fail closed when remote auth is
+enabled and the caller has no access.
 
-SIM reads have a dedicated [numbers and permissions guide](https://github.com/psyb0t/dikciz-launcher/blob/main/app/src/dikciz/assets/mcp/guides/sim.md).
+This shows the method and parameters only. A real request needs the JSON-RPC envelope and its protocol mode: modern request metadata/routing headers, or a negotiated legacy session. Existing clients handle those details. `resources/templates/list` returns the `frecency://tools/{name}` template. These packaged resources do not advertise subscriptions or list-change notifications.
+
 
 
 ## Use the supplied client
 
-Run from a checkout so companion modules are available. Replace `phone.example` and the port with the phone's actual endpoint. The client reads bearer credentials from `DIKCIZ_REMOTE_BEARER_TOKEN`.
+Run from a checkout so companion modules are available. Replace `phone.example` and the port with the phone's actual endpoint. The client reads bearer credentials from `FRECENCY_REMOTE_BEARER_TOKEN` (`DIKCIZ_REMOTE_BEARER_TOKEN` is a legacy alias).
 
 ```bash
 python3 scripts/frecency-control.py mcp-resources --host phone.example --port 19002 --pretty

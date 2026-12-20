@@ -219,3 +219,31 @@ egress through a VPN tunnel that excludes or reroutes the app is
 the leading cause of silent certificate failure. The settings
 Diagnostics page surfaces cert state, `lastError`, and logs
 in-process; the `authURL` is never shown there or over MCP.
+
+## Startup stages and log ring (0.104.0)
+
+`tsnetStatus` reports honest, observable startup stages:
+`startupStage` is one of `state_dir`, `control_plane`, `netmap`
+(entered only when the node's log observes the IPN netmap
+transition), `cert_tls`, `proxy_bind`, or `running`;
+`failedStage` names the stage a failed attempt died in,
+`stageElapsedMs` is the time in the current (or final) stage, and
+`startAttempts` is a monotonic process-lifetime counter that
+Stop/Start never resets. There is deliberately no DERP stage: it is
+not observable from outside the blocking node start, so reporting
+one would be a guess.
+
+The Go node keeps a pre-redacted log ring (200 lines / 64 KiB,
+separate 20-line cert log). Secrets are redacted in Go before
+storage — auth URLs, `tskey-` keys, bearer/JWT/cookie/authorization
+values and credential key/value pairs, compound keys included — so
+no downstream consumer can leak them. Read it with
+`tsnetStatus` `includeLogs: true` and `maxLogLines` (1-200, default
+50); `logsTruncated` says whether lines were evicted since the last
+Start/Stop. The raw login `authURL` remains phone-UI-only and never
+appears in `tsnetStatus` or the log ring. When the loopback MCP
+backend is unreachable, the node's MCP TLS port answers a
+pre-dispatch `503 {"error":"mcp_backend_unreachable"}` instead of
+an ambiguous empty reply; the WebSocket port still closes raw.
+Stopping the node tears down established proxy connections as well
+as the listeners.

@@ -10,6 +10,7 @@ import java.nio.file.Files
 import java.nio.file.NoSuchFileException
 import java.nio.file.StandardOpenOption
 import java.nio.file.attribute.BasicFileAttributes
+import java.security.MessageDigest
 import java.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
@@ -59,6 +60,8 @@ internal class DikcizDeviceFiles(
     }
 
     private fun list(request: JSONObject): JSONObject {
+        val hash = request.optBoolean(DikcizFileCommands.KEY_HASH, false)
+        val hashBudget = HashBudget()
         val directory = DikcizFileCommands.file(request)
         val attributes = Files.readAttributes(directory.toPath(), BasicFileAttributes::class.java)
         if (!attributes.isDirectory) {
@@ -84,7 +87,9 @@ internal class DikcizDeviceFiles(
             while (items.length() < limit && iterator.hasNext()) {
                 val entry = iterator.next()
                 try {
-                    items.put(metadata(entry))
+                    val row = metadata(entry)
+                    if (hash) addHash(row, entry, hashBudget)
+                    items.put(row)
                 } catch (exception: IOException) {
                     logger.warn(EVENT_ENTRY_UNAVAILABLE, mapOf(FIELD_ERROR_CLASS to exception.javaClass.simpleName))
                     items.put(
@@ -122,13 +127,175 @@ internal class DikcizDeviceFiles(
             }
         }
         val bytesRead = minOf(count, limit)
-        return metadata(file)
+        val result = metadata(file)
+        if (request.optBoolean(DikcizFileCommands.KEY_HASH, false)) {
+            // Whole-file hash, independent of offset/limit chunk.
+            addHash(result, file, HashBudget())
+        }
+        return result
             .put(DikcizFileCommands.KEY_OFFSET, offset)
             .put(DikcizFileCommands.KEY_LIMIT, limit)
             .put(KEY_BYTES_READ, bytesRead)
             .put(KEY_NEXT_OFFSET, offset + bytesRead)
             .put(KEY_EOF, count <= limit)
             .put(DikcizFileCommands.KEY_DATA_BASE64, Base64.getEncoder().encodeToString(buffer.copyOf(bytesRead)))
+    }
+
+    internal class HashFailure(val code: String) : Exception(code)
+
+    companion object {
+        internal const val KEY_SHA256 = "sha256"
+        internal const val KEY_HASH_ERROR = "hashError"
+        internal const val KEY_HASH_SKIPPED_REASON = "hashSkippedReason"
+        internal const val HASH_SKIPPED_EXCEEDS_CAP = "exceeds_32mib_cap"
+        internal const val HASH_SKIPPED_LIST_LIMIT = "list_hash_limit"
+        internal const val HASH_SKIPPED_BYTE_BUDGET = "list_hash_byte_budget"
+        internal const val HASH_ERROR_SYMLINK = "symlink_not_hashed"
+        internal const val HASH_ERROR_CHANGED = "file_changed_during_hash"
+        internal const val HASH_ERROR_INTERRUPTED = "hash_interrupted"
+
+        /**
+         * Streamed whole-file SHA-256 (64 KiB chunks). Re-verifies
+         * the canonical path is not protected/credential and not a
+         * symlink immediately before opening, checks interruption
+         * between chunks, and detects size change mid-read.
+         * Returns (hex digest, bytes hashed).
+         */
+        internal fun sha256WholeFile(
+            entry: File,
+            expectedSize: Long,
+        ): Pair<String, Long> {
+            if (Files.isSymbolicLink(entry.toPath())) {
+                throw HashFailure(HASH_ERROR_SYMLINK)
+            }
+            val canonical = try {
+                entry.canonicalFile
+            } catch (exception: IOException) {
+                throw HashFailure(DikcizFileCommands.ERROR_ACCESS_DENIED)
+            }
+            if (DikcizFileCommands.isCredentialPath(canonical) ||
+                DikcizFileCommands.isProtectedPath(canonical)
+            ) {
+                throw HashFailure(DikcizFileCommands.ERROR_ACCESS_DENIED)
+            }
+            val digest = MessageDigest.getInstance("SHA-256")
+            var total = 0L
+            try {
+                Files.newInputStream(canonical.toPath()).use { input ->
+                    val buffer = ByteArray(HASH_CHUNK_BYTES)
+                    while (true) {
+                        if (Thread.currentThread().isInterrupted) {
+                            throw HashFailure(HASH_ERROR_INTERRUPTED)
+                        }
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        total += read
+                        if (total > DikcizFileCommands.MAXIMUM_HASH_BYTES) {
+                            throw HashFailure(HASH_ERROR_CHANGED)
+                        }
+                        digest.update(buffer, 0, read)
+                    }
+                }
+            } catch (exception: IOException) {
+                throw HashFailure(DikcizFileCommands.ERROR_IO)
+            }
+            val sizeAfter = try {
+                Files.size(canonical.toPath())
+            } catch (exception: IOException) {
+                throw HashFailure(HASH_ERROR_CHANGED)
+            }
+            if (total != expectedSize || sizeAfter != expectedSize) {
+                throw HashFailure(HASH_ERROR_CHANGED)
+            }
+            return DikcizCanonicalJson.hex(digest.digest()) to total
+        }
+
+        private const val HASH_CHUNK_BYTES = 65_536
+        /** Per-call hash accounting (T2-1, v4 B7 DoS bounds). */
+        internal class HashBudget {
+            var hashedFiles: Int = 0
+            var hashedBytes: Long = 0
+        }
+
+        /**
+         * Attach sha256 (whole file) or sha256=null plus exactly one of
+         * hashSkippedReason / hashError to [row]. Never throws for a
+         * per-entry problem: list entries stay isolated, and a fileRead
+         * chunk still returns when only its hash failed. Protected,
+         * credential and symlinked paths are refused before opening.
+         */
+        internal fun addHash(row: JSONObject, entry: File, budget: HashBudget) {
+            val attributes = try {
+                Files.readAttributes(
+                    entry.toPath(), BasicFileAttributes::class.java,
+                    java.nio.file.LinkOption.NOFOLLOW_LINKS,
+                )
+            } catch (exception: IOException) {
+                row.put(KEY_SHA256, JSONObject.NULL)
+                    .put(KEY_HASH_ERROR, DikcizFileCommands.ERROR_ACCESS_DENIED)
+                return
+            }
+            if (!attributes.isRegularFile) {
+                // Directories/other kinds carry no hash fields; a symlink
+                // (not a regular file under NOFOLLOW) is refused loudly.
+                if (attributes.isSymbolicLink) {
+                    row.put(KEY_SHA256, JSONObject.NULL)
+                        .put(KEY_HASH_ERROR, HASH_ERROR_SYMLINK)
+                }
+                return
+            }
+            val size = attributes.size()
+            val skipped = when {
+                size > DikcizFileCommands.MAXIMUM_HASH_BYTES ->
+                    HASH_SKIPPED_EXCEEDS_CAP
+                budget.hashedFiles >= DikcizFileCommands.MAXIMUM_LIST_HASH_FILES ->
+                    HASH_SKIPPED_LIST_LIMIT
+                budget.hashedBytes + size >
+                    DikcizFileCommands.MAXIMUM_LIST_HASH_TOTAL_BYTES ->
+                    HASH_SKIPPED_BYTE_BUDGET
+                else -> null
+            }
+            if (skipped != null) {
+                row.put(KEY_SHA256, JSONObject.NULL)
+                    .put(KEY_HASH_SKIPPED_REASON, skipped)
+                return
+            }
+            // Reserve budget before hashing, with no refund on
+            // failure (review B-2): counting only successes let a
+            // directory of late-failing files stream up to
+            // 32 MiB each for hundreds of entries, bypassing the
+            // 64-file / 64 MiB aggregate bound on the failure path.
+            budget.hashedFiles++
+            budget.hashedBytes += size
+            try {
+                val (digest, _) = sha256WholeFile(entry, size)
+                row.put(KEY_SHA256, digest)
+            } catch (exception: HashFailure) {
+                row.put(KEY_SHA256, JSONObject.NULL)
+                    .put(KEY_HASH_ERROR, exception.code)
+            }
+        }
+        private const val READ_MODE = "r"
+        private const val KEY_NAME = "name"
+        private const val KEY_ERROR = "error"
+        private const val KEY_PARENT = "parent"
+        private const val KEY_ITEMS = "items"
+        private const val KEY_HAS_MORE = "hasMore"
+        private const val KEY_BYTES_READ = "bytesRead"
+        private const val KEY_BYTES_WRITTEN = "bytesWritten"
+        private const val KEY_NEXT_OFFSET = "nextOffset"
+        private const val KEY_EOF = "eof"
+        private const val KEY_KIND = "kind"
+        private const val KEY_SIZE = "size"
+        private const val KEY_MODIFIED_AT = "modifiedAtMilliseconds"
+        private const val KEY_READABLE = "readable"
+        private const val KEY_WRITABLE = "writable"
+        private const val KIND_DIRECTORY = "directory"
+        private const val KIND_FILE = "file"
+        private const val EVENT_ENTRY_UNAVAILABLE = "file_entry_unavailable"
+        private const val EVENT_FILE_WRITTEN = "file_written"
+        private const val EVENT_DIRECTORY_CREATED = "directory_created"
+        private const val FIELD_ERROR_CLASS = "error_class"
     }
 
     private fun write(request: JSONObject): JSONObject {
@@ -191,29 +358,6 @@ internal class DikcizDeviceFiles(
             .put(KEY_WRITABLE, file.canWrite())
     }
 
-    companion object {
-        private const val READ_MODE = "r"
-        private const val KEY_NAME = "name"
-        private const val KEY_ERROR = "error"
-        private const val KEY_PARENT = "parent"
-        private const val KEY_ITEMS = "items"
-        private const val KEY_HAS_MORE = "hasMore"
-        private const val KEY_BYTES_READ = "bytesRead"
-        private const val KEY_BYTES_WRITTEN = "bytesWritten"
-        private const val KEY_NEXT_OFFSET = "nextOffset"
-        private const val KEY_EOF = "eof"
-        private const val KEY_KIND = "kind"
-        private const val KEY_SIZE = "size"
-        private const val KEY_MODIFIED_AT = "modifiedAtMilliseconds"
-        private const val KEY_READABLE = "readable"
-        private const val KEY_WRITABLE = "writable"
-        private const val KIND_DIRECTORY = "directory"
-        private const val KIND_FILE = "file"
-        private const val EVENT_ENTRY_UNAVAILABLE = "file_entry_unavailable"
-        private const val EVENT_FILE_WRITTEN = "file_written"
-        private const val EVENT_DIRECTORY_CREATED = "directory_created"
-        private const val FIELD_ERROR_CLASS = "error_class"
-    }
 }
 
 internal object DikcizFileCommands {
@@ -227,6 +371,11 @@ internal object DikcizFileCommands {
     const val KEY_DATA_BASE64 = "dataBase64"
     const val KEY_OVERWRITE = "overwrite"
     const val KEY_PARENTS = "parents"
+    const val KEY_HASH = "hash"
+    /** Whole-file hash caps (T2-1, v4 B7). */
+    const val MAXIMUM_HASH_BYTES = 32L * 1024 * 1024
+    const val MAXIMUM_LIST_HASH_FILES = 64
+    const val MAXIMUM_LIST_HASH_TOTAL_BYTES = 64L * 1024 * 1024
     const val DEFAULT_LIST_LIMIT = 100
     const val MAXIMUM_LIST_LIMIT = 500
     const val DEFAULT_CHUNK_BYTES = 65_536
@@ -245,8 +394,8 @@ internal object DikcizFileCommands {
     const val ERROR_BASE64 = "invalid_base64"
     const val ERROR_CHUNK_SIZE = "file_chunk_too_large"
     val FIELDS = linkedMapOf(
-        TYPE_FILE_LIST to setOf(KEY_PATH, KEY_OFFSET, KEY_LIMIT),
-        TYPE_FILE_READ to setOf(KEY_PATH, KEY_OFFSET, KEY_LIMIT),
+        TYPE_FILE_LIST to setOf(KEY_PATH, KEY_OFFSET, KEY_LIMIT, KEY_HASH),
+        TYPE_FILE_READ to setOf(KEY_PATH, KEY_OFFSET, KEY_LIMIT, KEY_HASH),
         TYPE_FILE_WRITE to setOf(KEY_PATH, KEY_OFFSET, KEY_DATA_BASE64, KEY_OVERWRITE),
         TYPE_FILE_MKDIR to setOf(KEY_PATH, KEY_PARENTS),
     )
@@ -281,7 +430,7 @@ internal object DikcizFileCommands {
         if (request.has(KEY_LIMIT)) {
             integer(request, KEY_LIMIT, 1L, if (type == TYPE_FILE_LIST) MAXIMUM_LIST_LIMIT.toLong() else MAXIMUM_CHUNK_BYTES.toLong())
         }
-        for (key in listOf(KEY_OVERWRITE, KEY_PARENTS)) {
+        for (key in listOf(KEY_OVERWRITE, KEY_PARENTS, KEY_HASH)) {
             if (request.has(key) && request.opt(key) !is Boolean) invalid()
         }
         if (request.has(KEY_DATA_BASE64)) {

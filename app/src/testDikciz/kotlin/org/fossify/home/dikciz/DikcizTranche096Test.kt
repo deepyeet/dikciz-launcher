@@ -58,7 +58,8 @@ class DikcizTranche096Test {
 
     @Test
     fun diagnosticsPickerOwnsEveryDiagnosticSection() {
-        val home = kotlin("DikcizHomeActivity.kt")
+        val home = kotlin("DikcizHomeActivity.kt") +
+            kotlin("DikcizSettingsDialogs.kt")
         assertTrue(home.contains("showDiagnosticsPicker"))
         for (section in listOf(
             "overview", "debugger", "activity", "resources",

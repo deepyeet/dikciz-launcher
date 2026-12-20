@@ -1,10 +1,10 @@
 """Security contracts: registry completeness, denial matrix, snapshots.
 
 Updated for the 0.97 cleanup: the Scripts runtime is gone, so the
-denial matrix is widget-only (no scriptGrant cell field), and the
-catalogue is 187 tools / 342 registry cells (0.98.0 added the
-read-only taskerStatus cell and removed the three exported
-Tasker facade components).
+denial matrix is widget-only (no scriptGrant cell field). The
+catalogue is 195 tools / 350 registry cells (0.105.0 added
+frecency_tasker_persist; 0.104.0 added frecency_batch)
+Tasker write tools); FT-7 (0.103.0) corrected the stale counts.
 """
 
 import copy
@@ -54,9 +54,9 @@ INTENT_WIDGET_PREDICATES = {
 def test_registry_covers_every_documented_command_type():
     docs = (ROOT / "docs/command-reference.md").read_text()
     documented = set(re.findall(r"Ordinary command: `(\w+)`", docs))
-    assert len(documented) == 187
+    assert len(documented) == 195
     assert documented == set(BY_TYPE)
-    assert len(CELLS) == 342
+    assert len(CELLS) == 350
 
 
 def test_partition_disjoint():
@@ -240,6 +240,58 @@ def test_widening_covers_new_cells_components_enums_and_bounds():
     assert any(
         "explicit grants" in p for p in SNAPSHOT.widening(snap, new)
     )
+
+
+def test_permission_suppression_narrows_and_unsuppression_widens():
+    # FT-6: tools:node="remove" on <uses-permission> partitions
+    # into removedPermissions, mirroring removed components.
+    dikciz = SNAPSHOT.manifest_surface(
+        ROOT / "app/src/dikciz/AndroidManifest.xml"
+    )
+    assert "org.fossify.android.permission.WRITE_GLOBAL_SETTINGS" \
+        in dikciz["removedPermissions"]
+    assert "org.fossify.android.permission.WRITE_GLOBAL_SETTINGS" \
+        not in dikciz["permissions"]
+    assert "android.permission.SCHEDULE_EXACT_ALARM" \
+        not in dikciz["permissions"]
+    assert "android.permission.SCHEDULE_EXACT_ALARM" \
+        not in dikciz["removedPermissions"]
+    assert "android.permission.REQUEST_DELETE_PACKAGES" \
+        in dikciz["permissions"]
+    assert "moe.shizuku.manager.permission.API_V23" \
+        in dikciz["permissions"]
+    # The base manifest's pre-existing USE_FINGERPRINT
+    # suppression partitions the same way.
+    main = SNAPSHOT.manifest_surface(
+        ROOT / "app/src/main/AndroidManifest.xml"
+    )
+    assert main["removedPermissions"] == [
+        "android.permission.USE_FINGERPRINT"
+    ]
+    assert "android.permission.USE_FINGERPRINT" \
+        not in main["permissions"]
+
+    snap = SNAPSHOT.build()
+    # Adding a suppression narrows, never widens.
+    new = copy.deepcopy(snap)
+    new["manifests"]["dikciz"]["removedPermissions"].append(
+        "example.permission.SUPPRESSED"
+    )
+    assert SNAPSHOT.widening(snap, new) == []
+    # Dropping an existing suppression widens.
+    new = copy.deepcopy(snap)
+    assert new["manifests"]["dikciz"]["removedPermissions"]
+    new["manifests"]["dikciz"]["removedPermissions"] = []
+    assert any(
+        "permission suppression removed" in p
+        for p in SNAPSHOT.widening(snap, new)
+    )
+    # A pre-FT-6 snapshot without removedPermissions reads as an
+    # empty suppression set: gaining suppressions is narrowing.
+    old = copy.deepcopy(snap)
+    for surface in old["manifests"].values():
+        surface.pop("removedPermissions", None)
+    assert SNAPSHOT.widening(old, snap) == []
 
 
 def test_bundled_widget_ids_match_assets_and_activation_list():

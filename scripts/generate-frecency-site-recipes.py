@@ -30,7 +30,7 @@ DESCRIPTIONS = {
     "inspect-ui": "Inspect semantic UI state, choose stable element IDs, trigger an action and verify the resulting screen before continuing.",
     "install-widget": "Add an HTML widget through the shared APIs, preserve page configuration and verify its address, bridge readiness and saved state.",
     "launch-app": "Discover an Android app, launch its exact package or activity and inspect the observed foreground result instead of assuming success.",
-    "listener": "Change the phone listener address and ports, reconnect at the intended private endpoint and verify the actual reported binding.",
+    "listener": "Change listener ports remotely or the listen address on the phone, reconnect at the intended private endpoint and verify the actual reported binding.",
     "restart": "Restart Frecency or hand control to a replacement package, then rediscover the listener and verify the running application version.",
     "stream-logs": "Read continuous log output with retained shell sessions, reconnect after interruptions and stop the stream when inspection is complete.",
 }
