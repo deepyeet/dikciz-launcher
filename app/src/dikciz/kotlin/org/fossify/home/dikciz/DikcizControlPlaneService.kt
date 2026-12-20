@@ -27,26 +27,27 @@ internal fun dikcizKeepaliveShouldStart(
 /**
  * Foreground-service keepalive for the MCP and WebSocket control listeners.
  *
- * The listeners themselves live in [DikcizHomeActivity] (their command
- * target is the activity's semantic snapshot and executor, so moving
- * listener ownership into this service would mean moving the whole home
- * surface with it). This service therefore claims only what it does: it
- * holds the process at foreground importance while the activity's
- * listeners are up, so Android does not kill the cached launcher process
- * while another app is foreground. The notification says exactly that,
- * distinguishes "listeners running" from "listeners stopped, tap to
- * reopen Home" after a sticky restart with no host activity, and carries
- * a Stop action.
+ * The listeners live in the process-scoped
+ * [DikcizControlPlaneRuntime] (T3-1), not in the home activity:
+ * they survive activity destruction while the keepalive conditions
+ * hold, and a sticky restart of this service re-checks keepalive,
+ * the stop latch and default-Home before starting them headless.
+ * This service holds the process at foreground importance while
+ * the listeners are up, so Android does not kill the cached
+ * launcher process while another app is foreground. The
+ * notification distinguishes listeners running with Home attached,
+ * listeners running without Home open, and listeners stopped, and
+ * carries a Stop action.
  *
  * Opt-out and lifecycle: the owner can disable the keepalive in control
  * settings, from the notification's Stop action, or with
  * listenerKeepaliveSet; the choice persists in the control record and
- * every start path checks it. The activity stops the service when it is
- * permanently destroyed (not on recreation), after a launcher handoff,
- * and when another launcher has become the default Home while Dikciz is
- * backgrounded. A sticky restart with the keepalive disabled, or with a
- * different default launcher and no host activity, stops itself instead
- * of holding an ongoing notification for a launcher nobody chose.
+ * every start path checks it. Notification Stop latches the opt-out
+ * and, with no UI attached, stops the listeners and tsnet too; with
+ * Home attached the listeners stay up while Home lives. A sticky
+ * restart with the keepalive disabled, or with a different default
+ * launcher and no UI attached, stops itself instead of holding an
+ * ongoing notification for a launcher nobody chose.
  *
  * Type justification: `specialUse` with the existing
  * FOREGROUND_SERVICE_SPECIAL_USE permission (no new permission). The work
@@ -72,7 +73,10 @@ internal class DikcizControlPlaneService : Service() {
             stopOptOutLatched = true
             isRunning = false
             persistKeepaliveEnabled(false)
-            runCatching { host?.onKeepaliveDisabled() }
+            runCatching {
+                DikcizControlPlaneRuntime
+                    .onKeepaliveDisabledFromService()
+            }
             if (!startForegroundNotification()) {
                 stopSelfResult(startId)
                 return START_NOT_STICKY
@@ -91,13 +95,17 @@ internal class DikcizControlPlaneService : Service() {
             stopSelfResult(startId)
             return START_NOT_STICKY
         }
-        if (stopOptOutLatched || !keepaliveEnabled() || (host == null && !isDefaultHome())) {
+        if (stopOptOutLatched || !keepaliveEnabled() ||
+            (!DikcizControlPlaneRuntime.uiAttached && !isDefaultHome())
+        ) {
             isRunning = false
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelfResult(startId)
             return START_NOT_STICKY
         }
-        runCatching { host?.onControlPlaneServiceStarted() }
+        runCatching {
+            DikcizControlPlaneRuntime.onControlPlaneServiceStarted()
+        }
         return START_STICKY
     }
 
@@ -113,6 +121,9 @@ internal class DikcizControlPlaneService : Service() {
      * re-request from the foreground instead of crash-looping.
      */
     override fun onTimeout(startId: Int, fgsType: Int) {
+        // Stop-rule table: detached listeners/tsnet stop with the
+        // FGS; attached listeners stay up while Home lives.
+        runCatching { DikcizControlPlaneRuntime.onFgsTimeout() }
         isRunning = false
         runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
         stopSelfResult(startId)
@@ -123,11 +134,15 @@ internal class DikcizControlPlaneService : Service() {
     private fun keepaliveEnabled(): Boolean =
         // A corrupt/unreadable control record disables the keepalive;
         // it must not throw out of onStartCommand and kill Home.
-        runCatching { controlPorts().status().keepaliveEnabled }.getOrDefault(false)
+        runCatching {
+            DikcizControlPlaneRuntime.controlPorts.status()
+                .keepaliveEnabled
+        }.getOrDefault(false)
 
     private fun persistKeepaliveEnabled(enabled: Boolean) {
         try {
-            controlPorts().setKeepaliveEnabled(enabled)
+            DikcizControlPlaneRuntime.controlPorts
+                .setKeepaliveEnabled(enabled)
         } catch (exception: RuntimeException) {
             // The stop still proceeds under the in-process latch; the
             // settings toggle remains the durable path. Log the class
@@ -137,15 +152,6 @@ internal class DikcizControlPlaneService : Service() {
                 "keepalive opt-out persist failed: ${exception.javaClass.simpleName}",
             )
         }
-    }
-
-    private fun controlPorts(): DikcizControlPorts {
-        val store = HomeConfigStore(this)
-        return DikcizControlPorts(
-            filesDir,
-            checkNotNull(store.configurationFile.parentFile),
-            DikcizLogger(LOG_TAG, store.logDirectory),
-        )
     }
 
     private fun isDefaultHome(): Boolean = runCatching {
@@ -208,13 +214,15 @@ internal class DikcizControlPlaneService : Service() {
             Intent(this, DikcizControlPlaneService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        // Honest state: the service only knows the listeners are running
-        // while a host activity has told it so. A sticky restart after
-        // process death has no host and no listeners until Home reopens.
-        val textResource = if (host != null && listenersRunning) {
-            R.string.dikciz_control_service_text_running
-        } else {
-            R.string.dikciz_control_service_text_stopped
+        // Honest state: running with Home attached, running
+        // headless without Home open, or stopped.
+        val textResource = when {
+            listenersRunning &&
+                DikcizControlPlaneRuntime.uiAttached ->
+                R.string.dikciz_control_service_text_running
+            listenersRunning ->
+                R.string.dikciz_control_service_text_detached
+            else -> R.string.dikciz_control_service_text_stopped
         }
         return Notification.Builder(this, CHANNEL_ID)
             .setContentTitle(getString(R.string.dikciz_app_name))
@@ -230,11 +238,6 @@ internal class DikcizControlPlaneService : Service() {
             .setOngoing(true)
             .setSmallIcon(android.R.drawable.ic_popup_sync)
             .build()
-    }
-
-    internal interface Host {
-        fun onControlPlaneServiceStarted()
-        fun onKeepaliveDisabled()
     }
 
     companion object {
@@ -270,22 +273,13 @@ internal class DikcizControlPlaneService : Service() {
             stopOptOutLatched = false
         }
 
-        @Volatile
-        private var host: Host? = null
+        /** Latches the opt-out (notification Stop / keepalive off). */
+        fun latchStopOptOut() {
+            stopOptOutLatched = true
+        }
 
         @Volatile
         private var listenersRunning: Boolean = false
-
-        fun attachHost(host: Host) {
-            this.host = host
-        }
-
-        fun detachHost(host: Host) {
-            if (this.host === host) {
-                this.host = null
-                listenersRunning = false
-            }
-        }
 
         /**
          * Requests the keepalive. Safe to call repeatedly and from the
@@ -330,19 +324,25 @@ internal class DikcizControlPlaneService : Service() {
         }
 
         /**
-         * Records whether the host activity's listeners are actually up
+         * Records whether the runtime's listeners are actually up
          * and refreshes the ongoing notification to match. Re-running the
          * start command rebuilds it through startForeground, the one
          * update path Android guarantees for a foreground service; a
          * refused background start leaves the text for the next Home
          * return instead of posting a standalone notification.
          */
-        fun setListenersRunning(context: Context, running: Boolean) {
-            if (listenersRunning == running) {
+        fun setListenersRunning(
+            context: Context,
+            running: Boolean,
+            forceRefresh: Boolean = false,
+        ) {
+            if (listenersRunning == running && !forceRefresh) {
                 return
             }
             listenersRunning = running
-            if (!isRunning) {
+            if (!isRunning || stopOptOutLatched) {
+                // Never resurrect the service to refresh its text
+                // after an opt-out.
                 return
             }
             try {

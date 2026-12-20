@@ -26,6 +26,12 @@ internal class DikcizApplication : FossifyApp() {
         // private state, fail closed when corrupt, before any
         // component can query a provider or projection.
         DikcizDataSurface.attach(this)
+        // T3-1 process-scoped control-plane runtime: lazy state
+        // only (auth/ports/supervisor/restart callback). It never
+        // starts listeners or tsnet at process entry, so receiver
+        // and alarm entries stay silent; the home activity or the
+        // keepalive service starts it after their re-checks.
+        DikcizControlPlaneRuntime.init(this)
         runCatching { DikcizShareInbox.sweep(this) }
     }
 }
