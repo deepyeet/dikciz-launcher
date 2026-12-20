@@ -264,6 +264,40 @@ class DikcizTsnetSupervisorTest {
     }
 
     @Test
+    fun onStartSucceededClearsStaleSplitBrainUntilNextWatchdogTick() {
+        val supervisor = DikcizTsnetSupervisor()
+        supervisor.evaluateWatchdog(
+            nowElapsedMs = 1_000L,
+            tsnetEnabled = true,
+            tsnetEnrolled = true,
+            remoteAuthValid = true,
+            tsnetState = RuntimeState.RUNNING,
+            mcpListening = false,
+            wsListening = true,
+        )
+        assertTrue(supervisor.snapshot().splitBrainDetected)
+
+        // A successful (re)start clears the stale flag at once;
+        // snapshot readers must not see split-brain from before
+        // the restart while waiting for the next watchdog tick.
+        supervisor.onStartSucceeded()
+        assertFalse(supervisor.snapshot().splitBrainDetected)
+
+        // The next tick recomputes from live signals: a listener
+        // that is still dead under RUNNING re-raises it.
+        supervisor.evaluateWatchdog(
+            nowElapsedMs = 2_000L,
+            tsnetEnabled = true,
+            tsnetEnrolled = true,
+            remoteAuthValid = true,
+            tsnetState = RuntimeState.RUNNING,
+            mcpListening = false,
+            wsListening = true,
+        )
+        assertTrue(supervisor.snapshot().splitBrainDetected)
+    }
+
+    @Test
     fun watchdogRespectsPrerequisitesAndStartingState() {
         val supervisor = DikcizTsnetSupervisor()
         assertEquals(

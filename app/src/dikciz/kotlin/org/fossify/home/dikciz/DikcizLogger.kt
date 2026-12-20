@@ -75,6 +75,8 @@ internal class DikcizLogger(
     fun flush(timeoutMilliseconds: Long = DEFAULT_FLUSH_TIMEOUT_MILLISECONDS): Boolean =
         writerFor(logDirectory).flush(timeoutMilliseconds)
 
+    // detekt: best-effort - logging must never crash the caller; a runtime failure drops the record (the logger cannot log its own failure)
+    @Suppress("TooGenericExceptionCaught")
     private fun write(level: DikcizLogLevel, event: String, fields: Map<String, Any>) {
         // Logging must never crash the launcher: a NaN field value, a
         // full disk or a logcat failure is dropped, not thrown into
@@ -165,6 +167,8 @@ internal class DikcizLogger(
         private val writers =
             ConcurrentHashMap<String, DikcizAsyncLogWriter>()
 
+        // detekt: best-effort probe - canonical-path failure falls back to the absolute path as the writer key
+        @Suppress("TooGenericExceptionCaught")
         private fun writerFor(directory: File): DikcizAsyncLogWriter {
             val key = try {
                 directory.canonicalPath
@@ -404,6 +408,8 @@ internal class DikcizAsyncLogWriter(
         }
     }
 
+    // detekt: boundary - the writer loop must not die; a fatal batch error pauses briefly and the loop continues (interrupts exit via the preceding InterruptedException clause)
+    @Suppress("TooGenericExceptionCaught")
     private fun runWriter() {
         while (true) {
             try {
@@ -461,6 +467,8 @@ internal class DikcizAsyncLogWriter(
         return if (remaining <= 0) 0 else remaining
     }
 
+    // detekt: boundary - nothing in a batch may kill the writer; per-record failures are counted in writeRecord and barriers release in finally
+    @Suppress("TooGenericExceptionCaught")
     private fun processBatch(batch: List<Entry>) {
         var urgent = false
         try {
@@ -501,6 +509,8 @@ internal class DikcizAsyncLogWriter(
         }
     }
 
+    // detekt: boundary - a failed record (including an Error from serialization) is dropped, counted and breadcrumbed to logcat, never thrown into the writer loop
+    @Suppress("TooGenericExceptionCaught")
     private fun writeRecord(record: DikcizLogRecord) {
         try {
             val output = streamFor(record)
@@ -537,6 +547,8 @@ internal class DikcizAsyncLogWriter(
         return opened
     }
 
+    // detekt: cleanup-close - a flush/sync failure closes the stream; the next record reopens it
+    @Suppress("TooGenericExceptionCaught")
     private fun syncStream() {
         val output = stream ?: run {
             unsynced = false
@@ -552,6 +564,8 @@ internal class DikcizAsyncLogWriter(
         unsynced = false
     }
 
+    // detekt: cleanup-close - flush/sync and close failures are ignored while closing anyway
+    @Suppress("TooGenericExceptionCaught")
     private fun closeStream() {
         val output = stream ?: return
         stream = null

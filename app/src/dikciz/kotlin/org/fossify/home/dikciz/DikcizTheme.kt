@@ -83,6 +83,8 @@ internal class DikcizThemeStore(
             }
     }
 
+    // detekt: boundary - any asset-listing failure converts to HomeConfigException
+    @Suppress("TooGenericExceptionCaught")
     private fun bundledThemeNames(): List<String> {
         return try {
             context.assets.list(BUNDLED_THEME_DIRECTORY)
@@ -93,6 +95,8 @@ internal class DikcizThemeStore(
         }
     }
 
+    // detekt: boundary - any bundled-theme read failure converts to HomeConfigException
+    @Suppress("TooGenericExceptionCaught")
     private fun readBundledThemeContent(name: String): String {
         return try {
             context.assets.open("$BUNDLED_THEME_DIRECTORY/$name")
@@ -103,6 +107,8 @@ internal class DikcizThemeStore(
         }
     }
 
+    // detekt: boundary - any theme install failure converts to HomeConfigException after failWrite
+    @Suppress("TooGenericExceptionCaught")
     private fun writeTheme(target: File, content: String) {
         val atomicFile = AtomicFile(target)
         val output = try {
@@ -119,6 +125,8 @@ internal class DikcizThemeStore(
         }
     }
 
+    // detekt: boundary - any theme file read failure converts to HomeConfigException (catalog counts it rejected)
+    @Suppress("TooGenericExceptionCaught")
     private fun readTheme(file: File): DikcizTheme {
         if (file.length() > MAXIMUM_THEME_DOCUMENT_BYTES) {
             throw HomeConfigException("theme exceeds the size limit")
@@ -131,6 +139,8 @@ internal class DikcizThemeStore(
         return readTheme(file.nameWithoutExtension, content)
     }
 
+    // detekt: boundary - untrusted theme JSON: any parser failure converts to HomeConfigException (catalog counts it rejected)
+    @Suppress("TooGenericExceptionCaught")
     private fun readTheme(themeID: String, content: String): DikcizTheme {
         val document = try {
             JSONObject(content)

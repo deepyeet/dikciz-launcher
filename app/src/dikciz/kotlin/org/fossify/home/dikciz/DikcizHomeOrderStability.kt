@@ -130,6 +130,10 @@ internal object DikcizHomeOrderStability {
      * No churn budget here — the freeze already bounds how
      * often adoption can happen.
      */
+    // protectedSlots = candidateOrder.size below makes the
+    // whole list the protected window; DikcizStability keeps
+    // that affordable with precomputed rank/membership lookups
+    // instead of linear scans inside its swap passes.
     fun hysteresisOrder(
         previousOrder: List<String>,
         candidateOrder: List<String>,

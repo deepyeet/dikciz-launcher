@@ -67,6 +67,13 @@ internal data class DikcizUnlockPageRule(
 )
 
 /**
+ * Shared whitespace split, compiled once: the matcher runs per
+ * label per keystroke and provider classification per query, so
+ * neither may recompile this per call.
+ */
+private val WHITESPACE_REGEX = Regex("\\s+")
+
+/**
  * Transliteration + pinyin + typo tolerance for the matcher.
  *
  * - Latin diacritics fold (café -> cafe, Straße -> strasse), so
@@ -87,7 +94,16 @@ internal object DikcizTextMatcher {
     /** Handicap for transliteration-only matches vs direct. */
     const val TRANSLITERATION_PENALTY = 8
 
+    // Compiled once (see WHITESPACE_REGEX): fold() and
+    // typoMatches() run per target on the search hot path.
+    private val COMBINING_MARKS = Regex("\\p{Mn}+")
+    private val NON_WORD = Regex("[^\\p{L}\\p{N}]+")
+
     fun fold(value: String): String {
+        // ASCII is already folded: no replacement below applies
+        // to it, NFD leaves it unchanged, and it contains no
+        // combining marks to strip.
+        if (value.all { it < '\u0080' }) return value
         val replaced = buildString(value.length) {
             for (character in value) {
                 append(
@@ -106,7 +122,7 @@ internal object DikcizTextMatcher {
             }
         }
         return Normalizer.normalize(replaced, Normalizer.Form.NFD)
-            .replace(Regex("\\p{Mn}+"), "")
+            .replace(COMBINING_MARKS, "")
     }
 
     /** Pinyin syllables for [value], or null if none transliterate. */
@@ -133,8 +149,15 @@ internal object DikcizTextMatcher {
         val targets = mutableListOf<String>()
         val folded = fold(label)
         if (folded != label) targets += folded
-        pinyin(label)?.let { targets += it }
-        pinyinInitials(label)?.let { targets += it }
+        // One syllable pass feeds both pinyin targets (the
+        // pinyin()/pinyinInitials() helpers each redo it).
+        val syllables = label.mapNotNull { PINYIN[it] }
+        if (syllables.isNotEmpty()) {
+            targets += syllables.joinToString("")
+            targets += syllables.joinToString("") {
+                it.first().toString()
+            }
+        }
         return targets.distinct()
     }
 
@@ -146,16 +169,51 @@ internal object DikcizTextMatcher {
     fun fallbackScore(query: String, label: String): Int? {
         val foldedQuery = fold(query.trim().lowercase())
         if (foldedQuery.isEmpty()) return null
+        return fallbackScorePrepared(
+            DikcizFuzzySearch.terms(foldedQuery), label,
+        )
+    }
+
+    /**
+     * [fallbackScore] with the query side already folded and
+     * split ([foldedTerms] is `DikcizFuzzySearch.terms` of the
+     * non-empty folded query), so scoring many labels against
+     * one query folds/splits it once. Same score as
+     * [fallbackScore] on the unfolded query.
+     */
+    internal fun fallbackScorePrepared(
+        foldedTerms: List<String>,
+        label: String,
+    ): Int? {
         var best: Int? = null
         for (target in extraTargets(label)) {
-            val score = DikcizFuzzySearch.directScore(foldedQuery, target)
+            // directScore(foldedQuery, target) with the term
+            // split hoisted: empty terms score 0 there.
+            val score = if (foldedTerms.isEmpty()) {
+                0
+            } else {
+                DikcizFuzzySearch.scoreTerms(foldedTerms, target)
+            }
             if (score != null) {
                 val adjusted = score - TRANSLITERATION_PENALTY
                 if (best == null || adjusted > best) best = adjusted
             }
         }
         if (best != null) return best
-        return if (typoMatches(foldedQuery, fold(label.lowercase()))) {
+        // Typo tolerance needs every term to allow an edit, so
+        // any term under 4 characters (or no terms) can never
+        // typo-match: skip folding/splitting the label at all.
+        // foldedTerms is also exactly the split typoMatches
+        // would redo on the folded query.
+        if (foldedTerms.isEmpty() ||
+            foldedTerms.any { it.length < 4 }
+        ) {
+            return null
+        }
+        return if (typoMatchesTerms(
+                foldedTerms, fold(label.lowercase()),
+            )
+        ) {
             TYPO_SCORE
         } else {
             null
@@ -163,9 +221,22 @@ internal object DikcizTextMatcher {
     }
 
     fun typoMatches(query: String, label: String): Boolean {
-        val terms = query.split(Regex("\\s+")).filter { it.isNotEmpty() }
-        if (terms.isEmpty()) return false
-        val words = label.split(Regex("[^\\p{L}\\p{N}]+"))
+        val terms = query.split(WHITESPACE_REGEX)
+            .filter { it.isNotEmpty() }
+        // As in fallbackScorePrepared: a term under 4
+        // characters allows no edits and fails the all-terms
+        // check, so the label split is skipped entirely.
+        if (terms.isEmpty() || terms.any { it.length < 4 }) {
+            return false
+        }
+        return typoMatchesTerms(terms, label)
+    }
+
+    private fun typoMatchesTerms(
+        terms: List<String>,
+        label: String,
+    ): Boolean {
+        val words = label.split(NON_WORD)
             .filter { it.isNotEmpty() }
         return terms.all { term ->
             val allowed = when {
@@ -584,13 +655,13 @@ internal object DikcizProviderRanking {
         if ('.' in text && extension in FILE_EXTENSIONS) {
             return QueryClass.FileName
         }
-        val words = text.split(Regex("\\s+")).toSet()
+        val words = text.split(WHITESPACE_REGEX).toSet()
         if (words.any { it in DATE_WORDS }) return QueryClass.DateLike
         if (words.any { it in SETTINGS_WORDS }) {
             return QueryClass.SettingsLike
         }
         // Two capitalized words read as a person name.
-        val original = query.trim().split(Regex("\\s+"))
+        val original = query.trim().split(WHITESPACE_REGEX)
         if (original.size == 2 &&
             original.all { it.firstOrNull()?.isUpperCase() == true }
         ) {

@@ -119,6 +119,8 @@ internal object DikcizTaskerProxy {
         private val connectTimeoutMs: Int = CONNECT_TIMEOUT_MS,
         private val readTimeoutMs: Int = READ_TIMEOUT_MS,
     ) : Transport {
+        // detekt: boundary - ProxyException passes through unwrapped; any socket/parse failure converts to tasker_proxy_down with error class in message
+        @Suppress("TooGenericExceptionCaught", "RethrowCaughtException")
         override fun request(
             method: String,
             path: String,
@@ -314,6 +316,8 @@ internal object DikcizTaskerProxy {
 
     fun isConfigured(): Boolean = storedToken() != null
 
+    // detekt: cleanup-rethrow - any token write failure failWrites before propagating
+    @Suppress("TooGenericExceptionCaught")
     private fun storeToken(token: String) {
         if (useTestTokenStore) {
             testToken = token
@@ -965,6 +969,8 @@ internal object DikcizTaskerProxy {
 
     @Volatile internal var testLastWrite: JSONObject? = null
 
+    // detekt: best-effort diagnostic - record write failure failWrites and is dropped; the Tasker write itself is verified/reported separately
+    @Suppress("TooGenericExceptionCaught")
     internal fun recordLastWrite(
         tool: String,
         kind: String?,
@@ -1864,6 +1870,8 @@ internal object DikcizTaskerProxy {
         return document
     }
 
+    // detekt: parse boundary - any XML parse failure converts to tasker_proxy_bad_xml with error class in message
+    @Suppress("TooGenericExceptionCaught")
     internal fun parseStrictXml(xml: String): Document {
         if (xml.toByteArray(Charsets.UTF_8).size >
             MAX_BACKUP_BYTES

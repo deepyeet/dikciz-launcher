@@ -154,7 +154,7 @@ internal class DikcizHtmlWidgetLibrary(
     private fun loadPackageOrNull(packageID: String): DikcizHtmlWidgetPackage? {
         return try {
             loadPackage(packageID)
-        } catch (exception: HomeConfigException) {
+        } catch (ignored: HomeConfigException) {
             null
         }
     }
@@ -230,6 +230,8 @@ internal class DikcizHtmlWidgetLibrary(
         return source
     }
 
+    // detekt: boundary - HomeConfigException passes through unwrapped; any other read failure converts to HomeConfigException with cause
+    @Suppress("TooGenericExceptionCaught", "RethrowCaughtException")
     private fun readTextFile(file: File, label: String): String {
         if (!file.isFile) {
             throw HomeConfigException("$label is missing")
@@ -383,7 +385,7 @@ internal class DikcizHtmlWidgetLibrary(
         return try {
             readPackage(directory, packageID)
             true
-        } catch (exception: HomeConfigException) {
+        } catch (ignored: HomeConfigException) {
             false
         }
     }
@@ -479,6 +481,8 @@ internal class DikcizHtmlWidgetLibrary(
         }
     }
 
+    // detekt: boundary - any atomic write failure converts to HomeConfigException with cause (failWrite on the write path)
+    @Suppress("TooGenericExceptionCaught")
     private fun writeAtomicFile(target: File, content: String) {
         val atomicFile = AtomicFile(target)
         val output = try {

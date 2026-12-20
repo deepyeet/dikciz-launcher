@@ -37,6 +37,12 @@ internal class DikcizTsnetSupervisor(
         nextRetryAtElapsedMs = null
         lastFailureError = null
         retryBlocked = false
+        // The split-brain observation predates this (re)start;
+        // leaving it set would show snapshot readers a stale
+        // split-brain until the next watchdog tick. The next
+        // tick recomputes it from live listener state, so a
+        // still-dead listener re-raises it then.
+        splitBrainDetected = false
     }
 
     /**

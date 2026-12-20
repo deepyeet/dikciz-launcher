@@ -204,6 +204,25 @@ class DikcizFrecencyEngineTest {
     }
 
     @Test
+    fun heldSwapsCountsRefusedPairOnceAcrossSwapPasses() {
+        // b ranks ahead of a but only by 0.05 (< margin), so
+        // the (a, b) swap is refused. e/d/c keep swapping
+        // below them for several passes, re-examining (a, b)
+        // each pass; it must still count as one held swap.
+        val result = DikcizStability.stabilize(
+            previousOrder = listOf("a", "b", "c", "d", "e"),
+            ranked = listOf("b", "a", "e", "d", "c"),
+            scores = mapOf(
+                "a" to 2.0, "b" to 2.05,
+                "c" to 0.0, "d" to 1.0, "e" to 2.0,
+            ),
+            margin = 0.15, churnBudget = 4,
+        )
+        assertEquals(listOf("a", "b", "e", "d", "c"), result.order)
+        assertEquals(1, result.heldSwaps)
+    }
+
+    @Test
     fun tempPinRanksAfterPinsAndExpires() {
         val configuration = DikcizFrecencyConfiguration(
             pins = listOf("com.pinned"),

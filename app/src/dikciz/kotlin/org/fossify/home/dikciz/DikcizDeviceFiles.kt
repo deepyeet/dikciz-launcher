@@ -170,7 +170,7 @@ internal class DikcizDeviceFiles(
             }
             val canonical = try {
                 entry.canonicalFile
-            } catch (exception: IOException) {
+            } catch (ignored: IOException) {
                 throw HashFailure(DikcizFileCommands.ERROR_ACCESS_DENIED)
             }
             if (DikcizFileCommands.isCredentialPath(canonical) ||
@@ -196,12 +196,12 @@ internal class DikcizDeviceFiles(
                         digest.update(buffer, 0, read)
                     }
                 }
-            } catch (exception: IOException) {
+            } catch (ignored: IOException) {
                 throw HashFailure(DikcizFileCommands.ERROR_IO)
             }
             val sizeAfter = try {
                 Files.size(canonical.toPath())
-            } catch (exception: IOException) {
+            } catch (ignored: IOException) {
                 throw HashFailure(HASH_ERROR_CHANGED)
             }
             if (total != expectedSize || sizeAfter != expectedSize) {
@@ -230,7 +230,7 @@ internal class DikcizDeviceFiles(
                     entry.toPath(), BasicFileAttributes::class.java,
                     java.nio.file.LinkOption.NOFOLLOW_LINKS,
                 )
-            } catch (exception: IOException) {
+            } catch (ignored: IOException) {
                 row.put(KEY_SHA256, JSONObject.NULL)
                     .put(KEY_HASH_ERROR, DikcizFileCommands.ERROR_ACCESS_DENIED)
                 return

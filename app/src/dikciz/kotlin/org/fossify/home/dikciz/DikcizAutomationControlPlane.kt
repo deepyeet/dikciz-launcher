@@ -1218,8 +1218,14 @@ internal class DikcizAutomationControlPlane(
                     SystemClock.elapsedRealtime() - startedAt,
                 )
         }
-        val timeout = command.request.optInt(KEY_TIMEOUT_MILLISECONDS, 5000)
-        val poll = command.request.optInt("pollIntervalMilliseconds", 250)
+        val timeout = command.request.optInt(
+            KEY_TIMEOUT_MILLISECONDS,
+            DikcizVerifiedAction.DEFAULT_TIMEOUT_MILLISECONDS,
+        )
+        val poll = command.request.optInt(
+            "pollIntervalMilliseconds",
+            DikcizVerifiedAction.DEFAULT_POLL_INTERVAL_MILLISECONDS,
+        )
         val deadline = SystemClock.elapsedRealtime() + timeout
         var checks = 0
         var last: DikcizVerifiedAction.Observation? = null

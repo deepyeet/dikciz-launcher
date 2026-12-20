@@ -181,7 +181,7 @@ internal object DikcizAutomationDebugger {
     val DEFINITIONS = listOf(
         DikcizNativeCommands.Definition(TYPE_HISTORY, "frecency_automation_history",
             "Browse persistent causal automation metadata with seven-day/20000-record retention. Exact optional kind/name/outcome/traceId/recordId filters; newest first, limit/offset pagination. Links event to handler and command via traceId and parentId. No request arguments or payloads. Payload retention is separate. History starts at installation; it is not an audit of every Android action. Script simulation was removed with the script runtime in 0.97.0.",
-            mapOf("limit" to integer(1, 200), "offset" to integer(0, 1000000), "kind" to text(), "name" to text(), "outcome" to text(), "traceId" to text(36), "recordId" to text(36))),
+            mapOf("limit" to integer(1, DikcizNativeCommands.MAXIMUM_LIMIT), "offset" to integer(0, DikcizNativeCommands.MAXIMUM_OFFSET), "kind" to text(), "name" to text(), "outcome" to text(), "traceId" to text(36), "recordId" to text(36))),
         DikcizNativeCommands.Definition(TYPE_EVENT, "frecency_automation_history_event",
             "Read a retained event payload by automationHistory event recordId. This grant discloses all event sources; current Android source permissions are rechecked. Expired, omitted or restarted journal payloads fail explicitly.", mapOf("recordId" to text(36)), setOf("recordId"))
     )

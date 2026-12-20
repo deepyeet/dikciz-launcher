@@ -417,12 +417,18 @@ internal object DikcizAuditContext {
 }
 
 internal data class DikcizAuditRetention(
-    val retentionDays: Int = 7,
-    val maximumRecords: Int = 10000,
+    val retentionDays: Int = DikcizAudit.DEFAULT_RETENTION_DAYS,
+    val maximumRecords: Int = DikcizAudit.DEFAULT_MAXIMUM_RECORDS,
 )
 
 internal object DikcizAudit {
     const val TYPE_CONFIGURE = "activityConfigure"
+    const val DEFAULT_RETENTION_DAYS = 7
+    const val MINIMUM_RETENTION_DAYS = 1
+    const val MAXIMUM_RETENTION_DAYS = 90
+    const val DEFAULT_MAXIMUM_RECORDS = 10000
+    const val MINIMUM_MAXIMUM_RECORDS = 100
+    const val MAXIMUM_MAXIMUM_RECORDS = 100_000
     private const val MAXIMUM_AGGREGATES = 4096
     private var store: Store? = null
     private var filesDir: File? = null
@@ -589,9 +595,14 @@ internal object DikcizAudit {
         return runCatching {
             val document = JSONObject(file.readText())
             DikcizAuditRetention(
-                retentionDays = document.optInt("retentionDays", 7).coerceIn(1, 90),
-                maximumRecords = document.optInt("maximumRecords", 10000)
-                    .coerceIn(100, 100000),
+                retentionDays = document
+                    .optInt("retentionDays", DEFAULT_RETENTION_DAYS)
+                    .coerceIn(MINIMUM_RETENTION_DAYS, MAXIMUM_RETENTION_DAYS),
+                maximumRecords = document
+                    .optInt("maximumRecords", DEFAULT_MAXIMUM_RECORDS)
+                    .coerceIn(
+                        MINIMUM_MAXIMUM_RECORDS, MAXIMUM_MAXIMUM_RECORDS,
+                    ),
             )
         }.getOrDefault(DikcizAuditRetention())
     }
@@ -611,9 +622,16 @@ internal object DikcizAudit {
                 current.maximumRecords
             },
         )
-        if (updated.retentionDays !in 1..90 || updated.maximumRecords !in 100..100000) {
+        if (updated.retentionDays !in
+            MINIMUM_RETENTION_DAYS..MAXIMUM_RETENTION_DAYS ||
+            updated.maximumRecords !in
+                MINIMUM_MAXIMUM_RECORDS..MAXIMUM_MAXIMUM_RECORDS
+        ) {
             DikcizNativeCommands.invalid(
-                "retentionDays must be 1..90 and maximumRecords 100..100000",
+                "retentionDays must be " +
+                    "$MINIMUM_RETENTION_DAYS..$MAXIMUM_RETENTION_DAYS and " +
+                    "maximumRecords $MINIMUM_MAXIMUM_RECORDS.." +
+                    "$MAXIMUM_MAXIMUM_RECORDS",
             )
         }
         val dir = requireNotNull(filesDir)

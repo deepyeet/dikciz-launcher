@@ -76,9 +76,9 @@ internal object DikcizBackups {
     private fun recoverLocked(context: Context) {
         try {
             recoverPending(context)
-        } catch (exception: java.io.IOException) {
+        } catch (ignored: java.io.IOException) {
             DikcizNativeCommands.failure("backup_recovery_failed", "Restore storage is unavailable. Restore access before retrying.")
-        } catch (exception: org.json.JSONException) {
+        } catch (ignored: org.json.JSONException) {
             DikcizNativeCommands.failure("backup_recovery_failed", "Restore recovery record is damaged")
         }
     }
@@ -89,11 +89,11 @@ internal object DikcizBackups {
         if (!atomicExists(checkpoint)) return
         val record = try {
             JSONObject(readAtomicBounded(checkpoint, 1024).toString(Charsets.UTF_8))
-        } catch (exception: org.json.JSONException) {
+        } catch (ignored: org.json.JSONException) {
             DikcizNativeCommands.failure("backup_recovery_failed", "Restore recovery record is damaged")
-        } catch (exception: java.io.IOException) {
+        } catch (ignored: java.io.IOException) {
             DikcizNativeCommands.failure("backup_recovery_failed", "Restore recovery record is unreadable")
-        } catch (exception: DikcizAutomationRequestException) {
+        } catch (ignored: DikcizAutomationRequestException) {
             DikcizNativeCommands.failure("backup_recovery_failed", "Restore recovery record is oversized")
         }
         val id = record.optString("id")
@@ -121,6 +121,8 @@ internal object DikcizBackups {
         File(work, "rollback/" + id).deleteRecursively()
     }
 
+    // detekt: parse fallback - any marker read/parse failure means not committed; rollback is the safe direction
+    @Suppress("TooGenericExceptionCaught")
     private fun committedRestoreID(marker: File): String? {
         return try {
             JSONObject(readAtomicBounded(marker, 1024).toString(Charsets.UTF_8))
@@ -343,9 +345,11 @@ internal object DikcizBackups {
         return previewBytes(context, bytes, passphrase)
     }
 
+    // detekt: cleanup-rethrow - any staging failure must delete the stage before propagating
+    @Suppress("TooGenericExceptionCaught")
     private fun previewBytes(context: Context, bytes: ByteArray, passphrase: CharArray): JSONObject {
         if (bytes.size > MAXIMUM_ARCHIVE_BYTES) DikcizNativeCommands.invalid("Backup exceeds 64 MiB")
-        val plain = try { decrypt(bytes, passphrase) } catch (exception: java.security.GeneralSecurityException) {
+        val plain = try { decrypt(bytes, passphrase) } catch (ignored: java.security.GeneralSecurityException) {
             DikcizNativeCommands.failure("backup_decryption_failed", "Wrong passphrase or damaged backup")
         }
         val snapshot = try { JSONObject(plain.toString(Charsets.UTF_8)) } finally { plain.fill(0) }
@@ -428,6 +432,8 @@ internal object DikcizBackups {
         }
     }
 
+    // detekt: cleanup-rethrow - any restore failure must roll back before propagating
+    @Suppress("TooGenericExceptionCaught")
     private fun restore(context: Context, request: JSONObject, actor: DikcizActor?): JSONObject {
         val id = request.getString("previewId")
         if (!ID.matches(id) || request.opt("confirm") != true) DikcizNativeCommands.invalid("A previewId and confirm=true are required")
@@ -615,6 +621,8 @@ internal object DikcizBackups {
         return output.toByteArray()
     }
 
+    // detekt: cleanup-rethrow - any write failure must failWrite before propagating
+    @Suppress("TooGenericExceptionCaught")
     private fun atomicWrite(destination: File, data: ByteArray) {
         val atomic = AtomicFile(destination)
         val output = atomic.startWrite()

@@ -13,6 +13,8 @@ internal data class DikcizAppUsage(
         const val WINDOW_DAYS = 7
         private const val DAY_MILLISECONDS = 24L * 60 * 60 * 1000
 
+        // detekt: platform probe - any UsageStats runtime failure degrades to usage_query_failed, never crashes the caller
+        @Suppress("TooGenericExceptionCaught")
         fun read(context: Context, windowDays: Int = WINDOW_DAYS): DikcizAppUsage {
             if (DikcizDeviceAccess.state(context, DikcizDeviceAccessRequirement.UsageAccess) !=
                 DikcizDeviceAccessState.Granted
@@ -45,6 +47,8 @@ internal data class DikcizAppUsage(
          * aggregate supplies foreground time for the frecency score and a
          * last-used fallback for packages whose events aged out.
          */
+        // detekt: platform probe - any UsageStats runtime failure hides the dock row (available=false)
+        @Suppress("TooGenericExceptionCaught")
         fun dockSamples(
             context: Context,
             windowDays: Int = DOCK_WINDOW_DAYS,
@@ -153,6 +157,8 @@ internal data class DikcizAppUsage(
          * that launch counts cover a shorter span than requested
          * (foreground aggregates still cover the full window).
          */
+        // detekt: platform probe - any UsageStats runtime failure degrades to usage_query_failed unavailable
+        @Suppress("TooGenericExceptionCaught")
         fun detailed(
             context: Context,
             windowDays: Int,

@@ -51,6 +51,10 @@ internal object DikcizFuzzySearch {
 
     private const val NO_MATCH = Int.MIN_VALUE / 2
 
+    // Compiled once: score() runs per label/package per
+    // keystroke, so terms() must not recompile this per call.
+    private val WHITESPACE = Regex("\\s+")
+
     /** True when [query] fuzzy-matches any of [values]. */
     fun matches(query: String, vararg values: String): Boolean {
         val terms = terms(query)
@@ -86,27 +90,64 @@ internal object DikcizFuzzySearch {
      * [PACKAGE_PENALTY] when only the package matches well.
      * Null when neither matches.
      */
-    fun appScore(query: String, label: String, packageName: String): Int? {
-        val labelScore = score(query, label)?.let { value ->
-            if (label.equals(query.trim(), ignoreCase = true)) {
-                value + BONUS_EXACT
-            } else {
-                value
+    fun appScore(query: String, label: String, packageName: String): Int? =
+        PreparedQuery(query).appScore(label, packageName)
+
+    /**
+     * One query prepared for scoring many targets: the term
+     * split is done once, and the folded query the
+     * transliteration/typo fallback needs is folded lazily on
+     * the first direct-match miss and then reused, instead of
+     * re-splitting and re-folding per label/package. Scores are
+     * exactly [score]/[appScore] on the same inputs.
+     */
+    internal class PreparedQuery(query: String) {
+        private val trimmedQuery = query.trim()
+        private val queryTerms = terms(trimmedQuery)
+
+        // Terms of the folded query for the fallback, computed
+        // at most once and only when a direct match misses.
+        // Null when the folded query is empty (fallback cannot
+        // match, mirroring fallbackScore's early return); an
+        // empty list is the distinct folded-but-termless case.
+        private val foldedTerms: List<String>? by lazy {
+            val foldedQuery = DikcizTextMatcher.fold(
+                trimmedQuery.lowercase(),
+            )
+            if (foldedQuery.isEmpty()) null else terms(foldedQuery)
+        }
+
+        /** [DikcizFuzzySearch.score] against one [target]. */
+        fun score(target: String): Int? {
+            if (queryTerms.isEmpty()) return 0
+            return scoreTerms(queryTerms, target) ?: foldedTerms?.let {
+                DikcizTextMatcher.fallbackScorePrepared(it, target)
             }
         }
-        val packageScore = score(query, packageName)
-            ?.minus(PACKAGE_PENALTY)
-        return when {
-            labelScore == null -> packageScore
-            packageScore == null -> labelScore
-            else -> maxOf(labelScore, packageScore)
+
+        /** [DikcizFuzzySearch.appScore] for one app. */
+        fun appScore(label: String, packageName: String): Int? {
+            val labelScore = score(label)?.let { value ->
+                if (label.equals(trimmedQuery, ignoreCase = true)) {
+                    value + BONUS_EXACT
+                } else {
+                    value
+                }
+            }
+            val packageScore = score(packageName)
+                ?.minus(PACKAGE_PENALTY)
+            return when {
+                labelScore == null -> packageScore
+                packageScore == null -> labelScore
+                else -> maxOf(labelScore, packageScore)
+            }
         }
     }
 
-    private fun terms(query: String): List<String> =
-        query.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    internal fun terms(query: String): List<String> =
+        query.trim().split(WHITESPACE).filter { it.isNotEmpty() }
 
-    private fun scoreTerms(terms: List<String>, target: String): Int? {
+    internal fun scoreTerms(terms: List<String>, target: String): Int? {
         var total = 0
         for (term in terms) {
             total += scoreTerm(term, target) ?: return null

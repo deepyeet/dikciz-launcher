@@ -16,6 +16,12 @@ import org.json.JSONObject
  */
 internal object DikcizVerifiedAction {
     const val TYPE = "verifiedAction"
+    const val DEFAULT_TIMEOUT_MILLISECONDS = 5000
+    const val MINIMUM_TIMEOUT_MILLISECONDS = 100
+    const val MAXIMUM_TIMEOUT_MILLISECONDS = 60_000
+    const val DEFAULT_POLL_INTERVAL_MILLISECONDS = 250
+    const val MINIMUM_POLL_INTERVAL_MILLISECONDS = 50
+    const val MAXIMUM_POLL_INTERVAL_MILLISECONDS = 5000
 
     val INNER_TYPES = setOf(
         "pageManage", "widgetManage", "addWidget", "gridSet",
@@ -92,13 +98,31 @@ internal object DikcizVerifiedAction {
                 }
             }
         }
-        val timeout = request.optInt("timeoutMilliseconds", 5000)
-        if (timeout !in 100..60_000) {
-            invalid("timeoutMilliseconds must be 100..60000")
+        val timeout = request.optInt(
+            "timeoutMilliseconds", DEFAULT_TIMEOUT_MILLISECONDS,
+        )
+        if (timeout !in
+            MINIMUM_TIMEOUT_MILLISECONDS..MAXIMUM_TIMEOUT_MILLISECONDS
+        ) {
+            invalid(
+                "timeoutMilliseconds must be " +
+                    "$MINIMUM_TIMEOUT_MILLISECONDS.." +
+                    "$MAXIMUM_TIMEOUT_MILLISECONDS",
+            )
         }
-        val poll = request.optInt("pollIntervalMilliseconds", 250)
-        if (poll !in 50..5000) {
-            invalid("pollIntervalMilliseconds must be 50..5000")
+        val poll = request.optInt(
+            "pollIntervalMilliseconds",
+            DEFAULT_POLL_INTERVAL_MILLISECONDS,
+        )
+        if (poll !in
+            MINIMUM_POLL_INTERVAL_MILLISECONDS..
+                MAXIMUM_POLL_INTERVAL_MILLISECONDS
+        ) {
+            invalid(
+                "pollIntervalMilliseconds must be " +
+                    "$MINIMUM_POLL_INTERVAL_MILLISECONDS.." +
+                    "$MAXIMUM_POLL_INTERVAL_MILLISECONDS",
+            )
         }
     }
 

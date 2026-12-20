@@ -353,6 +353,8 @@ internal class HomeConfigStore(
         saveStoredConfiguration(configuration, undo, knownBefore)
     }
 
+    // detekt: cleanup-rethrow - any tree-write failure restores the pre-image (or leaves the journal entry for startup recovery), then rethrows
+    @Suppress("TooGenericExceptionCaught")
     private fun saveStoredConfiguration(
         configuration: HomeConfiguration,
         undo: DikcizUndoContext,
@@ -823,6 +825,8 @@ internal class HomeConfigStore(
             .use { it.readText() }
     }
 
+    // detekt: boundary - any atomic-write failure converts to HomeConfigException, with failWrite cleanup on the write path
+    @Suppress("TooGenericExceptionCaught")
     private fun writeAtomicFile(target: File, content: String) {
         target.parentFile?.let { parent -> ensurePublicDirectory(parent, parent.name) }
         val atomicFile = AtomicFile(target)
@@ -937,6 +941,8 @@ internal class HomeConfigStore(
         return JSONObject(page.toString()).put(WIDGETS_KEY, expandedWidgets)
     }
 
+    // detekt: boundary - any document read failure converts to HomeConfigException (JSON errors keep their own message)
+    @Suppress("TooGenericExceptionCaught")
     private fun readJsonDocument(file: File, context: String): JSONObject {
         if (!file.isFile) {
             throw HomeConfigException("$context is missing")

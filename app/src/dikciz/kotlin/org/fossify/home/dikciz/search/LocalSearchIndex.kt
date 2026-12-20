@@ -106,7 +106,14 @@ internal class LocalSearchIndex(context: Context) : SQLiteOpenHelper(
         if (allowedIDs?.isEmpty() == true) return Page(emptyList(), 0, emptyMap())
         val scope = allowedIDs.orEmpty().sorted().toTypedArray()
         val scopeClause = if (scope.isEmpty()) "" else " AND d.identifier IN (${scope.joinToString(",") { "?" }})"
-        val rawTokens = tokens(query).distinct()
+        // Tokenize the query once: rawTokens for term selection,
+        // normalizedQuery for exactBoost (which used to
+        // re-tokenize the query for every candidate). The
+        // normalized form keeps duplicate tokens, unlike
+        // rawTokens, exactly as exactBoost computed it.
+        val queryTokens = tokens(query)
+        val rawTokens = queryTokens.distinct()
+        val normalizedQuery = queryTokens.joinToString(" ")
         val terms = rawTokens.filterNot(STOP_WORDS::contains).ifEmpty { rawTokens }.take(MAXIMUM_QUERY_TERMS)
         if (terms.isEmpty()) return Page(emptyList(), 0, emptyMap())
         val corrections = if (fuzzy) corrections(collection, terms, readOnly, scopeClause, scope) else emptyMap()
@@ -149,11 +156,20 @@ internal class LocalSearchIndex(context: Context) : SQLiteOpenHelper(
                 }
             }
         }
-        val hits = candidates.map { (doc, info) ->
-            val score = rank(info, expansions, terms, corrections, statistics, frequencies) + exactBoost(doc, query)
+        // Score and order every candidate first; the excerpt
+        // feeds neither, so it is built only for the returned
+        // page instead of for every candidate.
+        val ranked = candidates.map { (doc, info) ->
+            val score = rank(info, expansions, terms, corrections, statistics, frequencies) +
+                exactBoost(doc, normalizedQuery)
+            doc to score
+        }.sortedWith(
+            compareByDescending<Pair<Document, Double>> { it.second }.thenBy { it.first.id },
+        )
+        val hits = ranked.drop(offset).take(limit).map { (doc, score) ->
             Hit(doc, score, excerpt(doc.text, expansions))
-        }.sortedWith(compareByDescending<Hit> { it.score }.thenBy { it.document.id })
-        return Page(hits.drop(offset).take(limit), hits.size, corrections)
+        }
+        return Page(hits, ranked.size, corrections)
     }
 
     private fun corrections(
@@ -226,16 +242,28 @@ internal class LocalSearchIndex(context: Context) : SQLiteOpenHelper(
         return score + COVERAGE_BOOST * coverage / terms.size
     }
 
-    private fun exactBoost(document: Document, query: String): Double {
-        val normalized = tokens(query).joinToString(" ")
-        if (normalized.isEmpty()) return 0.0
-        if (tokens(document.id).joinToString(" ") == normalized) return IDENTIFIER_BOOST
-        if (tokens(document.title).joinToString(" ").contains(normalized)) return TITLE_BOOST
+    /** [normalizedQuery] is `tokens(query).joinToString(" ")`, hoisted by the caller. */
+    private fun exactBoost(document: Document, normalizedQuery: String): Double {
+        if (normalizedQuery.isEmpty()) return 0.0
+        if (tokens(document.id).joinToString(" ") == normalizedQuery) return IDENTIFIER_BOOST
+        if (tokens(document.title).joinToString(" ").contains(normalizedQuery)) return TITLE_BOOST
         return 0.0
     }
 
     private fun excerpt(text: String, terms: List<String>): String {
-        val position = terms.map { text.lowercase(Locale.ROOT).indexOf(it) }.filter { it >= 0 }.minOrNull() ?: 0
+        // Lowercase the body once, not once per term. The
+        // position is still measured in the lowercased text
+        // and applied to the original, as before.
+        val lowered = text.lowercase(Locale.ROOT)
+        var position = Int.MAX_VALUE
+        for (term in terms) {
+            val index = lowered.indexOf(term)
+            if (index >= 0 && index < position) {
+                position = index
+                if (position == 0) break
+            }
+        }
+        if (position == Int.MAX_VALUE) position = 0
         val start = (position - EXCERPT_CONTEXT).coerceAtLeast(0)
         return (if (start > 0) "…" else "") + text.drop(start).take(EXCERPT_CHARACTERS) +
             if (start + EXCERPT_CHARACTERS < text.length) "…" else ""

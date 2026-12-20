@@ -230,6 +230,40 @@ class DikcizTrancheDTest {
     }
 
     @Test
+    fun matcherExactScoresAndShortTermTypoSkip() {
+        // Exact pins for the fallback path (precompiled
+        // regexes, hoisted folded terms, ASCII fold fast
+        // path): transliteration scores are the direct score
+        // on the extra target minus the handicap, typo-only
+        // matches score TYPO_SCORE.
+        assertEquals(88, DikcizFuzzySearch.score("cafe", "Café"))
+        assertEquals(128, DikcizFuzzySearch.score("weixin", "微信"))
+        assertEquals(48, DikcizFuzzySearch.score("wx", "微信"))
+        assertEquals(
+            DikcizTextMatcher.TYPO_SCORE,
+            DikcizFuzzySearch.score("calender", "Calendar"),
+        )
+        assertEquals("Calendar", DikcizTextMatcher.fold("Calendar"))
+        // A term under 4 characters allows no edits and fails
+        // the all-terms typo check, so short and mixed queries
+        // never typo-match (the label fold/split is skipped);
+        // transliteration above still applies to short queries.
+        assertFalse(DikcizTextMatcher.typoMatches("ab cd", "ac bd"))
+        assertFalse(
+            DikcizTextMatcher.typoMatches(
+                "calender xyz", "calendar",
+            ),
+        )
+        assertTrue(
+            DikcizTextMatcher.typoMatches("calender", "calendar"),
+        )
+        assertNull(DikcizFuzzySearch.score("ab", "Calendar"))
+        assertNull(
+            DikcizFuzzySearch.score("calender xyz", "Calendar"),
+        )
+    }
+
+    @Test
     fun providerConditionalRankingClasses() {
         assertEquals(
             DikcizProviderRanking.QueryClass.PhoneNumber,

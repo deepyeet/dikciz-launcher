@@ -61,8 +61,8 @@ internal object DikcizUndoCommands {
                 "the owner sees all. Includes per-partition evicted counts so lost history is visible. " +
                 "Explicit command.undoList grant only.",
             mapOf(
-                "limit" to integer(1, 200),
-                "offset" to integer(0, 1000000),
+                "limit" to integer(1, DikcizNativeCommands.MAXIMUM_LIMIT),
+                "offset" to integer(0, DikcizNativeCommands.MAXIMUM_OFFSET),
                 "actor" to text(80),
             ),
         ),
@@ -91,12 +91,18 @@ internal object DikcizUndoCommands {
         ),
         DikcizNativeCommands.Definition(
             DikcizAudit.TYPE_CONFIGURE, "frecency_activity_configure",
-            "Configure audit retention (retentionDays 1..90, maximumRecords 100..100000) and optionally rotate " +
+            "Configure audit retention (retentionDays ${DikcizAudit.MINIMUM_RETENTION_DAYS}..${DikcizAudit.MAXIMUM_RETENTION_DAYS}, maximumRecords ${DikcizAudit.MINIMUM_MAXIMUM_RECORDS}..${DikcizAudit.MAXIMUM_MAXIMUM_RECORDS}) and optionally rotate " +
                 "audit keys (new digest epoch; old chain keys retained for verification). Owner-only even for " +
                 "explicit-grant holders. Explicit command.activityConfigure grant only.",
             mapOf(
-                "retentionDays" to integer(1, 90),
-                "maximumRecords" to integer(100, 100000),
+                "retentionDays" to integer(
+                    DikcizAudit.MINIMUM_RETENTION_DAYS,
+                    DikcizAudit.MAXIMUM_RETENTION_DAYS,
+                ),
+                "maximumRecords" to integer(
+                    DikcizAudit.MINIMUM_MAXIMUM_RECORDS,
+                    DikcizAudit.MAXIMUM_MAXIMUM_RECORDS,
+                ),
                 "rotateAuditKeys" to bool(),
             ),
             readOnly = false,

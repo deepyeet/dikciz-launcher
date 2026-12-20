@@ -56,6 +56,8 @@ internal object DikcizAppIcon {
         else -> 128
     }
 
+    // detekt: best-effort batch probe - a per-icon runtime failure omits that icon; single-icon reads still propagate
+    @Suppress("TooGenericExceptionCaught")
     fun read(context: Context, request: JSONObject): JSONObject {
         val size = bucketSize(
             request.optInt(
@@ -76,7 +78,7 @@ internal object DikcizAppIcon {
                     ComponentName.unflattenFromString(raw) ?: continue
                 val encoded = try {
                     encodedIcon(context, component, size, format)
-                } catch (exception: RuntimeException) {
+                } catch (ignored: RuntimeException) {
                     null
                 }
                 if (encoded != null) {
@@ -118,11 +120,13 @@ internal object DikcizAppIcon {
      * Frequent widget's size/format. Call off the main
      * thread; failures are per-icon and silent.
      */
+    // detekt: best-effort preload - per-icon runtime failures are silent by design
+    @Suppress("TooGenericExceptionCaught")
     fun preload(context: Context, components: List<ComponentName>) {
         for (component in components) {
             try {
                 encodedIcon(context, component, 96, FORMAT_WEBP)
-            } catch (exception: RuntimeException) {
+            } catch (ignored: RuntimeException) {
                 // Preload is best-effort.
             }
         }
@@ -131,6 +135,8 @@ internal object DikcizAppIcon {
     private fun mimeType(format: String): String =
         if (format == FORMAT_WEBP) "image/webp" else "image/png"
 
+    // detekt: best-effort disk cache - read failure regenerates, write failure keeps the in-memory icon
+    @Suppress("TooGenericExceptionCaught")
     private fun encodedIcon(
         context: Context,
         component: ComponentName,
@@ -149,7 +155,7 @@ internal object DikcizAppIcon {
                 )
                 cache.put(cacheKey, encoded)
                 return encoded
-            } catch (exception: Exception) {
+            } catch (ignored: Exception) {
                 diskFile.delete()
             }
         }
@@ -210,7 +216,7 @@ internal object DikcizAppIcon {
                 temporary.writeBytes(bytes)
                 temporary.renameTo(diskFile)
                 pruneDiskCache(context)
-            } catch (exception: Exception) {
+            } catch (ignored: Exception) {
                 // Disk cache is best-effort.
             }
         }
@@ -219,6 +225,8 @@ internal object DikcizAppIcon {
         return encoded
     }
 
+    // detekt: platform probe - package lookup failure disables the disk cache for this icon
+    @Suppress("TooGenericExceptionCaught")
     private fun diskFile(
         context: Context,
         component: ComponentName,
@@ -229,7 +237,7 @@ internal object DikcizAppIcon {
             context.packageManager
                 .getPackageInfo(component.packageName, 0)
                 .lastUpdateTime
-        } catch (exception: Exception) {
+        } catch (ignored: Exception) {
             return null
         }
         val digest = MessageDigest.getInstance("SHA-256")

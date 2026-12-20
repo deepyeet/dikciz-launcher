@@ -105,6 +105,54 @@ class DikcizDrawerSearchGestureTest {
     }
 
     @Test
+    fun exactScoresAndPreparedQueryEquivalence() {
+        // Exact pins: the per-keystroke path precompiles its
+        // regexes and hoists the query split/fold into
+        // PreparedQuery; scores must stay bit-identical.
+        assertEquals(76, DikcizFuzzySearch.score("gem", "Gemini"))
+        assertEquals(
+            163,
+            DikcizFuzzySearch.score("goo maps", "Google Maps"),
+        )
+        // Whitespace runs/tabs split into the same terms.
+        assertEquals(
+            163,
+            DikcizFuzzySearch.score("goo  maps", "Google Maps"),
+        )
+        assertEquals(
+            163,
+            DikcizFuzzySearch.score("goo\tmaps", "Google Maps"),
+        )
+        assertEquals(
+            108,
+            DikcizFuzzySearch.appScore("cam", "Cam", "com.cam"),
+        )
+        assertEquals(
+            0,
+            DikcizFuzzySearch.appScore("", "Cam", "com.cam"),
+        )
+        // PreparedQuery reused across targets (direct,
+        // fallback, miss, empty) matches the one-shot calls.
+        val prepared = DikcizFuzzySearch.PreparedQuery("cafe")
+        assertEquals(88, prepared.score("Café"))
+        assertEquals(
+            DikcizFuzzySearch.score("cafe", "Cafeteria"),
+            prepared.score("Cafeteria"),
+        )
+        assertNull(prepared.score("Photos"))
+        assertEquals(
+            DikcizFuzzySearch.appScore("cafe", "Café", "com.cafe"),
+            prepared.appScore("Café", "com.cafe"),
+        )
+        val empty = DikcizFuzzySearch.PreparedQuery("  ")
+        assertEquals(0, empty.score("Gemini"))
+        assertEquals(
+            DikcizFuzzySearch.appScore("  ", "Cam", "com.cam"),
+            empty.appScore("Cam", "com.cam"),
+        )
+    }
+
+    @Test
     fun rankingScoreThenPinThenFrecency() {
         data class App(val label: String, val pkg: String)
         val apps = listOf(

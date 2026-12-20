@@ -157,6 +157,8 @@ internal class DikcizAutomationService : Service() {
         audioManager = getSystemService(AudioManager::class.java)
     }
 
+    // detekt: boundary - any post-promotion runtime failure is logged and stops the service non-sticky instead of crash-looping the launcher
+    @Suppress("TooGenericExceptionCaught")
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         latestStartID = startId
         val foregroundReady = startForegroundForConfiguration(configuration)
@@ -267,6 +269,8 @@ internal class DikcizAutomationService : Service() {
         configureSources(loadedConfiguration)
     }
 
+    // detekt: best-effort probe - each source registers independently; a runtime failure is logged and disables that source only
+    @Suppress("TooGenericExceptionCaught")
     private fun configureSources(loadedConfiguration: HomeConfiguration) {
         if (!loadedConfiguration.requiresBackgroundAutomationService()) {
             cancelAlarm()
@@ -307,6 +311,8 @@ internal class DikcizAutomationService : Service() {
         }
     }
 
+    // detekt: boundary - any foreground-promotion runtime failure is logged and converted to a rejected-start verdict; escaping would kill the launcher
+    @Suppress("TooGenericExceptionCaught")
     private fun startForegroundForConfiguration(configuration: HomeConfiguration?): Boolean {
         // Every start command reaches startForeground. Android gives five
         // seconds from startForegroundService to that call and kills the whole

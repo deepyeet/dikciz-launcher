@@ -10623,7 +10623,9 @@ class DikcizHomeActivity : Activity() {
                 // stability baseline before it was ever shown.
                 pendingStabilityState =
                     DikcizDockStabilityState.State(
-                        order = plan.order.take(16),
+                        order = plan.order.take(
+                            DikcizChromeConfiguration.MAXIMUM_DOCK_COUNT,
+                        ),
                         epochDay = today,
                         churnSpent = spent + stabilized.churn,
                         variablePackage = plan.variablePackage,

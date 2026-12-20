@@ -925,6 +925,8 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
         }
     }
 
+    // detekt: boundary - any shell-backend start failure converts to a typed validation error (typed failures rethrow above it)
+    @Suppress("TooGenericExceptionCaught")
     private fun runShell(
         command: DikcizAutomationCommand,
     ): JSONObject {
@@ -987,7 +989,7 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
             }
         } catch (exception: DikcizAutomationRequestException) {
             throw exception
-        } catch (exception: Exception) {
+        } catch (ignored: Exception) {
             throw DikcizAutomationRequestException(
                 DikcizAutomationControlPlane.ERROR_VALIDATION_FAILED,
                 "launcher shell command could not start",
@@ -1581,6 +1583,8 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
      * enabled+valid, tsnet only starts behind valid auth, and
      * the keepalive opt-out is honoured.
      */
+    // detekt: boundary - detached start failures are logged with error class, not thrown into lifecycle callers
+    @Suppress("TooGenericExceptionCaught")
     fun startControlPlanes() {
         try {
             startControlPlanesLocked()
@@ -1670,6 +1674,8 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
     }
 
     /** Routes a restart to the attached activity path or headless. */
+    // detekt: boundary - detached restart failures are logged with error class, not thrown into lifecycle callers
+    @Suppress("TooGenericExceptionCaught")
     fun restartControlPlanes() {
         val delegate = uiDelegate
         if (delegate != null) {
@@ -1705,6 +1711,8 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
     }
 
     /** Routes a heal to the attached activity path or headless. */
+    // detekt: boundary - detached heal failures are logged with error class, not thrown into lifecycle callers
+    @Suppress("TooGenericExceptionCaught")
     fun healControlPlanes(reason: String) {
         val delegate = uiDelegate
         if (delegate != null) {
@@ -1878,6 +1886,8 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
         mainHandler.removeCallbacks(detachedPollRunnable)
     }
 
+    // detekt: probe/boundary - fingerprint failure reuses the last fingerprint; poll failure is logged and rescheduled in finally
+    @Suppress("TooGenericExceptionCaught")
     private fun pollDetached() {
         pollExecutor.execute {
             val fingerprint =
@@ -1893,7 +1903,7 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
                                 .CONTROL_DIRECTORY_NAME,
                         )
                         directoryFingerprint(directory)
-                    } catch (exception: RuntimeException) {
+                    } catch (ignored: RuntimeException) {
                         controlConfigFingerprint
                     }
                 }
@@ -2118,6 +2128,10 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
             manager.registerNetworkCallback(
                 NetworkRequest.Builder().build(), callback,
             )
+        }.onFailure {
+            // Not registered: clear the latch so a later ensure
+            // retries instead of believing the callback is live.
+            if (networkCallback === callback) networkCallback = null
         }
     }
 

@@ -2,7 +2,6 @@ package org.fossify.home.dikciz
 
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
@@ -1100,6 +1099,11 @@ internal class DikcizMcpControlPlane private constructor(
             .put(KEY_IS_ERROR, true)
     }
 
+    // Stream-start dispatch only: both callers pass
+    // DikcizShellStreams.TYPE_START. Ordinary tool commands
+    // (including waitFor and the remote-auth types) route
+    // through executeHttpCommand into the automation plane,
+    // which owns those branches; do not re-add copies here.
     private fun dispatchCommand(
         command: DikcizAutomationCommand,
         authorization: String?,
@@ -1107,13 +1111,6 @@ internal class DikcizMcpControlPlane private constructor(
         val access = authGate.resolve(authorization)
             ?: throw DikcizAutomationRequestException("remote_auth_required", "A valid remote credential is required")
         access.requireCommand(command.type, command.request)
-        if (command.type in DikcizAutomationControlPlane.REMOTE_AUTH_COMMAND_TYPES) {
-            try {
-                return authGate.executeRemoteCommand(command.type, authorization)
-            } catch (exception: DikcizRemoteAccessAuthException) {
-                throw DikcizAutomationRequestException(exception.code, exception.message.orEmpty())
-            }
-        }
         val actor = DikcizActor.token(access)
         // Full pipeline (grant + safe mode + policy), not only the
         // remote-grant check above, under the command's
@@ -1123,9 +1120,6 @@ internal class DikcizMcpControlPlane private constructor(
             actor, command.type, command.request,
             executionId = command.executionId,
         )
-        if (command.type == DikcizAutomationControlPlane.TYPE_WAIT_FOR) {
-            return waitForAutomationView(command.copy(access = access, actor = actor))
-        }
         val effective = command.copy(access = access, actor = actor)
         val result = if (target.requiresMainThread(effective)) {
             callOnMain { DikcizActorContext.withActor(actor) { target.execute(effective) } }
@@ -1133,53 +1127,6 @@ internal class DikcizMcpControlPlane private constructor(
             DikcizActorContext.withActor(actor) { target.execute(effective) }
         }
         return target.completeResult(result)
-    }
-
-    private fun waitForAutomationView(command: DikcizAutomationCommand): JSONObject {
-        val semanticID = command.request.getString(DikcizAutomationControlPlane.KEY_SEMANTIC_ID)
-        val timeoutMilliseconds = command.request.getInt(DikcizAutomationControlPlane.KEY_TIMEOUT_MILLISECONDS)
-        val deadlineMilliseconds = SystemClock.elapsedRealtime() + timeoutMilliseconds
-        var snapshot: JSONObject
-        while (true) {
-            snapshot = callOnMain {
-                DikcizActorContext.withActor(
-                    command.actor ?: command.access?.let(DikcizActor::token),
-                ) { target.snapshot() }
-            }
-            val node = snapshot.optJSONArray(DikcizAutomationControlPlane.KEY_NODES)
-                ?.let { nodes ->
-                    (0 until nodes.length())
-                        .asSequence()
-                        .mapNotNull(nodes::optJSONObject)
-                        .firstOrNull { candidate ->
-                            candidate.optString(DikcizAutomationControlPlane.KEY_SEMANTIC_ID) == semanticID
-                        }
-                }
-            if (node != null) {
-                return JSONObject()
-                    .put(DikcizAutomationControlPlane.KEY_FOUND, true)
-                    .put(DikcizAutomationControlPlane.KEY_NODE, node)
-                    .put(DikcizAutomationControlPlane.KEY_SNAPSHOT, snapshot)
-            }
-            val remainingMilliseconds = deadlineMilliseconds - SystemClock.elapsedRealtime()
-            if (remainingMilliseconds <= 0) {
-                return JSONObject()
-                    .put(DikcizAutomationControlPlane.KEY_FOUND, false)
-                    .put(DikcizAutomationControlPlane.KEY_SEMANTIC_ID, semanticID)
-                    .put(DikcizAutomationControlPlane.KEY_SNAPSHOT, snapshot)
-            }
-            try {
-                Thread.sleep(
-                    minOf(DikcizAutomationControlPlane.WAIT_POLL_INTERVAL_MILLISECONDS, remainingMilliseconds),
-                )
-            } catch (_: InterruptedException) {
-                Thread.currentThread().interrupt()
-                throw DikcizAutomationRequestException(
-                    DikcizAutomationControlPlane.ERROR_TIMEOUT,
-                    DikcizAutomationControlPlane.MESSAGE_WAIT_INTERRUPTED,
-                )
-            }
-        }
     }
 
     private fun validatePostHeaders(headers: Map<String, String>) {
@@ -2551,8 +2498,8 @@ internal class DikcizMcpControlPlane private constructor(
                 listOf(
                     ToolArgument("action", "Inner action object: {type, request} with the inner command type and its fields.", SCHEMA_TYPE_OBJECT, true),
                     ToolArgument("postcondition", "Postcondition object: {kind, packageName?, pageId?, semanticId?, text?, revision?, changedFromActionStart?, field?, value?}.", SCHEMA_TYPE_OBJECT, true),
-                    ToolArgument(DikcizAutomationControlPlane.KEY_TIMEOUT_MILLISECONDS, "Postcondition timeout, 100 to 60000 ms. Defaults to 5000.", SCHEMA_TYPE_INTEGER, false, minimum = 100, maximum = 60000, defaultValue = 5000),
-                    ToolArgument("pollIntervalMilliseconds", "Postcondition poll interval, 50 to 5000 ms. Defaults to 250.", SCHEMA_TYPE_INTEGER, false, minimum = 50, maximum = 5000, defaultValue = 250),
+                    ToolArgument(DikcizAutomationControlPlane.KEY_TIMEOUT_MILLISECONDS, "Postcondition timeout, ${DikcizVerifiedAction.MINIMUM_TIMEOUT_MILLISECONDS} to ${DikcizVerifiedAction.MAXIMUM_TIMEOUT_MILLISECONDS} ms. Defaults to ${DikcizVerifiedAction.DEFAULT_TIMEOUT_MILLISECONDS}.", SCHEMA_TYPE_INTEGER, false, minimum = DikcizVerifiedAction.MINIMUM_TIMEOUT_MILLISECONDS, maximum = DikcizVerifiedAction.MAXIMUM_TIMEOUT_MILLISECONDS, defaultValue = DikcizVerifiedAction.DEFAULT_TIMEOUT_MILLISECONDS),
+                    ToolArgument("pollIntervalMilliseconds", "Postcondition poll interval, ${DikcizVerifiedAction.MINIMUM_POLL_INTERVAL_MILLISECONDS} to ${DikcizVerifiedAction.MAXIMUM_POLL_INTERVAL_MILLISECONDS} ms. Defaults to ${DikcizVerifiedAction.DEFAULT_POLL_INTERVAL_MILLISECONDS}.", SCHEMA_TYPE_INTEGER, false, minimum = DikcizVerifiedAction.MINIMUM_POLL_INTERVAL_MILLISECONDS, maximum = DikcizVerifiedAction.MAXIMUM_POLL_INTERVAL_MILLISECONDS, defaultValue = DikcizVerifiedAction.DEFAULT_POLL_INTERVAL_MILLISECONDS),
                 ),
                 false,
             ),

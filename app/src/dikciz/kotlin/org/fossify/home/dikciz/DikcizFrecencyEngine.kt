@@ -203,7 +203,12 @@ internal object DikcizStability {
         val order: List<String>,
         /** Positions in the protected window whose identity changed. */
         val churn: Int,
-        /** Swaps the margin/budget refused this call. */
+        /**
+         * Refusals this call: newcomer admissions the margin
+         * held back, plus each adjacent pair whose swap the
+         * margin refused, counted once per pair no matter how
+         * many swap passes re-examine it.
+         */
         val heldSwaps: Int,
     )
 
@@ -220,17 +225,31 @@ internal object DikcizStability {
             return Result(ranked, 0, 0)
         }
         val rankedSet = ranked.toSet()
+        // First-occurrence rank per key, exactly what
+        // ranked.indexOf returned, precomputed once: the
+        // admission loop and every swap pass below used to
+        // rescan ranked (and order) linearly, which is cubic
+        // when hysteresisOrder protects the whole list.
+        val rankedIndex = HashMap<String, Int>(ranked.size)
+        ranked.forEachIndexed { index, key ->
+            if (key !in rankedIndex) rankedIndex[key] = index
+        }
         // Start from the previous order (survivors only), then
         // admit newcomers at their ranked position only when
         // they clear the margin against the incumbent they
-        // would displace from the protected window.
+        // would displace from the protected window. orderSet
+        // mirrors order membership (kept in step on every
+        // admission) so the already-present check is O(1);
+        // swaps below only reorder, never change membership.
         val order = previousOrder.filter { it in rankedSet }.toMutableList()
+        val orderSet = order.toMutableSet()
         var held = 0
         for (candidate in ranked) {
-            if (candidate in order) continue
-            val rankedIndex = ranked.indexOf(candidate)
-            if (candidate in pinned || rankedIndex >= protectedSlots) {
-                order.add(min(rankedIndex, order.size), candidate)
+            if (candidate in orderSet) continue
+            val candidateRankedIndex = rankedIndex.getValue(candidate)
+            orderSet.add(candidate)
+            if (candidate in pinned || candidateRankedIndex >= protectedSlots) {
+                order.add(min(candidateRankedIndex, order.size), candidate)
                 continue
             }
             val incumbent = order.getOrNull(protectedSlots - 1)
@@ -239,7 +258,7 @@ internal object DikcizStability {
             if (incumbent == null || incumbent in pinned ||
                 candidateScore > incumbentScore + margin
             ) {
-                order.add(min(rankedIndex, order.size), candidate)
+                order.add(min(candidateRankedIndex, order.size), candidate)
             } else {
                 held += 1
                 order.add(candidate)
@@ -250,6 +269,10 @@ internal object DikcizStability {
         // when it beats it by the margin (or is pinned).
         var swapped = true
         var guard = 0
+        // A refused pair stays refused (scores, margin and
+        // pins are fixed for the call) but is re-examined on
+        // every pass other swaps keep alive; count it once.
+        val heldPairs = mutableSetOf<Pair<String, String>>()
         while (swapped && guard < order.size * 2) {
             swapped = false
             guard += 1
@@ -259,8 +282,11 @@ internal object DikcizStability {
                 if (incumbent in pinned) continue
                 val challengerScore = scores[challenger] ?: 0.0
                 val incumbentScore = scores[incumbent] ?: 0.0
-                val rankedAhead = ranked.indexOf(challenger) <
-                    ranked.indexOf(incumbent)
+                // Both keys are in ranked by construction:
+                // order holds only previous survivors of ranked
+                // plus admitted ranked candidates.
+                val rankedAhead = rankedIndex.getValue(challenger) <
+                    rankedIndex.getValue(incumbent)
                 if (rankedAhead &&
                     (challenger in pinned ||
                         challengerScore > incumbentScore + margin)
@@ -268,7 +294,7 @@ internal object DikcizStability {
                     order[index] = challenger
                     order[index + 1] = incumbent
                     swapped = true
-                } else if (rankedAhead) {
+                } else if (rankedAhead && heldPairs.add(incumbent to challenger)) {
                     held += 1
                 }
             }

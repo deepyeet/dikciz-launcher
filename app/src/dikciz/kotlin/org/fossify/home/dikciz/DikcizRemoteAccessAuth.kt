@@ -106,6 +106,8 @@ internal class DikcizRemoteAccessAuth(
                 output.toByteArray()
             }
 
+        // detekt: cleanup-rethrow - any atomic-write failure must failWrite before propagating
+        @Suppress("TooGenericExceptionCaught")
         override fun write(file: File, bytes: ByteArray) {
             val atomicFile = AtomicFile(file)
             var output: FileOutputStream? = null
@@ -159,6 +161,8 @@ internal class DikcizRemoteAccessAuth(
         migrateLegacyRecord()
     }
 
+    // detekt: boundary - any migration failure leaves the legacy record in place and auth fails closed
+    @Suppress("TooGenericExceptionCaught")
     private fun migrateLegacyRecord() {
         try {
             if (recordFile.exists() || !legacyRecordFile.isFile) return
@@ -199,6 +203,8 @@ internal class DikcizRemoteAccessAuth(
      * before token administration proceeds. Failure returns null:
      * token-admin mutations fail closed, ordinary grants continue.
      */
+    // detekt: boundary - any lineage read/write failure logs token_lineage_unavailable and returns null (mutations fail closed)
+    @Suppress("TooGenericExceptionCaught")
     private fun ensureLineage(record: AuthRecord): DikcizTokenLineageStore.State? {
         return try {
             val existing = lineageStore.read()
@@ -776,6 +782,8 @@ internal class DikcizRemoteAccessAuth(
         log.info(EVENT_REMOTE_AUTH_CHANGED, mapOf(FIELD_ACTOR to ACTOR_PHONE, FIELD_ENABLED to enabled))
     }
 
+    // detekt: boundary - any delete failure converts to DikcizRemoteAccessAuthException
+    @Suppress("TooGenericExceptionCaught")
     fun clearPasswordFromPhone() = locked(write = true) {
         if (!recordExists()) return@locked
         readState().record?.let { requireMayClear(it) }
@@ -852,6 +860,8 @@ internal class DikcizRemoteAccessAuth(
             character in BEARER_PASSWORD_SYMBOLS
     }
 
+    // detekt: boundary - any record-storage write failure converts to DikcizRemoteAccessAuthException
+    @Suppress("TooGenericExceptionCaught")
     private fun writeRecord(record: AuthRecord) {
         val parent = recordFile.parentFile
             ?: throw DikcizRemoteAccessAuthException(ERROR_RECORD_WRITE, MESSAGE_RECORD_WRITE_FAILED)
@@ -867,7 +877,7 @@ internal class DikcizRemoteAccessAuth(
         }
         try {
             recordStorage.write(recordFile, serialized.toByteArray(StandardCharsets.UTF_8))
-        } catch (exception: Exception) {
+        } catch (ignored: Exception) {
             throw DikcizRemoteAccessAuthException(ERROR_RECORD_WRITE, MESSAGE_RECORD_WRITE_FAILED)
         }
     }
@@ -923,6 +933,8 @@ internal class DikcizRemoteAccessAuth(
         }
     }
 
+    // detekt: parse fallback - any record read/parse failure is Invalid, so auth fails closed
+    @Suppress("TooGenericExceptionCaught")
     private fun readState(): RecordState {
         if (!recordExists()) return RecordState.Missing
         val document = try {

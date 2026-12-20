@@ -4376,15 +4376,17 @@ internal fun DikcizHomeActivity.loadAutomationConfiguration(): HomeConfiguration
     return try {
         homeConfigStore.loadOrCreate()
     } catch (exception: HomeConfigException) {
+        // Log even when a fallback is served: otherwise a corrupt
+        // config silently pins automation to stale state forever.
+        dikcizLogger.warn(
+            EVENT_AUTOMATION_CONFIGURATION_READ_REJECTED,
+            mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
+        )
         val fallbackConfiguration = DikcizAutomationEventBus.lastAcceptedConfiguration(applicationContext)
             ?: homeConfiguration
         if (fallbackConfiguration != null) {
             fallbackConfiguration
         } else {
-            dikcizLogger.warn(
-                EVENT_AUTOMATION_CONFIGURATION_READ_REJECTED,
-                mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
-            )
             throw automationFailure(exception.message.orEmpty())
         }
     }
@@ -4506,6 +4508,8 @@ internal fun DikcizHomeActivity.resetAutomationConfiguration(command: DikcizAuto
         .put(DikcizAutomationControlPlane.KEY_SNAPSHOT, automationSnapshot())
 }
 
+// detekt: boundary - any shell backend failure is logged by class and converts to automationFailure
+@Suppress("TooGenericExceptionCaught")
 internal fun DikcizHomeActivity.runAutomationShell(command: DikcizAutomationCommand): JSONObject {
     val shellCommand = command.request.getString(DikcizAutomationControlPlane.KEY_COMMAND)
     val useRoot = command.request.opt(DikcizAutomationControlPlane.KEY_ROOT) as? Boolean ?: false
@@ -4581,6 +4585,15 @@ internal fun DikcizHomeActivity.runAutomationShell(command: DikcizAutomationComm
             mapOf(FIELD_REASON to exception.code),
         )
         throw exception
+    } catch (exception: InterruptedException) {
+        // waitFor/join in the shell backends clear the flag when
+        // they throw; restore it before converting to an error.
+        Thread.currentThread().interrupt()
+        dikcizLogger.error(
+            EVENT_AUTOMATION_SHELL_FAILED,
+            mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
+        )
+        throw automationFailure(MESSAGE_SHELL_FAILED)
     } catch (exception: Exception) {
         dikcizLogger.error(
             EVENT_AUTOMATION_SHELL_FAILED,
@@ -5191,6 +5204,8 @@ internal fun DikcizHomeActivity.openAutomationAppSettings() {
     )
 }
 
+// detekt: boundary - config-reload path: a sync failure is logged and must never fail Home or the reload
+@Suppress("TooGenericExceptionCaught")
 internal fun DikcizHomeActivity.syncAutomationService(configuration: HomeConfiguration) {
     // Accessibility demand follows the configuration (HTML
     // subscriptions) and safe mode, and must re-resolve
@@ -5221,6 +5236,8 @@ internal fun DikcizHomeActivity.syncAutomationService(configuration: HomeConfigu
     }
 }
 
+// detekt: best-effort cleanup - any startService rejection is logged and falls back to direct stopService
+@Suppress("TooGenericExceptionCaught")
 internal fun DikcizHomeActivity.requestAutomationServiceStop() {
     val stopIntent = Intent(this, DikcizAutomationService::class.java)
         .setAction(DIKCIZ_AUTOMATION_SERVICE_ACTION_STOP)
@@ -5241,6 +5258,8 @@ internal fun DikcizHomeActivity.requestAutomationServiceStop() {
 // deadline; the service then promotes itself with startForeground. Only a hidden
 // launcher needs startForegroundService, whose deadline a busy startup main thread
 // can miss, killing the launcher with ForegroundServiceDidNotStartInTimeException.
+// detekt: boundary - any service-start rejection (incl. ForegroundServiceStartNotAllowed) is logged and returns false
+@Suppress("TooGenericExceptionCaught")
 internal fun DikcizHomeActivity.requestAutomationServiceStart(): Boolean {
     val serviceIntent = Intent(this, DikcizAutomationService::class.java)
     try {
