@@ -474,11 +474,20 @@ class DikcizMcpBackpressureTest {
             assertEquals("HTTP/1.1 202 Accepted", initializedResp.statusLine)
             assertEquals(2, resolveCount.get())
 
+            // Modern (non-legacy) session: id-bearing requests must
+            // carry params._meta protocolVersion + clientCapabilities
+            // or validateProtocolVersion rejects with 400.
             val callBody = JSONObject()
                 .put("jsonrpc", "2.0").put("id", 2).put("method", "tools/call")
                 .put(
                     "params",
-                    JSONObject().put("name", "frecency_home_get").put("arguments", JSONObject()),
+                    JSONObject().put("name", "frecency_home_get").put("arguments", JSONObject())
+                        .put(
+                            "_meta",
+                            JSONObject()
+                                .put("io.modelcontextprotocol/protocolVersion", DikcizMcpControlPlane.PROTOCOL_VERSION)
+                                .put("io.modelcontextprotocol/clientCapabilities", JSONObject()),
+                        ),
                 ).toString()
             val callResp = sendPost(plane.port, DikcizMcpControlPlane.MCP_PATH, callBody, sessionHeaders)
             assertEquals("HTTP/1.1 200 OK", callResp.statusLine)

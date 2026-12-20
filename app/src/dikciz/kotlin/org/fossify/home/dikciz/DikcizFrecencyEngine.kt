@@ -180,11 +180,26 @@ internal object DikcizFrecencyMath {
         byDay: Map<Long, Double>,
         nowMilliseconds: Long,
         cap: Double = DEFAULT_BURST_CAP,
+    ): Double = min(
+        cap.coerceAtLeast(0.0),
+        burstScoreUncapped(byDay, nowMilliseconds),
+    )
+
+    /**
+     * The burst term before its cap. Callers that need both
+     * the capped score and whether the cap bound compute this
+     * once and take `min(cap.coerceAtLeast(0.0), uncapped)`
+     * themselves — identical to [burstScore] by construction,
+     * without a second decayed-saturated pass.
+     */
+    fun burstScoreUncapped(
+        byDay: Map<Long, Double>,
+        nowMilliseconds: Long,
     ): Double {
         val decayed = decayedSaturated(
             byDay, nowMilliseconds, BURST_HALF_LIFE_DAYS,
         )
-        return min(cap.coerceAtLeast(0.0), ln(1.0 + decayed))
+        return ln(1.0 + decayed)
     }
 }
 
@@ -362,6 +377,17 @@ internal object DikcizContextBoost {
     fun hourBucket(hourOfDay: Int): Int =
         (hourOfDay.coerceIn(0, 23)) / 4
 
+    /** Per-package aggregates for [multipliers]; one pass. */
+    private class Aggregate {
+        var ownCount = 0
+        var inBucket = 0
+        var chargingKnown = 0
+        var chargingMatching = 0
+        var bluetoothKnown = 0
+        var bluetoothMatching = 0
+        var followed = 0
+    }
+
     /**
      * Multiplier in [1.0, 2.0] from how often [packageName] was
      * launched in this hour bucket / while charging / right
@@ -374,45 +400,124 @@ internal object DikcizContextBoost {
         events: List<DikcizLaunchEvent>,
         context: DikcizSearchContext,
         hourOf: (Long) -> Int,
-    ): Double {
-        val own = events.filter { it.packageName == packageName }
-        if (own.size < 4) return 1.0
-        var lift = 0.0
-        val bucket = hourBucket(context.hourOfDay)
-        val inBucket = own.count {
-            hourBucket(hourOf(it.timestampMilliseconds)) == bucket
-        }
-        // Expected share if uniform over 6 buckets.
-        val bucketShare = (inBucket + 1.0) / (own.size + 6.0)
-        lift += max(0.0, bucketShare - 1.0 / 6.0) * 1.5
-        if (context.useCharging) {
-            val known = own.filter { it.charging != null }
-            if (known.size >= 4) {
-                val matching = known.count {
-                    it.charging == context.charging
-                }
-                val share = (matching + 1.0) / (known.size + 2.0)
-                lift += max(0.0, share - 0.5) * 0.8
-            }
-        }
-        if (context.useBluetooth && context.bluetoothBucket != null) {
-            val known = own.filter { it.bluetoothBucket != null }
-            val matching = known.count {
-                it.bluetoothBucket == context.bluetoothBucket
-            }
-            if (known.size >= 3 && matching > 0) {
-                lift += min(0.5, matching.toDouble() / known.size * 0.6)
-            }
+    ): Double = multipliers(
+        listOf(packageName), events, context, hourOf,
+    ).getValue(packageName)
+
+    /**
+     * Batch form of [multiplier]: every requested package
+     * from one aggregate pass over [events] (plus a second
+     * pass for hour buckets), instead of re-filtering the
+     * whole log per package. Results are identical to
+     * calling [multiplier] per package — same counts, same
+     * lift arithmetic in the same order; the transition
+     * denominator is the one global count the single form
+     * recomputed per package. [hourOf] is only consulted for
+     * events of packages with at least 4 own events (the
+     * single form's evidence gate), and at most once per
+     * distinct timestamp, so a Calendar-backed [hourOf] is
+     * not rebuilt per event. Returns one entry per distinct
+     * requested package, in first-request order, including
+     * 1.0 for packages without enough evidence.
+     */
+    fun multipliers(
+        packageNames: Collection<String>,
+        events: List<DikcizLaunchEvent>,
+        context: DikcizSearchContext,
+        hourOf: (Long) -> Int,
+    ): Map<String, Double> {
+        val aggregates = LinkedHashMap<String, Aggregate>()
+        for (packageName in packageNames) {
+            aggregates.putIfAbsent(packageName, Aggregate())
         }
         val previous = context.previousPackage
-        if (previous != null && previous != packageName) {
-            val transitions = events.count {
-                it.previousPackage == previous
+        var transitions = 0
+        for (event in events) {
+            if (previous != null &&
+                event.previousPackage == previous
+            ) {
+                transitions += 1
             }
-            val followed = own.count { it.previousPackage == previous }
-            if (transitions >= 3 && followed > 0) {
-                lift += min(0.6, followed.toDouble() / transitions)
+            val aggregate = aggregates[event.packageName] ?: continue
+            aggregate.ownCount += 1
+            if (context.useCharging && event.charging != null) {
+                aggregate.chargingKnown += 1
+                if (event.charging == context.charging) {
+                    aggregate.chargingMatching += 1
+                }
             }
+            if (context.useBluetooth &&
+                context.bluetoothBucket != null &&
+                event.bluetoothBucket != null
+            ) {
+                aggregate.bluetoothKnown += 1
+                if (event.bluetoothBucket == context.bluetoothBucket) {
+                    aggregate.bluetoothMatching += 1
+                }
+            }
+            if (previous != null &&
+                event.previousPackage == previous
+            ) {
+                aggregate.followed += 1
+            }
+        }
+        // Hour buckets second, only for evidence-gated
+        // packages, memoised per distinct timestamp.
+        val bucket = hourBucket(context.hourOfDay)
+        val bucketByTimestamp = HashMap<Long, Int>()
+        for (event in events) {
+            val aggregate = aggregates[event.packageName] ?: continue
+            if (aggregate.ownCount < 4) continue
+            val eventBucket = bucketByTimestamp.getOrPut(
+                event.timestampMilliseconds,
+            ) {
+                hourBucket(hourOf(event.timestampMilliseconds))
+            }
+            if (eventBucket == bucket) aggregate.inBucket += 1
+        }
+        val result = LinkedHashMap<String, Double>(aggregates.size)
+        for ((packageName, aggregate) in aggregates) {
+            result[packageName] = multiplierFor(
+                packageName, aggregate, transitions, context,
+            )
+        }
+        return result
+    }
+
+    private fun multiplierFor(
+        packageName: String,
+        aggregate: Aggregate,
+        transitions: Int,
+        context: DikcizSearchContext,
+    ): Double {
+        if (aggregate.ownCount < 4) return 1.0
+        var lift = 0.0
+        // Expected share if uniform over 6 buckets.
+        val bucketShare = (aggregate.inBucket + 1.0) /
+            (aggregate.ownCount + 6.0)
+        lift += max(0.0, bucketShare - 1.0 / 6.0) * 1.5
+        if (context.useCharging && aggregate.chargingKnown >= 4) {
+            val share = (aggregate.chargingMatching + 1.0) /
+                (aggregate.chargingKnown + 2.0)
+            lift += max(0.0, share - 0.5) * 0.8
+        }
+        if (context.useBluetooth && context.bluetoothBucket != null &&
+            aggregate.bluetoothKnown >= 3 &&
+            aggregate.bluetoothMatching > 0
+        ) {
+            lift += min(
+                0.5,
+                aggregate.bluetoothMatching.toDouble() /
+                    aggregate.bluetoothKnown * 0.6,
+            )
+        }
+        val previous = context.previousPackage
+        if (previous != null && previous != packageName &&
+            transitions >= 3 && aggregate.followed > 0
+        ) {
+            lift += min(
+                0.6, aggregate.followed.toDouble() / transitions,
+            )
         }
         return min(
             DikcizFrecencyMath.MAXIMUM_CONTEXT_MULTIPLIER,

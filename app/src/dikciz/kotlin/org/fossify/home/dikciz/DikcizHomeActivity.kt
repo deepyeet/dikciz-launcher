@@ -7419,6 +7419,17 @@ class DikcizHomeActivity : Activity() {
             emptyMap()
         }
         val month = dikcizCurrentMonth(wallNow)
+        // Batch: one pass + at most one sort for all packages,
+        // identical per-package results (OD-10 wave C).
+        val adjustments = DikcizSignalAdjustments.adjustments(
+            applications.map { it.component.packageName },
+            events, wallNow,
+            monthCountsByPackage = seasonal,
+            currentMonth = month,
+            negativeSignalsEnabled = configuration.negativeSignals,
+            coldStartEnabled = configuration.coldStartGrace,
+            seasonalEnabled = configuration.seasonalReactivation,
+        )
         val breakdowns = applications.map { application ->
             val packageName = application.component.packageName
             DikcizFrecencyScoring.breakdown(
@@ -7426,16 +7437,7 @@ class DikcizHomeActivity : Activity() {
                 signals[packageName],
                 configuration,
                 now,
-                adjustment = DikcizSignalAdjustments.adjustment(
-                    packageName, events, wallNow,
-                    monthCounts = seasonal[packageName].orEmpty(),
-                    currentMonth = month,
-                    negativeSignalsEnabled =
-                        configuration.negativeSignals,
-                    coldStartEnabled = configuration.coldStartGrace,
-                    seasonalEnabled =
-                        configuration.seasonalReactivation,
-                ),
+                adjustment = adjustments.getValue(packageName),
             )
         }
         val ranked = if (explainOrder) {
@@ -7498,22 +7500,16 @@ class DikcizHomeActivity : Activity() {
             useCharging = frecency?.chargingContext == true,
             useBluetooth = frecency?.bluetoothContext == true,
         )
-        val hourCache = mutableMapOf<Long, Int>()
         val hourOf: (Long) -> Int = { timestamp ->
-            hourCache.getOrPut(timestamp) {
-                java.util.Calendar.getInstance().apply {
-                    timeInMillis = timestamp
-                }.get(java.util.Calendar.HOUR_OF_DAY)
-            }
+            java.util.Calendar.getInstance().apply {
+                timeInMillis = timestamp
+            }.get(java.util.Calendar.HOUR_OF_DAY)
         }
-        return events.map { it.packageName }.distinct()
-            .mapNotNull { packageName ->
-                val multiplier = DikcizContextBoost.multiplier(
-                    packageName, events, context, hourOf,
-                )
-                if (multiplier > 1.0) packageName to multiplier
-                else null
-            }.toMap()
+        // Batch form memoises hourOf per distinct timestamp.
+        return DikcizContextBoost.multipliers(
+            events.map { it.packageName }.distinct(),
+            events, context, hourOf,
+        ).filterValues { it > 1.0 }
     }
 
     internal fun requireHiddenAuthority(command: DikcizAutomationCommand) =

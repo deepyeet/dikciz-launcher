@@ -5,6 +5,7 @@ import java.io.File
 import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.max
+import kotlin.math.min
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -171,19 +172,27 @@ internal data class DikcizFrecencyConfiguration(
     /** Query-class provider promotion (tier still dominates). */
     val providerConditionalRanking: Boolean = true,
 ) {
+    // Package sets are built once per configuration instance
+    // (lazy), not rebuilt on every access: breakdown scoring
+    // and the surface gates read them per app per refresh. A
+    // configuration is an immutable snapshot — updates go
+    // through copy(), which builds fresh sets — so the cached
+    // sets are the same values the getters used to rebuild.
+    /** Hide list only, without archived apps. */
+    val explicitHiddenPackages: Set<String> by lazy { hidden.toSet() }
+    val archivedPackages: Set<String> by lazy {
+        archived.map { it.packageName }.toSet()
+    }
     /**
      * Every package that must leave Frecency surfaces: the hide
      * list plus archived apps. All existing hidden-surface gates
      * therefore cover archive with no per-surface change.
      */
-    val hiddenPackages: Set<String>
-        get() = hidden.toSet() + archived.map { it.packageName }
-    /** Hide list only, without archived apps. */
-    val explicitHiddenPackages: Set<String> get() = hidden.toSet()
-    val archivedPackages: Set<String>
-        get() = archived.map { it.packageName }.toSet()
-    val excludedPackages: Set<String> get() = exclusions.toSet()
-    val dontLearnPackages: Set<String> get() = dontLearn.toSet()
+    val hiddenPackages: Set<String> by lazy {
+        explicitHiddenPackages + archivedPackages
+    }
+    val excludedPackages: Set<String> by lazy { exclusions.toSet() }
+    val dontLearnPackages: Set<String> by lazy { dontLearn.toSet() }
 
     fun burstCap(): Double = preset.burstCap
     fun effectiveHysteresisMargin(): Double =
@@ -441,24 +450,25 @@ internal object DikcizFrecencyScoring {
         val decayedLaunches = effectiveSignals?.let {
             decayedCount(it.launchesByDay, nowMilliseconds, halfLife)
         } ?: 0.0
-        val saturatedLaunches = effectiveSignals?.let { signal ->
+        // One Double view of the day buckets feeds the
+        // saturated sum and the burst term (previously the
+        // map was rebuilt three times per app).
+        val launchesByDay = effectiveSignals?.launchesByDay
+            ?.mapValues { it.value.toDouble() }
+        val saturatedLaunches = launchesByDay?.let {
             DikcizFrecencyMath.decayedSaturated(
-                signal.launchesByDay.mapValues { it.value.toDouble() },
-                nowMilliseconds, halfLife,
+                it, nowMilliseconds, halfLife,
             )
         } ?: 0.0
-        val burst = effectiveSignals?.let { signal ->
-            DikcizFrecencyMath.burstScore(
-                signal.launchesByDay.mapValues { it.value.toDouble() },
-                nowMilliseconds, configuration.burstCap(),
-            )
+        // One burst computation: the capped score is
+        // min(cap, uncapped), exactly burstScore's definition,
+        // so burstCapped below needs no second decayed pass.
+        val burstUncapped = launchesByDay?.let {
+            DikcizFrecencyMath.burstScoreUncapped(it, nowMilliseconds)
         } ?: 0.0
-        val burstUncapped = effectiveSignals?.let { signal ->
-            DikcizFrecencyMath.burstScore(
-                signal.launchesByDay.mapValues { it.value.toDouble() },
-                nowMilliseconds, Double.MAX_VALUE,
-            )
-        } ?: 0.0
+        val burst = min(
+            configuration.burstCap().coerceAtLeast(0.0), burstUncapped,
+        )
         val decayedSearch = effectiveSignals?.let {
             DikcizFrecencyMath.decayedSaturated(
                 it.searchSelectionsByDay.mapValues { entry ->

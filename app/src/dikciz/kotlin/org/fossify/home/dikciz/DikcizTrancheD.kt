@@ -400,6 +400,14 @@ internal object DikcizSignalAdjustments {
         val labels: List<String> = emptyList(),
     )
 
+    /** Per-package aggregates for [adjustments]; one pass. */
+    private class Aggregate {
+        var ownCount = 0
+        var firstSeen = Long.MAX_VALUE
+        var corrections = 0
+        var ownBypasses = 0
+    }
+
     fun adjustment(
         packageName: String,
         events: List<DikcizLaunchEvent>,
@@ -411,38 +419,131 @@ internal object DikcizSignalAdjustments {
         negativeSignalsEnabled: Boolean = true,
         coldStartEnabled: Boolean = true,
         seasonalEnabled: Boolean = true,
-    ): Adjustment {
-        var multiplier = 1.0
-        val labels = mutableListOf<String>()
-        val own = events.filter { it.packageName == packageName }
-        if (negativeSignalsEnabled && own.isNotEmpty()) {
+    ): Adjustment = adjustments(
+        listOf(packageName), events, nowMilliseconds,
+        monthCountsByPackage = mapOf(packageName to monthCounts),
+        currentMonth = currentMonth,
+        dwellMedianByPackage =
+            mapOf(packageName to dwellMedianMilliseconds),
+        dwellBaselineByPackage =
+            mapOf(packageName to dwellBaselineMilliseconds),
+        negativeSignalsEnabled = negativeSignalsEnabled,
+        coldStartEnabled = coldStartEnabled,
+        seasonalEnabled = seasonalEnabled,
+    ).getValue(packageName)
+
+    /**
+     * Batch form of [adjustment]: every requested package from
+     * one pass over [events] plus at most one (stable) sort,
+     * instead of a filter + sort + scan per package. Results
+     * are identical to calling [adjustment] per package: the
+     * correction count reads the same sorted adjacency pairs,
+     * a package's bypass count is the global search-bypass
+     * total minus its own bypass events (exactly the events
+     * the single form counts with `packageName != package`),
+     * and own count / first-seen are order-independent
+     * aggregates. Returns one entry per distinct requested
+     * package, in first-request order, including packages
+     * with no events (seasonal-only adjustments still apply).
+     */
+    fun adjustments(
+        packageNames: Collection<String>,
+        events: List<DikcizLaunchEvent>,
+        nowMilliseconds: Long,
+        monthCountsByPackage: Map<String, Map<Int, Int>> = emptyMap(),
+        currentMonth: Int = -1,
+        dwellMedianByPackage: Map<String, Long?> = emptyMap(),
+        dwellBaselineByPackage: Map<String, Long?> = emptyMap(),
+        negativeSignalsEnabled: Boolean = true,
+        coldStartEnabled: Boolean = true,
+        seasonalEnabled: Boolean = true,
+    ): Map<String, Adjustment> {
+        val aggregates = LinkedHashMap<String, Aggregate>()
+        for (packageName in packageNames) {
+            aggregates.putIfAbsent(packageName, Aggregate())
+        }
+        var totalBypasses = 0
+        for (event in events) {
+            if (negativeSignalsEnabled &&
+                event.source == DikcizLaunchSource.Search &&
+                event.rankShown >= 8
+            ) {
+                totalBypasses += 1
+                aggregates[event.packageName]?.let {
+                    it.ownBypasses += 1
+                }
+            }
+            val aggregate = aggregates[event.packageName] ?: continue
+            aggregate.ownCount += 1
+            if (event.timestampMilliseconds < aggregate.firstSeen) {
+                aggregate.firstSeen = event.timestampMilliseconds
+            }
+        }
+        // Corrections need global time adjacency, but only
+        // when negative signals are on and some requested
+        // package has events — the same condition under which
+        // the single form sorted. sortedBy is stable, so
+        // equal-timestamp adjacency matches the single form.
+        if (negativeSignalsEnabled &&
+            aggregates.values.any { it.ownCount > 0 }
+        ) {
             val sorted = events.sortedBy { it.timestampMilliseconds }
-            var corrections = 0
             for (index in 0 until sorted.lastIndex) {
                 val event = sorted[index]
                 val next = sorted[index + 1]
-                if (event.packageName == packageName &&
-                    next.packageName != packageName &&
+                if (next.packageName != event.packageName &&
                     next.timestampMilliseconds -
                     event.timestampMilliseconds in
                     1..CORRECTION_WINDOW_MILLISECONDS
                 ) {
-                    corrections += 1
+                    aggregates[event.packageName]?.let {
+                        it.corrections += 1
+                    }
                 }
             }
-            if (corrections >= 3) {
-                val penalty = min(0.25, corrections * 0.03)
+        }
+        val result = LinkedHashMap<String, Adjustment>(aggregates.size)
+        for ((packageName, aggregate) in aggregates) {
+            result[packageName] = adjustmentFor(
+                aggregate,
+                totalBypasses - aggregate.ownBypasses,
+                nowMilliseconds,
+                monthCountsByPackage[packageName].orEmpty(),
+                currentMonth,
+                dwellMedianByPackage[packageName],
+                dwellBaselineByPackage[packageName],
+                negativeSignalsEnabled,
+                coldStartEnabled,
+                seasonalEnabled,
+            )
+        }
+        return result
+    }
+
+    private fun adjustmentFor(
+        aggregate: Aggregate,
+        bypasses: Int,
+        nowMilliseconds: Long,
+        monthCounts: Map<Int, Int>,
+        currentMonth: Int,
+        dwellMedianMilliseconds: Long?,
+        dwellBaselineMilliseconds: Long?,
+        negativeSignalsEnabled: Boolean,
+        coldStartEnabled: Boolean,
+        seasonalEnabled: Boolean,
+    ): Adjustment {
+        var multiplier = 1.0
+        val labels = mutableListOf<String>()
+        if (negativeSignalsEnabled && aggregate.ownCount > 0) {
+            if (aggregate.corrections >= 3) {
+                val penalty = min(0.25, aggregate.corrections * 0.03)
                 multiplier -= penalty
                 labels += "Often corrected away from"
             }
             // Search bypass share: search picks landing outside
             // the predicted top-8 while this app was a frequent
             // incumbent (own events >= 8) — small, shared blame.
-            val bypasses = sorted.count {
-                it.source == DikcizLaunchSource.Search &&
-                    it.rankShown >= 8 && it.packageName != packageName
-            }
-            if (bypasses >= 10 && own.size >= 8) {
+            if (bypasses >= 10 && aggregate.ownCount >= 8) {
                 multiplier -= min(0.1, bypasses * 0.005)
                 labels += "Search often bypasses the suggestions"
             }
@@ -457,11 +558,12 @@ internal object DikcizSignalAdjustments {
                 labels += "Usually closed immediately"
             }
         }
-        if (coldStartEnabled && own.isNotEmpty()) {
-            val firstSeen = own.minOf { it.timestampMilliseconds }
-            val ageDays = (nowMilliseconds - firstSeen).toDouble() /
-                DikcizFrecencyScoring.DAY_MILLISECONDS
-            if (ageDays in 0.0..COLD_START_DAYS && own.size < 20) {
+        if (coldStartEnabled && aggregate.ownCount > 0) {
+            val ageDays = (nowMilliseconds - aggregate.firstSeen)
+                .toDouble() / DikcizFrecencyScoring.DAY_MILLISECONDS
+            if (ageDays in 0.0..COLD_START_DAYS &&
+                aggregate.ownCount < 20
+            ) {
                 val grace = 0.25 * (1.0 - ageDays / COLD_START_DAYS)
                 multiplier += grace
                 labels += "New app, still learning"
