@@ -942,7 +942,7 @@ class DikcizMcpPerfWave2Test {
         val file = tempFile(content)
         val row = JSONObject()
         DikcizDeviceFiles.addHash(
-            row, file, DikcizDeviceFiles.HashBudget(),
+            row, file, DikcizDeviceFiles.Companion.HashBudget(),
         )
         assertEquals(sha256(content), row.getString("sha256"))
         // Schema: hash is boolean with a description on both tools.
@@ -971,7 +971,7 @@ class DikcizMcpPerfWave2Test {
 
     @Test
     fun fileHashCapsAndPerEntryIsolation() {
-        val budget = DikcizDeviceFiles.HashBudget()
+        val budget = DikcizDeviceFiles.Companion.HashBudget()
         // Sparse file over the 32 MiB per-file cap: skipped.
         val big = Files.createTempFile("t2-1-big", ".bin").toFile()
         big.deleteOnExit()
@@ -985,7 +985,7 @@ class DikcizMcpPerfWave2Test {
             "exceeds_32mib_cap", bigRow.getString("hashSkippedReason"),
         )
         // List file-count limit.
-        val full = DikcizDeviceFiles.HashBudget().apply {
+        val full = DikcizDeviceFiles.Companion.HashBudget().apply {
             hashedFiles = DikcizFileCommands.MAXIMUM_LIST_HASH_FILES
         }
         val small = tempFile("abc".toByteArray())
@@ -995,7 +995,7 @@ class DikcizMcpPerfWave2Test {
             "list_hash_limit", limitRow.getString("hashSkippedReason"),
         )
         // Aggregate byte budget.
-        val spent = DikcizDeviceFiles.HashBudget().apply {
+        val spent = DikcizDeviceFiles.Companion.HashBudget().apply {
             hashedBytes =
                 DikcizFileCommands.MAXIMUM_LIST_HASH_TOTAL_BYTES
         }
@@ -1032,7 +1032,7 @@ class DikcizMcpPerfWave2Test {
         link.deleteOnExit()
         val linkRow = JSONObject()
         DikcizDeviceFiles.addHash(
-            linkRow, link, DikcizDeviceFiles.HashBudget(),
+            linkRow, link, DikcizDeviceFiles.Companion.HashBudget(),
         )
         assertTrue(linkRow.isNull("sha256"))
         assertEquals(
@@ -1045,7 +1045,7 @@ class DikcizMcpPerfWave2Test {
         try {
             val protectedRow = JSONObject()
             DikcizDeviceFiles.addHash(
-                protectedRow, target, DikcizDeviceFiles.HashBudget(),
+                protectedRow, target, DikcizDeviceFiles.Companion.HashBudget(),
             )
             assertTrue(protectedRow.isNull("sha256"))
             assertTrue(protectedRow.has("hashError"))
