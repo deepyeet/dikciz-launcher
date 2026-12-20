@@ -668,7 +668,7 @@ class DikcizHomeActivity : Activity() {
 
             override fun snapshot(): JSONObject = automationSnapshot()
 
-                override fun executeCommand(
+            override fun executeCommand(
                 command: DikcizAutomationCommand,
             ): JSONObject {
                 return try {
@@ -683,7 +683,7 @@ class DikcizHomeActivity : Activity() {
                         exception.code, exception.message.orEmpty(), recovery,
                     )
                 }
-        }
+            }
 
             override fun responseSentUi(commandType: String, result: JSONObject) {
                 if (commandType !in
@@ -718,7 +718,7 @@ class DikcizHomeActivity : Activity() {
                     )
                     recreate()
                 }
-        }
+            }
 
             override fun configurationAvailable(): Boolean =
                 homeConfiguration != null && !isConfigurationErrorVisible
@@ -727,7 +727,7 @@ class DikcizHomeActivity : Activity() {
 
             override fun onKeepaliveDisabledUi() {
                 dikcizLogger.info(EVENT_CONTROL_KEEPALIVE_DISABLED)
-        }
+            }
 
             override fun onControlPlaneServiceStartedUi() {
                 mainHandler.post {
@@ -735,7 +735,7 @@ class DikcizHomeActivity : Activity() {
                         startControlPlanesIfNeeded()
                     }
                 }
-        }
+            }
 
             override fun onNetworkChangedUi() = onLifecycleNetworkChanged()
 
