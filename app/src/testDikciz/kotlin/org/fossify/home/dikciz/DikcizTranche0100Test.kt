@@ -145,7 +145,7 @@ class DikcizTranche0100Test {
     fun catalogueGainsThreeWriteToolsExplicitGrantOnly() {
         val tools = DikcizMcpControlPlane.toolCatalogue()
             .getJSONArray("tools")
-        assertEquals(193, tools.length())
+        assertEquals(194, tools.length()) // 0.104.0: +frecency_batch
         val names = (0 until tools.length())
             .map { tools.getJSONObject(it).getString("name") }
             .toSet()
