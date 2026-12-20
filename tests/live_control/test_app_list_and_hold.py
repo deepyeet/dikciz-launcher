@@ -18,7 +18,7 @@ def test_app_list_and_hold_package_removal_is_live(websocket_control):
     assert not AUTOMATION.request(websocket_control, "appCatalogue", query=package)["apps"]
     run_device_operation("install", APK=CONFIGURABLE_PROVIDER_FIXTURE_APK_PATH)
     try:
-        showcase_document(websocket_control, "most-used-apps")
+        showcase_document(websocket_control, "frecency-apps")
         showcase_probe(websocket_control, lambda value: CONFIGURABLE_PROVIDER_FIXTURE_APPLICATION_LABEL in value.get("labels", []))
         started = time.monotonic()
         uninstall_configurable_provider_fixture(package)
@@ -28,7 +28,7 @@ def test_app_list_and_hold_package_removal_is_live(websocket_control):
             labels = configuration_widget(config, SHOWCASE_WIDGET)["state"].get("probe", {}).get("labels", [])
             if CONFIGURABLE_PROVIDER_FIXTURE_APPLICATION_LABEL not in labels:
                 run_device_operation("screenshot")
-                shutil.copyfile(ARTIFACT_DIRECTORY/"screenshot.png", ARTIFACT_DIRECTORY/"most-used-after-uninstall.png")
+                shutil.copyfile(ARTIFACT_DIRECTORY/"screenshot.png", ARTIFACT_DIRECTORY/"frecency-apps-after-uninstall.png")
                 return
             time.sleep(0.1)
         raise AssertionError("Uninstalled app remained visible until the polling refresh")

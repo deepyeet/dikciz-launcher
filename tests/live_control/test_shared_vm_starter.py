@@ -5,7 +5,7 @@ import base64
 from . import *
 
 
-STARTER_WIDGET_IDS = ["time-weather", "most-used-apps"]
+STARTER_WIDGET_IDS = ["quick-apps", "frecency-apps"]  # 0.104.0 starter home
 NOTE_TEXT = "remember_milk"
 
 

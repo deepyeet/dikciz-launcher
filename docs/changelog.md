@@ -7,6 +7,65 @@ nav_order: 10
 
 # Changelog
 
+## [0.104.0] - 2026-12-20
+
+### Added
+
+- **`frecency_batch`** (193 -> 194 tools): run 1-16 strictly
+  read-only calls in parallel in one request. Every inner call is
+  grant/policy pre-checked before any executes, so a denied inner
+  denies the whole batch with nothing run; inners dispatch through
+  the same actor pipeline as direct calls, under one whole-batch
+  deadline, with a 2 MiB aggregate response cap. Write commands,
+  wrappers, long-polls, screenshots, diagnostics bundles and hashed
+  file reads are refused as inners. Scoped tokens need the explicit
+  `command.batch` grant plus each inner call's grants; no named
+  grant bundle widens.
+- **Tool discovery without the full catalogue**: `tools/list`
+  cursor pagination (`tools1:<offset>`, 40 per page; omitting the
+  cursor still returns the full list), actor-filtered
+  `frecency://tools/compact` and `frecency://tools/{name}`
+  resources, and owner-only `frecency://grants/named`. All derive
+  from the caller's filtered catalogue and fail closed without
+  access.
+- **Whole-file SHA-256** on `fileList`/`fileRead` with
+  `hash=true`: streamed digest of the entire file regardless of
+  read offset/limit, capped at 32 MiB per file and 64 files /
+  64 MiB aggregate per list, with per-entry skip/error reporting.
+- **tsnet startup stages and log ring**: `tsnetStatus` reports
+  observable `startupStage`/`failedStage`/`stageElapsedMs`/
+  `startAttempts` and, with `includeLogs`, the Go node's
+  pre-redacted log ring (`maxLogLines` 1-200). Secrets are redacted
+  in Go before storage; the login `authURL` stays phone-UI-only.
+  When the loopback MCP backend is unreachable, the tsnet MCP port
+  answers a pre-dispatch
+  `503 {"error":"mcp_backend_unreachable"}`; stopping the node now
+  tears down established proxy connections too.
+
+### Changed
+
+- **Starter home**: `quick-apps` + `frecency-apps` (Frequent
+  apps). Fresh installs show the native Allow card on Frequent
+  apps before it reads the usage ranking; that is the same
+  consented data surface every data widget uses.
+- **Bundled widgets 15 -> 12**: `most-used-apps`, `app-launcher`
+  and `brightness` are retired and no longer seeded. Already-seeded
+  copies in shared storage are never deleted, keep listing in the
+  picker, and already-placed copies stay active, grandfathered and
+  untouched by refresh.
+
+### Removed
+
+- **`SYSTEM_ALERT_WINDOW`, 22 -> 21 merged permissions**: the
+  overlay permission is suppressed and the dead alert-modal code
+  deleted. The overlay device-access requirement remains in the
+  schema and reports unavailable; APK-update reopening relies on
+  the default-Home role. No new Android permissions, no new
+  exported components.
+
+Built and unit-tested off-device; physical-device acceptance is
+still owed before this release is called proven.
+
 ## [0.103.0] - 2026-12-20
 
 ### Fixed

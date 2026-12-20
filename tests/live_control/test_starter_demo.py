@@ -35,10 +35,10 @@ def test_starter_demo_default_layout_and_independent_removal(websocket_control):
     configured = demo_reset(websocket_control)
     home = configured["launcher"]["home"]
     assert [(page["id"], [widget["id"] for widget in page["widgets"] if widget["type"] == "html"]) for page in home["pages"]] == [
-        ("home", ["time-weather", "most-used-apps"]), ("tools", ["agenda", "voice-notes"]), ("device", ["device-status"]),
+        ("home", ["quick-apps", "frecency-apps"]), ("tools", ["agenda", "voice-notes"]), ("device", ["device-status"]),
     ]
     assert "scripts" not in configured and "automation" not in configured
-    expected_cells = {"time-weather":(0,2), "most-used-apps":(2,3), "agenda":(0,3), "voice-notes":(3,3), "device-status":(0,6)}
+    expected_cells = {"quick-apps":(0,2), "frecency-apps":(2,3), "agenda":(0,3), "voice-notes":(3,3), "device-status":(0,6)}
     for page in home["pages"]:
         for widget in page["widgets"]:
             if widget["type"] != "html":
@@ -46,7 +46,7 @@ def test_starter_demo_default_layout_and_independent_removal(websocket_control):
             row, rows = expected_cells[widget["id"]]
             assert widget["cell"] == {"column":0, "row":row, "columnSpan":8, "rowSpan":rows}
             assert all(widget[field] for field in ("html", "css", "javascript"))
-    wait_for_physical_description_bounds("Time and weather")
+    wait_for_physical_description_bounds("Find an app")
     run_device_operation("screenshot")
     shutil.copyfile(ARTIFACT_DIRECTORY / "screenshot.png", ARTIFACT_DIRECTORY / "starter-demo-home.png")
     AUTOMATION.request(websocket_control, "selectPage", pageId="tools")
@@ -56,10 +56,10 @@ def test_starter_demo_default_layout_and_independent_removal(websocket_control):
     shutil.copyfile(ARTIFACT_DIRECTORY / "screenshot.png", ARTIFACT_DIRECTORY / "starter-demo-tools.png")
     # Removing one document preserves the other complete document on that page.
     configured = AUTOMATION.require_configuration(AUTOMATION.request(websocket_control, "configGet"))
-    original = configuration_widget(configured, "time-weather")
+    original = configuration_widget(configured, "quick-apps")
     configuration_page(configured, "home")["widgets"] = [original]
     saved = AUTOMATION.require_configuration(AUTOMATION.request(websocket_control, "configReplace", config=configured))
-    assert configuration_widget(saved, "time-weather") == original
+    assert configuration_widget(saved, "quick-apps") == original
     assert len(configuration_page(saved, "tools")["widgets"]) == 2
 
 

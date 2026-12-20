@@ -11,7 +11,7 @@ SEARCH = "picker:widget:home:search"
 EMPTY = "picker:widget:home:entry:native:html"
 DEMO_PACKAGES = {
     "quick-apps": "Find an app",
-    "most-used-apps": "Most used apps",
+    "frecency-apps": "Frequent apps",
     "command-deck": "Clock and search",
     "quick-note": "Quick note",
 }
@@ -52,14 +52,14 @@ def test_direct_widget_picker_has_descriptions_and_searches_them(
         ARTIFACT_DIRECTORY / "screenshot.png",
         ARTIFACT_DIRECTORY / "direct-widget-picker.png",
     )
-    AUTOMATION.request(websocket_control, "setText", semanticId=SEARCH, text="Most used")
-    snapshot = wait_for_snapshot_node(websocket_control, package_picker_entry_semantic_id("most-used-apps"))
+    AUTOMATION.request(websocket_control, "setText", semanticId=SEARCH, text="Frequent")
+    snapshot = wait_for_snapshot_node(websocket_control, package_picker_entry_semantic_id("frecency-apps"))
     assert not any(
         node.get("semanticId") == package_picker_entry_semantic_id("quick-note")
         for node in snapshot["nodes"]
     )
     AUTOMATION.request(websocket_control, "setText", semanticId=SEARCH, text="no-such-widget-zzzz")
-    wait_for_snapshot_node(websocket_control, package_picker_entry_semantic_id("most-used-apps"), should_exist=False)
+    wait_for_snapshot_node(websocket_control, package_picker_entry_semantic_id("frecency-apps"), should_exist=False)
 
 
 @pytest.mark.parametrize("package_id", tuple(DEMO_PACKAGES))
@@ -103,13 +103,13 @@ def test_direct_widget_picker_empty_creates_without_a_submenu(
 def test_direct_widget_picker_cancel_preview_leaves_home_unchanged(
     websocket_control: socket.socket,
 ) -> None:
-    direct_picker(websocket_control, "Most used apps")
+    direct_picker(websocket_control, "Frequent apps")
     AUTOMATION.request(
         websocket_control,
         "tap",
-        semanticId=package_picker_entry_semantic_id("most-used-apps"),
+        semanticId=package_picker_entry_semantic_id("frecency-apps"),
     )
-    load = package_picker_load_semantic_id("most-used-apps")
+    load = package_picker_load_semantic_id("frecency-apps")
     wait_for_snapshot_node(websocket_control, load)
     close_active_dialog(websocket_control)
     config = AUTOMATION.require_configuration(

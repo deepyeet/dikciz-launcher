@@ -123,7 +123,7 @@ def test_user_guide_showcase_live_weather_and_all_pages(websocket_control):
         assert saved["weather"]["fetchedAt"]
         assert not saved["capture"]["overflow"]
         assert not saved["capture"]["clipped"]
-        apps = capture_wait(websocket_control, "most-used-apps", lambda state: state.get("capture", {}).get("icons", 0) >= 4)
+        apps = capture_wait(websocket_control, "frecency-apps", lambda state: state.get("capture", {}).get("icons", 0) >= 4)
         assert not apps["capture"]["clipped"]
         capture_image("01-first-launch.png")
 

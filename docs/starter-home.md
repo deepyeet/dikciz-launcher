@@ -28,8 +28,8 @@ selected result.
 (pins first, then score; hidden and excluded apps stay out) as a tappable
 icon grid that fills its cell, with in-widget fuzzy search. It reads your
 app usage ranking only after you consent: on a fresh install it first
-shows Frecency's one-tap native **Allow** card, and tapping **Allow**
-grants that placed widget — and only that widget — access to the ranking.
+shows Frecency's native **Allow** card; tapping **Allow** and
+confirming grants that placed widget — and only that widget — access to the ranking.
 That first-run Allow card is intentional; it is the same consented data
 surface every data widget uses, and declining leaves the widget showing
 its hint instead of your apps. The document subscribes to Android package
@@ -50,13 +50,14 @@ the entire HTML, CSS and JavaScript document with independent saved state.
 | **Home dashboard** (`home-dashboard`) | Full-page clock, app search with Android icons and saved note. |
 | **Clock and search** (`command-deck`) | Compact clock, date and web-search launcher. |
 | **Quick note** (`quick-note`) | Save a short editable note on this widget. |
-| **Lock screen** (`lock-screen`) | Request native screen lock with owner-enabled Device Administration. |
 | **Frequent apps** (`frecency-apps`) | Most-used apps by frecency rank (pins, then score; hidden/excluded out) as a tappable icon grid that fills its cell, with in-widget fuzzy search and hold-and-swipe letter search (dwell on a letter or swipe through its centre to add it; Del or swipe off the left edge deletes; release applies). Packages already shown in the predictive dock row are omitted, so a full-page Frequent widget complements the dock instead of duplicating it. Placed on Home. Consent on the widget first. |
 | **Clock, weather & alarm** (`clock-alarm`) | Compact time/date, next alarm (tap it to open the system alarms page), current weather, rain outlook, hourly and daily forecast for a typed city (Open-Meteo). Consent on the widget first. |
 | **Agenda** (`agenda`) | Next calendar events. Consent on the widget first. |
 | **Contacts quick** (`contacts-quick`) | Starred contact names only. Consent on the widget first. |
 | **Device status** (`device-status`) | Battery, storage and network state. Consent on the widget first. |
 | **Important notifications** (`notifications-important`) | Policy-filtered important notifications, after owner enrolment in Privileged settings. |
+| **Weather** (`weather`) | Weather for a city you choose, from Open-Meteo; no location permission. |
+| **Muse status** (`muse-status`) | Muse bridge status, pending notifications and Frecency approvals, counts only. Consent on the widget first. |
 
 ## Retired templates
 

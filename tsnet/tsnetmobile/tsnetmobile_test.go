@@ -754,6 +754,27 @@ func TestSanitizeLogLineRedactionShapes(t *testing.T) {
 			"token_value=tvsecret25 passwordHash=phsecret26",
 			[]string{"tvsecret25", "phsecret26"},
 		},
+		// T2-5 residuals from the T2-2 re-review probe.
+		"digit suffix": {
+			"token2=tok2secret secret1=sec1secret apiKey2=ak2secret oauth2=oauthsecret",
+			[]string{"tok2secret", "sec1secret", "ak2secret", "oauthsecret"},
+		},
+		"array value": {
+			`{"tokens": ["arrsecret1", "arrsecret2"]}`,
+			[]string{"arrsecret1", "arrsecret2"},
+		},
+		"bracket key": {
+			"token[0]=bracketsecret",
+			[]string{"bracketsecret"},
+		},
+		"unknown auth scheme": {
+			"Authorization: Negotiate negsecret",
+			[]string{"negsecret"},
+		},
+		"vocab gaps": {
+			"pwd=pwdsecret session=sesssecret session_id=sidsecret otp=otpsecret csrf=csrfsecret verification_code=vcsecret",
+			[]string{"pwdsecret", "sesssecret", "sidsecret", "otpsecret", "csrfsecret", "vcsecret"},
+		},
 	} {
 		line := sanitizeLogLine(tc.in)
 		for _, secret := range tc.secrets {
@@ -761,6 +782,9 @@ func TestSanitizeLogLineRedactionShapes(t *testing.T) {
 				t.Errorf("%s: secret %q survived: %q", name, secret, line)
 			}
 		}
+	}
+	if line := sanitizeLogLine("GET /x?key=querysecret&y=1"); strings.Contains(line, "]]") {
+		t.Fatalf("doubled bracket after query redaction: %q", line)
 	}
 	if line := sanitizeLogLine("GET /x?token=abc&y=1"); !strings.Contains(line, "y=1") {
 		t.Fatalf("non-secret query param eaten: %q", line)
@@ -1007,5 +1031,66 @@ func TestProxyBackendFailureOnWSPortIsRawClose(t *testing.T) {
 	}
 	if err == nil {
 		t.Fatal("ws port connection left open after backend failure")
+	}
+}
+
+// T2-2 review N-5: close() must tear down established proxy
+// splices, not only listeners, and must be idempotent.
+func TestNodeCloseTearsDownEstablishedSplice(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	backend := make(chan net.Conn, 1)
+	go func() {
+		c, err := ln.Accept()
+		if err == nil {
+			backend <- c
+		}
+	}()
+	stubServerSeams(t)
+	mu.Lock()
+	gen := resetCertStateLocked()
+	mu.Unlock()
+	n := &node{done: make(chan struct{}), gen: gen, sem: make(chan struct{}, 4)}
+	client, server := net.Pipe()
+	defer client.Close()
+	if !n.track(server) {
+		t.Fatal("track refused before close")
+	}
+	proxyDone := make(chan struct{})
+	go func() {
+		defer close(proxyDone)
+		defer n.untrack(server)
+		n.proxy(server, ln.Addr().(*net.TCPAddr).Port, false)
+	}()
+	var upstream net.Conn
+	select {
+	case upstream = <-backend:
+	case <-time.After(5 * time.Second):
+		t.Fatal("backend never accepted the splice")
+	}
+	defer upstream.Close()
+	if err := n.close(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-proxyDone:
+	case <-time.After(5 * time.Second):
+		t.Fatal("proxy splice survived node close")
+	}
+	_ = upstream.SetReadDeadline(time.Now().Add(5 * time.Second))
+	if _, err := upstream.Read(make([]byte, 1)); err == nil {
+		t.Fatal("upstream side still open after node close")
+	}
+	if err := n.close(); err != nil {
+		t.Fatalf("second close: %v", err)
+	}
+	late, latePeer := net.Pipe()
+	defer late.Close()
+	defer latePeer.Close()
+	if n.track(late) {
+		t.Fatal("track accepted after close")
 	}
 }

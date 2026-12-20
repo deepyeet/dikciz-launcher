@@ -2,13 +2,14 @@
 
 HTML_WIDGET_LIBRARY_BACKUP_DIRECTORY = ".resilience-card.backup"
 HTML_WIDGET_LIBRARY_APPENDED_ARTIFACT_NAME = "html-widget-appended.png"
+# Bundled packages seeded by the current APK (0.104.0 retired
+# most-used-apps/app-launcher/brightness; seeded copies on a device
+# are grandfathered but a fresh library must not expect them).
 HTML_WIDGET_LIBRARY_BUNDLED_PACKAGES = {
-    "app-launcher": "Android app settings",
-    "brightness": "Android display settings",
     "command-deck": "Clock and search",
+    "frecency-apps": "Frequent apps",
     "home-dashboard": "Home dashboard",
     "lock-screen": "Lock screen",
-    "most-used-apps": "Most used apps",
     "quick-apps": "Find an app",
     "quick-note": "Quick note",
 }

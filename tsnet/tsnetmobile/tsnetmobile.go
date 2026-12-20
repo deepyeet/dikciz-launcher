@@ -57,6 +57,17 @@ type node struct {
 	listeners []net.Listener
 	sem       chan struct{}
 	done      chan struct{}
+	// Established proxy connections (client and upstream sides),
+	// tracked so close() tears down splices too, not only the
+	// listeners: an idle WebSocket splice must not survive Stop,
+	// and a connection accepted on listener 1 during a
+	// partial-bind failure must not splice after close (T2-2
+	// review N-5). connsMu also guards closed; track() after
+	// close fails and the caller closes the connection itself.
+	connsMu   sync.Mutex
+	conns     map[net.Conn]struct{}
+	closed    bool
+	closeOnce sync.Once
 	// gen is the cert-state generation this node owns; results
 	// recorded after a Stop/Start reset carry a stale gen and are
 	// ignored instead of resurrecting the previous run's state.
@@ -161,15 +172,16 @@ const (
 const (
 	credentialKey = `[A-Za-z0-9_-]*(?:token|secret|password|passwd|passphrase|` +
 		`credential|authorization|cookie|signature|api[_-]?key|` +
+		`pwd|otp|csrf|session|verification[_-]?code|` +
 		`auth[_-]?(?:key|code)|private[_-]?key|` +
 		`(?:access|encryption|signing|master|session)[_-]?key)s?` +
-		`(?:[._-][A-Za-z0-9]+|(?-i:[A-Z])[A-Za-z0-9]*)*` +
-		`|(?:[A-Za-z0-9]+[_-])+auth|auth|key|sig|oauth`
+		`(?:[._-][A-Za-z0-9]+|(?-i:[A-Z])[A-Za-z0-9]*|[0-9]+)*` +
+		`|(?:[A-Za-z0-9]+[_-])+auth|auth|key|sig|oauth[0-9]*`
 	// Quoted (closed, else unclosed-to-EOL) before unquoted, so a
 	// spaced quoted secret is consumed whole.
 	quotedValue = `"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|` +
 		`"(?:\\.|[^"\\])*|'(?:\\.|[^'\\])*`
-	credentialValue = quotedValue + `|[^\s,"'&;}\]]+`
+	credentialValue = quotedValue + `|\[[^\]]*\]|[^\s,"'&;}\]\[]+`
 	credentialSep   = `\s*(?::=|=>|[:=])\s*`
 )
 
@@ -189,7 +201,7 @@ var (
 	querySecretPattern = regexp.MustCompile(
 		`(?i)([?&#;](?:` + credentialKey + `)=)[^&\s"';]+`)
 	keyValuePattern = regexp.MustCompile(
-		`(?i)(^|[^A-Za-z0-9_])(` + credentialKey + `)["']?` +
+		`(?i)(^|[^A-Za-z0-9_])(` + credentialKey + `)(?:\[[0-9]+\])?["']?` +
 			credentialSep + `(?:` + credentialValue + `)`)
 	// Authorization carries a scheme word before the credential
 	// ("Authorization: Basic <base64>"), and Digest carries
@@ -201,7 +213,7 @@ var (
 		`(?i)(^|[^A-Za-z0-9_])([A-Za-z0-9_-]*authorization` +
 			`(?:[._-][A-Za-z0-9]+|(?-i:[A-Z])[A-Za-z0-9]*)*)["']?` +
 			credentialSep + `(?:` + quotedValue +
-			`|(?:basic|bearer|digest|token)\b(?:[ \t]+[^\s,;]+)?` +
+			`|(?:[A-Za-z][A-Za-z0-9_-]*)\b(?:[ \t]+[^\s,;]+)?` +
 			`(?:(?:[ \t]*,[ \t]*|[ \t]+)[A-Za-z0-9_-]+[ \t]*=[ \t]*` +
 			`(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^,\s;]+))*` +
 			`|[^\s,;]+)`)
@@ -813,12 +825,51 @@ func Stop() error {
 	return n.close()
 }
 
-func (n *node) close() error {
-	close(n.done)
-	for _, ln := range n.listeners {
-		_ = ln.Close()
+// track registers an established connection for teardown.
+// It returns false when the node is already closing; the
+// caller must then close the connection and stop.
+func (n *node) track(conn net.Conn) bool {
+	n.connsMu.Lock()
+	defer n.connsMu.Unlock()
+	if n.closed {
+		return false
 	}
-	return serverClose(n.srv)
+	if n.conns == nil {
+		n.conns = make(map[net.Conn]struct{})
+	}
+	n.conns[conn] = struct{}{}
+	return true
+}
+
+func (n *node) untrack(conn net.Conn) {
+	n.connsMu.Lock()
+	delete(n.conns, conn)
+	n.connsMu.Unlock()
+}
+
+// close is idempotent: partial-bind failure and Stop can both
+// reach it, and a second close(done) would panic.
+func (n *node) close() error {
+	var err error
+	n.closeOnce.Do(func() {
+		n.connsMu.Lock()
+		n.closed = true
+		conns := make([]net.Conn, 0, len(n.conns))
+		for conn := range n.conns {
+			conns = append(conns, conn)
+		}
+		n.conns = nil
+		n.connsMu.Unlock()
+		close(n.done)
+		for _, ln := range n.listeners {
+			_ = ln.Close()
+		}
+		for _, conn := range conns {
+			_ = conn.Close()
+		}
+		err = serverClose(n.srv)
+	})
+	return err
 }
 
 func (n *node) acceptLoop(ln net.Listener, loopbackPort int, isHttpPort bool) {
@@ -833,13 +884,19 @@ func (n *node) acceptLoop(ln net.Listener, loopbackPort int, isHttpPort bool) {
 				continue
 			}
 		}
+		if !n.track(conn) {
+			_ = conn.Close() // node closing: never splice
+			continue
+		}
 		select {
 		case n.sem <- struct{}{}:
 			go func() {
 				defer func() { <-n.sem }()
+				defer n.untrack(conn)
 				n.proxy(conn, loopbackPort, isHttpPort)
 			}()
 		default:
+			n.untrack(conn)
 			_ = conn.Close() // at capacity: refuse rather than queue unbounded
 		}
 	}
@@ -880,6 +937,10 @@ func (n *node) proxy(client net.Conn, loopbackPort int, isHttpPort bool) {
 		return
 	}
 	defer upstream.Close()
+	if !n.track(upstream) {
+		return // node stopped mid-dial; defers close both sides
+	}
+	defer n.untrack(upstream)
 	mu.Lock()
 	if n.gen == certGeneration {
 		proxiedConns++

@@ -30,7 +30,7 @@ The bundled home opens on `Home (1H1V)`. Its bottom and right rails show the cur
 
 If release and debug builds are installed together, Android lists them as **Frecency** and **Frecency (debug)**. Choose **Frecency** as Home when using Obtainium releases. Updates replace only the matching package; updating release does not replace or restart the debug app.
 
-After an APK update, Frecency reopens automatically when it is the default Home app or has overlay access. If it stays closed, tap **Frecency updated** in notifications or open the app. [Update recovery](remote-device-control.md#recover-after-an-apk-update) explains the required access and reconnecting remote clients.
+After an APK update, Frecency reopens automatically when it is the default Home app. If it stays closed, tap **Frecency updated** in notifications or open the app. [Update recovery](remote-device-control.md#recover-after-an-apk-update) explains the required access and reconnecting remote clients.
 
 ## Move around the home
 

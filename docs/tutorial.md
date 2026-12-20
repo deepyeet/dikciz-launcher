@@ -59,7 +59,7 @@ The bundled home has four pages. Some data needs a grant or an explicit refresh;
 
 Weather can use permitted phone location when no city is set. Check the age and error state of fetched data. Whole-phone CPU counters may be protected even when ordinary permissions are granted; CPU frequency is not CPU utilization.
 
-The library includes nineteen complete HTML templates, including Live sensors, BTC and economic news, app search, notes and combined dashboards. The [starter catalog](starter-home.md) describes every template, trigger, data source and cleanup behavior.
+The library includes twelve complete HTML templates, including app search, frequent apps, notes and combined dashboards. The [starter catalog](starter-home.md) describes every template, trigger, data source and cleanup behavior.
 
 
 <p><a href="images/user-guide/01-first-launch.png"><img src="images/user-guide/01-first-launch.png" alt="Home with populated weather, app icons and the native dock." width="280"></a><br>Home with populated weather, app icons and the native dock.</p>
@@ -285,7 +285,7 @@ Daily UTC JSON Lines logs live under `/sdcard/Frecency/logs/`. **Settings**, **C
 
 Valid home/configuration and asset edits reload automatically. Invalid input reports an error rather than making a working configuration proof of a valid new edit. If a widget breaks, edit that document or restore its saved source before resetting the home. APK updates preserve placed custom documents; a new bundled template does not overwrite an old placed copy automatically.
 
-When updating, Frecency reopens if it is default Home or has overlay access. If Android prevents it, tap **Frecency updated** or open the app. Recheck device identity and listeners afterward. Back up wanted public files and exports before any reset.
+When updating, Frecency reopens if it is default Home. If Android prevents it, tap **Frecency updated** or open the app. Recheck device identity and listeners afterward. Back up wanted public files and exports before any reset.
 
 Finish an experiment by stopping recordings/streams/jobs/effects and restoring settings you changed. Leaving a page is not a universal undo.
 

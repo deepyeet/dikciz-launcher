@@ -39,7 +39,7 @@ of enablement; renaming resets it), accessibility view IDs,
 `data-dikciz-*` attributes and theme IDs. Everything user-visible
 says Frecency.
 
-## 0.100.0-0.103.0
+## 0.100.0-0.104.0
 
 - 0.100.0: Tasker config writes (`taskerPut`/`taskerDelete`/
   `taskerImport`, 190 -> 193 tools) behind a separate phone-only
@@ -87,6 +87,46 @@ says Frecency.
   JVM unit tests, debug APK assembly, merged-manifest and
   discovery regeneration); physical-device acceptance is
   still owed before this release is called proven.
+- 0.104.0: MCP performance wave 2, tsnet honesty, widget
+  retirement, overlay-permission narrowing. New
+  `frecency_batch` tool (193 -> 194 tools, 348 -> 349 registry
+  cells, +1 explicit grant `command.batch`, no named-bundle
+  widening): 1-16 strictly read-only selector-cell calls,
+  pre-checked as a whole before any executes, dispatched
+  through the same actor pipeline with per-inner execution
+  IDs, aggregate rate accounting, and a 2 MiB response cap.
+  `tools/list` gains standard cursor pagination
+  (`tools1:<offset>`, 40/page; no cursor still returns the
+  full list); actor-filtered resources `frecency://tools/compact`,
+  `frecency://tools/{name}` and owner-only
+  `frecency://grants/named` derive from the caller's filtered
+  catalogue and fail closed without access. `fileList`/
+  `fileRead` gain opt-in whole-file SHA-256 (`hash=true`,
+  32 MiB per file, 64 files / 64 MiB aggregate per list,
+  refused inside `frecency_batch`). The Go tsnet node reports
+  honest observable startup stages (`state_dir`,
+  `control_plane`, `netmap`, `cert_tls`, `proxy_bind`,
+  `running`; no unobservable `derp` stage), a pre-redacted
+  log ring behind `tsnetStatus` `includeLogs`/`maxLogLines`
+  (secrets redacted in Go before storage; `authURL` stays
+  phone-UI-only), and a parseable pre-dispatch
+  `503 {"error":"mcp_backend_unreachable"}` on the MCP TLS
+  port when the loopback backend is unreachable (the
+  WebSocket port still closes raw). Stopping the node now
+  tears down established proxy connections, not only the
+  listeners. Manifest narrows 22 -> 21 merged permissions:
+  `SYSTEM_ALERT_WINDOW` is suppressed with
+  `tools:node="remove"` and the dead alert-modal code is
+  deleted; the overlay device-access requirement stays in
+  the schema and reports unavailable. The retired bundled
+  widgets `most-used-apps`, `app-launcher` and `brightness`
+  (15 -> 12 packages) are no longer seeded; seeded copies in
+  shared storage are never deleted and placed copies stay
+  grandfathered and untouched. The starter home is
+  `quick-apps` + `frecency-apps`. No new Android
+  permissions, no new exported components, no grant-bundle
+  widening. Built and unit-tested off-device; physical-device
+  acceptance is still owed.
 
 ## Auth and listeners
 - Remote auth fails closed: no password configured, or auth disabled, means
@@ -97,10 +137,11 @@ says Frecency.
   authentication is configured and enabled.
 
 ## Permissions and components
-- Merged manifest: 22 permissions (24 before 0.103.0; see above).
+- Merged manifest: 21 permissions (22 before 0.104.0, 24 before
+  0.103.0; see above).
   Kept: all-files storage, internet, network state, notification
   policy, foreground service (dataSync/specialUse), notifications,
-  overlay, usage stats, battery-optimization exemption,
+  usage stats, battery-optimization exemption,
   query-all-packages, package deletion requests, calendar/contacts
   reads, legacy storage, and the Termux/Shizuku/Tasker bridge
   permissions. `SCHEDULE_EXACT_ALARM` is not declared.
@@ -848,7 +889,9 @@ says Frecency.
   granularity, which Scope A does not attempt.
 
 ## Bundled defaults
-- Starter home: one page, quick-apps search + most-used-apps.
+- Starter home: one page, quick-apps search + frecency-apps
+  frequent apps (12 bundled widget packages; retired templates
+  are grandfathered, never deleted from shared storage).
 - Bundled widget packages reduced to search/frequent oriented set; no
   bundled custom apps; goblin scripts/policies removed from seed.
 
