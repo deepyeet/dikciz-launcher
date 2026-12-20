@@ -2,7 +2,8 @@
 
 Updated for the 0.97 cleanup: the Scripts runtime is gone, so the
 denial matrix is widget-only (no scriptGrant cell field). The
-catalogue is 193 tools / 348 registry cells (0.100.0 added the
+catalogue is 194 tools / 349 registry cells (0.104.0 added
+frecency_batch; 0.100.0 added the
 Tasker write tools); FT-7 (0.103.0) corrected the stale counts.
 """
 
@@ -53,9 +54,9 @@ INTENT_WIDGET_PREDICATES = {
 def test_registry_covers_every_documented_command_type():
     docs = (ROOT / "docs/command-reference.md").read_text()
     documented = set(re.findall(r"Ordinary command: `(\w+)`", docs))
-    assert len(documented) == 193
+    assert len(documented) == 194
     assert documented == set(BY_TYPE)
-    assert len(CELLS) == 348
+    assert len(CELLS) == 349
 
 
 def test_partition_disjoint():
