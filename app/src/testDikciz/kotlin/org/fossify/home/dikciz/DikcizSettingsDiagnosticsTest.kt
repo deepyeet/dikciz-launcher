@@ -305,6 +305,39 @@ class DikcizSettingsDiagnosticsTest {
     }
 
     @Test
+    fun tsnetProjectionCarriesSupervisorDiagnostics() {
+        // FT-5 additive fields: runtime state, start-failure
+        // count, retry deadline, non-transient block latch.
+        val projection = DikcizDiagnosticsCommands.tsnetProjection(
+            enabled = true, hostname = "frecency", tags = "tag:frecency",
+            enrolled = true, compiledIn = true, supportedAbi = true,
+            goStatus = JSONObject().put("running", false),
+            lastStartError = "not_enrolled", lastStartErrorAt = 1L,
+            includeLogs = false,
+            runtimeState = "FAILED",
+            consecutiveStartFailures = 2,
+            nextRetryAtElapsedMs = null,
+            retryBlocked = true,
+        )
+        assertEquals("FAILED", projection.optString("runtimeState"))
+        assertEquals(2, projection.optInt("consecutiveStartFailures"))
+        assertTrue(projection.isNull("nextRetryAtElapsedMs"))
+        assertTrue(projection.optBoolean("retryBlocked"))
+        val definitions = DikcizDiagnosticsCommands.DEFINITIONS
+            .associateBy { it.type }
+        assertTrue(
+            "runtimeState" in definitions
+                .getValue(DikcizDiagnosticsCommands.TYPE_TSNET_STATUS)
+                .description,
+        )
+        assertTrue(
+            "tsnetSplitBrain" in definitions
+                .getValue(DikcizDiagnosticsCommands.TYPE_LISTENER_STATUS)
+                .description,
+        )
+    }
+
+    @Test
     fun logTailAndCrashReadersRedactAndBound() {
         val directory = Files.createTempDirectory("diag-test").toFile()
         try {

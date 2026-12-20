@@ -71,7 +71,12 @@ internal object DikcizDiagnosticsCommands {
             "Embedded tsnet node status: enabled/compiledIn/" +
                 "supportedAbi/enrolled/running, hostname, tags, fqdn, " +
                 "IPs, certDomains, certReady/certError/prewarmState, " +
-                "handshake errors, lastError and lastStartError, and " +
+                "handshake errors, lastError and lastStartError, " +
+                "runtimeState (IDLE/STARTING/RUNNING/FAILED), " +
+                "consecutiveStartFailures, nextRetryAtElapsedMs " +
+                "(elapsed-realtime retry deadline or null), " +
+                "retryBlocked (non-transient error latched until " +
+                "explicit enable/resume/heal), and " +
                 "a bounded redacted log tail. The auth URL is never " +
                 "returned. diagnostics.read; works in safe mode. " +
                 "healthy requires running and certReady.",
@@ -81,7 +86,9 @@ internal object DikcizDiagnosticsCommands {
             TYPE_LISTENER_STATUS, "frecency_listener_status",
             "Control listener status: configured vs applied vs live " +
                 "accepting per plane (websocket/mcp/http), bind " +
-                "refusal for non-loopback, keepalive, watchdog and " +
+                "refusal for non-loopback, keepalive, watchdog, " +
+                "tsnetSplitBrain (tailnet node running while a " +
+                "loopback listener is dead) and " +
                 "remote-auth booleans. No file paths. " +
                 "diagnostics.read; works in safe mode.",
             emptyMap(), readOnly = true, mainThread = true,
@@ -307,6 +314,13 @@ internal object DikcizDiagnosticsCommands {
         lastStartError: String?,
         lastStartErrorAt: Long?,
         includeLogs: Boolean,
+        // FT-5 supervisor diagnostics; defaulted so existing
+        // callers/tests keep compiling, activity passes live
+        // values. Additive read-only fields only.
+        runtimeState: String = "IDLE",
+        consecutiveStartFailures: Int = 0,
+        nextRetryAtElapsedMs: Long? = null,
+        retryBlocked: Boolean = false,
     ): JSONObject {
         val running = goStatus?.optBoolean("running") == true
         val certReady = goStatus?.optBoolean("certReady") == true
@@ -400,6 +414,13 @@ internal object DikcizDiagnosticsCommands {
                     ?: JSONObject.NULL,
             )
             .put("lastStartErrorAt", lastStartErrorAt ?: JSONObject.NULL)
+            .put("runtimeState", runtimeState)
+            .put("consecutiveStartFailures", consecutiveStartFailures)
+            .put(
+                "nextRetryAtElapsedMs",
+                nextRetryAtElapsedMs ?: JSONObject.NULL,
+            )
+            .put("retryBlocked", retryBlocked)
             // Healthy gates on the certificate, not just the node:
             // a running node whose cert fetch fails rejects every
             // handshake with TLSV1_ALERT_INTERNAL_ERROR.

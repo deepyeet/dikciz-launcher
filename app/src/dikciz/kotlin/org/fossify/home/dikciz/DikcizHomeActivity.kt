@@ -206,6 +206,15 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     // registers its own, and the outgoing instance must not
     // clear the incoming one's provider.
     private var remoteDemandProvider: (() -> Int)? = null
+    // FT-5 (PLAN.md v2 B1/B4/B6): per-instance tsnet supervisor,
+    // identity-guarded auth restart callback, and the duplicate
+    // poll-chain guard. A recreated instance gets a fresh
+    // supervisor; the outgoing instance must not clear the
+    // incoming one's restartCallback or stop its tsnet node.
+    private val tsnetSupervisor = DikcizTsnetSupervisor()
+    private var authRestartCallback: (() -> Unit)? = null
+    private var lifecycleHealCallback: (() -> JSONObject)? = null
+    private var controlConfigurationPollScheduled = false
     private val deviceFiles by lazy { DikcizDeviceFiles(this, dikcizLogger) }
     private val nativeData by lazy { DikcizNativeData(this, dikcizLogger) }
     private lateinit var dikcizLogger: DikcizLogger
@@ -418,10 +427,25 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             remoteAuthStatus = { remoteAccessAuth.status() },
             setRemoteAuthEnabled = { enabled ->
                 remoteAccessAuth.setEnabledFromPhone(enabled)
+                // Explicit phone resume clears any non-transient
+                // tsnet retry block (e.g. remote_auth_required
+                // latched while paused) before listeners restart.
+                if (enabled) tsnetSupervisor.resetNonTransientBlock()
             },
             safeMode = { isSafeMode },
             restartTsnet = { startTsnetNode() },
             restartControlPlanes = { restartControlPlanes() },
+            // B8b live tile state: controlPlanesStarted short-
+            // circuits before mcpControlPlane is touched, and it
+            // only becomes true after that plane exists.
+            mcpListening = {
+                controlPlanesStarted && mcpControlPlane.isListening()
+            },
+            listenersDegraded = { DikcizLifecycleHealth.degraded },
+            tsnetRunning = {
+                DikcizTsnetNode.runtimeStateSnapshot() ==
+                    DikcizTsnetNode.RuntimeState.RUNNING
+            },
         ).also { dockToggleController = it }
     private val registeredChromeSemanticIDs = mutableSetOf<String>()
     private val registeredDockSemanticIDs = mutableSetOf<String>()
@@ -598,6 +622,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             remoteAccessAuth,
             { request, authorization, readOnly, remote -> automationControlPlane.executeLocalCommand(request, authorization, readOnly, remote, transport = "mcp") },
             DikcizMcpResources(assets, dikcizLogger),
+            // Real release version (dikciz flavor versionName is
+            // the repo VERSION file), not the "1.0.0" fallback.
+            serverVersion = BuildConfig.VERSION_NAME,
         )
         val healOnAcceptFailure: () -> Unit = {
             mainHandler.post { healControlPlanes(REASON_ACCEPT_FAILURE) }
@@ -619,25 +646,38 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
         // T10: listenerHeal command + lifecycle state attach.
         DikcizLifecycle.attach(applicationContext)
-        DikcizLifecycle.healCallback = {
+        val healCallback: () -> JSONObject = {
             mainHandler.post {
                 controlPlaneHealTimes.clear()
                 DikcizLifecycleHealth.degraded = false
                 controlPlaneDegradedNotified = false
+                // Manual listenerHeal is an explicit recovery:
+                // clear the tsnet non-transient retry block too.
+                tsnetSupervisor.resetNonTransientBlock()
                 healControlPlanes(REASON_MANUAL_HEAL)
             }
             publishLifecycleHealth()
             DikcizLifecycleHealth.document(owner = true)
         }
-        DikcizRemoteAccessAuth.restartCallback = {
+        lifecycleHealCallback = healCallback
+        DikcizLifecycle.healCallback = healCallback
+        val restartCallback: () -> Unit = {
             // Small delay so the pause/resume response itself
             // flushes before the listeners stop under it.
             mainHandler.postDelayed({
                 if (!isDestroyed && !isFinishing) {
+                    // Remote resume clears a retry block latched
+                    // while auth was paused; remote pause does not.
+                    val authStatus = remoteAccessAuth.status()
+                    if (authStatus.enabled && authStatus.valid) {
+                        tsnetSupervisor.resetNonTransientBlock()
+                    }
                     restartControlPlanes()
                 }
             }, REMOTE_AUTH_RESTART_DELAY_MILLISECONDS)
         }
+        authRestartCallback = restartCallback
+        DikcizRemoteAccessAuth.restartCallback = restartCallback
         registerLifecycleNetworkCallback()
         DikcizControlPlaneService.attachHost(this)
         DikcizAutomationEventBus.setHtmlDomPatchListener(applicationContext, ::patchRenderedHtmlDom)
@@ -3578,9 +3618,23 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
         }
         lifecycleNetworkCallback = null
-        if (DikcizLifecycle.healCallback != null) {
+        // Identity guards (B4): a dying instance during Activity
+        // recreation must not clear callbacks the recreated
+        // instance already registered.
+        if (lifecycleHealCallback != null &&
+            DikcizLifecycle.healCallback === lifecycleHealCallback
+        ) {
             DikcizLifecycle.healCallback = null
         }
+        lifecycleHealCallback = null
+        if (authRestartCallback != null &&
+            DikcizRemoteAccessAuth.restartCallback ===
+            authRestartCallback
+        ) {
+            DikcizRemoteAccessAuth.restartCallback = null
+        }
+        authRestartCallback = null
+        controlConfigurationPollScheduled = false
         unregisterReceiver(appGroupPackageReceiver)
         runCatching { unregisterReceiver(unlockReceiver) }
         DikcizAgentCards.removeListener(agentCardListener)
@@ -3605,6 +3659,13 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         DikcizAccessibilityAutomation.publishAgentCardBounds(null)
         DikcizAutomationEventBus.setHtmlDomPatchListener(applicationContext, null)
         DikcizAutomationEventBus.setRemoteEventListener(applicationContext, null)
+        // Identity-guarded tsnet stop (B4) before the loopback
+        // planes stop: on recreation the new instance may already
+        // own the node, and this dying instance must not kill it.
+        // On permanent destroy this is an intentional clean
+        // offline state (no TLS-up/HTTP-dead split-brain); full
+        // survival across permanent destroy is T3-1.
+        DikcizTsnetNode.stopAsync(ownerToken = automationInstanceID)
         mcpControlPlane.stop()
         automationControlPlane.stop()
         // Clear the remote-demand provider only if this instance
@@ -4419,26 +4480,88 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         // completed, and remote bearer auth is still enabled and valid
         // (interlock re-checked at every start, not only enrollment).
         // It proxies tailnet TLS to these loopback listeners; the
-        // existing ingress path is untouched.
+        // existing ingress path is untouched. All starts go through
+        // startTsnetManaged so supervisor backoff/block state and
+        // the owner token stay consistent (B1/B4/B6).
+        startTsnetManaged()
+    }
+
+    /**
+     * Single tsnet start path (FT-5): applied ports (never the
+     * merely-configured ones, B6), fresh remote-auth re-check,
+     * this instance's owner token (B4), and supervisor outcome
+     * wiring. A "cancelled" result means this attempt was
+     * superseded by a stop/newer start (FT-2 fix loop): it is
+     * neither success nor failure, so it must not feed backoff
+     * or the failure log. [onResult] still observes every
+     * outcome exactly once for UI callers.
+     */
+    private fun startTsnetManaged(
+        authKey: String = "",
+        allowEnrollmentAttempt: Boolean = false,
+        onResult: ((String?) -> Unit)? = null,
+    ) {
+        val ports = appliedControlPorts ?: controlPorts.status()
+        val authStatus = remoteAccessAuth.status()
         DikcizTsnetNode.startAsync(
             this,
-            listenerConfiguration.mcpPort,
-            listenerConfiguration.websocketPort,
+            ports.mcpPort,
+            ports.websocketPort,
+            authKey = authKey,
             remoteAuthValid = authStatus.enabled && authStatus.valid,
+            allowEnrollmentAttempt = allowEnrollmentAttempt,
+            ownerToken = automationInstanceID,
         ) { error ->
-            if (error != null && error != "disabled") {
-                dikcizLogger.warn(
-                    "tsnet_node_start_failed",
-                    mapOf(FIELD_ERROR_CLASS to error),
-                )
+            mainHandler.post {
+                when {
+                    error == null -> tsnetSupervisor.onStartSucceeded()
+                    error == "cancelled" -> Unit
+                    else -> {
+                        tsnetSupervisor.onStartFailed(
+                            error,
+                            SystemClock.elapsedRealtime(),
+                        )
+                        if (error != "disabled") {
+                            dikcizLogger.warn(
+                                "tsnet_node_start_failed",
+                                mapOf(FIELD_ERROR_CLASS to error),
+                            )
+                        }
+                    }
+                }
+                onResult?.invoke(error)
             }
         }
     }
 
+    /**
+     * Explicit-enable tsnet start (dock tile, tsnetSet): clears
+     * any non-transient retry block first, then the managed
+     * path. Supervisor retries and control-plane restarts call
+     * [startTsnetManaged] directly so they cannot clear a block
+     * the owner has not explicitly overridden.
+     */
+    private fun startTsnetNode() {
+        tsnetSupervisor.resetNonTransientBlock()
+        startTsnetManaged()
+    }
+
     private fun startControlConfigurationObserver() {
-        if (controlConfigFileObservers.isNotEmpty() || !homeConfigStore.hasSharedStorageAccess()) return
-        replaceControlConfigurationObservers()
-        mainHandler.post(pollControlConfigurationRunnable)
+        if (homeConfigStore.hasSharedStorageAccess() &&
+            controlConfigFileObservers.isEmpty()
+        ) {
+            replaceControlConfigurationObservers()
+        }
+        // The watchdog poll runs unconditionally (listener/tsnet
+        // self-heal must not depend on shared-storage access),
+        // but exactly one chain: repeated observer starts must
+        // not stack duplicate polls (B6). The chain reschedules
+        // itself; onStart remove+post keeps it single, and
+        // onDestroy clears the flag.
+        if (!controlConfigurationPollScheduled) {
+            controlConfigurationPollScheduled = true
+            mainHandler.post(pollControlConfigurationRunnable)
+        }
     }
 
     private fun replaceControlConfigurationObservers() {
@@ -4475,13 +4598,24 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private fun pollControlConfiguration() {
         if (isDestroyed || isFinishing) return
         configurationPollExecutor.execute {
-            val fingerprint = try {
-                val root = homeConfigStore.configurationFile.parentFile
-                val directory = File(root, DikcizRemoteAccessAuth.CONTROL_DIRECTORY_NAME)
-                directoryFingerprint(directory, emptySet())
-            } catch (exception: RuntimeException) {
-                // Keep the watchdog alive on a fingerprint failure.
+            // Without shared-storage access the control directory
+            // reads as empty; fingerprinting it would mismatch
+            // forever and restart-loop the planes (B6). Keep the
+            // last fingerprint unchanged and let the watchdog
+            // half of the poll still run.
+            val fingerprint = if (
+                !homeConfigStore.hasSharedStorageAccess()
+            ) {
                 controlConfigFingerprint
+            } else {
+                try {
+                    val root = homeConfigStore.configurationFile.parentFile
+                    val directory = File(root, DikcizRemoteAccessAuth.CONTROL_DIRECTORY_NAME)
+                    directoryFingerprint(directory, emptySet())
+                } catch (exception: RuntimeException) {
+                    // Keep the watchdog alive on a fingerprint failure.
+                    controlConfigFingerprint
+                }
             }
             mainHandler.post {
                 if (isDestroyed || isFinishing) return@post
@@ -4585,6 +4719,20 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private fun onLifecycleNetworkChanged() {
         if (isDestroyed || isFinishing) return
         publishLifecycleHealth()
+        // Tsnet cold-reachability: a network change re-arms an
+        // immediate retry after a transient start failure. This
+        // runs before the loopback early-return below, which
+        // would otherwise skip it for the default configuration.
+        // onNetworkChanged itself no-ops when healthy or blocked
+        // on a non-transient error (B1).
+        if (DikcizTsnetNode.config(this).enabled &&
+            DikcizTsnetNode.isEnrolled(this) &&
+            tsnetSupervisor.onNetworkChanged(
+                SystemClock.elapsedRealtime(),
+            )
+        ) {
+            evaluateTsnetWatchdog()
+        }
         val configured = controlPorts.status()
         if (controlPorts.isLoopback(configured.listenAddress)) return
         if (!configuredAddressPresent(configured.listenAddress)) return
@@ -4597,13 +4745,75 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
     }
 
+    /**
+     * One supervisor watchdog tick (FT-5 B1/B6). Every input is
+     * re-read fresh on each call: config, enrollment, remote
+     * auth, tsnet runtime state, both listeners, and the
+     * degraded crash-loop latch. Returns the action taken so
+     * the poll can keep its keepalive branches exclusive with
+     * a heal.
+     *
+     * Listener truthfulness: raw isListening() is fed to the
+     * supervisor so splitBrainDetected stays honest, but a
+     * HEAL is only acted on while the planes are meant to be
+     * up (controlPlanesStarted). Intentionally stopped planes
+     * (launcher handoff, pre-first-start, start-retry pending)
+     * must not be resurrected by the watchdog; those paths own
+     * their own recovery, and a START_TSNET can never be
+     * returned while a listener is dead, so tsnet is never
+     * started into a dead loopback backend.
+     */
+    private fun evaluateTsnetWatchdog():
+        DikcizTsnetSupervisor.Action {
+        if (isDestroyed || isFinishing) {
+            return DikcizTsnetSupervisor.Action.NONE
+        }
+        val config = DikcizTsnetNode.config(this)
+        val authStatus = remoteAccessAuth.status()
+        val action = tsnetSupervisor.evaluateWatchdog(
+            nowElapsedMs = SystemClock.elapsedRealtime(),
+            tsnetEnabled = config.enabled,
+            tsnetEnrolled = DikcizTsnetNode.isEnrolled(this),
+            remoteAuthValid = authStatus.enabled && authStatus.valid,
+            tsnetState = DikcizTsnetNode.runtimeStateSnapshot(),
+            mcpListening = mcpControlPlane.isListening(),
+            wsListening = automationControlPlane.isListening(),
+            listenersDegraded = DikcizLifecycleHealth.degraded,
+        )
+        when (action) {
+            DikcizTsnetSupervisor.Action.HEAL_LOOPBACK_LISTENERS -> {
+                if (controlPlanesStarted) {
+                    if (tsnetSupervisor.snapshot().splitBrainDetected) {
+                        dikcizLogger.warn(REASON_TSNET_MCP_BACKEND_DEAD)
+                        healControlPlanes(REASON_TSNET_MCP_BACKEND_DEAD)
+                    } else {
+                        healControlPlanes(REASON_LISTENER_UNHEALTHY)
+                    }
+                }
+            }
+            DikcizTsnetSupervisor.Action.START_TSNET -> {
+                if (controlPlanesStarted) startTsnetManaged()
+            }
+            DikcizTsnetSupervisor.Action.NONE -> Unit
+        }
+        return action
+    }
+
     private fun pollControlConfigurationOnMain(fingerprint: String?) {
                 publishLifecycleHealth()
                 // Watchdog: this poll keeps running while Home is
-                // backgrounded, so a dead listener or a stopped keepalive
-                // service heals without the owner reopening Home.
-                if (controlPlanesStarted && !controlPlanesHealthy()) {
-                    healControlPlanes(REASON_LISTENER_UNHEALTHY)
+                // backgrounded, so a dead listener, a stopped
+                // keepalive service, or a failed tsnet node heals
+                // without the owner reopening Home. The supervisor
+                // tick replaces the old direct unhealthy-heal and
+                // respects the degraded crash-loop guard (B6):
+                // degraded + dead listeners returns NONE here and
+                // must not fall through to a heal.
+                val watchdogAction = evaluateTsnetWatchdog()
+                if (watchdogAction ==
+                    DikcizTsnetSupervisor.Action.HEAL_LOOPBACK_LISTENERS
+                ) {
+                    // Heal owns this tick, as the old else-if chain did.
                 } else if (controlPlanesStarted &&
                     !controlPorts.status().keepaliveEnabled &&
                     DikcizControlPlaneService.isRunning
@@ -4648,7 +4858,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private fun restartControlPlanesLocked() {
         // Stop the embedded node with the listeners: its proxy targets
         // the old ports. startControlPlanesLocked restarts it (serialized
-        // behind this stop) if it is enabled.
+        // behind this stop) if it is enabled. Unguarded on purpose:
+        // after recreation the node may still carry a predecessor
+        // instance's owner token, and this instance's rebind must
+        // stop it before starting its own (contrast onDestroy, B4;
+        // stale-instance restart paths are isDestroyed-guarded).
         DikcizTsnetNode.stopAsync()
         DikcizControlPlaneService.setListenersRunning(this, false)
         mainHandler.removeCallbacks(retryControlPlaneStartRunnable)
@@ -12570,11 +12784,16 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         val identityChanged = hostname != current.hostname ||
             tags != current.tags
         if (!enabled) {
+            // Explicit owner disable is a global stop, not
+            // identity-guarded: the node may still be owned by
+            // a predecessor instance's token, and disabling must
+            // stop it regardless (contrast onDestroy, B4).
             DikcizTsnetNode.stopAsync()
         } else if (identityChanged) {
             // Hostname/tags are node identity: restart the node so
             // the new values take effect instead of silently
-            // keeping the old registration.
+            // keeping the old registration. Unguarded stop for
+            // the same predecessor-owner reason as disable.
             DikcizTsnetNode.stopAsync()
             startTsnetNode()
         } else {
@@ -12584,19 +12803,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .put("restartScheduled", enabled && identityChanged)
     }
 
-    private fun startTsnetNode() {
-        val ports = controlPorts.status()
-        val auth = remoteAccessAuth.status()
-        DikcizTsnetNode.startAsync(
-            this,
-            ports.mcpPort,
-            ports.websocketPort,
-            authKey = "",
-            remoteAuthValid = auth.enabled && auth.valid,
-            allowEnrollmentAttempt = false,
-        ) { }
-    }
-
     internal fun tsnetStatusDocument(includeLogs: Boolean): JSONObject {
         val config = DikcizTsnetNode.config(this)
         val goStatus = runCatching {
@@ -12604,6 +12810,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }.getOrNull()
         val (lastStartError, lastStartErrorAt) =
             DikcizTsnetNode.lastStartError()
+        val supervisor = tsnetSupervisor.snapshot()
         return DikcizDiagnosticsCommands.tsnetProjection(
             enabled = config.enabled,
             hostname = config.hostname,
@@ -12615,6 +12822,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             lastStartError = lastStartError,
             lastStartErrorAt = lastStartErrorAt,
             includeLogs = includeLogs,
+            runtimeState = DikcizTsnetNode.runtimeStateSnapshot().name,
+            consecutiveStartFailures = supervisor.consecutiveFailures,
+            nextRetryAtElapsedMs = supervisor.nextRetryAtElapsedMs,
+            retryBlocked = supervisor.retryBlocked,
         )
     }
 
@@ -12665,6 +12876,15 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             )
             .put("started", controlPlanesStarted)
             .put("healthy", controlPlanesStarted && controlPlanesHealthy())
+            // Split-brain computed fresh here (tailnet node up,
+            // loopback backend dead), not from the supervisor's
+            // last-tick snapshot, so diagnostics never lag a poll.
+            .put(
+                "tsnetSplitBrain",
+                DikcizTsnetNode.runtimeStateSnapshot() ==
+                    DikcizTsnetNode.RuntimeState.RUNNING &&
+                    (!mcpListening || !websocketListening),
+            )
             .put("keepalive", listenerKeepaliveDocument())
             .put(
                 "watchdog",
@@ -16567,7 +16787,42 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             renderedChromeShowLabels = null
             configureLauncherControl()
         }
-        if (toggle.requiresConfirm && state.on == true) {
+        // B8b: enabled-but-unhealthy MCP keeps on=true so this
+        // confirm gate is never bypassed; the owner chooses
+        // restart vs pause instead of a silent auth flip.
+        val mcpNeedsRecovery = toggle == DikcizDockToggle.Mcp &&
+            state.on == true &&
+            DikcizToggleLogic.mcpNeedsRecovery(
+                enabled = remoteAccessAuth.status().enabled,
+                mcpListening = controlPlanesStarted &&
+                    mcpControlPlane.isListening(),
+                degraded = DikcizLifecycleHealth.degraded,
+            )
+        if (mcpNeedsRecovery) {
+            AlertDialog.Builder(this)
+                .setTitle("MCP listener issue")
+                .setMessage(state.detail)
+                .setPositiveButton("Restart listeners") { _, _ ->
+                    // Explicit manual recovery: clear the
+                    // degraded latch, heal history, and tsnet
+                    // retry block, then restart without touching
+                    // remote-auth enabled state.
+                    tsnetSupervisor.resetNonTransientBlock()
+                    DikcizLifecycleHealth.degraded = false
+                    controlPlaneHealTimes.clear()
+                    controlPlaneDegradedNotified = false
+                    val outcome = controller.restartMcpListeners()
+                    Toast.makeText(
+                        this, outcome, Toast.LENGTH_SHORT,
+                    ).show()
+                    renderedChromeShortcuts = null
+                    renderedChromeShowLabels = null
+                    configureLauncherControl()
+                }
+                .setNeutralButton("Pause MCP") { _, _ -> apply() }
+                .setNegativeButton("Cancel", null)
+                .show()
+        } else if (toggle.requiresConfirm && state.on == true) {
             val isMcp = toggle == DikcizDockToggle.Mcp
             AlertDialog.Builder(this)
                 .setTitle(
@@ -20628,6 +20883,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         return@setOnClickListener
                     }
                     remoteAccessAuth.setPasswordFromPhone(password)
+                    tsnetSupervisor.resetNonTransientBlock()
                     // Setting a password resumes auth (enabled
                     // is forced true, tokens kept); restart so
                     // listeners/tsnet match instead of staying
@@ -20716,6 +20972,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
             try {
                 remoteAccessAuth.setEnabledFromPhone(enabled)
+                if (enabled) tsnetSupervisor.resetNonTransientBlock()
                 // Pause/resume restarts listeners+tsnet, same
                 // as the MCP tile; tokens are kept either way.
                 restartControlPlanes()
@@ -20835,16 +21092,15 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 this@DikcizHomeActivity,
                 DikcizTsnetNode.Config(enabled = true, hostname = hostname, tags = tags),
             )
-            val ports = controlPorts.status()
             val authKey = authKeyInput.text.toString().trim()
             authKeyInput.text.clear()
             status.text = getString(R.string.dikciz_tsnet_starting)
-            DikcizTsnetNode.startAsync(
-                this@DikcizHomeActivity,
-                ports.mcpPort,
-                ports.websocketPort,
-                authKey,
-                remoteAuthValid = true,
+            // Explicit phone enable/enroll: clear any latched
+            // non-transient block, then the managed path
+            // (applied ports, owner token, supervisor wiring).
+            tsnetSupervisor.resetNonTransientBlock()
+            startTsnetManaged(
+                authKey = authKey,
                 allowEnrollmentAttempt = true,
             ) { error ->
                 runOnUiThread {
@@ -20866,6 +21122,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 this@DikcizHomeActivity,
                 current.copy(enabled = false),
             )
+            // Explicit phone disable: global stop, unguarded
+            // (predecessor-owner reason as in tsnetSet).
             DikcizTsnetNode.stopAsync()
             status.text = getString(R.string.dikciz_tsnet_disabled)
             status.contentDescription = status.text
@@ -21411,6 +21669,18 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 "  running: ${boolText(tsnet.optBoolean("running"))}")
             appendLine("  healthy (running + cert): " +
                 boolText(tsnet.optBoolean("healthy")))
+            appendLine("  runtime state: " +
+                tsnet.optString("runtimeState").ifBlank { "-" } +
+                "  start failures: " +
+                "${tsnet.optInt("consecutiveStartFailures")}" +
+                "  retry blocked: " +
+                boolText(tsnet.optBoolean("retryBlocked")) +
+                "  next retry (elapsed ms): " +
+                (if (tsnet.isNull("nextRetryAtElapsedMs")) {
+                    "-"
+                } else {
+                    "${tsnet.optLong("nextRetryAtElapsedMs")}"
+                }))
             appendLine("  hostname: ${tsnet.optString("hostname")}")
             appendLine("  fqdn: ${tsnet.optString("fqdn").ifBlank { "-" }}")
             appendLine("  cert domains: " +
@@ -21455,6 +21725,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     boolText(document.optBoolean("listening")))
             }
             appendLine("  healthy: ${boolText(listener.optBoolean("healthy"))}")
+            appendLine("  tsnet split-brain: " +
+                boolText(listener.optBoolean("tsnetSplitBrain")))
             val watchdog = listener.optJSONObject("watchdog")
             if (watchdog != null) {
                 appendLine("  watchdog restarts: ${watchdog.optInt("restarts")}" +
@@ -25914,6 +26186,8 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val EVENT_CONTROL_PLANE_SERVICE_START_FAILED = "control_plane_service_start_failed"
         const val REASON_ACCEPT_FAILURE = "accept_failure"
         const val REASON_LISTENER_UNHEALTHY = "listener_unhealthy"
+        const val REASON_TSNET_MCP_BACKEND_DEAD =
+            "tsnet_mcp_backend_dead"
         const val REASON_ADDRESS_RETURNED = "address_returned"
         const val REASON_MANUAL_HEAL = "manual_heal"
         const val CONTROL_PLANE_HEALTH_GRACE_MILLISECONDS = 5_000L
@@ -26315,7 +26589,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val SEMANTIC_SETTINGS_BRIDGES = "settings:bridges"
         const val SEMANTIC_SETTINGS_PRIVILEGED = "settings:privileged"
         const val SEMANTIC_SETTINGS_DATA_SURFACE = "settings:dataSurface"
-        const val SEMANTIC_SETTINGS_PLAYBOOKS = "settings:playbooks"
         const val SEMANTIC_SETTINGS_LIFECYCLE = "settings:lifecycle"
         const val SEMANTIC_POLICY_EMERGENCY_TOGGLE = "policy:emergency-toggle"
         const val SEMANTIC_POLICY_CONFIRM_PREFIX = "policy:confirm:"
