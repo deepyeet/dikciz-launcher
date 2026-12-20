@@ -173,7 +173,7 @@ internal class DikcizMcpResources(
     /**
      * Fail closed (review B-3, v4 B4): every resource surface
      * requires a non-null, still-current access. Production
-     * already gates resources/* behind requireAccess; this keeps
+     * already gates resource methods behind requireAccess; this keeps
      * the nullable signatures from advertising the compact/grants
      * descriptors (or serving docs) to a null or just-revoked
      * access if a future caller omits it.
