@@ -1391,7 +1391,7 @@ MCP: [`frecency_listener_keepalive_set`](command-reference.md#frecency_listener_
 
 ## listenerStatus
 
-Control listener status: configured vs applied vs live accepting per plane (websocket/mcp/http), bind refusal for non-loopback, keepalive, watchdog and remote-auth booleans. No file paths. diagnostics.read; works in safe mode.
+Control listener status: configured vs applied vs live accepting per plane (websocket/mcp/http), bind refusal for non-loopback, keepalive, watchdog, tsnetSplitBrain (tailnet node running while a loopback listener is dead) and remote-auth booleans. No file paths. diagnostics.read; works in safe mode.
 
 MCP: [`frecency_listener_status`](command-reference.md#frecency_listener_status). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1690,7 +1690,7 @@ MCP: [`frecency_remote_auth_disable`](command-reference.md#frecency_remote_auth_
 
 ## remoteAuthEnable
 
-Resume remote access: require the existing phone-configured bearer <redacted> and access tokens (kept intact while paused) on both remote control planes.
+Resume remote access: require the existing phone-configured bearer authentication and access tokens (kept intact while paused) on both remote control planes.
 
 MCP: [`frecency_remote_auth_enable`](command-reference.md#frecency_remote_auth_enable). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -2177,7 +2177,7 @@ MCP: [`frecency_tasker_list`](command-reference.md#frecency_tasker_list). The li
 
 ## taskerPut
 
-Create or replace one Tasker task/profile (entity XML, optionally wrapped in a single-entity TaskerData export) via the vendored proxy. The entity name must carry the phone-configured write-allow prefix (default MCP_; empty prefix disables writes). Requires the Tasker gate on, the separate phone-only write gate on (default off), a paired token and the explicit command.taskerPut grant (no bundle). A snapshot of the current config is kept before writing; the fresh-vs-proposed diff must touch only the target (plus project membership) or the write refuses. dryRun returns the diff without applying. Result always carries persisted=false: edits live in Tasker's running copy and vanish on Tasker restart unless saved in the Tasker editor. Verified by re-reading the config after applying; applied_unverified is reported honestly, never as success.
+Create or replace one Tasker task/profile (entity XML, optionally wrapped in a single-entity TaskerData export) via the vendored proxy. The entity name must carry the phone-configured write-allow prefix (default MCP_; empty prefix disables writes). Requires the Tasker gate on, the separate phone-only write gate on (default off), a paired token and the explicit command.taskerPut grant (no bundle). A snapshot of the current config is kept before writing; the fresh-vs-proposed diff must touch only the target (plus project membership) or the write refuses. dryRun returns the diff without applying. Result always carries persisted=false: edits live in Tasker's running copy and vanish on Tasker restart unless saved in the Tasker editor. Tasks apply via Import Data in place by name (Tasker's own refusal surfaces as tasker_import_failed); profiles apply as a whole-config import. Verified by re-reading the config after applying; applied_unverified is reported honestly with verifyDetail naming whether readbacks showed the change, never as success.
 
 MCP: [`frecency_tasker_put`](command-reference.md#frecency_tasker_put). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -2263,7 +2263,7 @@ MCP: [`frecency_tsnet_set`](command-reference.md#frecency_tsnet_set). The linked
 
 ## tsnetStatus
 
-Embedded tsnet node status: enabled/compiledIn/supportedAbi/enrolled/running, hostname, tags, fqdn, IPs, certDomains, certReady/certError/prewarmState, handshake errors, lastError and lastStartError, and a bounded redacted log tail. The auth URL is never returned. diagnostics.read; works in safe mode. healthy requires running and certReady.
+Embedded tsnet node status: enabled/compiledIn/supportedAbi/enrolled/running, hostname, tags, fqdn, IPs, certDomains, certReady/certError/prewarmState, handshake errors, lastError and lastStartError, runtimeState (IDLE/STARTING/RUNNING/FAILED), consecutiveStartFailures, nextRetryAtElapsedMs (elapsed-realtime retry deadline or null), retryBlocked (non-transient error latched until explicit enable/resume/heal), and a bounded redacted log tail. The auth URL is never returned. diagnostics.read; works in safe mode. healthy requires running and certReady.
 
 MCP: [`frecency_tsnet_status`](command-reference.md#frecency_tsnet_status). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 

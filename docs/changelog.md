@@ -67,11 +67,17 @@ nav_order: 10
   `FRECENCY_REMOTE_BEARER_TOKEN` is the primary client env var,
   and stale Lua/SDK-discovery/assistant-library prose removed.
 
-Developed off-device. Owed before this release is called proven:
-Gradle unit tests and merged-manifest/discovery regeneration on
-a Gradle host, then physical-device acceptance (cold
-reachability after process death, alarm-receiver delivery,
-manifest permission surface on the installed APK).
+- No MCP registry or directory identity is claimed for this
+  fork: the stale upstream `server.json` / `glama.json` identity
+  files and the registry-publish CI job were removed rather
+  than re-pointed at a new namespace.
+
+Built and unit-tested off-device (Gradle JVM unit tests,
+debug APK assembly, merged-manifest and discovery
+regeneration); physical-device acceptance is still owed
+before this release is called proven (cold reachability
+after process death, alarm-receiver delivery, manifest
+permission surface on the installed APK).
 
 ## [0.102.0] - 2026-12-20
 

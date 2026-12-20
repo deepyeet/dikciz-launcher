@@ -5745,13 +5745,6 @@
    {
     "authorities": null,
     "exported": "false",
-    "name": "org.fossify.home.dikciz.DikcizAutomationAlarmReceiver",
-    "permission": null,
-    "tag": "activity"
-   },
-   {
-    "authorities": null,
-    "exported": "false",
     "name": "org.fossify.home.dikciz.DikcizDeviceAccessActivity",
     "permission": null,
     "tag": "activity"
@@ -5799,21 +5792,21 @@
     "tag": "activity-alias"
    },
    {
-    "authorities": "eu.psyb0t.dikciz.launcher.sharefiles",
+    "authorities": "eu.psyb0t.dikciz.launcher.debug.sharefiles",
     "exported": "false",
     "name": "androidx.core.content.FileProvider",
     "permission": null,
     "tag": "provider"
    },
    {
-    "authorities": "eu.psyb0t.dikciz.launcher.androidx-startup",
+    "authorities": "eu.psyb0t.dikciz.launcher.debug.androidx-startup",
     "exported": "false",
     "name": "androidx.startup.InitializationProvider",
     "permission": null,
     "tag": "provider"
    },
    {
-    "authorities": "eu.psyb0t.dikciz.launcher.shizuku",
+    "authorities": "eu.psyb0t.dikciz.launcher.debug.shizuku",
     "exported": "true",
     "name": "rikka.shizuku.ShizukuProvider",
     "permission": "android.permission.INTERACT_ACROSS_USERS_FULL",
@@ -5837,6 +5830,13 @@
     "authorities": null,
     "exported": "false",
     "name": "org.fossify.home.dikciz.DikcizAskMuseReceiver",
+    "permission": null,
+    "tag": "receiver"
+   },
+   {
+    "authorities": null,
+    "exported": "false",
+    "name": "org.fossify.home.dikciz.DikcizAutomationAlarmReceiver",
     "permission": null,
     "tag": "receiver"
    },
@@ -5901,13 +5901,11 @@
    "android.permission.READ_EXTERNAL_STORAGE",
    "android.permission.REQUEST_DELETE_PACKAGES",
    "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
-   "android.permission.SCHEDULE_EXACT_ALARM",
    "android.permission.SYSTEM_ALERT_WINDOW",
    "android.permission.WRITE_EXTERNAL_STORAGE",
    "com.termux.permission.RUN_COMMAND",
    "moe.shizuku.manager.permission.API_V23",
-   "net.dinglisch.android.tasker.PERMISSION_RUN_TASKS",
-   "org.fossify.android.permission.WRITE_GLOBAL_SETTINGS"
+   "net.dinglisch.android.tasker.PERMISSION_RUN_TASKS"
   ]
  },
  "resultFieldAllowlists": {
