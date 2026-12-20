@@ -12,6 +12,97 @@ import java.util.concurrent.TimeUnit
 import org.json.JSONArray
 import org.json.JSONObject
 
+/**
+ * Live stdout tail for one running job (T3-3, B14). Retains the
+ * raw trailing [RAW_WINDOW_BYTES] (8 KiB tail plus 2 KiB
+ * lookbehind) so redaction runs over the whole window before the
+ * trailing 8 KiB is sliced out: a secret straddling the 8 KiB
+ * boundary is redacted whole instead of leaking its remainder.
+ * Appends arrive on shell reader threads; all state is guarded by
+ * this buffer's monitor.
+ */
+internal class LiveTailBuffer {
+    private var window = ByteArray(0)
+
+    var totalBytes: Long = 0
+        private set
+
+    var lastOutputAtMs: Long = 0
+        private set
+
+    @Synchronized
+    fun append(bytes: ByteArray, count: Int) {
+        if (count <= 0) return
+        totalBytes += count
+        lastOutputAtMs = System.currentTimeMillis()
+        val combined = ByteArray(window.size + count)
+        System.arraycopy(window, 0, combined, 0, window.size)
+        System.arraycopy(bytes, 0, combined, window.size, count)
+        window = if (combined.size > RAW_WINDOW_BYTES) {
+            combined.copyOfRange(
+                combined.size - RAW_WINDOW_BYTES, combined.size,
+            )
+        } else {
+            combined
+        }
+    }
+
+    fun appendText(text: String) {
+        val bytes = text.toByteArray(Charsets.UTF_8)
+        append(bytes, bytes.size)
+    }
+
+    @Synchronized
+    fun isEmpty(): Boolean = totalBytes == 0L
+
+    /**
+     * Redacted trailing tail: [DikcizRedaction] over the full raw
+     * window first, then the trailing [TAIL_BYTES] UTF-8 bytes,
+     * sliced on a rune boundary. Newlines survive redaction by
+     * redacting per line and rejoining (the shared redactor maps
+     * control characters to spaces within a line).
+     */
+    @Synchronized
+    fun snapshotRedactedTail(): String {
+        if (window.isEmpty()) return ""
+        // Drop a partial leading UTF-8 sequence left by the raw
+        // window slice so decoding never invents replacement
+        // characters at the seam.
+        var start = 0
+        while (start < window.size &&
+            window[start].toInt() and 0xC0 == 0x80
+        ) {
+            start += 1
+        }
+        val text = String(
+            window, start, window.size - start, Charsets.UTF_8,
+        )
+        val redacted = text.split('\n').joinToString("\n") { line ->
+            DikcizRedaction.redactText(line.removeSuffix("\r"))
+        }
+        val bytes = redacted.toByteArray(Charsets.UTF_8)
+        if (bytes.size <= TAIL_BYTES) return redacted
+        var sliceStart = bytes.size - TAIL_BYTES
+        while (sliceStart < bytes.size &&
+            bytes[sliceStart].toInt() and 0xC0 == 0x80
+        ) {
+            sliceStart += 1
+        }
+        return String(
+            bytes, sliceStart, bytes.size - sliceStart,
+            Charsets.UTF_8,
+        )
+    }
+
+    @Synchronized
+    fun truncated(): Boolean = totalBytes > TAIL_BYTES
+
+    companion object {
+        const val TAIL_BYTES = 8_192
+        const val RAW_WINDOW_BYTES = TAIL_BYTES + 2_048
+    }
+}
+
 /** Persisted results survive disconnects; interrupted operations are never replayed. */
 internal object DikcizCommandJobs {
     const val TYPE_START = "jobStart"
@@ -40,6 +131,73 @@ internal object DikcizCommandJobs {
     private val jobPattern = Regex("[a-f0-9-]{36}")
     private val records = LinkedHashMap<String, JSONObject>()
     private val tasks = ConcurrentHashMap<String, FutureTask<Unit>>()
+
+    // T3-3 (B14): live output tails and destroyable child
+    // processes, keyed by job id. The shell runners resolve the
+    // owning job from the propagated actor lineage and capture
+    // the sink/destroy callbacks explicitly into their reader
+    // threads; no ThreadLocal crosses into a collector thread.
+    private val liveTails = ConcurrentHashMap<String, LiveTailBuffer>()
+    private val activeProcesses =
+        ConcurrentHashMap<String, () -> Unit>()
+    private val tailUnsupportedJobs =
+        ConcurrentHashMap.newKeySet<String>()
+
+    const val KEY_STDOUT_TAIL = "stdoutTail"
+    const val KEY_STDOUT_TAIL_TRUNCATED = "stdoutTailTruncated"
+    const val KEY_STDOUT_TOTAL_BYTES = "stdoutTotalBytes"
+    const val KEY_LAST_OUTPUT_AT = "lastOutputAtMs"
+    const val KEY_TAIL_UNSUPPORTED_PLAY_TERMUX =
+        "tailUnsupportedOnPlayTermux"
+
+    /**
+     * Job id owning the current dispatch, from the actor lineage
+     * (a batch or sequence inside a job keeps the job wrapper).
+     */
+    internal fun currentJobId(): String? =
+        DikcizActorContext.current()?.lineage
+            ?.firstOrNull { it.kind == DikcizActorKind.Job }?.id
+
+    /**
+     * Output sink for the current job, or null outside a job.
+     * Callers capture the returned lambda explicitly into their
+     * reader threads.
+     */
+    internal fun currentOutputSink(): ((ByteArray, Int) -> Unit)? {
+        val jobId = currentJobId() ?: return null
+        val buffer = liveTails[jobId] ?: return null
+        return { bytes, count -> buffer.append(bytes, count) }
+    }
+
+    /** Forward completed text output (Termux result bundle). */
+    internal fun forwardOutputText(text: String) {
+        val jobId = currentJobId() ?: return
+        liveTails[jobId]?.appendText(text)
+    }
+
+    internal fun registerActiveProcess(
+        jobId: String,
+        destroy: () -> Unit,
+    ) {
+        activeProcesses[jobId] = destroy
+    }
+
+    internal fun unregisterActiveProcess(jobId: String) {
+        activeProcesses.remove(jobId)
+    }
+
+    /**
+     * Register the current job's child-process destroyer, when
+     * running inside a job. Returns the job id to unregister, or
+     * null outside a job.
+     */
+    internal fun registerCurrentProcess(
+        destroy: () -> Unit,
+    ): String? {
+        val jobId = currentJobId() ?: return null
+        registerActiveProcess(jobId, destroy)
+        return jobId
+    }
     private val executor = ThreadPoolExecutor(2, 2, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue(MAXIMUM_RECORDS)) { task ->
         Thread(task, "dikciz-command-job").apply { isDaemon = true }
     }
@@ -47,13 +205,13 @@ internal object DikcizCommandJobs {
 
     val DEFINITIONS = listOf(
         DikcizNativeCommands.Definition(TYPE_START, "frecency_job_start",
-            "Persist and run one ordinary Frecency command asynchronously. Required idempotencyKey prevents duplicate submissions. Results survive disconnect and process death; interrupted work is never replayed automatically. Poll jobStatus for the original complete response including permission recovery. Jobs cannot start other jobs or change remote authentication.",
+            "Persist and run one ordinary Frecency command asynchronously. Required idempotencyKey prevents duplicate submissions. Results survive disconnect and process death; interrupted work is never replayed automatically. Poll jobStatus for the original complete response including permission recovery and, for shell/termuxRun, the live redacted stdoutTail. Jobs cannot start other jobs, change remote authentication, or run taskerPersist (interactive owner-visible UI).",
             mapOf(KEY_COMMAND to JSONObject().put("type", "object").put("description", "Full ordinary command with type and its fields, optionally autoRequestPermissions."),
                 KEY_REQUEST to text("Unique caller key; changed content with the same key conflicts.", 80),
                 KEY_RETENTION to integer(1, 720, 168)), setOf(KEY_COMMAND, KEY_REQUEST), readOnly = false),
-        DikcizNativeCommands.Definition(TYPE_STATUS, "frecency_job_status", "Read persisted job state and its full original command response. interrupted means outcome unknown after process loss. No automatic retry.", mapOf(KEY_JOB to text("Job ID from jobStart.", 36)), setOf(KEY_JOB)),
+        DikcizNativeCommands.Definition(TYPE_STATUS, "frecency_job_status", "Read persisted job state and its full original command response. interrupted means outcome unknown after process loss. No automatic retry. While running, shell/termuxRun jobs also return stdoutTail (live redacted trailing 8 KiB of combined output), stdoutTailTruncated, stdoutTotalBytes and lastOutputAtMs; the final redacted tail is retained on the terminal record. Termux output arrives at completion (no streaming); on the Google Play Termux build tailUnsupportedOnPlayTermux is true and no tail is produced.", mapOf(KEY_JOB to text("Job ID from jobStart.", 36)), setOf(KEY_JOB)),
         DikcizNativeCommands.Definition(TYPE_LIST, "frecency_jobs_list", "List retained job metadata newest first. Includes queued/running/completed/failed/cancelled/interrupted state and cancellation requests; results are read separately with jobStatus.", mapOf("offset" to integer(0, DikcizNativeCommands.MAXIMUM_OFFSET, 0), "limit" to integer(1, DikcizNativeCommands.MAXIMUM_LIMIT, DikcizNativeCommands.DEFAULT_LIMIT))),
-        DikcizNativeCommands.Definition(TYPE_CANCEL, "frecency_job_cancel", "Cancel queued work or request interruption of running work. Cancellation never rolls back side effects or guarantees that Android stopped an operation. Read jobStatus for the final outcome.", mapOf(KEY_JOB to text("Job ID from jobStart.", 36)), setOf(KEY_JOB), readOnly = false),
+        DikcizNativeCommands.Definition(TYPE_CANCEL, "frecency_job_cancel", "Cancel queued work or request interruption of running work. A running shell child process is destroyed (destroy, then destroyForcibly) before the worker is interrupted. Cancellation never rolls back side effects or guarantees that Android stopped an operation. Read jobStatus for the final outcome.", mapOf(KEY_JOB to text("Job ID from jobStart.", 36)), setOf(KEY_JOB), readOnly = false),
     )
     val TYPES = setOf(TYPE_START, TYPE_STATUS, TYPE_LIST, TYPE_CANCEL)
 
@@ -67,7 +225,7 @@ internal object DikcizCommandJobs {
                 val items = records.values.filter { visibleTo(it, access, actor) }.sortedByDescending { it.getLong(KEY_CREATED) }.map(::metadata)
                 DikcizNativeCommands.page(items, request).put("total", items.size)
             }
-            TYPE_STATUS -> JSONObject(record(request, access, actor).toString()).apply { remove(KEY_FINGERPRINT); remove(KEY_REQUEST) }
+            TYPE_STATUS -> status(record(request, access, actor))
             TYPE_CANCEL -> cancel(record(request, access, actor))
             else -> DikcizNativeCommands.invalid()
         }
@@ -146,6 +304,17 @@ internal object DikcizCommandJobs {
         val id = record.getString(KEY_JOB)
         persist(record)
         records[id] = record
+        liveTails[id] = LiveTailBuffer()
+        if (command.getString("type") == DikcizBridges.TYPE_TERMUX_RUN &&
+            DikcizBridgeCommands.termuxApiInfo(context).variant ==
+            DikcizBridges.TERMUX_VARIANT_GOOGLE_PLAY
+        ) {
+            // Play Termux has no RUN_COMMAND API, so no output can
+            // ever arrive; say so on jobStatus instead of showing
+            // an eternally empty tail. The owner's run_command
+            // variant forwards its result output at completion.
+            tailUnsupportedJobs += id
+        }
         val task = FutureTask<Unit> {
             try {
                 synchronized(this) {
@@ -186,7 +355,39 @@ internal object DikcizCommandJobs {
     }
 
 
-    private fun cancel(record: JSONObject): JSONObject {
+    /**
+     * jobStatus document: persisted record plus, while queued or
+     * running, the live redacted tail. Actor scoping already ran
+     * in [record]; the tail inherits it (B14).
+     */
+    internal fun status(record: JSONObject): JSONObject {
+        val id = record.getString(KEY_JOB)
+        val document = JSONObject(record.toString()).apply {
+            remove(KEY_FINGERPRINT); remove(KEY_REQUEST)
+        }
+        val state = record.getString(KEY_STATE)
+        if (state == STATE_QUEUED || state == STATE_RUNNING) {
+            liveTails[id]?.let { buffer ->
+                document.put(KEY_STDOUT_TAIL, buffer.snapshotRedactedTail())
+                    .put(KEY_STDOUT_TAIL_TRUNCATED, buffer.truncated())
+                    .put(KEY_STDOUT_TOTAL_BYTES, buffer.totalBytes)
+                    .put(
+                        KEY_LAST_OUTPUT_AT,
+                        if (buffer.lastOutputAtMs > 0) {
+                            buffer.lastOutputAtMs
+                        } else {
+                            JSONObject.NULL
+                        },
+                    )
+            }
+            if (id in tailUnsupportedJobs) {
+                document.put(KEY_TAIL_UNSUPPORTED_PLAY_TERMUX, true)
+            }
+        }
+        return document
+    }
+
+    internal fun cancel(record: JSONObject): JSONObject {
         val id = record.getString(KEY_JOB)
         if (record.getString(KEY_STATE) == STATE_QUEUED) {
             record.put(KEY_CANCEL, true).put(KEY_STATE, STATE_CANCELLED).put("outcomeKnown", true)
@@ -195,17 +396,51 @@ internal object DikcizCommandJobs {
         } else if (record.getString(KEY_STATE) == STATE_RUNNING) {
             record.put(KEY_CANCEL, true)
             persist(record)
+            // B14: destroy the child process first; interrupting
+            // the worker alone cannot unblock a stream read.
+            activeProcesses[id]?.let { destroy ->
+                runCatching { destroy() }
+            }
             tasks[id]?.cancel(true)
         }
         return metadata(record)
     }
 
-    private fun finish(record: JSONObject) {
+    internal fun finish(record: JSONObject) {
         record.put("finishedAtMilliseconds", System.currentTimeMillis())
+        // Terminal retention (B14): snapshot the final redacted
+        // tail into the persisted record and free the live buffer.
+        val id = record.getString(KEY_JOB)
+        liveTails.remove(id)?.let { buffer ->
+            if (!buffer.isEmpty()) {
+                record.put(KEY_STDOUT_TAIL, buffer.snapshotRedactedTail())
+                    .put(KEY_STDOUT_TAIL_TRUNCATED, buffer.truncated())
+                    .put(KEY_STDOUT_TOTAL_BYTES, buffer.totalBytes)
+                    .put(KEY_LAST_OUTPUT_AT, buffer.lastOutputAtMs)
+            }
+        }
+        if (tailUnsupportedJobs.remove(id)) {
+            record.put(KEY_TAIL_UNSUPPORTED_PLAY_TERMUX, true)
+        }
+        activeProcesses.remove(id)
+        if (record.has(KEY_STDOUT_TAIL) &&
+            record.toString().toByteArray(Charsets.UTF_8).size >
+            MAXIMUM_RECORD_BYTES
+        ) {
+            // The 1 MiB record cap wins over tail retention; the
+            // drop is explicit, never silent.
+            record.remove(KEY_STDOUT_TAIL)
+                .put("stdoutTailDropped", "record_capacity")
+        }
         persist(record)
     }
 
-    private fun persist(record: JSONObject, root: File = requireNotNull(directory)) {
+    private fun persist(record: JSONObject, root: File? = directory) {
+        // Production always initializes storage in execute()
+        // before any record exists; a null directory is the
+        // unit-test seeded state, where AtomicFile is an Android
+        // stub and persistence is not under test.
+        if (root == null) return
         val bytes = record.toString().toByteArray(Charsets.UTF_8)
         if (bytes.size > MAXIMUM_RECORD_BYTES) DikcizNativeCommands.failure("job_result_too_large", "Job result exceeds retained record capacity")
         val file = AtomicFile(File(root, record.getString(KEY_JOB) + ".json"))
@@ -230,7 +465,7 @@ internal object DikcizCommandJobs {
         }
     }
 
-    private fun record(request: JSONObject, access: DikcizRemoteAccess?, actor: DikcizActor?): JSONObject {
+    internal fun record(request: JSONObject, access: DikcizRemoteAccess?, actor: DikcizActor?): JSONObject {
         val record = records[request.getString(KEY_JOB)]
             ?: DikcizNativeCommands.failure("job_not_found", "No retained command job with that ID")
         if (!visibleTo(record, access, actor)) {
@@ -240,7 +475,9 @@ internal object DikcizCommandJobs {
     }
 
     private fun metadata(record: JSONObject) = JSONObject(record.toString()).apply {
+        // The tail belongs to jobStatus, not list/start metadata.
         remove("response"); remove(KEY_FINGERPRINT); remove(KEY_REQUEST)
+        remove(KEY_STDOUT_TAIL)
     }
 
     private fun prune() {
@@ -263,11 +500,38 @@ internal object DikcizCommandJobs {
             if (!keyPattern.matches(request.getString(KEY_REQUEST))) DikcizNativeCommands.invalid("Invalid job idempotency key")
             val command = request.getJSONObject(KEY_COMMAND)
             val commandType = command.opt("type")
-            if (commandType !is String || commandType !in DikcizAutomationControlPlane.COMMAND_KEYS || commandType in TYPES || commandType == DikcizRemotePolicy.TYPE_TOKENS || commandType.startsWith("remoteAuth")) {
+            if (commandType !is String || commandType !in DikcizAutomationControlPlane.COMMAND_KEYS || commandType in TYPES || commandType == DikcizRemotePolicy.TYPE_TOKENS || commandType == DikcizTaskerPersist.TYPE || commandType.startsWith("remoteAuth")) {
                 DikcizNativeCommands.invalid("Unsupported nested job command")
             }
         }
         if (type in setOf(TYPE_STATUS, TYPE_CANCEL) && !jobPattern.matches(request.getString(KEY_JOB))) DikcizNativeCommands.invalid("Invalid job ID")
+    }
+
+    // ---- test hooks ------------------------------------------------
+    // JVM unit tests cannot construct an Android Context or use
+    // AtomicFile, so they seed records and live buffers directly
+    // and exercise status/cancel/finish against them.
+
+    @Synchronized
+    internal fun seedForTest(
+        record: JSONObject,
+        buffer: LiveTailBuffer? = null,
+        tailUnsupported: Boolean = false,
+    ) {
+        val id = record.getString(KEY_JOB)
+        records[id] = record
+        if (buffer != null) liveTails[id] = buffer
+        if (tailUnsupported) tailUnsupportedJobs += id
+    }
+
+    @Synchronized
+    internal fun resetForTest() {
+        records.clear()
+        tasks.clear()
+        liveTails.clear()
+        activeProcesses.clear()
+        tailUnsupportedJobs.clear()
+        directory = null
     }
 
     private fun text(description: String, maximum: Int) = JSONObject().put("type", "string").put("description", description).put("maxLength", maximum)

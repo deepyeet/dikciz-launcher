@@ -791,6 +791,25 @@ internal class DikcizAutomationControlPlane(
         if (command.type == TYPE_BATCH) {
             return batch(command, actor)
         }
+        if (command.type == TYPE_TASKER_PERSIST) {
+            // Interactive owner-visible UI work runs on the
+            // dispatch (background) thread, never the main thread:
+            // the sequence sleeps and polls foreground state.
+            // Routed here because the native-data router keys off
+            // DikcizBridges.TYPES, which does not carry this type.
+            val context = target.hostContext()
+                ?: throw DikcizAutomationRequestException(
+                    ERROR_VALIDATION_FAILED,
+                    "taskerPersist requires the launcher host",
+                )
+            val result = DikcizActorContext.withActor(actor) {
+                command.access?.requireCurrent()
+                DikcizBridgeCommands.execute(
+                    context, command.type, command.request, actor,
+                )
+            }
+            return target.completeResult(result)
+        }
         val result = if (target.requiresMainThread(command)) {
             // Main-thread hop propagates the originating actor unchanged.
             callOnMain {
@@ -1779,6 +1798,15 @@ internal class DikcizAutomationControlPlane(
     }
 
     private fun validateCommand(request: JSONObject, commandType: String) {
+        if (commandType == TYPE_TASKER_PERSIST) {
+            // Schema fields plus the persist-specific shape
+            // (confirmId/dryRun/timeoutMs); the native-fields path
+            // below would not reach DikcizBridgeCommands.validate
+            // for this type.
+            DikcizNativeCommands.validate(commandType, request, true)
+            DikcizTaskerPersist.validate(request)
+            return
+        }
         if (commandType in DikcizNativeCommands.FIELDS) {
             DikcizNativeCommands.validate(commandType, request, true)
             return
@@ -2965,6 +2993,7 @@ internal class DikcizAutomationControlPlane(
         const val TYPE_TAP = "tap"
         const val TYPE_UI_DUMP = "uiDump"
         const val TYPE_BATCH = DikcizBatch.TYPE
+        const val TYPE_TASKER_PERSIST = DikcizTaskerPersist.TYPE
         const val TYPE_WAIT_FOR = "waitFor"
         const val TYPE_WIDGET_GET = "widgetGet"
         const val TYPE_WIDGET_MOVE = "widgetMove"

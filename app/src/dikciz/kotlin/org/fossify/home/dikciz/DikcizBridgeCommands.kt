@@ -254,6 +254,35 @@ internal object DikcizBridgeCommands {
             setOf("xml"), readOnly = false,
         ),
         DikcizNativeCommands.Definition(
+            DikcizTaskerPersist.TYPE, DikcizTaskerPersist.TOOL,
+            "Assisted Tasker persist: make Tasker save its running configuration (taskerPut/Delete/Import " +
+                "report persisted=false) by visibly opening the Tasker editor and Backing out of it. " +
+                "Requires the Tasker bridge gate, the separate phone-only write gate, the accessibility " +
+                "second gate with a connected accessibility service, and an unlocked interactive device; " +
+                "dryRun=true reports those preconditions only. Remote callers first call without confirmId " +
+                "to create an owner-visible phone confirmation (outcome confirmation_required), the owner " +
+                "approves on the phone, then the caller repeats with confirmId within 120 seconds of " +
+                "approval; a direct owner-UI call needs no confirmation. At most two Back presses, " +
+                "stopping as soon as the observed foreground leaves Tasker; an unexpected dialog aborts " +
+                "with blocked_by_dialog and nothing is clicked. Success is outcome persist_completed " +
+                "with persisted=unverified_editor_exit and verifiedBackExit=true: the editor exit is " +
+                "observed, Tasker's own write is not independently verified. Explicit " +
+                "command.taskerPersist grant only, no bundle; cannot run inside jobStart, sequence or batch.",
+            mapOf(
+                DikcizTaskerPersist.KEY_CONFIRM_ID to text(
+                    64,
+                    "Confirmation id from the confirmation_required phase; omit on the first remote call.",
+                ),
+                DikcizTaskerPersist.KEY_DRY_RUN to bool(false),
+                DikcizTaskerPersist.KEY_TIMEOUT_MILLISECONDS to integer(
+                    DikcizTaskerPersist.MINIMUM_TIMEOUT_MILLISECONDS,
+                    DikcizTaskerPersist.MAXIMUM_TIMEOUT_MILLISECONDS,
+                    DikcizTaskerPersist.DEFAULT_TIMEOUT_MILLISECONDS,
+                ),
+            ),
+            readOnly = false,
+        ),
+        DikcizNativeCommands.Definition(
             DikcizBridges.TYPE_MUSE_STATUS, "frecency_muse_status",
             "Muse app presence as verified at runtime: installed, version, launchable, exported SEND/PROCESS_TEXT/VIEW handlers " +
                 "in the Muse package, bridge enabled, whether an owner-configured chat deep-link template is set, " +
@@ -433,6 +462,8 @@ internal object DikcizBridgeCommands {
 
     fun validate(type: String, request: JSONObject) {
         when (type) {
+            DikcizTaskerPersist.TYPE ->
+                DikcizTaskerPersist.validate(request)
             DikcizBridges.TYPE_TERMUX_RUN -> validateTermuxRun(request)
             DikcizBridges.TYPE_TASKER_RUN -> validateTaskerRun(request)
             DikcizBridges.TYPE_TASKER_GET -> {
@@ -854,6 +885,8 @@ internal object DikcizBridgeCommands {
                         ),
                     )
                 }
+            DikcizTaskerPersist.TYPE ->
+                DikcizTaskerPersist.execute(context, request, actor)
             DikcizBridges.TYPE_MUSE_STATUS -> museStatus(context, actor)
             DikcizBridges.TYPE_MUSE_OPEN -> museOpen(context, request, actor)
             DikcizBridges.TYPE_ROLES_LIST -> rolesList(context)
@@ -911,6 +944,7 @@ internal object DikcizBridgeCommands {
                 "command.taskerList", "command.taskerGet",
                 "command.taskerExport", "command.taskerPut",
                 "command.taskerDelete", "command.taskerImport",
+                "command.taskerPersist",
             )
             DikcizBridges.BRIDGE_MUSE -> setOf("command.museOpen")
             else -> setOf("command.shareSend")
@@ -1728,6 +1762,13 @@ internal object DikcizBridgeCommands {
                 )
         }
         val result = termuxResults.remove(runId) ?: JSONObject()
+        // T3-3 (B14): Termux delivers output only in the result
+        // bundle, never streamed; forward it to the owning job's
+        // live tail when this run is a job inner command.
+        result.optString("stdout").takeIf { it.isNotEmpty() }
+            ?.let(DikcizCommandJobs::forwardOutputText)
+        result.optString("stderr").takeIf { it.isNotEmpty() }
+            ?.let(DikcizCommandJobs::forwardOutputText)
         val exitCode = result.opt("exitCode") as? Int
         record.exitCode = exitCode
         record.state = when {

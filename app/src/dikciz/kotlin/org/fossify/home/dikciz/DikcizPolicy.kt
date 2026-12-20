@@ -105,6 +105,23 @@ internal object DikcizPolicy {
      */
     enum class Mode { EXECUTE, PRECHECK, PROBE }
 
+    /** A pending owner confirmation created for one tool call. */
+    data class PendingConfirmation(
+        val id: String,
+        val expiresAt: Long,
+    )
+
+    /** Outcome of consuming an approved tool confirmation. */
+    enum class ConsumeResult {
+        CONSUMED,
+        NOT_FOUND,
+        PENDING,
+        EXPIRED,
+        ACTOR_MISMATCH,
+        COMMAND_MISMATCH,
+        DIGEST_MISMATCH,
+    }
+
     /**
      * Semantic IDs of the policy dialog controls (confirmations,
      * emergency toggle). Like agent cards they require a real
@@ -2382,6 +2399,160 @@ internal object DikcizPolicy {
                 },
             )
     }
+
+    /**
+     * Create (or dedupe) a pending owner confirmation for one tool
+     * call that requires owner approval by construction, not by a
+     * policy rule (T3-3 B13: `frecency_tasker_persist`). The record
+     * rides the same store, caps, notification and phone-UI
+     * `policyConfirm` approval path as rule confirmations: pending
+     * for [PENDING_CONFIRMATION_MILLISECONDS] (10 minutes), then
+     * approved for [APPROVED_CONFIRMATION_MILLISECONDS] (120
+     * seconds) once the owner approves on the phone. Returns null
+     * when the pending caps are exhausted. The stored digest is
+     * HMAC-bound to actor, command and [bindingDigest] under a
+     * tool-confirmation domain separator, so a rule confirmation
+     * can never satisfy a tool confirmation or vice versa.
+     */
+    fun createToolConfirmation(
+        actorId: String,
+        commandType: String,
+        bindingDigest: String,
+        summary: String,
+        nowMilliseconds: Long = System.currentTimeMillis(),
+    ): PendingConfirmation? {
+        val digest = toolConfirmationDigest(
+            actorId, commandType, bindingDigest,
+        )
+        synchronized(lock) {
+            pruneConfirmationsLocked(nowMilliseconds)
+            confirmations.firstOrNull { record ->
+                record.optBoolean("toolConfirmation") &&
+                    record.optString("digest") == digest &&
+                    record.optString("status") == "pending"
+            }?.let { existing ->
+                return PendingConfirmation(
+                    existing.optString("id"),
+                    existing.optLong("expiresAt"),
+                )
+            }
+            val live = confirmations.filter { record ->
+                record.optString("status") == "pending" ||
+                    record.optString("status") == "approved"
+            }
+            if (live.size >= MAXIMUM_PENDING_CONFIRMATIONS ||
+                live.count { record ->
+                    record.optString("actorKey")
+                        .ifEmpty { record.optString("actor") } ==
+                        actorId
+                } >= MAXIMUM_PENDING_PER_ACTOR
+            ) {
+                return null
+            }
+            val id = UUID.randomUUID().toString()
+            val expiresAt =
+                nowMilliseconds + PENDING_CONFIRMATION_MILLISECONDS
+            val record = JSONObject()
+                .put("id", id)
+                .put("digest", digest)
+                .put("bindingDigest", bindingDigest)
+                .put("toolConfirmation", true)
+                .put("status", "pending")
+                .put("actor", actorId)
+                .put("actorKey", actorId)
+                .put("actorKind", "")
+                .put("target", commandType)
+                .put("ruleId", "")
+                .put(
+                    "summary",
+                    summary.take(240)
+                        .filterNot(Char::isISOControl),
+                )
+                .put("createdAt", nowMilliseconds)
+                .put("expiresAt", expiresAt)
+            confirmations += record
+            persistRecordsLocked(
+                "policy-confirmations.json", "confirmations",
+                confirmations,
+            )
+            applicationContext?.let { notifyConfirmation(it, record) }
+            return PendingConfirmation(id, expiresAt)
+        }
+    }
+
+    /**
+     * Consume one approved tool confirmation exactly once. The
+     * record must be a tool confirmation (never a rule record),
+     * approved on the phone, inside the 120-second approved TTL,
+     * and bound to the exact [actorId], [commandType] and
+     * [bindingDigest]. Consumption removes the record, so replay
+     * of the same id is refused as [ConsumeResult.NOT_FOUND]. A
+     * mismatch never consumes the record: the rightful caller can
+     * still present it inside the approved window.
+     */
+    fun consumeToolConfirmation(
+        confirmId: String,
+        actorId: String,
+        commandType: String,
+        bindingDigest: String,
+        nowMilliseconds: Long = System.currentTimeMillis(),
+    ): ConsumeResult {
+        synchronized(lock) {
+            pruneConfirmationsLocked(nowMilliseconds)
+            val record = confirmations.firstOrNull { candidate ->
+                candidate.optBoolean("toolConfirmation") &&
+                    candidate.optString("id") == confirmId
+            } ?: return ConsumeResult.NOT_FOUND
+            if (record.optString("actorKey") != actorId) {
+                return ConsumeResult.ACTOR_MISMATCH
+            }
+            if (record.optString("target") != commandType) {
+                return ConsumeResult.COMMAND_MISMATCH
+            }
+            if (record.optString("bindingDigest") != bindingDigest ||
+                record.optString("digest") != toolConfirmationDigest(
+                    actorId, commandType, bindingDigest,
+                )
+            ) {
+                return ConsumeResult.DIGEST_MISMATCH
+            }
+            when (record.optString("status")) {
+                "pending" -> {
+                    return if (
+                        record.optLong("expiresAt") > nowMilliseconds
+                    ) {
+                        ConsumeResult.PENDING
+                    } else {
+                        ConsumeResult.EXPIRED
+                    }
+                }
+                "approved" -> {
+                    if (record.optLong("approvedUntil") <=
+                        nowMilliseconds
+                    ) {
+                        return ConsumeResult.EXPIRED
+                    }
+                }
+                else -> return ConsumeResult.NOT_FOUND
+            }
+            confirmations.remove(record)
+            persistRecordsLocked(
+                "policy-confirmations.json", "confirmations",
+                confirmations,
+            )
+            return ConsumeResult.CONSUMED
+        }
+    }
+
+    private fun toolConfirmationDigest(
+        actorId: String,
+        commandType: String,
+        bindingDigest: String,
+    ): String = hmacHex(
+        listOf(
+            "tool-confirmation", actorId, commandType, bindingDigest,
+        ).joinToString("\n"),
+    )
 
     private val OVERRIDE_KEYS = setOf(
         "minutesOfDay", "dayOfWeek", "screenOn", "keyguardLocked",
