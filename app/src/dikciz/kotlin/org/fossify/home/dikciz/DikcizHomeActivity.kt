@@ -99,8 +99,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-class DikcizHomeActivity : Activity(),
-    DikcizControlPlaneRuntime.UiDelegate {
+class DikcizHomeActivity : Activity() {
 
 
     private class AppGroupTile(context: Context, val widget: AppGroupHomeWidget) : LinearLayout(context) {
@@ -627,7 +626,7 @@ class DikcizHomeActivity : Activity(),
         // the runtime re-registers its callbacks when the
         // listeners keep running past this activity.
         DikcizControlPlaneRuntime.onUiAttached(
-            this,
+            uiDelegate,
             // Real release version (dikciz flavor versionName is
             // the repo VERSION file), not the "1.0.0" fallback.
             serverVersion = BuildConfig.VERSION_NAME,
@@ -662,91 +661,94 @@ class DikcizHomeActivity : Activity(),
 
     // ---- T3-1 UI delegate (runtime-owned control plane) ----
 
-    override val uiInstanceId: String
-        get() = automationInstanceID
+    private val uiDelegate =
+        object : DikcizControlPlaneRuntime.UiDelegate {
+            override val uiInstanceId: String
+                get() = automationInstanceID
 
-    override fun snapshot(): JSONObject = automationSnapshot()
+            override fun snapshot(): JSONObject = automationSnapshot()
 
-    internal override fun executeCommand(
-        command: DikcizAutomationCommand,
-    ): JSONObject {
-        return try {
-            DikcizActivityLaunches.capture {
-                executeAutomationCommand(command)
-            }
-        } catch (exception: DikcizAutomationRequestException) {
-            val recovery = permissionRequests.forFailure(
-                exception.code, command.autoRequestPermissions,
-            ) ?: throw exception
-            throw DikcizAutomationRequestException(
-                exception.code, exception.message.orEmpty(), recovery,
-            )
+                override fun executeCommand(
+                command: DikcizAutomationCommand,
+            ): JSONObject {
+                return try {
+                    DikcizActivityLaunches.capture {
+                        executeAutomationCommand(command)
+                    }
+                } catch (exception: DikcizAutomationRequestException) {
+                    val recovery = permissionRequests.forFailure(
+                        exception.code, command.autoRequestPermissions,
+                    ) ?: throw exception
+                    throw DikcizAutomationRequestException(
+                        exception.code, exception.message.orEmpty(), recovery,
+                    )
+                }
         }
-    }
 
-    override fun responseSentUi(commandType: String, result: JSONObject) {
-        if (commandType !in
-            DikcizDeviceInspection.RESPONSE_COMMAND_TYPES
-        ) {
-            return
+            override fun responseSentUi(commandType: String, result: JSONObject) {
+                if (commandType !in
+                    DikcizDeviceInspection.RESPONSE_COMMAND_TYPES
+                ) {
+                    return
+                }
+                if (result.optString("state") == "already_active") return
+                mainHandler.post {
+                    if (isDestroyed || isFinishing ||
+                        isRemoteRestartScheduled
+                    ) {
+                        return@post
+                    }
+                    isRemoteRestartScheduled = true
+                    if (commandType ==
+                        DikcizDeviceInspection.TYPE_LAUNCHER_HANDOFF
+                    ) {
+                        performLauncherHandoff(
+                            result.getString(
+                                DikcizDeviceInspection.KEY_PACKAGE_NAME,
+                            ),
+                        )
+                        return@post
+                    }
+                    dikcizLogger.info("remote_restart_started")
+                    intent.putExtra(
+                        EXTRA_SAFE_MODE,
+                        result.optBoolean(
+                            DikcizAutomationControlPlane.KEY_SAFE_MODE,
+                        ),
+                    )
+                    recreate()
+                }
         }
-        if (result.optString("state") == "already_active") return
-        mainHandler.post {
-            if (isDestroyed || isFinishing ||
-                isRemoteRestartScheduled
-            ) {
-                return@post
-            }
-            isRemoteRestartScheduled = true
-            if (commandType ==
-                DikcizDeviceInspection.TYPE_LAUNCHER_HANDOFF
-            ) {
-                performLauncherHandoff(
-                    result.getString(
-                        DikcizDeviceInspection.KEY_PACKAGE_NAME,
-                    ),
-                )
-                return@post
-            }
-            dikcizLogger.info("remote_restart_started")
-            intent.putExtra(
-                EXTRA_SAFE_MODE,
-                result.optBoolean(
-                    DikcizAutomationControlPlane.KEY_SAFE_MODE,
-                ),
-            )
-            recreate()
+
+            override fun configurationAvailable(): Boolean =
+                homeConfiguration != null && !isConfigurationErrorVisible
+
+            override fun isActivityStartedUi(): Boolean = isActivityStarted
+
+            override fun onKeepaliveDisabledUi() {
+                dikcizLogger.info(EVENT_CONTROL_KEEPALIVE_DISABLED)
         }
-    }
 
-    override fun configurationAvailable(): Boolean =
-        homeConfiguration != null && !isConfigurationErrorVisible
-
-    override fun isActivityStartedUi(): Boolean = isActivityStarted
-
-    override fun onKeepaliveDisabledUi() {
-        dikcizLogger.info(EVENT_CONTROL_KEEPALIVE_DISABLED)
-    }
-
-    override fun onControlPlaneServiceStartedUi() {
-        mainHandler.post {
-            if (!isDestroyed && !isFinishing) {
-                startControlPlanesIfNeeded()
-            }
+            override fun onControlPlaneServiceStartedUi() {
+                mainHandler.post {
+                    if (!isDestroyed && !isFinishing) {
+                        startControlPlanesIfNeeded()
+                    }
+                }
         }
-    }
 
-    override fun onNetworkChangedUi() = onLifecycleNetworkChanged()
+            override fun onNetworkChangedUi() = onLifecycleNetworkChanged()
 
-    override fun scheduleControlConfigurationRefreshUi() =
-        scheduleControlConfigurationRefresh()
+            override fun scheduleControlConfigurationRefreshUi() =
+                scheduleControlConfigurationRefresh()
 
-    override fun healControlPlanesUi(reason: String) =
-        healControlPlanes(reason)
+            override fun healControlPlanesUi(reason: String) =
+                healControlPlanes(reason)
 
-    override fun startControlPlanesUi() = startControlPlanesIfNeeded()
+            override fun startControlPlanesUi() = startControlPlanesIfNeeded()
 
-    override fun restartControlPlanesUi() = restartControlPlanes()
+            override fun restartControlPlanesUi() = restartControlPlanes()
+        }
 
     override fun onStart() {
         super.onStart()
