@@ -304,7 +304,7 @@ For a specific failure, use the [documentation index](index.md), [command schema
 
 ## Complete template gallery
 
-These captures show the bundled documents as separate WebViews. The starter above shows the normal mixed-size layout. Data sources, required access and intended spans are listed in the [template catalog](starter-home.md#complete-bundled-widget-catalog). Action templates wait for a tap; a screenshot of their controls does not prove the effect ran.
+These captures show the bundled documents as separate WebViews. The starter above shows the normal mixed-size layout. Data sources, required access and intended spans are listed in the [template catalog](starter-home.md#bundled-widget-catalog). Action templates wait for a tap; a screenshot of their controls does not prove the effect ran.
 
 <details>
 <summary>Show the captured HTML templates</summary>

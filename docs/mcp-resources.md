@@ -35,7 +35,6 @@ enabled and the caller has no access.
 
 This shows the method and parameters only. A real request needs the JSON-RPC envelope and its protocol mode: modern request metadata/routing headers, or a negotiated legacy session. Existing clients handle those details. `resources/templates/list` returns the `frecency://tools/{name}` template. These packaged resources do not advertise subscriptions or list-change notifications.
 
-SIM reads have a dedicated [numbers and permissions guide](https://github.com/psyb0t/dikciz-launcher/blob/main/app/src/dikciz/assets/mcp/guides/sim.md).
 
 
 ## Use the supplied client

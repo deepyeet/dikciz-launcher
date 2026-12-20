@@ -26,7 +26,7 @@ Use the [main tutorial](tutorial.md) for the complete first-run path and the [ho
 
 ## First run and version
 
-Cold start goes straight to the home screen; there is no startup splash. The launcher controls show the serving version, so release and debug installs can be distinguished. Installation and shared-storage setup are in the [home user guide](user-guide.md#install-dikciz-and-make-it-your-home-screen).
+Cold start goes straight to the home screen; there is no startup splash. The launcher controls show the serving version, so release and debug installs can be distinguished. Installation and shared-storage setup are in the [home user guide](user-guide.md#install-frecency-and-make-it-your-home-screen).
 
 <details>
 <summary>View the screens</summary>
@@ -138,12 +138,6 @@ Open Settings, Diagnostics, Command activity. Choose the activity filter to insp
 <p><a href="images/screens/resources.png"><img src="images/screens/resources.png" alt="Resource measurements" width="280"></a><br>Resource measurements.</p>
 
 <p><a href="images/screens/resource-confirmation.png"><img src="images/screens/resource-confirmation.png" alt="Pause confirmation" width="280"></a><br>Pause confirmation.</p>
-
-<p><a href="images/screens/rule-list.png"><img src="images/screens/rule-list.png" alt="Saved visual rules" width="280"></a><br>Saved visual rules.</p>
-
-<p><a href="images/screens/rule-editor-top.png"><img src="images/screens/rule-editor-top.png" alt="Rule trigger and condition" width="280"></a><br>Rule trigger and condition.</p>
-
-<p><a href="images/screens/rule-editor-test.png"><img src="images/screens/rule-editor-test.png" alt="Rule preview" width="280"></a><br>Rule preview.</p>
 
 <p><a href="images/screens/activity-filter.png"><img src="images/screens/activity-filter.png" alt="Activity outcome filters" width="280"></a><br>Activity outcome filters.</p>
 
