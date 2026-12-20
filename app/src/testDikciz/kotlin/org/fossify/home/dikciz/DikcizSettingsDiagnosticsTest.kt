@@ -581,6 +581,8 @@ class DikcizSettingsDiagnosticsTest {
         // Settings root takes a SettingsBack (Keep variant), the
         // import confirmation does not double-push the manager,
         // A null bundle actor denies.
+        // T3-2: settings dialogs / command handlers moved to
+        // extension files; guard the union of the three.
         val relative = "src/dikciz/kotlin/org/fossify/home/dikciz/" +
             "DikcizHomeActivity.kt"
         var dir: File? = File(System.getProperty("user.dir"))
@@ -593,11 +595,14 @@ class DikcizSettingsDiagnosticsTest {
             dir = dir.parentFile
         }
         assertTrue("DikcizHomeActivity.kt not found", source != null)
-        val text = source!!.readText()
+        val dir2 = source!!.parentFile
+        val text = source!!.readText() +
+            File(dir2, "DikcizSettingsDialogs.kt").readText() +
+            File(dir2, "DikcizHomeCommandHandlers.kt").readText()
         assertFalse(text.contains("SettingsBack.To(::"))
         assertTrue(
             text.contains(
-                "fun showSettingsDialog(" +
+                "fun DikcizHomeActivity.showSettingsDialog(" +
                     "settingsBack: SettingsBack = SettingsBack.Clear)",
             ),
         )
