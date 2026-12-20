@@ -1217,6 +1217,15 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
                 )
                 scheduleDetachedPoll()
             }
+            if (!uiAttached && !controlPlanesStarted) {
+                // Destroyed before the activity start path ran:
+                // keepalive still owes headless listeners. A
+                // recreating activity re-attaches first and the
+                // posted check then no-ops.
+                mainHandler.post {
+                    if (!uiAttached) startControlPlanes()
+                }
+            }
         }
         // A stop decision is applied by the caller after its
         // identity-guarded tsnet stop, so the guarded stop still
