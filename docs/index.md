@@ -60,12 +60,12 @@ Use the [tutorial](tutorial.md) for installation and first steps, or choose a ta
 | Look up every discovered MCP input schema | [Command reference](command-reference.md) |
 | Check implemented, partial, planned and platform-restricted capabilities | [Coverage](capability-coverage.md) |
 | Inspect release changes and migration notes | [Changelog](changelog.md) |
-| Build and maintain source or the documentation website | [Source development](source-development.md), [documentation site](documentation-site.md) |
+| Build and maintain source or the documentation website | [Source development](source-development.md), [documentation site](documentation-site.md), [automation service audit](automation-service-audit.md) |
 | Build, test and understand product architecture | [Source](https://github.com/psyb0t/dikciz-launcher/blob/main/app/src/dikciz/README.md), [scripts](https://github.com/psyb0t/dikciz-launcher/blob/main/scripts/README.md), [tests](https://github.com/psyb0t/dikciz-launcher/blob/main/tests/README.md), [contributing](https://github.com/psyb0t/dikciz-launcher/blob/main/CONTRIBUTING.md) |
 
 ## Outcome rules
 
-A transport reply proves only what its result states. Accepted intents are not verified app launches; submitted SMS is not carrier delivery; an install session is not a completed installation; submitted torch/vibration is not measured physical output. Read the terminal status or observed effect documented for that operation.
+A transport reply proves only what its result states. Accepted intents are not verified app launches; a dispatched bridge task is not a completed external effect; a queued command is not a delivered event. Read the terminal status or observed effect documented for that operation.
 
 Android permissions, special access, roles, hardware, foreground state and system privilege are independent checks. A manifest declaration is not an implementation or grant. Missing capability is explicit. Root shell is optional privileged access, not a portable replacement for ordinary Android APIs.
 
