@@ -11,8 +11,9 @@ parent: "Source development"
 Audit of `DikcizAutomationService` at 0.104.0 (2026-12-20), done
 before any simplification is attempted. Nothing was deleted or
 changed for this audit; every verdict below is a recommendation
-for a separate, owner-approved change. The service is 1,732 lines
-plus the 40-line `DikcizAutomationAlarmReceiver` in the same file.
+for a separate, owner-approved change. The file is 1,732 lines
+in total, including the `DikcizAutomationAlarmReceiver` at its
+end (from line 1692).
 
 ## What the service is for
 
@@ -44,10 +45,12 @@ it.
 
 ## Event sources the service produces
 
-17 of the 27 `DikcizAutomationEventType` values originate here.
-Registration is subscription-gated per type (a source with no
-subscriber is not registered), with the one exception noted for
-`packageChanged`.
+The service produces 17 of the 27 `DikcizAutomationEventType`
+values: it is the sole producer of 16 of them and one of two
+producers of `packageChanged` (the other is the Home Activity's
+package receiver; see the journal section). Registration is
+subscription-gated per type (a source with no subscriber is not
+registered), with the one exception noted for `packageChanged`.
 
 | Event | Android mechanism | Extra gate |
 | --- | --- | --- |
@@ -60,7 +63,7 @@ subscriber is not registered), with the one exception noted for
 | `screen` | `ACTION_SCREEN_ON` / `SCREEN_OFF` | none |
 | `userPresent` | `ACTION_USER_PRESENT` | none |
 | `nightMode`, `deviceConfiguration` | `onConfigurationChanged` + initial emit at configure time | none |
-| `packageChanged` | `ACTION_PACKAGE_ADDED/CHANGED/REMOVED/REPLACED` with `package` scheme | **always registered while the service runs**, not subscription-gated (journal-always, below) |
+| `packageChanged` | `ACTION_PACKAGE_ADDED/CHANGED/REMOVED/REPLACED` with `package` scheme | **always registered while the service runs**, not subscription-gated (journal-always, below); `DikcizHomeActivity` registers a second receiver for the same four actions while it exists, and `DikcizChangeFeed` dedupes the two paths |
 | `connectivity` | `registerDefaultNetworkCallback` | `ACCESS_NETWORK_STATE` |
 | `thermalStatus` | `PowerManager` thermal listener (API 29+) + initial emit | none |
 | `calendarEvent` | `ContentObserver` on `CalendarContract`, reconciled against hashed signatures (256-record cap) | `READ_CALENDAR` **and** data-surface enrolment, rechecked at every dispatch |
@@ -90,9 +93,22 @@ projections when they render. The only bundled event
 subscriptions in the tree are the two starter-home
 `packageChanged` entries above.
 
-So the bundled widgets justify exactly one service source
-(`packageChanged`, so the app lists refresh when packages
-change). Every other source exists for owner-written widgets and
+So no bundled widget consumes any service source directly —
+not even `packageChanged`: neither `quick-apps` nor
+`frecency-apps` registers an `onEvent`/`frecency-event`
+listener. App-list refresh on package change does not flow
+through those subscriptions; it is driven by the Home
+Activity's package receiver (catalogue invalidation, icon
+eviction, dock refresh) plus the widgets' own refresh paths
+(`frecency-apps` on its timer and visibility changes,
+`quick-apps` loading the catalogue when it becomes ready).
+The starter subscriptions' real effect is indirect: they keep
+the foreground service — and thus background journaling of
+`packageChanged` when the Home Activity is destroyed, and
+every other subscribed source — alive on a fresh install.
+That keep-alive role, not list refresh, is what a decision to
+drop the starter subscriptions would actually trade away.
+Every source otherwise exists for owner-written widgets and
 remote clients reading the journal. That is the documented
 product surface (widgets subscribe to battery, screen,
 connectivity, calendar, contacts, alarms and more), not dead
@@ -111,21 +127,32 @@ metadata (`configChanged`, `packageChanged`, `appLaunched`,
 `agentCardPosted`, `agentCardAction`, `profileChanged`): a named
 consumer can rely on them without any widget subscribing. Five
 of the six are produced in-process at action time. The sixth,
-`packageChanged`, is produced only by this service's package
-receiver — which is always registered **while the service
-runs**, but the service itself runs only when some widget holds
-a non-custom subscription. On the starter home that condition
-holds, so the feed works; on a home with no event subscriptions
-at all, `packageChanged` silently stops being journaled even
-though it is in the journal-always set. That coupling is the
-audit's one real finding: either the journal-always promise for
-`packageChanged` should be documented as conditional on the
-service running, or package listening should be decoupled from
-the subscription requirement (which would keep a foreground
-service alive on every install, a visible cost). This audit
-recommends documenting the condition first and letting the owner
-decide whether the always-on cost is worth it; it does not
-change the behavior.
+`packageChanged`, has two producers, both calling
+`DikcizChangeFeed.packageChanged` for the same four package
+actions: this service's package receiver, always registered
+**while the service runs**, and
+`DikcizHomeActivity.appGroupPackageReceiver`, registered in
+`onCreate` and unregistered in `onDestroy`. `DikcizChangeFeed`
+dedupes the two paths (2-second window per change and
+package), so a broadcast both receivers hear is journaled
+once. `packageChanged` is therefore journaled whenever the
+Home Activity exists **or** the service runs — including on a
+home with no event subscriptions at all, as long as the
+Activity has not been destroyed. It stops only when both are
+gone: the Activity destroyed and no non-custom subscription
+keeping the service up (or the process dead). That narrower
+both-gone gap is the audit's one real finding: either the
+journal-always promise for `packageChanged` should be
+documented as conditional on the Activity existing or the
+service running, or package listening should be decoupled
+from both (which would keep a foreground service alive on
+every install, a visible cost, to cover the case where the
+launcher itself is not running). On the starter home the
+`packageChanged` subscriptions already keep the service up,
+so the both-gone case does not arise there. This audit
+recommends documenting the condition first and letting the
+owner decide whether the always-on cost is worth closing the
+both-gone gap; it does not change the behavior.
 
 For non-journal-always types the journal is honest by
 construction: an event is recorded only if a configured source
@@ -149,12 +176,17 @@ death. Keep it as is.
 Keep, unchanged:
 
 - The service itself and its per-source registration isolation.
-  It is the sole producer of 17 event types, and its
-  subscription gating means an unused source costs nothing.
+  It is the sole producer of 16 event types and co-producer
+  (with the Home Activity receiver, deduped in the change
+  feed) of `packageChanged`; its subscription gating means an
+  unused source costs nothing.
 - The package receiver's always-register rule while the service
   runs, and the starter `packageChanged` subscriptions that keep
-  the service (and therefore the journal feed) alive on a fresh
-  install.
+  the foreground service alive on a fresh install — which is
+  what keeps `packageChanged` journaled in the background when
+  the Home Activity is destroyed. Their value is that
+  keep-alive, not app-list refresh, which neither subscribing
+  widget listens for.
 - The calendar/contacts double gate (Android permission plus
   data-surface enrolment, rechecked at dispatch). Neither alone
   enables an observer.
@@ -166,9 +198,11 @@ Keep, unchanged:
 Candidate-simplify, only as separate owner-approved changes:
 
 - Document (or decouple) the conditional journal-always
-  `packageChanged` feed described above. This is a contract
-  wording fix first, a behavior change only if the owner wants
-  the always-on foreground service.
+  `packageChanged` feed described above: journaled while the
+  Home Activity exists or the service runs, silent only when
+  both are gone. This is a contract wording fix first, a
+  behavior change only if the owner wants the always-on
+  foreground service to close that both-gone gap.
 - Calendar reconciliation is the most complex source (signature
   map, 256-record cap, per-event payloads) while contacts is a
   bare change ping, because the agenda projection is pull-based
@@ -181,15 +215,22 @@ Candidate-simplify, only as separate owner-approved changes:
   reconfigure can repeat values a widget already has; coalescing
   keys already bound the damage. Leave unless a widget shows a
   real problem.
-- Sources with no bundled consumer (everything except
-  `packageChanged`) should be reviewed against actual owner
+- Sources with no bundled consumer (all of them, including
+  `packageChanged`, whose starter subscriptions are a
+  foreground-service keep-alive rather than a widget data
+  path) should be reviewed against actual owner
   configurations before any deprecation; this audit found no
   evidence they are unused, only that the bundled widgets do
   not use them.
 
 No source was found that is registered unconditionally without
-a journal or starter-home reason, no source bypasses its
-permission or enrolment gate, and no event type is produced by
-two competing paths. The service is large because it is 17
+a journal or starter-home reason, and no source bypasses its
+permission or enrolment gate. Exactly one event type,
+`packageChanged`, is produced by two paths — the service
+receiver and the Home Activity receiver — and they are
+complementary, not competing: the change feed dedupes them
+into a single journal entry, and each covers the other's
+absence (Activity destroyed, or service stopped for lack of
+subscriptions). The service is large because it is 17
 small adapters with failure isolation, not because it carries
 removed-feature weight.
