@@ -15,7 +15,6 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- Usage access is granted in Android Settings and checked through AppOps. -->
@@ -87,6 +86,18 @@
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="29" />
+    <!-- FT-6 manifest hygiene (0.103.0, strictly narrowing,
+         merged total 24 -> 22): SCHEDULE_EXACT_ALARM is no
+         longer declared (automation uses inexact
+         setAndAllowWhileIdle only; no setExact*/setAlarmClock
+         call exists), and the Fossify commons library's leaked
+         WRITE_GLOBAL_SETTINGS declaration is suppressed here
+         so it cannot re-enter the merged manifest. The
+         ExactAlarms device-access requirement stays in the
+         schema and reports unavailable while undeclared. -->
+    <uses-permission
+        android:name="org.fossify.android.permission.WRITE_GLOBAL_SETTINGS"
+        tools:node="remove" />
 
     <queries>
         <!-- T6 bridge targets (design R7). QUERY_ALL_PACKAGES is
@@ -180,8 +191,11 @@
             android:taskAffinity="${applicationId}.deviceAccess"
             android:theme="@style/LauncherTheme" />
 
-        <activity
-
+        <!-- BroadcastReceiver subclass; was misdeclared as an
+             activity, so AlarmManager broadcasts could never
+             reach it. Non-exported: only Frecency's own
+             PendingIntent delivers to it. -->
+        <receiver
             android:name=".dikciz.DikcizAutomationAlarmReceiver"
             android:exported="false" />
 

@@ -200,9 +200,20 @@ def event_surface():
 def manifest_surface(path):
     tree = ET.parse(path)
     root = tree.getroot()
+    # tools:node="remove" on <uses-permission> suppresses a
+    # permission leaked in by a library/base manifest (FT-6:
+    # org.fossify.android.permission.WRITE_GLOBAL_SETTINGS).
+    # Pin suppressions separately, like removed components,
+    # instead of mistaking them for live permissions.
     permissions = sorted(
         element.get(ANDROID + "name")
         for element in root.iter("uses-permission")
+        if element.get(TOOLS + "node") != "remove"
+    )
+    removed_permissions = sorted(
+        element.get(ANDROID + "name")
+        for element in root.iter("uses-permission")
+        if element.get(TOOLS + "node") == "remove"
     )
     components = []
     for tag in ("activity", "activity-alias", "service", "receiver", "provider"):
@@ -219,6 +230,7 @@ def manifest_surface(path):
                 "removed": element.get(TOOLS + "node") == "remove",
             })
     return {"permissions": permissions,
+            "removedPermissions": removed_permissions,
             "components": sorted(components, key=lambda c: (c["tag"], c["name"] or ""))}
 
 
@@ -332,6 +344,18 @@ def _manifest_widening(name, old, new, problems):
     added = set(new["permissions"]) - set(old["permissions"])
     if added:
         problems.append(f"manifest {name} permissions widened: {sorted(added)}")
+    # Adding a tools:node="remove" permission suppression narrows
+    # (never widens); dropping an existing suppression widens,
+    # because the suppressed library permission can re-enter the
+    # merged manifest. Snapshots predating removedPermissions
+    # (and merged-manifest surfaces, which have no tools:node)
+    # read as an empty suppression set.
+    unsuppressed = (set(old.get("removedPermissions", []))
+                    - set(new.get("removedPermissions", [])))
+    if unsuppressed:
+        problems.append(
+            f"manifest {name} permission suppression removed: "
+            f"{sorted(unsuppressed)}")
     old_components = {(c["tag"], c["name"]): c for c in old["components"]}
     for component in new["components"]:
         prior = old_components.get((component["tag"], component["name"]))
