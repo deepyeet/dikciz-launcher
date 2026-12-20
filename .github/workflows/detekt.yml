@@ -1,0 +1,79 @@
+# Detekt gate (PLAN-REMAINDER.md v4 T3-4).
+#
+# Runs ./gradlew :app:detekt with the frozen baseline
+# app/detekt-baseline.xml (136 entries, maxIssues: 0 in
+# detekt.yml). A new violation fails the job; the baseline is
+# never regenerated in CI to hide one.
+#
+# Scope, measured 2026-12-20 at 0.104.0 (d93194e): the detekt
+# task analyzes the 42 Kotlin files of the upstream `main`
+# source set only. The 170-file `dikciz` product flavor is not
+# in the task's source yet; pointing detekt at it under the
+# current config reports 3,333 findings (2,598 unique
+# signatures), so widening the gate is a separate owner
+# decision with its own baseline, not a silent config change
+# here. The path filter still includes every Kotlin file so a
+# change that touches the analyzed set always runs the gate.
+# No Compose ruleset is wired: detekt.yml only exempts
+# @Composable/@Preview from a few rules, and the tree has no
+# Compose code.
+#
+# Never triggers pipeline.yml release or signing paths; no
+# secrets, safe on fork PRs.
+name: detekt
+
+on:
+  push:
+    paths:
+      - "app/src/**/*.kt"
+      - "detekt.yml"
+      - "app/detekt-baseline.xml"
+      - "app/build.gradle.kts"
+      - "build.gradle.kts"
+      - "gradle/libs.versions.toml"
+      - "settings.gradle.kts"
+      - "gradle.properties"
+      - "gradle/wrapper/**"
+      - ".github/workflows/detekt.yml"
+  pull_request:
+    paths:
+      - "app/src/**/*.kt"
+      - "detekt.yml"
+      - "app/detekt-baseline.xml"
+      - "app/build.gradle.kts"
+      - "build.gradle.kts"
+      - "gradle/libs.versions.toml"
+      - "settings.gradle.kts"
+      - "gradle.properties"
+      - "gradle/wrapper/**"
+      - ".github/workflows/detekt.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: detekt-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  detekt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - uses: actions/setup-java@3a4f6e1af504cf6a31855fa899c6aa5355ba6c12 # v4.7.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install pinned Android SDK platform
+        # AGP needs platforms;android-36 (compileSdk = 36) to
+        # configure :app even though detekt itself does no type
+        # resolution. Install it explicitly, as tsnet-check.yml
+        # does, instead of assuming the runner image ships it
+        # with licenses accepted.
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-36"
+      - name: Run detekt against the frozen baseline
+        run: ./gradlew :app:detekt --no-daemon

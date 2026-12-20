@@ -99,7 +99,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
+class DikcizHomeActivity : Activity() {
 
 
     private class AppGroupTile(context: Context, val widget: AppGroupHomeWidget) : LinearLayout(context) {
@@ -196,10 +196,15 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private lateinit var appWidgetHost: AppWidgetHost
     private lateinit var appWidgetManager: AppWidgetManager
     private lateinit var widgetPickerCatalogue: DikcizWidgetPickerCatalogue
-    private lateinit var homeConfigStore: HomeConfigStore
+    private val homeConfigStore: HomeConfigStore
+        get() = DikcizControlPlaneRuntime.homeConfigStore
     private lateinit var dikcizThemeStore: DikcizThemeStore
-    private lateinit var automationControlPlane: DikcizAutomationControlPlane
-    private lateinit var mcpControlPlane: DikcizMcpControlPlane
+    // T3-1: planes are runtime-owned and survive this activity
+    // while the keepalive conditions hold.
+    private val automationControlPlane: DikcizAutomationControlPlane
+        get() = DikcizControlPlaneRuntime.automationControlPlane
+    private val mcpControlPlane: DikcizMcpControlPlane
+        get() = DikcizControlPlaneRuntime.mcpControlPlane
 
     // This instance's accessibility remote-demand provider, kept
     // for identity comparison on destroy: a recreated activity
@@ -211,15 +216,32 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     // poll-chain guard. A recreated instance gets a fresh
     // supervisor; the outgoing instance must not clear the
     // incoming one's restartCallback or stop its tsnet node.
-    private val tsnetSupervisor = DikcizTsnetSupervisor()
+    // T3-1: the supervisor is runtime-owned (process-scoped);
+    // this activity reads/writes the same instance.
+    private val tsnetSupervisor: DikcizTsnetSupervisor
+        get() = DikcizControlPlaneRuntime.tsnetSupervisor
     private var authRestartCallback: (() -> Unit)? = null
     private var lifecycleHealCallback: (() -> JSONObject)? = null
-    private var controlConfigurationPollScheduled = false
-    private val deviceFiles by lazy { DikcizDeviceFiles(this, dikcizLogger) }
-    private val nativeData by lazy { DikcizNativeData(this, dikcizLogger) }
-    private lateinit var dikcizLogger: DikcizLogger
-    private lateinit var remoteAccessAuth: DikcizRemoteAccessAuth
-    private lateinit var controlPorts: DikcizControlPorts
+    private var controlConfigurationPollScheduled: Boolean
+        get() = DikcizControlPlaneRuntime
+            .controlConfigurationPollScheduled
+        set(value) {
+            DikcizControlPlaneRuntime
+                .controlConfigurationPollScheduled = value
+        }
+    private val deviceFiles by lazy {
+        DikcizDeviceFiles(applicationContext, dikcizLogger)
+    }
+    private val nativeData by lazy {
+        DikcizNativeData(applicationContext, dikcizLogger)
+    }
+    // T3-1: logger/auth/ports are runtime-owned singletons.
+    private val dikcizLogger: DikcizLogger
+        get() = DikcizControlPlaneRuntime.logger
+    private val remoteAccessAuth: DikcizRemoteAccessAuth
+        get() = DikcizControlPlaneRuntime.remoteAccessAuth
+    private val controlPorts: DikcizControlPorts
+        get() = DikcizControlPlaneRuntime.controlPorts
     private lateinit var dikcizStyleRenderer: DikcizStyleRenderer
     private lateinit var appActionRunner: DikcizAppActionRunner
     private lateinit var homeGestureDetector: DikcizHomeGestureDetector
@@ -270,9 +292,18 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
 
     /** Automation sync owed by a process-cache seed (after frame). */
     private var seededAutomationSyncPending = false
-    private val controlConfigFileObservers = mutableListOf<ConfigurationFileObserver>()
-    private var controlConfigFingerprint: String? = null
-    private var appliedControlPorts: DikcizControlPortsStatus? = null
+    private val controlConfigFileObservers
+        get() = DikcizControlPlaneRuntime.controlConfigFileObservers
+    private var controlConfigFingerprint: String?
+        get() = DikcizControlPlaneRuntime.controlConfigFingerprint
+        set(value) {
+            DikcizControlPlaneRuntime.controlConfigFingerprint = value
+        }
+    private var appliedControlPorts: DikcizControlPortsStatus?
+        get() = DikcizControlPlaneRuntime.appliedControlPorts
+        set(value) {
+            DikcizControlPlaneRuntime.appliedControlPorts = value
+        }
     private val pollControlConfigurationRunnable = Runnable(::pollControlConfiguration)
     private val restartControlPlanesRunnable = Runnable(::refreshControlConfiguration)
     private val automationInstanceID = java.util.UUID.randomUUID().toString()
@@ -316,23 +347,56 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private var pageBeingBuilt: HomePage? = null
     private var visiblePermissionRequirement: DikcizDeviceAccessRequirement? = null
     private lateinit var permissionRequests: DikcizPermissionRequests
-    private var controlPlanesStarted = false
-    private var controlPlanesStartedAtElapsed = 0L
-    private var lastControlPlaneHealAtElapsed = 0L
+    private var controlPlanesStarted: Boolean
+        get() = DikcizControlPlaneRuntime.controlPlanesStarted
+        set(value) {
+            DikcizControlPlaneRuntime.controlPlanesStarted = value
+        }
+    private var controlPlanesStartedAtElapsed: Long
+        get() = DikcizControlPlaneRuntime
+            .controlPlanesStartedAtElapsed
+        set(value) {
+            DikcizControlPlaneRuntime
+                .controlPlanesStartedAtElapsed = value
+        }
+    private var lastControlPlaneHealAtElapsed: Long
+        get() = DikcizControlPlaneRuntime
+            .lastControlPlaneHealAtElapsed
+        set(value) {
+            DikcizControlPlaneRuntime
+                .lastControlPlaneHealAtElapsed = value
+        }
     private var isActivityStarted = false
     private var isActivityResumed = false
     // Home-return diagnostics (stopped duration, trims since
     // stop) live in DikcizHomeProcessCache: on the recreate path
     // the instance that stopped is gone, and instance fields lost
     // the record exactly when the return flashed.
-    private var controlPlaneStartAttemptsRemaining = CONTROL_PLANE_START_ATTEMPTS
-    // T10 self-healing: heal timestamps for the crash-loop guard,
-    // network callback for configured-address rebind, degraded latch.
-    private val controlPlaneHealTimes = mutableListOf<Long>()
-    private var controlPlaneDegradedNotified = false
-    private var lifecycleNetworkCallback:
-        android.net.ConnectivityManager.NetworkCallback? = null
-    private var isControlPlaneStartRetryScheduled = false
+    private var controlPlaneStartAttemptsRemaining: Int
+        get() = DikcizControlPlaneRuntime
+            .controlPlaneStartAttemptsRemaining
+        set(value) {
+            DikcizControlPlaneRuntime
+                .controlPlaneStartAttemptsRemaining = value
+        }
+    // T10 self-healing: heal timestamps for the crash-loop guard
+    // and the degraded latch are runtime-owned (T3-1); the network
+    // callback is registered by the runtime too.
+    private val controlPlaneHealTimes
+        get() = DikcizControlPlaneRuntime.controlPlaneHealTimes
+    private var controlPlaneDegradedNotified: Boolean
+        get() = DikcizControlPlaneRuntime.controlPlaneDegradedNotified
+        set(value) {
+            DikcizControlPlaneRuntime.controlPlaneDegradedNotified =
+                value
+        }
+    private var isControlPlaneStartRetryScheduled: Boolean
+        get() = DikcizControlPlaneRuntime
+            .isControlPlaneStartRetryScheduled
+        set(value) {
+            DikcizControlPlaneRuntime
+                .isControlPlaneStartRetryScheduled = value
+        }
     private var isConfigurationErrorVisible = false
     private var systemBackCallback: OnBackInvokedCallback? = null
     private var hasPendingDefaultHomePageSelection = false
@@ -346,8 +410,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     // Stat work for the poll never runs on the main thread. onStartCommand for
     // the automation service runs there too, and Android kills the process when
     // it cannot reach startForeground within five seconds of a foreground start.
-    private val configurationPollExecutor: ExecutorService =
-        Executors.newSingleThreadExecutor()
+    // T3-1: process-scoped runtime poll executor; a queued drop
+    // or fingerprint scan finishes after activity destruction.
+    private val configurationPollExecutor: ExecutorService
+        get() = DikcizControlPlaneRuntime.pollExecutor
     // T10 lifecycle work (NAS backup/sync-sized transfers,
     // heartbeat, update check) never blocks the watchdog poll.
     private val lifecycleExecutor: ExecutorService =
@@ -432,7 +498,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 // latched while paused) before listeners restart.
                 if (enabled) tsnetSupervisor.resetNonTransientBlock()
             },
-            safeMode = { isSafeMode },
+            safeMode = { DikcizControlPlaneRuntime.safeMode },
             restartTsnet = { startTsnetNode() },
             restartControlPlanes = { restartControlPlanes() },
             // B8b live tile state: controlPlanesStarted short-
@@ -469,10 +535,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     private var horizontalIndicatorEligible = false
     private var verticalIndicatorEligible = false
     private val hidePageIndicatorsRunnable = Runnable { hidePageIndicators() }
-    private val retryControlPlaneStartRunnable = Runnable {
-        isControlPlaneStartRetryScheduled = false
-        startControlPlanesIfNeeded()
-    }
+    // The control-plane start retry (flag + runnable + delay
+    // policy) is runtime-owned: attached and detached bind
+    // failures share it, and attach/destroy transitions cancel
+    // and re-drive it. No activity-local retry runnable.
 
     private val isSafeMode: Boolean
         get() = intent.getBooleanExtra(EXTRA_SAFE_MODE, false)
@@ -487,23 +553,18 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         refreshSystemBackCallback()
         DikcizForegroundActivity.attach(application)
         DikcizBackups.attach(applicationContext)
-        DikcizOperations.attach(applicationContext)
-        DikcizEventJournal.attach(applicationContext)
-        homeConfigStore = HomeConfigStore(this)
+        // T3-1: runtime state (store/logger/auth/ports/supervisor)
+        // is process-scoped and lazy-initialised by the
+        // application; init here is the idempotent safety net.
+        // This activity attaches as the identity-guarded UI
+        // delegate and publishes its intent safe mode, replacing
+        // the runtime's fail-closed default.
+        DikcizControlPlaneRuntime.init(applicationContext)
+        DikcizControlPlaneRuntime.publishSafeMode(isSafeMode)
         dikcizThemeStore = DikcizThemeStore(this, homeConfigStore.themeDirectory)
-        dikcizLogger = DikcizLogger(LOG_TAG, homeConfigStore.logDirectory)
         permissionRequests = DikcizPermissionRequests(this, dikcizLogger) {
             mainHandler.post { if (isActivityStarted && !isFinishing && !isDestroyed) showPendingPermissionRequest() }
         }
-        val configurationDirectory = checkNotNull(homeConfigStore.configurationFile.parentFile)
-        remoteAccessAuth = DikcizRemoteAccessAuth(
-            filesDir,
-            configurationDirectory,
-            dikcizLogger,
-        )
-        controlPorts = DikcizControlPorts(filesDir, configurationDirectory, dikcizLogger)
-        DikcizRuntimeState.instanceId = automationInstanceID
-        DikcizRuntimeState.safeMode = isSafeMode
         dikcizStyleRenderer = DikcizStyleRenderer(
             context = this,
             fontDirectory = File(
@@ -559,127 +620,24 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 }
             }
         }
-        val automationTarget = object : DikcizAutomationTarget {
-            override fun snapshot(): JSONObject = automationSnapshot()
-
-            override fun hostContext(): android.content.Context = this@DikcizHomeActivity
-
-            override fun requiresMainThread(command: DikcizAutomationCommand): Boolean {
-                return command.type !in AUTOMATION_BACKGROUND_COMMAND_TYPES
-            }
-
-            override fun execute(command: DikcizAutomationCommand): JSONObject {
-                return try {
-                    DikcizActivityLaunches.capture {
-                        executeAutomationCommand(command)
-                    }
-                } catch (exception: DikcizAutomationRequestException) {
-                    val recovery = permissionRequests.forFailure(
-                        exception.code, command.autoRequestPermissions,
-                    ) ?: throw exception
-                    throw DikcizAutomationRequestException(
-                        exception.code, exception.message.orEmpty(), recovery,
-                    )
-                }
-            }
-
-            override fun completeResult(result: JSONObject): JSONObject = DikcizActivityLaunches.complete(result)
-
-            override fun responseSent(commandType: String, result: JSONObject) {
-                if (commandType !in DikcizDeviceInspection.RESPONSE_COMMAND_TYPES) return
-                if (result.optString("state") == "already_active") return
-                mainHandler.post {
-                    if (isDestroyed || isFinishing || isRemoteRestartScheduled) return@post
-                    isRemoteRestartScheduled = true
-                    if (commandType == DikcizDeviceInspection.TYPE_LAUNCHER_HANDOFF) {
-                        performLauncherHandoff(result.getString(DikcizDeviceInspection.KEY_PACKAGE_NAME))
-                        return@post
-                    }
-                    dikcizLogger.info("remote_restart_started")
-                    intent.putExtra(
-                        EXTRA_SAFE_MODE,
-                        result.optBoolean(DikcizAutomationControlPlane.KEY_SAFE_MODE),
-                    )
-                    recreate()
-                }
-            }
-        }
-        automationControlPlane = DikcizAutomationControlPlane(
-            mainHandler,
-            automationTarget,
-            dikcizLogger,
-            remoteAccessAuth,
-        )
-        DikcizLocalCommands.attach(
-            automationInstanceID,
-            { request, actor, access, readOnly, executionId -> DikcizOperations.withActor(actor.label) { automationControlPlane.executeLocalCommand(request, readOnly = readOnly, verifiedAccess = access, actor = actor, executionId = executionId) } },
-            automationTarget::responseSent,
-        )
-        mcpControlPlane = DikcizMcpControlPlane(
-            mainHandler,
-            automationTarget,
-            dikcizLogger,
-            remoteAccessAuth,
-            { request, authorization, readOnly, remote -> automationControlPlane.executeLocalCommand(request, authorization, readOnly, remote, transport = "mcp") },
-            DikcizMcpResources(assets, dikcizLogger),
+        // T3-1: attach as UI delegate. The runtime owns the
+        // planes, callbacks and demand provider; mirrors below
+        // keep the identity-guarded destroy clears working.
+        // Attach re-registers the process callbacks (a previous
+        // stop-decision destroy cleared them in this process)
+        // and re-drives start if a detached retry was pending.
+        DikcizControlPlaneRuntime.onUiAttached(
+            uiDelegate,
             // Real release version (dikciz flavor versionName is
             // the repo VERSION file), not the "1.0.0" fallback.
             serverVersion = BuildConfig.VERSION_NAME,
         )
-        val healOnAcceptFailure: () -> Unit = {
-            mainHandler.post { healControlPlanes(REASON_ACCEPT_FAILURE) }
-        }
-        automationControlPlane.onAcceptFailure = healOnAcceptFailure
-        mcpControlPlane.onAcceptFailure = healOnAcceptFailure
-        // Accessibility demand: a deliverable WebSocket client arms
-        // the transitions tier; connect/disconnect re-resolves.
-        DikcizAccessibilityDemandCoordinator.setSafeMode(isSafeMode)
-        val provider: () -> Int = {
-            automationControlPlane.accessibilityDemandCount()
-        }
-        remoteDemandProvider = provider
-        DikcizAccessibilityDemandCoordinator.remoteDemandProvider = provider
-        automationControlPlane.onClientsChanged = {
-            DikcizAccessibilityDemandCoordinator.syncAsync(
-                applicationContext,
-            )
-        }
-        // T10: listenerHeal command + lifecycle state attach.
-        DikcizLifecycle.attach(applicationContext)
-        val healCallback: () -> JSONObject = {
-            mainHandler.post {
-                controlPlaneHealTimes.clear()
-                DikcizLifecycleHealth.degraded = false
-                controlPlaneDegradedNotified = false
-                // Manual listenerHeal is an explicit recovery:
-                // clear the tsnet non-transient retry block too.
-                tsnetSupervisor.resetNonTransientBlock()
-                healControlPlanes(REASON_MANUAL_HEAL)
-            }
-            publishLifecycleHealth()
-            DikcizLifecycleHealth.document(owner = true)
-        }
-        lifecycleHealCallback = healCallback
-        DikcizLifecycle.healCallback = healCallback
-        val restartCallback: () -> Unit = {
-            // Small delay so the pause/resume response itself
-            // flushes before the listeners stop under it.
-            mainHandler.postDelayed({
-                if (!isDestroyed && !isFinishing) {
-                    // Remote resume clears a retry block latched
-                    // while auth was paused; remote pause does not.
-                    val authStatus = remoteAccessAuth.status()
-                    if (authStatus.enabled && authStatus.valid) {
-                        tsnetSupervisor.resetNonTransientBlock()
-                    }
-                    restartControlPlanes()
-                }
-            }, REMOTE_AUTH_RESTART_DELAY_MILLISECONDS)
-        }
-        authRestartCallback = restartCallback
-        DikcizRemoteAccessAuth.restartCallback = restartCallback
+        remoteDemandProvider =
+            DikcizControlPlaneRuntime.remoteDemandProvider
+        lifecycleHealCallback = DikcizControlPlaneRuntime.healCallback
+        authRestartCallback =
+            DikcizControlPlaneRuntime.authRestartCallback
         registerLifecycleNetworkCallback()
-        DikcizControlPlaneService.attachHost(this)
         DikcizAutomationEventBus.setHtmlDomPatchListener(applicationContext, ::patchRenderedHtmlDom)
         DikcizDeviceAccessActivity.attachHost(automationInstanceID, ::publishAutomationUIRendered)
         ContextCompat.registerReceiver(
@@ -701,6 +659,97 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         )
         dikcizLogger.info(EVENT_ACTIVITY_CREATED)
     }
+
+    // ---- T3-1 UI delegate (runtime-owned control plane) ----
+
+    private val uiDelegate =
+        object : DikcizControlPlaneRuntime.UiDelegate {
+            override val uiInstanceId: String
+                get() = automationInstanceID
+
+            override fun snapshot(): JSONObject = automationSnapshot()
+
+            override fun executeCommand(
+                command: DikcizAutomationCommand,
+            ): JSONObject {
+                return try {
+                    DikcizActivityLaunches.capture {
+                        executeAutomationCommand(command)
+                    }
+                } catch (exception: DikcizAutomationRequestException) {
+                    val recovery = permissionRequests.forFailure(
+                        exception.code, command.autoRequestPermissions,
+                    ) ?: throw exception
+                    throw DikcizAutomationRequestException(
+                        exception.code, exception.message.orEmpty(), recovery,
+                    )
+                }
+            }
+
+            override fun responseSentUi(commandType: String, result: JSONObject) {
+                if (commandType !in
+                    DikcizDeviceInspection.RESPONSE_COMMAND_TYPES
+                ) {
+                    return
+                }
+                if (result.optString("state") == "already_active") return
+                mainHandler.post {
+                    if (isDestroyed || isFinishing ||
+                        isRemoteRestartScheduled
+                    ) {
+                        return@post
+                    }
+                    isRemoteRestartScheduled = true
+                    if (commandType ==
+                        DikcizDeviceInspection.TYPE_LAUNCHER_HANDOFF
+                    ) {
+                        performLauncherHandoff(
+                            result.getString(
+                                DikcizDeviceInspection.KEY_PACKAGE_NAME,
+                            ),
+                        )
+                        return@post
+                    }
+                    dikcizLogger.info("remote_restart_started")
+                    intent.putExtra(
+                        EXTRA_SAFE_MODE,
+                        result.optBoolean(
+                            DikcizAutomationControlPlane.KEY_SAFE_MODE,
+                        ),
+                    )
+                    recreate()
+                }
+            }
+
+            override fun configurationAvailable(): Boolean =
+                homeConfiguration != null && !isConfigurationErrorVisible
+
+            override fun isActivityStartedUi(): Boolean = isActivityStarted
+
+            override fun onKeepaliveDisabledUi() {
+                dikcizLogger.info(EVENT_CONTROL_KEEPALIVE_DISABLED)
+            }
+
+            override fun onControlPlaneServiceStartedUi() {
+                mainHandler.post {
+                    if (!isDestroyed && !isFinishing) {
+                        startControlPlanesIfNeeded()
+                    }
+                }
+            }
+
+            override fun onNetworkChangedUi() = onLifecycleNetworkChanged()
+
+            override fun scheduleControlConfigurationRefreshUi() =
+                scheduleControlConfigurationRefresh()
+
+            override fun healControlPlanesUi(reason: String) =
+                healControlPlanes(reason)
+
+            override fun startControlPlanesUi() = startControlPlanesIfNeeded()
+
+            override fun restartControlPlanesUi() = restartControlPlanes()
+        }
 
     override fun onStart() {
         super.onStart()
@@ -839,7 +888,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             visualChangeMask = VISUAL_CONFIGURATION_CHANGE_MASK,
             hasActiveWidgetInteraction = hasActiveInteraction,
         )
-        if (::dikcizLogger.isInitialized) dikcizLogger.info(
+        dikcizLogger.info(
             EVENT_CONFIGURATION_CHANGED,
             mapOf(
                 FIELD_CHANGE_MASK to changeMask,
@@ -863,7 +912,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         // the next reload renders from disk state.
         runCatching { renderConfiguration(refreshAssets = true) }
             .onFailure { exception ->
-                if (::dikcizLogger.isInitialized) dikcizLogger.warn(
+                dikcizLogger.warn(
                     EVENT_CONFIGURATION_CHANGED,
                     mapOf(
                         FIELD_ERROR_CLASS to
@@ -1047,7 +1096,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         setIntent(intent)
         // Safe mode is per-launch intent state: republish so the
         // pipeline/policy context never carries a stale value.
-        DikcizRuntimeState.safeMode = isSafeMode
+        DikcizControlPlaneRuntime.publishSafeMode(isSafeMode)
         mainHandler.post { if (!isFinishing && !isDestroyed) showPendingPermissionRequest() }
         hasPendingDefaultHomePageSelection = isLauncherHomeIntent()
         dikcizLogger.info(
@@ -3610,17 +3659,19 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     override fun onDestroy() {
-        lifecycleNetworkCallback?.let { callback ->
-            runCatching {
-                getSystemService(
-                    android.net.ConnectivityManager::class.java,
-                )?.unregisterNetworkCallback(callback)
-            }
-        }
-        lifecycleNetworkCallback = null
+        // T3-1: the runtime decides from the stop-rule table
+        // whether the listeners/tsnet/keepalive keep running past
+        // this activity. A replacement delegate may already be
+        // attached (recreation), in which case this dying instance
+        // must not clear or stop anything it now owns.
+        val wasCurrentDelegate = DikcizControlPlaneRuntime
+            .isCurrentDelegate(automationInstanceID)
         // Identity guards (B4): a dying instance during Activity
         // recreation must not clear callbacks the recreated
-        // instance already registered.
+        // instance already registered. The callbacks themselves
+        // are runtime-owned; the runtime re-registers them on a
+        // keep-running destroy and on the next attach after a
+        // stop-decision destroy.
         if (lifecycleHealCallback != null &&
             DikcizLifecycle.healCallback === lifecycleHealCallback
         ) {
@@ -3634,67 +3685,75 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             DikcizRemoteAccessAuth.restartCallback = null
         }
         authRestartCallback = null
-        controlConfigurationPollScheduled = false
+        if (wasCurrentDelegate) {
+            controlConfigurationPollScheduled = false
+        }
         unregisterReceiver(appGroupPackageReceiver)
         runCatching { unregisterReceiver(unlockReceiver) }
         DikcizAgentCards.removeListener(agentCardListener)
         DikcizDeviceAccessActivity.detachHost(automationInstanceID)
-        DikcizLocalCommands.detach(automationInstanceID)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             systemBackCallback?.let(onBackInvokedDispatcher::unregisterOnBackInvokedCallback)
             systemBackCallback = null
         }
-        controlConfigFileObservers.forEach(ConfigurationFileObserver::stopWatching)
-        controlConfigFileObservers.clear()
         mainHandler.removeCallbacks(pollControlConfigurationRunnable)
         mainHandler.removeCallbacks(restartControlPlanesRunnable)
-        // A queued drop must finish its atomic write after activity destruction.
-        configurationPollExecutor.shutdown()
+        // configurationPollExecutor is the runtime's process
+        // poll executor: a queued drop must finish its atomic
+        // write after activity destruction, and the detached
+        // watchdog keeps using it.
         lifecycleExecutor.shutdown()
         dockExecutor.shutdown()
         catalogueExecutor.shutdown()
         mainHandler.removeCallbacks(hidePageIndicatorsRunnable)
-        mainHandler.removeCallbacks(retryControlPlaneStartRunnable)
+        // The start retry is runtime-owned: onUiDestroyed below
+        // consumes/cancels it and re-drives the detached start
+        // when keepalive still owes headless listeners. Removing
+        // it here without clearing the shared flag stranded the
+        // headless start.
         mainHandler.removeCallbacks(agentCardTimerRunnable)
-        DikcizAccessibilityAutomation.publishAgentCardBounds(null)
-        DikcizAutomationEventBus.setHtmlDomPatchListener(applicationContext, null)
-        DikcizAutomationEventBus.setRemoteEventListener(applicationContext, null)
-        // Identity-guarded tsnet stop (B4) before the loopback
-        // planes stop: on recreation the new instance may already
-        // own the node, and this dying instance must not kill it.
-        // On permanent destroy this is an intentional clean
-        // offline state (no TLS-up/HTTP-dead split-brain); full
-        // survival across permanent destroy is T3-1.
-        DikcizTsnetNode.stopAsync(ownerToken = automationInstanceID)
-        mcpControlPlane.stop()
-        automationControlPlane.stop()
-        // Clear the remote-demand provider only if this instance
-        // still owns it (a recreated activity may already have
-        // registered its own), then re-resolve so a destroyed
-        // control plane stops arming the transitions tier.
-        if (remoteDemandProvider != null &&
-            DikcizAccessibilityDemandCoordinator.remoteDemandProvider ===
-            remoteDemandProvider
-        ) {
-            DikcizAccessibilityDemandCoordinator.remoteDemandProvider = null
-            DikcizAccessibilityDemandCoordinator.syncAsync(
-                applicationContext,
+        if (wasCurrentDelegate) {
+            DikcizAccessibilityAutomation.publishAgentCardBounds(null)
+        }
+        if (wasCurrentDelegate) {
+            DikcizAutomationEventBus.setHtmlDomPatchListener(
+                applicationContext, null,
             )
         }
-        remoteDemandProvider = null
-        controlPlanesStarted = false
-        DikcizControlPlaneService.setListenersRunning(this, false)
-        DikcizControlPlaneService.detachHost(this)
-        // The keepalive stays up across recreation (the restart command
-        // recreates this activity; the next instance rebinds the
-        // listeners and reattaches as host). A permanent destroy stops
-        // it: the listeners it exists for are gone with this activity,
-        // and an ongoing notification must not outlive them.
-        if (isFinishing || (!isChangingConfigurations && !isRemoteRestartScheduled)) {
-            DikcizControlPlaneService.stop(this)
+        val decision = DikcizControlPlaneRuntime.onUiDestroyed(
+            automationInstanceID,
+            recreating = isChangingConfigurations ||
+                isRemoteRestartScheduled,
+        )
+        if (!decision.keepRunning) {
+            // Identity-guarded tsnet stop (B4) before the loopback
+            // planes stop: a recreated instance may already own
+            // the node, and this dying instance must not kill it.
+            // The runtime stop that follows is unguarded and
+            // final (no TLS-up/HTTP-dead split-brain).
+            DikcizTsnetNode.stopAsync(ownerToken = automationInstanceID)
+            DikcizControlPlaneRuntime.applyStopDecision(decision)
+            // Clear the remote-demand provider only if this
+            // instance still owns it, then re-resolve so a
+            // destroyed control plane stops arming the
+            // transitions tier.
+            if (remoteDemandProvider != null &&
+                DikcizAccessibilityDemandCoordinator
+                    .remoteDemandProvider === remoteDemandProvider
+            ) {
+                DikcizAccessibilityDemandCoordinator
+                    .remoteDemandProvider = null
+                DikcizAccessibilityDemandCoordinator.syncAsync(
+                    applicationContext,
+                )
+            }
         }
-        DikcizAccessibilityAutomation.publishDockBounds(null)
-        DikcizAccessibilityAutomation.publishSuggestionBounds(emptyList())
+        remoteDemandProvider = null
+        if (wasCurrentDelegate) {
+            DikcizAccessibilityAutomation.publishDockBounds(null)
+            DikcizAccessibilityAutomation
+                .publishSuggestionBounds(emptyList())
+        }
         super.onDestroy()
     }
 
@@ -4306,18 +4365,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
     }
 
-    override fun onKeepaliveDisabled() {
-        dikcizLogger.info(EVENT_CONTROL_KEEPALIVE_DISABLED)
-    }
-
-    override fun onControlPlaneServiceStarted() {
-        mainHandler.post {
-            if (!isDestroyed && !isFinishing) {
-                startControlPlanesIfNeeded()
-            }
-        }
-    }
-
     /**
      * Self-healing rebind: a listener whose accept loop died or whose
      * socket closed while the activity believes it is started is restarted
@@ -4445,12 +4492,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         if (!automationStarted || !mcpStarted) {
             automationControlPlane.stop()
             mcpControlPlane.stop()
-            scheduleControlPlaneStartRetry()
+            DikcizControlPlaneRuntime.scheduleControlPlaneStartRetry()
             return
         }
         DikcizAutomationEventBus.setRemoteEventListener(
             applicationContext,
-            ::publishAutomationEvent,
+            DikcizControlPlaneRuntime::publishAutomationEvent,
         )
         controlPlanesStarted = true
         DikcizRuntimeState.transports = JSONObject()
@@ -4565,17 +4612,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     private fun replaceControlConfigurationObservers() {
-        controlConfigFileObservers.forEach(ConfigurationFileObserver::stopWatching)
-        controlConfigFileObservers.clear()
-        val root = homeConfigStore.configurationFile.parentFile ?: return
-        listOf(root, File(root, DikcizRemoteAccessAuth.CONTROL_DIRECTORY_NAME))
-            .filter(File::isDirectory)
-            .forEach { directory ->
-                controlConfigFileObservers += ConfigurationFileObserver(
-                    directory,
-                    ::scheduleControlConfigurationRefresh,
-                ).also(ConfigurationFileObserver::startWatching)
-            }
+        // T3-1: observers are runtime-owned; their callback routes
+        // back through scheduleControlConfigurationRefreshUi while
+        // attached and refreshes headless while detached.
+        DikcizControlPlaneRuntime.replaceControlObservers()
     }
 
     private fun scheduleControlConfigurationRefresh() {
@@ -4685,35 +4725,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
      * configuration itself stays phone-only.
      */
     private fun registerLifecycleNetworkCallback() {
-        val manager = getSystemService(
-            android.net.ConnectivityManager::class.java,
-        ) ?: return
-        val callback =
-            object : android.net.ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(
-                    network: android.net.Network,
-                ) {
-                    mainHandler.post { onLifecycleNetworkChanged() }
-                }
-
-                override fun onLinkPropertiesChanged(
-                    network: android.net.Network,
-                    linkProperties: android.net.LinkProperties,
-                ) {
-                    mainHandler.post { onLifecycleNetworkChanged() }
-                }
-
-                override fun onLost(network: android.net.Network) {
-                    mainHandler.post { publishLifecycleHealth() }
-                }
-            }
-        lifecycleNetworkCallback = callback
-        runCatching {
-            manager.registerNetworkCallback(
-                android.net.NetworkRequest.Builder().build(),
-                callback,
-            )
-        }
+        // T3-1: the callback is runtime-owned so it survives this
+        // activity; while attached it routes back through
+        // onNetworkChangedUi into onLifecycleNetworkChanged below.
+        DikcizControlPlaneRuntime.ensureNetworkCallback()
     }
 
     private fun onLifecycleNetworkChanged() {
@@ -4865,8 +4880,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         // stale-instance restart paths are isDestroyed-guarded).
         DikcizTsnetNode.stopAsync()
         DikcizControlPlaneService.setListenersRunning(this, false)
-        mainHandler.removeCallbacks(retryControlPlaneStartRunnable)
-        isControlPlaneStartRetryScheduled = false
+        DikcizControlPlaneRuntime.cancelControlPlaneStartRetry()
         DikcizAutomationEventBus.setRemoteEventListener(applicationContext, null)
         mcpControlPlane.stop()
         automationControlPlane.stop()
@@ -4874,20 +4888,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         DikcizRuntimeState.transports = null
         controlPlaneStartAttemptsRemaining = CONTROL_PLANE_START_ATTEMPTS
         startControlPlanesIfNeeded()
-    }
-
-    private fun scheduleControlPlaneStartRetry() {
-        val delayMilliseconds = if (controlPlaneStartAttemptsRemaining == NO_CONTROL_PLANE_START_ATTEMPTS) {
-            CONTROL_PLANE_RECOVERY_RETRY_DELAY_MILLISECONDS
-        } else {
-            controlPlaneStartAttemptsRemaining -= ONE_CONTROL_PLANE_START_ATTEMPT
-            CONTROL_PLANE_START_RETRY_DELAY_MILLISECONDS
-        }
-        isControlPlaneStartRetryScheduled = true
-        mainHandler.postDelayed(
-            retryControlPlaneStartRunnable,
-            delayMilliseconds,
-        )
     }
 
     private fun startConfigurationObserver() {
@@ -7738,17 +7738,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         }
     }
 
-    private fun publishAutomationEvent(event: DikcizAutomationEvent) {
-        // No connected client: do not serialize the event document
-        // for nobody. publish() rechecks per client.
-        if (!automationControlPlane.hasClients()) return
-        automationControlPlane.publish(
-            DikcizAutomationControlPlane.EVENT_AUTOMATION_EVENT,
-            mapOf(DikcizAutomationControlPlane.EVENT_FIELD_EVENT to event.toDocument()),
-            feedType = event.name,
-        )
-    }
-
     private fun deliverHtmlWidgetStateUpdates(
         previousConfiguration: HomeConfiguration,
         currentConfiguration: HomeConfiguration,
@@ -9497,7 +9486,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     throw DikcizAutomationRequestException(exception.code, exception.message.orEmpty())
                 }
             }
-            DikcizDeviceInspection.TYPE_DEVICE_INFO -> DikcizDeviceInspection.deviceInfo(this, automationInstanceID)
+            DikcizDeviceInspection.TYPE_DEVICE_INFO -> DikcizDeviceInspection.deviceInfo(this, DikcizControlPlaneRuntime.runtimeInstanceId)
             DikcizDeviceInspection.TYPE_PACKAGE_INFO -> DikcizDeviceInspection.packageInfo(
                 this,
                 DikcizDeviceInspection.validatePackageName(command.request),
@@ -9509,7 +9498,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                     DikcizAutomationControlPlane.KEY_SAFE_MODE,
                     command.request.optBoolean(DikcizAutomationControlPlane.KEY_SAFE_MODE),
                 )
-                .put(DikcizDeviceInspection.KEY_INSTANCE_ID, automationInstanceID)
+                .put(DikcizDeviceInspection.KEY_INSTANCE_ID, DikcizControlPlaneRuntime.runtimeInstanceId)
             DikcizAutomationControlPlane.TYPE_ACCESSIBILITY_SNAPSHOT -> accessibilitySnapshot()
             DikcizAutomationControlPlane.TYPE_ACCESSIBILITY_ACTION -> accessibilityAction(command)
             DikcizAutomationControlPlane.TYPE_SNAPSHOT,
@@ -9623,7 +9612,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         return JSONObject()
             .put("state", if (targetPackage == packageName) "already_active" else "scheduled")
             .put(DikcizDeviceInspection.KEY_PACKAGE_NAME, targetPackage)
-            .put(DikcizDeviceInspection.KEY_INSTANCE_ID, automationInstanceID)
+            .put(DikcizDeviceInspection.KEY_INSTANCE_ID, DikcizControlPlaneRuntime.runtimeInstanceId)
     }
 
     @Suppress("DEPRECATION")
@@ -9653,14 +9642,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
     }
 
     private fun performLauncherHandoff(targetPackage: String) {
-        mainHandler.removeCallbacks(retryControlPlaneStartRunnable)
-        isControlPlaneStartRetryScheduled = false
-        mcpControlPlane.stop()
-        automationControlPlane.stop()
-        controlPlanesStarted = false
-        DikcizControlPlaneService.setListenersRunning(this, false)
-        DikcizControlPlaneService.stop(this)
-        stopService(Intent(this, DikcizAutomationService::class.java))
+        DikcizControlPlaneRuntime.cancelControlPlaneStartRetry()
+        // Stop-rule table: listeners, tsnet, FGS and the
+        // automation service stop atomically before the target
+        // launcher is started.
+        DikcizControlPlaneRuntime.stopForLauncherHandoff()
         try {
             val target = packageManager.getLaunchIntentForPackage(targetPackage)
                 ?: throw android.content.ActivityNotFoundException()
@@ -12944,7 +12930,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .put(
                 "application",
                 DikcizDeviceInspection.application(
-                    this, automationInstanceID,
+                    this, DikcizControlPlaneRuntime.runtimeInstanceId,
                 ),
             )
             .put("truncated", false)
@@ -13902,47 +13888,17 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         return DikcizDnd.setFilter(applicationContext, filter)
     }
 
-    private fun listenerKeepaliveDocument(): JSONObject {
-        val status = controlPorts.status()
-        return JSONObject()
-            // The notification-Stop latch outranks the record: if
-            // persisting the opt-out failed, the record still says
-            // enabled while the service is stopped for this process.
-            .put(
-                KEY_KEEPALIVE_ENABLED,
-                status.keepaliveEnabled && !DikcizControlPlaneService.stopOptOutLatched,
-            )
-            .put(KEY_KEEPALIVE_RUNNING, DikcizControlPlaneService.isRunning)
-            .put(KEY_LISTENERS_RUNNING, controlPlanesStarted && controlPlanesHealthy())
-    }
+    private fun listenerKeepaliveDocument(): JSONObject =
+        DikcizControlPlaneRuntime.listenerKeepaliveDocument()
 
-    private fun listenerKeepaliveSetAutomation(command: DikcizAutomationCommand): JSONObject {
-        val enabled = command.request.getBoolean(DikcizAutomationControlPlane.KEY_ENABLED)
-        try {
-            controlPorts.setKeepaliveEnabled(enabled)
-        } catch (exception: DikcizControlPortsException) {
-            throw automationFailure(exception.message.orEmpty())
-        }
-        applyKeepalivePreference(enabled)
-        dikcizLogger.info(
-            EVENT_CONTROL_KEEPALIVE_CHANGED,
-            mapOf(FIELD_KEEPALIVE_ENABLED to enabled),
-        )
-        return listenerKeepaliveDocument()
-    }
+    private fun listenerKeepaliveSetAutomation(
+        command: DikcizAutomationCommand,
+    ): JSONObject =
+        DikcizControlPlaneRuntime.listenerKeepaliveSet(command)
 
-    /** Applies a keepalive preference change to the running service now. */
+    /** Applies a keepalive preference change to the runtime now. */
     private fun applyKeepalivePreference(enabled: Boolean) {
-        if (!enabled) {
-            DikcizControlPlaneService.stop(this)
-        } else {
-            // Explicit re-enable is the one path that clears the
-            // notification-Stop latch.
-            DikcizControlPlaneService.clearStopOptOut()
-            if (controlPlanesStarted) {
-                DikcizControlPlaneService.ensureStarted(this, true)
-            }
-        }
+        DikcizControlPlaneRuntime.applyKeepalivePreference(enabled)
     }
 
     private fun moveAutomationWidget(command: DikcizAutomationCommand): JSONObject {
@@ -15123,7 +15079,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .put(KEY_MCP_CONTROL_PORT, mcpControlPlane.port)
             .put(KEY_SCREEN, DikcizDeviceAccessActivity.current()?.let { DikcizDeviceAccessActivity.SCREEN } ?: VALUE_HOME_SCREEN)
             .put(KEY_HTML_WIDGET_RESOURCES, htmlWidgetResourceDiagnostics())
-            .put(DikcizDeviceInspection.KEY_APPLICATION, DikcizDeviceInspection.application(this, automationInstanceID))
+            .put(DikcizDeviceInspection.KEY_APPLICATION, DikcizDeviceInspection.application(this, DikcizControlPlaneRuntime.runtimeInstanceId))
     }
 
     private fun htmlWidgetResourceDiagnostics(): JSONObject {
@@ -26337,10 +26293,6 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val LAUNCHER_HANDOFF_POLL_MILLISECONDS = 250L
         const val LAUNCHER_HANDOFF_CONNECT_TIMEOUT_MILLISECONDS = 250
         const val CONTROL_PLANE_START_ATTEMPTS = 3
-        const val CONTROL_PLANE_RECOVERY_RETRY_DELAY_MILLISECONDS = 30_000L
-        const val NO_CONTROL_PLANE_START_ATTEMPTS = 0
-        const val ONE_CONTROL_PLANE_START_ATTEMPT = 1
-        const val CONTROL_PLANE_START_RETRY_DELAY_MILLISECONDS = 500L
         const val WIDGET_PICKER_CHILD_INDENT_DP = 12
         const val WIDGET_PICKER_ICON_SIZE_DP = 40
         const val WIDGET_PICKER_PREVIEW_HEIGHT_DP = 72

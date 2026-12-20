@@ -256,6 +256,7 @@ internal object DikcizShizukuClient {
         command: String,
         timeoutMilliseconds: Long,
         maxOutputBytes: Int,
+        onOutputChunk: ((ByteArray, Int) -> Unit)? = null,
     ): DikcizShellResult {
         refusedReason(command)?.let { reason ->
             throw DikcizAutomationRequestException(
@@ -283,9 +284,33 @@ internal object DikcizShizukuClient {
                     exception.javaClass.simpleName,
             )
         }
+        // T3-3 (B14): inside a command job, register the child
+        // for jobCancel destroy and capture the job output sink
+        // explicitly into both reader threads.
+        val jobId = DikcizCommandJobs.registerCurrentProcess {
+            runCatching { process.destroy() }
+            runCatching { process.destroyForcibly() }
+        }
+        val outputSink = onOutputChunk
+            ?: DikcizCommandJobs.currentOutputSink()
+        try {
+            return runProcess(
+                process, timeout, outputCap, outputSink,
+            )
+        } finally {
+            jobId?.let(DikcizCommandJobs::unregisterActiveProcess)
+        }
+    }
+
+    private fun runProcess(
+        process: ShizukuRemoteProcess,
+        timeout: Long,
+        outputCap: Int,
+        onOutputChunk: ((ByteArray, Int) -> Unit)?,
+    ): DikcizShellResult {
         val collector = OutputCollector(outputCap)
         val reader = Thread(
-            { collect(process.inputStream, collector) },
+            { collect(process.inputStream, collector, onOutputChunk) },
             "dikciz-shizuku-output",
         )
         reader.isDaemon = true
@@ -294,7 +319,7 @@ internal object DikcizShizukuClient {
         // the app/root paths; Shizuku gives separate streams, so
         // drain stderr into the same bounded collector.
         val errorReader = Thread(
-            { collect(process.errorStream, collector) },
+            { collect(process.errorStream, collector, onOutputChunk) },
             "dikciz-shizuku-error",
         )
         errorReader.isDaemon = true
@@ -385,7 +410,11 @@ internal object DikcizShizukuClient {
         }
     }
 
-    private fun collect(input: InputStream, collector: OutputCollector) {
+    private fun collect(
+        input: InputStream,
+        collector: OutputCollector,
+        onOutputChunk: ((ByteArray, Int) -> Unit)? = null,
+    ) {
         try {
             input.use { stream ->
                 val buffer = ByteArray(OUTPUT_READ_BUFFER_BYTES)
@@ -393,6 +422,7 @@ internal object DikcizShizukuClient {
                     val read = stream.read(buffer)
                     if (read < 0) return
                     collector.append(buffer, read)
+                    runCatching { onOutputChunk?.invoke(buffer, read) }
                 }
             }
         } catch (_: Exception) {

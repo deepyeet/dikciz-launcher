@@ -8,45 +8,33 @@ parent: "Developer manual"
 
 # Capability coverage
 
-This table describes dedicated Frecency operations. Generic intents, shell and Accessibility can cover additional tasks, but do not turn them into a typed API. The installed build's discovery is authoritative. New commands in this working version are not present in older APKs.
+This table describes dedicated Frecency operations. Generic intents, shell and Accessibility can cover additional tasks, but do not turn them into a typed API. The installed build's discovery is authoritative: 194 `frecency_*` tools at 0.104.0. New commands in this working version are not present in older APKs.
 
 | Area | Implemented | Remaining |
 | --- | --- | --- |
-| Launcher | Pages, grid, widgets, shortcuts/groups, themes, editing and full configuration | Continued platform compatibility and focused UI improvements. |
-| Assistant library | SD-card skills, named agents and rules for external agents; the assistant button opens the Muse app when installed. There is no built-in chat or provider configuration. | External agents bring their own model and transport. |
-| Offline search | Persistent SQLite collections, weighted ranking, prefixes, reviewed aliases, typo correction, full-text reads, live schemas and trusted read-only filtering across every ordinary binding | Semantic embeddings, automatic translation and automatic private-data crawling are not implemented. |
-| Recovery and operations | Persistent metadata timeline, scoped resource measurements and pause controls, encrypted home backup with preview and coordinated rollback recovery | Per-widget battery attribution is unavailable from ordinary Android APIs. |
-| Token grants | Compatible named grants plus explicit grants for every command and finite selector combinations; shared discovery/execution enforcement and caller-scoped jobs | Operation grants are device-wide unless an API explicitly binds a resource to a caller. Executable code, shell, SDK and credential administration can delegate broad authority. |
-| Shared control | Ordinary HTTP, WebSocket, MCP and HTML commands; validation, Android permission review and incremental shell sessions and replayable event reads | Additional native stream formats and general push delivery. |
-| Speech input | Provider discovery, strict on-device/system modes, language, bounded recognition, alternatives/confidence, partial-result cursor streams, explicit recorded-file provider transcription, cancellation, provider language inventory and observed model-download requests | Provider-dependent partial support and additional transcription wire protocols. |
-| Speech output | Device text-to-speech, voice inventory, voice/language/rate/pitch selection, completion/errors, saved WAV synthesis and explicit stop | Engine-specific advanced synthesis features. |
-| Audio | Bounded and managed microphone recording with input preference, foreground-service PCM streaming with cursor replay and owner stop, device inventory, local playback sessions with pause/resume/seek, volume, focus and preferred output | Live audio output and additional recording formats. |
-| Camera | Camera inventory, JPEG controls/actual frame metadata, bounded foreground H.264 MP4 with optional AAC, persistent JPEG preview streams and capability discovery | Managed multi-command video recording sessions. |
-| Sensors | Static/dynamic inventory, bounded readings, background subscriptions, live starter page and SQLite dispatch replay and acknowledged consumers | Raw sample replay before bus coalescing. |
-| Torch/haptics | Bounded torch-state callback observation and on/off submission; vibration/effect support, pulses, finite waveforms, predefined effects and cancellation | Torch strength, advanced effect composition and vendor-specific haptics. |
-| System settings | Brightness/mode, rotation/mode and screen timeout read/write/read-back | Additional supported setting families and dedicated power/network control flows. |
-| Bluetooth | Adapter state events, paired inventory, BLE/classic discovery, bond requests, bounded and retained RFCOMM/GATT discovery/read/write/notification sessions | Additional Bluetooth profiles. |
-| Wi-Fi | Connectivity/scans, Android-approved suggestions/saved networks, local network requests and local-only hotspot | Internet tethering and Wi-Fi Direct workflows. |
-| NFC | Adapter status, reader-mode tag discovery, NDEF read/write and one-shot or retained technology/NDEF sessions | EMV application decoding/payment workflows and card emulation. |
-| USB | Attached host devices/interfaces/endpoints, owner permission request and bounded and retained control/bulk/interrupt transfers | Isochronous transfers and device-class protocols. |
-| Health Connect | Availability/grants, daily-step subscriptions, sixteen record kinds, bounded history/aggregates and owned writes/deletes | Additional Health Connect record kinds and provider-dependent feature support. |
-| Notifications | Listing, content events, plain actions, dismiss, snooze and inline reply | Additional Android notification-policy capabilities. |
-| Media | Session listing/events and typed controls | Network playback, platform-wide routing and richer external-session controls. |
-| Contacts/calendar | Bounded provider queries, writes and atomic same-provider batches | Additional provider fields/resources when explicitly supported. |
-| SMS/telephony | SMS history, tracked idempotent SMS sends, SIM inventory and own-number reads with explicit availability, call state/place/answer/end, call-history reads and one-shot USSD with callback/deadline outcomes | MMS, interactive USSD, richer call lifecycle/in-call controls and radio diagnostics. |
-| Files | Paginated listing, chunk read/write, directory creation, binary HTTP transfer, stat/copy/move/delete/search and credential-path restrictions | Document-provider workflows and recursive copy. |
-| Packages | App discovery/icons/actions, package inspection, standalone/base-split APK install/status, pending-session cancellation and launcher handoff | Richer component inspection. |
-| Display/UI | Launcher and actual-display screenshots, semantic/Accessibility controls, JPEG streams, Latin OCR/barcodes and raster PDF creation | Screen video, automatic page-edge detection and searchable PDF text layers. |
-| Operations | Persistent WebSocket events, shell streams, per-operation statuses and durable command jobs with idempotency, cancellation and reconnectable results, plus process-owned automation-event replay | General command-progress delivery and durable event acknowledgements. |
-| SOS | Exact contact plans, dry-run preview, opt-in missed check-ins, cancellation grace, bounded tracked updates and owner stop | Android restrictions prevent guaranteed emergency delivery. |
+| Launcher | Pages, grid, widgets, shortcuts/groups, themes, layout profiles, editing and full configuration as plain files under `/sdcard/Frecency/` | Continued platform compatibility and focused UI improvements. |
+| HTML widgets | Placed HTML/CSS/JavaScript widgets with a consented data surface: agenda, contacts, notifications, device status, clock, weather, Muse status and frecency projections render only after the owner consents each widget's exact address and source hash. 12 bundled packages | Widgets receive events only while rendered; there is no background script runtime (removed in 0.97.0). |
+| Search | Frecency-ranked app search with fuzzy matching, search providers, categories and a frequent-apps dock; offline search collections over launcher-owned content | Semantic embeddings and automatic private-data crawling are not implemented. |
+| Automation and events | Typed actions, widget event subscriptions (battery, charging, screen, connectivity, calendar, contacts, notifications, packages, alarms, custom events), durable event journal with named consumers, policy, confirmation, rate limits and audit. See the [automation service audit](automation-service-audit.md) | Background automation belongs in an external app or a remote client reading the journal; Frecency does not run background scripts. |
+| Accessibility and notifications | Semantic UI snapshots, tap/swipe/text and global actions, screenshots, notification listing and control, Do Not Disturb, each behind owner-enabled gates with demand-tiered idle | Accessibility and notification access are owner-enabled Android services; without them those operations report unavailable. |
+| Bridges | Termux and Tasker bridges, share targets and inbox, Android roles, app shortcuts | Bridges delegate to the external app; Frecency does not sandbox what it runs. |
+| Agent cards | Structured home cards an authorized agent can post, bounded by owner quiet-hours, priority, expiry and anti-spam policy | Cards are display and action prompts, not a chat surface; there is no built-in model or provider configuration. |
+| Remote control and token grants | Streamable HTTP MCP plus HTTP/WebSocket command planes on loopback, optionally on a private network or the embedded tsnet node; scoped bearer tokens with explicit per-command grants, finite selector combinations, token lifecycle and caller-scoped jobs | Operation grants are device-wide unless an API explicitly binds a resource to a caller. Shell, arbitrary intents, bridges and credential administration can delegate broad authority. |
+| Files and shell | Bounded file list/read/write/manage commands with whole-file SHA-256 on request, a metadata-only file index over bounded roots, owner shell sessions and streams, durable command jobs with idempotency and cancellation | Document-provider workflows and recursive copy are not implemented. |
+| Data surface | Off-by-default, owner-enrolled read projections and allowlisted content-provider queries; calendar/contacts observers need both the Android permission and enrolment | Projections are deliberately narrow (contacts never expose numbers or emails); there is no general private-data API. |
+| Packages and apps | App catalogue, icons, shortcuts and actions, package inspection, archive, launcher handoff | APK installation was removed in 0.53.0 and is not coming back without a new decision. |
+| Display | Launcher and actual-display screenshots, semantic snapshot and UI dump | Screen recording and OCR/barcode tools were removed in 0.53.0. |
+| Backup and recovery | Encrypted local backup with preview and coordinated rollback recovery, configuration undo, crash and launcher logs, diagnostics bundles | Config sync, NAS backup and update-check were removed in 0.53.0; sync the plain files yourself. |
 
-## Public SDK coverage
+## Removed, not planned
+
+Removed in 0.53.0 by owner decision and not to be re-added without a new decision: the phone companion (Safety/Places/Trips/Devices/Scan/Health/Wi-Fi, SOS, journeys/geofences), custom-app runtime, playbooks and state machines, context modes (layout profiles remain), sensors/presence/wake, config sync/NAS backup/update-check/packages-watch, the device/telephony/SMS/call/health/speech/camera/microphone/Bluetooth/NFC/USB/Wi-Fi-control tool pile, the Android SDK reflection bridge, APK installation, clipboard tools, visual automation rules, and the ML Kit and Health Connect dependencies. The built-in Lua/JavaScript script runtime was removed in 0.97.0. Old backups and configuration still load: removed sections are ignored, unknown grants are inert, and subscriptions for removed events are dropped with a warning.
 
 ## Platform-restricted work
 
-Cellular call-stream recording and injection need privileged system integration. Silent permission grants, arbitrary private app data and protected system settings are not ordinary app capabilities. Owner-enabled Accessibility, special access, a device-owner deployment or root can change specific capabilities, but none grants every Android API automatically. Fastboot/bootloader control is outside a running Android app.
+Silent permission grants, arbitrary private app data and protected system settings are not ordinary app capabilities. Owner-enabled Accessibility, special access, a device-owner deployment or root can change specific capabilities, but none grants every Android API automatically. Fastboot/bootloader control is outside a running Android app.
 
-Screen recording through MediaProjection needs the platform consent flow. Camera and microphone have foreground and privacy restrictions. Bluetooth/Wi-Fi/NFC/USB availability depends on hardware and Android access. A missing device is an explicit result, not a reason to report simulated success.
+Screenshots and Accessibility have foreground and privacy restrictions. A missing permission or disabled service is an explicit result, not a reason to report simulated success.
 
 ## Documentation contract
 

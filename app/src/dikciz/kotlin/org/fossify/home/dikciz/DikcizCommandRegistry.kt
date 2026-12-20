@@ -460,6 +460,9 @@ internal object DikcizCommandRegistry {
         cell("taskerPut", "", "BRIDGE.tasker", false, false, false, "standard", "standard", "bridgeRun"),
         cell("taskerDelete", "", "BRIDGE.tasker", false, false, false, "standard", "standard", "bridgeRun"),
         cell("taskerImport", "", "BRIDGE.tasker", false, false, false, "standard", "standard", "bridgeRun"),
+        // T3-3 assisted persist: write-class bridge cell, no
+        // selector fields, so exactly one explicit grant derives.
+        cell("taskerPersist", "", "BRIDGE.tasker", false, false, false, "standard", "standard", "bridgeRun"),
         cell("museStatus", "", "BRIDGE.muse", false, true, true, "standard", "standard", "dataRead"),
         cell("museOpen", "action=launch", "BRIDGE.muse", false, false, false, "standard", "standard", "bridgeRun"),
         cell("museOpen", "action=shareText", "BRIDGE.muse", false, false, false, "standard", "standard", "bridgeRun"),

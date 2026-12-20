@@ -34,10 +34,10 @@ Schemas from the installed build are authoritative. A new APK can add commands t
 
 ## Build an app step by step
 
-2. Follow the [scripting tutorial](scripting-tutorial.md) for a custom event flowing from an HTML button into a subscribed widget.
-3. Choose a [bundled template](starter-home.md), add an independent copy, then edit its complete source and state.
-4. For a remote client, create only the scopes needed, inspect `remoteAccessInfo`, discover visible tools and use their exact input schemas. Direct hidden-tool calls are checked too.
-5. Check the operation's own result, retained status and Activity/logs. A queued command, submitted intent or accepted SMS does not prove the external effect completed.
+1. Follow the [scripting tutorial](scripting-tutorial.md) for a custom event flowing from an HTML button into a subscribed widget.
+2. Choose a [bundled template](starter-home.md), add an independent copy, then edit its complete source and state.
+3. For a remote client, create only the scopes needed, inspect `remoteAccessInfo`, discover visible tools and use their exact input schemas. Direct hidden-tool calls are checked too.
+4. Check the operation's own result, retained status and Activity/logs. A queued command, submitted intent or dispatched bridge task does not prove the external effect completed.
 
 ## Phone API families
 
@@ -50,11 +50,11 @@ Schemas from the installed build are authoritative. A new APK can add commands t
 
 Ordinary success responses contain `type: "result"`, matching `requestId` and an operation-specific `result`. Launcher responses also include `revision`; app-local native command paths can omit it. Ordinary failures contain `type: "error"`, `requestId`, stable `code`, human-readable `message` and optional permission-recovery data. MCP exposes the canonical result as `structuredContent` and marks operation errors with `isError`. HTTP authentication failures can occur before an ordinary command response. WebSocket also carries independent event messages.
 
-Use the operation's focused guide above for its result fields and terminal states. Read `hasMore`, cursor/history-gap and completion/cleanup fields where present. Camera availability, carrier delivery, external apps and Android permission screens are observed separately from command acceptance. Read-only hints describe operations; the trusted executor independently enforces read-only execution.
+Use the operation's focused guide above for its result fields and terminal states. Read `hasMore`, cursor/history-gap and completion/cleanup fields where present. External apps, bridge tasks and Android permission screens are observed separately from command acceptance. Read-only hints describe operations; the trusted executor independently enforces read-only execution.
 
 ## Authority and persistence
 
-Remote scopes authorize commands and finite action/resource choices. They do not grant Android permissions. Code installation, shell, generic SDK calls, arbitrary intents and credential administration can delegate broad authority; selecting a narrow operation name does not sandbox the code or object it controls. Full definitions are in the token table.
+Remote scopes authorize commands and finite action/resource choices. They do not grant Android permissions. Shell, arbitrary intents, Termux/Tasker bridges and credential administration can delegate broad authority; selecting a narrow operation name does not sandbox the code or object it controls. Full definitions are in the token table.
 
 Local HTML/JavaScript bindings use the owner authority already granted to Frecency. An HTML widget is not a separately isolated Android package. Keep secrets out of shared state, screenshots and reusable app source. Use the existing protected provider/authentication storage for credentials. A token's scope cannot undo effects already submitted to Android.
 
