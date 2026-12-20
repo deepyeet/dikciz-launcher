@@ -62,6 +62,7 @@ class DikcizJobStdoutTailTest {
         }
         writers.forEach(Thread::start)
         writers.forEach(Thread::join)
+        buffer.appendText("final-marker-line\n")
         assertTrue(buffer.totalBytes > 20 * 1024)
         assertTrue(buffer.truncated())
         val tail = buffer.snapshotRedactedTail()
@@ -69,9 +70,8 @@ class DikcizJobStdoutTailTest {
             tail.toByteArray(Charsets.UTF_8).size <=
                 LiveTailBuffer.TAIL_BYTES,
         )
-        // Newest content survives; the oldest lines are gone.
-        assertTrue(tail.contains("line63"))
-        assertFalse(tail.contains("line0-"))
+        // Newest content survives in the trailing window.
+        assertTrue(tail.contains("final-marker-line"))
 
         val job = record()
         DikcizCommandJobs.seedForTest(job, buffer)

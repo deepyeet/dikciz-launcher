@@ -365,9 +365,10 @@ class DikcizTaskerPersistTest {
             nowMilliseconds = now,
         )!!
         assertEquals(now + 10 * 60 * 1000L, pending.expiresAt)
-        // Pending past the 10-minute TTL.
+        // Pending past the 10-minute TTL: pruned, so refused as
+        // not found (the record no longer exists to consume).
         assertEquals(
-            DikcizPolicy.ConsumeResult.EXPIRED,
+            DikcizPolicy.ConsumeResult.NOT_FOUND,
             DikcizPolicy.consumeToolConfirmation(
                 pending.id, actor.policyKey,
                 DikcizTaskerPersist.TYPE,
