@@ -67,6 +67,8 @@ internal object DikcizShellSessions {
     }
 
     @Synchronized
+    // detekt: session boundary - any stream consume failure marks the session failed instead of killing the worker
+    @Suppress("TooGenericExceptionCaught")
     private fun start(logger: DikcizLogger, request: JSONObject): JSONObject {
         prune()
         if (records.size >= MAXIMUM_RECORDS) DikcizNativeCommands.failure("shell_session_capacity", "Forget a terminal shell session or wait for retention expiry")
@@ -270,8 +272,9 @@ internal object DikcizShellSessions {
             val id = request.getString(KEY_ID)
             try {
                 if (UUID.fromString(id).toString() != id) DikcizNativeCommands.invalid("Invalid shell session ID")
+            } catch (exception: DikcizAutomationRequestException) {
+                throw exception
             } catch (exception: IllegalArgumentException) {
-                if (exception is DikcizAutomationRequestException) throw exception
                 throw DikcizAutomationRequestException("validation_failed", "Invalid shell session ID").apply { initCause(exception) }
             }
         }

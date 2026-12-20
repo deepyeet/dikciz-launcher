@@ -105,6 +105,8 @@ internal object DikcizAgentCards {
      * buttons arm only on a qualifying down and fire only when the
      * matching up arrives. Pure for unit tests.
      */
+    // detekt: pure MotionEvent-field predicate for unit tests; parameters mirror the event fields in order, production callers pass them named
+    @Suppress("LongParameterList")
     internal fun isRealOwnerTouch(
         action: Int,
         toolType: Int,

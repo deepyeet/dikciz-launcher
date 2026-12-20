@@ -7,7 +7,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 
@@ -45,15 +44,6 @@ class DikcizT7ReviewTest {
             true
         },
     )
-
-    private fun assertCode(code: String, block: () -> Unit) {
-        try {
-            block()
-            fail("expected $code")
-        } catch (exception: DikcizAutomationRequestException) {
-            assertEquals(code, exception.code)
-        }
-    }
 
     // ---- B2: event delivery gate/dormant/hidden ------------------
 

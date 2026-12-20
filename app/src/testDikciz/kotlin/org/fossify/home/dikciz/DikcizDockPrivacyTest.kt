@@ -282,14 +282,6 @@ class DikcizDockPrivacyTest {
         longPressTimeoutMilliseconds = 400L,
     )
 
-    private fun token(vararg permissions: String): DikcizActor = DikcizActor.token(
-        DikcizRemoteAccess(
-            id = "0123456789abcdef",
-            name = "test",
-            permissions = permissions.toSet(),
-        ) { true },
-    )
-
     private companion object {
         const val DOCK_TOP = 1_000
         const val DOCK_CENTER_X = 400

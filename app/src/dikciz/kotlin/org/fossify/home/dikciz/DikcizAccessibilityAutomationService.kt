@@ -2110,6 +2110,8 @@ internal data class DikcizDockPressStroke(
  * DikcizTouchModel; `humanize: false` dispatches the exact straight, fixed-time
  * gesture that was asked for.
  */
+// detekt: private constructor, single fromFields factory builds it positionally from named fields; grouping would churn the gesture model for no call-site gain
+@Suppress("LongParameterList")
 internal class DikcizAccessibilityGesture private constructor(
     val snapshotID: String,
     val kind: DikcizAccessibilityGestureKind,
@@ -2302,6 +2304,8 @@ internal class DikcizAccessibilityGesture private constructor(
                 firstCoordinates.getOrElse(3) { firstCoordinates[1] },
             )
             val second = if (kind == DikcizAccessibilityGestureKind.TwoFingerSwipe) {
+                // detekt: four named coordinates in stroke order; index access would obscure which is start vs end
+                @Suppress("DestructuringDeclarationWithTooManyEntries")
                 val (startX, startY, endX, endY) = DikcizAccessibilityGestureKind.secondStrokeKeys.map(coordinate)
                 DikcizGestureStroke(startX, startY, endX, endY)
             } else {

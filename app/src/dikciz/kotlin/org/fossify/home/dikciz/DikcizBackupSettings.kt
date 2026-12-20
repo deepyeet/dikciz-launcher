@@ -145,15 +145,19 @@ internal class DikcizBackupSettings(
         }
     }
 
+    // detekt: UI boundary - any backup failure surfaces as dialog text (typed message only for DikcizAutomationRequestException); passphrase scrubbed in finally
+    @Suppress("TooGenericExceptionCaught")
     private fun execute(type: String, request: JSONObject, complete: (JSONObject?, String?) -> Unit) {
         worker.execute {
             try {
                 val result = DikcizUiCommands.execute("settings:backups", type, request)
                 handler.post { complete(result, null) }
+            } catch (exception: DikcizAutomationRequestException) {
+                android.util.Log.e("DikcizBackups", "Backup operation failed: " + exception.javaClass.simpleName)
+                handler.post { complete(null, exception.message ?: "Backup operation failed. Check the passphrase and storage, then retry.") }
             } catch (exception: Exception) {
                 android.util.Log.e("DikcizBackups", "Backup operation failed: " + exception.javaClass.simpleName)
-                val message = if (exception is DikcizAutomationRequestException) exception.message else null
-                handler.post { complete(null, message ?: "Backup operation failed. Check the passphrase and storage, then retry.") }
+                handler.post { complete(null, "Backup operation failed. Check the passphrase and storage, then retry.") }
             } finally { request.remove("passphrase") }
         }
     }

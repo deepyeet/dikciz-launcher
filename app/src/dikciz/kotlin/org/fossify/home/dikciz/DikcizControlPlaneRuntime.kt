@@ -849,14 +849,11 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
         command: DikcizAutomationCommand,
     ): JSONObject {
         ensureHeadlessAttached()
-        return try {
-            DikcizActivityLaunches.capture {
-                executeHeadlessLocked(command)
-            }
-        } catch (exception: DikcizAutomationRequestException) {
-            // No permission-recovery UI exists headless; the typed
-            // failure is the honest result.
-            throw exception
+        // No permission-recovery UI exists headless; a typed
+        // failure from the handler is the honest result and
+        // propagates unwrapped.
+        return DikcizActivityLaunches.capture {
+            executeHeadlessLocked(command)
         }
     }
 
@@ -925,8 +922,8 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
         }
     }
 
-    // detekt: boundary - any shell-backend start failure converts to a typed validation error (typed failures rethrow above it)
-    @Suppress("TooGenericExceptionCaught")
+    // detekt: boundary - any shell-backend start failure converts to a typed validation error; typed DikcizAutomationRequestException rethrows unwrapped above the generic catch
+    @Suppress("TooGenericExceptionCaught", "RethrowCaughtException")
     private fun runShell(
         command: DikcizAutomationCommand,
     ): JSONObject {

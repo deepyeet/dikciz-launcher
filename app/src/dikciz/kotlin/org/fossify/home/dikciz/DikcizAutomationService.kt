@@ -161,7 +161,7 @@ internal class DikcizAutomationService : Service() {
     @Suppress("TooGenericExceptionCaught")
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         latestStartID = startId
-        val foregroundReady = startForegroundForConfiguration(configuration)
+        val foregroundReady = promoteToForeground()
         if (intent?.action == DIKCIZ_AUTOMATION_SERVICE_ACTION_STOP) {
             if (stopSelfResult(startId)) stopForeground(STOP_FOREGROUND_REMOVE)
             return START_NOT_STICKY
@@ -281,7 +281,7 @@ internal class DikcizAutomationService : Service() {
         }
         unregisterSources()
         replaceConfigurationObservers(loadedConfiguration)
-        if (!startForegroundForConfiguration(loadedConfiguration)) {
+        if (!promoteToForeground()) {
             unregisterSources()
             stopSelfResult(latestStartID)
             return
@@ -291,7 +291,7 @@ internal class DikcizAutomationService : Service() {
         // never the service or the launcher hosting it.
         listOf<() -> Unit>(
             { registerSystemReceiver(loadedConfiguration) },
-            { registerPackageLifecycleReceiver(loadedConfiguration) },
+            { registerPackageLifecycleReceiver() },
             { emitConfiguredNightMode(loadedConfiguration) },
             { emitConfiguredDeviceConfiguration(loadedConfiguration) },
             { registerCalendarEvents(loadedConfiguration) },
@@ -313,7 +313,7 @@ internal class DikcizAutomationService : Service() {
 
     // detekt: boundary - any foreground-promotion runtime failure is logged and converted to a rejected-start verdict; escaping would kill the launcher
     @Suppress("TooGenericExceptionCaught")
-    private fun startForegroundForConfiguration(configuration: HomeConfiguration?): Boolean {
+    private fun promoteToForeground(): Boolean {
         // Every start command reaches startForeground. Android gives five
         // seconds from startForegroundService to that call and kills the whole
         // process otherwise, and only the platform knows whether an earlier
@@ -434,7 +434,7 @@ internal class DikcizAutomationService : Service() {
         emitConfiguredInterruptionFilter(configuration)
     }
 
-    private fun registerPackageLifecycleReceiver(configuration: HomeConfiguration) {
+    private fun registerPackageLifecycleReceiver() {
         if (packageLifecycleReceiverRegistered) {
             unregisterReceiver(packageLifecycleReceiver)
             packageLifecycleReceiverRegistered = false

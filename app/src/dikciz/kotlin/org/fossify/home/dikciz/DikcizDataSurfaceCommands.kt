@@ -809,7 +809,7 @@ internal object DikcizDataSurfaceCommands {
                     )
                 }
             }
-        } catch (exception: SecurityException) {
+        } catch (ignored: SecurityException) {
             return unavailable("permission_required")
         }
         return JSONObject()
@@ -852,7 +852,7 @@ internal object DikcizDataSurfaceCommands {
                     )
                 }
             }
-        } catch (exception: SecurityException) {
+        } catch (ignored: SecurityException) {
             return unavailable("permission_required")
         }
         return JSONObject()

@@ -313,6 +313,8 @@ internal object DikcizDiagnosticsCommands {
      * Fixed-key tsnet status. [goStatus] is the raw Go JSON (may
      * contain authURL); it is never copied through wholesale.
      */
+    // detekt: fixed-key status projection; parameters are the projection fields (6 defaulted for caller compat), production call sites pass them named
+    @Suppress("LongParameterList")
     fun tsnetProjection(
         enabled: Boolean,
         hostname: String,

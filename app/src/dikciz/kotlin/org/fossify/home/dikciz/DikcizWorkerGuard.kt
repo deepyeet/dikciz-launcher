@@ -25,6 +25,8 @@ internal object DikcizWorkerGuard {
      * neither is a reason to kill the launcher. [Error]s still
      * propagate to the thread handler installed by [threadFactory].
      */
+    // detekt: worker guard - disconnect-class failures warn, everything else logs worker_failed; guard must not let either escape
+    @Suppress("TooGenericExceptionCaught")
     fun runGuarded(
         logger: DikcizLogger,
         event: String,

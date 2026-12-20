@@ -334,7 +334,7 @@ class DikcizT3ReviewTest {
             )
             assertEquals(
                 setOf("com.hidden"),
-                DikcizHiddenApps.loadWith { throw RuntimeException("io") },
+                DikcizHiddenApps.loadWith { throw java.io.IOException("io") },
             )
             // A successful empty load (owner unhid everything)
             // replaces the cache.

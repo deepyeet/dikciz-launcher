@@ -20,10 +20,11 @@ internal class DikcizOperationsTools(
     private val worker: ExecutorService,
     private val handler: Handler,
     private val modal: (AlertDialog) -> Unit,
-    private val refresh: () -> Unit,
 ) {
 
     private fun command(type: String, arguments: JSONObject) = DikcizUiCommands.execute("operations:tools", type, arguments)
+    // detekt: UI boundary - any tools command failure surfaces as status text, never crashes the settings screen
+    @Suppress("TooGenericExceptionCaught")
     private fun task(action: () -> JSONObject, done: (JSONObject) -> Unit) {
         worker.execute {
             try {

@@ -2031,7 +2031,7 @@ internal class HomeConfigStore(
             throw HomeConfigException("page ${page.id} has more than ${limits.maxWidgetsPerPage} widgets")
         }
         page.widgets.forEach { widget ->
-            validateWidget(widget, page, limits, widgetIDs)
+            validateWidget(widget, limits, widgetIDs)
         }
     }
 
@@ -2060,7 +2060,6 @@ internal class HomeConfigStore(
 
     private fun validateWidget(
         widget: HomeWidget,
-        page: HomePage,
         limits: DikcizLimits,
         widgetIDs: MutableSet<String>,
     ) {
@@ -2126,12 +2125,11 @@ internal class HomeConfigStore(
                 ?: throw HomeConfigException("HTML item state must be an object")
             validateHtmlWidgetState(itemState, "widget ${widget.id} item state", limits)
         }
-        validateHtmlWidgetEventSubscriptions(widget, limits)
+        validateHtmlWidgetEventSubscriptions(widget)
     }
 
     private fun validateHtmlWidgetEventSubscriptions(
         widget: HtmlHomeWidget,
-        limits: DikcizLimits,
     ) {
         val subscriptionKeys = mutableSetOf<String>()
         widget.eventSubscriptions.forEach { subscription ->
@@ -2668,19 +2666,6 @@ internal class HomeConfigStore(
         return value
     }
 
-    private fun JSONObject.optionalBoundedInt(
-        key: String,
-        context: String,
-        minimum: Int,
-        maximum: Int,
-        defaultValue: Int,
-    ): Int {
-        if (!has(key)) {
-            return defaultValue
-        }
-        return requireBoundedInt(key, context, minimum, maximum)
-    }
-
     private fun JSONObject.requireBoundedLong(
         key: String,
         context: String,
@@ -2731,23 +2716,6 @@ internal class HomeConfigStore(
             throw HomeConfigException("$context must be a valid string")
         }
         return value
-    }
-
-    private fun JSONArray.requireBoundedIntAt(
-        index: Int,
-        context: String,
-        minimum: Int,
-        maximum: Int,
-    ): Int {
-        val value = get(index)
-        if (value !is Number || value.toLong().toDouble() != value.toDouble()) {
-            throw HomeConfigException("$context must be an integer")
-        }
-        val number = value.toLong()
-        if (number !in minimum.toLong()..maximum.toLong()) {
-            throw HomeConfigException("$context must be $minimum through $maximum")
-        }
-        return number.toInt()
     }
 
     private fun JSONArray.requireIdentifierAt(
@@ -2887,7 +2855,6 @@ internal class HomeConfigStore(
         const val THEMES_DIRECTORY_NAME = "themes"
         const val WIDGET_LIBRARY_DIRECTORY_NAME = "widget-library"
 
-        private const val API_VERSION_KEY = "apiVersion"
         private const val APP_WIDGET_TYPE = "app"
         private const val APP_GROUP_WIDGET_TYPE = "appGroup"
         private const val APP_WIDGET_ID_KEY = "appWidgetId"

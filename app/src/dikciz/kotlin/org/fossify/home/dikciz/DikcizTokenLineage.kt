@@ -58,6 +58,8 @@ internal class DikcizTokenLineageStore(private val file: File) {
         return State(epoch, rows)
     }
 
+    // detekt: cleanup-rethrow - any atomic-write failure must failWrite before propagating
+    @Suppress("TooGenericExceptionCaught")
     fun write(state: State) {
         val parent = file.parentFile ?: error("Lineage directory unavailable")
         if (!parent.exists() && !parent.mkdirs()) error("Lineage directory unavailable")
@@ -150,7 +152,7 @@ internal object DikcizTokenAttenuation {
         for (cell in DikcizCommandRegistry.CELLS) {
             if (cell.type in DikcizCommandRegistry.LOCAL_TYPES) continue
             var childPermitsCell = false
-            for (request in probeRequests(cell, childRules)) {
+            for (request in probeRequests(cell)) {
                 val childPermits = DikcizRemotePolicy.permits(child, cell.type, request) &&
                     childRules.permits(cell.type, request)
                 if (!childPermits) continue
@@ -173,7 +175,7 @@ internal object DikcizTokenAttenuation {
         return true
     }
 
-    private fun probeRequests(cell: DikcizCommandCell, childRules: DikcizTokenRules): List<JSONObject> {
+    private fun probeRequests(cell: DikcizCommandCell): List<JSONObject> {
         val base = JSONObject()
         for ((field, value) in cell.predicate) {
             when {

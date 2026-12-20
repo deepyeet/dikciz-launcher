@@ -670,6 +670,7 @@ class DikcizHomeActivity : Activity() {
                     ) ?: throw exception
                     throw DikcizAutomationRequestException(
                         exception.code, exception.message.orEmpty(), recovery,
+                        cause = exception,
                     )
                 }
             }
@@ -806,6 +807,8 @@ class DikcizHomeActivity : Activity() {
      * error still replaces the surface with the error screen.
      * Safe mode and cold starts (empty cache) never seed.
      */
+    // detekt: boundary - any seed render failure is logged and drops the seed whole; the synchronous cold-start load then runs
+    @Suppress("TooGenericExceptionCaught")
     private fun seedFromProcessCacheIfNeeded() {
         val cached = DikcizHomeProcessCache.process
             .seedConfiguration(isSafeMode)
@@ -922,6 +925,15 @@ class DikcizHomeActivity : Activity() {
         hasPendingConfigurationRender = false
         if (homeConfiguration != null && renderedHomeConfiguration != null) {
             runCatching { renderConfiguration(refreshAssets = true) }
+                .onFailure { exception ->
+                    dikcizLogger.warn(
+                        EVENT_CONFIGURATION_CHANGED,
+                        mapOf(
+                            FIELD_ERROR_CLASS to
+                                exception::class.java.simpleName,
+                        ),
+                    )
+                }
         }
     }
 
@@ -2423,6 +2435,8 @@ class DikcizHomeActivity : Activity() {
      * instead of leaving the MCP backend answering 502 until Home is
      * reopened. Rate-limited so a persistently unbindable port cannot churn.
      */
+    // detekt: boundary - watchdog entry: any heal failure is logged and the next poll retries; it never crashes Home
+    @Suppress("TooGenericExceptionCaught")
     private fun healControlPlanes(reason: String) {
         // Watchdog entry point: a healing failure is logged and the
         // next poll retries; it never crashes Home.
@@ -2496,6 +2510,8 @@ class DikcizHomeActivity : Activity() {
         return automationControlPlane.isListening() && mcpControlPlane.isListening()
     }
 
+    // detekt: boundary - any listener start failure is logged by class; Home renders regardless and heal retries
+    @Suppress("TooGenericExceptionCaught")
     private fun startControlPlanesIfNeeded() {
         try {
             startControlPlanesLocked()
@@ -2687,6 +2703,8 @@ class DikcizHomeActivity : Activity() {
         restartControlPlanes()
     }
 
+    // detekt: probe/boundary - fingerprint failure keeps the last fingerprint; poll failure is logged and the watchdog reschedules in finally
+    @Suppress("TooGenericExceptionCaught")
     private fun pollControlConfiguration() {
         if (isDestroyed || isFinishing) return
         configurationPollExecutor.execute {
@@ -2704,7 +2722,7 @@ class DikcizHomeActivity : Activity() {
                     val root = homeConfigStore.configurationFile.parentFile
                     val directory = File(root, DikcizRemoteAccessAuth.CONTROL_DIRECTORY_NAME)
                     directoryFingerprint(directory, emptySet())
-                } catch (exception: RuntimeException) {
+                } catch (ignored: RuntimeException) {
                     // Keep the watchdog alive on a fingerprint failure.
                     controlConfigFingerprint
                 }
@@ -2911,6 +2929,8 @@ class DikcizHomeActivity : Activity() {
     }
 
     /** Rebinds both control planes using the current public listener configuration. */
+    // detekt: boundary - any rebind failure is logged by class; heal/poll retries, never crashes Home
+    @Suppress("TooGenericExceptionCaught")
     internal fun restartControlPlanes() {
         try {
             restartControlPlanesLocked()
@@ -3291,6 +3311,15 @@ class DikcizHomeActivity : Activity() {
             cleanupRemovedProviderWidgets(previous, configuration)
             if (!isSafeMode) {
                 runCatching { homeConfigStore.journalExternalEdit(previous, configuration) }
+                    .onFailure { exception ->
+                        dikcizLogger.warn(
+                            EVENT_CONFIGURATION_SAVE_FAILED,
+                            mapOf(
+                                FIELD_ERROR_CLASS to
+                                    exception::class.java.simpleName,
+                            ),
+                        )
+                    }
             }
         }
         homeConfiguration = configuration
@@ -3347,12 +3376,14 @@ class DikcizHomeActivity : Activity() {
         )
     }
 
+    // detekt: boundary - any backup/undo recovery failure is logged and converts to HomeConfigException with cause; configuration is not loaded
+    @Suppress("TooGenericExceptionCaught")
     private fun configurationForCurrentMode(selectHome: Boolean): HomeConfiguration {
         try {
             DikcizBackups.recover(applicationContext)
         } catch (exception: Exception) {
             dikcizLogger.error("backup_recovery_failed", mapOf("error_class" to exception.javaClass.simpleName))
-            throw HomeConfigException("Restore recovery needs attention. Current configuration has not been loaded.")
+            throw HomeConfigException("Restore recovery needs attention. Current configuration has not been loaded.", cause = exception)
         }
         if (homeConfigStore.hasSharedStorageAccess()) {
             try {
@@ -3366,6 +3397,7 @@ class DikcizHomeActivity : Activity() {
                 )
                 throw HomeConfigException(
                     "Undo journal recovery needs attention. Current configuration has not been loaded.",
+                    cause = exception,
                 )
             }
         }
@@ -3793,6 +3825,12 @@ class DikcizHomeActivity : Activity() {
                         startTrackedActivity(
                             Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)),
                         )
+                    }.onFailure { exception ->
+                        Toast.makeText(
+                            this,
+                            DikcizUserErrors.message(exception, "Opening link failed"),
+                            Toast.LENGTH_LONG,
+                        ).show()
                     }
                 }
             }
@@ -5596,7 +5634,7 @@ class DikcizHomeActivity : Activity() {
             } else {
                 DikcizHtmlDomPatchOutcome.OperationFailed
             }
-        } catch (_: InterruptedException) {
+        } catch (ignored: InterruptedException) {
             Thread.currentThread().interrupt()
             DikcizHtmlDomPatchOutcome.OperationFailed
         }
@@ -6879,7 +6917,7 @@ class DikcizHomeActivity : Activity() {
         }
         return try {
             view.resources.getResourceName(viewID)
-        } catch (_: Resources.NotFoundException) {
+        } catch (ignored: Resources.NotFoundException) {
             JSONObject.NULL
         }
     }
@@ -6945,7 +6983,7 @@ class DikcizHomeActivity : Activity() {
                 packageManager.checkPermission(Manifest.permission.READ_EXTERNAL_STORAGE, targetPackage) ==
                     android.content.pm.PackageManager.PERMISSION_GRANTED
             }
-        } catch (_: SecurityException) {
+        } catch (ignored: SecurityException) {
             false
         }
         if (!hasAccess) {
@@ -6953,6 +6991,8 @@ class DikcizHomeActivity : Activity() {
         }
     }
 
+    // detekt: boundary - any handoff start failure restores listeners via restoreAfterFailedHandoff (logged there)
+    @Suppress("TooGenericExceptionCaught")
     private fun performLauncherHandoff(targetPackage: String) {
         DikcizControlPlaneRuntime.cancelControlPlaneStartRetry()
         // Stop-rule table: listeners, tsnet, FGS and the
@@ -6997,9 +7037,9 @@ class DikcizHomeActivity : Activity() {
                         socket.connect(java.net.InetSocketAddress(address, endpoint.port), LAUNCHER_HANDOFF_CONNECT_TIMEOUT_MILLISECONDS)
                     }
                     true
-                } catch (_: java.io.IOException) {
+                } catch (ignored: java.io.IOException) {
                     false
-                } catch (_: SecurityException) {
+                } catch (ignored: SecurityException) {
                     false
                 }
             }
@@ -7044,7 +7084,7 @@ class DikcizHomeActivity : Activity() {
                 EVENT_ACCESSIBILITY_SNAPSHOT_REJECTED,
                 mapOf(FIELD_REASON to exception.code),
             )
-            throw DikcizAutomationRequestException(exception.code, exception.message.orEmpty())
+            throw DikcizAutomationRequestException(exception.code, exception.message.orEmpty(), cause = exception)
         }
     }
 
@@ -7081,7 +7121,7 @@ class DikcizHomeActivity : Activity() {
                     FIELD_REASON to exception.code,
                 ),
             )
-            throw DikcizAutomationRequestException(exception.code, exception.message.orEmpty())
+            throw DikcizAutomationRequestException(exception.code, exception.message.orEmpty(), cause = exception)
         }
     }
 
@@ -7135,8 +7175,12 @@ class DikcizHomeActivity : Activity() {
      * shortcuts keep the `appAction` addShortcut route and Android provider
      * widgets use `providerManage`.
      */
-    internal fun launcherFailure(code: String, message: String): DikcizAutomationRequestException {
-        return DikcizAutomationRequestException(code, message)
+    internal fun launcherFailure(
+        code: String,
+        message: String,
+        cause: Throwable? = null,
+    ): DikcizAutomationRequestException {
+        return DikcizAutomationRequestException(code, message, cause = cause)
     }
 
     internal fun pageManageDocument(
@@ -7285,6 +7329,7 @@ class DikcizHomeActivity : Activity() {
         } catch (exception: HomeConfigException) {
             throw launcherFailure(
                 "validation_failed", exception.message.orEmpty(),
+                cause = exception,
             )
         } ?: return null
         val requested = DikcizWidgetOptionsCodec.resizedCell(
@@ -7668,6 +7713,7 @@ class DikcizHomeActivity : Activity() {
             } catch (exception: HomeConfigException) {
                 throw automationFailure(
                     exception.message ?: MESSAGE_CONFIGURATION_SAVE_FAILED,
+                    cause = exception,
                 )
             }
             homeConfigStore.validateConfigurationDocument(
@@ -7689,6 +7735,7 @@ class DikcizHomeActivity : Activity() {
                     throw DikcizAutomationRequestException(
                         "config_revision_conflict",
                         exception.message.orEmpty(),
+                        cause = exception,
                     )
                 }
                 throw exception
@@ -8480,10 +8527,14 @@ class DikcizHomeActivity : Activity() {
         }
     }
 
-    internal fun automationFailure(message: String): DikcizAutomationRequestException {
+    internal fun automationFailure(
+        message: String,
+        cause: Throwable? = null,
+    ): DikcizAutomationRequestException {
         return DikcizAutomationRequestException(
             DikcizAutomationControlPlane.ERROR_VALIDATION_FAILED,
             message,
+            cause = cause,
         )
     }
 
@@ -9255,6 +9306,14 @@ class DikcizHomeActivity : Activity() {
                                 ?.let { intent ->
                                     runCatching {
                                         startActivity(intent)
+                                    }.onFailure { exception ->
+                                        Toast.makeText(
+                                            this,
+                                            DikcizUserErrors.message(
+                                                exception, "Opening settings failed",
+                                            ),
+                                            Toast.LENGTH_LONG,
+                                        ).show()
                                     }
                                 } ?: showDockEditSheet(index)
                         }
@@ -9326,7 +9385,7 @@ class DikcizHomeActivity : Activity() {
                 .toString()
                 .trim()
                 .ifEmpty { null }
-        } catch (exception: android.content.pm.PackageManager.NameNotFoundException) {
+        } catch (ignored: android.content.pm.PackageManager.NameNotFoundException) {
             null
         }
     }
@@ -10211,6 +10270,11 @@ class DikcizHomeActivity : Activity() {
                     }
                 }
             }
+        }.onFailure { exception ->
+            dikcizLogger.warn(
+                EVENT_DOCK_REFRESHED,
+                mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
+            )
         }
     }
 
@@ -10320,6 +10384,8 @@ class DikcizHomeActivity : Activity() {
         }
     }
 
+    // detekt: boundary - dock is decorative: any ranking failure is logged, the row is kept/hidden and the in-flight flag clears on the main post
+    @Suppress("TooGenericExceptionCaught")
     internal fun refreshDock(userInitiated: Boolean = false) {
         val configuration = homeConfiguration ?: return
         // Effective dock: profile over chrome.
@@ -10390,7 +10456,7 @@ class DikcizHomeActivity : Activity() {
                     mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
                 )
                 null
-            } catch (exception: OutOfMemoryError) {
+            } catch (ignored: OutOfMemoryError) {
                 null
             }
             mainHandler.post {
@@ -10763,6 +10829,8 @@ class DikcizHomeActivity : Activity() {
         )
     }
 
+    // detekt: probe - any label lookup failure omits this dock entry (null) instead of failing the row
+    @Suppress("TooGenericExceptionCaught")
     private fun dockEntry(
         packageName: String,
         dockHeightDp: Int,
@@ -10774,7 +10842,7 @@ class DikcizHomeActivity : Activity() {
             packageManager.getApplicationLabel(
                 packageManager.getApplicationInfo(packageName, NO_PACKAGE_FLAGS),
             ).toString().trim().ifEmpty { null }
-        } catch (exception: RuntimeException) {
+        } catch (ignored: RuntimeException) {
             null
         } ?: return null
         val application = DikcizLaunchableApp(label = label, component = component)
@@ -11900,7 +11968,7 @@ class DikcizHomeActivity : Activity() {
     internal fun themeSelectionDescription(configuration: HomeConfiguration): String {
         val catalog = try {
             dikcizThemeStore.loadCatalog()
-        } catch (_: HomeConfigException) {
+        } catch (ignored: HomeConfigException) {
             return getString(R.string.dikciz_theme_status_unavailable)
         }
         return themeSelectionDescription(configuration, catalog)
@@ -13799,6 +13867,14 @@ class DikcizHomeActivity : Activity() {
                             startActivity(
                                 DikcizCalendarChip.viewIntent(event),
                             )
+                        }.onFailure { exception ->
+                            Toast.makeText(
+                                this,
+                                DikcizUserErrors.message(
+                                    exception, "Opening calendar failed",
+                                ),
+                                Toast.LENGTH_LONG,
+                            ).show()
                         }
                     }
                 }

@@ -269,6 +269,8 @@ internal object DikcizShareInbox {
         }
     }
 
+    // detekt: cleanup-rethrow - any atomic-write failure must failWrite before propagating
+    @Suppress("TooGenericExceptionCaught")
     private fun saveLocked(context: Context, items: List<Item>) {
         val document = JSONObject().put(
             "items",
@@ -315,6 +317,8 @@ internal object DikcizShareInbox {
      * stored item, or null when the cap/quota would be exceeded
      * (the partial copy is deleted).
      */
+    // detekt: cleanup-rethrow - any copy failure deletes the partial target and spends no quota before propagating
+    @Suppress("TooGenericExceptionCaught")
     internal fun copyBounded(
         input: InputStream,
         target: File,
@@ -351,6 +355,8 @@ internal object DikcizShareInbox {
      * [DikcizAutomationRequestException] with a stable code on
      * bound violations; nothing is stored on failure.
      */
+    // detekt: cleanup-rethrow - any stream-store or index-save failure deletes stored files before propagating
+    @Suppress("TooGenericExceptionCaught")
     fun receive(
         context: Context,
         source: String,

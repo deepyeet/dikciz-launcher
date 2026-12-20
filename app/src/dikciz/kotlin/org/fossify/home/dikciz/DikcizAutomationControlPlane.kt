@@ -63,7 +63,8 @@ internal class DikcizAutomationRequestException(
     val code: String,
     message: String,
     val permissionRequest: JSONObject? = null,
-) : IllegalArgumentException(message)
+    cause: Throwable? = null,
+) : IllegalArgumentException(message, cause)
 
 /**
  * Restart request shape: safeMode is optional, so it is allowed but not
@@ -164,6 +165,8 @@ internal class DikcizAutomationControlPlane(
     private var workerPool: ExecutorService? = null
 
     @Synchronized
+    // detekt: boundary - any listener bind/pool failure is logged by class, partial state torn down, returns false; escaping would kill Home startup
+    @Suppress("TooGenericExceptionCaught")
     fun start(endpoint: InetSocketAddress): Boolean {
         if (!isRunning.compareAndSet(false, true)) {
             return true
@@ -305,6 +308,8 @@ internal class DikcizAutomationControlPlane(
     }
 
 
+    // detekt: boundary - accept failures are logged, back off and escalate to rebind; dispatch rejection is logged and closes that socket only
+    @Suppress("TooGenericExceptionCaught")
     private fun acceptClients(
         generation: Int,
         listenerSocket: ServerSocket,
@@ -339,7 +344,7 @@ internal class DikcizAutomationControlPlane(
                 }
                 try {
                     Thread.sleep(acceptBackoffMilliseconds(consecutiveFailures))
-                } catch (interrupted: InterruptedException) {
+                } catch (ignored: InterruptedException) {
                     Thread.currentThread().interrupt()
                     return
                 }
@@ -358,6 +363,10 @@ internal class DikcizAutomationControlPlane(
                     }
                 }
             } catch (exception: RuntimeException) {
+                logger.warn(
+                    EVENT_CLIENT_REJECTED,
+                    mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
+                )
                 DikcizWorkerGuard.closeQuietly(socket)
             }
         }
@@ -369,6 +378,8 @@ internal class DikcizAutomationControlPlane(
             ACCEPT_BACKOFF_MAX_MILLISECONDS,
         )
 
+    // detekt: boundary - any handshake/frame failure ends this client only and is logged by class; typed rejections handled in their own clause
+    @Suppress("TooGenericExceptionCaught")
     private fun handleClient(socket: Socket) {
         // ClientConnection grabs the socket streams in its
         // constructor; that, the handshake writes and every frame
@@ -435,10 +446,12 @@ internal class DikcizAutomationControlPlane(
         }
     }
 
+    // detekt: boundary - any command failure is logged by class and answered internal_error; the client loop must survive it
+    @Suppress("TooGenericExceptionCaught")
     private fun handleTextMessage(client: ClientConnection, message: String) {
         val request = try {
             JSONObject(message)
-        } catch (exception: JSONException) {
+        } catch (ignored: JSONException) {
             client.sendText(errorResponse(null, ERROR_VALIDATION_FAILED, MESSAGE_INVALID_JSON))
             return
         }
@@ -638,6 +651,8 @@ internal class DikcizAutomationControlPlane(
             .toString()
     }
 
+    // detekt: boundary - any command failure is logged by class and converted to an internal_error response
+    @Suppress("TooGenericExceptionCaught")
     internal fun executeLocalCommand(request: JSONObject, authorization: String? = null, readOnly: Boolean = false, remote: Boolean = false, verifiedAccess: DikcizRemoteAccess? = null, actor: DikcizActor? = null, transport: String = if (remote) "remote" else "local", executionId: String? = null): String {
         val requestID = request.opt(KEY_REQUEST_ID) as? String
         if (requestID == null || !isValidRequestID(requestID)) {
@@ -755,7 +770,7 @@ internal class DikcizAutomationControlPlane(
                 if (commandType == DikcizRemotePolicy.TYPE_INFO && verifiedAccess != null) verifiedAccess.toJson()
                 else remoteAccessAuth.executeRemoteCommand(commandType, authorization, request)
             } catch (exception: DikcizRemoteAccessAuthException) {
-                throw DikcizAutomationRequestException(exception.code, exception.message.orEmpty())
+                throw DikcizAutomationRequestException(exception.code, exception.message.orEmpty(), cause = exception)
             }
         } else {
             dispatchCommand(DikcizPermissionRequests.command(commandType, rawRequest).copy(readOnly = readOnly, access = access, actor = effectiveActor, executionId = executionId))
@@ -868,10 +883,11 @@ internal class DikcizAutomationControlPlane(
             if (step.delayMilliseconds > 0) {
                 try {
                     Thread.sleep(step.delayMilliseconds.toLong())
-                } catch (_: InterruptedException) {
+                } catch (exception: InterruptedException) {
                     Thread.currentThread().interrupt()
                     throw DikcizAutomationRequestException(
                         ERROR_TIMEOUT, "Sequence was interrupted",
+                        cause = exception,
                     )
                 }
             }
@@ -1107,7 +1123,7 @@ internal class DikcizAutomationControlPlane(
             }
             try {
                 Thread.sleep(minOf(100L, remaining))
-            } catch (_: InterruptedException) {
+            } catch (ignored: InterruptedException) {
                 Thread.currentThread().interrupt()
                 return outcome.put("checks", checks)
             }
@@ -1297,10 +1313,11 @@ internal class DikcizAutomationControlPlane(
             if (remaining <= 0) break
             try {
                 Thread.sleep(minOf(poll.toLong(), remaining))
-            } catch (_: InterruptedException) {
+            } catch (exception: InterruptedException) {
                 Thread.currentThread().interrupt()
                 throw DikcizAutomationRequestException(
                     ERROR_TIMEOUT, "Verified action polling was interrupted",
+                    cause = exception,
                 )
             }
         }
@@ -1366,9 +1383,9 @@ internal class DikcizAutomationControlPlane(
             }
             try {
                 Thread.sleep(minOf(WAIT_POLL_INTERVAL_MILLISECONDS, remainingMilliseconds))
-            } catch (_: InterruptedException) {
+            } catch (exception: InterruptedException) {
                 Thread.currentThread().interrupt()
-                throw DikcizAutomationRequestException(ERROR_TIMEOUT, MESSAGE_WAIT_INTERRUPTED)
+                throw DikcizAutomationRequestException(ERROR_TIMEOUT, MESSAGE_WAIT_INTERRUPTED, cause = exception)
             }
         }
     }
@@ -1731,6 +1748,7 @@ internal class DikcizAutomationControlPlane(
                     throw DikcizAutomationRequestException(
                         ERROR_VALIDATION_FAILED,
                         exception.message.orEmpty(),
+                        cause = exception,
                     )
                 }
             }
@@ -2151,6 +2169,7 @@ internal class DikcizAutomationControlPlane(
                 throw DikcizAutomationRequestException(
                     ERROR_VALIDATION_FAILED,
                     exception.message ?: "chromeShortcuts is invalid",
+                    cause = exception,
                 )
             }
         }
@@ -2169,6 +2188,7 @@ internal class DikcizAutomationControlPlane(
             throw DikcizAutomationRequestException(
                 ERROR_VALIDATION_FAILED,
                 exception.message ?: "patch is invalid",
+                cause = exception,
             )
         }
     }
@@ -2181,6 +2201,7 @@ internal class DikcizAutomationControlPlane(
             throw DikcizAutomationRequestException(
                 ERROR_VALIDATION_FAILED,
                 exception.message ?: "patch is invalid",
+                cause = exception,
             )
         }
     }
@@ -2243,6 +2264,8 @@ internal class DikcizAutomationControlPlane(
             .toString()
     }
 
+    // detekt: boundary-rethrow - any main-thread failure is captured and rethrown unchanged on the caller thread; Throwable is deliberate
+    @Suppress("TooGenericExceptionCaught")
     private fun <T> callOnMain(action: () -> T): T {
         if (Looper.myLooper() == mainHandler.looper) {
             return action()
@@ -2270,7 +2293,7 @@ internal class DikcizAutomationControlPlane(
     private fun isValidRequestID(value: String): Boolean {
         return try {
             UUID.fromString(value).toString() == value.lowercase()
-        } catch (_: IllegalArgumentException) {
+        } catch (ignored: IllegalArgumentException) {
             false
         }
     }
@@ -2363,19 +2386,21 @@ internal class DikcizAutomationControlPlane(
             socket.soTimeout = 0
         }
 
+        // detekt: cleanup - any write failure (broken pipe) ends this client's writer only; other clients are unaffected
+        @Suppress("TooGenericExceptionCaught")
         fun startWriter(workerPool: ExecutorService) {
             workerPool.execute writer@{
                 while (isOpen()) {
                     val frame = try {
                         outgoingFrames.poll(OUTGOING_FRAME_WAIT_SECONDS, TimeUnit.SECONDS)
-                    } catch (_: InterruptedException) {
+                    } catch (ignored: InterruptedException) {
                         Thread.currentThread().interrupt()
                         return@writer
                     } ?: continue
                     try {
                         writeFrame(frame.opcode, frame.payload)
                         frame.afterWrite?.invoke()
-                    } catch (_: Exception) {
+                    } catch (ignored: Exception) {
                         // Broken pipe: this client only, writer ends.
                         runCatching { close() }
                         return@writer
@@ -2559,7 +2584,7 @@ internal class DikcizAutomationControlPlane(
         private fun isValidWebSocketKey(value: String): Boolean {
             return try {
                 Base64.getDecoder().decode(value).size == WEBSOCKET_KEY_BYTES
-            } catch (_: IllegalArgumentException) {
+            } catch (ignored: IllegalArgumentException) {
                 false
             }
         }

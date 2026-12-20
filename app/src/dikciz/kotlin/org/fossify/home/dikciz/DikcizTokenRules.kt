@@ -12,6 +12,8 @@ internal data class DikcizTokenRules(
         .put(KEY_EXPIRES, expiresAt)
         .put(KEY_RATE, requestsPerMinute)
 
+    // detekt: legacy per-request rule hook kept for caller predicate shape (ActorPipeline/RemotePolicy/HomeActivity); SMS-address rules removed, expiry enforced by isActive at auth and rate by DikcizOperations, so no per-request rule remains to check
+    @Suppress("FunctionOnlyReturningConstant", "UnusedParameter")
     fun permits(type: String, request: JSONObject?): Boolean = true
 
     companion object {

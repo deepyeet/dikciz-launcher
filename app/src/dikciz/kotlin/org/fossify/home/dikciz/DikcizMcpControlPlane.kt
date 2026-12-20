@@ -174,6 +174,8 @@ internal class DikcizMcpControlPlane private constructor(
     internal fun queuedWorkerCountForTest(): Int = workerPool?.queue?.size ?: 0
 
     @Synchronized
+    // detekt: boundary - any bind/pool/thread failure is logged by class, partial state torn down, returns false; escaping would kill Home startup
+    @Suppress("TooGenericExceptionCaught")
     fun start(endpoint: InetSocketAddress): Boolean {
         if (!isRunning.compareAndSet(false, true)) {
             return true
@@ -294,6 +296,8 @@ internal class DikcizMcpControlPlane private constructor(
         connectionSockets.clear()
     }
 
+    // detekt: boundary - accept failures are logged, back off and escalate to rebind; dispatch rejection is logged and closes that socket only
+    @Suppress("TooGenericExceptionCaught")
     private fun acceptConnections(
         generation: Int,
         listenerSocket: ServerSocket,
@@ -326,7 +330,7 @@ internal class DikcizMcpControlPlane private constructor(
                 }
                 try {
                     Thread.sleep(acceptBackoffMilliseconds(consecutiveFailures))
-                } catch (interrupted: InterruptedException) {
+                } catch (ignored: InterruptedException) {
                     Thread.currentThread().interrupt()
                     return
                 }
@@ -344,7 +348,7 @@ internal class DikcizMcpControlPlane private constructor(
                         connectionSockets.remove(socket)
                     }
                 }
-            } catch (_: RejectedExecutionException) {
+            } catch (ignored: RejectedExecutionException) {
                 if (!isRunning.get() || generation != listenerGeneration) {
                     connectionSockets.remove(socket)
                     DikcizWorkerGuard.closeQuietly(socket)
@@ -366,12 +370,20 @@ internal class DikcizMcpControlPlane private constructor(
                                 connectionSockets.remove(socket)
                             }
                         }
-                    } catch (_: RuntimeException) {
+                    } catch (exception: RuntimeException) {
+                        logger.warn(
+                            EVENT_MCP_REQUEST_REJECTED,
+                            mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
+                        )
                         connectionSockets.remove(socket)
                         DikcizWorkerGuard.closeQuietly(socket)
                     }
                 }
-            } catch (_: RuntimeException) {
+            } catch (exception: RuntimeException) {
+                logger.warn(
+                    EVENT_MCP_REQUEST_REJECTED,
+                    mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
+                )
                 connectionSockets.remove(socket)
                 DikcizWorkerGuard.closeQuietly(socket)
             }
@@ -393,7 +405,7 @@ internal class DikcizMcpControlPlane private constructor(
             output.write(BUSY_RESPONSE_BYTES)
             output.flush()
             runCatching { socket.shutdownOutput() }
-        } catch (_: IOException) {
+        } catch (ignored: IOException) {
             // Peer already closed or timed out before reading 503.
         } finally {
             DikcizWorkerGuard.closeQuietly(socket)
@@ -442,6 +454,8 @@ internal class DikcizMcpControlPlane private constructor(
             ACCEPT_BACKOFF_MAX_MILLISECONDS,
         )
 
+    // detekt: boundary - any request failure is logged by class and answered 500; the connection closes in finally, never escapes the worker
+    @Suppress("TooGenericExceptionCaught")
     private fun handleConnection(socket: Socket) {
         // Every write/flush below can throw IOException when the
         // client disconnects or times out mid-response (broken
@@ -517,7 +531,7 @@ internal class DikcizMcpControlPlane private constructor(
     ) {
         try {
             writeError(output, statusCode, message, headers)
-        } catch (_: IOException) {
+        } catch (ignored: IOException) {
             // Client disconnected before the error could be sent.
         }
     }
@@ -534,7 +548,7 @@ internal class DikcizMcpControlPlane private constructor(
             val command = try {
                 JSONObject(String(request.body, StandardCharsets.UTF_8))
             } catch (exception: JSONException) {
-                throw McpHttpException(HTTP_STATUS_BAD_REQUEST, REASON_INVALID_JSON, MESSAGE_INVALID_JSON)
+                throw McpHttpException(HTTP_STATUS_BAD_REQUEST, REASON_INVALID_JSON, MESSAGE_INVALID_JSON, cause = exception)
             }
             if (command.optString(DikcizAutomationControlPlane.KEY_TYPE) in setOf(DikcizShellStreams.TYPE_START, DikcizShellStreams.TYPE_STOP)) {
                 handleHttpStream(command, request, output, connection)
@@ -906,7 +920,7 @@ internal class DikcizMcpControlPlane private constructor(
                     getJSONObject(KEY_ERROR).put(KEY_DATA, JSONObject().put(DikcizMcpResources.KEY_URI, uri))
                 }
             }
-        } catch (exception: DikcizAutomationRequestException) {
+        } catch (ignored: DikcizAutomationRequestException) {
             // Revoked between requireAccess and the resource read:
             // fail closed as unauthorized, never a 500.
             jsonRpcError(
@@ -978,6 +992,8 @@ internal class DikcizMcpControlPlane private constructor(
         }
     }
 
+    // detekt: boundary - any tool failure is logged by class and converted to an internal-error tool failure; typed rejections handled above
+    @Suppress("TooGenericExceptionCaught")
     private fun callTool(message: JSONObject, authorization: String?, readOnly: Boolean = false, remote: Boolean = true): JSONObject {
         val params = message.requireObject(KEY_PARAMS)
         val toolName = normalizeToolName(params.requireMcpString(KEY_NAME))
@@ -1263,8 +1279,8 @@ internal class DikcizMcpControlPlane private constructor(
                 try {
                     val bytes = Base64.getDecoder().decode(headerName.removePrefix(HEADER_BASE64_PREFIX).removeSuffix(HEADER_BASE64_SUFFIX))
                     StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString()
-                } catch (_: IllegalArgumentException) { return reject(JSON_RPC_HEADER_MISMATCH, "Invalid encoded Mcp-Name header") }
-                  catch (_: java.nio.charset.CharacterCodingException) { return reject(JSON_RPC_HEADER_MISMATCH, "Invalid UTF-8 Mcp-Name header") }
+                } catch (ignored: IllegalArgumentException) { return reject(JSON_RPC_HEADER_MISMATCH, "Invalid encoded Mcp-Name header") }
+                  catch (ignored: java.nio.charset.CharacterCodingException) { return reject(JSON_RPC_HEADER_MISMATCH, "Invalid UTF-8 Mcp-Name header") }
             } else headerName
             if (decoded != bodyName) return reject(JSON_RPC_HEADER_MISMATCH, "Mcp-Name header must match the request body")
         }
@@ -1417,7 +1433,7 @@ internal class DikcizMcpControlPlane private constructor(
         val message = try {
             JSONObject(String(body, StandardCharsets.UTF_8))
         } catch (exception: JSONException) {
-            throw McpHttpException(HTTP_STATUS_BAD_REQUEST, REASON_INVALID_JSON, MESSAGE_INVALID_JSON)
+            throw McpHttpException(HTTP_STATUS_BAD_REQUEST, REASON_INVALID_JSON, MESSAGE_INVALID_JSON, cause = exception)
         }
         if (message.optString(KEY_JSON_RPC) != JSON_RPC_VERSION) {
             throw McpHttpException(HTTP_STATUS_BAD_REQUEST, REASON_INVALID_JSON_RPC, MESSAGE_INVALID_JSON_RPC)
@@ -1533,6 +1549,8 @@ internal class DikcizMcpControlPlane private constructor(
             .put(KEY_ERROR, JSONObject().put(KEY_CODE, code).put(KEY_MESSAGE, message))
     }
 
+    // detekt: boundary-rethrow - any main-thread failure is captured and rethrown unchanged on the caller thread; Throwable is deliberate
+    @Suppress("TooGenericExceptionCaught")
     private fun <T> callOnMain(action: () -> T): T {
         if (mainThread.isOnMainThread()) {
             return action()
@@ -1671,7 +1689,8 @@ internal class DikcizMcpControlPlane private constructor(
         val reason: String,
         message: String,
         val responseHeaders: Map<String, String> = emptyMap(),
-    ) : IllegalArgumentException(message)
+        cause: Throwable? = null,
+    ) : IllegalArgumentException(message, cause)
 
     companion object {
         // ---- P-2 gzip / P-3 session hygiene (pure, tested) ----

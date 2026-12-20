@@ -100,7 +100,7 @@ internal object DikcizLifecycleCommands {
             }
             DikcizLifecycle.TYPE_LISTENER_HEAL -> {
                 DikcizLifecycle.requireNotDormant(actor)
-                listenerHeal(effective)
+                listenerHeal()
             }
             else -> DikcizNativeCommands.failure(
                 "unknown_command", "Unknown lifecycle command",
@@ -116,40 +116,6 @@ internal object DikcizLifecycleCommands {
     ): JSONObject {
         val owner = actor?.isOwner == true
         val state = DikcizLifecycle.state()
-        // Token counts only for token/owner-UI callers: a script
-        // actor has no access object and must not read as owner.
-        val tokens = if (
-            actor?.access != null ||
-            actor?.kind == DikcizActorKind.OwnerUi
-        ) {
-            runCatching {
-                auth(context).tokenLifecycleSnapshot(actor?.access)
-            }.getOrDefault(emptyList())
-        } else {
-            emptyList()
-        }
-        val now = System.currentTimeMillis()
-        val tokenCounts = JSONObject()
-            .put("visible", tokens.size)
-            .put(
-                "expired",
-                tokens.count {
-                    it.optLong("expiresAt") in 1..now
-                },
-            )
-            .put(
-                "expiringSoon",
-                tokens.count { token ->
-                    val expires = token.optLong("expiresAt")
-                    expires > now && expires - now <=
-                        state.tokenPolicy.expiryWarningDays *
-                        86_400_000L
-                },
-            )
-            .put(
-                "lineageMissing",
-                tokens.count { it.optBoolean("lineageMissing") },
-            )
         val result = JSONObject()
             .put("corrupt", DikcizLifecycle.isCorrupt())
             .put("health", DikcizLifecycleHealth.document(owner))
@@ -219,7 +185,7 @@ internal object DikcizLifecycleCommands {
             } catch (exception: DikcizRemoteAccessAuthException) {
                 throw DikcizAutomationRequestException(
                     exception.code, exception.message.orEmpty(),
-                )
+                ).apply { initCause(exception) }
             }
             return result.put("action", "pruneExpired")
         }
@@ -328,7 +294,7 @@ internal object DikcizLifecycleCommands {
         )
     }
 
-    private fun listenerHeal(actor: DikcizActor?): JSONObject {
+    private fun listenerHeal(): JSONObject {
         val callback = DikcizLifecycle.healCallback
             ?: throw DikcizAutomationRequestException(
                 "listener_heal_unavailable",

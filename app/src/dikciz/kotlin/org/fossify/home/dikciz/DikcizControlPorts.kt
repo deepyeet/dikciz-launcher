@@ -239,6 +239,8 @@ internal class DikcizControlPorts(
 
     private fun isValidPort(port: Int): Boolean = port in MINIMUM_PORT..MAXIMUM_PORT
 
+    // detekt: storage boundary - any atomic-write failure failWrites and converts to ERROR_RECORD_WRITE with cause chained
+    @Suppress("TooGenericExceptionCaught")
     private fun writeRecord(
         websocketPort: Int,
         mcpPort: Int,
@@ -270,6 +272,7 @@ internal class DikcizControlPorts(
         } catch (exception: Exception) {
             output?.let(atomicFile::failWrite)
             throw DikcizControlPortsException(ERROR_RECORD_WRITE, MESSAGE_RECORD_WRITE_FAILED)
+                .apply { initCause(exception) }
         }
     }
 

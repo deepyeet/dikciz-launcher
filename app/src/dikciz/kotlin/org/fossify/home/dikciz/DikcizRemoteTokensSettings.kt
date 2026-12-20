@@ -40,6 +40,8 @@ internal class DikcizRemoteTokensSettings(
     private val auth: DikcizRemoteAccessAuth,
     private val showDialog: (AlertDialog, () -> Map<String, View>) -> Unit,
 ) {
+    // detekt: UI boundary - token list/rotate/toggle/revoke failures surface via error() dialog text, never crash settings
+    @Suppress("TooGenericExceptionCaught")
     fun show() {
         val form = column()
         val views = linkedMapOf<String, View>()
@@ -156,6 +158,8 @@ internal class DikcizRemoteTokensSettings(
         showDialog(dialog) { views }
     }
 
+    // detekt: UI boundary - token save failure surfaces as inline message text, dialog stays open for correction
+    @Suppress("TooGenericExceptionCaught")
     private fun edit(item: JSONObject?) {
         val form = column()
         val name = EditText(context).apply {

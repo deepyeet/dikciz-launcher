@@ -493,7 +493,7 @@ class DikcizPredictiveTest {
                 JSONObject().put("suggestionsEnabled", "yes"),
                 "patch",
             )
-        } catch (exception: HomeConfigException) {
+        } catch (expected: HomeConfigException) {
             rejected = true
         }
         assertTrue(rejected)
@@ -629,7 +629,7 @@ class DikcizSuggestionWidgetCapacityTest {
                     .parseShowWhyLabels(invalid, "widget")
                 DikcizSuggestionsWidgetCodec
                     .parseMaxCount(invalid, "widget")
-            } catch (exception: HomeConfigException) {
+            } catch (expected: HomeConfigException) {
                 rejected = true
             }
             assertTrue("expected rejection: $invalid", rejected)

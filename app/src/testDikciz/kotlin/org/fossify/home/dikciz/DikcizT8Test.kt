@@ -34,19 +34,11 @@ class DikcizT8Test {
         DikcizDataSurface.resetForTest()
     }
 
-    private fun scoped(permissions: Set<String>): DikcizActor =
-        DikcizActor.token(
-            DikcizRemoteAccess(
-                "aaaaaaaaaaaaaaaa", "scoped", permissions,
-                createdAt = 0,
-            ) { true },
-        )
-
     private fun assertParseFails(block: () -> Unit) {
         try {
             block()
             fail("expected parse failure")
-        } catch (exception: IllegalStateException) {
+        } catch (expected: IllegalStateException) {
             // Corrupt private state fails closed at load.
         }
     }

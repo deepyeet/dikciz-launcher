@@ -655,7 +655,7 @@ internal object DikcizTaskerProxy {
         val sharedOutcome = deleteSharedBackup(sharedFile)
         val xml = response.text()
         val document = parseTaskerXml(xml)
-        redact(document, token)
+        redact(document)
         val redacted = serialize(document)
             .replace(token, "[redacted]")
         Backup(
@@ -1969,7 +1969,7 @@ internal object DikcizTaskerProxy {
      * A restored redacted config gets "[redacted]" as that global;
      * re-running Setup after a restore is the recovery.
      */
-    internal fun redact(document: Document, token: String) {
+    internal fun redact(document: Document) {
         val variables = document.getElementsByTagName("Variable")
         for (index in 0 until variables.length) {
             val element = variables.item(index) as? Element

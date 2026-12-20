@@ -90,6 +90,8 @@ internal class DikcizAppIconCache(context: Context) {
         cache.trimToSize(MAXIMUM_CACHE_BYTES / 2)
     }
 
+    // detekt: best-effort icon load - broken adaptive icon or dying PackageManager binder is a cached miss, not a launcher crash
+    @Suppress("TooGenericExceptionCaught")
     private fun bitmap(key: String, requestedSizePixels: Int, load: () -> Drawable): Bitmap? {
         // Bound the raster: no caller needs an icon past this, and an
         // unbounded size is an OOM with a config value's help.
@@ -107,14 +109,14 @@ internal class DikcizAppIconCache(context: Context) {
         }
         val bitmap = try {
             rasterizeDrawable(load(), sizePixels)
-        } catch (exception: PackageManager.NameNotFoundException) {
+        } catch (ignored: PackageManager.NameNotFoundException) {
             null
-        } catch (exception: RuntimeException) {
+        } catch (ignored: RuntimeException) {
             // A broken adaptive icon or a dying PackageManager binder
             // is a missing icon, not a launcher crash. Cached as a
             // miss below so the failure is not retried every render.
             null
-        } catch (exception: OutOfMemoryError) {
+        } catch (ignored: OutOfMemoryError) {
             null
         }
         synchronized(generationLock) {

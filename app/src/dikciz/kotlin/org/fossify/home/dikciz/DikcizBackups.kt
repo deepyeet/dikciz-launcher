@@ -27,7 +27,6 @@ internal object DikcizBackups {
     private const val COMMITTED_MARKER_FILE = "restore-committed.json"
     private const val ARCHIVE_DIRECTORY = "backups"
     private const val MAXIMUM_ARCHIVE_BYTES = 67108864
-    private const val MAXIMUM_RUNTIME_BYTES = 4194304
     private const val MAXIMUM_DATA_BYTES = 33554432L
     private const val MAXIMUM_FILES = 4096
     private const val MAXIMUM_PATH_BYTES = 2048
@@ -172,7 +171,7 @@ internal object DikcizBackups {
         val passphrase = request.getString("passphrase").toCharArray()
         if (passphrase.size !in 12..1024) DikcizNativeCommands.invalid("Use a backup passphrase with 12 to 1024 characters")
         return try {
-            if (type == TYPE_CREATE) create(context, request, passphrase) else preview(context, request, passphrase)
+            if (type == TYPE_CREATE) create(context, passphrase) else preview(context, request, passphrase)
         } finally { passphrase.fill('\u0000') }
     }
 
@@ -270,7 +269,7 @@ internal object DikcizBackups {
         return bytes to revision
     }
 
-    private fun create(context: Context, request: JSONObject, passphrase: CharArray): JSONObject {
+    private fun create(context: Context, passphrase: CharArray): JSONObject {
         val encoded = createBytesLocked(context, passphrase).first
         val directory = File(root(context), ARCHIVE_DIRECTORY)
         if (!directory.isDirectory && !directory.mkdirs()) DikcizNativeCommands.failure("backup_storage_failed", "Cannot create backup directory")
