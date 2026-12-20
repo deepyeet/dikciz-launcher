@@ -73,14 +73,24 @@ internal object DikcizDiagnosticsCommands {
                 "IPs, certDomains, certReady/certError/prewarmState, " +
                 "handshake errors, lastError and lastStartError, " +
                 "runtimeState (IDLE/STARTING/RUNNING/FAILED), " +
+                "startupStage/failedStage/stageElapsedMs " +
+                "(honest observable startup stage; elapsed live " +
+                "while starting, frozen on exit), startAttempts " +
+                "(monotonic per process), logsTruncated, " +
                 "consecutiveStartFailures, nextRetryAtElapsedMs " +
                 "(elapsed-realtime retry deadline or null), " +
                 "retryBlocked (non-transient error latched until " +
-                "explicit enable/resume/heal), and " +
-                "a bounded redacted log tail. The auth URL is never " +
+                "explicit enable/resume/heal). Optional " +
+                "includeLogs (default false) adds a bounded " +
+                "redacted log tail of at most maxLogLines " +
+                "(1..200, default 50) lines. The auth URL is never " +
                 "returned. diagnostics.read; works in safe mode. " +
                 "healthy requires running and certReady.",
-            emptyMap(), readOnly = true, mainThread = true,
+            mapOf(
+                "includeLogs" to bool(false),
+                "maxLogLines" to integer(1, 200, 50),
+            ),
+            readOnly = true, mainThread = true,
         ),
         DikcizNativeCommands.Definition(
             TYPE_LISTENER_STATUS, "frecency_listener_status",
@@ -321,11 +331,27 @@ internal object DikcizDiagnosticsCommands {
         consecutiveStartFailures: Int = 0,
         nextRetryAtElapsedMs: Long? = null,
         retryBlocked: Boolean = false,
+        // T2-2: bounded log tail size and the parsed Go Logs()
+        // result. Defaulted so existing callers/tests keep
+        // compiling; when goLogs is absent (older AAR) the
+        // Status log tail is the fallback source.
+        maxLogLines: Int = 50,
+        goLogs: JSONObject? = null,
     ): JSONObject {
         val running = goStatus?.optBoolean("running") == true
         val certReady = goStatus?.optBoolean("certReady") == true
+        val logCap = maxLogLines.coerceIn(1, 200)
         val logs = if (includeLogs) {
-            val raw = goStatus?.optJSONArray("logs")
+            // Prefer the dedicated pre-redacted Logs() ring;
+            // re-redact every line regardless of source (defense
+            // in depth, and the auth URL must never leave).
+            // An empty Logs() result is also the older-AAR /
+            // bridge-unloaded stub; fall through to the Status
+            // tail then (a genuinely empty ring has an empty
+            // Status tail too, so nothing is lost).
+            val raw = goLogs?.optJSONArray("lines")
+                ?.takeIf { it.length() > 0 }
+                ?: goStatus?.optJSONArray("logs")
             val lines = mutableListOf<String>()
             if (raw != null) {
                 for (index in 0 until raw.length()) {
@@ -334,7 +360,7 @@ internal object DikcizDiagnosticsCommands {
                     )
                 }
             }
-            lines.takeLast(50)
+            lines.takeLast(logCap)
         } else {
             emptyList()
         }
@@ -425,11 +451,34 @@ internal object DikcizDiagnosticsCommands {
             // a running node whose cert fetch fails rejects every
             // handshake with TLSV1_ALERT_INTERNAL_ERROR.
             .put("healthy", running && certReady)
-            .put("logsAvailable", goStatus?.has("logs") == true)
+            .put(
+                "startupStage",
+                DikcizRedaction.redactText(
+                    goStatus?.optString("startupStage").orEmpty(),
+                    MAX_TSNET_ERROR_CHARS,
+                ),
+            )
+            .put(
+                "failedStage",
+                DikcizRedaction.redactText(
+                    goStatus?.optString("failedStage").orEmpty(),
+                    MAX_TSNET_ERROR_CHARS,
+                ),
+            )
+            .put("stageElapsedMs", goStatus?.optLong("stageElapsedMs") ?: 0L)
+            .put("startAttempts", goStatus?.optLong("startAttempts") ?: 0L)
+            .put(
+                "logsAvailable",
+                goLogs != null || goStatus?.has("logs") == true,
+            )
             .put("logs", JSONArray(logs))
             .put(
                 "logsTruncated",
-                (goStatus?.optJSONArray("logs")?.length() ?: 0) > logs.size,
+                goLogs?.optBoolean("truncated") == true ||
+                    goStatus?.optBoolean("logsTruncated") == true ||
+                    ((goLogs?.optJSONArray("lines")?.length()
+                        ?: goStatus?.optJSONArray("logs")?.length()
+                        ?: 0) > logs.size && includeLogs),
             )
     }
 

@@ -1,12 +1,29 @@
 package tsnetmobile
 
 import (
+	"bufio"
+	"context"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/json"
 	"io"
+	"math/big"
 	"net"
+	"net/http"
+	"net/netip"
+	"os"
+	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
+	"unicode/utf8"
+
+	"tailscale.com/client/local"
+	"tailscale.com/tsnet"
 )
 
 func TestValidateStartArgs(t *testing.T) {
@@ -15,9 +32,9 @@ func TestValidateStartArgs(t *testing.T) {
 		t.Fatalf("valid args rejected: tags=%v err=%v", tags, err)
 	}
 	for _, tc := range []struct {
-		name                  string
-		stateDir, host, tags  string
-		mcpPort, wsPort       int64
+		name                 string
+		stateDir, host, tags string
+		mcpPort, wsPort      int64
 	}{
 		{"no state dir", "", "frecency", "tag:frecency", 19002, 19001},
 		{"no hostname", "/state", "", "tag:frecency", 19002, 19001},
@@ -67,9 +84,7 @@ func TestStatusDoesNotBlockWhileStarting(t *testing.T) {
 }
 
 func TestAppendLogStripsAuthURLAndBoundsRing(t *testing.T) {
-	mu.Lock()
-	logRing = nil
-	mu.Unlock()
+	resetStateForTest()
 	appendLog("login at https://login.tailscale.com/a/secret-token now")
 	appendLog("plain line")
 	mu.Lock()
@@ -172,9 +187,7 @@ func TestIsRateLimited(t *testing.T) {
 }
 
 func TestCertLogPinned(t *testing.T) {
-	mu.Lock()
-	logRing, certLog = nil, nil
-	mu.Unlock()
+	resetStateForTest()
 	appendCertLog("cert fetch failed: boom")
 	for i := 0; i < maxLogLines+50; i++ {
 		appendLog("chatty")
@@ -197,9 +210,7 @@ func TestCertLogPinned(t *testing.T) {
 }
 
 func TestAppendCertLogStripsAndTruncatesLikeAppendLog(t *testing.T) {
-	mu.Lock()
-	logRing, certLog = nil, nil
-	mu.Unlock()
+	resetStateForTest()
 	appendCertLog("cert failed https://login.tailscale.com/a/secret-token now " + strings.Repeat("x", 2000))
 	mu.Lock()
 	defer mu.Unlock()
@@ -213,8 +224,9 @@ func TestAppendCertLogStripsAndTruncatesLikeAppendLog(t *testing.T) {
 		if !strings.Contains(line, "[auth-url]") {
 			t.Fatalf("auth URL marker missing: %q", line)
 		}
-		// Timestamp prefix + space + at most maxLogLineLen.
-		if len(line) > len("15:04:05 ")+maxLogLineLen {
+		// Timestamp prefix is inside the cap: stored line is
+		// strictly <= maxLogLineLen bytes.
+		if len(line) > maxLogLineLen {
 			t.Fatalf("line not truncated: %d chars", len(line))
 		}
 	}
@@ -245,7 +257,7 @@ func TestProxySplicesToLoopbackBackend(t *testing.T) {
 	mu.Unlock()
 	n := &node{done: make(chan struct{}), gen: gen}
 	client, server := net.Pipe()
-	go n.proxy(server, ln.Addr().(*net.TCPAddr).Port)
+	go n.proxy(server, ln.Addr().(*net.TCPAddr).Port, true)
 	_ = client.SetDeadline(time.Now().Add(5 * time.Second))
 	if _, err := client.Write([]byte("ping")); err != nil {
 		t.Fatal(err)
@@ -278,10 +290,584 @@ func TestProxyBackendDialFailureRecorded(t *testing.T) {
 	n := &node{done: make(chan struct{}), gen: gen}
 	client, server := net.Pipe()
 	defer client.Close()
-	n.proxy(server, port)
+	n.proxy(server, port, false)
 	mu.Lock()
 	defer mu.Unlock()
 	if backendErrors != 1 || !strings.Contains(lastBackendError, "backend dial") {
 		t.Fatalf("backendErrors=%d last=%q", backendErrors, lastBackendError)
+	}
+}
+
+// resetStateForTest isolates the package-global diagnostic state
+// between tests. Production code never resets startAttempts;
+// tests do, to assert exact counts.
+func resetStateForTest() {
+	mu.Lock()
+	defer mu.Unlock()
+	current = nil
+	starting = false
+	lastErr = ""
+	authURL = ""
+	hostname = ""
+	startupStage = ""
+	failedStage = ""
+	stageStartedAt = 0
+	stageElapsedMs = 0
+	startAttempts = 0
+	logRing = nil
+	logRingBytes = 0
+	logsTruncated = false
+	certLog = nil
+	certLogBytes = 0
+	resetCertStateLocked()
+}
+
+func stageSnapshot() (startup, failed string, attempts, elapsed int64) {
+	mu.Lock()
+	defer mu.Unlock()
+	return startupStage, failedStage, startAttempts, stageElapsedMs
+}
+
+// stubServerSeams replaces the tsnet.Server operation seams for
+// one test and restores them (and the env Start mutates) after.
+func stubServerSeams(t *testing.T) {
+	t.Helper()
+	origUp, origDomains := serverUp, serverCertDomains
+	origLocal, origListen, origClose := serverLocalClient, serverListen, serverClose
+	origIPs := serverTailscaleIPs
+	home, tmpdir := os.Getenv("HOME"), os.Getenv("TMPDIR")
+	t.Cleanup(func() {
+		serverUp, serverCertDomains = origUp, origDomains
+		serverLocalClient, serverListen, serverClose = origLocal, origListen, origClose
+		serverTailscaleIPs = origIPs
+		_ = os.Setenv("HOME", home)
+		_ = os.Setenv("TMPDIR", tmpdir)
+	})
+	serverClose = func(*tsnet.Server) error { return nil }
+	serverTailscaleIPs = func(*tsnet.Server) (netip.Addr, netip.Addr) {
+		return netip.Addr{}, netip.Addr{}
+	}
+}
+
+func startArgs(dir string) (string, string, string, string, int64, int64) {
+	return dir, "frecency", "", "tag:frecency", 19002, 19001
+}
+
+func TestStartValidationAndAlreadyRunningDoNotCountAttempts(t *testing.T) {
+	resetStateForTest()
+	if err := Start("", "frecency", "", "tag:frecency", 19002, 19001); err == nil {
+		t.Fatal("invalid args accepted")
+	}
+	mu.Lock()
+	current = &node{done: make(chan struct{})}
+	mu.Unlock()
+	if err := Start(startArgs(t.TempDir())); err == nil ||
+		!strings.Contains(err.Error(), "already running") {
+		t.Fatalf("already running: %v", err)
+	}
+	mu.Lock()
+	current = nil
+	starting = true
+	mu.Unlock()
+	if err := Start(startArgs(t.TempDir())); err == nil ||
+		!strings.Contains(err.Error(), "already in progress") {
+		t.Fatalf("already starting: %v", err)
+	}
+	mu.Lock()
+	starting = false
+	mu.Unlock()
+	if _, _, attempts, _ := stageSnapshot(); attempts != 0 {
+		t.Fatalf("startAttempts = %d, want 0 (no real attempt made)", attempts)
+	}
+}
+
+func TestStartStateDirFailureRecordsStage(t *testing.T) {
+	resetStateForTest()
+	stubServerSeams(t)
+	file := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := Start(startArgs(filepath.Join(file, "sub"))); err == nil {
+		t.Fatal("state dir under a file accepted")
+	}
+	startup, failed, attempts, _ := stageSnapshot()
+	if startup != "state_dir" || failed != "state_dir" || attempts != 1 {
+		t.Fatalf("stage=%q failed=%q attempts=%d", startup, failed, attempts)
+	}
+}
+
+func TestStartUpFailureStages(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		observe   bool
+		wantStage string
+	}{
+		{"control plane", false, "control_plane"},
+		{"netmap observed", true, "netmap"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			resetStateForTest()
+			stubServerSeams(t)
+			serverUp = func(context.Context, *tsnet.Server) error {
+				if tc.observe {
+					mu.Lock()
+					gen := certGeneration
+					mu.Unlock()
+					observeLogLine(gen, "Switching ipn state Starting -> Running")
+				}
+				return errString("control unreachable")
+			}
+			if err := Start(startArgs(t.TempDir())); err == nil {
+				t.Fatal("up failure accepted")
+			}
+			_, failed, attempts, _ := stageSnapshot()
+			if failed != tc.wantStage || attempts != 1 {
+				t.Fatalf("failed=%q attempts=%d, want %q/1", failed, attempts, tc.wantStage)
+			}
+		})
+	}
+}
+
+func TestStartCertTLSFailures(t *testing.T) {
+	resetStateForTest()
+	stubServerSeams(t)
+	serverUp = func(context.Context, *tsnet.Server) error { return nil }
+	serverCertDomains = func(*tsnet.Server) []string { return nil }
+	if err := Start(startArgs(t.TempDir())); err == nil ||
+		!strings.Contains(err.Error(), "no cert domains") {
+		t.Fatalf("no domains: %v", err)
+	}
+	if _, failed, _, _ := stageSnapshot(); failed != "cert_tls" {
+		t.Fatalf("failed=%q, want cert_tls", failed)
+	}
+	mu.Lock()
+	prewarm := prewarmState
+	mu.Unlock()
+	if prewarm != "no_domains" {
+		t.Fatalf("prewarmState=%q, want no_domains", prewarm)
+	}
+
+	resetStateForTest()
+	serverCertDomains = func(*tsnet.Server) []string {
+		return []string{"frecency.tail1234.ts.net"}
+	}
+	serverLocalClient = func(*tsnet.Server) (*local.Client, error) {
+		return nil, errString("localapi down")
+	}
+	if err := Start(startArgs(t.TempDir())); err == nil {
+		t.Fatal("local client failure accepted")
+	}
+	if _, failed, attempts, _ := stageSnapshot(); failed != "cert_tls" || attempts != 1 {
+		t.Fatalf("failed=%q attempts=%d", failed, attempts)
+	}
+}
+
+func TestStartProxyBindPartialFailureClosesBoundListener(t *testing.T) {
+	resetStateForTest()
+	stubServerSeams(t)
+	serverUp = func(context.Context, *tsnet.Server) error { return nil }
+	serverCertDomains = func(*tsnet.Server) []string {
+		return []string{"frecency.tail1234.ts.net"}
+	}
+	serverLocalClient = func(*tsnet.Server) (*local.Client, error) {
+		return &local.Client{}, nil
+	}
+	var first net.Listener
+	calls := 0
+	serverListen = func(_ *tsnet.Server, _ string) (net.Listener, error) {
+		calls++
+		if calls == 2 {
+			return nil, errString("address in use")
+		}
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		first = ln
+		return ln, err
+	}
+	if err := Start(startArgs(t.TempDir())); err == nil {
+		t.Fatal("second listen failure accepted")
+	}
+	if _, failed, _, _ := stageSnapshot(); failed != "proxy_bind" {
+		t.Fatalf("failed=%q, want proxy_bind", failed)
+	}
+	mu.Lock()
+	running := current != nil
+	mu.Unlock()
+	if running {
+		t.Fatal("current set after partial bind failure")
+	}
+	// The first listener must be closed, not left accepting.
+	_ = first.(*net.TCPListener).SetDeadline(time.Now().Add(time.Second))
+	if _, err := first.Accept(); err == nil {
+		t.Fatal("first listener still accepting after partial bind failure")
+	}
+}
+
+func TestStartSuccessRunningStageAndMonotonicAttempts(t *testing.T) {
+	resetStateForTest()
+	stubServerSeams(t)
+	serverUp = func(context.Context, *tsnet.Server) error { return nil }
+	serverCertDomains = func(*tsnet.Server) []string {
+		return []string{"frecency.tail1234.ts.net"}
+	}
+	var localCalls atomic.Int64
+	serverLocalClient = func(*tsnet.Server) (*local.Client, error) {
+		if localCalls.Add(1) > 1 {
+			// prewarmCert's call: fail cleanly instead of
+			// CertPair on an empty client.
+			return nil, errString("prewarm stub")
+		}
+		return &local.Client{}, nil
+	}
+	serverListen = func(_ *tsnet.Server, _ string) (net.Listener, error) {
+		return net.Listen("tcp", "127.0.0.1:0")
+	}
+	dir := t.TempDir()
+	if err := Start(startArgs(dir)); err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	startup, failed, attempts, _ := stageSnapshot()
+	if startup != "running" || failed != "" || attempts != 1 {
+		t.Fatalf("stage=%q failed=%q attempts=%d", startup, failed, attempts)
+	}
+	var st status
+	if err := json.Unmarshal([]byte(Status()), &st); err != nil {
+		t.Fatal(err)
+	}
+	if st.StartupStage != "running" || st.StartAttempts != 1 {
+		t.Fatalf("status stage=%q attempts=%d", st.StartupStage, st.StartAttempts)
+	}
+	// Let the prewarm goroutine finish before Stop/next attempt
+	// resets state under it (Stop clears prewarmState).
+	waitPrewarmDone(t)
+	if err := Stop(); err != nil {
+		t.Fatalf("stop: %v", err)
+	}
+	startup, _, attempts, _ = stageSnapshot()
+	if startup != "" || attempts != 1 {
+		t.Fatalf("after stop stage=%q attempts=%d (attempts must not reset)", startup, attempts)
+	}
+	localCalls.Store(0)
+	if err := Start(startArgs(dir)); err != nil {
+		t.Fatalf("restart: %v", err)
+	}
+	if _, _, attempts, _ := stageSnapshot(); attempts != 2 {
+		t.Fatalf("attempts=%d, want monotonic 2", attempts)
+	}
+	waitPrewarmDone(t)
+	if err := Stop(); err != nil {
+		t.Fatalf("stop 2: %v", err)
+	}
+}
+
+func waitPrewarmDone(t *testing.T) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		mu.Lock()
+		state := prewarmState
+		mu.Unlock()
+		if state == "failed" || state == "ok" || state == "no_domains" {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatal("prewarm goroutine did not finish")
+}
+
+func TestObserveLogLineOnlyAdvancesFromControlPlane(t *testing.T) {
+	resetStateForTest()
+	mu.Lock()
+	gen := resetCertStateLocked()
+	mu.Unlock()
+	setStage(gen, "cert_tls")
+	observeLogLine(gen, "netmap: got new netmap")
+	if stage := currentStage(gen); stage != "cert_tls" {
+		t.Fatalf("stage regressed to %q", stage)
+	}
+	observeLogLine(gen+1, "Switching ipn state Starting -> Running")
+	if stage := currentStage(gen); stage != "cert_tls" {
+		t.Fatalf("stale generation moved stage to %q", stage)
+	}
+	setStage(gen, "control_plane")
+	observeLogLine(gen, "netmap: got new netmap")
+	if stage := currentStage(gen); stage != "netmap" {
+		t.Fatalf("stage=%q, want netmap", stage)
+	}
+}
+
+func TestSanitizeLogLineRedactsAllOccurrences(t *testing.T) {
+	line := sanitizeLogLine(
+		"a https://login.tailscale.com/a/one b https://login.tailscale.com/a/two " +
+			"tskey-auth-aaa tskey-api-bbb Bearer tok123 Bearer tok456")
+	for _, secret := range []string{"one", "two", "tskey-auth", "tskey-api", "tok123", "tok456"} {
+		if strings.Contains(line, secret) {
+			t.Fatalf("secret %q survived: %q", secret, line)
+		}
+	}
+	if strings.Count(line, "[auth-url]") != 2 ||
+		strings.Count(line, "[tskey-redacted]") != 2 ||
+		strings.Count(line, "Bearer [redacted]") != 2 {
+		t.Fatalf("not all occurrences redacted: %q", line)
+	}
+}
+
+func TestSanitizeLogLineRedactionShapes(t *testing.T) {
+	jwt := "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.signaturepart"
+	for name, in := range map[string]string{
+		"quoted json":   `{"token": "jsonsecret", "ok": true}`,
+		"query token":   "GET /x?token=querysecret&y=1 HTTP/1.1",
+		"query secret":  "GET /x?a=1&secret=querysecret2 HTTP/1.1",
+		"jwt":           "auth " + jwt + " end",
+		"key=value":     "password=hunter2secret api_key: keysecret",
+		"authorization": "Authorization: Basic basicsecret",
+	} {
+		line := sanitizeLogLine(in)
+		for _, secret := range []string{
+			"jsonsecret", "querysecret", "querysecret2", jwt,
+			"hunter2secret", "keysecret", "basicsecret",
+		} {
+			if strings.Contains(line, secret) {
+				t.Errorf("%s: secret %q survived: %q", name, secret, line)
+			}
+		}
+	}
+	if line := sanitizeLogLine("GET /x?token=abc&y=1"); !strings.Contains(line, "y=1") {
+		t.Fatalf("non-secret query param eaten: %q", line)
+	}
+}
+
+func TestSanitizeLogLineUTF8SafeTruncation(t *testing.T) {
+	line := sanitizeLogLine(strings.Repeat("é", 400))
+	if len(line) > maxLogLineLen {
+		t.Fatalf("line %d bytes > %d", len(line), maxLogLineLen)
+	}
+	if !utf8.ValidString(line) {
+		t.Fatalf("truncation split UTF-8: %q", line)
+	}
+	// Timestamp prefix is inside the cap.
+	if len(line) < 9 || line[8] != ' ' {
+		t.Fatalf("timestamp prefix missing: %q", line[:min(16, len(line))])
+	}
+}
+
+func TestLogRingByteCapAndCertLogSeparation(t *testing.T) {
+	resetStateForTest()
+	for i := 0; i < 300; i++ {
+		appendLog(strings.Repeat("x", 600))
+	}
+	mu.Lock()
+	if logRingBytes > maxLogRingBytes {
+		t.Fatalf("logRingBytes=%d > %d", logRingBytes, maxLogRingBytes)
+	}
+	if len(logRing) > maxLogLines {
+		t.Fatalf("logRing len=%d > %d", len(logRing), maxLogLines)
+	}
+	if !logsTruncated {
+		t.Fatal("logsTruncated not set on eviction")
+	}
+	ringBytes := logRingBytes
+	mu.Unlock()
+
+	resetStateForTest()
+	for i := 0; i < 40; i++ {
+		appendCertLog(strings.Repeat("y", 600))
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(certLog) > maxCertLogLines || certLogBytes > maxCertLogBytes {
+		t.Fatalf("certLog len=%d bytes=%d over caps", len(certLog), certLogBytes)
+	}
+	// Separate accounting: certLogBytes counts only certLog,
+	// logRingBytes only logRing (which also holds the cert
+	// lines, capped independently).
+	sum := 0
+	for _, l := range certLog {
+		sum += len(l)
+	}
+	if sum != certLogBytes {
+		t.Fatalf("certLogBytes=%d, actual %d", certLogBytes, sum)
+	}
+	sum = 0
+	for _, l := range logRing {
+		sum += len(l)
+	}
+	if sum != logRingBytes || logRingBytes > maxLogRingBytes {
+		t.Fatalf("logRingBytes=%d actual=%d", logRingBytes, sum)
+	}
+	_ = ringBytes
+}
+
+func TestLogsClampTailAndTruncatedReset(t *testing.T) {
+	resetStateForTest()
+	for i := 0; i < 60; i++ {
+		appendLog("line")
+	}
+	var out logsResult
+	if err := json.Unmarshal([]byte(Logs(0)), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Lines) != 50 || !out.Truncated {
+		t.Fatalf("default tail lines=%d truncated=%v", len(out.Lines), out.Truncated)
+	}
+	if err := json.Unmarshal([]byte(Logs(10_000)), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Lines) != 60 || out.Truncated {
+		t.Fatalf("clamped tail lines=%d truncated=%v", len(out.Lines), out.Truncated)
+	}
+	mu.Lock()
+	wantBytes := logRingBytes
+	mu.Unlock()
+	if out.TotalBytes != wantBytes {
+		t.Fatalf("totalBytes=%d, want whole-ring %d", out.TotalBytes, wantBytes)
+	}
+	// Eviction sets truncated; Stop resets it.
+	for i := 0; i < 300; i++ {
+		appendLog(strings.Repeat("z", 600))
+	}
+	if err := json.Unmarshal([]byte(Logs(200)), &out); err != nil {
+		t.Fatal(err)
+	}
+	if !out.Truncated {
+		t.Fatal("truncated not reported after eviction")
+	}
+	if err := Stop(); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(Logs(200)), &out); err != nil {
+		t.Fatal(err)
+	}
+	if out.Truncated {
+		t.Fatal("logsTruncated not reset on Stop")
+	}
+	// Empty ring marshals lines as [], never null, and Logs
+	// never carries the auth URL Status keeps for the phone UI.
+	resetStateForTest()
+	mu.Lock()
+	authURL = "https://login.tailscale.com/a/phonesecret"
+	mu.Unlock()
+	if raw := Logs(50); strings.Contains(raw, "phonesecret") ||
+		!strings.Contains(raw, `"lines":[]`) {
+		t.Fatalf("Logs leaked authURL or null lines: %s", raw)
+	}
+	if raw := Status(); !strings.Contains(raw, "phonesecret") {
+		t.Fatalf("Status lost phone-UI authURL: %s", raw)
+	}
+}
+
+// testTLSListener builds a real TLS listener with a self-signed
+// cert so the 503 test exercises an actual TLS client parse.
+func testTLSListener(t *testing.T) net.Listener {
+	t.Helper()
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		Subject:      pkix.Name{CommonName: "frecency.test"},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(time.Hour),
+		DNSNames:     []string{"frecency.test"},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{
+		Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}},
+		MinVersion:   tls.VersionTLS12,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ln
+}
+
+func closedLoopbackPort(t *testing.T) int {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := ln.Addr().(*net.TCPAddr).Port
+	_ = ln.Close()
+	return port
+}
+
+func TestProxyBackend503OnHTTPPortRealTLSClient(t *testing.T) {
+	resetStateForTest()
+	ln := testTLSListener(t)
+	defer ln.Close()
+	n := &node{sem: make(chan struct{}, maxConcurrentConns), done: make(chan struct{})}
+	mu.Lock()
+	n.gen = resetCertStateLocked()
+	mu.Unlock()
+	defer close(n.done)
+	go n.acceptLoop(ln, closedLoopbackPort(t), true)
+
+	conn, err := tls.Dial("tcp", ln.Addr().String(), &tls.Config{
+		InsecureSkipVerify: true, // self-signed test cert
+		ServerName:         "frecency.test",
+		MinVersion:         tls.VersionTLS12,
+	})
+	if err != nil {
+		t.Fatalf("tls dial: %v", err)
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
+	if _, err := io.WriteString(conn,
+		"POST /mcp HTTP/1.1\r\nHost: frecency.test\r\nContent-Length: 2\r\n\r\n{}"); err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
+	if err != nil {
+		t.Fatalf("parse 503 response: %v", err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusServiceUnavailable {
+		t.Fatalf("status=%d body=%s", resp.StatusCode, body)
+	}
+	if string(body) != backendUnavailableBody {
+		t.Fatalf("body=%s, want %s", body, backendUnavailableBody)
+	}
+	if !resp.Close ||
+		resp.Header.Get("Retry-After") != "1" ||
+		!strings.Contains(resp.Header.Get("Content-Type"), "application/json") {
+		t.Fatalf("headers=%v", resp.Header)
+	}
+}
+
+func TestProxyBackendFailureOnWSPortIsRawClose(t *testing.T) {
+	resetStateForTest()
+	ln := testTLSListener(t)
+	defer ln.Close()
+	n := &node{sem: make(chan struct{}, maxConcurrentConns), done: make(chan struct{})}
+	mu.Lock()
+	n.gen = resetCertStateLocked()
+	mu.Unlock()
+	defer close(n.done)
+	go n.acceptLoop(ln, closedLoopbackPort(t), false)
+
+	conn, err := tls.Dial("tcp", ln.Addr().String(), &tls.Config{
+		InsecureSkipVerify: true, // self-signed test cert
+		ServerName:         "frecency.test",
+		MinVersion:         tls.VersionTLS12,
+	})
+	if err != nil {
+		t.Fatalf("tls dial: %v", err)
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
+	_, _ = io.WriteString(conn, "GET / HTTP/1.1\r\nHost: frecency.test\r\n\r\n")
+	buf := make([]byte, 256)
+	read, err := conn.Read(buf)
+	if read != 0 {
+		t.Fatalf("ws port got %d bytes of HTTP JSON: %q", read, buf[:read])
+	}
+	if err == nil {
+		t.Fatal("ws port connection left open after backend failure")
 	}
 }

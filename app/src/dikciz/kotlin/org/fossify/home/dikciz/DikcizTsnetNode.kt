@@ -508,6 +508,48 @@ internal object DikcizTsnetNode {
         }
     }
 
+    /**
+     * Pre-redacted Go log ring as JSON
+     * ({"lines":[...],"truncated":bool,"totalBytes":int}), or an
+     * empty-ring stub when the bridge was never loaded or the
+     * AAR predates Logs() (NoSuchMethodException). Never loads
+     * libgojni for a diagnostics read, and never contains the
+     * auth URL: Go redacts at storage time.
+     */
+    fun logsJson(context: Context, maxLines: Int): String =
+        logsJson(
+            maxLines = maxLines,
+            bridgeReady = bridgeLoaded && isSupportedAbi() &&
+                isCompiledIn(),
+            invokeBridge = { clamped ->
+                Class.forName(BRIDGE_CLASS, true, context.classLoader)
+                    .getMethod("logs", Long::class.javaPrimitiveType)
+                    .invoke(null, clamped.toLong()) as String
+            },
+        )
+
+    internal fun logsJson(
+        maxLines: Int,
+        bridgeReady: Boolean,
+        invokeBridge: (Int) -> String,
+    ): String {
+        val fallback = JSONObject()
+            .put("lines", org.json.JSONArray())
+            .put("truncated", false)
+            .put("totalBytes", 0)
+            .toString()
+        if (!bridgeReady) return fallback
+        return try {
+            invokeBridge(maxLines.coerceIn(1, 200))
+        } catch (_: NoSuchMethodException) {
+            // Older AAR without Logs(): caller falls back to the
+            // Status log tail.
+            fallback
+        } catch (_: Throwable) {
+            fallback
+        }
+    }
+
     internal fun evaluatePreDispatchForTest(
         config: Config,
         remoteAuthValid: Boolean,

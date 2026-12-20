@@ -191,4 +191,46 @@ class DikcizTsnetNodeTest {
             assertSame(owner, DikcizTsnetNode.ownerTokenSnapshot())
         }
     }
+
+    @Test
+    fun logsJsonFallsBackWithoutBridgeAndClampsLines() {
+        // Bridge never loaded: empty-ring stub, bridge untouched.
+        var invoked = false
+        val stub = JSONObject(
+            DikcizTsnetNode.logsJson(
+                maxLines = 50,
+                bridgeReady = false,
+                invokeBridge = { invoked = true; "{}" },
+            ),
+        )
+        assertFalse(invoked)
+        assertEquals(0, stub.getJSONArray("lines").length())
+        assertFalse(stub.getBoolean("truncated"))
+        assertEquals(0, stub.getInt("totalBytes"))
+
+        // Older AAR without Logs(): same stub, no throw.
+        val oldAar = JSONObject(
+            DikcizTsnetNode.logsJson(
+                maxLines = 50,
+                bridgeReady = true,
+                invokeBridge = { throw NoSuchMethodException("logs") },
+            ),
+        )
+        assertEquals(0, oldAar.getJSONArray("lines").length())
+
+        // maxLines clamps to 1..200 before crossing the bridge.
+        var seen = -1
+        DikcizTsnetNode.logsJson(
+            maxLines = 10_000,
+            bridgeReady = true,
+            invokeBridge = { seen = it; "{}" },
+        )
+        assertEquals(200, seen)
+        DikcizTsnetNode.logsJson(
+            maxLines = 0,
+            bridgeReady = true,
+            invokeBridge = { seen = it; "{}" },
+        )
+        assertEquals(1, seen)
+    }
 }
