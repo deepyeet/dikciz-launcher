@@ -230,6 +230,9 @@ import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_EDITOR_MAX_
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_EDITOR_TOP_COUNT
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_WIDGET_ACTION_SEPARATOR
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_HIDDEN_APP_UNHIDE_PREFIX
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.text.TextUtils
 
 internal fun DikcizHomeActivity.policyDialogButton(
     label: String,

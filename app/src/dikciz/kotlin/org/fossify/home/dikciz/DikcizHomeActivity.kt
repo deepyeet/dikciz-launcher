@@ -76,6 +76,8 @@ import org.fossify.home.R
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
+import java.io.IOException
+import kotlin.math.roundToInt
 
 class DikcizHomeActivity : Activity() {
 
@@ -122,6 +124,14 @@ class DikcizHomeActivity : Activity() {
     }
 
     internal lateinit var appDrawer: DikcizAppDrawerView
+
+    // T3-2: lateinit backing-field checks are only legal inside
+    // the declaring class; extracted handlers use these accessors.
+    internal fun appDrawerInitialized(): Boolean =
+        ::appDrawer.isInitialized
+
+    internal fun agentCardsContainerInitialized(): Boolean =
+        ::agentCardsContainer.isInitialized
     private var calendarChipView: android.widget.TextView? = null
     private var lastUnlockAutoSwitchMilliseconds = 0L
     // Unlock page auto-select (tranche D, opt-in): USER_PRESENT

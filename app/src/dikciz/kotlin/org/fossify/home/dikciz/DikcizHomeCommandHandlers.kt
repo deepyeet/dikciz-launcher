@@ -234,6 +234,9 @@ import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_CHROME_APP_
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_SUGGESTIONS
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_CATEGORIES
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_PROVIDER_PATH_SEPARATOR
+import android.graphics.Color
+import java.io.File
+import java.util.UUID
 
 internal fun DikcizHomeActivity.clearWidgetEditAutomationViews(widgetID: String) {
     listOf(
@@ -4686,7 +4689,7 @@ internal fun DikcizHomeActivity.captureAutomationScreenshot(): JSONObject {
             // Card pixels are every actor's content together:
             // mask for every non-owner, card grant or not.
             agentCardsContainer.takeIf {
-                ::agentCardsContainer.isInitialized &&
+                agentCardsContainerInitialized() &&
                     !actorMayReadAgentCardsOnScreen() &&
                     it.visibility == View.VISIBLE && it.width > 0
             },
@@ -5111,7 +5114,7 @@ internal fun DikcizHomeActivity.registerDrawerSuggestionAutomationViews() {
         .forEach(automationViews::remove)
     registeredDrawerSuggestionSemanticIDs.clear()
     publishSuggestionBounds()
-    if (!::appDrawer.isInitialized || !appDrawer.isOpen ||
+    if (!appDrawerInitialized() || !appDrawer.isOpen ||
         appDrawer.currentQuery.isNotBlank() ||
         appDrawer.suggestionStrip.entries.isEmpty()
     ) {
