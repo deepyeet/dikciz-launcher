@@ -395,7 +395,7 @@ class DikcizMcpPerfWave2Test {
         val document = DikcizMcpControlPlane.toolCatalogue()
         val invalid = listOf<Any?>(
             "", "tools1:", "tools1:-1", "tools1:01", "tools1:+1",
-            "tools1:1.5", "tools1:195", "tools1:999999999999999999",
+            "tools1:1.5", "tools1:196", "tools1:999999999999999999",
             "docs1:0", "tools2:0", 0, true,
             "tools1:" + "1".repeat(60),
         )
