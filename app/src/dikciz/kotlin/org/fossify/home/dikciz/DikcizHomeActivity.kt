@@ -70,6 +70,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 import org.fossify.home.BuildConfig
 import org.fossify.home.R
@@ -474,6 +475,10 @@ class DikcizHomeActivity : Activity() {
     // cache key (see dikcizChromeEntriesStale).
     private var renderedChromeShowLabels: Boolean? = null
     private var dockToggleController: DikcizDockToggleController? = null
+    // One connectivity-profile flip at a time: the write is a
+    // multi-command shell sequence, and a second tap mid-flip
+    // would race it against a half-written profile.
+    private val connectivityFlipInFlight = AtomicBoolean(false)
 
     private fun dockToggles(): DikcizDockToggleController =
         dockToggleController ?: DikcizDockToggleController(
@@ -9272,6 +9277,8 @@ class DikcizHomeActivity : Activity() {
                                 R.drawable.dikciz_icon_toggle_termux
                             DikcizDockToggle.Tasker ->
                                 R.drawable.dikciz_icon_toggle_tasker
+                            DikcizDockToggle.Connectivity ->
+                                R.drawable.dikciz_icon_toggle_connectivity
                         },
                         densityPixels(CHROME_GLYPH_SIZE_DP),
                         R.color.dikciz_foreground,
@@ -9286,7 +9293,14 @@ class DikcizHomeActivity : Activity() {
                         shortcut.label ?: toggle.shortLabel,
                     ),
                     onLongPressed = {
-                        if (toggle == DikcizDockToggle.Termux) {
+                        if (toggle == DikcizDockToggle.Connectivity) {
+                            // Long-press: full captive-portal
+                            // read-back detail (Termux-style
+                            // special case before the generic
+                            // settings-intent fallback), with
+                            // Edit dock still reachable.
+                            showConnectivityDetail(index)
+                        } else if (toggle == DikcizDockToggle.Termux) {
                             // Long-press: Bridges settings/detail.
                             showBridgesSettings()
                         } else if (toggle == DikcizDockToggle.Tasker &&
@@ -9384,7 +9398,70 @@ class DikcizHomeActivity : Activity() {
         }
     }
 
+    /**
+     * Connectivity tile tap: the flip is a multi-command
+     * Shizuku shell sequence, so it runs on the dock
+     * background executor behind an in-flight guard (a second
+     * tap mid-flip is told so, never queued against a
+     * half-written profile) and reports on the main thread.
+     */
+    private fun onConnectivityTileTapped() {
+        if (!connectivityFlipInFlight.compareAndSet(false, true)) {
+            Toast.makeText(
+                this,
+                "Connectivity flip already in progress",
+                Toast.LENGTH_SHORT,
+            ).show()
+            return
+        }
+        val queued = runCatching {
+            dockExecutor.execute {
+                val outcome = runCatching {
+                    dockToggles().flipConnectivity()
+                }.getOrElse { error ->
+                    error.message ?: "Connectivity flip failed"
+                }
+                runOnUiThread {
+                    connectivityFlipInFlight.set(false)
+                    Toast.makeText(
+                        this, outcome, Toast.LENGTH_LONG,
+                    ).show()
+                    renderedChromeShortcuts = null
+                    renderedChromeShowLabels = null
+                    configureLauncherControl()
+                }
+            }
+        }
+        if (queued.isFailure) {
+            connectivityFlipInFlight.set(false)
+            Toast.makeText(
+                this,
+                "Connectivity flip could not start",
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
+
+    /** Long-press detail: full read-back plus Edit dock. */
+    private fun showConnectivityDetail(index: Int) {
+        AlertDialog.Builder(this)
+            .setTitle(DikcizDockToggle.Connectivity.label)
+            .setMessage(dockToggles().connectivityDetailText())
+            .setPositiveButton("Edit dock") { _, _ ->
+                showDockEditSheet(index)
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
     private fun onDockToggleTapped(toggle: DikcizDockToggle) {
+        // Special-cased before the generic toggle path: the
+        // connectivity flip is async shell work, never a
+        // synchronous main-thread toggle.
+        if (toggle == DikcizDockToggle.Connectivity) {
+            onConnectivityTileTapped()
+            return
+        }
         val controller = dockToggles()
         val state = controller.state(toggle)
         fun apply() {
