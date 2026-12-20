@@ -36,15 +36,30 @@ class DikcizDrawerSearchGestureTest {
     }
 
     @Test
-    fun smartCaseLowercaseInsensitiveUppercaseSensitive() {
+    fun softSmartCaseAutoCapNeutralAndAcronymBonus() {
+        // Soft smart-case (SEARCH-RANKING-PLAN.md section 4.3)
+        // replaces hard fzf case rejection: matching always
+        // case-folds, a single leading uppercase (mobile
+        // auto-capitalization) is neutral, and multi-uppercase
+        // acronym intent earns +3 per uppercase hit / -3 per
+        // uppercase-to-lowercase alignment.
+        assertEquals(85, DikcizFuzzySearch.score("GEM", "GEMINI"))
+        assertEquals(73, DikcizFuzzySearch.score("GEM", "Gemini"))
+        assertEquals(
+            83, DikcizFuzzySearch.score("AGV", "AdGuard VPN"),
+        )
+        assertEquals(65, DikcizFuzzySearch.score("AGV", "Agave"))
+        assertEquals(
+            61, DikcizFuzzySearch.score("GM", "Google Maps"),
+        )
+        assertEquals(56, DikcizFuzzySearch.score("GM", "Gmail"))
+        // Auto-cap neutrality: one leading uppercase scores the
+        // same against uppercase and lowercase targets.
+        assertEquals(76, DikcizFuzzySearch.score("Gem", "Gemini"))
+        assertEquals(76, DikcizFuzzySearch.score("Gem", "gemini"))
         assertNotNull(DikcizFuzzySearch.score("gem", "Gemini"))
         assertNotNull(DikcizFuzzySearch.score("gem", "GEMINI"))
-        assertNotNull(DikcizFuzzySearch.score("Gem", "Gemini"))
-        // Any uppercase makes the term case-sensitive (fzf smart
-        // case): GEM needs literal capitals Gemini does not have.
-        assertNull(DikcizFuzzySearch.score("GEM", "Gemini"))
-        assertNotNull(DikcizFuzzySearch.score("GEM", "GEMINI"))
-        assertNull(DikcizFuzzySearch.score("gEm", "Gemini"))
+        assertNotNull(DikcizFuzzySearch.score("gEm", "Gemini"))
         assertNotNull(DikcizFuzzySearch.score("YT", "YouTube"))
         assertNotNull(DikcizFuzzySearch.score("yt", "YouTube"))
     }

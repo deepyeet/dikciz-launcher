@@ -74,9 +74,13 @@ class DikcizBundledWidgetChromeTest {
         assertTrue(html.contains("id=\"gesture\""))
         assertTrue(html.contains("id=\"letter-pad\""))
         assertTrue(html.contains("id=\"gesture-query\""))
-        // Fuzzy subsequence filter over the whole pool, one
+        // Unified keyboard-aware scorer port over the whole
+        // pool (SEARCH-RANKING-PLAN.md sections 3-4.6, parity
+        // corpus search-ranking-parity-corpus.json), one
         // frecency projection (fields v2: category/dock).
-        assertTrue(script.contains("fuzzyMatches"))
+        assertTrue(script.contains("search-ranking scorer begin"))
+        assertTrue(script.contains("SearchScorer.rankEntries"))
+        assertTrue(script.contains("search-ranking scorer end"))
         assertTrue(script.contains("kind: \"frecency\", limit: 512"))
         assertTrue(script.contains("weaklyGrouped"))
         assertTrue(script.contains("computeGroups"))

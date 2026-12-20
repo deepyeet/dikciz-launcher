@@ -350,6 +350,69 @@ class DikcizFrecencyEngineTest {
     }
 
     @Test
+    fun tierTwoPriorIsBoundedAndSingleCounted() {
+        // Plan section 5.1: inside Tier 2 the prior is
+        // min(12, min(8, round(2*ln(1+F))) + round(10*ln(C))),
+        // frecency on raw F and context on clamped C, so usage
+        // resolves close races (<=12 points) but never buries a
+        // clearly better text match. "mail" raw scores:
+        // K-9 Mail 90, Proton Mail 87.
+        data class App(val label: String, val pkg: String)
+        val apps = listOf(
+            App("K-9 Mail", "com.k9"),
+            App("Proton Mail", "ch.protonmail"),
+        )
+        fun ranked(
+            frecency: Double,
+            context: Double,
+        ): List<String> = DikcizFrecencyScoring.rankSearchMatchingBy(
+            apps, "mail",
+            label = { it.label },
+            packageName = { it.pkg },
+            component = { "${it.pkg}/.Main" },
+            score = { if (it.pkg == "ch.protonmail") frecency else 0.0 },
+            contextMultiplier = {
+                if (it.pkg == "ch.protonmail") context else 1.0
+            },
+        ).map { it.pkg }
+        // No usage: text score decides.
+        assertEquals("com.k9", ranked(0.0, 1.0).first())
+        // Heavy frecency alone: +8 prior flips the 3-point race.
+        assertEquals("ch.protonmail", ranked(200.0, 1.0).first())
+        // Context alone at F=0 still applies: round(10*ln2)=+7.
+        assertEquals("ch.protonmail", ranked(0.0, 2.0).first())
+        // The 12-point cap cannot overcome a >12-point text
+        // deficit: Reddit ("Rddt" 80, F=0) stays ahead of
+        // RedReader (56) even at max frecency + context
+        // (56 + 12 = 68 < 80).
+        val typoApps = listOf(
+            App("Reddit", "com.reddit.frontpage"),
+            App("RedReader", "org.quantumbadger.redreader"),
+        )
+        val typoRanked = DikcizFrecencyScoring.rankSearchMatchingBy(
+            typoApps, "Rddt",
+            label = { it.label },
+            packageName = { it.pkg },
+            component = { "${it.pkg}/.Main" },
+            score = {
+                if (it.pkg == "org.quantumbadger.redreader") {
+                    200.0
+                } else {
+                    0.0
+                }
+            },
+            contextMultiplier = {
+                if (it.pkg == "org.quantumbadger.redreader") {
+                    2.0
+                } else {
+                    1.0
+                }
+            },
+        )
+        assertEquals("com.reddit.frontpage", typoRanked.first().pkg)
+    }
+
+    @Test
     fun shadowReplayWalkForwardNoLeakage() {
         // com.daily every day, com.rare once at the end.
         val events = mutableListOf<DikcizLaunchEvent>()

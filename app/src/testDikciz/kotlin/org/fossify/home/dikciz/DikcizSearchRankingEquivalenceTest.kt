@@ -53,6 +53,19 @@ class DikcizSearchRankingEquivalenceTest {
         app("maps.me", "com.mapswithme.maps.pro"),
         app("MAPS", "com.example.MAPS"),
         app("Gemini", "com.example.gemini.clone"),
+        // Unified keyboard-aware ranking corpus
+        // (SEARCH-RANKING-PLAN.md sections 8.1-8.2, 9.2):
+        // weak-package noise, keyboard typos, initialisms.
+        app("Reddit", "com.reddit.frontpage"),
+        app("RedReader", "org.quantumbadger.redreader"),
+        app("Muse", "com.muse.app"),
+        app("Pushover", "net.superblock.pushover"),
+        app("1Password", "com.agilebits.onepassword"),
+        app("KeePassDX", "com.kunzisoft.keepass.libre"),
+        app("AdGuard VPN", "com.adguard.vpn"),
+        app("AdGuard", "com.adguard.android"),
+        app("Agave", "com.example.agave"),
+        app("Voice", "com.google.android.apps.googlevoice"),
     )
 
     private val queries = listOf(
@@ -60,6 +73,8 @@ class DikcizSearchRankingEquivalenceTest {
         "yt", "YT", "file", "set", "cal", "c", "ch", "wa", "ph",
         "play", "docs", "drive", "z", "a", "xyz", "g m", "com",
         "android", "example", "music", "store", "  gem  ",
+        "Rddt", "Nuse", "nuse", "2pass", "AGV", "agv", "sgv",
+        "gm", "GM", "calender", "goo maps",
     )
 
     @Test
@@ -84,9 +99,14 @@ class DikcizSearchRankingEquivalenceTest {
         for (query in queries) {
             for (scores in scoreSets) {
                 for (pins in pinSets) {
+                    // App-match semantics (plan section 4/B2):
+                    // a match is exactly a non-null app score.
+                    // matches() is label/text only and must not
+                    // be fed a raw package name expecting app
+                    // parity (no package handicap/floor).
                     val legacy = DikcizFrecencyScoring.rankSearchBy(
                         corpus.filter {
-                            DikcizFuzzySearch.matches(
+                            DikcizFuzzySearch.appMatches(
                                 query,
                                 it.label,
                                 it.packageName,
@@ -116,6 +136,59 @@ class DikcizSearchRankingEquivalenceTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun weakPackageKeyboardTypoAndInitialismCases() {
+        // Plan section 9.2 expansion: the five owner examples
+        // rank the intended app first and eliminate the weak
+        // package-subsequence noise entirely, even when the
+        // wrong app carries adversarial frecency.
+        fun rankedLabels(
+            query: String,
+            scores: Map<String, Double> = emptyMap(),
+        ): List<String> =
+            DikcizFrecencyScoring.rankSearchMatchingBy(
+                corpus, query,
+                label = { it.label },
+                packageName = { it.packageName },
+                component = { it.component },
+                score = { scores[it.packageName] ?: 0.0 },
+            ).map { it.label }
+        val adversarial = corpus.associate { it.packageName to 200.0 }
+        assertEquals(
+            "Reddit",
+            rankedLabels(
+                "Rddt",
+                adversarial + ("com.reddit.frontpage" to 0.0),
+            ).first(),
+        )
+        val nuse = rankedLabels(
+            "Nuse",
+            adversarial + ("com.muse.app" to 0.0),
+        )
+        assertEquals("Muse", nuse.first())
+        assertEquals(false, "Pushover" in nuse)
+        assertEquals(
+            "1Password",
+            rankedLabels(
+                "2pass",
+                adversarial + ("com.agilebits.onepassword" to 0.0),
+            ).first(),
+        )
+        assertEquals(
+            "AdGuard VPN",
+            rankedLabels(
+                "AGV",
+                adversarial + ("com.adguard.vpn" to 0.0),
+            ).first(),
+        )
+        val sgv = rankedLabels(
+            "sgv",
+            adversarial + ("com.adguard.vpn" to 0.0),
+        )
+        assertEquals("AdGuard VPN", sgv.first())
+        assertEquals(false, "Voice" in sgv)
     }
 
     @Test

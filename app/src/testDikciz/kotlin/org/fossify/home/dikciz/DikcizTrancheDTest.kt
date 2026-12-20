@@ -234,14 +234,24 @@ class DikcizTrancheDTest {
         // Exact pins for the fallback path (precompiled
         // regexes, hoisted folded terms, ASCII fold fast
         // path): transliteration scores are the direct score
-        // on the extra target minus the handicap, typo-only
-        // matches score TYPO_SCORE.
+        // on the extra target minus the handicap, and
+        // non-keyboard whole-word typo matches score
+        // TYPO_SCORE.
         assertEquals(88, DikcizFuzzySearch.score("cafe", "Café"))
         assertEquals(128, DikcizFuzzySearch.score("weixin", "微信"))
         assertEquals(48, DikcizFuzzySearch.score("wx", "微信"))
+        // Keyboard-aware scoring (SEARCH-RANKING-PLAN.md
+        // section 9.2): "calender" is now a QWERTY-proximate
+        // substitution (e<->a, d=1.803 within the wide cap),
+        // not a whole-word fallback; a non-keyboard whole-word
+        // typo still falls back to TYPO_SCORE.
+        assertEquals(
+            156,
+            DikcizFuzzySearch.score("calender", "Calendar"),
+        )
         assertEquals(
             DikcizTextMatcher.TYPO_SCORE,
-            DikcizFuzzySearch.score("calender", "Calendar"),
+            DikcizFuzzySearch.score("calxndar", "Calendar"),
         )
         assertEquals("Calendar", DikcizTextMatcher.fold("Calendar"))
         // A term under 4 characters allows no edits and fails
