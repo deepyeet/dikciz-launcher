@@ -48,7 +48,7 @@ internal object DikcizBatch {
      * batch (v4 Global Rule 4 / N10): wrappers, jobs, shell and
      * remote-auth administration, and expensive/long-poll reads
      * whose cost or side channels do not belong in a parallel
-     * read batch. Prefix rules cover shell*/remoteAuth*.
+     * read batch. Prefix rules cover the shell and remoteAuth families.
      */
     private val DENIED_TYPES = setOf(
         TYPE, "sequence", "verifiedAction",
@@ -75,7 +75,7 @@ internal object DikcizBatch {
             DikcizAutomationControlPlane.ERROR_VALIDATION_FAILED, message,
         )
 
-    /** Canonicalise frecency_*/dikciz_* tool names and ordinary types. */
+    /** Canonicalise frecency_/dikciz_ tool names and ordinary types. */
     fun canonicalType(raw: String): String? {
         val normalized = DikcizMcpControlPlane.normalizeToolName(raw)
         DikcizMcpControlPlane.TOOL_COMMANDS[normalized]?.let { return it }
