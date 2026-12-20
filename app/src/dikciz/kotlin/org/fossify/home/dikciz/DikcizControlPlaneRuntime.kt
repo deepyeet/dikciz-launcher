@@ -397,7 +397,11 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
     private const val KEY_KEEPALIVE_RUNNING = "keepaliveRunning"
     private const val KEY_LISTENERS_RUNNING = "listenersRunning"
 
-    private val mainHandler = Handler(Looper.getMainLooper())
+    // Lazy so the pure core (stop rules, gates, delegate
+    // identity) is JVM-unit-testable without Android stubs.
+    private val mainHandler: Handler by lazy {
+        Handler(Looper.getMainLooper())
+    }
 
     @Volatile
     private var appContext: Context? = null
@@ -435,8 +439,9 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
         mutableListOf<ControlConfigurationFileObserver>()
 
     /** Process-scoped poll executor; never shut down on UI destroy. */
-    val pollExecutor: ExecutorService =
+    val pollExecutor: ExecutorService by lazy {
         Executors.newSingleThreadExecutor()
+    }
 
     private val privilegedShell = DikcizPrivilegedShell()
     private val deviceFiles by lazy {
