@@ -32,9 +32,12 @@ class DikcizTaskerPersistTest {
     private class FakeUi(
         var foreground: String? = DikcizBridges.TASKER_PACKAGE,
         var dialog: String? = null,
+        var dialogUnavailable: Boolean = false,
         var unlocked: Boolean = true,
         /** Foreground after each Back press, in order. */
         val afterBack: MutableList<String?> = mutableListOf(),
+        /** Runs on each sleep; simulates the owner switching apps. */
+        var sleepHook: (FakeUi.(Long) -> Unit)? = null,
     ) : DikcizTaskerPersist.UiAdapter {
         var launches = 0
         var backPresses = 0
@@ -47,7 +50,14 @@ class DikcizTaskerPersistTest {
 
         override fun foregroundPackage(): String? = foreground
 
-        override fun unexpectedDialog(): String? = dialog
+        override fun unexpectedDialog():
+            DikcizTaskerPersist.DialogCheck = when {
+            dialogUnavailable ->
+                DikcizTaskerPersist.DialogCheck.Unavailable
+            dialog != null ->
+                DikcizTaskerPersist.DialogCheck.Present(dialog!!)
+            else -> DikcizTaskerPersist.DialogCheck.Clear
+        }
 
         override fun pressBack(): Boolean {
             backPresses += 1
@@ -61,6 +71,7 @@ class DikcizTaskerPersistTest {
 
         override fun sleep(milliseconds: Long) {
             sleeps += milliseconds
+            sleepHook?.invoke(this, milliseconds)
         }
     }
 
@@ -524,6 +535,93 @@ class DikcizTaskerPersistTest {
         )
         assertEquals(false, result.get("persisted"))
         assertEquals(0, ui.backPresses)
+    }
+
+    @Test
+    fun foregroundLeavingDuringSettleSendsNoBack() {
+        // F1: Tasker is observed foreground, then the owner
+        // switches away during the settle. The pre-Back
+        // re-observation must stop the sequence with zero Back
+        // presses instead of navigating the owner's other app.
+        val ui = FakeUi(
+            sleepHook = { foreground = "com.example.other" },
+        )
+        val result = run(ui = ui)
+        assertEquals("blocked", result.getString("outcome"))
+        assertEquals(false, result.get("persisted"))
+        assertFalse(result.getBoolean("verifiedBackExit"))
+        assertEquals(
+            "com.example.other",
+            result.getString("observedPackage"),
+        )
+        assertEquals(
+            "foreground_left_tasker",
+            result.getJSONArray("blockers").getString(0),
+        )
+        assertEquals(0, ui.backPresses)
+    }
+
+    @Test
+    fun foregroundLeavingBeforeSecondBackIsExitObservation() {
+        // Still in Tasker at the post-Back check, gone by the
+        // pre-second-Back re-check: that is the observed exit,
+        // and no second Back is sent into the other app.
+        var sleepsSeen = 0
+        val ui = FakeUi(
+            afterBack = mutableListOf(
+                DikcizBridges.TASKER_PACKAGE,
+            ),
+            sleepHook = {
+                sleepsSeen += 1
+                // Sleep 1 is the settle, sleep 2 the Back settle.
+                if (sleepsSeen == 2) {
+                    foreground = "com.example.other"
+                }
+            },
+        )
+        val result = run(ui = ui)
+        assertEquals(
+            "persist_completed", result.getString("outcome"),
+        )
+        assertTrue(result.getBoolean("verifiedBackExit"))
+        assertEquals(1, result.getInt("backPresses"))
+        assertEquals(1, ui.backPresses)
+    }
+
+    @Test
+    fun unavailableDialogCheckAbortsWithoutBack() {
+        // Fail closed: "could not look" is not "no dialog".
+        val ui = FakeUi(dialogUnavailable = true)
+        val result = run(ui = ui)
+        assertEquals("blocked", result.getString("outcome"))
+        assertEquals(false, result.get("persisted"))
+        assertFalse(result.getBoolean("verifiedBackExit"))
+        assertEquals(
+            "dialog_check_unavailable",
+            result.getJSONArray("blockers").getString(0),
+        )
+        assertEquals(0, ui.backPresses)
+
+        // Same after a Back: no second Back blind.
+        var sleepsSeen = 0
+        val afterBackUi = FakeUi(
+            afterBack = mutableListOf(
+                DikcizBridges.TASKER_PACKAGE,
+            ),
+            sleepHook = {
+                sleepsSeen += 1
+                if (sleepsSeen == 2) dialogUnavailable = true
+            },
+        )
+        val afterBackResult = run(ui = afterBackUi)
+        assertEquals(
+            "blocked", afterBackResult.getString("outcome"),
+        )
+        assertEquals(
+            "dialog_check_unavailable",
+            afterBackResult.getJSONArray("blockers").getString(0),
+        )
+        assertEquals(1, afterBackUi.backPresses)
     }
 
     @Test

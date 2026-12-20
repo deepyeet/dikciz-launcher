@@ -14,7 +14,10 @@ import org.json.JSONObject
  * command performs that exit visibly and honestly: launch Tasker,
  * observe it foreground, refuse on any unexpected dialog, then Back
  * out at most twice, stopping as soon as the observed foreground
- * leaves Tasker. It never clicks unknown buttons and never claims
+ * leaves Tasker. The foreground is re-observed immediately before
+ * each Back dispatch, so a Back can never land in another app the
+ * owner switched to during the settle. It never clicks unknown
+ * buttons and never claims
  * the save itself was verified: success is
  * `persisted="unverified_editor_exit"` with `verifiedBackExit=true`.
  *
@@ -138,6 +141,18 @@ internal object DikcizTaskerPersist {
             .put("unlockedInteractive", unlockedInteractive)
     }
 
+    /**
+     * Result of looking for an unexpected dialog. [Unavailable]
+     * ("could not look": no window list, accessibility refused)
+     * is distinct from [Clear] and aborts the sequence: Backing
+     * blind into a dialog nobody could see is not acceptable.
+     */
+    sealed interface DialogCheck {
+        data object Clear : DialogCheck
+        data class Present(val detail: String) : DialogCheck
+        data object Unavailable : DialogCheck
+    }
+
     /** Visible-UI operations, faked in unit tests. */
     interface UiAdapter {
         /** Launch Tasker visibly; returns its package or null. */
@@ -147,10 +162,10 @@ internal object DikcizTaskerPersist {
         fun foregroundPackage(): String?
 
         /**
-         * Detail of an unexpected modal or permission dialog, or
-         * null when the tree shows none. Never clicked.
+         * Look for an unexpected modal or permission dialog.
+         * Never clicked; [DialogCheck.Unavailable] aborts.
          */
-        fun unexpectedDialog(): String?
+        fun unexpectedDialog(): DialogCheck
 
         /** Dispatch GLOBAL_ACTION_BACK; true when accepted. */
         fun pressBack(): Boolean
@@ -377,21 +392,49 @@ internal object DikcizTaskerPersist {
         }
 
         ui.sleep(SETTLE_MILLISECONDS)
-        ui.unexpectedDialog()?.let { dialog ->
-            return base.put("outcome", "blocked_by_dialog")
-                .put("persisted", false)
-                .put("verifiedBackExit", false)
-                .put("observedPackage", observed)
-                .put("dialog", dialog)
-                .put(
-                    "detail",
-                    "unexpected dialog in Tasker; nothing was " +
-                        "clicked, resolve it on the phone",
-                )
-        }
+        dialogAbort(
+            base, ui.unexpectedDialog(), observed, backPresses = 0,
+            presentDetail = "unexpected dialog in Tasker; " +
+                "nothing was clicked, resolve it on the phone",
+        )?.let { return it }
 
         var backPresses = 0
         while (backPresses < MAXIMUM_BACK_PRESSES) {
+            // F1: re-observe the foreground immediately before
+            // dispatching Back. The owner may have switched away
+            // during the settle (or between Backs); a Back sent
+            // on a stale observation would navigate inside the
+            // owner's current app. If a Back was already sent,
+            // foreground having since left Tasker is the success
+            // observation, same as the post-Back check below.
+            observed = ui.foregroundPackage()
+            if (observed !in TASKER_PACKAGES) {
+                if (backPresses > 0) {
+                    return persistCompleted(
+                        base, observed, backPresses,
+                    )
+                }
+                return base.put("outcome", "blocked")
+                    .put("persisted", false)
+                    .put("verifiedBackExit", false)
+                    .put(
+                        "observedPackage",
+                        observed ?: JSONObject.NULL,
+                    )
+                    .put("backPresses", 0)
+                    .put(
+                        "blockers",
+                        JSONArray(
+                            listOf("foreground_left_tasker"),
+                        ),
+                    )
+                    .put(
+                        "detail",
+                        "foreground left Tasker before any Back " +
+                            "was sent; nothing was pressed, " +
+                            "resolve it on the phone and retry",
+                    )
+            }
             if (!ui.isUnlockedInteractive()) {
                 return base.put("outcome", "blocked")
                     .put("persisted", false)
@@ -418,31 +461,13 @@ internal object DikcizTaskerPersist {
             // foreground leaves Tasker, no further Back is sent,
             // so the press can never land in another app.
             if (observed !in TASKER_PACKAGES) {
-                return base.put("outcome", "persist_completed")
-                    .put("persisted", "unverified_editor_exit")
-                    .put("verifiedBackExit", true)
-                    .put("observedPackage", observed ?: JSONObject.NULL)
-                    .put("backPresses", backPresses)
-                    .put(
-                        "detail",
-                        "Tasker editor exited via Back; whether " +
-                            "Tasker wrote its configuration is not " +
-                            "independently verified",
-                    )
+                return persistCompleted(base, observed, backPresses)
             }
-            ui.unexpectedDialog()?.let { dialog ->
-                return base.put("outcome", "blocked_by_dialog")
-                    .put("persisted", false)
-                    .put("verifiedBackExit", false)
-                    .put("observedPackage", observed)
-                    .put("backPresses", backPresses)
-                    .put("dialog", dialog)
-                    .put(
-                        "detail",
-                        "dialog appeared after Back; nothing was " +
-                            "clicked, resolve it on the phone",
-                    )
-            }
+            dialogAbort(
+                base, ui.unexpectedDialog(), observed, backPresses,
+                presentDetail = "dialog appeared after Back; " +
+                    "nothing was clicked, resolve it on the phone",
+            )?.let { return it }
         }
         return base.put("outcome", "failed_exit_tasker")
             .put("persisted", false)
@@ -453,6 +478,61 @@ internal object DikcizTaskerPersist {
                 "detail",
                 "still in Tasker after $MAXIMUM_BACK_PRESSES Back " +
                     "presses; no further input sent",
+            )
+    }
+
+    private fun persistCompleted(
+        base: JSONObject,
+        observed: String?,
+        backPresses: Int,
+    ): JSONObject = base.put("outcome", "persist_completed")
+        .put("persisted", "unverified_editor_exit")
+        .put("verifiedBackExit", true)
+        .put("observedPackage", observed ?: JSONObject.NULL)
+        .put("backPresses", backPresses)
+        .put(
+            "detail",
+            "Tasker editor exited via Back; whether " +
+                "Tasker wrote its configuration is not " +
+                "independently verified",
+        )
+
+    /**
+     * Abort outcome for a dialog check, or null when clear.
+     * [DialogCheck.Unavailable] fails closed: not being able to
+     * look is never treated as "no dialog".
+     */
+    private fun dialogAbort(
+        base: JSONObject,
+        check: DialogCheck,
+        observed: String?,
+        backPresses: Int,
+        presentDetail: String,
+    ): JSONObject? = when (check) {
+        DialogCheck.Clear -> null
+        is DialogCheck.Present -> base
+            .put("outcome", "blocked_by_dialog")
+            .put("persisted", false)
+            .put("verifiedBackExit", false)
+            .put("observedPackage", observed)
+            .put("backPresses", backPresses)
+            .put("dialog", check.detail)
+            .put("detail", presentDetail)
+        DialogCheck.Unavailable -> base
+            .put("outcome", "blocked")
+            .put("persisted", false)
+            .put("verifiedBackExit", false)
+            .put("observedPackage", observed)
+            .put("backPresses", backPresses)
+            .put(
+                "blockers",
+                JSONArray(listOf("dialog_check_unavailable")),
+            )
+            .put(
+                "detail",
+                "could not inspect Tasker's windows for a " +
+                    "dialog; no further input sent, resolve " +
+                    "it on the phone and retry",
             )
     }
 
@@ -480,12 +560,14 @@ internal object DikcizTaskerPersist {
         override fun foregroundPackage(): String? =
             DikcizAccessibilityAutomation.foregroundPackage()
 
-        override fun unexpectedDialog(): String? {
+        override fun unexpectedDialog(): DialogCheck {
+            // Fail closed: a refused or unavailable window list
+            // is Unavailable, never Clear.
             val windows = try {
                 DikcizAccessibilityAutomation.windowsSummary(actor)
             } catch (_: DikcizAutomationRequestException) {
                 null
-            } ?: return null
+            } ?: return DialogCheck.Unavailable
             for (index in 0 until windows.length()) {
                 val window = windows.optJSONObject(index) ?: continue
                 val windowPackage = window.optString("packageName")
@@ -498,10 +580,12 @@ internal object DikcizTaskerPersist {
                 val taskerDialog = windowPackage in TASKER_PACKAGES &&
                     rootClass.contains("Dialog")
                 if (permissionDialog || taskerDialog) {
-                    return "$windowPackage $rootClass".trim()
+                    return DialogCheck.Present(
+                        "$windowPackage $rootClass".trim(),
+                    )
                 }
             }
-            return null
+            return DialogCheck.Clear
         }
 
         override fun pressBack(): Boolean = try {
