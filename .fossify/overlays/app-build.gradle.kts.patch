@@ -66,7 +66,7 @@
      }
  
      compileOptions {
-@@ -142,9 +169,87 @@
+@@ -142,9 +169,86 @@
  
  dependencies {
      implementation(libs.fossify.commons)
@@ -103,7 +103,7 @@
  
      implementation(libs.bundles.room)
      ksp(libs.androidx.room.compiler)
-     detektPlugins(libs.compose.detekt)
+-    detektPlugins(libs.compose.detekt)
  }
  
 +

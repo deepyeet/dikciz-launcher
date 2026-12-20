@@ -24,10 +24,10 @@ Use `frecency_search_query` with collection `docs` for relevant operating guides
 The repository skill is available from [`.agents/skills/dikciz-launcher/`](https://github.com/psyb0t/dikciz-launcher/tree/main/.agents/skills/dikciz-launcher/). The Codex plugin manifest packages those instructions. Add the phone as a separate Streamable HTTP server using the real endpoint:
 
 ```bash
-codex mcp add dikciz --url http://phone.example:19002/mcp --bearer-token-env-var DIKCIZ_REMOTE_BEARER_TOKEN
+codex mcp add dikciz --url http://phone.example:19002/mcp --bearer-token-env-var FRECENCY_REMOTE_BEARER_TOKEN
 ```
 
-Load the token into that environment variable from your secret store before starting Codex. Omit the bearer option only when phone authentication is disabled. This command configures the client, not the phone listener. It does not install the APK or grant Android access.
+Load the token into that environment variable from your secret store before starting Codex. Omit the bearer option only when phone authentication is disabled. This command configures the client, not the phone listener. It does not install the APK or grant Android access. (`DIKCIZ_REMOTE_BEARER_TOKEN` remains accepted as a legacy alias by the supplied client; new setups use `FRECENCY_REMOTE_BEARER_TOKEN`.)
 
 ## Claude Code
 
@@ -57,8 +57,6 @@ No plugin lifecycle hook runs a local shell or installs an Android package. Expl
 
 ## Directory metadata
 
-`glama.json` identifies the repository maintainer for Glama ownership. It is not proof that a listing has been submitted, reviewed or approved. A private phone address is not a public hosted MCP endpoint. Public catalog submissions must describe installation of the APK and user-supplied connection settings accurately.
-
-The official registry descriptor uses its embedded-application format and links to installation instructions. It advertises no shared remote URL and no invented npm or Docker package. A tag-gated OIDC job publishes metadata only after APK release. Schema validity does not establish publication or directory approval; those are checked after release.
+No MCP registry or directory identity is claimed for this fork: there is no `server.json` registry descriptor and no `glama.json` maintainer file, and no catalog listing should be assumed submitted, reviewed or approved. A private phone address is not a public hosted MCP endpoint. Any future public catalog submission must describe installation of the APK and user-supplied connection settings accurately, advertise no shared remote URL and no invented npm or Docker package, and establish its own registry identity first.
 
 Use a separate [named token](remote-access-tokens.md) for each external agent. Read `frecency_remote_access_info` and discover its filtered catalog before invoking tools. A denied call cannot gain additional access through a different transport. Local owner bindings (HTML/JavaScript) retain their direct owner access.

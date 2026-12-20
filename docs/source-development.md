@@ -69,7 +69,7 @@ make gradle GRADLE_TASK=:app:assembleDikcizDebug
 
 Choose the focused live selector that covers a visible or protocol change. `make dikciz-test` is the broad shared-emulator suite. Physical-device work is separate and requires explicitly selected hardware. Documentation changes use [the website checks](documentation-site.md).
 
-Detekt is configured (`detekt.yml`, `app/detekt-baseline.xml`, the Gradle plugin and the Compose rules plugin) but no Make target or CI job runs it, and the codebase contains no Compose code for the Compose rules to check. The plugin wiring is upstream-carried, so removing it would fight the Fossify overlay, while wiring a scoped run needs a measured violation count from a Gradle host before it can gate anything. Decision deferred: the config and baselines are preserved across upstream refreshes, and detekt stays non-gating until that count exists. Do not add a half-wired detekt step to CI.
+Detekt is configured (`detekt.yml`, `app/detekt-baseline.xml` and the Gradle plugin; the orphaned Compose rules plugin was removed in 0.103.0, as the codebase contains no Compose code for it to check) but no Make target or CI job runs it. Wiring a scoped run needs a measured violation count from a Gradle host before it can gate anything. Decision deferred: the config and baselines are preserved across upstream refreshes, and detekt stays non-gating until that count exists. Do not add a half-wired detekt step to CI.
 
 ## Regenerate references
 

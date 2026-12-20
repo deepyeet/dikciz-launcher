@@ -17,7 +17,7 @@ The [illustrated token workflow](screens.md#remote-access-tokens) shows creation
 1. Open **Settings**, **Automation**, **Configure remote bearer authentication**. Set an owner password and enable authentication.
 2. Open **Manage access tokens**, then **Create token**. Name the client and select its grants.
 3. Copy the generated token once into the client's secret storage. Closing the copy screen discards the recoverable value. Revoke and create another token if it is lost.
-4. Send `Authorization: Bearer <token>` on every HTTP/MCP request and the WebSocket upgrade. The controller reads `DIKCIZ_REMOTE_BEARER_TOKEN` from its environment. Never put credentials in URLs, prompts or command arguments.
+4. Send `Authorization: Bearer <token>` on every HTTP/MCP request and the WebSocket upgrade. The controller reads `FRECENCY_REMOTE_BEARER_TOKEN` from its environment (`DIKCIZ_REMOTE_BEARER_TOKEN` is a legacy alias). Never put credentials in URLs, prompts or command arguments.
 5. Read `remoteAccessInfo` or `frecency_remote_access_info`, then discover the permitted tools.
 
 The existing owner password still grants full access. **Full owner access** tokens have the same authority, including creating or revoking other tokens. Keep them private. A scoped token can administer credentials only when explicitly given the corresponding command/action grant. Treat credential creation/update/rotation as owner-equivalent delegation.

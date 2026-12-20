@@ -38,8 +38,6 @@ readonly -a PRESERVED_FILE_PATHS=(
     HARDENING.md
     detekt.yml
     lint.xml
-    server.json
-    glama.json
     app/detekt-baseline.xml
     app/lint-baseline.xml
     .env

@@ -15,14 +15,14 @@ trap 'rm -rf -- "$fixture"' EXIT
 SCRIPT_DIRECTORY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 readonly SCRIPT_DIRECTORY
 mkdir -p "$fixture/app/scripts" "$fixture/app/.git" "$fixture/state" "$fixture/app/.research_files/upstream/app/src/main" "$fixture/app/app/src/dikciz" "$fixture/app/app/src/dikcizDebug" "$fixture/app/app/src/testDikciz" "$fixture/app/.fossify/overlays"
-cp "$SCRIPT_DIRECTORY/dikciz-upstream.sh" "$fixture/app/scripts/"
+cp "$SCRIPT_DIRECTORY/frecency-upstream.sh" "$fixture/app/scripts/"
 ln -s ../state "$fixture/app/.android-lab"
 printf '%s\n' preserved >"$fixture/app/.git/sentinel"
 printf '%s\n' phone >"$fixture/state/sentinel"
 printf '%s\n' product >"$fixture/app/app/src/dikciz/sentinel"
 printf '%s\n' product-debug >"$fixture/app/app/src/dikcizDebug/sentinel"
 printf '%s\n' product-test >"$fixture/app/app/src/testDikciz/sentinel"
-readonly -a DIKCIZ_ROOT_FILES=(VERSION .gitattributes .gitleaks.toml .dockerignore .fossify/README.md HARDENING.md detekt.yml lint.xml server.json glama.json app/detekt-baseline.xml app/lint-baseline.xml)
+readonly -a DIKCIZ_ROOT_FILES=(VERSION .gitattributes .gitleaks.toml .dockerignore .fossify/README.md HARDENING.md detekt.yml lint.xml app/detekt-baseline.xml app/lint-baseline.xml)
 for path in "${DIKCIZ_ROOT_FILES[@]}"; do
     mkdir -p "$fixture/app/$(dirname "$path")"
     printf '%s\n' "dikciz $path" >"$fixture/app/$path"
@@ -44,7 +44,7 @@ printf '%s\n' old >"$upstream/app/build.gradle.kts"
 printf '%s\n' old >"$upstream/gradle/wrapper/gradle-wrapper.properties"
 printf '%s\n' upstream >"$upstream/app/src/main/sentinel"
 # Upstream copies of preserved files must lose to the Dikciz copies.
-for path in HARDENING.md detekt.yml lint.xml server.json glama.json; do
+for path in HARDENING.md detekt.yml lint.xml; do
     printf '%s\n' "upstream $path" >"$upstream/$path"
 done
 for path in app/build.gradle.kts gradle/wrapper/gradle-wrapper.properties; do

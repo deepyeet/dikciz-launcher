@@ -27,7 +27,7 @@ SIM reads have a dedicated [numbers and permissions guide](https://github.com/ps
 
 ## Use the supplied client
 
-Run from a checkout so companion modules are available. Replace `phone.example` and the port with the phone's actual endpoint. The client reads bearer credentials from `DIKCIZ_REMOTE_BEARER_TOKEN`.
+Run from a checkout so companion modules are available. Replace `phone.example` and the port with the phone's actual endpoint. The client reads bearer credentials from `FRECENCY_REMOTE_BEARER_TOKEN` (`DIKCIZ_REMOTE_BEARER_TOKEN` is a legacy alias).
 
 ```bash
 python3 scripts/frecency-control.py mcp-resources --host phone.example --port 19002 --pretty
