@@ -430,7 +430,7 @@ internal object DikcizCommandJobs {
             // The 1 MiB record cap wins over tail retention; the
             // drop is explicit, never silent.
             record.remove(KEY_STDOUT_TAIL)
-                .put("stdoutTailDropped", "record_capacity")
+            record.put("stdoutTailDropped", "record_capacity")
         }
         persist(record)
     }
