@@ -421,6 +421,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             },
             safeMode = { isSafeMode },
             restartTsnet = { startTsnetNode() },
+            restartControlPlanes = { restartControlPlanes() },
         ).also { dockToggleController = it }
     private val registeredChromeSemanticIDs = mutableSetOf<String>()
     private val registeredDockSemanticIDs = mutableSetOf<String>()
@@ -627,6 +628,15 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
             publishLifecycleHealth()
             DikcizLifecycleHealth.document(owner = true)
+        }
+        DikcizRemoteAccessAuth.restartCallback = {
+            // Small delay so the pause/resume response itself
+            // flushes before the listeners stop under it.
+            mainHandler.postDelayed({
+                if (!isDestroyed && !isFinishing) {
+                    restartControlPlanes()
+                }
+            }, REMOTE_AUTH_RESTART_DELAY_MILLISECONDS)
         }
         registerLifecycleNetworkCallback()
         DikcizControlPlaneService.attachHost(this)
@@ -16558,14 +16568,25 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             configureLauncherControl()
         }
         if (toggle.requiresConfirm && state.on == true) {
+            val isMcp = toggle == DikcizDockToggle.Mcp
             AlertDialog.Builder(this)
-                .setTitle("Turn off ${toggle.label}?")
-                .setMessage(
-                    "This cuts remote control access. " +
-                        "Tap this tile again on the phone to turn it back on; " +
-                        "re-enabling never needs MCP.",
+                .setTitle(
+                    if (isMcp) "Pause MCP?" else "Turn off ${toggle.label}?",
                 )
-                .setPositiveButton("Turn off") { _, _ -> apply() }
+                .setMessage(
+                    if (isMcp) {
+                        "This pauses remote control and stops the " +
+                            "listeners/tailnet node. Your access " +
+                            "tokens are kept, not revoked. Tap this " +
+                            "tile again to resume with fresh " +
+                            "listeners; resuming never needs MCP."
+                    } else {
+                        "This cuts remote control access. " +
+                            "Tap this tile again on the phone to turn it back on; " +
+                            "re-enabling never needs MCP."
+                    },
+                )
+                .setPositiveButton(if (isMcp) "Pause" else "Turn off") { _, _ -> apply() }
                 .setNegativeButton("Cancel", null)
                 .show()
         } else {
@@ -20607,6 +20628,11 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                         return@setOnClickListener
                     }
                     remoteAccessAuth.setPasswordFromPhone(password)
+                    // Setting a password resumes auth (enabled
+                    // is forced true, tokens kept); restart so
+                    // listeners/tsnet match instead of staying
+                    // in the paused shape.
+                    restartControlPlanes()
                     passwordInput.text.clear()
                     confirmationInput.text.clear()
                     val updatedStatus = remoteAccessAuth.status()
@@ -20635,6 +20661,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             setOnClickListener {
                 try {
                     remoteAccessAuth.clearPasswordFromPhone()
+                    // Auth gone: tear the tsnet node down with it
+                    // instead of leaving it proxying to 401s.
+                    restartControlPlanes()
                     val updatedStatus = remoteAccessAuth.status()
                     summary.text = remoteAccessAuthSummary(updatedStatus)
                     summary.contentDescription = summary.text
@@ -20687,6 +20716,9 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             }
             try {
                 remoteAccessAuth.setEnabledFromPhone(enabled)
+                // Pause/resume restarts listeners+tsnet, same
+                // as the MCP tile; tokens are kept either way.
+                restartControlPlanes()
                 val updatedStatus = remoteAccessAuth.status()
                 summary.text = remoteAccessAuthSummary(updatedStatus)
                 summary.contentDescription = summary.text
@@ -25886,6 +25918,7 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
         const val REASON_MANUAL_HEAL = "manual_heal"
         const val CONTROL_PLANE_HEALTH_GRACE_MILLISECONDS = 5_000L
         const val CONTROL_PLANE_HEAL_MINIMUM_INTERVAL_MILLISECONDS = 30_000L
+        const val REMOTE_AUTH_RESTART_DELAY_MILLISECONDS = 750L
         const val EVENT_CHROME_SAVED = "chrome_saved"
         const val EVENT_FRECENCY_SAVED = "frecency_saved"
         const val FIELD_DOCK_MODE = "dock_mode"

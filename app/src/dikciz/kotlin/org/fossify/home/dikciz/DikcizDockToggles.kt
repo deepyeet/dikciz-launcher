@@ -17,7 +17,11 @@ import org.json.JSONObject
  * Toggles that can cut the owner's remote control path (MCP remote
  * auth, tsnet) are marked [requiresConfirm]; the dock UI confirms
  * before turning them off, and the tile itself is the local
- * re-enable path, which never depends on MCP being up.
+ * re-enable path, which never depends on MCP being up. The MCP
+ * tile is a pause/resume switch, not a revocation: pausing keeps
+ * every access token intact (auth resolves nobody while paused)
+ * and both directions restart the listeners/tsnet, so an
+ * off/on cycle is also the listener reboot path.
  */
 internal enum class DikcizDockToggle(
     val persistedValue: String,
@@ -94,7 +98,7 @@ internal object DikcizToggleLogic {
             else -> state(
                 DikcizDockToggle.Mcp, enabled,
                 DikcizToggleAvailability.Available,
-                if (enabled) "Remote MCP access on" else "Remote MCP access off",
+                if (enabled) "Remote MCP access on" else "Remote MCP access paused; tokens kept, tap to resume",
             )
         }
 
@@ -330,6 +334,14 @@ internal class DikcizDockToggleController(
     private val setRemoteAuthEnabled: (Boolean) -> Unit,
     private val safeMode: () -> Boolean,
     private val restartTsnet: () -> Unit,
+    /**
+     * Rebinds the MCP/WebSocket listeners and the tsnet node
+     * (which only starts when auth is enabled+valid). Called
+     * after every MCP pause/resume so pausing actually tears
+     * the node down and resuming is a clean listener reboot,
+     * not just a flag flip over a possibly dead listener.
+     */
+    private val restartControlPlanes: () -> Unit = {},
 ) {
     @Volatile private var torchOn: Boolean = false
     private var torchCallbackRegistered = false
@@ -436,7 +448,12 @@ internal class DikcizDockToggleController(
             when (toggle) {
                 DikcizDockToggle.Mcp -> {
                     setRemoteAuthEnabled(target)
-                    if (target) "MCP remote access on" else "MCP remote access off"
+                    restartControlPlanes()
+                    if (target) {
+                        "MCP resumed; listeners restarting"
+                    } else {
+                        "MCP paused; tokens kept, tap again to resume"
+                    }
                 }
                 DikcizDockToggle.Tsnet -> {
                     val config = DikcizTsnetNode.config(context)

@@ -7,6 +7,35 @@ nav_order: 10
 
 # Changelog
 
+## [0.102.0] - 2026-12-20
+
+### Fixed
+
+- **MCP tile could not be turned off without revoking every
+  access token** (owner hit "Revoke every access token before
+  disabling or clearing authentication" trying to reboot a
+  dead listener): disabling remote auth is now a temporary
+  **pause**, not a revocation. Tokens stay in the record
+  untouched, every remote caller is refused while paused
+  (fail closed, never headerless), and resuming on the phone
+  restores the same tokens. A disabled record carrying
+  tokens now parses as the valid paused state instead of
+  invalid. Both tile directions (and the Settings auth
+  switch) restart the listeners and tsnet node, so an
+  off/on cycle is the listener reboot path; pausing tears
+  the tailnet node down instead of leaving it proxying to
+  refusals. Only clearing authentication on the phone —
+  which deletes the record and its tokens — still requires
+  revoking tokens first. The phone owner may administer
+  tokens while paused; `remoteAuthDisable` description
+  corrected (it claimed headerless control). Remote
+  pause/resume is owner-only (explicit scoped grants are
+  inert): pause is one-way from remote, so a delegated
+  token must not be able to lock everyone out. Resume
+  before downgrading to 0.101.0 or earlier, which parses
+  a paused record as invalid. No tool or permission
+  change.
+
 ## [0.101.0] - 2026-12-20
 
 ### Fixed

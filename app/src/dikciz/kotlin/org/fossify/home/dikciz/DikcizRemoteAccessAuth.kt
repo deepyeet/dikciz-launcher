@@ -264,9 +264,14 @@ internal class DikcizRemoteAccessAuth(
             DikcizAutomationControlPlane.TYPE_REMOTE_AUTH_DISABLE -> false
             else -> throw DikcizRemoteAccessAuthException(ERROR_UNKNOWN_COMMAND, MESSAGE_UNKNOWN_COMMAND)
         }
-        requireMayDisable(record, enabled)
+        // Pausing (enabled=false) keeps every token intact:
+        // resolve() fails closed while disabled, so no caller
+        // gains access and no credential is destroyed. Only
+        // clearing the record (which deletes the tokens with
+        // it) still requires revoking them first.
         writeRecord(record.copy(enabled = enabled))
         logger.info(EVENT_REMOTE_AUTH_CHANGED, mapOf(FIELD_ACTOR to (resolveUnlocked(authorization)?.id ?: ACTOR_REMOTE), FIELD_ENABLED to enabled))
+        restartCallback?.invoke()
         record.copy(enabled = enabled).let { RecordState.Valid(it).status(recordFile.absolutePath).toJson() }
     }
 
@@ -355,7 +360,11 @@ internal class DikcizRemoteAccessAuth(
                 JSONArray(record.tokens.filter(::visible).map { metadata(record, rows, it) }),
             )
         }
-        if (!record.enabled) throw DikcizRemoteAccessAuthException(
+        // While paused, the phone owner may still administer
+        // tokens (e.g. revoke before clearing); remote callers
+        // cannot resolve at all while disabled, so this opens
+        // nothing remotely.
+        if (!record.enabled && caller !is Caller.Phone) throw DikcizRemoteAccessAuthException(
             ERROR_AUTH_REQUIRED, "Enable owner authentication before managing tokens",
         )
         if (lineage == null) throw DikcizRemoteAccessAuthException(
@@ -571,7 +580,9 @@ internal class DikcizRemoteAccessAuth(
         onlyIds: Set<String>?,
     ): JSONObject = locked(write = true) {
         val record = requireValidRecord()
-        if (!record.enabled) throw DikcizRemoteAccessAuthException(
+        // Phone (caller == null) may prune while paused;
+        // remote callers cannot resolve while disabled anyway.
+        if (!record.enabled && caller != null) throw DikcizRemoteAccessAuthException(
             ERROR_AUTH_REQUIRED,
             "Enable owner authentication before managing tokens",
         )
@@ -646,16 +657,21 @@ internal class DikcizRemoteAccessAuth(
         }
     }
 
+    /**
+     * Phone pause/resume. Disabling is a temporary pause, not
+     * a revocation: tokens stay in the record untouched and
+     * work again on resume, while resolve() refuses every
+     * remote caller in between.
+     */
     fun setEnabledFromPhone(enabled: Boolean) = locked(write = true) {
         val record = requireValidRecord()
-        requireMayDisable(record, enabled)
         writeRecord(record.copy(enabled = enabled))
         logger.info(EVENT_REMOTE_AUTH_CHANGED, mapOf(FIELD_ACTOR to ACTOR_PHONE, FIELD_ENABLED to enabled))
     }
 
     fun clearPasswordFromPhone() = locked(write = true) {
         if (!recordExists()) return@locked
-        readState().record?.let { requireMayDisable(it, false) }
+        readState().record?.let { requireMayClear(it) }
         try {
             AtomicFile(recordFile).delete()
             if (recordExists()) throw IllegalStateException(MESSAGE_CLEAR_FAILED)
@@ -665,9 +681,16 @@ internal class DikcizRemoteAccessAuth(
         logger.info(EVENT_REMOTE_AUTH_CLEARED, mapOf(FIELD_ACTOR to ACTOR_PHONE))
     }
 
-    private fun requireMayDisable(record: AuthRecord, enabled: Boolean) {
-        if (!enabled && record.tokens.isNotEmpty()) throw DikcizRemoteAccessAuthException(
-            "remote_auth_tokens_exist", "Revoke every access token before disabling or clearing authentication",
+    /**
+     * Clearing deletes the whole record, tokens included, so
+     * it stays guarded: the owner revokes tokens explicitly
+     * first instead of losing them as a side effect. Pausing
+     * (setEnabledFromPhone / remoteAuthDisable) is not
+     * clearing and never requires this.
+     */
+    private fun requireMayClear(record: AuthRecord) {
+        if (record.tokens.isNotEmpty()) throw DikcizRemoteAccessAuthException(
+            "remote_auth_tokens_exist", "Revoke every access token before clearing authentication (pausing keeps them)",
         )
     }
 
@@ -842,7 +865,11 @@ internal class DikcizRemoteAccessAuth(
                 val rows = document.getJSONArray(KEY_TOKENS)
                 if (rows.length() > MAXIMUM_TOKENS) return RecordState.Invalid
                 (0 until rows.length()).map { TokenRecord.parse(rows.getJSONObject(it)) }.also { parsed ->
-                    if (parsed.map(TokenRecord::id).distinct().size != parsed.size || (!enabled && parsed.isNotEmpty())) return RecordState.Invalid
+                    // A disabled record with tokens is the paused state
+                    // (0.102.0): valid, fail-closed in resolve(), and
+                    // resumable with the same tokens. It must never
+                    // parse as invalid, or pause would brick resume.
+                    if (parsed.map(TokenRecord::id).distinct().size != parsed.size) return RecordState.Invalid
                     // Upgrade honesty: unknown stored grants were
                     // dropped inertly (never invalidate the record);
                     // warn once per token/dropped-set per process
@@ -996,6 +1023,16 @@ internal class DikcizRemoteAccessAuth(
     }
 
     internal companion object {
+        /**
+         * Runtime callback the home activity registers so a
+         * remote pause/resume also restarts listeners/tsnet
+         * (pause tears the node down; resume rebinds fresh),
+         * matching the phone tile/settings paths. Invoked
+         * after the record write; the activity posts it to
+         * the main thread, so no auth lock is held across it.
+         */
+        @Volatile var restartCallback: (() -> Unit)? = null
+
         data class Holder(
             val id: String,
             val createdAt: Long,

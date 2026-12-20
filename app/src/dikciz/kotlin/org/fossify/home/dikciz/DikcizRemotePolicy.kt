@@ -277,7 +277,7 @@ internal object DikcizRemotePolicy {
         DikcizNativeCommands.Definition(TYPE_INFO, "frecency_remote_access_info",
             "Read the verified caller identity, effective grants, expiresAt and requestsPerMinute. Local owner bindings need no bearer token. Does not return credentials or verifiers.", emptyMap()),
         DikcizNativeCommands.Definition(TYPE_TOKENS, "frecency_remote_tokens",
-            "Remote access-token administration. Explicit command/action grants can delegate these operations. Creating/updating/rotating credentials can confer full owner authority. catalog lists finite permission grants. list returns metadata; create requires name and permissions and returns its generated token once. update requires id and optional name/permissions/enabled/expiry/rate rules; rotate requires id and returns a replacement token once, invalidating the previous secret immediately; revoke requires id. Optional expiresAt is epoch milliseconds (0 means none), requestsPerMinute is 0..10000 (0 means unlimited). Authentication must be enabled before creating tokens. Existing tokens, including disabled tokens, prevent disabling or clearing authentication. Local owner bindings, full-owner credentials and explicit remoteTokens operation grants can administer tokens.",
+            "Remote access-token administration. Explicit command/action grants can delegate these operations. Creating/updating/rotating credentials can confer full owner authority. catalog lists finite permission grants. list returns metadata; create requires name and permissions and returns its generated token once. update requires id and optional name/permissions/enabled/expiry/rate rules; rotate requires id and returns a replacement token once, invalidating the previous secret immediately; revoke requires id. Optional expiresAt is epoch milliseconds (0 means none), requestsPerMinute is 0..10000 (0 means unlimited). Authentication must be enabled before a remote caller creates tokens; the phone owner may administer tokens while paused. Pausing authentication (remoteAuthDisable / MCP tile) keeps every token intact and refuses all remote callers until resumed; only clearing authentication on the phone requires revoking tokens first. Local owner bindings, full-owner credentials and explicit remoteTokens operation grants can administer tokens.",
             mapOf(
                 KEY_ACTION to text(16).put("enum", JSONArray(listOf(ACTION_CATALOG, ACTION_LIST, ACTION_CREATE, ACTION_UPDATE, ACTION_REVOKE, ACTION_ROTATE))),
                 KEY_ID to text(ID_CHARACTERS).put("pattern", "^[a-f0-9]{16}$"),
@@ -412,6 +412,13 @@ internal object DikcizRemotePolicy {
         // tsnetSet) are owner-only; explicit
         // grants are inert for scoped tokens.
         if (type in DikcizSettingsPolicy.OWNER_ONLY_SETTINGS_TYPES) return false
+        // 0.102.0: pausing/resuming remote auth is owner-only.
+        // Pause keeps tokens and refuses everyone, and resume
+        // is phone-only while paused, so a scoped token holding
+        // command.remoteAuthDisable could otherwise lock the
+        // owner and every other token out until physical phone
+        // access. Explicit grants are inert for scoped tokens.
+        if (type in setOf("remoteAuthEnable", "remoteAuthDisable")) return false
         // Appearance scope guard (get and set): themeFile is never
         // bundle authority. Only an explicit command.appearance*
         // grant (all-operations or .scope.themeFile) passes; a null

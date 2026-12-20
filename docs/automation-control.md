@@ -148,7 +148,7 @@ The Diagnostics log viewer exposes recent bounded records. Each record includes 
 
 ## Bearer authentication
 
-Remote access starts open for deliberate local forwarding. On the phone, open **Settings**, then **Automation**, then **Configure remote bearer authentication** to set a password. The phone can replace it without the old password. Revoke any access tokens before clearing or disabling authentication. The public record stores a bcrypt verifier and enabled state at `/sdcard/Frecency/control/remote-auth.json`, never the plaintext password.
+Remote access starts open for deliberate local forwarding. On the phone, open **Settings**, then **Automation**, then **Configure remote bearer authentication** to set a password. The phone can replace it without the old password. Pausing authentication keeps access tokens intact; revoke them only before clearing authentication. The public record stores a bcrypt verifier and enabled state at `/sdcard/Frecency/control/remote-auth.json`, never the plaintext password.
 
 Create named credentials with per-token grants through **Manage access tokens**. See [remote access tokens](remote-access-tokens.md) for grant selection, native management, API arguments, revocation and discovery filtering. Local owner bindings keep their direct owner access; read-only actors are restricted independently.
 
@@ -158,7 +158,7 @@ When enabled, WebSocket upgrades and HTTP/MCP requests need:
 Authorization: Bearer <password-or-token>
 ```
 
-The client reads the value from `DIKCIZ_REMOTE_BEARER_TOKEN` by default. The remote-auth commands inspect, enable and disable the requirement; they cannot retrieve, replace or clear the password. File commands protect the verifier, while independent shell authority has separate limits; see [credential boundaries](android-access.md#credentials-and-privilege-limits). Enabling or disabling it requires an owner credential even while the requirement is disabled. Revoke every token before disabling authentication. An invalid auth record refuses connections; repair or clear it from the phone.
+The client reads the value from `DIKCIZ_REMOTE_BEARER_TOKEN` by default. The remote-auth commands inspect, enable and disable the requirement; they cannot retrieve, replace or clear the password. File commands protect the verifier, while independent shell authority has separate limits; see [credential boundaries](android-access.md#credentials-and-privilege-limits). Disabling (pausing) it remotely requires an owner credential and keeps every token intact while refusing all remote callers; resuming is phone-only and restarts the listeners/tsnet. Only clearing authentication requires revoking tokens first. An invalid auth record refuses connections; repair or clear it from the phone.
 
 ## WebSocket
 

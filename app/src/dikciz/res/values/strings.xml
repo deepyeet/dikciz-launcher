@@ -301,7 +301,7 @@
     <string name="dikciz_remote_auth_message">This password protects forwarded WebSocket and MCP connections. It is set, replaced, or cleared only on this phone. Frecency saves a bcrypt verifier, never the password.</string>
     <string name="dikciz_remote_auth_status_unconfigured">No remote password is set. Forwarded local connections are currently open.</string>
     <string name="dikciz_remote_auth_status_enabled">Remote bearer authentication is enabled for WebSocket and MCP.</string>
-    <string name="dikciz_remote_auth_status_disabled">A remote password is saved, but bearer authentication is disabled.</string>
+    <string name="dikciz_remote_auth_status_disabled">Remote access is paused. Your password and access tokens are kept; turn this on to resume with fresh listeners.</string>
     <string name="dikciz_remote_auth_status_invalid">The remote auth record is invalid. Remote connections are blocked until you replace or clear it.</string>
     <string name="dikciz_remote_auth_password">Remote bearer password</string>
     <string name="dikciz_remote_auth_password_confirmation">Confirm remote bearer password</string>

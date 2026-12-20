@@ -79,7 +79,7 @@ Names contain 1 to 80 printable characters. At most 32 tokens may exist, includi
 
 Updates and revocations take effect on the next authorization check without restarting listeners. In-flight side effects cannot be rolled back. Connection-bound streams stop when their authorization monitor fails. Accepted process-owned capture sessions or jobs need their dedicated stop command or owner notification; revocation does not undo previously accepted work. Reconnect WebSocket after editing its token and initialize a fresh MCP session when changing credentials. MCP sessions are bound to the authenticated identity; another valid token cannot reuse or delete them.
 
-Revoke every token before disabling or clearing authentication. Disabled tokens still count because opening the listeners would bypass their restrictions. Replacing the owner password preserves tokens. After the last token is revoked, the existing enable/disable and phone password-clear flows work normally.
+Pausing authentication (the MCP dock tile, the Settings switch, or `remoteAuthDisable`) is temporary: every token is kept intact, all remote callers are refused while paused (fail closed, never headerless), and resuming on the phone restores the same tokens with freshly restarted listeners/tsnet — an off/on tile cycle is the listener reboot path. Only clearing authentication on the phone, which deletes the record and its tokens, requires revoking every token first. Replacing the owner password preserves tokens. The phone owner may administer tokens while paused; remote callers cannot resolve at all until resumed.
 
 ## Discovery and errors
 
