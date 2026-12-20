@@ -12582,7 +12582,12 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
                 command.request.optInt("maxBytes", 32_768),
             )
         DikcizDiagnosticsCommands.TYPE_TSNET_STATUS ->
-            tsnetStatusDocument(includeLogs = true)
+            tsnetStatusDocument(
+                includeLogs = command.request
+                    .optBoolean("includeLogs", false),
+                maxLogLines = command.request
+                    .optInt("maxLogLines", 50).coerceIn(1, 200),
+            )
         DikcizDiagnosticsCommands.TYPE_LISTENER_STATUS ->
             listenerStatusDocument()
         DikcizDiagnosticsCommands.TYPE_BUNDLE ->
@@ -12803,7 +12808,10 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             .put("restartScheduled", enabled && identityChanged)
     }
 
-    internal fun tsnetStatusDocument(includeLogs: Boolean): JSONObject {
+    internal fun tsnetStatusDocument(
+        includeLogs: Boolean,
+        maxLogLines: Int = 50,
+    ): JSONObject {
         val config = DikcizTsnetNode.config(this)
         val goStatus = runCatching {
             JSONObject(DikcizTsnetNode.statusJson(this))
@@ -12822,6 +12830,16 @@ class DikcizHomeActivity : Activity(), DikcizControlPlaneService.Host {
             lastStartError = lastStartError,
             lastStartErrorAt = lastStartErrorAt,
             includeLogs = includeLogs,
+            maxLogLines = maxLogLines,
+            goLogs = if (includeLogs) {
+                runCatching {
+                    JSONObject(
+                        DikcizTsnetNode.logsJson(this, maxLogLines),
+                    )
+                }.getOrNull()
+            } else {
+                null
+            },
             runtimeState = DikcizTsnetNode.runtimeStateSnapshot().name,
             consecutiveStartFailures = supervisor.consecutiveFailures,
             nextRetryAtElapsedMs = supervisor.nextRetryAtElapsedMs,

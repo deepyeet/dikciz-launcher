@@ -1,0 +1,86 @@
+# Embedded tsnet node checks (PLAN-REMAINDER.md v4 T2-2).
+#
+# go-test runs on push/PR touching tsnet/**: vet + race tests
+# with the Go version pinned by tsnet/go.mod (1.27.5). No
+# secrets, safe on fork PRs.
+#
+# build-aar is workflow_dispatch only: it builds the arm64 AAR
+# with the pinned toolchain (Go 1.27.5, JDK 17,
+# platforms;android-36, NDK 28.2.13676358 — the same pins
+# scripts/build-tsnet-aar.sh enforces) and uploads it as a
+# workflow artifact. It never triggers pipeline.yml release or
+# signing paths.
+name: tsnet-check
+
+on:
+  push:
+    paths:
+      - "tsnet/**"
+      - "scripts/build-tsnet-aar.sh"
+      - ".github/workflows/tsnet-check.yml"
+  pull_request:
+    paths:
+      - "tsnet/**"
+      - "scripts/build-tsnet-aar.sh"
+      - ".github/workflows/tsnet-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tsnet-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: tsnet/go.mod
+          cache-dependency-path: tsnet/go.sum
+      - name: go vet and race tests
+        working-directory: tsnet
+        run: |
+          go version
+          go vet ./...
+          go test -v -race ./...
+
+  build-aar:
+    if: github.event_name == 'workflow_dispatch'
+    # A dispatch also runs go-test; never upload an AAR built
+    # from a tree whose Go tests failed.
+    needs: go-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: "1.27.5"
+          cache-dependency-path: tsnet/go.sum
+      - uses: actions/setup-java@3a4f6e1af504cf6a31855fa899c6aa5355ba6c12 # v4.7.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install pinned Android SDK platform and NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-36" "ndk;28.2.13676358"
+      - name: Build tsnet AAR (android/arm64, API 26)
+        # ANDROID_HOME is a runner-image shell variable, not an
+        # env-context property: referencing it through the env
+        # context expands to empty, collapsing ANDROID_NDK_HOME to
+        # /ndk/28.2.13676358. Export it in the run shell instead,
+        # like the sdkmanager step above.
+        run: |
+          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" \
+            ./scripts/build-tsnet-aar.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: tsnetmobile-aar
+          path: app/libs/tsnetmobile.aar
+          if-no-files-found: error
+          retention-days: 14

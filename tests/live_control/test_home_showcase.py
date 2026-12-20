@@ -107,7 +107,7 @@ def test_home_showcase_native_dock_and_pages(websocket_control):
     pages = configured["launcher"]["home"]["pages"]
     assert [page["id"] for page in pages] == ["home"]
     home = configuration_page(configured, "home")
-    assert [widget["id"] for widget in home["widgets"] if widget["type"] == "html"] == ["quick-apps", "most-used-apps"]
+    assert [widget["id"] for widget in home["widgets"] if widget["type"] == "html"] == ["quick-apps", "frecency-apps"]
     dock = [widget for widget in home["widgets"] if widget["type"] == "app"]
     assert len(dock) >= 2
     catalogue = AUTOMATION.request(websocket_control, "appCatalogue")["apps"]
@@ -129,7 +129,10 @@ def test_home_showcase_native_dock_and_pages(websocket_control):
 
 
 def test_home_showcase_icons_and_no_manual_demos(websocket_control):
-    showcase_document(websocket_control, "most-used-apps", DEMO_PREFIX)
+    # frecency-apps (the starter widget) renders its Allow card
+    # until consented, so the consent-free icon grid under test
+    # here is home-dashboard.
+    showcase_document(websocket_control, "home-dashboard", DEMO_PREFIX)
     value = showcase_probe(websocket_control, lambda value: value.get("icons", 0) >= 2)
     assert value["calls"] == []
     assert value["overflow"] is False
@@ -163,7 +166,7 @@ def test_home_showcase_torch_duration_validation_and_cleanup(websocket_control, 
 
 def test_home_showcase_template_is_reusable_from_the_flat_picker(websocket_control):
     from .test_html_widget_library import open_html_package_picker, package_picker_entry_semantic_id
-    snapshot = open_html_package_picker(websocket_control, "most-used-apps")
-    entry = AUTOMATION.require_node(snapshot, package_picker_entry_semantic_id("most-used-apps"))
-    assert "Most used apps" in entry["text"]
-    assert "Usage access" in entry["text"]
+    snapshot = open_html_package_picker(websocket_control, "frecency-apps")
+    entry = AUTOMATION.require_node(snapshot, package_picker_entry_semantic_id("frecency-apps"))
+    assert "Frequent apps" in entry["text"]
+    assert "frecency order" in entry["text"]

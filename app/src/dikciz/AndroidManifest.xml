@@ -15,7 +15,19 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- OD-5 / T2-4 (0.104.0, strictly narrowing, merged total
+         22 -> 21): SYSTEM_ALERT_WINDOW is dropped. The only
+         overlay consumer was a dead alert-modal class with
+         zero callers, now deleted. The suppression below (not
+         a plain omission) keeps a library declaration from
+         re-entering the merged manifest, mirroring the
+         WRITE_GLOBAL_SETTINGS suppression further down. The
+         Overlay device-access requirement stays in the schema
+         and reports unavailable while undeclared, exactly like
+         ExactAlarms; no MCP schema or grant changes. -->
+    <uses-permission
+        android:name="android.permission.SYSTEM_ALERT_WINDOW"
+        tools:node="remove" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- Usage access is granted in Android Settings and checked through AppOps. -->
     <uses-permission

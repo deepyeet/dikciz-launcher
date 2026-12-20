@@ -42,3 +42,16 @@ relicensed under Frecency's GPL-3.0. See
 `third_party/tasker-mcp/NOTICE` for the full record and the
 update procedure (re-audit the `tasker/` diff before bumping
 the pin).
+
+## Embedded tsnet node (tailscale.com)
+
+The optional embedded Tailscale node (`tsnet/`, built into
+`app/libs/tsnetmobile.aar` by `scripts/build-tsnet-aar.sh` for
+`android/arm64`, API 26) links `tailscale.com v1.106.7` (pinned
+in `tsnet/go.mod`), Copyright (c) 2020 Tailscale Inc &
+contributors, under the BSD 3-Clause License. The full license
+text ships in the module (`LICENSE` in the `tailscale.com`
+module) and applies to the Go code compiled into the AAR; it
+does not relicense Frecency's own code. Transitive Go module
+dependencies are pinned by `tsnet/go.mod`/`tsnet/go.sum` and
+carry their own upstream notices in their modules.

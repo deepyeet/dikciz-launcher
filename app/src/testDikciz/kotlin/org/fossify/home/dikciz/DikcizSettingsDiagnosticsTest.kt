@@ -338,6 +338,116 @@ class DikcizSettingsDiagnosticsTest {
     }
 
     @Test
+    fun tsnetProjectionSurfacesStageAndBoundedLogs() {
+        val go = JSONObject()
+            .put("running", false)
+            .put("certReady", false)
+            .put("authURL", "https://login.tailscale.com/a/secret")
+            .put("startupStage", "cert_tls")
+            .put("failedStage", "cert_tls")
+            .put("stageElapsedMs", 1234L)
+            .put("startAttempts", 7L)
+            .put("logsTruncated", true)
+            .put("logs", JSONArray().put("status tail line"))
+        val goLogs = JSONObject()
+            .put(
+                "lines",
+                JSONArray()
+                    .put("one tskey-auth-123456")
+                    .put("two https://login.tailscale.com/a/secret")
+                    .put("three"),
+            )
+            .put("truncated", true)
+            .put("totalBytes", 4096)
+        val projection = DikcizDiagnosticsCommands.tsnetProjection(
+            enabled = true, hostname = "frecency", tags = "tag:frecency",
+            enrolled = true, compiledIn = true, supportedAbi = true,
+            goStatus = go, lastStartError = null, lastStartErrorAt = null,
+            includeLogs = true, maxLogLines = 2, goLogs = goLogs,
+        )
+        assertEquals("cert_tls", projection.optString("startupStage"))
+        assertEquals("cert_tls", projection.optString("failedStage"))
+        assertEquals(1234L, projection.optLong("stageElapsedMs"))
+        assertEquals(7L, projection.optLong("startAttempts"))
+        assertTrue(projection.optBoolean("logsTruncated"))
+        // Logs() ring preferred over Status tail, capped to
+        // maxLogLines, re-redacted, auth URL never present.
+        val logs = projection.getJSONArray("logs")
+        assertEquals(2, logs.length())
+        assertFalse(projection.toString().contains("secret"))
+        assertFalse(projection.toString().contains("tskey-auth"))
+        assertFalse(projection.has("authURL"))
+
+        // includeLogs=false: no lines, stage fields still present.
+        val noLogs = DikcizDiagnosticsCommands.tsnetProjection(
+            enabled = true, hostname = "frecency", tags = "tag:frecency",
+            enrolled = true, compiledIn = true, supportedAbi = true,
+            goStatus = go, lastStartError = null, lastStartErrorAt = null,
+            includeLogs = false, goLogs = goLogs,
+        )
+        assertEquals(0, noLogs.getJSONArray("logs").length())
+        assertEquals("cert_tls", noLogs.optString("startupStage"))
+
+        // N-3 logsAvailable honesty: empty-ring stub (bridge
+        // never loaded) with no Status tail is NOT available;
+        // a genuinely empty real ring (available=true) is.
+        val stubLogs = JSONObject()
+            .put("lines", JSONArray())
+            .put("truncated", false)
+            .put("totalBytes", 0)
+            .put("available", false)
+        val noTail = JSONObject().put("running", false)
+        assertFalse(
+            DikcizDiagnosticsCommands.tsnetProjection(
+                enabled = true, hostname = "frecency", tags = "tag:frecency",
+                enrolled = true, compiledIn = true, supportedAbi = true,
+                goStatus = noTail, lastStartError = null,
+                lastStartErrorAt = null, includeLogs = true,
+                goLogs = stubLogs,
+            ).optBoolean("logsAvailable"),
+        )
+        assertTrue(
+            DikcizDiagnosticsCommands.tsnetProjection(
+                enabled = true, hostname = "frecency", tags = "tag:frecency",
+                enrolled = true, compiledIn = true, supportedAbi = true,
+                goStatus = noTail, lastStartError = null,
+                lastStartErrorAt = null, includeLogs = true,
+                goLogs = JSONObject(stubLogs.toString())
+                    .put("available", true),
+            ).optBoolean("logsAvailable"),
+        )
+        // Older AAR: stub Logs() but Status tail present.
+        assertTrue(
+            DikcizDiagnosticsCommands.tsnetProjection(
+                enabled = true, hostname = "frecency", tags = "tag:frecency",
+                enrolled = true, compiledIn = true, supportedAbi = true,
+                goStatus = JSONObject().put("logs", JSONArray()),
+                lastStartError = null, lastStartErrorAt = null,
+                includeLogs = true, goLogs = stubLogs,
+            ).optBoolean("logsAvailable"),
+        )
+
+        // Schema: plain bool/int args, no string-enum selector
+        // (an enum would explode the derived grant surface).
+        val definition = DikcizDiagnosticsCommands.DEFINITIONS
+            .associateBy { it.type }
+            .getValue(DikcizDiagnosticsCommands.TYPE_TSNET_STATUS)
+        val includeLogsField = definition.fields.getValue("includeLogs")
+        assertEquals("boolean", includeLogsField.optString("type"))
+        assertFalse(includeLogsField.optBoolean("default"))
+        val maxLogLinesField = definition.fields.getValue("maxLogLines")
+        assertEquals("integer", maxLogLinesField.optString("type"))
+        assertEquals(1, maxLogLinesField.optInt("minimum"))
+        assertEquals(200, maxLogLinesField.optInt("maximum"))
+        assertEquals(50, maxLogLinesField.optInt("default"))
+        for (field in definition.fields.values) {
+            assertFalse(field.has("enum"))
+        }
+        assertTrue("startupStage" in definition.description)
+        assertTrue("startAttempts" in definition.description)
+    }
+
+    @Test
     fun logTailAndCrashReadersRedactAndBound() {
         val directory = Files.createTempDirectory("diag-test").toFile()
         try {

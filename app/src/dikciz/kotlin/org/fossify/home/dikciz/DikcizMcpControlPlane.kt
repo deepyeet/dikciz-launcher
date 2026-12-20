@@ -48,9 +48,16 @@ internal class DikcizMcpControlPlane private constructor(
     }
 
     internal interface ResourceProvider {
-        fun list(params: JSONObject): JSONObject
-        fun read(params: JSONObject): JSONObject
-        fun templates(params: JSONObject): JSONObject
+        fun list(params: JSONObject, access: DikcizRemoteAccess): JSONObject
+        fun read(
+            params: JSONObject,
+            access: DikcizRemoteAccess,
+            serverVersion: String,
+        ): JSONObject
+        fun templates(
+            params: JSONObject,
+            access: DikcizRemoteAccess,
+        ): JSONObject
     }
 
     constructor(
@@ -82,9 +89,19 @@ internal class DikcizMcpControlPlane private constructor(
         },
         executeHttpCommand = executeHttpCommand,
         resourceProvider = object : ResourceProvider {
-            override fun list(params: JSONObject): JSONObject = resources.list(params)
-            override fun read(params: JSONObject): JSONObject = resources.read(params)
-            override fun templates(params: JSONObject): JSONObject = resources.templates(params)
+            override fun list(
+                params: JSONObject,
+                access: DikcizRemoteAccess,
+            ): JSONObject = resources.list(params, access)
+            override fun read(
+                params: JSONObject,
+                access: DikcizRemoteAccess,
+                serverVersion: String,
+            ): JSONObject = resources.read(params, access, serverVersion)
+            override fun templates(
+                params: JSONObject,
+                access: DikcizRemoteAccess,
+            ): JSONObject = resources.templates(params, access)
         },
         serverVersion = serverVersion,
     )
@@ -576,7 +593,15 @@ internal class DikcizMcpControlPlane private constructor(
         }
         session.touch()
         when (method) {
-            METHOD_DISCOVER -> writeJson(output, jsonRpcSuccess(message.requireID(), discovery()))
+            METHOD_DISCOVER -> writeJson(
+                output,
+                jsonRpcSuccess(
+                    message.requireID(),
+                    discovery(
+                        requireAccess(request.headers[HEADER_AUTHORIZATION]),
+                    ),
+                ),
+            )
             "ping" -> {
                 requireInitialized(session)
                 writeJson(output, jsonRpcSuccess(message.requireID(), JSONObject()))
@@ -592,7 +617,13 @@ internal class DikcizMcpControlPlane private constructor(
 
             METHOD_TOOLS_LIST -> {
                 requireInitialized(session)
-                writeJson(output, jsonRpcSuccess(message.requireID(), toolsListResult(access = requireAccess(request.headers[HEADER_AUTHORIZATION]))))
+                writeJson(
+                    output,
+                    toolsListResponse(
+                        message,
+                        requireAccess(request.headers[HEADER_AUTHORIZATION]),
+                    ),
+                )
             }
 
             DikcizMcpResources.METHOD_LIST,
@@ -600,7 +631,13 @@ internal class DikcizMcpControlPlane private constructor(
             DikcizMcpResources.METHOD_TEMPLATES,
             -> {
                 requireInitialized(session)
-                writeJson(output, resourceResponse(message, method))
+                writeJson(
+                    output,
+                    resourceResponse(
+                        message, method,
+                        requireAccess(request.headers[HEADER_AUTHORIZATION]),
+                    ),
+                )
             }
 
             METHOD_TOOLS_CALL -> {
@@ -846,14 +883,20 @@ internal class DikcizMcpControlPlane private constructor(
         }
     }
 
-    private fun resourceResponse(message: JSONObject, method: String): JSONObject {
+    private fun resourceResponse(
+        message: JSONObject,
+        method: String,
+        access: DikcizRemoteAccess,
+    ): JSONObject {
         val requestID = message.requireID()
         val params = message.requireObject(KEY_PARAMS)
         return try {
             val result = when (method) {
-                DikcizMcpResources.METHOD_LIST -> resourceProvider.list(params)
-                DikcizMcpResources.METHOD_READ -> resourceProvider.read(params)
-                else -> resourceProvider.templates(params)
+                DikcizMcpResources.METHOD_LIST ->
+                    resourceProvider.list(params, access)
+                DikcizMcpResources.METHOD_READ ->
+                    resourceProvider.read(params, access, serverVersion)
+                else -> resourceProvider.templates(params, access)
             }
             logger.debug(EVENT_MCP_RESOURCE_COMPLETED, mapOf(FIELD_RESOURCE_METHOD to method))
             jsonRpcSuccess(requestID, result)
@@ -864,6 +907,13 @@ internal class DikcizMcpControlPlane private constructor(
                     getJSONObject(KEY_ERROR).put(KEY_DATA, JSONObject().put(DikcizMcpResources.KEY_URI, uri))
                 }
             }
+        } catch (exception: DikcizAutomationRequestException) {
+            // Revoked between requireAccess and the resource read:
+            // fail closed as unauthorized, never a 500.
+            jsonRpcError(
+                requestID, DikcizMcpResources.JSON_RPC_INVALID_PARAMS,
+                DikcizMcpResources.MESSAGE_UNAUTHORIZED,
+            )
         } catch (exception: IOException) {
             resourceFailure(requestID, method, exception)
         } catch (exception: IllegalStateException) {
@@ -878,6 +928,56 @@ internal class DikcizMcpControlPlane private constructor(
 
     private fun toolsListResult(readOnly: Boolean = false, access: DikcizRemoteAccess? = null): JSONObject =
         DikcizRemotePolicy.filterCatalogue(toolCatalogue(readOnly), access)
+
+    /**
+     * Standard MCP tools/list cursor pagination (T2-1, v4 B6):
+     * omitting cursor returns the full actor-filtered list
+     * (backwards compatible); cursor "tools1:<offset>" pages at
+     * TOOLS_PAGE_SIZE with nextCursor until exhausted. Strict
+     * validation: non-string/oversized/non-canonical/negative/
+     * out-of-range cursors and any other param (including the
+     * nonstandard pageSize) are JSON-RPC -32602.
+     */
+    private fun toolsListResponse(
+        message: JSONObject,
+        access: DikcizRemoteAccess,
+    ): JSONObject {
+        val requestID = message.requireID()
+        // Non-object params are invalid (-32602), not "no cursor"
+        // (review N-3); omitted params remain the full list.
+        if (message.has(KEY_PARAMS) &&
+            message.optJSONObject(KEY_PARAMS) == null
+        ) {
+            return jsonRpcError(
+                requestID, DikcizMcpResources.JSON_RPC_INVALID_PARAMS,
+                "tools/list parameters must be an object",
+            )
+        }
+        val params = message.optJSONObject(KEY_PARAMS) ?: JSONObject()
+        val unknown = params.keys().asSequence()
+            .filter { it != KEY_META && it != KEY_CURSOR }.toList()
+        if (unknown.isNotEmpty()) {
+            return jsonRpcError(
+                requestID, DikcizMcpResources.JSON_RPC_INVALID_PARAMS,
+                "tools/list parameters contain an unsupported field",
+            )
+        }
+        val document = toolsListResult(access = access)
+        if (!params.has(KEY_CURSOR)) {
+            return jsonRpcSuccess(requestID, document)
+        }
+        return try {
+            jsonRpcSuccess(
+                requestID,
+                paginateTools(document, params.opt(KEY_CURSOR)),
+            )
+        } catch (exception: IllegalArgumentException) {
+            jsonRpcError(
+                requestID, DikcizMcpResources.JSON_RPC_INVALID_PARAMS,
+                exception.message.orEmpty(),
+            )
+        }
+    }
 
     private fun callTool(message: JSONObject, authorization: String?, readOnly: Boolean = false, remote: Boolean = true): JSONObject {
         val params = message.requireObject(KEY_PARAMS)
@@ -1163,10 +1263,21 @@ internal class DikcizMcpControlPlane private constructor(
         meta.requireObject(KEY_META_CLIENT_CAPABILITIES)
     }
 
-    private fun discovery(): JSONObject = JSONObject()
-        .put("supportedVersions", JSONArray(listOf(PROTOCOL_VERSION) + LEGACY_PROTOCOL_VERSIONS))
-        .put(KEY_CAPABILITIES, JSONObject().put(KEY_TOOLS, JSONObject()).put(DikcizMcpResources.KEY_RESOURCES, JSONObject()))
-        .put(KEY_INSTRUCTIONS, DikcizMcpResources.INSTRUCTIONS)
+    private fun discovery(access: DikcizRemoteAccess): JSONObject {
+        val document = JSONObject()
+            .put("supportedVersions", JSONArray(listOf(PROTOCOL_VERSION) + LEGACY_PROTOCOL_VERSIONS))
+            .put(KEY_CAPABILITIES, JSONObject().put(KEY_TOOLS, JSONObject()).put(DikcizMcpResources.KEY_RESOURCES, JSONObject()))
+            .put(KEY_INSTRUCTIONS, DikcizMcpResources.INSTRUCTIONS)
+        // Named grants ride server/discover for the owner only
+        // (v4 B5) -- never every tools/list, never scoped tokens.
+        if (access.isOwner) {
+            access.requireCurrent()
+            document
+                .put("namedGrants", DikcizRemotePolicy.namedGrants())
+                .put("baseTools", DikcizRemotePolicy.baseTools())
+        }
+        return document
+    }
 
     private fun validateModernRequest(message: JSONObject, headers: Map<String, String>, output: BufferedOutputStream): Boolean {
         val id = message.opt(KEY_ID) ?: JSONObject.NULL
@@ -1716,6 +1827,50 @@ internal class DikcizMcpControlPlane private constructor(
             }
             .minByOrNull { it.lastTouched }?.id
 
+        const val TOOLS_PAGE_SIZE = 40
+        private const val TOOLS_CURSOR_PREFIX = "tools1:"
+        private const val MAXIMUM_TOOLS_CURSOR_CHARACTERS = 64
+
+        /**
+         * One tools/list page from an actor-filtered catalogue
+         * document. Throws IllegalArgumentException (mapped to
+         * JSON-RPC -32602 by the caller) on any non-canonical,
+         * negative or out-of-range cursor.
+         */
+        internal fun paginateTools(
+            document: JSONObject,
+            cursor: Any?,
+        ): JSONObject {
+            val tools = document.getJSONArray(KEY_TOOLS)
+            if (cursor !is String ||
+                cursor.length > MAXIMUM_TOOLS_CURSOR_CHARACTERS ||
+                !cursor.startsWith(TOOLS_CURSOR_PREFIX)
+            ) {
+                throw IllegalArgumentException("Invalid tools cursor")
+            }
+            val offset = cursor.removePrefix(TOOLS_CURSOR_PREFIX)
+                .toIntOrNull()
+            if (offset == null ||
+                cursor != TOOLS_CURSOR_PREFIX + offset ||
+                offset !in 0..tools.length()
+            ) {
+                throw IllegalArgumentException("Invalid tools cursor")
+            }
+            val page = JSONArray()
+            val end = minOf(offset + TOOLS_PAGE_SIZE, tools.length())
+            for (index in offset until end) {
+                page.put(tools.getJSONObject(index))
+            }
+            val result = JSONObject(document.toString())
+                .put(KEY_TOOLS, page)
+            if (end < tools.length()) {
+                result.put(KEY_NEXT_CURSOR, TOOLS_CURSOR_PREFIX + end)
+            } else {
+                result.remove(KEY_NEXT_CURSOR)
+            }
+            return result
+        }
+
         internal fun toolCatalogue(readOnly: Boolean = false, includePermissions: Boolean = true): JSONObject {
             val tools = JSONArray()
             TOOL_DEFINITIONS.filter { !readOnly || it.readOnly }.forEach { definition -> tools.put(definition.toJson()) }
@@ -1895,6 +2050,8 @@ internal class DikcizMcpControlPlane private constructor(
         const val KEY_STRUCTURED_CONTENT = "structuredContent"
         const val KEY_TEXT = "text"
         const val KEY_TITLE = "title"
+        const val KEY_CURSOR = "cursor"
+        const val KEY_NEXT_CURSOR = "nextCursor"
         const val KEY_TOOLS = "tools"
         const val KEY_TYPE = "type"
         const val KEY_VERSION = "version"
@@ -1943,12 +2100,22 @@ internal class DikcizMcpControlPlane private constructor(
             executeHttpCommand: (JSONObject, String?, Boolean, Boolean) -> String,
             serverVersion: String = SERVER_VERSION,
             resourceProvider: ResourceProvider = object : ResourceProvider {
-                override fun list(params: JSONObject): JSONObject = JSONObject()
+                override fun list(
+                    params: JSONObject,
+                    access: DikcizRemoteAccess,
+                ): JSONObject = JSONObject()
                     .put(KEY_RESULT_TYPE, RESULT_TYPE_COMPLETE)
                     .put(DikcizMcpResources.KEY_RESOURCES, JSONArray())
-                override fun read(params: JSONObject): JSONObject =
+                override fun read(
+                    params: JSONObject,
+                    access: DikcizRemoteAccess,
+                    serverVersion: String,
+                ): JSONObject =
                     throw DikcizMcpResourceException("Resource not found")
-                override fun templates(params: JSONObject): JSONObject = JSONObject()
+                override fun templates(
+                    params: JSONObject,
+                    access: DikcizRemoteAccess,
+                ): JSONObject = JSONObject()
                     .put(KEY_RESULT_TYPE, RESULT_TYPE_COMPLETE)
                     .put("resourceTemplates", JSONArray())
             },
@@ -2254,6 +2421,10 @@ internal class DikcizMcpControlPlane private constructor(
             DikcizSequence.TYPE to setOf(
                 "steps", "continueOnError",
             ),
+            DikcizBatch.TYPE to setOf(
+                DikcizBatch.KEY_CALLS,
+                DikcizBatch.KEY_TIMEOUT_MILLISECONDS,
+            ),
         ) + DikcizFileCommands.FIELDS + DikcizNativeCommands.FIELDS
         val TOOL_COMMANDS = mapOf(
             DikcizPermissionRequests.TOOL_REQUEST to DikcizPermissionRequests.TYPE_REQUEST,
@@ -2334,6 +2505,7 @@ internal class DikcizMcpControlPlane private constructor(
             "frecency_verified_action" to DikcizVerifiedAction.TYPE,
             "frecency_layout_apply" to DikcizLayoutApply.TYPE,
             "frecency_sequence" to DikcizSequence.TYPE,
+            DikcizBatch.TOOL to DikcizBatch.TYPE,
         ) + DikcizFileCommands.TOOLS + DikcizNativeCommands.TOOLS
         private val FILE_FIELD_DESCRIPTIONS = mapOf(
             DikcizFileCommands.KEY_PATH to "Absolute filesystem path, using Android permissions granted to Frecency.",
@@ -2342,10 +2514,11 @@ internal class DikcizMcpControlPlane private constructor(
             DikcizFileCommands.KEY_DATA_BASE64 to "Strict base64 file bytes, at most 262144 decoded bytes per chunk.",
             DikcizFileCommands.KEY_OVERWRITE to "Allow replacing an existing file at offset zero. Defaults to false.",
             DikcizFileCommands.KEY_PARENTS to "Create missing parent directories. Defaults to false.",
+            DikcizFileCommands.KEY_HASH to "Also return whole-file SHA-256 (sha256) per regular file, capped at 32 MiB per file; fileList hashes at most 64 files and 64 MiB total per call. Skipped files report sha256 null with hashSkippedReason. Defaults to false.",
         )
         private val FILE_TOOL_DESCRIPTIONS = mapOf(
-            DikcizFileCommands.TYPE_FILE_LIST to "List one directory page in filesystem enumeration order. Follow hasMore with offset plus the returned item count; directory changes can alter enumeration order.",
-            DikcizFileCommands.TYPE_FILE_READ to "Read a bounded binary file chunk as base64. Follow nextOffset until eof is true.",
+            DikcizFileCommands.TYPE_FILE_LIST to "List one directory page in filesystem enumeration order. Follow hasMore with offset plus the returned item count; directory changes can alter enumeration order. hash=true adds whole-file sha256 per regular file within the hash caps.",
+            DikcizFileCommands.TYPE_FILE_READ to "Read a bounded binary file chunk as base64. Follow nextOffset until eof is true. hash=true adds the whole-file sha256 regardless of offset/limit, capped at 32 MiB.",
             DikcizFileCommands.TYPE_FILE_WRITE to "Create or explicitly overwrite a file at offset zero, or append a chunk only when offset equals its current size. Writing bytes does not directly execute them; changing watched app or configuration files can trigger reload and effects.",
             DikcizFileCommands.TYPE_FILE_MKDIR to "Create a directory wherever Frecency can write. Optionally create missing parents.",
         )
@@ -2401,6 +2574,15 @@ internal class DikcizMcpControlPlane private constructor(
                     ToolArgument("continueOnError", "Continue past a failed step. Defaults to false.", SCHEMA_TYPE_BOOLEAN, false),
                 ),
                 false,
+            ),
+            ToolDefinition(
+                DikcizBatch.TOOL, "Run parallel read-only Frecency calls",
+                "Execute 1 to 16 read-only calls in parallel on the phone in one round trip. Each call is {type, request?, id?}: type is a frecency_*/dikciz_* tool name or ordinary command type, request its arguments (inner _ack/_fields are stripped and applied per call; autoRequestPermissions is rejected), id an optional unique 1..64 character label echoed in results. Only selector-cell read-only operations are allowed; wrappers, jobs, shell, remote-auth/token administration, screenshots, diagnosticsBundle, policySimulate, long-poll eventJournalRead and file hash=true are rejected, and any invalid or ungranted call denies the whole batch before anything executes. Every call is grant/policy pre-checked under your actor, then dispatched through the full pipeline with its own execution identity and result filtering. timeoutMs bounds the whole batch (1000..30000, default 15000). Results are per-call {index, type, id?, ok, result|error, elapsedMilliseconds} in call order; the response is capped at 2 MiB with explicit per-call truncation markers. Needs explicit command.batch plus each inner command grant; no bundle includes it.",
+                listOf(
+                    ToolArgument(DikcizBatch.KEY_CALLS, "Call objects: {type, request?, id?}.", SCHEMA_TYPE_ARRAY, true, items = JSONObject().put(KEY_TYPE, SCHEMA_TYPE_OBJECT), itemCount = 1..DikcizBatch.MAXIMUM_CALLS),
+                    ToolArgument(DikcizBatch.KEY_TIMEOUT_MILLISECONDS, "Whole-batch deadline, 1000 to 30000 ms. Defaults to 15000.", SCHEMA_TYPE_INTEGER, false, minimum = DikcizBatch.MINIMUM_TIMEOUT_MILLISECONDS, maximum = DikcizBatch.MAXIMUM_TIMEOUT_MILLISECONDS, defaultValue = DikcizBatch.DEFAULT_TIMEOUT_MILLISECONDS),
+                ),
+                true,
             ),
             ToolDefinition("frecency_wait_for", "Wait for Frecency node", "Wait up to a bounded interval for one semantic ID to appear in the launcher snapshot.", listOf(semanticIDArgument(), timeoutArgument()), true),
             ToolDefinition("frecency_find", "Find Frecency node", "Find one node by its stable semantic ID.", listOf(semanticIDArgument()), true),
@@ -2757,7 +2939,8 @@ internal class DikcizMcpControlPlane private constructor(
                 val arguments = DikcizFileCommands.FIELDS.getValue(command).sorted().map { field ->
                     val fieldType = when (field) {
                         DikcizFileCommands.KEY_OFFSET, DikcizFileCommands.KEY_LIMIT,
-                        DikcizFileCommands.KEY_OVERWRITE, DikcizFileCommands.KEY_PARENTS -> SCHEMA_TYPE_BOOLEAN
+                        DikcizFileCommands.KEY_OVERWRITE, DikcizFileCommands.KEY_PARENTS,
+                        DikcizFileCommands.KEY_HASH -> SCHEMA_TYPE_BOOLEAN
                         else -> SCHEMA_TYPE_STRING
                     }
                     ToolArgument(
@@ -2797,7 +2980,18 @@ internal class DikcizMcpControlPlane private constructor(
         const val ERROR_READ_ONLY_VIOLATION = "read_only_violation"
 
         internal fun requireReadOnlyCommand(commandType: String, request: JSONObject) {
-            val allowed = TOOL_DEFINITIONS.any { it.readOnly && TOOL_COMMANDS[it.name] == commandType } ||
+            // Selector-cell verdict first (T2-1): mixed types such
+            // as fileManage stat/search or profileSwitch dryRun=true
+            // are read-only operations even though their tool
+            // definition is not readOnly overall; their write
+            // variants stay blocked. Tool-definition verdict kept
+            // for types with no registry cell distinction.
+            val cell = DikcizCommandRegistry.cellFor(
+                commandType,
+                DikcizCommandRegistry.selectors(commandType, request),
+            )
+            val allowed = cell?.readOnly == true ||
+                TOOL_DEFINITIONS.any { it.readOnly && TOOL_COMMANDS[it.name] == commandType } ||
                 commandType in DikcizNativeCommands.READ_ONLY_TYPES
             if (!allowed || request.optBoolean(DikcizPermissionRequests.KEY_AUTO_REQUEST)) {
                 throw DikcizAutomationRequestException(

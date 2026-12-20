@@ -311,10 +311,6 @@ These captures show the bundled documents as separate WebViews. The starter abov
 
 <p><a href="images/tutorial/template-agenda.png"><img src="images/tutorial/template-agenda.png" alt="Agenda" width="280"></a><br>Agenda</p>
 
-<p><a href="images/tutorial/template-app-launcher.png"><img src="images/tutorial/template-app-launcher.png" alt="Android app settings" width="280"></a><br>Android app settings</p>
-
-<p><a href="images/tutorial/template-brightness.png"><img src="images/tutorial/template-brightness.png" alt="Android display settings" width="280"></a><br>Android display settings</p>
-
 <p><a href="images/tutorial/template-command-deck.png"><img src="images/tutorial/template-command-deck.png" alt="Clock and search" width="280"></a><br>Clock and search</p>
 
 <p><a href="images/tutorial/template-device-status.png"><img src="images/tutorial/template-device-status.png" alt="Device status" width="280"></a><br>Device status</p>
@@ -325,8 +321,6 @@ These captures show the bundled documents as separate WebViews. The starter abov
 <p><a href="images/tutorial/template-lock-screen.png"><img src="images/tutorial/template-lock-screen.png" alt="Lock screen" width="280"></a><br>Lock screen</p>
 
 <p><a href="images/tutorial/template-markets-news.png"><img src="images/tutorial/template-markets-news.png" alt="BTC and economic news" width="280"></a><br>BTC and economic news. The quote fetched successfully; GDELT returned HTTP 429 for news.</p>
-
-<p><a href="images/tutorial/template-most-used-apps.png"><img src="images/tutorial/template-most-used-apps.png" alt="Most used apps" width="280"></a><br>Most used apps</p>
 
 <p><a href="images/tutorial/template-notifications.png"><img src="images/tutorial/template-notifications.png" alt="Post a notification" width="280"></a><br>Post a notification</p>
 

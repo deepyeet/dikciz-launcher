@@ -508,6 +508,55 @@ internal object DikcizTsnetNode {
         }
     }
 
+    /**
+     * Pre-redacted Go log ring as JSON
+     * ({"lines":[...],"truncated":bool,"totalBytes":int,
+     * "available":bool}), or an empty-ring stub with
+     * available=false when the bridge was never loaded or the
+     * AAR predates Logs() (NoSuchMethodException). The marker
+     * distinguishes a genuinely empty ring (available=true)
+     * from no bridge at all, so logsAvailable in the projection
+     * never claims logs exist when they cannot be read. Never
+     * loads libgojni for a diagnostics read, and never contains
+     * the auth URL: Go redacts at storage time.
+     */
+    fun logsJson(context: Context, maxLines: Int): String =
+        logsJson(
+            maxLines = maxLines,
+            bridgeReady = bridgeLoaded && isSupportedAbi() &&
+                isCompiledIn(),
+            invokeBridge = { clamped ->
+                Class.forName(BRIDGE_CLASS, true, context.classLoader)
+                    .getMethod("logs", Long::class.javaPrimitiveType)
+                    .invoke(null, clamped.toLong()) as String
+            },
+        )
+
+    internal fun logsJson(
+        maxLines: Int,
+        bridgeReady: Boolean,
+        invokeBridge: (Int) -> String,
+    ): String {
+        val fallback = JSONObject()
+            .put("lines", org.json.JSONArray())
+            .put("truncated", false)
+            .put("totalBytes", 0)
+            .put("available", false)
+            .toString()
+        if (!bridgeReady) return fallback
+        return try {
+            JSONObject(invokeBridge(maxLines.coerceIn(1, 200)))
+                .put("available", true)
+                .toString()
+        } catch (_: NoSuchMethodException) {
+            // Older AAR without Logs(): caller falls back to the
+            // Status log tail.
+            fallback
+        } catch (_: Throwable) {
+            fallback
+        }
+    }
+
     internal fun evaluatePreDispatchForTest(
         config: Config,
         remoteAuthValid: Boolean,
