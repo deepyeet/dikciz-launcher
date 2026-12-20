@@ -290,6 +290,29 @@ internal object DikcizRemotePolicy {
 
     fun catalogue() = JSONArray(catalogueDocument.toString())
 
+    /**
+     * Named/bundle grants only (owner, launcher.read.v*, files.read,
+     * ...): the catalogue() entries that are not explicit
+     * command.* operation grants, with tools derived via permits()
+     * exactly as catalogue() derives them. Exported owner-only via
+     * frecency://grants/named and server/discover (T2-1, v4 B5) so
+     * discovery no longer needs the repo grant dump.
+     */
+    fun namedGrants(): JSONArray {
+        val named = JSONArray()
+        val all = catalogue()
+        for (index in 0 until all.length()) {
+            val grant = all.getJSONObject(index)
+            if (!grant.getString(KEY_ID).startsWith("command.")) {
+                named.put(grant)
+            }
+        }
+        return named
+    }
+
+    /** Tools every authenticated caller may use without a grant. */
+    fun baseTools(): JSONArray = JSONArray(BASE_TOOLS.sorted())
+
     private val catalogueDocument by lazy { JSONArray(GRANTS.map { grant ->
         val access = DikcizRemoteAccess("catalogue", "Grant definition", setOf(grant.id)) { true }
         val tools = if (grant.id.startsWith("command.")) grant.tools else

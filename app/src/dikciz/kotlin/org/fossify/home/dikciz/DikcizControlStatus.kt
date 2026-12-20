@@ -199,6 +199,7 @@ internal object DikcizControlStatus {
             DikcizAutomationControlPlane.TYPE_LAUNCHER_CATALOGUE,
             DikcizAutomationControlPlane.TYPE_PROVIDER_CATALOGUE,
             DikcizAutomationControlPlane.TYPE_CONFIG_VALIDATE,
+            DikcizAutomationControlPlane.TYPE_BATCH,
             -> SIDE_EFFECT_READ
 
             DikcizAutomationControlPlane.TYPE_APP_ACTION,

@@ -429,6 +429,10 @@ internal object DikcizCommandRegistry {
         cell("undoPreview", "", "CONFIG", false, true, true, "standard", "standard", "config"),
         cell("verifiedAction", "", "WRAPPER", false, false, false, "standard", "standard", "wrapper"),
         cell("sequence", "", "WRAPPER", false, false, false, "standard", "standard", "wrapper"),
+        // T2-1 batch: read-only wrapper (inners are selector-cell
+        // read-only and re-checked individually); safeMode=false
+        // mirrors sequence -- recovery reads stay directly callable.
+        cell("batch", "", "WRAPPER", false, false, true, "standard", "standard", "wrapper"),
         cell("waitFor", "", "UI_CONTROL", false, true, true, "standard", "standard", "ui_control"),
         cell("usageAnalytics", "includeHidden=false", "DATA_READ.usage", false, false, true, "standard", "standard", "dataRead"),
         cell("usageAnalytics", "includeHidden=<absent>", "DATA_READ.usage", false, false, true, "standard", "standard", "dataRead"),

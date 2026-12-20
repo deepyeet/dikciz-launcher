@@ -788,6 +788,9 @@ internal class DikcizAutomationControlPlane(
         if (command.type == DikcizSequence.TYPE) {
             return sequence(command, actor)
         }
+        if (command.type == TYPE_BATCH) {
+            return batch(command, actor)
+        }
         val result = if (target.requiresMainThread(command)) {
             // Main-thread hop propagates the originating actor unchanged.
             callOnMain {
@@ -950,6 +953,57 @@ internal class DikcizAutomationControlPlane(
             }
         }
         return result
+    }
+
+    /**
+     * Parallel read-only batch (T2-1, v4 B1): mirrors sequence --
+     * PRECHECK every inner with recordAudit=false under its own
+     * execution ID before any executes, re-check access currency
+     * before each inner, then dispatch through
+     * handleVerifiedCommand with the same ID/actor/access and
+     * readOnly=true so claims are recognised (never
+     * double-claimed) and filterResult runs per inner. Rate
+     * accounting: the outer batch claimed 1 slot at dispatch
+     * entry; each executed inner claims its own.
+     */
+    private fun batch(
+        command: DikcizAutomationCommand,
+        actor: DikcizActor,
+    ): JSONObject {
+        val calls = DikcizBatch.parse(command.request)
+        return DikcizBatch.execute(
+            calls = calls,
+            timeoutMilliseconds =
+                DikcizBatch.timeoutMilliseconds(command.request),
+            outerExecutionId = command.executionId,
+            precheck = { call, executionId ->
+                DikcizActorPipeline.requireCommand(
+                    actor, call.type, call.request,
+                    recordAudit = false,
+                    policyMode = DikcizPolicy.Mode.PRECHECK,
+                    executionId = executionId,
+                )
+            },
+            beforeEach = { command.access?.requireCurrent() },
+            dispatch = { call, executionId ->
+                val innerRaw = JSONObject(call.request.toString())
+                    .put(KEY_REQUEST_ID, UUID.randomUUID().toString())
+                    .put(KEY_TYPE, call.type)
+                val envelope = JSONObject(
+                    handleVerifiedCommand(
+                        innerRaw,
+                        innerRaw.getString(KEY_REQUEST_ID),
+                        authorization = null,
+                        readOnly = true,
+                        remote = command.access != null,
+                        verifiedAccess = command.access,
+                        actor = actor,
+                        executionId = executionId,
+                    ),
+                )
+                envelope.optJSONObject(KEY_RESULT) ?: JSONObject()
+            },
+        )
     }
 
     /** Foreground package, or null when accessibility is unavailable. */
@@ -1741,6 +1795,7 @@ internal class DikcizAutomationControlPlane(
             TYPE_SELECT_PAGE -> request.requireBoundedString(KEY_PAGE_ID, MAXIMUM_SEMANTIC_ID_CHARACTERS)
             DikcizVerifiedAction.TYPE -> DikcizVerifiedAction.validate(request)
             DikcizSequence.TYPE -> DikcizSequence.validate(request)
+            TYPE_BATCH -> DikcizBatch.validate(request)
             DikcizLayoutApply.TYPE -> DikcizLayoutApply.validate(request)
             TYPE_ADD_WIDGET -> validateAddWidget(request)
             TYPE_PAGE_MANAGE -> validatePageManage(request)
@@ -2904,6 +2959,7 @@ internal class DikcizAutomationControlPlane(
         const val TYPE_SNAPSHOT = "snapshot"
         const val TYPE_TAP = "tap"
         const val TYPE_UI_DUMP = "uiDump"
+        const val TYPE_BATCH = DikcizBatch.TYPE
         const val TYPE_WAIT_FOR = "waitFor"
         const val TYPE_WIDGET_GET = "widgetGet"
         const val TYPE_WIDGET_MOVE = "widgetMove"
@@ -2964,6 +3020,9 @@ internal class DikcizAutomationControlPlane(
             ),
             DikcizSequence.TYPE to setOf(
                 KEY_REQUEST_ID, KEY_TYPE, "steps",
+            ),
+            TYPE_BATCH to setOf(
+                KEY_REQUEST_ID, KEY_TYPE, DikcizBatch.KEY_CALLS,
             ),
             TYPE_FRECENCY_UPDATE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_PATCH),
             TYPE_GESTURES_UPDATE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_PATCH),
@@ -3131,6 +3190,11 @@ internal class DikcizAutomationControlPlane(
             ),
             DikcizSequence.TYPE to setOf(
                 KEY_REQUEST_ID, KEY_TYPE, "steps", "continueOnError",
+            ),
+            TYPE_BATCH to setOf(
+                KEY_REQUEST_ID, KEY_TYPE,
+                DikcizBatch.KEY_CALLS,
+                DikcizBatch.KEY_TIMEOUT_MILLISECONDS,
             ),
         ) + (DikcizFileCommands.FIELDS + DikcizNativeCommands.FIELDS).mapValues { (_, fields) -> fields + setOf(KEY_REQUEST_ID, KEY_TYPE) }
         val REMOTE_AUTH_COMMAND_TYPES = setOf(
