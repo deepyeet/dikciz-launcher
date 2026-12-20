@@ -6,6 +6,7 @@ import android.util.AtomicFile
 import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 
 /**
@@ -41,6 +42,8 @@ import org.json.JSONObject
  */
 internal object DikcizTsnetNode {
 
+    enum class RuntimeState { IDLE, STARTING, RUNNING, FAILED }
+
     data class Config(
         val enabled: Boolean = false,
         val hostname: String = DEFAULT_HOSTNAME,
@@ -49,6 +52,13 @@ internal object DikcizTsnetNode {
 
     const val DEFAULT_HOSTNAME = "frecency"
     const val DEFAULT_TAGS = "tag:frecency"
+
+    private const val ERROR_DISABLED = "disabled"
+    private const val ERROR_REMOTE_AUTH_REQUIRED = "remote_auth_required"
+    private const val ERROR_UNSUPPORTED_ABI = "unsupported_abi"
+    private const val ERROR_NOT_COMPILED_IN = "not_compiled_in"
+    private const val ERROR_NOT_ENROLLED = "not_enrolled"
+    private const val TEST_DRAIN_TIMEOUT_SECONDS = 5L
 
     private const val CONFIG_DIRECTORY = "control"
     private const val CONFIG_FILE = "tsnet.json"
@@ -64,14 +74,39 @@ internal object DikcizTsnetNode {
         Thread(runnable, "dikciz-tsnet").apply { isDaemon = true }
     }
 
+    private val stateLock = Any()
+
     /**
-     * True once a start has been dispatched to the bridge and not yet
-     * stopped. Gates stop/status so neither touches the bridge class
-     * (whose static init loads libgojni and starts the Go runtime)
-     * while the feature has never run in this process.
+     * True once a start has been dispatched to the bridge class
+     * (whose static init loads libgojni and starts the Go runtime).
+     * Gates stop/status so a disabled feature never loads libgojni.
      */
     @Volatile
-    private var bridgeStarted = false
+    private var bridgeLoaded = false
+
+    @Volatile
+    private var runtimeState = RuntimeState.IDLE
+
+    /**
+     * Owner identity token (e.g., Activity automationInstanceID) for
+     * the currently starting/running node. Used by [stopAsync] so a
+     * dying Activity's onDestroy cannot tear down a recreated
+     * Activity's tsnet node (B4).
+     */
+    @Volatile
+    private var currentOwnerToken: Any? = null
+
+    @Volatile
+    private var startGeneration = 0L
+
+    @Volatile
+    internal var stopBridgeHookForTest: (() -> Unit)? = null
+
+    fun runtimeStateSnapshot(): RuntimeState = runtimeState
+
+    internal fun bridgeLoadedSnapshot(): Boolean = bridgeLoaded
+
+    internal fun ownerTokenSnapshot(): Any? = currentOwnerToken
 
     /**
      * Last observed enrolment state for context-free callers (the
@@ -209,15 +244,49 @@ internal object DikcizTsnetNode {
     private fun configFile(context: Context): File =
         File(File(context.filesDir, CONFIG_DIRECTORY), CONFIG_FILE)
 
+    internal fun preDispatchError(
+        config: Config,
+        remoteAuthValid: Boolean,
+        isSupportedAbiCheck: () -> Boolean,
+        isCompiledInCheck: () -> Boolean,
+        authKey: String,
+        allowEnrollmentAttempt: Boolean,
+        isEnrolledCheck: () -> Boolean,
+    ): String? = when {
+        !config.enabled -> ERROR_DISABLED
+        !remoteAuthValid -> ERROR_REMOTE_AUTH_REQUIRED
+        !isSupportedAbiCheck() -> ERROR_UNSUPPORTED_ABI
+        !isCompiledInCheck() -> ERROR_NOT_COMPILED_IN
+        authKey.isEmpty() && !allowEnrollmentAttempt && !isEnrolledCheck() -> ERROR_NOT_ENROLLED
+        else -> null
+    }
+
+    private fun applyPreDispatchRejection(
+        error: String,
+        onResult: (String?) -> Unit,
+    ) {
+        synchronized(stateLock) {
+            runtimeState = if (error == ERROR_DISABLED) {
+                RuntimeState.IDLE
+            } else {
+                RuntimeState.FAILED
+            }
+        }
+        recordStartResult(error)
+        onResult(error)
+    }
+
     /**
      * Starts the node on a background thread if (and only if) it is
      * enabled, [remoteAuthValid] (re-checked by the caller at every
      * start), compiled in, on a supported ABI, and either enrolled,
      * given a one-time [authKey], or explicitly attempted from the
-     * phone dialog ([allowEnrollmentAttempt]). [onResult] receives
-     * null on success or a short error string; it is called on the
-     * background thread, except for pre-dispatch rejections which call
-     * it synchronously.
+     * phone dialog ([allowEnrollmentAttempt]). [ownerToken] binds the
+     * lifecycle of this start to the owning instance so a stale
+     * [stopAsync] from a destroyed predecessor cannot stop it.
+     * [onResult] receives null on success or a short error string;
+     * it is called on the background thread, except for pre-dispatch
+     * rejections which call it synchronously.
      */
     fun startAsync(
         context: Context,
@@ -226,36 +295,45 @@ internal object DikcizTsnetNode {
         authKey: String = "",
         remoteAuthValid: Boolean = false,
         allowEnrollmentAttempt: Boolean = false,
+        ownerToken: Any? = null,
         onResult: (String?) -> Unit = {},
     ) {
         val config = config(context)
-        if (!config.enabled) {
-            recordStartResult("disabled"); onResult("disabled")
-            return
-        }
-        if (!remoteAuthValid) {
-            recordStartResult("remote_auth_required"); onResult("remote_auth_required")
-            return
-        }
-        if (!isSupportedAbi()) {
-            recordStartResult("unsupported_abi"); onResult("unsupported_abi")
-            return
-        }
-        if (!isCompiledIn()) {
-            recordStartResult("not_compiled_in"); onResult("not_compiled_in")
-            return
-        }
-        if (authKey.isEmpty() && !allowEnrollmentAttempt && !isEnrolled(context)) {
-            recordStartResult("not_enrolled"); onResult("not_enrolled")
+        val rejection = preDispatchError(
+            config = config,
+            remoteAuthValid = remoteAuthValid,
+            isSupportedAbiCheck = ::isSupportedAbi,
+            isCompiledInCheck = ::isCompiledIn,
+            authKey = authKey,
+            allowEnrollmentAttempt = allowEnrollmentAttempt,
+            isEnrolledCheck = { isEnrolled(context) },
+        )
+        if (rejection != null) {
+            applyPreDispatchRejection(rejection, onResult)
             return
         }
         val appContext = context.applicationContext
-        bridgeStarted = true
+        val generation = synchronized(stateLock) {
+            currentOwnerToken = ownerToken
+            runtimeState = RuntimeState.STARTING
+            bridgeLoaded = true
+            ++startGeneration
+        }
         executor.execute {
+            if (generation != startGeneration) {
+                return@execute
+            }
             // Re-read config at execution time: a disable pressed while
             // this start sat in the queue must not bring the node up.
             if (!config(appContext).enabled) {
-                recordStartResult("disabled"); onResult("disabled")
+                synchronized(stateLock) {
+                    if (generation == startGeneration) {
+                        currentOwnerToken = null
+                        runtimeState = RuntimeState.IDLE
+                    }
+                }
+                recordStartResult(ERROR_DISABLED)
+                onResult(ERROR_DISABLED)
                 return@execute
             }
             val error = try {
@@ -290,27 +368,58 @@ internal object DikcizTsnetNode {
                 (throwable.cause ?: throwable).message
                     ?: throwable.javaClass.simpleName
             }
-            recordStartResult(error)
-            if (error == null) enrolledObserved = true
-            onResult(error)
+            val current = synchronized(stateLock) {
+                if (generation == startGeneration) {
+                    runtimeState = if (error == null) RuntimeState.RUNNING else RuntimeState.FAILED
+                    true
+                } else {
+                    false
+                }
+            }
+            if (current) {
+                recordStartResult(error)
+                if (error == null) enrolledObserved = true
+                onResult(error)
+            }
         }
     }
 
-    fun stopAsync() {
+    /**
+     * Stops the embedded node unless [ownerToken] is non-null and
+     * belongs to a different owner than the active [currentOwnerToken]
+     * (prevents a destroyed Activity from killing a recreated
+     * Activity's node). Passing `ownerToken = null` stops
+     * unconditionally.
+     */
+    fun stopAsync(ownerToken: Any? = null) {
+        val shouldQueueStop = synchronized(stateLock) {
+            val activeOwner = currentOwnerToken
+            if (ownerToken != null && activeOwner != null && activeOwner !== ownerToken) {
+                return
+            }
+            startGeneration += 1
+            currentOwnerToken = null
+            runtimeState = RuntimeState.IDLE
+            bridgeLoaded
+        }
         // Never touch the bridge unless a start was dispatched: loading
         // it starts the Go runtime even when the feature is disabled.
-        if (!bridgeStarted) return
-        bridgeStarted = false
+        if (!shouldQueueStop) return
         executor.execute {
-            runCatching {
-                Class.forName(BRIDGE_CLASS).getMethod("stop").invoke(null)
+            val hook = stopBridgeHookForTest
+            if (hook != null) {
+                hook.invoke()
+            } else {
+                runCatching {
+                    Class.forName(BRIDGE_CLASS).getMethod("stop").invoke(null)
+                }
             }
         }
     }
 
     /** JSON status from the Go node, or a local stub when absent/off. */
     fun statusJson(context: Context): String {
-        if (!bridgeStarted || !isSupportedAbi() || !isCompiledIn()) {
+        if (!bridgeLoaded || runtimeState == RuntimeState.IDLE || !isSupportedAbi() || !isCompiledIn()) {
             return JSONObject()
                 .put("running", false)
                 .put("compiledIn", isCompiledIn())
@@ -333,5 +442,58 @@ internal object DikcizTsnetNode {
                 .put("lastError", throwable.javaClass.simpleName)
                 .toString()
         }
+    }
+
+    internal fun evaluatePreDispatchForTest(
+        config: Config,
+        remoteAuthValid: Boolean,
+        supportedAbi: Boolean,
+        compiledIn: Boolean,
+        authKey: String = "",
+        allowEnrollmentAttempt: Boolean = false,
+        enrolled: Boolean = false,
+        onResult: (String?) -> Unit = {},
+    ): String? {
+        val rejection = preDispatchError(
+            config = config,
+            remoteAuthValid = remoteAuthValid,
+            isSupportedAbiCheck = { supportedAbi },
+            isCompiledInCheck = { compiledIn },
+            authKey = authKey,
+            allowEnrollmentAttempt = allowEnrollmentAttempt,
+            isEnrolledCheck = { enrolled },
+        )
+        if (rejection != null) {
+            applyPreDispatchRejection(rejection, onResult)
+        }
+        return rejection
+    }
+
+    internal fun setStateForTest(
+        state: RuntimeState,
+        ownerToken: Any?,
+        bridgeLoaded: Boolean,
+    ) {
+        synchronized(stateLock) {
+            this.runtimeState = state
+            this.currentOwnerToken = ownerToken
+            this.bridgeLoaded = bridgeLoaded
+        }
+    }
+
+    internal fun resetForTest() {
+        synchronized(stateLock) {
+            bridgeLoaded = false
+            runtimeState = RuntimeState.IDLE
+            currentOwnerToken = null
+            startGeneration = 0L
+        }
+        stopBridgeHookForTest = null
+        enrolledObserved = false
+        recordStartResult(null)
+    }
+
+    internal fun drainExecutorForTest() {
+        executor.submit {}.get(TEST_DRAIN_TIMEOUT_SECONDS, TimeUnit.SECONDS)
     }
 }

@@ -1,12 +1,27 @@
 package org.fossify.home.dikciz
 
+import java.util.concurrent.atomic.AtomicInteger
+import org.fossify.home.dikciz.DikcizTsnetNode.RuntimeState
 import org.json.JSONObject
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 class DikcizTsnetNodeTest {
+    @Before
+    fun setUp() {
+        DikcizTsnetNode.resetForTest()
+    }
+
+    @After
+    fun tearDown() {
+        DikcizTsnetNode.resetForTest()
+    }
     @Test
     fun defaultsAreDisabledWithTaggedIdentity() {
         val config = DikcizTsnetNode.Config()
@@ -64,5 +79,90 @@ class DikcizTsnetNodeTest {
             assertEquals(raw, "frecency", parsed.hostname)
             assertEquals(raw, "tag:frecency", parsed.tags)
         }
+    }
+
+    @Test
+    fun stopAsyncWithStaleOwnerTokenDoesNotStopActiveOwner() {
+        val oldOwner = Any()
+        val newOwner = Any()
+        val bridgeStops = AtomicInteger(0)
+        DikcizTsnetNode.stopBridgeHookForTest = { bridgeStops.incrementAndGet() }
+        DikcizTsnetNode.setStateForTest(
+            state = RuntimeState.RUNNING,
+            ownerToken = newOwner,
+            bridgeLoaded = true,
+        )
+
+        // Dying old Activity calls stopAsync(oldOwner) after recreation.
+        DikcizTsnetNode.stopAsync(ownerToken = oldOwner)
+        DikcizTsnetNode.drainExecutorForTest()
+
+        assertEquals(RuntimeState.RUNNING, DikcizTsnetNode.runtimeStateSnapshot())
+        assertSame(newOwner, DikcizTsnetNode.ownerTokenSnapshot())
+        assertEquals(0, bridgeStops.get())
+
+        // Matching owner token DOES stop the node and queues Go stop().
+        DikcizTsnetNode.stopAsync(ownerToken = newOwner)
+        DikcizTsnetNode.drainExecutorForTest()
+
+        assertEquals(RuntimeState.IDLE, DikcizTsnetNode.runtimeStateSnapshot())
+        assertNull(DikcizTsnetNode.ownerTokenSnapshot())
+        assertEquals(1, bridgeStops.get())
+    }
+
+    @Test
+    fun stopAsyncWithNullOwnerStopsUnconditionally() {
+        val activeOwner = Any()
+        val bridgeStops = AtomicInteger(0)
+        DikcizTsnetNode.stopBridgeHookForTest = { bridgeStops.incrementAndGet() }
+        DikcizTsnetNode.setStateForTest(
+            state = RuntimeState.STARTING,
+            ownerToken = activeOwner,
+            bridgeLoaded = true,
+        )
+
+        DikcizTsnetNode.stopAsync(ownerToken = null)
+        DikcizTsnetNode.drainExecutorForTest()
+
+        assertEquals(RuntimeState.IDLE, DikcizTsnetNode.runtimeStateSnapshot())
+        assertNull(DikcizTsnetNode.ownerTokenSnapshot())
+        assertEquals(1, bridgeStops.get())
+    }
+
+    @Test
+    fun disabledAndPreDispatchRejectionsKeepBridgeUnloaded() {
+        val bridgeStops = AtomicInteger(0)
+        DikcizTsnetNode.stopBridgeHookForTest = { bridgeStops.incrementAndGet() }
+
+        var callbackError: String? = "unset"
+        val disabled = DikcizTsnetNode.evaluatePreDispatchForTest(
+            config = DikcizTsnetNode.Config(enabled = false),
+            remoteAuthValid = true,
+            supportedAbi = true,
+            compiledIn = true,
+            enrolled = true,
+        ) { callbackError = it }
+        assertEquals("disabled", disabled)
+        assertEquals("disabled", callbackError)
+        assertEquals(RuntimeState.IDLE, DikcizTsnetNode.runtimeStateSnapshot())
+        assertFalse(DikcizTsnetNode.bridgeLoadedSnapshot())
+
+        // Calling stopAsync while bridgeLoaded is false must never touch the bridge.
+        DikcizTsnetNode.stopAsync()
+        DikcizTsnetNode.drainExecutorForTest()
+        assertEquals(0, bridgeStops.get())
+
+        val authMissing = DikcizTsnetNode.evaluatePreDispatchForTest(
+            config = DikcizTsnetNode.Config(enabled = true),
+            remoteAuthValid = false,
+            supportedAbi = true,
+            compiledIn = true,
+            enrolled = true,
+        ) { callbackError = it }
+        assertEquals("remote_auth_required", authMissing)
+        assertEquals("remote_auth_required", callbackError)
+        assertEquals(RuntimeState.FAILED, DikcizTsnetNode.runtimeStateSnapshot())
+        assertFalse(DikcizTsnetNode.bridgeLoadedSnapshot())
+        assertEquals("remote_auth_required", DikcizTsnetNode.lastStartError().first)
     }
 }
