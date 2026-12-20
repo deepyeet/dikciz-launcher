@@ -565,6 +565,8 @@ internal object DikcizSearchProviders {
             when (provider.kind) {
                 DikcizSearchProviderKind.Apps -> {
                     providerStatus.put("state", "available")
+                    val prepared =
+                        DikcizFuzzySearch.PreparedQuery(text)
                     for (app in apps) {
                         if (effectiveParsed.isExcluded(app.label, app.packageName) ||
                             !effectiveParsed.matchesExact(app.label, app.packageName) ||
@@ -574,20 +576,45 @@ internal object DikcizSearchProviders {
                         ) {
                             continue
                         }
-                        // Apps fuzzy-match (fzf subsequence +
-                        // smart case); a match with no substring
-                        // tier ranks after every substring match.
-                        val fuzzyScore = DikcizFuzzySearch.appScore(
-                            text, app.label, app.packageName,
-                        ) ?: DikcizFuzzySearch.score(
-                            text,
-                            (tagsByPackage[app.packageName].orEmpty()
-                                .joinToString(" ") + " " +
-                                notesByPackage[app.packageName]
-                                    .orEmpty()).trim(),
-                        )?.minus(16) ?: continue
+                        // Apps fuzzy-match (keyboard-aware
+                        // sequence + initialism); a match with no
+                        // substring tier ranks after every
+                        // substring match. Owner tags/notes
+                        // compete via extraTextScore (-16 handicap,
+                        // gated at the query minimum score): the
+                        // stronger of label/package and tags/notes
+                        // wins, matching rankSearchMatchingBy, so a
+                        // strong owner tag can outrank a weak label
+                        // score inside tier 5 instead of only
+                        // filling in when the label misses.
+                        val appScore = prepared.appScore(
+                            app.label, app.packageName,
+                        )
+                        val tags =
+                            tagsByPackage[app.packageName].orEmpty()
+                        val notes =
+                            notesByPackage[app.packageName].orEmpty()
+                        val extraScore = if (
+                            tags.isEmpty() && notes.isEmpty()
+                        ) {
+                            null
+                        } else {
+                            prepared.extraTextScore(
+                                (tags.joinToString(" ") + " " + notes)
+                                    .trim(),
+                            )
+                        }
+                        val fuzzyScore = when {
+                            appScore == null -> extraScore
+                            extraScore == null -> appScore
+                            else -> maxOf(appScore, extraScore)
+                        } ?: continue
+                        // Package name is display-only here: a
+                        // package substring must not claim tier 4
+                        // and leapfrog tier-5 label matches (e.g.
+                        // "AGV" -> AdGuard VPN vs com.agv.foo).
                         val tier = DikcizSearchRanking.tier(
-                            text, app.label, subtitle = app.packageName,
+                            text, app.label, subtitle = null,
                         ) ?: FUZZY_ONLY_TIER
                         results += DikcizSearchResult(
                             providerId = provider.id,
@@ -605,29 +632,44 @@ internal object DikcizSearchProviders {
                 }
                 DikcizSearchProviderKind.Settings -> {
                     providerStatus.put("state", "available")
+                    // One prepared query for every title/alias
+                    // tier-5 score below (hoisting discipline,
+                    // plan section 7.3).
+                    val prepared =
+                        DikcizFuzzySearch.PreparedQuery(text)
                     for (link in SETTINGS_DEEP_LINKS) {
                         if (effectiveParsed.isExcluded(link.title, link.id)) {
                             continue
                         }
                         // Settings fuzzy index: substring tiers
-                        // first, fzf subsequence as tier 5, so
-                        // "bt" finds Bluetooth and synonyms
+                        // first, keyboard-aware fuzzy as tier 5,
+                        // so "bt" finds Bluetooth and synonyms
                         // ("hotspot", "font") match by alias.
-                        val tier = DikcizSearchRanking.tier(
+                        // Tier-5 rows carry the real fuzzy score
+                        // (best of title/aliases) so they compete
+                        // inside tier 5 instead of tying at 0.
+                        val substringTier = DikcizSearchRanking.tier(
                             text, link.title, link.aliases,
-                        ) ?: if (text.isNotBlank() &&
-                            DikcizFuzzySearch.matches(
-                                text, link.title,
-                                *link.aliases.toTypedArray(),
-                            )
+                        )
+                        val fuzzyScore = if (
+                            substringTier == null && text.isNotBlank()
                         ) {
-                            FUZZY_ONLY_TIER
+                            (listOf(link.title) + link.aliases)
+                                .mapNotNull { prepared.score(it) }
+                                .maxOrNull()
                         } else {
-                            continue
+                            null
                         }
+                        val tier = substringTier
+                            ?: if (fuzzyScore != null) {
+                                FUZZY_ONLY_TIER
+                            } else {
+                                continue
+                            }
                         results += DikcizSearchResult(
                             provider.id, provider.kind, link.id, link.title,
                             "Android Settings", tier, 0.0, order,
+                            fuzzyScore = fuzzyScore ?: 0,
                         )
                     }
                 }
@@ -688,6 +730,8 @@ internal object DikcizSearchProviders {
                         val appScores = apps.associate {
                             it.packageName to it.score
                         }
+                        val prepared =
+                            DikcizFuzzySearch.PreparedQuery(text)
                         for (shortcut in appShortcuts(
                             context, hiddenPackages,
                         )) {
@@ -697,8 +741,8 @@ internal object DikcizSearchProviders {
                             ) {
                                 continue
                             }
-                            val fuzzy = DikcizFuzzySearch.appScore(
-                                text, shortcut.label,
+                            val fuzzy = prepared.appScore(
+                                shortcut.label,
                                 shortcut.packageName,
                             ) ?: continue
                             val tier = DikcizSearchRanking.tier(

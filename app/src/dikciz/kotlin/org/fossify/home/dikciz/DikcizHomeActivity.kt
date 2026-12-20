@@ -525,6 +525,19 @@ class DikcizHomeActivity : Activity() {
     @Volatile
     private var lastFrecencyPins: Map<String, Int> =
         DikcizDisplayedOrderState.pins
+    /**
+     * Last computed search context multipliers by package.
+     * Context derives from the usage event log
+     * ([searchContextByPackage]), so it is only ever computed
+     * on the async drawer-metadata scan and cached here for
+     * the categories widget search; the main thread never
+     * reads the event log to build search inputs. Empty
+     * until the first drawer scan lands in this activity
+     * instance (context then simply contributes no bonus).
+     */
+    @Volatile
+    private var lastContextByPackage: Map<String, Double> =
+        emptyMap()
     internal var horizontalIndicatorEligible = false
     internal var verticalIndicatorEligible = false
     internal val hidePageIndicatorsRunnable = Runnable { hidePageIndicators() }
@@ -7992,14 +8005,21 @@ class DikcizHomeActivity : Activity() {
         val frecency = homeConfiguration?.frecency ?: DikcizFrecencyConfiguration()
         // Hidden apps leave the catalogue for every actor (widgets and
         // custom apps included) unless includeHidden was authorized.
+        // App-match semantics (appScore != null, one prepared
+        // query for the whole pass): keyboard-typo and
+        // initialism queries match like drawer search, weak
+        // package subsequences do not, and an empty query
+        // scores 0 for everything so the sort routing below
+        // (frecency/foreground/label) is unchanged. No alias
+        // or extra-text input here, for any actor.
+        val preparedQuery = DikcizFuzzySearch.PreparedQuery(query)
         val matching = launchableApps().filter { application ->
             (includeHidden ||
                 application.component.packageName !in frecency.hiddenPackages) &&
-                DikcizFuzzySearch.matches(
-                    query,
+                preparedQuery.appScore(
                     application.label,
                     application.component.packageName,
-                )
+                ) != null
         }
         // DATA_READ.usage (foreground time) is not widget/custom access and
         // is separate from appInventory: actors that could not run the
@@ -9830,6 +9850,79 @@ class DikcizHomeActivity : Activity() {
         }
     }
 
+    /**
+     * Search-ranking inputs for the categories widget,
+     * built on the main thread strictly from in-memory
+     * caches and configuration: adopted frecency
+     * scores/pins, the context multipliers cached by the
+     * async drawer-metadata scan, and owner aliases /
+     * tags / notes derived from the loaded configuration.
+     * Never reads the usage event log (context is the only
+     * event-log-derived input, and it arrives via
+     * [lastContextByPackage]).
+     */
+    private fun currentCategoriesSearchInputs():
+        DikcizAppSearchInputs {
+        val frecency = homeConfiguration?.frecency
+        return DikcizAppSearchInputs(
+            scoresByPackage = lastFrecencyScores,
+            pinIndexByPackage = lastFrecencyPins,
+            contextByPackage = lastContextByPackage,
+            extraTextByPackage = frecency?.let { config ->
+                searchExtraTextByPackage(config)
+            } ?: emptyMap(),
+            aliasesByToken = frecency?.let { config ->
+                searchAliasesByToken(config.aliases)
+            } ?: emptyMap(),
+        )
+    }
+
+    /** Owner tags/notes text per package, as drawer search. */
+    private fun searchExtraTextByPackage(
+        config: DikcizFrecencyConfiguration,
+    ): Map<String, String> =
+        (config.tags.keys + config.notes.keys).associateWith { pkg ->
+            (config.tags[pkg].orEmpty().joinToString(" ") + " " +
+                config.notes[pkg].orEmpty()).trim()
+        }
+
+    /**
+     * Owner aliases normalized to the value-equal
+     * token -> packages shape [DikcizAppSearchInputs]
+     * carries (trimmed, lowercase keys; blank tokens and
+     * packages dropped; case-variant tokens union).
+     */
+    private fun searchAliasesByToken(
+        aliases: Map<String, String>,
+    ): Map<String, Set<String>> {
+        if (aliases.isEmpty()) return emptyMap()
+        val byToken = mutableMapOf<String, MutableSet<String>>()
+        for ((token, packageName) in aliases) {
+            val normalized = token.trim().lowercase()
+            if (normalized.isEmpty() || packageName.isBlank()) {
+                continue
+            }
+            byToken.getOrPut(normalized) { mutableSetOf() } +=
+                packageName
+        }
+        return byToken
+    }
+
+    /**
+     * Push fresh search inputs to every mounted categories
+     * widget. The snapshot is value-equal and the widget
+     * re-renders only while its query is non-empty, so an
+     * unchanged or idle push is zero view churn.
+     */
+    private fun pushCategoriesSearchInputs() {
+        pruneCategoriesWidgetViews()
+        if (categoriesWidgetViews.isEmpty()) return
+        val inputs = currentCategoriesSearchInputs()
+        categoriesWidgetViews.values.forEach { view ->
+            view.setSearchInputs(inputs)
+        }
+    }
+
     internal fun bindCategoriesWidgets(
         adoptNewOrder: Boolean = false,
     ) {
@@ -9839,11 +9932,22 @@ class DikcizHomeActivity : Activity() {
             page.widgets.filterIsInstance<CategoriesHomeWidget>()
                 .map { page to it }
         }
+        // One snapshot per bind, pushed before setSections
+        // so a search render triggered by either call ranks
+        // with the fresh inputs. This is also the score /
+        // metadata refresh landing: dock adoption and
+        // configuration renders both rebind here.
+        val searchInputs = if (widgets.isEmpty()) {
+            null
+        } else {
+            currentCategoriesSearchInputs()
+        }
         widgets.forEach { (page, widget) ->
             val view = categoriesWidgetViews[widget.id]
                 ?: return@forEach
             view.editingEnabled = widget.enabled && !widget.locked &&
                 !page.locked && !isSafeMode
+            searchInputs?.let { view.setSearchInputs(it) }
             view.setSections(
                 if (widget.enabled) {
                     stabilizeCategorySections(
@@ -10072,6 +10176,10 @@ class DikcizHomeActivity : Activity() {
         }
         categoriesWidgetViews[widget.id] = view
         container.addView(view)
+        // Seed search ranking before the first sections
+        // render; later score/metadata landings re-push via
+        // bindCategoriesWidgets / pushCategoriesSearchInputs.
+        view.setSearchInputs(currentCategoriesSearchInputs())
         val configuration = homeConfiguration
         view.setSections(
             if (isEnabled && configuration != null) {
@@ -11392,10 +11500,7 @@ class DikcizHomeActivity : Activity() {
         appDrawer.frecencyPins = emptyMap()
         appDrawer.searchAliases = frecency?.aliases ?: emptyMap()
         appDrawer.extraTextByPackage = frecency?.let { config ->
-            (config.tags.keys + config.notes.keys).associateWith { pkg ->
-                (config.tags[pkg].orEmpty().joinToString(" ") + " " +
-                    config.notes[pkg].orEmpty()).trim()
-            }
+            searchExtraTextByPackage(config)
         } ?: emptyMap()
         appDrawer.groupMembersByPackage = groupMembersByPackage()
         dockExecutor.execute {
@@ -11415,6 +11520,16 @@ class DikcizHomeActivity : Activity() {
             lastFrecencyScores = scores
             lastFrecencyPins = pins
             mainHandler.post {
+                // Drawer-metadata refresh landing: cache the
+                // event-log-derived context (computed above,
+                // off-main) and push fresh search inputs to
+                // mounted categories widgets even if the
+                // drawer already closed. Value-equal inputs
+                // and idle widgets make this zero-churn.
+                lastContextByPackage = context
+                if (!isDestroyed && !isFinishing) {
+                    pushCategoriesSearchInputs()
+                }
                 if (appDrawer.isOpen) {
                     // Setting scores re-applies the current query.
                     appDrawer.frecencyPins = pins

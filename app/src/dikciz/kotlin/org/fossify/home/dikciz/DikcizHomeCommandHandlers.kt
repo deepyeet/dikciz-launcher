@@ -2611,12 +2611,19 @@ internal fun DikcizHomeActivity.frecencyExplainAutomation(command: DikcizAutomat
     val limit = command.request.optInt(
         DikcizAutomationControlPlane.KEY_LIMIT, MAXIMUM_APP_CATALOGUE_ENTRIES,
     )
+    // App-match semantics (appScore != null, one prepared
+    // query for the whole pass), same as the catalogue:
+    // keyboard-typo/initialism queries match, weak package
+    // subsequences do not, empty query matches everything.
+    // Filtering only; explain ordering/coarsening below is
+    // unchanged and no alias/extra-text input is consulted.
+    val preparedQuery = DikcizFuzzySearch.PreparedQuery(query)
     val applications = launchableApps().filter { application ->
         (includeHidden ||
             application.component.packageName !in configuration.hiddenPackages) &&
-            DikcizFuzzySearch.matches(
-                query, application.label, application.component.packageName,
-            )
+            preparedQuery.appScore(
+                application.label, application.component.packageName,
+            ) != null
     }
     val (ranked, detailed) = frecencyBreakdowns(
         configuration, applications, explainOrder = true,

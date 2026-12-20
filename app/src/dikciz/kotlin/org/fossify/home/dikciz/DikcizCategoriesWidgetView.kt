@@ -140,6 +140,14 @@ internal class DikcizCategoriesWidgetView(context: Context) :
     private var showLabels: Boolean = true
     private var showSearch: Boolean = true
     private var query: String = ""
+    /**
+     * Host-cached frecency/pin/context/extra-text/alias
+     * snapshot for search ranking, pushed via
+     * [setSearchInputs]. Empty until the host first pushes,
+     * which still ranks by text score alone.
+     */
+    private var searchInputs: DikcizAppSearchInputs =
+        DikcizAppSearchInputs.EMPTY
     /** Expanded category key, null = bubble grid. */
     private var expandedKey: String? = null
 
@@ -313,7 +321,11 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                 ) {
                     clearSearchButton.visibility =
                         if (s.isNullOrEmpty()) GONE else VISIBLE
-                    val next = s?.toString()?.trim()?.lowercase() ?: ""
+                    // Preserve casing: uppercase intent
+                    // ("AGV", "GM") is a ranking signal for
+                    // the soft smart-case scorer, which
+                    // handles auto-capitalization itself.
+                    val next = s?.toString()?.trim() ?: ""
                     if (next != query) {
                         query = next
                         render()
@@ -487,9 +499,23 @@ internal class DikcizCategoriesWidgetView(context: Context) :
 
     fun effectiveColumns(): Int = columns
 
-    private fun matches(entry: DikcizCategoryTileEntry): Boolean =
-        entry.label.lowercase().contains(query) ||
-            entry.packageName.lowercase().contains(query)
+    /**
+     * Push the host's cached search-ranking inputs. The
+     * snapshot is value-equal, so an unchanged push is a
+     * no-op; a changed push re-renders only while a query
+     * is active (the bubble grid does not read these
+     * inputs, so idle pushes cause zero view churn and
+     * the next keystroke picks the new snapshot up).
+     * Goes through [render], not renderSearch directly:
+     * render clears the previous tiles/automation state
+     * and dispatches to the search render for a non-empty
+     * query.
+     */
+    fun setSearchInputs(inputs: DikcizAppSearchInputs) {
+        if (inputs == searchInputs) return
+        searchInputs = inputs
+        if (query.isNotEmpty()) render()
+    }
 
     private fun render() {
         renderedInputs = RenderedInputs(
@@ -518,11 +544,39 @@ internal class DikcizCategoriesWidgetView(context: Context) :
     }
 
     private fun renderSearch() {
+        // First-wins dedup across non-top-row sections in
+        // section order, before ranking, so the surviving
+        // entry keeps its sourceCategoryId / ungrouped
+        // metadata for tile menu/move actions. Plain
+        // multi-term query + owner aliases; no search
+        // grammar (scope/group/exclusion) in this widget.
         val seen = mutableSetOf<String>()
-        val results = sections
+        val candidates = sections
             .filter { !it.isTopRow }
             .flatMap { it.entries }
-            .filter { matches(it) && seen.add(it.component) }
+            .filter { seen.add(it.component) }
+        val aliasPackages = searchInputs.aliasPackagesFor(query)
+        val results = DikcizFrecencyScoring.rankSearchMatchingBy(
+            candidates,
+            query,
+            label = { it.label },
+            packageName = { it.packageName },
+            component = { it.component },
+            score = {
+                searchInputs.scoresByPackage[it.packageName] ?: 0.0
+            },
+            pinIndex = {
+                searchInputs.pinIndexByPackage[it.packageName]
+            },
+            contextMultiplier = {
+                searchInputs.contextByPackage[it.packageName] ?: 1.0
+            },
+            aliasMatch = { it.packageName in aliasPackages },
+            extraText = {
+                searchInputs.extraTextByPackage[it.packageName]
+                    .orEmpty()
+            },
+        )
         if (results.isEmpty()) {
             content.addView(mutedText(
                 context.getString(R.string.dikciz_categories_no_matches),
