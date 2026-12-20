@@ -2304,10 +2304,14 @@ internal class DikcizAccessibilityGesture private constructor(
                 firstCoordinates.getOrElse(3) { firstCoordinates[1] },
             )
             val second = if (kind == DikcizAccessibilityGestureKind.TwoFingerSwipe) {
-                // detekt: four named coordinates in stroke order; index access would obscure which is start vs end
-                @Suppress("DestructuringDeclarationWithTooManyEntries")
-                val (startX, startY, endX, endY) = DikcizAccessibilityGestureKind.secondStrokeKeys.map(coordinate)
-                DikcizGestureStroke(startX, startY, endX, endY)
+                val secondCoordinates =
+                    DikcizAccessibilityGestureKind.secondStrokeKeys.map(coordinate)
+                DikcizGestureStroke(
+                    secondCoordinates[0],
+                    secondCoordinates[1],
+                    secondCoordinates[2],
+                    secondCoordinates[3],
+                )
             } else {
                 null
             }
