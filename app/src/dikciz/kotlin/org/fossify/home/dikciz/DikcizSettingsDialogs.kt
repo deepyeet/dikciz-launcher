@@ -223,6 +223,13 @@ import org.fossify.home.dikciz.DikcizHomeActivity.ManagePageCommand
 import org.fossify.home.dikciz.DikcizHomeActivity.SettingsCommand
 import org.fossify.home.dikciz.DikcizHomeActivity.SelectPageCommand
 import org.fossify.home.dikciz.DikcizHomeActivity.LaunchableAppCommand
+import android.app.Activity
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.HTML_WIDGET_PREVIEW_DOCUMENT
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_APP_GROUP_MEMBER_SEPARATOR
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_EDITOR_MAX_COUNT
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_EDITOR_TOP_COUNT
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_WIDGET_ACTION_SEPARATOR
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_HIDDEN_APP_UNHIDE_PREFIX
 
 internal fun DikcizHomeActivity.policyDialogButton(
     label: String,
@@ -2574,7 +2581,7 @@ internal fun DikcizHomeActivity.showPageMenu(page: HomePage) {
                 registerAutomationView(pageMenuCloseSemanticID(page.id), closeButton)
             }
         },
-        onDismiss = this::clearPageMenuAutomationViews,
+        onDismiss = this@showPageMenu::clearPageMenuAutomationViews,
     )
 }
 
@@ -2755,7 +2762,7 @@ internal fun DikcizHomeActivity.showWidgetLocksDialog(page: HomePage) {
                 }
             }
         },
-        onDismiss = this::clearWidgetLocksAutomationViews,
+        onDismiss = this@showWidgetLocksDialog::clearWidgetLocksAutomationViews,
     )
 }
 
@@ -3807,7 +3814,7 @@ internal fun DikcizHomeActivity.showRenamePageDialog(page: HomePage) {
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE),
             )
         },
-        onDismiss = this::clearPageRenameAutomationViews,
+        onDismiss = this@showRenamePageDialog::clearPageRenameAutomationViews,
     )
 }
 
@@ -3906,7 +3913,7 @@ internal fun DikcizHomeActivity.showSettingsDialog(settingsBack: SettingsBack = 
                 ),
             ) {
                 showDiagnosticsPicker(
-                    SettingsBack.To(settingsReopen(this::showSettingsDialog)),
+                    SettingsBack.To(settingsReopen(this@showSettingsDialog::showSettingsDialog)),
                 )
             }.also { registerAutomationView("settings:diagnostics", it) },
             panelRouteLayoutParameters(),
@@ -3920,7 +3927,7 @@ internal fun DikcizHomeActivity.showSettingsDialog(settingsBack: SettingsBack = 
                 ) {
                     showDefaultAppearanceDialog(
                         scope,
-                        SettingsBack.To(settingsReopen(this::showSettingsDialog)),
+                        SettingsBack.To(settingsReopen(this@showSettingsDialog::showSettingsDialog)),
                     )
                 }.also {
                     registerAutomationView(settingsAppearanceSemanticID(scope), it)
@@ -3955,7 +3962,7 @@ internal fun DikcizHomeActivity.showSettingsDialog(settingsBack: SettingsBack = 
                 ),
             ) {
                 showDockModePicker(
-                    SettingsBack.To(settingsReopen(this::showSettingsDialog)),
+                    SettingsBack.To(settingsReopen(this@showSettingsDialog::showSettingsDialog)),
                 )
             }.also { registerAutomationView("settings:dock-mode", it) },
             panelRouteLayoutParameters(),
@@ -3973,7 +3980,7 @@ internal fun DikcizHomeActivity.showSettingsDialog(settingsBack: SettingsBack = 
                 ),
             ) {
                 showThemePicker(
-                    SettingsBack.To(settingsReopen(this::showSettingsDialog)),
+                    SettingsBack.To(settingsReopen(this@showSettingsDialog::showSettingsDialog)),
                 )
             }.also { registerAutomationView(SEMANTIC_SETTINGS_THEMES, it) },
             panelRouteLayoutParameters(),
@@ -3996,7 +4003,7 @@ internal fun DikcizHomeActivity.showSettingsDialog(settingsBack: SettingsBack = 
                     showActiveDialog(
                         backupDialog,
                         settingsBack = if (firstBackupDialog) {
-                            SettingsBack.To(settingsReopen(this::showSettingsDialog))
+                            SettingsBack.To(settingsReopen(this@showSettingsDialog::showSettingsDialog))
                         } else {
                             SettingsBack.Keep
                         },
@@ -4011,7 +4018,7 @@ internal fun DikcizHomeActivity.showSettingsDialog(settingsBack: SettingsBack = 
             createSettingsNavRow(
                 title = getString(R.string.dikciz_settings_automation_button),
                 contentDescription = getString(R.string.dikciz_settings_automation_button),
-            ) { showAutomationSettings(SettingsBack.To(settingsReopen(this::showSettingsDialog))) }
+            ) { showAutomationSettings(SettingsBack.To(settingsReopen(this@showSettingsDialog::showSettingsDialog))) }
                 .also { registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION, it) },
             panelRouteLayoutParameters(),
         )
@@ -4028,7 +4035,7 @@ internal fun DikcizHomeActivity.showSettingsDialog(settingsBack: SettingsBack = 
                 ),
             ) {
                 showHiddenAppsDialog(
-                    SettingsBack.To(settingsReopen(this::showSettingsDialog)),
+                    SettingsBack.To(settingsReopen(this@showSettingsDialog::showSettingsDialog)),
                 )
             }.also {
                 registerAutomationView(SEMANTIC_SETTINGS_HIDDEN_APPS, it)
@@ -4047,7 +4054,7 @@ internal fun DikcizHomeActivity.showSettingsDialog(settingsBack: SettingsBack = 
                 ),
             ) {
                 showArchivedAppsDialog(
-                    SettingsBack.To(settingsReopen(this::showSettingsDialog)),
+                    SettingsBack.To(settingsReopen(this@showSettingsDialog::showSettingsDialog)),
                 )
             }.also {
                 registerAutomationView(
@@ -4146,7 +4153,7 @@ internal fun DikcizHomeActivity.showSettingsDialog(settingsBack: SettingsBack = 
         DikcizDialogs.markRole(this, DikcizButtonRole.Destructive)
         text = getString(R.string.dikciz_settings_reset)
         setOnClickListener {
-            showResetConfirmation(SettingsBack.To(settingsReopen(this::showSettingsDialog)))
+            showResetConfirmation(SettingsBack.To(settingsReopen(this@showSettingsDialog::showSettingsDialog)))
         }
         registerAutomationView(SEMANTIC_SETTINGS_RESET, this)
     })
@@ -4264,43 +4271,43 @@ internal fun DikcizHomeActivity.showAutomationSettings(settingsBack: SettingsBac
         addView(Button(this@showAutomationSettings).apply {
             text = getString(R.string.dikciz_remote_auth_open)
             contentDescription = text
-            setOnClickListener { showRemoteAccessAuthSettings(settingsBack = SettingsBack.To(settingsReopen(this::showAutomationSettings))) }
+            setOnClickListener { showRemoteAccessAuthSettings(settingsBack = SettingsBack.To(settingsReopen(this@showAutomationSettings::showAutomationSettings))) }
             registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_REMOTE_AUTH, this)
         })
         addView(Button(this@showAutomationSettings).apply {
             text = getString(R.string.dikciz_control_ports_open)
             contentDescription = text
-            setOnClickListener { showControlPortsSettings(settingsBack = SettingsBack.To(settingsReopen(this::showAutomationSettings))) }
+            setOnClickListener { showControlPortsSettings(settingsBack = SettingsBack.To(settingsReopen(this@showAutomationSettings::showAutomationSettings))) }
             registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_CONTROL_PORTS, this)
         })
         addView(Button(this@showAutomationSettings).apply {
             text = getString(R.string.dikciz_tsnet_open)
             contentDescription = text
-            setOnClickListener { showTsnetSettings(settingsBack = SettingsBack.To(settingsReopen(this::showAutomationSettings))) }
+            setOnClickListener { showTsnetSettings(settingsBack = SettingsBack.To(settingsReopen(this@showAutomationSettings::showAutomationSettings))) }
             registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_TSNET, this)
         })
         addView(Button(this@showAutomationSettings).apply {
             text = "Policy"
             contentDescription = text
-            setOnClickListener { showPolicySettings(settingsBack = SettingsBack.To(settingsReopen(this::showAutomationSettings))) }
+            setOnClickListener { showPolicySettings(settingsBack = SettingsBack.To(settingsReopen(this@showAutomationSettings::showAutomationSettings))) }
             registerAutomationView(SEMANTIC_SETTINGS_POLICY, this)
         })
         addView(Button(this@showAutomationSettings).apply {
             text = "Bridges"
             contentDescription = text
-            setOnClickListener { showBridgesSettings(settingsBack = SettingsBack.To(settingsReopen(this::showAutomationSettings))) }
+            setOnClickListener { showBridgesSettings(settingsBack = SettingsBack.To(settingsReopen(this@showAutomationSettings::showAutomationSettings))) }
             registerAutomationView(SEMANTIC_SETTINGS_BRIDGES, this)
         })
         addView(Button(this@showAutomationSettings).apply {
             text = "Accessibility, notifications & Shizuku"
             contentDescription = text
-            setOnClickListener { showPrivilegedSettings(settingsBack = SettingsBack.To(settingsReopen(this::showAutomationSettings))) }
+            setOnClickListener { showPrivilegedSettings(settingsBack = SettingsBack.To(settingsReopen(this@showAutomationSettings::showAutomationSettings))) }
             registerAutomationView(SEMANTIC_SETTINGS_PRIVILEGED, this)
         })
         addView(Button(this@showAutomationSettings).apply {
             text = "Token lifecycle"
             contentDescription = text
-            setOnClickListener { showLifecycleSettings(settingsBack = SettingsBack.To(settingsReopen(this::showAutomationSettings))) }
+            setOnClickListener { showLifecycleSettings(settingsBack = SettingsBack.To(settingsReopen(this@showAutomationSettings::showAutomationSettings))) }
             registerAutomationView(
                 SEMANTIC_SETTINGS_LIFECYCLE, this,
             )
@@ -4308,7 +4315,7 @@ internal fun DikcizHomeActivity.showAutomationSettings(settingsBack: SettingsBac
         addView(Button(this@showAutomationSettings).apply {
             text = "Data surface"
             contentDescription = text
-            setOnClickListener { showDataSurfaceSettings(settingsBack = SettingsBack.To(settingsReopen(this::showAutomationSettings))) }
+            setOnClickListener { showDataSurfaceSettings(settingsBack = SettingsBack.To(settingsReopen(this@showAutomationSettings::showAutomationSettings))) }
             registerAutomationView(
                 SEMANTIC_SETTINGS_DATA_SURFACE, this,
             )
@@ -4505,7 +4512,7 @@ internal fun DikcizHomeActivity.showRemoteAccessAuthSettings(settingsBack: Setti
             var firstTokenDialog = true
             DikcizRemoteTokensSettings(this@showRemoteAccessAuthSettings, remoteAccessAuth) { tokenDialog, views ->
                 showActiveDialog(tokenDialog, settingsBack = if (firstTokenDialog) {
-                    SettingsBack.To(settingsReopen(this::showRemoteAccessAuthSettings))
+                    SettingsBack.To(settingsReopen(this@showRemoteAccessAuthSettings::showRemoteAccessAuthSettings))
                 } else {
                     SettingsBack.Keep
                 }, onShown = {
@@ -4924,7 +4931,7 @@ internal fun DikcizHomeActivity.showDiagnosticsPicker(
     settingsBack: SettingsBack = SettingsBack.Clear,
 ) {
     val backToPicker = SettingsBack.To(
-        settingsReopen(this::showDiagnosticsPicker),
+        settingsReopen(this@showDiagnosticsPicker::showDiagnosticsPicker),
     )
     fun section(
         id: String,
@@ -5529,7 +5536,7 @@ internal fun DikcizHomeActivity.showEditSuggestionsWidgetDialog(
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE),
             )
         },
-        onDismiss = this::clearWidgetEditorAutomationViews,
+        onDismiss = this@showEditSuggestionsWidgetDialog::clearWidgetEditorAutomationViews,
     )
 }
 
@@ -5666,7 +5673,7 @@ internal fun DikcizHomeActivity.showEditCategoriesWidgetDialog(
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE),
             )
         },
-        onDismiss = this::clearWidgetEditorAutomationViews,
+        onDismiss = this@showEditCategoriesWidgetDialog::clearWidgetEditorAutomationViews,
     )
 }
 
@@ -5768,7 +5775,7 @@ internal fun DikcizHomeActivity.showEditAppWidgetDialog(widget: AppHomeWidget) {
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE),
             )
         },
-        onDismiss = this::clearWidgetEditorAutomationViews,
+        onDismiss = this@showEditAppWidgetDialog::clearWidgetEditorAutomationViews,
     )
 }
 
@@ -5928,7 +5935,7 @@ internal fun DikcizHomeActivity.showAppGroupDialog(
                 )
             }
         },
-        onDismiss = this::clearWidgetEditorAutomationViews,
+        onDismiss = this@showAppGroupDialog::clearWidgetEditorAutomationViews,
     )
 }
 
@@ -6010,7 +6017,7 @@ internal fun DikcizHomeActivity.showAppShortcutRetargetPicker(widget: AppHomeWid
     showActiveDialog(
         dialog,
         onShown = { renderCategories(EMPTY_QUERY) },
-        onDismiss = this::clearPrimaryWidgetPickerAutomationViews,
+        onDismiss = this@showAppShortcutRetargetPicker::clearPrimaryWidgetPickerAutomationViews,
     )
 }
 
@@ -6070,7 +6077,7 @@ internal fun DikcizHomeActivity.showEditProviderWidgetDialog(widget: ProviderHom
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE),
             )
         },
-        onDismiss = this::clearWidgetEditorAutomationViews,
+        onDismiss = this@showEditProviderWidgetDialog::clearWidgetEditorAutomationViews,
     )
 }
 
@@ -6211,7 +6218,7 @@ internal fun DikcizHomeActivity.showWidgetPicker(
     showActiveDialog(
         dialog,
         onShown = { renderCategories(EMPTY_QUERY) },
-        onDismiss = this::clearPrimaryWidgetPickerAutomationViews,
+        onDismiss = this@showWidgetPicker::clearPrimaryWidgetPickerAutomationViews,
     )
 }
 
@@ -6233,7 +6240,7 @@ internal fun DikcizHomeActivity.popSettingsBack(): Boolean {
 /** Run a config mutation (which renders and clears the stack)
  *  without losing the settings ancestor chain. */
 
-internal fun DikcizHomeActivity.<T> withSettingsBackPreserved(block: () -> T): T {
+internal fun <T> DikcizHomeActivity.withSettingsBackPreserved(block: () -> T): T {
     val snapshot = settingsBackStack.snapshot()
     val result = block()
     settingsBackStack.restore(snapshot)
@@ -6459,7 +6466,7 @@ internal fun DikcizHomeActivity.showHtmlWidgetManager(page: HomePage) {
                 )
             }
         },
-        onDismiss = this::clearWidgetEditorAutomationViews,
+        onDismiss = this@showHtmlWidgetManager::clearWidgetEditorAutomationViews,
     )
 }
 
@@ -6638,7 +6645,7 @@ internal fun DikcizHomeActivity.showEditHtmlWidgetDialog(pageID: String, widget:
             dialog.getButton(AlertDialog.BUTTON_POSITIVE),
         )
     }
-    showActiveDialog(dialog, onDismiss = this::clearWidgetEditorAutomationViews)
+    showActiveDialog(dialog, onDismiss = this@showEditHtmlWidgetDialog::clearWidgetEditorAutomationViews)
 }
 
 internal fun DikcizHomeActivity.showGridFailureMessage(failure: DikcizGridFailure) {

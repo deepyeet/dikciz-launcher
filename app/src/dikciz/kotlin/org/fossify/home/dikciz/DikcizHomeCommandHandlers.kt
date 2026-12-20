@@ -229,6 +229,11 @@ import org.fossify.home.dikciz.DikcizHomeActivity.Companion.VALUE_STORAGE_ACCESS
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SAFE_MODE_ACTION_SEMANTIC_IDS
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.STORAGE_ACCESS_COMMAND_TYPES
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SAFE_MODE_READ_ONLY_COMMAND_TYPES
+import android.app.Activity
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_CHROME_APP_PREFIX
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_SUGGESTIONS
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_CATEGORIES
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_PROVIDER_PATH_SEPARATOR
 
 internal fun DikcizHomeActivity.clearWidgetEditAutomationViews(widgetID: String) {
     listOf(

@@ -75,6 +75,7 @@ import org.fossify.home.BuildConfig
 import org.fossify.home.R
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.UUID
 
 class DikcizHomeActivity : Activity() {
 
@@ -616,7 +617,7 @@ class DikcizHomeActivity : Activity() {
             DikcizControlPlaneRuntime.authRestartCallback
         registerLifecycleNetworkCallback()
         DikcizAutomationEventBus.setHtmlDomPatchListener(applicationContext, ::patchRenderedHtmlDom)
-        DikcizDeviceAccessActivity.attachHost(automationInstanceID, this::publishAutomationUIRendered)
+        DikcizDeviceAccessActivity.attachHost(automationInstanceID, this@DikcizHomeActivity::publishAutomationUIRendered)
         ContextCompat.registerReceiver(
             this,
             appGroupPackageReceiver,
@@ -1613,7 +1614,7 @@ class DikcizHomeActivity : Activity() {
                 // configuration reload retains/recreates them.
                 reloadWidgetsForGrantedDomain(domain)
                 reloadConfiguration(false)
-                homeConfiguration?.let(this::syncAutomationService)
+                homeConfiguration?.let(this@DikcizHomeActivity::syncAutomationService)
             }
             DikcizPermissionUx.GrantState.PermanentlyDenied -> {
                 Toast.makeText(
@@ -1916,7 +1917,7 @@ class DikcizHomeActivity : Activity() {
                 showBridgesSettings(settingsBack = SettingsBack.Keep)
             }
             reloadConfiguration(false)
-            homeConfiguration?.let(this::syncAutomationService)
+            homeConfiguration?.let(this@DikcizHomeActivity::syncAutomationService)
         }
         if (requestCode == TASKER_PERMISSION_REQUEST_CODE) {
             // Tasker chrome-tile grant prompt: refresh the tile
@@ -1940,7 +1941,7 @@ class DikcizHomeActivity : Activity() {
         }
         if (requestCode == FULL_DEVICE_ACCESS_PERMISSION_REQUEST_CODE) {
             reloadConfiguration(false)
-            homeConfiguration?.let(this::syncAutomationService)
+            homeConfiguration?.let(this@DikcizHomeActivity::syncAutomationService)
         }
     }
 
@@ -2401,7 +2402,7 @@ class DikcizHomeActivity : Activity() {
         runCatching {
             DikcizAutomationEventBus.setEventListener(
                 applicationContext,
-                this::deliverAutomationEventToHtmlWidgets,
+                this@DikcizHomeActivity::deliverAutomationEventToHtmlWidgets,
             )
         }
     }
@@ -7013,7 +7014,7 @@ class DikcizHomeActivity : Activity() {
         isRemoteRestartScheduled = false
         startControlPlanesIfNeeded()
         if (!isSafeMode && !isConfigurationErrorVisible) {
-            homeConfiguration?.let(this::syncAutomationService)
+            homeConfiguration?.let(this@DikcizHomeActivity::syncAutomationService)
         }
     }
 
@@ -9023,7 +9024,7 @@ class DikcizHomeActivity : Activity() {
                 else -> executeProviderResult(result, query)
             }
         }
-        appDrawer.onActionsRequested = this::showAppDrawerActions
+        appDrawer.onActionsRequested = this@DikcizHomeActivity::showAppDrawerActions
         appDrawer.onRowBound = { application, row, actionsButton ->
             registerAutomationView(drawerAppSemanticID(application), row)
             registerAutomationView(drawerAppActionsSemanticID(application), actionsButton)
@@ -13429,7 +13430,7 @@ class DikcizHomeActivity : Activity() {
         }
         resetWidgetMovePreview(activeMove)
         activeWidgetMove = null
-        activeMove.targetFailure?.let(this::showGridFailureMessage)
+        activeMove.targetFailure?.let(this@DikcizHomeActivity::showGridFailureMessage)
         if (isSafeMode || page.locked || source.locked || isWidgetDropPending) return
         if (components != null && groupID == null) return
         if (swapID == null && components == null && activeMove.targetCell == activeMove.initialCell) {
