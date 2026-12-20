@@ -4,13 +4,13 @@ import android.content.Context
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
-import java.security.MessageDigest
 import java.nio.file.AccessDeniedException
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.NoSuchFileException
 import java.nio.file.StandardOpenOption
 import java.nio.file.attribute.BasicFileAttributes
+import java.security.MessageDigest
 import java.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
@@ -260,10 +260,15 @@ internal class DikcizDeviceFiles(
                     .put(KEY_HASH_SKIPPED_REASON, skipped)
                 return
             }
+            // Reserve budget before hashing, with no refund on
+            // failure (review B-2): counting only successes let a
+            // directory of late-failing files stream up to
+            // 32 MiB each for hundreds of entries, bypassing the
+            // 64-file / 64 MiB aggregate bound on the failure path.
+            budget.hashedFiles++
+            budget.hashedBytes += size
             try {
-                val (digest, bytes) = sha256WholeFile(entry, size)
-                budget.hashedFiles++
-                budget.hashedBytes += bytes
+                val (digest, _) = sha256WholeFile(entry, size)
                 row.put(KEY_SHA256, digest)
             } catch (exception: HashFailure) {
                 row.put(KEY_SHA256, JSONObject.NULL)

@@ -170,13 +170,32 @@ internal class DikcizMcpResources(
         return extras
     }
 
+    /**
+     * Fail closed (review B-3, v4 B4): every resource surface
+     * requires a non-null, still-current access. Production
+     * already gates resources/* behind requireAccess; this keeps
+     * the nullable signatures from advertising the compact/grants
+     * descriptors (or serving docs) to a null or just-revoked
+     * access if a future caller omits it.
+     */
+    private fun requireAccess(
+        access: DikcizRemoteAccess?,
+    ): DikcizRemoteAccess {
+        val verified = access ?: throw DikcizMcpResourceException(
+            MESSAGE_UNAUTHORIZED,
+        )
+        verified.requireCurrent()
+        return verified
+    }
+
     fun list(
         params: JSONObject,
         access: DikcizRemoteAccess? = null,
     ): JSONObject {
+        val verified = requireAccess(access)
         validateFields(params, setOf(KEY_CURSOR))
         val descriptors = sections.map { it.descriptor() } +
-            extraDescriptors(access)
+            extraDescriptors(verified)
         val offset = if (params.has(KEY_CURSOR)) {
             cursorOffset(params.opt(KEY_CURSOR), descriptors.size)
         } else {
@@ -198,6 +217,7 @@ internal class DikcizMcpResources(
         access: DikcizRemoteAccess? = null,
         serverVersion: String = DikcizMcpControlPlane.SERVER_VERSION,
     ): JSONObject {
+        requireAccess(access)
         validateFields(params, setOf(KEY_URI))
         val uri = params.opt(KEY_URI)
         if (uri !is String || uri.isBlank() || uri.length > MAXIMUM_URI_CHARACTERS) {
@@ -243,10 +263,8 @@ internal class DikcizMcpResources(
         params: JSONObject,
         access: DikcizRemoteAccess? = null,
     ): JSONObject {
+        requireAccess(access)
         validateFields(params, emptySet())
-        // Fail closed like the tool resources it advertises.
-        access ?: throw DikcizMcpResourceException(MESSAGE_UNAUTHORIZED)
-        access.requireCurrent()
         return complete().put(
             KEY_RESOURCE_TEMPLATES,
             JSONArray().put(

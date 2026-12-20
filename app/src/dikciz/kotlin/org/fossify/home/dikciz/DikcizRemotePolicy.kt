@@ -630,8 +630,13 @@ internal object DikcizRemotePolicy {
     }
 
     fun filterCatalogue(document: JSONObject, access: DikcizRemoteAccess?): JSONObject {
-        if (access == null || access.isOwner) return document
+        // Null is the documented local/owner path; a non-null
+        // access must still be current even for the owner, so a
+        // just-revoked owner token cannot list the full catalogue
+        // through the revocation race (review B-3).
+        if (access == null) return document
         access.requireCurrent()
+        if (access.isOwner) return document
         val tools = document.getJSONArray("tools")
         val visible = JSONArray()
         for (position in 0 until tools.length()) {

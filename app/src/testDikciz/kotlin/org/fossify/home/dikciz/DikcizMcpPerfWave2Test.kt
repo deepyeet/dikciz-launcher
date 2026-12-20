@@ -98,18 +98,25 @@ class DikcizMcpPerfWave2Test {
         assertEquals(1, batchGrants.size)
         assertEquals("command.batch", batchGrants.single().id)
         assertTrue(batchGrants.single().selectors.isEmpty())
-        // No named bundle gains batch.
+        // No named bundle gains batch. The owner entry is not a
+        // bundle: its tools are derived via permits(), which is
+        // true for every type, so it legitimately contains batch
+        // (review B-1) -- pin that derivation instead.
         val named = DikcizRemotePolicy.namedGrants()
+        var ownerSeen = false
         for (index in 0 until named.length()) {
-            val grantTools = named.getJSONObject(index)
-                .getJSONArray("tools")
+            val grant = named.getJSONObject(index)
+            val grantTools = grant.getJSONArray("tools")
             val names = (0 until grantTools.length())
                 .map(grantTools::getString)
-            assertFalse(
-                named.getJSONObject(index).getString("id"),
-                "frecency_batch" in names,
-            )
+            if (grant.getString("id") == "owner") {
+                ownerSeen = true
+                assertTrue("frecency_batch" in names)
+            } else {
+                assertFalse(grant.getString("id"), "frecency_batch" in names)
+            }
         }
+        assertTrue(ownerSeen)
         // Registry: one read-only, non-safe-mode wrapper cell.
         val cells = DikcizCommandRegistry.cells("batch")
         assertEquals(1, cells.size)
@@ -183,16 +190,62 @@ class DikcizMcpPerfWave2Test {
                         expected is DikcizAutomationRequestException,
                 )
             }
+            // list/read fail closed too (review B-3): no compact
+            // or grants descriptor, and no docs, for null/revoked.
+            try {
+                resources.list(JSONObject(), candidate)
+                fail("list must fail closed")
+            } catch (expected: Exception) {
+                assertTrue(
+                    expected is DikcizMcpResourceException ||
+                        expected is DikcizAutomationRequestException,
+                )
+            }
+            try {
+                resources.read(
+                    JSONObject().put("uri", "frecency://docs/index"),
+                    candidate,
+                )
+                fail("read must fail closed")
+            } catch (expected: Exception) {
+                assertTrue(
+                    expected is DikcizMcpResourceException ||
+                        expected is DikcizAutomationRequestException,
+                )
+            }
+            try {
+                resources.read(
+                    JSONObject()
+                        .put("uri", "frecency://grants/named"),
+                    candidate,
+                )
+                fail("grants read must fail closed")
+            } catch (expected: Exception) {
+                assertTrue(
+                    expected is DikcizMcpResourceException ||
+                        expected is DikcizAutomationRequestException,
+                )
+            }
         }
-        // Docs list still works; grants descriptor absent without
-        // owner access, compact appended.
-        val listed = resources.list(JSONObject(), null)
-            .getJSONArray("resources")
-        val uris = (0 until listed.length()).map {
-            listed.getJSONObject(it).getString("uri")
+        // filterCatalogue: revoked owner fails closed, null is
+        // the documented local path, current owner passes.
+        val document = DikcizMcpControlPlane.toolCatalogue()
+        try {
+            DikcizRemotePolicy.filterCatalogue(document, revoked)
+            fail("revoked owner catalogue must fail closed")
+        } catch (expected: DikcizAutomationRequestException) {
+            // unauthorized
         }
-        assertTrue("frecency://tools/compact" in uris)
-        assertFalse("frecency://grants/named" in uris)
+        assertEquals(
+            194,
+            DikcizRemotePolicy.filterCatalogue(document, null)
+                .getJSONArray("tools").length(),
+        )
+        assertEquals(
+            194,
+            DikcizRemotePolicy.filterCatalogue(document, owner())
+                .getJSONArray("tools").length(),
+        )
     }
 
     @Test
@@ -428,7 +481,8 @@ class DikcizMcpPerfWave2Test {
             batchRequest(
                 call(
                     "eventJournalRead",
-                    JSONObject().put("waitMilliseconds", 0),
+                    JSONObject().put("journalId", "epoch")
+                        .put("waitMilliseconds", 0),
                 ),
             ),
         )
@@ -451,7 +505,8 @@ class DikcizMcpPerfWave2Test {
                 batchRequest(
                     call(
                         "fileManage",
-                        JSONObject().put("action", "delete"),
+                        JSONObject().put("action", "delete")
+                            .put("path", "/sdcard/x"),
                     ),
                 ),
             )
@@ -461,21 +516,29 @@ class DikcizMcpPerfWave2Test {
                 batchRequest(
                     call(
                         "fileManage",
-                        JSONObject().put("action", "bogus"),
+                        JSONObject().put("action", "bogus")
+                            .put("path", "/sdcard/x"),
                     ),
                 ),
             )
         }
         DikcizBatch.parse(
             batchRequest(
-                call("fileManage", JSONObject().put("action", "stat")),
                 call(
                     "fileManage",
-                    JSONObject().put("action", "search"),
+                    JSONObject().put("action", "stat")
+                        .put("path", "/sdcard/x"),
+                ),
+                call(
+                    "fileManage",
+                    JSONObject().put("action", "search")
+                        .put("path", "/sdcard")
+                        .put("query", "x"),
                 ),
                 call(
                     "profileSwitch",
-                    JSONObject().put("dryRun", true),
+                    JSONObject().put("profileId", "p")
+                        .put("dryRun", true),
                 ),
             ),
         )
@@ -484,13 +547,21 @@ class DikcizMcpPerfWave2Test {
                 batchRequest(
                     call(
                         "profileSwitch",
-                        JSONObject().put("dryRun", false),
+                        JSONObject().put("profileId", "p")
+                            .put("dryRun", false),
                     ),
                 ),
             )
         }
         assertInvalid {
-            DikcizBatch.parse(batchRequest(call("profileSwitch")))
+            DikcizBatch.parse(
+                batchRequest(
+                    call(
+                        "profileSwitch",
+                        JSONObject().put("profileId", "p"),
+                    ),
+                ),
+            )
         }
     }
 
@@ -1058,6 +1129,216 @@ class DikcizMcpPerfWave2Test {
             fail("size change must be detected")
         } catch (expected: DikcizDeviceFiles.HashFailure) {
             assertEquals("file_changed_during_hash", expected.code)
+        }
+    }
+
+    @Test
+    fun batchInnerFieldValidationDeniesWholeBatch() {
+        // Bogus inner field: denied at parse, before execution,
+        // not a per-call entry while siblings run (review N-1).
+        assertInvalid {
+            DikcizBatch.parse(
+                batchRequest(
+                    call("homeGet"),
+                    call(
+                        "homeGet",
+                        JSONObject().put("bogusField", 1),
+                    ),
+                ),
+            )
+        }
+        // Missing required inner field.
+        assertInvalid {
+            DikcizBatch.parse(batchRequest(call("fileRead")))
+        }
+        assertInvalid {
+            DikcizBatch.parse(
+                batchRequest(
+                    call(
+                        "profileSwitch",
+                        JSONObject().put("dryRun", true),
+                    ),
+                ),
+            )
+        }
+        // autoRequestPermissions=false is stripped, not unknown.
+        val parsed = DikcizBatch.parse(
+            batchRequest(
+                call(
+                    "homeGet",
+                    JSONObject()
+                        .put("autoRequestPermissions", false),
+                ),
+            ),
+        ).single()
+        assertFalse(parsed.request.has("autoRequestPermissions"))
+        // The plane-supplied validateCommand hook runs per inner
+        // envelope during parse and can deny the whole batch.
+        val seen = mutableListOf<String>()
+        assertInvalid {
+            DikcizBatch.parse(batchRequest(call("homeGet"))) {
+                type, envelope ->
+                seen += type
+                assertEquals("homeGet", envelope.getString("type"))
+                assertTrue(envelope.has("requestId"))
+                throw DikcizAutomationRequestException(
+                    DikcizAutomationControlPlane
+                        .ERROR_VALIDATION_FAILED,
+                    "inner value invalid",
+                )
+            }
+        }
+        assertEquals(listOf("homeGet"), seen)
+    }
+
+    @Test
+    fun batchBusyWhenPoolAndQueueSaturated() {
+        // 3 batches x 16 blocking inners = 48 submissions against
+        // pool 4 + queue 32 = 36 slots: at least one batch must
+        // be rejected batch_busy while the latch is held (N-7).
+        val release = CountDownLatch(1)
+        val outcomes = ConcurrentLinkedQueue<String>()
+        val threads = (0 until 3).map { batchIndex ->
+            Thread {
+                try {
+                    DikcizBatch.execute(
+                        DikcizBatch.parse(
+                            batchRequest(
+                                *Array(16) { call("homeGet") },
+                            ),
+                        ),
+                        20_000, "outer-busy-$batchIndex",
+                        precheck = { _, _ -> },
+                        beforeEach = {},
+                        dispatch = { _, _ ->
+                            release.await(15, TimeUnit.SECONDS)
+                            JSONObject().put("ok", true)
+                        },
+                    )
+                    outcomes += "completed"
+                } catch (exception: DikcizAutomationRequestException) {
+                    outcomes += exception.code
+                }
+            }.apply { start() }
+        }
+        try {
+            val deadline = System.nanoTime() +
+                TimeUnit.SECONDS.toNanos(10)
+            while (DikcizBatch.ERROR_BUSY !in outcomes &&
+                System.nanoTime() < deadline
+            ) {
+                Thread.sleep(25)
+            }
+            assertTrue(
+                "expected a batch_busy rejection, got $outcomes",
+                DikcizBatch.ERROR_BUSY in outcomes,
+            )
+        } finally {
+            release.countDown()
+        }
+        threads.forEach { it.join(20_000) }
+        assertTrue(threads.none { it.isAlive })
+    }
+
+    @Test
+    fun batchTimeoutKeepsCompletedSiblingAndCapsMessages() {
+        val result = DikcizBatch.execute(
+            DikcizBatch.parse(
+                batchRequest(call("homeGet"), call("homeGet")),
+            ),
+            1_000, "outer-timeout-sibling",
+            precheck = { _, _ -> },
+            beforeEach = {},
+            dispatch = { call, _ ->
+                if (call.index == 0) Thread.sleep(5_000)
+                JSONObject().put("a", call.index)
+            },
+        )
+        assertTrue(result.getBoolean("timedOut"))
+        val results = result.getJSONArray("results")
+        assertEquals(
+            DikcizBatch.ERROR_TIMEOUT,
+            results.getJSONObject(0).getString("error"),
+        )
+        // Completed before the deadline: real entry, not timeout.
+        assertTrue(results.getJSONObject(1).getBoolean("ok"))
+        assertEquals(
+            1,
+            results.getJSONObject(1).getJSONObject("result")
+                .getInt("a"),
+        )
+        // Oversized error messages are capped like results.
+        val loud = DikcizBatch.execute(
+            DikcizBatch.parse(
+                batchRequest(call("homeGet"), call("homeGet")),
+            ),
+            10_000, "outer-loud",
+            precheck = { _, _ -> },
+            beforeEach = {},
+            dispatch = { _, _ ->
+                throw DikcizAutomationRequestException(
+                    "boom", "x".repeat(1_500_000),
+                )
+            },
+        )
+        assertTrue(
+            loud.toString().toByteArray(Charsets.UTF_8).size <=
+                DikcizBatch.MAXIMUM_BATCH_RESPONSE_BYTES + 1024,
+        )
+        JSONObject(loud.toString())
+    }
+
+    @Test
+    fun fileHashBudgetReservedOnFailure() {
+        // Repeated failing entries still consume the caps
+        // (review B-2). Protected-root refusal is the cheap
+        // deterministic failure seam; reservation happens before
+        // sha256WholeFile, so late failures count identically.
+        val dir = Files.createTempDirectory("t2-1-hashfail").toFile()
+        val file = File(dir, "entry.bin")
+        file.writeBytes("abc".toByteArray())
+        DikcizFileCommands.installProtectedRootsForTest(listOf(dir))
+        try {
+            val budget = DikcizDeviceFiles.Companion.HashBudget()
+            repeat(DikcizFileCommands.MAXIMUM_LIST_HASH_FILES) {
+                val row = JSONObject()
+                DikcizDeviceFiles.addHash(row, file, budget)
+                assertTrue(row.has("hashError"))
+            }
+            assertEquals(
+                DikcizFileCommands.MAXIMUM_LIST_HASH_FILES,
+                budget.hashedFiles,
+            )
+            val capped = JSONObject()
+            DikcizDeviceFiles.addHash(capped, file, budget)
+            assertEquals(
+                "list_hash_limit",
+                capped.getString("hashSkippedReason"),
+            )
+            // Byte budget: two sparse 32 MiB failures reserve the
+            // whole 64 MiB; the third is skipped, not hashed.
+            val sparse = File(dir, "sparse.bin")
+            java.io.RandomAccessFile(sparse, "rw").use {
+                it.setLength(DikcizFileCommands.MAXIMUM_HASH_BYTES)
+            }
+            val byteBudget = DikcizDeviceFiles.Companion.HashBudget()
+            repeat(2) {
+                val row = JSONObject()
+                DikcizDeviceFiles.addHash(row, sparse, byteBudget)
+                assertTrue(row.has("hashError"))
+            }
+            assertEquals(
+                DikcizFileCommands.MAXIMUM_LIST_HASH_TOTAL_BYTES,
+                byteBudget.hashedBytes,
+            )
+            val byteCapped = JSONObject()
+            DikcizDeviceFiles.addHash(byteCapped, sparse, byteBudget)
+            assertEquals(
+                "list_hash_byte_budget",
+                byteCapped.getString("hashSkippedReason"),
+            )
+        } finally {
+            DikcizFileCommands.installProtectedRootsForTest(emptyList())
         }
     }
 }

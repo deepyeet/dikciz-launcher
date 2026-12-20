@@ -943,6 +943,16 @@ internal class DikcizMcpControlPlane private constructor(
         access: DikcizRemoteAccess,
     ): JSONObject {
         val requestID = message.requireID()
+        // Non-object params are invalid (-32602), not "no cursor"
+        // (review N-3); omitted params remain the full list.
+        if (message.has(KEY_PARAMS) &&
+            message.optJSONObject(KEY_PARAMS) == null
+        ) {
+            return jsonRpcError(
+                requestID, DikcizMcpResources.JSON_RPC_INVALID_PARAMS,
+                "tools/list parameters must be an object",
+            )
+        }
         val params = message.optJSONObject(KEY_PARAMS) ?: JSONObject()
         val unknown = params.keys().asSequence()
             .filter { it != KEY_META && it != KEY_CURSOR }.toList()

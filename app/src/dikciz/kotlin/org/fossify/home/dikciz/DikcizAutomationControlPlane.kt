@@ -970,7 +970,12 @@ internal class DikcizAutomationControlPlane(
         command: DikcizAutomationCommand,
         actor: DikcizActor,
     ): JSONObject {
-        val calls = DikcizBatch.parse(command.request)
+        // Inner field validation runs inside parse (exact keys +
+        // validateCommand), so an invalid inner denies the whole
+        // batch before precheck/dispatch (review N-1).
+        val calls = DikcizBatch.parse(command.request) { type, envelope ->
+            validateCommand(envelope, type)
+        }
         return DikcizBatch.execute(
             calls = calls,
             timeoutMilliseconds =
