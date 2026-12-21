@@ -349,7 +349,7 @@ internal class HomeConfigStore(
                 .getOrNull()
         if (current != null && !current.quarantineReport.isEmpty) {
             requireQuarantineDiscardAuthority(undo, undo.discardQuarantined)
-            archiveQuarantined(current, "reset-to-bundled")
+            // Save gate archives discarded raw data once.
         }
         val bundledConfiguration = loadBundledConfiguration()
         val configuration = currentConfiguration?.copy(
@@ -1025,9 +1025,7 @@ internal class HomeConfigStore(
         val probe = runCatching {
             loadConfigurationTree(ConfigParseMode.QUARANTINE)
         }.getOrNull()
-        if (probe != null && !probe.quarantineReport.isEmpty) {
-            archiveQuarantined(probe, "keep-last-good")
-        }
+        // Replace save gate archives discarded raw data once.
         return DikcizLastGoodGuard.withExplicitRecovery {
             replaceConfigurationDocument(
                 document,
@@ -1107,7 +1105,7 @@ internal class HomeConfigStore(
                 undo,
                 discardQuarantined || undo.discardQuarantined,
             )
-            archiveQuarantined(probe, "config-replace")
+            // Save gate archives discarded raw data once.
         }
         val serializedConfiguration = document.toString(JSON_INDENTATION_SPACES)
         if (serializedConfiguration.toByteArray(StandardCharsets.UTF_8).size > MAXIMUM_CONFIGURATION_DOCUMENT_BYTES) {
