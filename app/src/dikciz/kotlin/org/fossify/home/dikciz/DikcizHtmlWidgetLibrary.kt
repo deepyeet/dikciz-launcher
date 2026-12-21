@@ -54,8 +54,17 @@ internal class DikcizHtmlWidgetLibrary(
     private val environment: HomeStorageEnvironment,
     private val directory: File,
 ) {
+    // Compatibility constructor: the library only ever opens
+    // bundled assets through the environment, so build it without
+    // touching Context storage APIs (JVM tests pass a stub
+    // Context whose storage getters throw).
     constructor(context: Context, directory: File) : this(
-        HomeStorageEnvironment.fromContext(context),
+        HomeStorageEnvironment(
+            sharedStorageRoot = directory.parentFile ?: directory,
+            appPrivateFilesDir = directory,
+            hasSharedStorageAccess = { true },
+            openAsset = { name -> context.assets.open(name) },
+        ),
         directory,
     )
 
