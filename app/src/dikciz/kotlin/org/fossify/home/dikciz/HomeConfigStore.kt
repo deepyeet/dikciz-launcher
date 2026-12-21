@@ -1,12 +1,7 @@
 package org.fossify.home.dikciz
 
-import android.Manifest
 import android.content.ComponentName
 import android.content.Context
-import android.content.pm.PackageManager
-import android.os.Build
-import android.os.Environment
-import android.util.AtomicFile
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -20,9 +15,17 @@ import org.json.JSONException
 import org.json.JSONObject
 
 internal class HomeConfigStore(
-    private val context: Context,
-    private val storageRootOverride: File? = null,
+    private val context: Context?,
+    val environment: HomeStorageEnvironment,
 ) {
+    constructor(
+        context: Context,
+        storageRootOverride: File? = null,
+    ) : this(context, HomeStorageEnvironment.fromContext(context, storageRootOverride))
+
+    /** Pure-JVM construction (P1-T0): no Android Context required. */
+    constructor(environment: HomeStorageEnvironment) : this(null, environment)
+
     // /sdcard/Frecency is the current tree. A pre-0.53 /sdcard/Dikciz
     // tree is renamed in place when Frecency is absent; when both
     // exist Frecency wins and the conflict is surfaced via
@@ -30,6 +33,10 @@ internal class HomeConfigStore(
     // fails (e.g. storage access not yet granted) the legacy tree
     // keeps being read and the rename retries next process.
     val configurationDirectoryName: String by lazy { resolveConfigurationDirectoryName() }
+
+    /** Resolved configuration tree directory (never hardcode the name). */
+    val configurationDirectory: File
+        get() = File(sharedStorageRoot(), configurationDirectoryName)
 
     val configurationFile: File = File(
         sharedStorageRoot(),
@@ -48,8 +55,13 @@ internal class HomeConfigStore(
         // Crash capture with a private-storage fallback: shared
         // storage may be unavailable exactly when the launcher is
         // crash-looping. Fail-safe; never blocks store creation.
-        runCatching {
-            DikcizCrashHandler.install(logDirectory, File(context.filesDir, "logs"))
+        if (context != null) {
+            runCatching {
+                DikcizCrashHandler.install(
+                    logDirectory,
+                    File(environment.appPrivateFilesDir, "logs"),
+                )
+            }
         }
     }
     val themeDirectory: File = File(
@@ -65,7 +77,7 @@ internal class HomeConfigStore(
         "$configurationDirectoryName/$WIDGET_LIBRARY_DIRECTORY_NAME",
     )
     private val htmlWidgetLibrary by lazy {
-        DikcizHtmlWidgetLibrary(context, widgetLibraryDirectory)
+        DikcizHtmlWidgetLibrary(environment, widgetLibraryDirectory)
     }
     private val pagesDirectory = File(
         sharedStorageRoot(),
@@ -77,18 +89,12 @@ internal class HomeConfigStore(
         "$configurationDirectoryName/$STARTER_IDENTITY_FILE_NAME",
     )
 
-    fun hasSharedStorageAccess(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            return context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
-                PackageManager.PERMISSION_GRANTED
-        }
-        return Environment.isExternalStorageManager()
-    }
+    fun hasSharedStorageAccess(): Boolean = environment.hasSharedStorageAccess()
 
     fun <T> withConfigurationLock(operation: () -> T): T = synchronized(CONFIGURATION_LOCK, operation)
 
     fun loadOrCreate(): HomeConfiguration = withConfigurationLock {
-        if (storageRootOverride == null && DikcizBackups.blocksConfiguration(context)) {
+        if (!environment.isOverrideRoot && DikcizBackups.blocksConfiguration(environment)) {
             throw HomeConfigException("Restore recovery is pending. Open Frecency Home to finish recovery.")
         }
         loadStoredConfiguration()
@@ -102,7 +108,9 @@ internal class HomeConfigStore(
         ensurePublicDirectory(themeDirectory, "themes")
         ensurePublicDirectory(widgetLibraryDirectory, WIDGET_LIBRARY_DIRECTORY_NAME)
         ensureWallpaperDirectory()
-        htmlWidgetLibrary.installBundledPackages()
+        // Bundled library maintenance is deliberately NOT here:
+        // it is Tier-0 quarantined background work after the first
+        // frame (P1-T2), never a cold-start load dependency.
         if (!configurationFile.exists()) {
             saveBundledStarter()
         } else {
@@ -159,17 +167,36 @@ internal class HomeConfigStore(
     ): HomeConfiguration {
         val result = DikcizBundledWidgetRefresh.refreshPlaced(
             configuration,
-            DikcizBundledWidgetRefresh.currentAssetSources(context),
+            DikcizBundledWidgetRefresh.currentAssetSources(environment.openAsset),
         )
         if (!result.changed) {
             return configuration
         }
+        // Consent carry-over needs the private data-surface
+        // store; without a Context (pure-JVM staging/tests) keep
+        // the on-disk source rather than refreshing unmigrated.
+        val appContext = context ?: return configuration
+        // State-mutation runCatching audit (P1-T4): consent
+        // carry-over failure is logged with its disposition —
+        // loading continues and the Allow card re-prompts, which
+        // is the safe fallback; it must not silently strand or
+        // silently grant consent.
         runCatching {
-            DikcizDataSurface.attach(context)
+            DikcizDataSurface.attach(appContext)
             DikcizDataSurface.transactUpdate(null) { state ->
                 DikcizBundledWidgetRefresh.migrateConsents(
                     state,
                     result.migrations,
+                )
+            }
+        }.onFailure { exception ->
+            runCatching {
+                DikcizLogger("HomeConfigStore", logDirectory).warn(
+                    "bundled_widget_consent_migration_failed",
+                    mapOf(
+                        "error_class" to exception::class.java.simpleName,
+                        "disposition" to "load_continues_allow_card_fallback",
+                    ),
                 )
             }
         }
@@ -203,7 +230,12 @@ internal class HomeConfigStore(
     }
 
     fun loadBundledConfiguration(): HomeConfiguration {
-        return DikcizStarterApps.populate(context, parseConfiguration(readBundledConfiguration()))
+        val parsed = parseConfiguration(readBundledConfiguration())
+        return if (context != null) {
+            DikcizStarterApps.populate(context, parsed)
+        } else {
+            parsed
+        }
     }
 
     /**
@@ -312,8 +344,32 @@ internal class HomeConfigStore(
         return configuration
     }
 
+    /**
+     * Explicit bundled-library maintenance (picker refresh, reset,
+     * post-first-frame background pass). Never throws; failures
+     * land in [LibraryQuarantineReport].
+     */
+    fun installBundledPackages() {
+        if (!hasSharedStorageAccess()) return
+        // Last-good read-only (B1): library maintenance writes the
+        // live tree, so it waits until the fallback clears. The
+        // never-throw contract is preserved by skipping, and the
+        // next picker/maintenance pass after recovery re-runs it.
+        if (DikcizLastGoodGuard.isActive && !environment.isOverrideRoot) return
+        runCatching { ensurePublicDirectory(widgetLibraryDirectory, WIDGET_LIBRARY_DIRECTORY_NAME) }
+        htmlWidgetLibrary.installBundledPackages()
+    }
+
     fun htmlWidgetPackages(): List<DikcizHtmlWidgetPackage> {
         requireSharedStorageAccess()
+        // Picker/command surface, not the load path: seeding here
+        // preserves the always-seeded guarantee without putting
+        // maintenance back on cold start. Never throws. While the
+        // last-good fallback is active this is a pure read: the
+        // seeding write waits for recovery (B1).
+        if (!DikcizLastGoodGuard.isActive || environment.isOverrideRoot) {
+            htmlWidgetLibrary.installBundledPackages()
+        }
         return htmlWidgetLibrary.listPackages()
     }
 
@@ -327,10 +383,11 @@ internal class HomeConfigStore(
         packageID: String,
     ): DikcizHtmlWidgetPackage {
         requireSharedStorageAccess()
+        if (!environment.isOverrideRoot) {
+            DikcizLastGoodGuard.requireWritable("widget library save")
+        }
         return htmlWidgetLibrary.savePackage(widget, packageID)
     }
-
-
 
     /**
      * The one structural-mutation choke point. [undo] is required with
@@ -350,7 +407,33 @@ internal class HomeConfigStore(
         undo: DikcizUndoContext,
         knownBefore: HomeConfiguration? = null,
     ) = withConfigurationLock {
+        requireLastGoodWritable(undo)
         saveStoredConfiguration(configuration, undo, knownBefore)
+    }
+
+    /**
+     * Last-good read-only gate (B1) at the one structural-mutation
+     * choke point: UI edits, settings dialogs and MCP config
+     * writes all land here, so none of them can overwrite the
+     * corrupt live tree from the snapshot without the explicit
+     * Keep confirmation. Exempt, by construction not by actor
+     * claim: staged/override trees (backup preview, tests — not
+     * the live home), the explicit Keep write
+     * ([DikcizLastGoodGuard.withExplicitRecovery]), and load-time
+     * system migrations, which only run over a live tree that just
+     * parsed cleanly and are part of that load succeeding (the
+     * fallback clears when it renders). Seed saves are NOT exempt:
+     * a vanished config file must not silently re-seed over the
+     * fallback either.
+     */
+    private fun requireLastGoodWritable(undo: DikcizUndoContext) {
+        if (environment.isOverrideRoot) return
+        if (undo.actorKind == "system" &&
+            undo.commandType in LAST_GOOD_EXEMPT_SYSTEM_COMMANDS
+        ) {
+            return
+        }
+        DikcizLastGoodGuard.requireWritable("configuration save")
     }
 
     // detekt: cleanup-rethrow - any tree-write failure restores the pre-image (or leaves the journal entry for startup recovery), then rethrows
@@ -370,7 +453,7 @@ internal class HomeConfigStore(
             )
         }
         ensureConfigurationDirectory()
-        if (storageRootOverride != null || undo.skipJournalReason != null) {
+        if (environment.isOverrideRoot || undo.skipJournalReason != null) {
             writeConfigurationTree(configuration)
             markStarterSuperseded()
             return
@@ -412,7 +495,7 @@ internal class HomeConfigStore(
             writeConfigurationTree(configuration)
             markStarterSuperseded()
             DikcizUndo.suppressedExternalRevision = afterRevision
-            if (existedBefore) {
+            if (existedBefore && context != null) {
                 DikcizAudit.recordSystemEvent("undoPreimageUnavailable", undo.commandType)
             }
             return
@@ -439,7 +522,7 @@ internal class HomeConfigStore(
             DikcizUndo.suppressedExternalRevision = afterRevision
             return
         }
-        val journal = DikcizUndo.attach(context.filesDir)
+        val journal = DikcizUndo.attach(environment.appPrivateFilesDir)
         val entry = try {
             journal.prepare(undo, beforeDocument, afterRevision)
         } catch (exception: DikcizUndoException) {
@@ -475,11 +558,13 @@ internal class HomeConfigStore(
         entry?.let { journal.mark(it, DikcizUndoJournal.STATE_COMMITTED) }
         // Change feed (T2): structural saves are journal-always events
         // with metadata only. Emitted after commit, never on failure.
-        DikcizChangeFeed.configChanged(
-            context, undo.actorLabel, undo.commandType, beforeRevision,
-            afterRevision, entry?.undoId, configuration.pages.size,
-            configuration.pages.sumOf { it.widgets.size },
-        )
+        context?.let { liveContext ->
+            DikcizChangeFeed.configChanged(
+                liveContext, undo.actorLabel, undo.commandType, beforeRevision,
+                afterRevision, entry?.undoId, configuration.pages.size,
+                configuration.pages.sumOf { it.widgets.size },
+            )
+        }
     }
 
     /** Expanded current document, or null when absent/unreadable. */
@@ -541,7 +626,7 @@ internal class HomeConfigStore(
             ) {
                 return
             }
-            val preserved = DikcizUndo.attach(context.filesDir).appendCommitted(
+            val preserved = DikcizUndo.attach(environment.appPrivateFilesDir).appendCommitted(
                 if (suppressedInternalSave) {
                     DikcizUndoContext(
                         actorLabel = "system:configOverwrite",
@@ -573,7 +658,7 @@ internal class HomeConfigStore(
             return
         }
         if (suppressedInternalSave) return
-        val entry = DikcizUndo.attach(context.filesDir).appendCommitted(
+        val entry = DikcizUndo.attach(environment.appPrivateFilesDir).appendCommitted(
             DikcizUndoContext(
                 actorLabel = "externalFile:config",
                 actorKind = "externalFile",
@@ -603,8 +688,8 @@ internal class HomeConfigStore(
      * path instead of rendering a mixed tree.
      */
     fun recoverUndoJournal(): String? = withConfigurationLock {
-        if (storageRootOverride != null) return@withConfigurationLock null
-        val journal = DikcizUndo.attach(context.filesDir)
+        if (environment.isOverrideRoot) return@withConfigurationLock null
+        val journal = DikcizUndo.attach(environment.appPrivateFilesDir)
         val currentRevision = currentDocumentOrNull()
             ?.let { DikcizCanonicalJson.structuralRevision(it) }
         DikcizUndoRecovery.recover(journal, currentRevision) { _, document ->
@@ -628,7 +713,7 @@ internal class HomeConfigStore(
         previous: HomeConfiguration,
         current: HomeConfiguration,
     ) {
-        if (storageRootOverride != null) return
+        if (environment.isOverrideRoot) return
         val beforeDocument = configurationDocument(previous)
         val afterRevision = DikcizCanonicalJson.structuralRevision(
             configurationDocument(current),
@@ -636,7 +721,7 @@ internal class HomeConfigStore(
         val beforeRevision = DikcizCanonicalJson.structuralRevision(beforeDocument)
         if (beforeRevision == afterRevision) return
         if (DikcizUndo.consumeSuppressedExternalRevision(afterRevision)) return
-        val entry = DikcizUndo.attach(context.filesDir).appendCommitted(
+        val entry = DikcizUndo.attach(environment.appPrivateFilesDir).appendCommitted(
             DikcizUndoContext(
                 actorLabel = "externalFile:config",
                 actorKind = "externalFile",
@@ -646,11 +731,13 @@ internal class HomeConfigStore(
             beforeDocument,
             afterRevision,
         )
-        DikcizChangeFeed.configChanged(
-            context, "externalFile:config", "externalEdit", beforeRevision,
-            afterRevision, entry?.undoId, current.pages.size,
-            current.pages.sumOf { it.widgets.size },
-        )
+        context?.let { liveContext ->
+            DikcizChangeFeed.configChanged(
+                liveContext, "externalFile:config", "externalEdit", beforeRevision,
+                afterRevision, entry?.undoId, current.pages.size,
+                current.pages.sumOf { it.widgets.size },
+            )
+        }
     }
 
     /**
@@ -658,6 +745,12 @@ internal class HomeConfigStore(
      * page and widget documents before the destination renders.
      */
     fun saveSelectedPage(configuration: HomeConfiguration) = withConfigurationLock {
+        // Page selection is a live-tree write like any other (B1):
+        // swiping pages on the read-only snapshot must not rewrite
+        // the manifest of the corrupt tree.
+        if (!environment.isOverrideRoot) {
+            DikcizLastGoodGuard.requireWritable("selected-page save")
+        }
         val latest = loadOrCreate()
         saveSelectedPageManifest(latest.copy(selectedPageID = configuration.selectedPageID))
     }
@@ -691,6 +784,115 @@ internal class HomeConfigStore(
     fun readLoggingConfiguration(): DikcizLoggingConfiguration {
         requireSharedStorageAccess()
         return readJsonDocument(configurationFile, CONFIGURATION_FILE_NAME).parseLogging()
+    }
+
+    /** App-private tree-complete last-good snapshot (P1-T3). */
+    val lastGoodSnapshotFile: File
+        get() = File(environment.appPrivateFilesDir, LAST_GOOD_SNAPSHOT_FILE_NAME)
+
+    /**
+     * Persist the expanded canonical document of a configuration
+     * that has just rendered cleanly for the user. Provenance
+     * invariant: callers invoke this ONLY after a clean,
+     * user-rendered first-frame home load — never from a
+     * background/MCP write path — so the snapshot always describes
+     * a home the owner actually saw working. The SHA-256 stamp is
+     * corruption detection, not tamper-proofing (NB2). Atomic
+     * temp+rename via [DikcizAtomicFiles]; unchanged documents are
+     * not rewritten. Never throws into the render path.
+     */
+    fun recordRenderedLastGood(configuration: HomeConfiguration): Boolean =
+        runCatching {
+            // Provenance (B1): the snapshot itself is never a
+            // "clean rendered load" worth re-recording.
+            if (DikcizLastGoodGuard.isActive) return@runCatching false
+            val document = configurationDocument(configuration)
+            val canonical = DikcizCanonicalJson.canonicalize(document)
+            val existing = readLastGoodDocument()
+            if (existing != null &&
+                DikcizCanonicalJson.canonicalize(existing) == canonical
+            ) {
+                return@runCatching true
+            }
+            val wrapper = JSONObject()
+                .put(LAST_GOOD_VERSION_KEY, LAST_GOOD_VERSION)
+                .put(
+                    LAST_GOOD_SHA256_KEY,
+                    DikcizCanonicalJson.sha256Hex(
+                        canonical.toByteArray(StandardCharsets.UTF_8),
+                    ),
+                )
+                .put(LAST_GOOD_DOCUMENT_KEY, document)
+            DikcizAtomicFiles.write(
+                lastGoodSnapshotFile,
+                wrapper.toString().toByteArray(StandardCharsets.UTF_8),
+            )
+            true
+        }.getOrDefault(false)
+
+    /**
+     * Validated last-good document, or null when absent, corrupt,
+     * checksum-mismatched, or no longer a valid configuration.
+     */
+    fun readLastGoodDocument(): JSONObject? {
+        val file = lastGoodSnapshotFile
+        if (!DikcizAtomicFiles.exists(file)) return null
+        if (file.length() > MAXIMUM_CONFIGURATION_DOCUMENT_BYTES * 2L) return null
+        return runCatching {
+            val wrapper = JSONObject(
+                DikcizAtomicFiles.readBounded(
+                    file,
+                    MAXIMUM_CONFIGURATION_DOCUMENT_BYTES * 2,
+                ).toString(StandardCharsets.UTF_8),
+            )
+            if (wrapper.optInt(LAST_GOOD_VERSION_KEY, -1) != LAST_GOOD_VERSION) {
+                return@runCatching null
+            }
+            val document = wrapper.optJSONObject(LAST_GOOD_DOCUMENT_KEY)
+                ?: return@runCatching null
+            val expected = wrapper.optString(LAST_GOOD_SHA256_KEY)
+            val actual = DikcizCanonicalJson.sha256Hex(
+                DikcizCanonicalJson.canonicalize(document)
+                    .toByteArray(StandardCharsets.UTF_8),
+            )
+            if (expected != actual) null else document
+        }.getOrNull()
+    }
+
+    fun readLastGoodConfiguration(): HomeConfiguration? {
+        val document = readLastGoodDocument() ?: return null
+        return try {
+            validateConfigurationDocument(document)
+        // detekt: invalid last-good document means no fallback; fatal panel is the disposition
+        } catch (ignored: HomeConfigException) {
+            null
+        }
+    }
+
+    /** Last-good configuration, or a structured failure for the panel. */
+    fun requireLastGoodConfiguration(): HomeConfiguration =
+        readLastGoodConfiguration() ?: throw HomeConfigException(
+            "No valid last-good snapshot is available " +
+                "(${lastGoodSnapshotFile.absolutePath} missing or damaged)",
+        )
+
+    /**
+     * Promote the last-good document to the live tree through the
+     * normal strict replace path (undo journal included whenever a
+     * readable pre-image exists).
+     */
+    fun keepLastGoodPermanently(undo: DikcizUndoContext): HomeConfiguration {
+        val document = readLastGoodDocument()
+            ?: throw HomeConfigException(
+                "No valid last-good snapshot is available to keep",
+            )
+        // The one explicit recovery write the read-only guard
+        // admits; undo journaling inside the strict replace path
+        // is unchanged, so Keep stays undoable whenever a readable
+        // pre-image exists.
+        return DikcizLastGoodGuard.withExplicitRecovery {
+            replaceConfigurationDocument(document, undo)
+        }
     }
 
     fun readConfigurationDocument(): JSONObject {
@@ -820,26 +1022,18 @@ internal class HomeConfigStore(
     }
 
     private fun readBundledConfiguration(): String {
-        return context.assets.open(BUNDLED_CONFIGURATION_FILE_NAME)
+        return environment.openAsset(BUNDLED_CONFIGURATION_FILE_NAME)
             .bufferedReader(StandardCharsets.UTF_8)
             .use { it.readText() }
     }
 
-    // detekt: boundary - any atomic-write failure converts to HomeConfigException, with failWrite cleanup on the write path
+    // detekt: boundary - any atomic-write failure converts to HomeConfigException
     @Suppress("TooGenericExceptionCaught")
     private fun writeAtomicFile(target: File, content: String) {
         target.parentFile?.let { parent -> ensurePublicDirectory(parent, parent.name) }
-        val atomicFile = AtomicFile(target)
-        val output = try {
-            atomicFile.startWrite()
-        } catch (exception: Exception) {
-            throw configurationWriteFailure(target, exception)
-        }
         try {
-            output.write(content.toByteArray(StandardCharsets.UTF_8))
-            atomicFile.finishWrite(output)
+            DikcizAtomicFiles.write(target, content.toByteArray(StandardCharsets.UTF_8))
         } catch (exception: Exception) {
-            atomicFile.failWrite(output)
             throw configurationWriteFailure(target, exception)
         }
     }
@@ -1036,7 +1230,6 @@ internal class HomeConfigStore(
 
     private fun pageDirectory(pageID: String): File = File(pagesDirectory, pageID)
 
-
     private fun widgetDirectory(pageID: String): File = File(pageDirectory(pageID), WIDGETS_DIRECTORY_NAME)
 
     private fun parseConfiguration(rawConfiguration: String): HomeConfiguration {
@@ -1150,13 +1343,6 @@ internal class HomeConfigStore(
         )
     }
 
-
-
-
-
-
-
-
     /**
      * Returns null for a subscription to a removed event (0.53
      * sensor/location/health/SMS/phone/media/clipboard/bluetooth/
@@ -1215,7 +1401,6 @@ internal class HomeConfigStore(
         )
     }
 
-
     private fun JSONObject.optionalAutomationPackageNames(context: String): List<String> {
         if (!has(AUTOMATION_PACKAGES_KEY)) {
             return emptyList()
@@ -1248,7 +1433,6 @@ internal class HomeConfigStore(
             }
         }
     }
-
 
     private fun validateAutomationSubscriptionShape(
         context: String,
@@ -1696,7 +1880,6 @@ internal class HomeConfigStore(
             locked = optionalBoolean(DikcizStyleCodec.LOCKED_KEY, context),
         )
     }
-
 
     private fun JSONObject.parseSuggestionsWidget(
         context: String,
@@ -2805,10 +2988,7 @@ internal class HomeConfigStore(
         }
     }
 
-    @Suppress("DEPRECATION")
-    private fun sharedStorageRoot(): File {
-        return storageRootOverride ?: Environment.getExternalStorageDirectory()
-    }
+    private fun sharedStorageRoot(): File = environment.sharedStorageRoot
 
     private fun resolveConfigurationDirectoryName(): String {
         // Synchronized across instances: HomeConfigStore is created
@@ -2868,6 +3048,11 @@ internal class HomeConfigStore(
         const val LEGACY_CONFIGURATION_DIRECTORY_NAME = "Dikciz"
         const val STARTER_IDENTITY_FILE_NAME = ".bundled-starter"
         const val CONFIGURATION_FILE_NAME = "config.json"
+        const val LAST_GOOD_SNAPSHOT_FILE_NAME = "last-good-snapshot.json"
+        private const val LAST_GOOD_VERSION = 1
+        private const val LAST_GOOD_VERSION_KEY = "version"
+        private const val LAST_GOOD_SHA256_KEY = "sha256"
+        private const val LAST_GOOD_DOCUMENT_KEY = "document"
         const val LOGS_DIRECTORY_NAME = "logs"
         const val THEMES_DIRECTORY_NAME = "themes"
         const val WIDGET_LIBRARY_DIRECTORY_NAME = "widget-library"
@@ -2908,6 +3093,12 @@ internal class HomeConfigStore(
         private const val HTML_WIDGET_TYPE = "html"
         private const val HARD_MAXIMUM_COMPONENT_CHARACTERS = 8_192
         const val MAXIMUM_CONFIGURATION_DOCUMENT_BYTES = 8_388_608
+        // Load-time system migrations exempt from the last-good
+        // read-only gate (see requireLastGoodWritable).
+        private val LAST_GOOD_EXEMPT_SYSTEM_COMMANDS = setOf(
+            "htmlWidgetStateMigration",
+            "bundledWidgetRefresh",
+        )
         const val MAXIMUM_AUTOMATION_SUBSCRIPTIONS = 128
         private const val HARD_MAXIMUM_IDENTIFIER_CHARACTERS = 256
         private const val HARD_MAXIMUM_PAGE_COUNT = 256

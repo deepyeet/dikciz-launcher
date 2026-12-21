@@ -21,6 +21,22 @@ class DikcizUserErrorTest {
     }
 
     @Test
+    fun homeConfigExceptionIsTwoLayer() {
+        val message = DikcizUserErrors.twoLayer(
+            HomeConfigException(
+                "/sdcard/Frecency/pages/home/page.json: invalid widget",
+            ),
+            "Frecency could not load its config",
+        )
+        // Plain headline + next step; raw path only in details.
+        assertFalse(message.headline.contains("/sdcard"))
+        assertTrue(message.headline.contains("could not load"))
+        assertTrue(message.nextStep.contains("Safe Mode"))
+        assertTrue(message.nextStep.contains("restore a backup"))
+        assertTrue(message.technicalDetail.contains("/sdcard/Frecency"))
+    }
+
+    @Test
     fun rawIoMessageNeverReachesTheOwner() {
         val rendered = DikcizUserErrors.message(
             IOException("/sdcard/Dikciz/config.json (Permission denied)"),

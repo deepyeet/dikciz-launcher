@@ -7,7 +7,7 @@ import org.fossify.home.BuildConfig
 
 /**
  * Last-resort crash capture: writes the stack trace to
- * /sdcard/Dikciz/logs/crash-*.log before delegating to the previous
+ * the log directory (crash-*.log) before delegating to the previous
  * handler (the process still dies; this only makes the next brief
  * MCP/file uptime enough to read why). If shared storage is
  * unavailable (permission trimmed/revoked), falls back to the
@@ -34,6 +34,12 @@ internal object DikcizCrashHandler {
     @Volatile
     private var installed = false
 
+    // One process death records one crash (review NB3): several
+    // threads dying together must not arm the crash-loop guard
+    // from a single incident.
+    private val crashRecorded =
+        java.util.concurrent.atomic.AtomicBoolean(false)
+
     @Volatile
     private var primaryDirectory: File? = null
 
@@ -57,6 +63,9 @@ internal object DikcizCrashHandler {
                 if (installed) return
                 val previous = Thread.getDefaultUncaughtExceptionHandler()
                 Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+                    if (crashRecorded.compareAndSet(false, true)) {
+                        DikcizCrashLoopGuard.recordProcessCrash()
+                    }
                     runCatching {
                         val primary = primaryDirectory
                         // Flush queued log records (bounded) so the

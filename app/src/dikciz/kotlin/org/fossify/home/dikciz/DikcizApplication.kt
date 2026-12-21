@@ -12,6 +12,33 @@ import org.fossify.commons.FossifyApp
 internal class DikcizApplication : FossifyApp() {
     override fun onCreate() {
         super.onCreate()
+        // P1-T4: crash capture + crash-loop guard install FIRST,
+        // before any subsystem attach can crash. Both write only
+        // to app-private filesDir/logs + crash-loop-state.json, so
+        // they need zero storage permission and zero storage-mode
+        // resolution. Later installs (logger/config store) refresh
+        // the primary log directory to shared storage, keeping the
+        // private directory as fallback.
+        runCatching {
+            val info = packageManager.getPackageInfo(packageName, 0)
+            val versionCode = if (android.os.Build.VERSION.SDK_INT >=
+                android.os.Build.VERSION_CODES.P
+            ) {
+                info.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                info.versionCode.toLong()
+            }
+            DikcizCrashLoopGuard.attach(
+                filesDir,
+                versionCode,
+                info.lastUpdateTime,
+            )
+        }
+        DikcizCrashHandler.install(
+            java.io.File(filesDir, "logs"),
+            java.io.File(filesDir, "logs"),
+        )
         DikcizFileCommands.attach(this)
         DikcizBackups.attach(this)
         DikcizPolicy.attach(this)

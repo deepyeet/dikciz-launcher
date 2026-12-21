@@ -1,7 +1,6 @@
 package org.fossify.home.dikciz
 
 import android.content.Context
-import android.util.AtomicFile
 import java.io.File
 import java.nio.charset.StandardCharsets
 import org.json.JSONException
@@ -18,10 +17,57 @@ internal data class DikcizHtmlWidgetPackage(
     val defaultHeightMode: HtmlWidgetHeightMode,
 )
 
+/**
+ * Observable record of bundled-library packages quarantined by
+ * Tier-0 maintenance (P1-T2): the package was skipped, its on-disk
+ * copy left untouched, and Home kept loading. Surfaced in
+ * Diagnostics; deduplicated by package + reason so repeated
+ * maintenance passes do not grow it without bound.
+ */
+internal object LibraryQuarantineReport {
+    internal data class Entry(
+        val packageID: String,
+        val reason: String,
+        val atMilliseconds: Long,
+    )
+
+    private val entries = mutableListOf<Entry>()
+
+    @Synchronized
+    fun record(packageID: String, reason: String) {
+        val bounded = reason.take(512)
+        if (entries.any { it.packageID == packageID && it.reason == bounded }) {
+            return
+        }
+        entries += Entry(packageID, bounded, System.currentTimeMillis())
+        while (entries.size > 64) entries.removeAt(0)
+    }
+
+    @Synchronized
+    fun snapshot(): List<Entry> = entries.toList()
+
+    @Synchronized
+    fun clear() = entries.clear()
+}
+
 internal class DikcizHtmlWidgetLibrary(
-    private val context: Context,
+    private val environment: HomeStorageEnvironment,
     private val directory: File,
 ) {
+    // Compatibility constructor: the library only ever opens
+    // bundled assets through the environment, so build it without
+    // touching Context storage APIs (JVM tests pass a stub
+    // Context whose storage getters throw).
+    constructor(context: Context, directory: File) : this(
+        HomeStorageEnvironment(
+            sharedStorageRoot = directory.parentFile ?: directory,
+            appPrivateFilesDir = directory,
+            hasSharedStorageAccess = { true },
+            openAsset = { name -> context.assets.open(name) },
+        ),
+        directory,
+    )
+
     /**
      * Seed or refresh every bundled package from APK assets.
      *
@@ -34,52 +80,173 @@ internal class DikcizHtmlWidgetLibrary(
      * set) is left byte-identical. Files are written atomically
      * and only when their content differs.
      */
+    /**
+     * Tier-0 quarantine (P1-T2): this maintenance pass MUST NEVER
+     * throw. It runs off the cold-start load path, and every
+     * per-package failure — interrupted-replacement recovery,
+     * asset read, oversized/corrupt on-disk copy, atomic replace —
+     * quarantines that one package (recorded in
+     * [LibraryQuarantineReport], existing target restored/left
+     * untouched) and continues with its siblings. The 0.106.0
+     * brick was exactly this pass throwing into config load.
+     */
+    // detekt: boundary - per-package quarantine: any failure is recorded and skipped, never thrown into Home
+    @Suppress("TooGenericExceptionCaught")
     fun installBundledPackages() {
-        ensureDirectory(directory, DIRECTORY_LABEL)
-        BUNDLED_PACKAGE_IDS.forEach { packageID ->
-            recoverInterruptedReplacement(packageID)
-            val target = packageDirectory(packageID)
-            val assetFiles = PACKAGE_FILE_NAMES.associateWith { name ->
-                context.assets.open("$ASSET_DIRECTORY/$packageID/$name")
-                    .bufferedReader(StandardCharsets.UTF_8)
-                    .use { reader -> reader.readText() }
-            }
-            if (!target.exists()) {
-                ensureDirectory(target, packageID)
-                assetFiles.forEach { (name, content) ->
-                    writeAtomicFile(File(target, name), content)
-                }
-                return@forEach
-            }
-            // Present but unreadable is corrupt/edited, not absent:
-            // leave it alone (recoverInterruptedReplacement above
-            // already validated readable packages).
-            val existing = existingSource(target, packageID)
-                ?: return@forEach
-            val current = DikcizBundledWidgetRefresh.BundledSource(
-                packageId = packageID,
-                html = assetFiles.getValue(HTML_FILE_NAME),
-                css = assetFiles.getValue(CSS_FILE_NAME),
-                javascript = assetFiles.getValue(JAVASCRIPT_FILE_NAME),
+        try {
+            ensureDirectory(directory, DIRECTORY_LABEL)
+        } catch (exception: Exception) {
+            LibraryQuarantineReport.record(
+                DIRECTORY_LABEL,
+                exception.message ?: exception::class.java.simpleName,
             )
-            if (!DikcizBundledWidgetRefresh.libraryShouldWrite(
+            return
+        }
+        BUNDLED_PACKAGE_IDS.forEach { packageID ->
+            var target: File? = null
+            var existedBefore = false
+            var snapshot: Map<String, PackageFileSnapshot>? = null
+            try {
+                // Directory resolution and snapshotting are inside
+                // the quarantine try too: no per-package step may
+                // throw out of this pass (review NB1).
+                val resolved = packageDirectory(packageID)
+                target = resolved
+                existedBefore = resolved.exists()
+                snapshot = if (existedBefore) {
+                    snapshotPackage(resolved)
+                } else {
+                    null
+                }
+                installBundledPackage(packageID, resolved)
+            } catch (exception: Exception) {
+                val resolvedTarget = target
+                LibraryQuarantineReport.record(
                     packageID,
-                    existing,
-                    current,
+                    exception.message ?: exception::class.java.simpleName,
                 )
-            ) {
-                // Owner-edited (or unreadable) library copy: the
-                // library is the picker's stock, but an edit is
-                // still the owner's; never overwrite it.
-                return@forEach
+                if (resolvedTarget != null && snapshot != null) {
+                    restorePackageSnapshot(resolvedTarget, snapshot)
+                } else if (resolvedTarget != null &&
+                    !existedBefore && resolvedTarget.exists()
+                ) {
+                    resolvedTarget.deleteRecursively()
+                }
             }
+        }
+    }
+
+    private fun installBundledPackage(packageID: String, target: File) {
+        recoverInterruptedReplacement(packageID)
+        val assetFiles = PACKAGE_FILE_NAMES.associateWith { name ->
+            environment.openAsset("$ASSET_DIRECTORY/$packageID/$name")
+                .bufferedReader(StandardCharsets.UTF_8)
+                .use { reader -> reader.readText() }
+        }
+        if (!target.exists()) {
+            ensureDirectory(target, packageID)
             assetFiles.forEach { (name, content) ->
+                writeAtomicFile(File(target, name), content)
+            }
+            return
+        }
+        val oversized = PACKAGE_FILE_NAMES.firstOrNull { name ->
+            File(target, name).length() > MAXIMUM_SOURCE_BYTES
+        }
+        if (oversized != null) {
+            throw HomeConfigException(
+                "$oversized exceeds the source size limit",
+            )
+        }
+        // Present but unreadable is corrupt/edited, not absent:
+        // leave it alone (recoverInterruptedReplacement above
+        // already validated readable packages).
+        val existing = existingSource(target, packageID) ?: return
+        val current = DikcizBundledWidgetRefresh.BundledSource(
+            packageId = packageID,
+            html = assetFiles.getValue(HTML_FILE_NAME),
+            css = assetFiles.getValue(CSS_FILE_NAME),
+            javascript = assetFiles.getValue(JAVASCRIPT_FILE_NAME),
+        )
+        if (!DikcizBundledWidgetRefresh.libraryShouldWrite(
+                packageID,
+                existing,
+                current,
+            )
+        ) {
+            // Owner-edited (or unreadable) library copy: the
+            // library is the picker's stock, but an edit is
+            // still the owner's; never overwrite it.
+            return
+        }
+        assetFiles.forEach { (name, content) ->
+            val file = File(target, name)
+            val onDisk = runCatching {
+                file.readText(StandardCharsets.UTF_8)
+            }.getOrNull()
+            if (onDisk != content) {
+                writeAtomicFile(file, content)
+            }
+        }
+    }
+
+    /**
+     * Pre-maintenance state of one package file. Absent and
+     * unreadable are distinct (review NB1): conflating them let a
+     * failed pass delete an owner file it merely could not read
+     * (oversized, transient IO error).
+     */
+    private sealed interface PackageFileSnapshot {
+        data object Absent : PackageFileSnapshot
+        data object Unreadable : PackageFileSnapshot
+        data class Present(val content: String) : PackageFileSnapshot
+    }
+
+    private fun snapshotPackage(
+        target: File,
+    ): Map<String, PackageFileSnapshot> =
+        PACKAGE_FILE_NAMES.associateWith { name ->
+            val file = File(target, name)
+            when {
+                !file.exists() -> PackageFileSnapshot.Absent
+                !file.isFile || file.length() > MAXIMUM_SOURCE_BYTES ->
+                    PackageFileSnapshot.Unreadable
+                else -> runCatching {
+                    PackageFileSnapshot.Present(
+                        file.readText(StandardCharsets.UTF_8),
+                    )
+                }.getOrDefault(PackageFileSnapshot.Unreadable)
+            }
+        }
+
+    private fun restorePackageSnapshot(
+        target: File,
+        snapshot: Map<String, PackageFileSnapshot>,
+    ) {
+        snapshot.forEach { (name, state) ->
+            runCatching {
                 val file = File(target, name)
-                val onDisk = runCatching {
-                    file.readText(StandardCharsets.UTF_8)
-                }.getOrNull()
-                if (onDisk != content) {
-                    writeAtomicFile(file, content)
+                when (state) {
+                    // Was absent before the pass: a file the pass
+                    // created is removed again.
+                    PackageFileSnapshot.Absent -> {
+                        if (file.isFile &&
+                            file.length() <= MAXIMUM_SOURCE_BYTES
+                        ) {
+                            file.delete()
+                        }
+                    }
+                    // Could not be read before the pass: never
+                    // delete or overwrite what we cannot account for.
+                    PackageFileSnapshot.Unreadable -> Unit
+                    is PackageFileSnapshot.Present -> {
+                        if (!file.isFile ||
+                            file.readText(StandardCharsets.UTF_8) !=
+                            state.content
+                        ) {
+                            writeAtomicFile(file, state.content)
+                        }
+                    }
                 }
             }
         }
@@ -151,10 +318,16 @@ internal class DikcizHtmlWidgetLibrary(
         return packageValue
     }
 
+    // detekt: boundary - one corrupt package must not hide healthy siblings from the picker
+    @Suppress("TooGenericExceptionCaught")
     private fun loadPackageOrNull(packageID: String): DikcizHtmlWidgetPackage? {
         return try {
             loadPackage(packageID)
-        } catch (ignored: HomeConfigException) {
+        } catch (exception: Exception) {
+            LibraryQuarantineReport.record(
+                packageID,
+                exception.message ?: exception::class.java.simpleName,
+            )
             null
         }
     }
@@ -321,9 +494,19 @@ internal class DikcizHtmlWidgetLibrary(
     }
 
     private fun validatePackageFiles(packageDirectory: File) {
+        // Crash-orphaned atomic-write temps are invisible here and
+        // cleaned up once old enough to be orphaned for certain
+        // (review B2): a temp left by a killed library write must
+        // never permanently quarantine the package. A young temp
+        // may belong to a live concurrent write; it is ignored,
+        // not deleted.
+        DikcizAtomicFiles.cleanupOrphanedTemporaries(packageDirectory)
         val files = packageDirectory.listFiles()
             ?: throw HomeConfigException("widget package files are unavailable")
         files.forEach { file ->
+            if (DikcizAtomicFiles.isTemporaryFile(file)) {
+                return@forEach
+            }
             if (!file.isFile || file.name !in PACKAGE_FILE_NAMES) {
                 throw HomeConfigException("widget package has an unsupported file: ${file.name}")
             }
@@ -444,9 +627,17 @@ internal class DikcizHtmlWidgetLibrary(
         if (!recovery.isDirectory) {
             throw HomeConfigException("widget package $label data is unavailable")
         }
+        DikcizAtomicFiles.cleanupOrphanedTemporaries(recovery)
         val files = recovery.listFiles()
             ?: throw HomeConfigException("widget package $label data is unavailable")
-        if (files.any { file -> !file.isFile || file.name !in RECOVERY_FILE_NAMES }) {
+        // Atomic-write temps inside a recovery directory are
+        // discardable like the package files themselves (B2);
+        // anything else unknown still refuses the discard.
+        if (files.any { file ->
+                !DikcizAtomicFiles.isTemporaryFile(file) &&
+                    (!file.isFile || file.name !in RECOVERY_FILE_NAMES)
+            }
+        ) {
             throw HomeConfigException("widget package $label data is unsafe to discard")
         }
         files.forEach { file ->
@@ -481,20 +672,12 @@ internal class DikcizHtmlWidgetLibrary(
         }
     }
 
-    // detekt: boundary - any atomic write failure converts to HomeConfigException with cause (failWrite on the write path)
+    // detekt: boundary - any atomic write failure converts to HomeConfigException with cause
     @Suppress("TooGenericExceptionCaught")
     private fun writeAtomicFile(target: File, content: String) {
-        val atomicFile = AtomicFile(target)
-        val output = try {
-            atomicFile.startWrite()
-        } catch (exception: Exception) {
-            throw HomeConfigException("could not save ${target.name}", exception)
-        }
         try {
-            output.write(content.toByteArray(StandardCharsets.UTF_8))
-            atomicFile.finishWrite(output)
+            DikcizAtomicFiles.write(target, content.toByteArray(StandardCharsets.UTF_8))
         } catch (exception: Exception) {
-            atomicFile.failWrite(output)
             throw HomeConfigException("could not save ${target.name}", exception)
         }
     }

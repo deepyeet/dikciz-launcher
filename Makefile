@@ -258,6 +258,15 @@ version: ## Print the launcher repository version
 release-apk: ensure-dev-image ## Build the signed Dikciz release APK into dist/ (needs SIGNING_KEY_ALIAS, SIGNING_KEY_PASSWORD, SIGNING_STORE_PASSWORD)
 	@[[ "$(DIKCIZ_RELEASE_KEYSTORE)" != /* && "$(DIKCIZ_RELEASE_KEYSTORE)" != *..* ]] || { printf '%s\n' "DIKCIZ_RELEASE_KEYSTORE must be a workspace-relative path" >&2; exit 1; }
 	@$(subst -w /work,-e SIGNING_KEY_ALIAS -e SIGNING_KEY_PASSWORD -e SIGNING_STORE_PASSWORD -e SIGNING_STORE_FILE=/work/$(DIKCIZ_RELEASE_KEYSTORE) -e DIKCIZ_RELEASE_CERT_SHA256=$(DIKCIZ_RELEASE_CERT_SHA256) -w /work,$(DEV_RUN)) bash scripts/frecency-release-apk.sh "$(DIKCIZ_RELEASE_APK)"
+# dikciz-widget-js is deliberately NOT a test-tooling dependency: its
+# divider assertion (tests/widget-js/frecency-apps.test.mjs:441) is red
+# at baseline pending owner confirmation of OD-M11 (P1.5-SPEC.md
+# sections 1.3/2), and known-red must never merge into blocking CI
+# (.github/workflows/pipeline.yml runs `make test-tooling` as the test
+# command). It stays runnable via the non-blocking test-widget-js
+# target below. Re-block condition: OD-M11 confirmed and the divider
+# resolution landed (suite green), then restore dikciz-widget-js to
+# this dependency list and drop test-widget-js.
 test-tooling: audit-compose dikciz-command-docs-test dikciz-search-docs-test dikciz-search-docs-check dikciz-search-parity dikciz-unit-test ## Check lab contracts, command docs, Dikciz unit tests and reversible upstream refresh
 	@$(DEV_RUN) bash scripts/test-upstream-refresh.sh
 check-images: emulator-ready ## Check both local lab images, installing the pinned release once the SDK license is accepted
@@ -328,6 +337,24 @@ dikciz-search-parity: ## Check JS widget scorer parity against the search-rankin
 		--user $(UID):$(GID) -e HOME=/tmp \
 		-v "$(CURDIR):/work:ro" -w /work \
 		$(DOCS_NODE_IMAGE) node scripts/check-search-ranking-parity.mjs
+
+.PHONY: dikciz-widget-js test-widget-js
+# P1-T5: frecency-apps widget gesture/init harness, same pinned
+# node image and read-only mount as the parity check. The 91-case
+# search-ranking parity corpus is dikciz-search-parity above;
+# this is the separate widget-js suite.
+# NON-BLOCKING until OD-M11 resolves: the divider assertion at
+# tests/widget-js/frecency-apps.test.mjs:441 is known-red at baseline
+# (pre-existing, not a P1 regression), so this suite is excluded from
+# blocking `make test-tooling` / CI. Run it explicitly via
+# test-widget-js; re-block (restore to test-tooling, drop
+# test-widget-js) once OD-M11 is confirmed and the suite is green.
+test-widget-js: dikciz-widget-js ## Run known-red widget JS tests (non-blocking, pending OD-M11)
+dikciz-widget-js: ## Run the frecency-apps widget JS tests
+	@docker run --rm --init --cap-drop ALL --security-opt no-new-privileges:true \
+		--user $(UID):$(GID) -e HOME=/tmp \
+		-v "$(CURDIR):/work:ro" -w /work \
+		$(DOCS_NODE_IMAGE) node --test tests/widget-js/frecency-apps.test.mjs
 
 .PHONY: dikciz-command-docs dikciz-command-docs-test dikciz-permission-docs dikciz-permission-docs-test
 

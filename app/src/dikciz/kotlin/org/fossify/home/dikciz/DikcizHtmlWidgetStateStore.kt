@@ -1,6 +1,5 @@
 package org.fossify.home.dikciz
 
-import android.util.AtomicFile
 import java.io.File
 import java.io.IOException
 import java.nio.charset.StandardCharsets
@@ -138,15 +137,10 @@ internal class DikcizHtmlWidgetStateStore(private val pagesDirectory: File) {
 
     private fun write(file: File, value: String) {
         if (file.exists() && file.length() <= MAXIMUM_STATE_BYTES && file.readText(StandardCharsets.UTF_8) == value) return
-        val atomic = AtomicFile(file)
-        val output = atomic.startWrite()
-        try {
-            output.write(value.toByteArray(StandardCharsets.UTF_8))
-            atomic.finishWrite(output)
-        } catch (exception: IOException) {
-            atomic.failWrite(output)
-            throw exception
-        }
+        // Pure-JVM atomic write (P1-T0 seam): android.util.AtomicFile
+        // is not mocked in unit tests, and this store sits on the
+        // HomeConfigStore save path the P1 suites exercise.
+        DikcizAtomicFiles.write(file, value.toByteArray(StandardCharsets.UTF_8))
     }
 
     private fun isOwned(directory: File, pageID: String): Boolean {

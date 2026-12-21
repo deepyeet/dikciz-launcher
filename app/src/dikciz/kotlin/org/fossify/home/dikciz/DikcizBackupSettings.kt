@@ -21,6 +21,8 @@ internal class DikcizBackupSettings(
 ) {
     private val handler = Handler(Looper.getMainLooper())
 
+    // detekt: UI boundary - a malformed preview surfaces as dialog text, never crashes the callback (P0-2)
+    @Suppress("TooGenericExceptionCaught")
     fun show(initialPath: String = "") {
         lateinit var dialog: AlertDialog
         val form = column()
@@ -93,7 +95,20 @@ internal class DikcizBackupSettings(
             execute(DikcizBackups.TYPE_PREVIEW, request) { result, error ->
                 if (!dialog.isShowing || restoring) return@execute
                 preview.isEnabled = true
-                if (error != null) feedback.text = error else confirm(result!!)
+                if (error != null) {
+                    feedback.text = error
+                } else {
+                    // P0-2: a malformed preview must surface as
+                    // dialog text, never crash the UI callback.
+                    try {
+                        confirm(result!!)
+                    } catch (exception: Exception) {
+                        feedback.text = DikcizUserErrors.message(
+                            exception,
+                            "Restore preview failed",
+                        )
+                    }
+                }
             }
         }
         dialog = DikcizDialogs.builder(context).setTitle("Backup and restore")
@@ -105,7 +120,6 @@ internal class DikcizBackupSettings(
         val form = column()
         val summary = TextView(context).apply {
             text = "${preview.getInt("pages")} pages · ${preview.getInt("widgets")} widgets\n" +
-                "${preview.getInt("scripts")} scripts\n" +
                 (if (preview.optBoolean("legacyChatIgnored")) "Legacy chat data in this archive will be ignored.\n" else "") +
                 (if (preview.optInt("version", 1) >= 2) "This replaces your home. " else "This replaces your home; directories outside the archive are preserved. ") +
                 "Control listener addresses and remote credentials stay unchanged. Restored pending app timers always require review and explicit rearming."
@@ -152,12 +166,14 @@ internal class DikcizBackupSettings(
             try {
                 val result = DikcizUiCommands.execute("settings:backups", type, request)
                 handler.post { complete(result, null) }
-            } catch (exception: DikcizAutomationRequestException) {
-                android.util.Log.e("DikcizBackups", "Backup operation failed: " + exception.javaClass.simpleName)
-                handler.post { complete(null, exception.message ?: "Backup operation failed. Check the passphrase and storage, then retry.") }
             } catch (exception: Exception) {
                 android.util.Log.e("DikcizBackups", "Backup operation failed: " + exception.javaClass.simpleName)
-                handler.post { complete(null, "Backup operation failed. Check the passphrase and storage, then retry.") }
+                handler.post {
+                    complete(
+                        null,
+                        DikcizUserErrors.message(exception, "Backup operation failed"),
+                    )
+                }
             } finally { request.remove("passphrase") }
         }
     }

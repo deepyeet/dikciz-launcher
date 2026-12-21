@@ -32,7 +32,7 @@ internal class DikcizOperationsTools(
                 handler.post { if (!activity.isFinishing && !activity.isDestroyed) done(result) }
             } catch (exception: Exception) {
                 android.util.Log.w("DikcizOperations", "Tools request failed: " + exception.javaClass.simpleName)
-                handler.post { status.text = exception.message ?: "Request failed. Refresh to retry." }
+                handler.post { status.text = DikcizUserErrors.message(exception, "Request failed") }
             }
         }
     }
