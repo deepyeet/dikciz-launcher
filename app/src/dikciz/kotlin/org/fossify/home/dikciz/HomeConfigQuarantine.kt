@@ -247,7 +247,7 @@ internal object HomeConfigQuarantine {
      */
     fun technicalDetail(raw: String?): String {
         val text = raw.orEmpty()
-            .replace(Regex("/(?:[^/\\s]+/)+"), "")
+            .replace(Regex("(?:^|(?<=\\s))/(?:[^/\\s]+/)+"), "")
             .replace(Regex("\\s+"), " ")
             .trim()
         return text.take(MAXIMUM_TECHNICAL_DETAIL_CHARACTERS)

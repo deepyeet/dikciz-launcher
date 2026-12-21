@@ -7502,6 +7502,11 @@ class DikcizHomeActivity : Activity() {
         if (actorMaySeeHidden()) emptySet() else hiddenPackages()
 
     internal fun enrichedWidgetDocument(page: HomePage, widget: HomeWidget): JSONObject {
+        if (widget is QuarantinedHomeWidget) {
+            // Redacted placeholder only (review NB2).
+            return DikcizWebWidgetContext.widgetDocument(page, widget)
+                .put(DikcizAutomationControlPlane.KEY_PAGE_ID, page.id)
+        }
         val document = DikcizWebWidgetContext.widgetDocument(
             page, widget, hiddenPackages = hiddenRedactionSet(),
         )
@@ -14390,7 +14395,9 @@ class DikcizHomeActivity : Activity() {
         // cleanup; only a non-twin removal releases one.
         val retainedAppWidgetIDs =
             updatedConfiguration.retainedProviderAppWidgetIDs()
-        val removedAppWidgetIDs = currentConfiguration.providerAppWidgetIDs()
+        // Review B5: diff retained (healthy + preserved) so a
+        // removed quarantined provider releases its binding.
+        val removedAppWidgetIDs = currentConfiguration.retainedProviderAppWidgetIDs()
             .filterNot(retainedAppWidgetIDs::contains)
         removedAppWidgetIDs.forEach(appWidgetHost::deleteAppWidgetId)
         if (removedAppWidgetIDs.isNotEmpty()) {

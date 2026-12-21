@@ -757,6 +757,12 @@ class HomeConfigQuarantineLoadSaveTest {
             .filter { it.commandType == "beforeQuarantine" }
         assertEquals(1, preQuarantine.size)
 
+        // A recovered pre-quarantine entry must also be
+        // invalidated by the barrier (review B4).
+        journal.mark(
+            preQuarantine.single(),
+            DikcizUndoJournal.STATE_RECOVERED,
+        )
         widgetFile(store, "home", "w1").apply {
             val corrupt = JSONObject(readText())
             corrupt.put("type", "bogusType")
@@ -787,6 +793,17 @@ class HomeConfigQuarantineLoadSaveTest {
             DikcizUndoJournal.STATE_INVALIDATED,
             invalidated.state,
         )
+        val barrier = entries.first {
+            it.commandType ==
+                DikcizUndoJournal.COMMAND_QUARANTINE_BARRIER
+        }
+        assertEquals(
+            DikcizUndoJournal.STATE_INVALIDATED,
+            barrier.state,
+        )
+        val reattached = DikcizUndo.attach(environment.appPrivateFilesDir)
+        assertTrue(reattached.isBarrierInvalidated(invalidated))
+        assertTrue(reattached.isBarrierInvalidated(barrier))
     }
 
     @Test
@@ -898,5 +915,183 @@ class HomeConfigQuarantineLoadSaveTest {
         )
         assertEquals(1, archiveSnapshots(environment).size)
         assertFalse(pageFile(store, "custom").exists())
+    }
+
+    @Test
+    fun replaceRepairingQuarantinedIdKeepsHealthyFile() {
+        // Review B1: configReplace with a repaired healthy w1 /
+        // custom must not delete the newly written healthy files.
+        val environment = environment()
+        val (store, clean) = seed(environment)
+        val cleanDocument = store.configurationDocument(clean)
+        val w1 = JSONObject(widgetFile(store, "home", "w1").readText())
+        w1.put("type", "bogusType")
+        widgetFile(store, "home", "w1").writeText(w1.toString(2))
+        pageFile(store, "custom").writeText("{broken page")
+        assertEquals(2, store.loadOrCreate().quarantineReport.count)
+        val after = store.replaceConfigurationDocument(
+            cleanDocument,
+            ownerUndo("configReplace"),
+            discardQuarantined = true,
+        )
+        assertTrue(after.quarantineReport.isEmpty)
+        assertTrue(widgetFile(store, "home", "w1").isFile)
+        assertTrue(pageFile(store, "custom").isFile)
+        val reloaded = store.loadOrCreate()
+        assertTrue(reloaded.quarantineReport.isEmpty)
+        assertEquals(
+            listOf("home", "custom"),
+            reloaded.pages.map { it.id },
+        )
+        assertTrue(
+            reloaded.pages.first { it.id == "home" }.widgets
+                .any { it.id == "w1" && it !is QuarantinedHomeWidget },
+        )
+    }
+
+    @Test
+    fun stringTypedRawNamespaceSurvivesUnrelatedSave() {
+        // Review B2: string/number/boolean/null raw namespaces
+        // round-trip exactly, never re-parsed unquoted.
+        val values = listOf<Any>("bad,value", 123, true, JSONObject.NULL)
+        for (value in values) {
+            val environment = environment()
+            val (store, _) = seed(environment)
+            val root = manifest(store)
+            launcher(root).put("chrome", value)
+            writeManifest(store, root)
+            val loaded = store.loadOrCreate()
+            assertEquals(
+                listOf("chrome"),
+                loaded.quarantinedNamespaces.map { it.key },
+            )
+            store.save(
+                loaded.copy(
+                    pages = loaded.pages.map {
+                        if (it.id == "custom") {
+                            it.copy(title = "Renamed")
+                        } else {
+                            it
+                        }
+                    },
+                ),
+                ownerUndo(),
+                knownBefore = loaded,
+            )
+            val roundTripped = launcher(manifest(store)).opt("chrome")
+            assertEquals(
+                value.toString(),
+                roundTripped.toString(),
+            )
+            // Freshness still holds on the next save.
+            val reloaded = store.loadOrCreate()
+            store.save(
+                reloaded.copy(
+                    pages = reloaded.pages.map {
+                        if (it.id == "custom") {
+                            it.copy(title = "Again")
+                        } else {
+                            it
+                        }
+                    },
+                ),
+                ownerUndo(),
+                knownBefore = reloaded,
+            )
+        }
+    }
+
+    @Test
+    fun twinPageRemovalKeepsProfileMembership() {
+        // Review B3.
+        val environment = environment()
+        val (store, _) = seed(environment) {
+            it.copy(
+                profiles = DikcizProfilesConfiguration(
+                    activeProfileId = "default",
+                    profiles = listOf(
+                        DikcizLayoutProfile(
+                            id = "default",
+                            title = "Default",
+                            pageIds = listOf("home", "custom"),
+                            homePageId = "home",
+                            selectedPageId = "home",
+                        ),
+                    ),
+                ),
+            )
+        }
+        val root = manifest(store)
+        home(root).put("pages", JSONArray(listOf("home", "custom", "custom")))
+        writeManifest(store, root)
+        val after = store.removeQuarantinedPage(
+            "custom",
+            ownerUndo("rmTwin"),
+        )
+        assertTrue(after.quarantineReport.isEmpty)
+        assertEquals(
+            listOf("home", "custom"),
+            after.profiles.profiles.single().pageIds,
+        )
+        assertEquals(
+            listOf("home", "custom"),
+            after.pages.map { it.id },
+        )
+    }
+
+    @Test
+    fun invalidWidgetReferenceQuarantinesOnlyThatPage() {
+        // Review B7.
+        val environment = environment()
+        val (store, _) = seed(environment)
+        val pageJson = JSONObject(pageFile(store, "custom").readText())
+        pageJson.put("widgets", JSONArray(listOf("bad id!")))
+        pageFile(store, "custom").writeText(pageJson.toString(2))
+        val loaded = store.loadOrCreate()
+        assertEquals(listOf("home"), loaded.pages.map { it.id })
+        assertEquals(
+            listOf("custom"),
+            loaded.quarantinedPages.map { it.pageId },
+        )
+    }
+
+    @Test
+    fun frecencyQuarantinedUnrelatedSavePreservesRaw() {
+        // Review NB3: fallback equality must hold so unrelated
+        // saves do not falsely require discard.
+        val environment = environment()
+        val (store, _) = seed(environment)
+        val root = manifest(store)
+        launcher(root).put(
+            "frecency",
+            JSONObject()
+                .put("version", 1)
+                .put("weights", "corrupt")
+                .put(
+                    "hidden",
+                    JSONArray(listOf("com.example.hidden")),
+                ),
+        )
+        writeManifest(store, root)
+        val loaded = store.loadOrCreate()
+        store.save(
+            loaded.copy(
+                pages = loaded.pages.map {
+                    if (it.id == "custom") {
+                        it.copy(title = "Renamed")
+                    } else {
+                        it
+                    }
+                },
+            ),
+            ownerUndo(),
+            knownBefore = loaded,
+        )
+        val raw = launcher(manifest(store)).getJSONObject("frecency")
+        assertEquals("corrupt", raw.getString("weights"))
+        assertEquals(
+            listOf("com.example.hidden"),
+            store.loadOrCreate().frecency.hidden,
+        )
     }
 }

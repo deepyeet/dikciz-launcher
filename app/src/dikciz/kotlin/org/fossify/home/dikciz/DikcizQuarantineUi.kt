@@ -319,7 +319,8 @@ internal fun DikcizHomeActivity.showQuarantineDetails() {
             enabled = !isSafeMode && !lastGoodFallbackActive,
             confirmMessage = getString(
                 R.string.frecency_quarantine_remove_page_confirm,
-                java.io.File(
+                // Twin removal drops only the duplicate entry.
+                if (page.isDuplicateTwin) 0 else java.io.File(
                     homeConfigStore.configurationDirectory,
                     page.rawRelativeDir + "/widgets",
                 ).listFiles().orEmpty()
@@ -334,7 +335,35 @@ internal fun DikcizHomeActivity.showQuarantineDetails() {
             }
         }
     }
+    // Placed placeholders are listed too (review NB1), so the
+    // banner count and Details always agree.
     configuration.pages.forEach { page ->
+        page.widgets.filterIsInstance<QuarantinedHomeWidget>()
+            .forEach { widget ->
+                row(
+                    label = "${page.id} / ${widget.id}",
+                    headline = widget.plainHeadline,
+                    actionLabel = R.string.frecency_quarantine_remove,
+                    semanticId = QuarantineSemanticIds.widgetRemove(
+                        widget.id,
+                    ),
+                    enabled = !isSafeMode && !page.locked &&
+                        !lastGoodFallbackActive,
+                    confirmMessage = getString(
+                        R.string.frecency_quarantine_remove_confirm,
+                    ),
+                ) {
+                    applyQuarantineRemoval {
+                        homeConfigStore.removeQuarantinedWidget(
+                            page.id,
+                            widget.id,
+                            quarantineOwnerUndo(
+                                "quarantineRemoveWidget",
+                            ),
+                        )
+                    }
+                }
+            }
         page.quarantinedUnplacedWidgets.forEach { widget ->
             row(
                 label = widget.id,

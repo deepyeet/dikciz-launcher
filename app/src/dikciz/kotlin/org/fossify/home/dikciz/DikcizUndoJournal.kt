@@ -333,8 +333,15 @@ internal class DikcizUndoJournal(private val directory: File) {
             beforeDocument,
             afterRevision,
         ) ?: return null
+        // Review B4: invalidate every earlier applicable entry
+        // (committed or recovered, same-millisecond included) and
+        // the barrier itself, so nothing pre-quarantine or the
+        // barrier can be applied after resolution.
         entries()
-            .filter { it.at < barrier.at && it.state == STATE_COMMITTED }
+            .filter {
+                it.at <= barrier.at &&
+                    it.state in setOf(STATE_COMMITTED, STATE_RECOVERED)
+            }
             .forEach { mark(it, STATE_INVALIDATED) }
         return barrier
     }
@@ -344,7 +351,8 @@ internal class DikcizUndoJournal(private val directory: File) {
         if (entry.state == STATE_INVALIDATED) return true
         if (entry.commandType == COMMAND_QUARANTINE_BARRIER) return true
         return entries().any {
-            it.commandType == COMMAND_QUARANTINE_BARRIER && it.at > entry.at
+            it.commandType == COMMAND_QUARANTINE_BARRIER &&
+                it.at >= entry.at && it.undoId != entry.undoId
         }
     }
 

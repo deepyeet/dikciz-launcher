@@ -371,6 +371,12 @@ internal object DikcizUndoCommands {
     private fun undoPreview(context: Context, request: JSONObject, actor: DikcizActor?): JSONObject {
         requireUndoAvailable(context)
         val entry = entryOrNotFound(context, request.getString("undoId"), actor)
+        if (journal(context).isBarrierInvalidated(entry)) {
+            DikcizNativeCommands.failure(
+                "undo_not_available",
+                "Undo entry predates a quarantine barrier and cannot be applied",
+            )
+        }
         val current = currentDocument(context)
         val preimage = journal(context).preimage(entry)
         val currentRevision = DikcizCanonicalJson.structuralRevision(current)
@@ -405,7 +411,7 @@ internal object DikcizUndoCommands {
         val entry = entryOrNotFound(context, request.getString("undoId"), actor)
         if (entry.state !in setOf(
                 DikcizUndoJournal.STATE_COMMITTED, DikcizUndoJournal.STATE_RECOVERED,
-            )
+            ) || journal(context).isBarrierInvalidated(entry)
         ) {
             DikcizNativeCommands.failure(
                 "undo_not_available",
