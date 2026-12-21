@@ -171,9 +171,10 @@
     <string name="dikciz_error_copy_diagnostics">Copy Diagnostics</string>
     <string name="dikciz_error_details">Technical details</string>
     <string name="dikciz_last_good_title">Showing your last working home</string>
-    <string name="dikciz_last_good_body">Couldn\'t load your latest config — showing your last working home. This copy is read-only; your files on disk are untouched.</string>
+    <string name="dikciz_last_good_body">Couldn\'t load your latest config — showing your last working home. This copy is read-only; your config files on disk stay untouched until you keep this version or fix them.</string>
     <string name="dikciz_last_good_keep">Keep this working version</string>
     <string name="dikciz_last_good_kept">Working version kept. Reloading your home.</string>
+    <string name="dikciz_last_good_read_only">This home is read-only. Keep the working version or fix the config to make changes.</string>
     <string name="dikciz_last_page">Frecency keeps one page alive.</string>
     <string name="dikciz_unavailable_app">App is not installed</string>
     <string name="dikciz_app_group_unavailable">No apps in this group are installed.</string>

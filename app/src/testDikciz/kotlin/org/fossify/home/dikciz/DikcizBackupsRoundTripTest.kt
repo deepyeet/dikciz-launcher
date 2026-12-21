@@ -188,6 +188,60 @@ class DikcizBackupsRoundTripTest {
         }
     }
 
+    /**
+     * Review B2: crash-orphaned atomic-write temps anywhere in
+     * the tree are excluded from the archive and never restored
+     * back. Review B1: restore itself is refused while the
+     * last-good fallback is active.
+     */
+    @Test
+    fun orphanedTempsNeverEnterOrLeaveBackup() {
+        val environment = environment()
+        val store = seedCustomHome(environment)
+        val orphans = listOf(
+            File(store.themeDirectory, "custom.txt.tmp-123456789"),
+            File(
+                store.configurationDirectory,
+                "pages/custom/page.json.tmp-" +
+                    "123e4567-e89b-12d3-a456-426614174000",
+            ),
+            File(
+                store.widgetLibraryDirectory,
+                "quick-apps/script.js.tmp-42",
+            ),
+        )
+        orphans.forEach { orphan ->
+            orphan.parentFile?.mkdirs()
+            orphan.writeText("partial")
+        }
+        val backup = createBackup(environment)
+        val preview = preview(environment, backup.getString("path"))
+        orphans.forEach { assertTrue(it.delete()) }
+
+        DikcizLastGoodGuard.setActive(true)
+        try {
+            restore(environment, preview)
+            fail("restore must be refused while last-good is active")
+        // detekt: expected refusal asserted by code below
+        } catch (expected: DikcizAutomationRequestException) {
+            assertEquals("last_good_read_only", expected.code)
+        } finally {
+            DikcizLastGoodGuard.setActive(false)
+        }
+
+        val restored = restore(environment, preview)
+        assertEquals("restored", restored.getString("state"))
+        val restoredTemps = store.configurationDirectory
+            .walkTopDown()
+            .filter { DikcizAtomicFiles.isTemporaryFile(it) }
+            .toList()
+        assertEquals(emptyList<File>(), restoredTemps)
+        assertEquals(
+            "custom-theme",
+            File(store.themeDirectory, "custom.txt").readText(),
+        )
+    }
+
     private companion object {
         const val PASSPHRASE = "example-passphrase-123"
     }

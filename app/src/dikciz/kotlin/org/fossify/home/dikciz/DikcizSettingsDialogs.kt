@@ -964,7 +964,6 @@ internal fun DikcizHomeActivity.showBridgesSettings(
     showActiveDialog(dialog, policyDialog = true, settingsBack = settingsBack)
 }
 
-
 /**
  * Privileged settings (T7): phone-only gate enablement,
  * enrolment, caps, notification policy, confirmation
@@ -1606,7 +1605,6 @@ internal fun DikcizHomeActivity.showPrivilegedSettings(settingsBack: SettingsBac
         .create()
     showActiveDialog(dialog, policyDialog = true, settingsBack = settingsBack)
 }
-
 
 /**
  * Data surface settings (T8): phone-only enrolment for
@@ -2279,13 +2277,23 @@ internal fun DikcizHomeActivity.showCachedPage(
     bindCategoriesWidgets()
     configurePageIndicators(configuration, selectedPage)
     registerAutomationView(SEMANTIC_ID_PAGE_CANVAS, widgetContainer)
-    setEditingControlsEnabled(!isSafeMode)
+    setEditingControlsEnabled(!isSafeMode && !lastGoodFallbackActive)
     pageScrollView.scrollTo(SCROLL_X_ORIGIN, SCROLL_Y_ORIGIN)
     configureLauncherControl()
     publishAutomationUIRendered()
 }
 
 internal fun DikcizHomeActivity.showWidgetEditActions(requestedWidget: HomeWidget, widgetView: View) {
+    if (lastGoodFallbackActive) {
+        // Read-only snapshot (B1): no edit affordances at all;
+        // the store gate backstops anything that slips past.
+        Toast.makeText(
+            this,
+            R.string.dikciz_last_good_read_only,
+            Toast.LENGTH_LONG,
+        ).show()
+        return
+    }
     val widget = homeConfiguration?.selectedPage()?.findWidget(requestedWidget.id) ?: return
     if (selectedPageOrWidgetIsLocked(widget.id)) {
         return
@@ -4601,7 +4609,6 @@ internal fun DikcizHomeActivity.showRemoteAccessAuthSettings(settingsBack: Setti
     )
 }
 
-
 /**
  * Embedded tailnet node enrollment, phone-only like the bridges
  * dialog: shown as a policy dialog, so accessibility actions and
@@ -4933,11 +4940,6 @@ internal fun DikcizHomeActivity.showFullDeviceAccessRequestUnavailable(
     Toast.makeText(this, R.string.dikciz_device_access_request_unavailable, Toast.LENGTH_LONG).show()
     showFullDeviceAccessSetup()
 }
-
-
-
-
-
 
 /**
  * Settings -> Diagnostics section picker (0.96.0): the one

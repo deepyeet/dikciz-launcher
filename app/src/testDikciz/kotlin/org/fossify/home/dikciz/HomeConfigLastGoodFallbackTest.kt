@@ -8,6 +8,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -21,6 +22,11 @@ import org.junit.rules.TemporaryFolder
 class HomeConfigLastGoodFallbackTest {
     @get:Rule
     val temporary = TemporaryFolder()
+
+    @After
+    fun clearGuard() {
+        DikcizLastGoodGuard.setActive(false)
+    }
 
     private fun environment(): HomeStorageEnvironment {
         val assets = listOf(
@@ -160,5 +166,135 @@ class HomeConfigLastGoodFallbackTest {
             assertTrue(message.nextStep.contains("Safe Mode"))
             assertTrue(message.technicalDetail.contains("last-good"))
         }
+    }
+
+    /**
+     * Review B1: while the fallback is active every live-tree
+     * mutation through the store is refused and the corrupt tree
+     * stays byte-identical; only the explicit Keep write lands,
+     * undo-journaled. Load-time system migrations and staged
+     * (override-root) trees stay exempt by construction.
+     */
+    @Test
+    fun readOnlyGuardBlocksMutationsUntilExplicitKeep() {
+        val environment = environment()
+        val (store, configuration) = seedCustomHome(environment)
+        assertTrue(store.recordRenderedLastGood(configuration))
+        val corrupt = "{broken-live-tree"
+        store.configurationFile.writeText(corrupt)
+        DikcizLastGoodGuard.setActive(true)
+
+        val edited = configuration.copy(
+            pages = configuration.pages.filter { it.id != "custom" },
+        )
+        try {
+            store.save(
+                edited,
+                DikcizUndoContext.fromActor(
+                    DikcizActor.ownerUi("test"), "uiEdit",
+                ),
+            )
+            fail("save must be refused while last-good is active")
+        // detekt: expected refusal asserted below
+        } catch (expected: HomeConfigException) {
+            assertTrue(expected.message!!.contains("read-only"))
+        }
+        try {
+            store.saveSelectedPage(configuration)
+            fail("selected-page save must be refused")
+        // detekt: expected refusal asserted below
+        } catch (expected: HomeConfigException) {
+            assertTrue(expected.message!!.contains("read-only"))
+        }
+        try {
+            store.replaceConfigurationDocument(
+                store.configurationDocument(edited),
+                DikcizUndoContext.fromActor(
+                    DikcizActor.ownerUi("test"), "configReplace",
+                ),
+            )
+            fail("config replace must be refused")
+        // detekt: expected refusal asserted below
+        } catch (expected: HomeConfigException) {
+            assertTrue(expected.message!!.contains("read-only"))
+        }
+        assertFalse(store.recordRenderedLastGood(edited))
+        assertEquals(corrupt, store.configurationFile.readText())
+        assertEquals(
+            listOf("home", "custom"),
+            store.readLastGoodConfiguration()!!.pages.map { it.id },
+        )
+
+        // Explicit Keep: the one admitted write, restoring the
+        // snapshot over the corrupt tree.
+        val kept = store.keepLastGoodPermanently(
+            DikcizUndoContext.fromActor(
+                DikcizActor.ownerUi("lastGoodRecovery"),
+                "lastGoodRestore",
+                summary = "Keep last working home permanently",
+                allowWithoutUndo = true,
+            ),
+        )
+        assertEquals(listOf("home", "custom"), kept.pages.map { it.id })
+        assertEquals(
+            listOf("home", "custom"),
+            store.loadOrCreate().pages.map { it.id },
+        )
+    }
+
+    @Test
+    fun keepJournalsUndoWhenPreImageReadable() {
+        val environment = environment()
+        val (store, configuration) = seedCustomHome(environment)
+        assertTrue(store.recordRenderedLastGood(configuration))
+        // Diverge the live tree from the snapshot, then arm the
+        // guard as the activity would after a failed reload.
+        val diverged = configuration.copy(
+            pages = configuration.pages.filter { it.id != "custom" },
+        )
+        store.save(
+            diverged,
+            DikcizUndoContext.system("testDiverge", skipJournalReason = "test"),
+        )
+        DikcizLastGoodGuard.setActive(true)
+        store.keepLastGoodPermanently(
+            DikcizUndoContext.fromActor(
+                DikcizActor.ownerUi("lastGoodRecovery"),
+                "lastGoodRestore",
+                summary = "Keep last working home permanently",
+                allowWithoutUndo = true,
+            ),
+        )
+        assertEquals(
+            listOf("home", "custom"),
+            store.loadOrCreate().pages.map { it.id },
+        )
+        assertTrue(
+            DikcizUndo.attach(environment.appPrivateFilesDir)
+                .entries()
+                .any { it.commandType == "lastGoodRestore" },
+        )
+    }
+
+    @Test
+    fun migrationAndStagedSavesStayExemptUnderGuard() {
+        val environment = environment()
+        val (store, configuration) = seedCustomHome(environment)
+        DikcizLastGoodGuard.setActive(true)
+        // Load-time migration over a cleanly parsed live tree.
+        store.save(
+            configuration,
+            DikcizUndoContext.system(
+                "htmlWidgetStateMigration",
+                skipJournalReason = "migration",
+            ),
+        )
+        // Staged/override trees are not the live home.
+        val staged = HomeConfigStore(
+            environment.withSharedStorageRoot(
+                temporary.newFolder("stage"),
+            ),
+        )
+        staged.loadOrCreate()
     }
 }

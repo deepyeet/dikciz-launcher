@@ -353,6 +353,11 @@ internal class HomeConfigStore(
      */
     fun installBundledPackages() {
         if (!hasSharedStorageAccess()) return
+        // Last-good read-only (B1): library maintenance writes the
+        // live tree, so it waits until the fallback clears. The
+        // never-throw contract is preserved by skipping, and the
+        // next picker/maintenance pass after recovery re-runs it.
+        if (DikcizLastGoodGuard.isActive && !environment.isOverrideRoot) return
         runCatching { ensurePublicDirectory(widgetLibraryDirectory, WIDGET_LIBRARY_DIRECTORY_NAME) }
         htmlWidgetLibrary.installBundledPackages()
     }
@@ -361,8 +366,12 @@ internal class HomeConfigStore(
         requireSharedStorageAccess()
         // Picker/command surface, not the load path: seeding here
         // preserves the always-seeded guarantee without putting
-        // maintenance back on cold start. Never throws.
-        htmlWidgetLibrary.installBundledPackages()
+        // maintenance back on cold start. Never throws. While the
+        // last-good fallback is active this is a pure read: the
+        // seeding write waits for recovery (B1).
+        if (!DikcizLastGoodGuard.isActive || environment.isOverrideRoot) {
+            htmlWidgetLibrary.installBundledPackages()
+        }
         return htmlWidgetLibrary.listPackages()
     }
 
@@ -376,10 +385,11 @@ internal class HomeConfigStore(
         packageID: String,
     ): DikcizHtmlWidgetPackage {
         requireSharedStorageAccess()
+        if (!environment.isOverrideRoot) {
+            DikcizLastGoodGuard.requireWritable("widget library save")
+        }
         return htmlWidgetLibrary.savePackage(widget, packageID)
     }
-
-
 
     /**
      * The one structural-mutation choke point. [undo] is required with
@@ -399,7 +409,33 @@ internal class HomeConfigStore(
         undo: DikcizUndoContext,
         knownBefore: HomeConfiguration? = null,
     ) = withConfigurationLock {
+        requireLastGoodWritable(undo)
         saveStoredConfiguration(configuration, undo, knownBefore)
+    }
+
+    /**
+     * Last-good read-only gate (B1) at the one structural-mutation
+     * choke point: UI edits, settings dialogs and MCP config
+     * writes all land here, so none of them can overwrite the
+     * corrupt live tree from the snapshot without the explicit
+     * Keep confirmation. Exempt, by construction not by actor
+     * claim: staged/override trees (backup preview, tests — not
+     * the live home), the explicit Keep write
+     * ([DikcizLastGoodGuard.withExplicitRecovery]), and load-time
+     * system migrations, which only run over a live tree that just
+     * parsed cleanly and are part of that load succeeding (the
+     * fallback clears when it renders). Seed saves are NOT exempt:
+     * a vanished config file must not silently re-seed over the
+     * fallback either.
+     */
+    private fun requireLastGoodWritable(undo: DikcizUndoContext) {
+        if (environment.isOverrideRoot) return
+        if (undo.actorKind == "system" &&
+            undo.commandType in LAST_GOOD_EXEMPT_SYSTEM_COMMANDS
+        ) {
+            return
+        }
+        DikcizLastGoodGuard.requireWritable("configuration save")
     }
 
     // detekt: cleanup-rethrow - any tree-write failure restores the pre-image (or leaves the journal entry for startup recovery), then rethrows
@@ -711,6 +747,12 @@ internal class HomeConfigStore(
      * page and widget documents before the destination renders.
      */
     fun saveSelectedPage(configuration: HomeConfiguration) = withConfigurationLock {
+        // Page selection is a live-tree write like any other (B1):
+        // swiping pages on the read-only snapshot must not rewrite
+        // the manifest of the corrupt tree.
+        if (!environment.isOverrideRoot) {
+            DikcizLastGoodGuard.requireWritable("selected-page save")
+        }
         val latest = loadOrCreate()
         saveSelectedPageManifest(latest.copy(selectedPageID = configuration.selectedPageID))
     }
@@ -763,6 +805,9 @@ internal class HomeConfigStore(
      */
     fun recordRenderedLastGood(configuration: HomeConfiguration): Boolean =
         runCatching {
+            // Provenance (B1): the snapshot itself is never a
+            // "clean rendered load" worth re-recording.
+            if (DikcizLastGoodGuard.isActive) return@runCatching false
             val document = configurationDocument(configuration)
             val canonical = DikcizCanonicalJson.canonicalize(document)
             val existing = readLastGoodDocument()
@@ -843,7 +888,13 @@ internal class HomeConfigStore(
             ?: throw HomeConfigException(
                 "No valid last-good snapshot is available to keep",
             )
-        return replaceConfigurationDocument(document, undo)
+        // The one explicit recovery write the read-only guard
+        // admits; undo journaling inside the strict replace path
+        // is unchanged, so Keep stays undoable whenever a readable
+        // pre-image exists.
+        return DikcizLastGoodGuard.withExplicitRecovery {
+            replaceConfigurationDocument(document, undo)
+        }
     }
 
     fun readConfigurationDocument(): JSONObject {
@@ -1181,7 +1232,6 @@ internal class HomeConfigStore(
 
     private fun pageDirectory(pageID: String): File = File(pagesDirectory, pageID)
 
-
     private fun widgetDirectory(pageID: String): File = File(pageDirectory(pageID), WIDGETS_DIRECTORY_NAME)
 
     private fun parseConfiguration(rawConfiguration: String): HomeConfiguration {
@@ -1295,13 +1345,6 @@ internal class HomeConfigStore(
         )
     }
 
-
-
-
-
-
-
-
     /**
      * Returns null for a subscription to a removed event (0.53
      * sensor/location/health/SMS/phone/media/clipboard/bluetooth/
@@ -1360,7 +1403,6 @@ internal class HomeConfigStore(
         )
     }
 
-
     private fun JSONObject.optionalAutomationPackageNames(context: String): List<String> {
         if (!has(AUTOMATION_PACKAGES_KEY)) {
             return emptyList()
@@ -1393,7 +1435,6 @@ internal class HomeConfigStore(
             }
         }
     }
-
 
     private fun validateAutomationSubscriptionShape(
         context: String,
@@ -1841,7 +1882,6 @@ internal class HomeConfigStore(
             locked = optionalBoolean(DikcizStyleCodec.LOCKED_KEY, context),
         )
     }
-
 
     private fun JSONObject.parseSuggestionsWidget(
         context: String,
@@ -3055,6 +3095,12 @@ internal class HomeConfigStore(
         private const val HTML_WIDGET_TYPE = "html"
         private const val HARD_MAXIMUM_COMPONENT_CHARACTERS = 8_192
         const val MAXIMUM_CONFIGURATION_DOCUMENT_BYTES = 8_388_608
+        // Load-time system migrations exempt from the last-good
+        // read-only gate (see requireLastGoodWritable).
+        private val LAST_GOOD_EXEMPT_SYSTEM_COMMANDS = setOf(
+            "htmlWidgetStateMigration",
+            "bundledWidgetRefresh",
+        )
         const val MAXIMUM_AUTOMATION_SUBSCRIPTIONS = 128
         private const val HARD_MAXIMUM_IDENTIFIER_CHARACTERS = 256
         private const val HARD_MAXIMUM_PAGE_COUNT = 256

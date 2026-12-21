@@ -103,20 +103,34 @@ internal class DikcizHtmlWidgetLibrary(
             return
         }
         BUNDLED_PACKAGE_IDS.forEach { packageID ->
-            val target = packageDirectory(packageID)
-            val existedBefore = target.exists()
-            val snapshot = if (existedBefore) snapshotPackage(target) else null
+            var target: File? = null
+            var existedBefore = false
+            var snapshot: Map<String, PackageFileSnapshot>? = null
             try {
-                installBundledPackage(packageID, target)
+                // Directory resolution and snapshotting are inside
+                // the quarantine try too: no per-package step may
+                // throw out of this pass (review NB1).
+                val resolved = packageDirectory(packageID)
+                target = resolved
+                existedBefore = resolved.exists()
+                snapshot = if (existedBefore) {
+                    snapshotPackage(resolved)
+                } else {
+                    null
+                }
+                installBundledPackage(packageID, resolved)
             } catch (exception: Exception) {
+                val resolvedTarget = target
                 LibraryQuarantineReport.record(
                     packageID,
                     exception.message ?: exception::class.java.simpleName,
                 )
-                if (snapshot != null) {
-                    restorePackageSnapshot(target, snapshot)
-                } else if (!existedBefore && target.exists()) {
-                    target.deleteRecursively()
+                if (resolvedTarget != null && snapshot != null) {
+                    restorePackageSnapshot(resolvedTarget, snapshot)
+                } else if (resolvedTarget != null &&
+                    !existedBefore && resolvedTarget.exists()
+                ) {
+                    resolvedTarget.deleteRecursively()
                 }
             }
         }
@@ -176,31 +190,63 @@ internal class DikcizHtmlWidgetLibrary(
         }
     }
 
-    private fun snapshotPackage(target: File): Map<String, String?> =
+    /**
+     * Pre-maintenance state of one package file. Absent and
+     * unreadable are distinct (review NB1): conflating them let a
+     * failed pass delete an owner file it merely could not read
+     * (oversized, transient IO error).
+     */
+    private sealed interface PackageFileSnapshot {
+        data object Absent : PackageFileSnapshot
+        data object Unreadable : PackageFileSnapshot
+        data class Present(val content: String) : PackageFileSnapshot
+    }
+
+    private fun snapshotPackage(
+        target: File,
+    ): Map<String, PackageFileSnapshot> =
         PACKAGE_FILE_NAMES.associateWith { name ->
             val file = File(target, name)
-            if (file.isFile && file.length() <= MAXIMUM_SOURCE_BYTES) {
-                runCatching { file.readText(StandardCharsets.UTF_8) }.getOrNull()
-            } else {
-                null
+            when {
+                !file.exists() -> PackageFileSnapshot.Absent
+                !file.isFile || file.length() > MAXIMUM_SOURCE_BYTES ->
+                    PackageFileSnapshot.Unreadable
+                else -> runCatching {
+                    PackageFileSnapshot.Present(
+                        file.readText(StandardCharsets.UTF_8),
+                    )
+                }.getOrDefault(PackageFileSnapshot.Unreadable)
             }
         }
 
     private fun restorePackageSnapshot(
         target: File,
-        snapshot: Map<String, String?>,
+        snapshot: Map<String, PackageFileSnapshot>,
     ) {
-        snapshot.forEach { (name, content) ->
+        snapshot.forEach { (name, state) ->
             runCatching {
                 val file = File(target, name)
-                if (content == null) {
-                    if (file.isFile && file.length() <= MAXIMUM_SOURCE_BYTES) {
-                        file.delete()
+                when (state) {
+                    // Was absent before the pass: a file the pass
+                    // created is removed again.
+                    PackageFileSnapshot.Absent -> {
+                        if (file.isFile &&
+                            file.length() <= MAXIMUM_SOURCE_BYTES
+                        ) {
+                            file.delete()
+                        }
                     }
-                } else if (!file.isFile ||
-                    file.readText(StandardCharsets.UTF_8) != content
-                ) {
-                    writeAtomicFile(file, content)
+                    // Could not be read before the pass: never
+                    // delete or overwrite what we cannot account for.
+                    PackageFileSnapshot.Unreadable -> Unit
+                    is PackageFileSnapshot.Present -> {
+                        if (!file.isFile ||
+                            file.readText(StandardCharsets.UTF_8) !=
+                            state.content
+                        ) {
+                            writeAtomicFile(file, state.content)
+                        }
+                    }
                 }
             }
         }
@@ -448,9 +494,19 @@ internal class DikcizHtmlWidgetLibrary(
     }
 
     private fun validatePackageFiles(packageDirectory: File) {
+        // Crash-orphaned atomic-write temps are invisible here and
+        // cleaned up once old enough to be orphaned for certain
+        // (review B2): a temp left by a killed library write must
+        // never permanently quarantine the package. A young temp
+        // may belong to a live concurrent write; it is ignored,
+        // not deleted.
+        DikcizAtomicFiles.cleanupOrphanedTemporaries(packageDirectory)
         val files = packageDirectory.listFiles()
             ?: throw HomeConfigException("widget package files are unavailable")
         files.forEach { file ->
+            if (DikcizAtomicFiles.isTemporaryFile(file)) {
+                return@forEach
+            }
             if (!file.isFile || file.name !in PACKAGE_FILE_NAMES) {
                 throw HomeConfigException("widget package has an unsupported file: ${file.name}")
             }
@@ -571,9 +627,17 @@ internal class DikcizHtmlWidgetLibrary(
         if (!recovery.isDirectory) {
             throw HomeConfigException("widget package $label data is unavailable")
         }
+        DikcizAtomicFiles.cleanupOrphanedTemporaries(recovery)
         val files = recovery.listFiles()
             ?: throw HomeConfigException("widget package $label data is unavailable")
-        if (files.any { file -> !file.isFile || file.name !in RECOVERY_FILE_NAMES }) {
+        // Atomic-write temps inside a recovery directory are
+        // discardable like the package files themselves (B2);
+        // anything else unknown still refuses the discard.
+        if (files.any { file ->
+                !DikcizAtomicFiles.isTemporaryFile(file) &&
+                    (!file.isFile || file.name !in RECOVERY_FILE_NAMES)
+            }
+        ) {
             throw HomeConfigException("widget package $label data is unsafe to discard")
         }
         files.forEach { file ->

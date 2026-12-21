@@ -449,6 +449,30 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
         command: DikcizAutomationCommand,
         storageAvailable: Boolean,
     ) {
+        // Last-good read-only (review B1): while the snapshot is
+        // rendered, automation may read and navigate but never
+        // mutate — config writes, file writes, shell, settings
+        // sets and backup restore included, none of which may
+        // overwrite the corrupt live tree without the owner's
+        // explicit Keep. Read-only registry cells pass; benign
+        // navigation/launch/restart types pass by name (restart
+        // into Safe Mode is a recovery path). Unknown types fail
+        // closed. This gate is shared by attached and detached
+        // dispatch; the store gate backstops in-process writers.
+        if (DikcizLastGoodGuard.isActive &&
+            command.type !in LAST_GOOD_BENIGN_COMMAND_TYPES &&
+            DikcizCommandRegistry.cellFor(
+                command.type,
+                DikcizCommandRegistry.selectors(
+                    command.type, command.request,
+                ),
+            )?.readOnly != true
+        ) {
+            throw DikcizAutomationRequestException(
+                DikcizAutomationControlPlane.ERROR_VALIDATION_FAILED,
+                DikcizLastGoodGuard.MESSAGE_READ_ONLY,
+            )
+        }
         if (safeMode &&
             command.type != DikcizAutomationControlPlane.TYPE_TAP &&
             DikcizCommandRegistry.cellFor(
@@ -483,6 +507,7 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
     internal fun resetCoreForTest() {
         uiDelegate = null
         safeMode = true
+        DikcizLastGoodGuard.setActive(false)
         runtimeInstanceId = UUID.randomUUID().toString()
         isControlPlaneStartRetryScheduled = false
         controlPlanesStarted = false
@@ -499,6 +524,20 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
     private const val LOG_TAG = "DikcizHome"
     private const val MESSAGE_SAFE_MODE_READ_ONLY =
         "safe mode only allows recovery actions"
+    // Non-read-only command types that mutate nothing on disk and
+    // stay available on the read-only last-good home (B1): tap to
+    // launch, page navigation, scrolling, app launch, and restart
+    // (including into Safe Mode, a recovery path). Long-press and
+    // set-text are excluded: they open edit surfaces / write
+    // widget state.
+    private val LAST_GOOD_BENIGN_COMMAND_TYPES = setOf(
+        DikcizAutomationControlPlane.TYPE_TAP,
+        DikcizAutomationControlPlane.TYPE_SELECT_PAGE,
+        DikcizAutomationControlPlane.TYPE_SCROLL_BY,
+        DikcizAutomationControlPlane.TYPE_SCROLL_TO,
+        DikcizAutomationControlPlane.TYPE_LAUNCH_APP,
+        DikcizDeviceInspection.TYPE_RESTART,
+    )
     private const val MESSAGE_CONFIGURATION_UNAVAILABLE =
         "launcher configuration is unavailable"
     private const val EVENT_CONTROL_KEEPALIVE_CHANGED =

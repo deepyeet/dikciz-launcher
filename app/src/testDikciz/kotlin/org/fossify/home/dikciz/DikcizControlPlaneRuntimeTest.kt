@@ -250,6 +250,55 @@ class DikcizControlPlaneRuntimeTest {
         }
     }
 
+    /**
+     * Review B1: while the last-good fallback is active the
+     * automation gate admits reads and benign navigation only;
+     * config/file/settings/backup mutations and shell refuse,
+     * even attached and in normal (non-safe) mode.
+     */
+    @Test
+    fun lastGoodFallbackGateAdmitsReadsAndNavigationOnly() {
+        DikcizControlPlaneRuntime.publishSafeMode(false)
+        DikcizControlPlaneRuntime.attachUiDelegate(FakeDelegate("ui"))
+        DikcizLastGoodGuard.setActive(true)
+        try {
+            for (type in listOf(
+                "configReplace", "configSeed", "reset", "fileWrite",
+                "shell", "backupRestore", "chromeSet", "longPress",
+                "setText", "widgetManage",
+            )) {
+                try {
+                    DikcizControlPlaneRuntime.requireExecutable(
+                        command(type), storageAvailable = true,
+                    )
+                    fail("$type must be refused on the last-good home")
+                } catch (
+                    exception: DikcizAutomationRequestException
+                ) {
+                    assertTrue(
+                        exception.message.orEmpty()
+                            .contains("read-only"),
+                    )
+                }
+            }
+            // Reads and benign navigation/launch/restart pass.
+            for (type in listOf(
+                "configGet", "controlStatus", "tap", "selectPage",
+                "scrollBy", "launchApp", "restart",
+            )) {
+                DikcizControlPlaneRuntime.requireExecutable(
+                    command(type), storageAvailable = true,
+                )
+            }
+        } finally {
+            DikcizLastGoodGuard.setActive(false)
+        }
+        // Clearing the guard reopens mutations.
+        DikcizControlPlaneRuntime.requireExecutable(
+            command("configReplace"), storageAvailable = true,
+        )
+    }
+
     @Test
     fun storageGateFailsClosed() {
         DikcizControlPlaneRuntime.publishSafeMode(false)

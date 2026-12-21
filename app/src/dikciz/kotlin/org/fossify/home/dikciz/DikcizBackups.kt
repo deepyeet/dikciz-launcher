@@ -29,6 +29,7 @@ internal object DikcizBackups {
     private const val MAXIMUM_DATA_BYTES = 33554432L
     private const val MAXIMUM_FILES = 4096
     private const val MAXIMUM_PATH_BYTES = 2048
+    private const val MAXIMUM_STAGED_CONFIG_BYTES = 8_388_608L
     private const val PREVIEW_LIFETIME = 900000L
     private const val SALT_BYTES = 16
     private const val IV_BYTES = 12
@@ -209,6 +210,18 @@ internal object DikcizBackups {
         request: JSONObject,
         actor: DikcizActor?,
     ): JSONObject {
+        // Last-good read-only (review B1): restore replaces the
+        // live tree, so it waits for the explicit Keep (or Safe
+        // Mode) like every other mutation. Preview/create/list
+        // stay available; recovery of an interrupted restore
+        // (recoverPending) is not gated — it finishes a restore
+        // that already committed to replacing the tree.
+        if (type == TYPE_RESTORE && DikcizLastGoodGuard.isActive) {
+            DikcizNativeCommands.failure(
+                "last_good_read_only",
+                DikcizLastGoodGuard.MESSAGE_READ_ONLY,
+            )
+        }
         work(session)
         if (type == TYPE_LIST) {
             val directory = File(root(session), ARCHIVE_DIRECTORY)
@@ -345,6 +358,11 @@ internal object DikcizBackups {
         }) {
             val path = file.relativeTo(source).invariantSeparatorsPath
             if (path.isEmpty()) continue
+            // Crash-orphaned atomic-write temps never enter an
+            // archive (review B2), wherever in the tree they sit.
+            if (file.isFile && DikcizAtomicFiles.isTemporaryFile(file)) {
+                continue
+            }
             val top = path.substringBefore('/')
             if (top !in ROOTS && path !in ROOT_FILES) continue
             requireOrdinary(file, source)
@@ -450,6 +468,13 @@ internal object DikcizBackups {
                 val path = entry.getString("path")
                 if (path.startsWith("apps/") || path.startsWith("assistant/") ||
                     path.startsWith("scripts/") || path.startsWith("automation/")) continue
+                // Archives written before the B2 fix can carry
+                // crash-orphaned atomic-write temps; never stage
+                // (and therefore never restore) them.
+                if (DikcizAtomicFiles.isTemporaryName(
+                        path.substringAfterLast('/'),
+                    )
+                ) continue
                 validatePath(path, if (version == 2) ROOTS else LEGACY_ROOTS)
                 if (!paths.add(path)) DikcizNativeCommands.invalid("Duplicate backup path")
                 val data = Base64.getMimeDecoder().decode(entry.getString("data"))
@@ -641,10 +666,19 @@ internal object DikcizBackups {
      */
     private fun requireStagedSource(source: File, code: String = "backup_preview_missing") {
         val manifest = File(source, "config.json")
+        // Bounded read (review NB5): a staged config can be tens
+        // of MiB from a 64 MiB archive; the guard must not OOM
+        // proving the tree it is about to protect. The cap is the
+        // configuration document recovery limit.
         val valid = source.isDirectory && manifest.isFile &&
-            manifest.length() > 0L &&
+            manifest.length() in 1..MAXIMUM_STAGED_CONFIG_BYTES &&
             runCatching {
-                JSONObject(manifest.readText(Charsets.UTF_8))
+                JSONObject(
+                    DikcizAtomicFiles.readBounded(
+                        manifest,
+                        MAXIMUM_STAGED_CONFIG_BYTES.toInt(),
+                    ).toString(Charsets.UTF_8),
+                )
             }.isSuccess
         if (!valid) {
             DikcizNativeCommands.failure(
@@ -680,7 +714,39 @@ internal object DikcizBackups {
             if (!input.exists()) continue
             input.walkTopDown().forEach { requireOrdinary(it, source) }
             if (input.isDirectory) {
-                if (!input.copyRecursively(File(destination, name), overwrite = false)) {
+                // Copy file by file so crash-orphaned atomic-write
+                // temps are never carried into the restored (or
+                // rollback) tree (review B2).
+                val targetRoot = File(destination, name)
+                input.walkTopDown().forEach { entry ->
+                    if (entry == input) return@forEach
+                    if (entry.isFile &&
+                        DikcizAtomicFiles.isTemporaryFile(entry)
+                    ) {
+                        return@forEach
+                    }
+                    val target = File(
+                        targetRoot,
+                        entry.relativeTo(input).path,
+                    )
+                    if (entry.isDirectory) {
+                        if (!target.isDirectory && !target.mkdirs()) {
+                            DikcizNativeCommands.failure("backup_storage_failed", "Could not copy a complete home backup")
+                        }
+                    } else {
+                        target.parentFile?.mkdirs()
+                        try {
+                            entry.copyTo(target, overwrite = false)
+                        } catch (exception: java.io.IOException) {
+                            DikcizNativeCommands.failure(
+                                "backup_storage_failed",
+                                "Could not copy a complete home backup: " +
+                                    exception.message.orEmpty(),
+                            )
+                        }
+                    }
+                }
+                if (!targetRoot.isDirectory && !targetRoot.mkdirs()) {
                     DikcizNativeCommands.failure("backup_storage_failed", "Could not copy a complete home backup")
                 }
             } else input.copyTo(File(destination, name), overwrite = false)

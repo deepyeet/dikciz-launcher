@@ -3,6 +3,7 @@ package org.fossify.home.dikciz
 import java.io.File
 import java.io.IOException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -126,5 +127,65 @@ class DikcizBundledLibraryQuarantineTest {
         assertTrue(
             store.htmlWidgetPackages().any { it.id == "frecency-apps" },
         )
+    }
+
+    /**
+     * Review B2: a crash-orphaned atomic-write temp inside a
+     * package (legacy nanoTime name, old enough to be certainly
+     * orphaned) neither quarantines nor hides the package, and
+     * is cleaned up. A young temp may be a live write: ignored,
+     * not deleted, package still listable.
+     */
+    @Test
+    fun orphanedAtomicTempNeverQuarantinesPackage() {
+        val environment = environment()
+        val store = HomeConfigStore(environment)
+        store.loadOrCreate()
+        store.installBundledPackages()
+        val packageDirectory =
+            File(store.widgetLibraryDirectory, "quick-apps")
+        val orphan = File(packageDirectory, "script.js.tmp-123456789")
+        orphan.writeText("partial")
+        orphan.setLastModified(
+            System.currentTimeMillis() -
+                DikcizAtomicFiles.ORPHAN_CLEANUP_AGE_MILLISECONDS -
+                1000,
+        )
+        val liveTemp = File(
+            packageDirectory,
+            "style.css.tmp-123e4567-e89b-12d3-a456-426614174000",
+        )
+        liveTemp.writeText("in flight")
+
+        store.installBundledPackages()
+        assertFalse(
+            LibraryQuarantineReport.snapshot()
+                .any { it.packageID == "quick-apps" },
+        )
+        assertTrue(
+            store.htmlWidgetPackages().any { it.id == "quick-apps" },
+        )
+        assertFalse(orphan.exists())
+        assertTrue(liveTemp.exists())
+    }
+
+    @Test
+    fun atomicTempInRecoveryDirectoryDoesNotBlockDiscard() {
+        val environment = environment()
+        val store = HomeConfigStore(environment)
+        store.loadOrCreate()
+        store.installBundledPackages()
+        // Interrupted save-to-library left staging behind, with a
+        // temp inside it; loading the healthy target must discard
+        // staging instead of refusing forever (B2).
+        val staging =
+            File(store.widgetLibraryDirectory, ".weather.staging")
+        assertTrue(staging.mkdirs())
+        File(staging, "index.html").writeText("<section>staged")
+        File(staging, "script.js.tmp-42").writeText("partial")
+
+        val loaded = store.loadHtmlWidgetPackage("weather")
+        assertEquals("weather", loaded.id)
+        assertFalse(staging.exists())
     }
 }

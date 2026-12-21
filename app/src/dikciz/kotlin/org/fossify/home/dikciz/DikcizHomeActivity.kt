@@ -82,7 +82,6 @@ import kotlin.math.roundToInt
 
 class DikcizHomeActivity : Activity() {
 
-
     internal class AppGroupTile(context: Context, val widget: AppGroupHomeWidget) : LinearLayout(context) {
         val preview = FrameLayout(context)
         val unavailable = TextView(context)
@@ -391,7 +390,15 @@ class DikcizHomeActivity : Activity() {
     // P1-T3 last-good fallback: true while the rendered home is
     // the read-only last-good snapshot because the live tree
     // failed to load. Cleared by the first clean live reload.
+    // Every transition publishes to DikcizLastGoodGuard, the
+    // process-scoped enforcement below the UI (store saves,
+    // automation gate, backup restore); view enabled state alone
+    // never made this read-only (review B1).
     internal var lastGoodFallbackActive = false
+        set(value) {
+            field = value
+            DikcizLastGoodGuard.setActive(value)
+        }
     internal var lastGoodFallbackError: HomeConfigException? = null
     private var systemBackCallback: OnBackInvokedCallback? = null
     private var hasPendingDefaultHomePageSelection = false
@@ -564,6 +571,16 @@ class DikcizHomeActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         autoSafeMode = DikcizCrashLoopGuard.consumeAutoSafeModePending()
+        if (isSafeMode) {
+            // Safe Mode is the repair surface: a guard left active
+            // by a destroyed fallback predecessor must not block
+            // its configReplace/reset recovery writes. A normal
+            // recreation keeps the guard until its own clean load
+            // clears it (applyReloadedConfiguration) or the
+            // fallback re-boots, so there is no writable window
+            // over the corrupt tree.
+            DikcizLastGoodGuard.setActive(false)
+        }
         DikcizDeviceInspection.activityCreateCount += 1
         lastKnownConfiguration = AndroidConfiguration(resources.configuration)
         DikcizLegacyChatCleanup.runOnce(applicationContext)
@@ -1031,13 +1048,16 @@ class DikcizHomeActivity : Activity() {
 
     /**
      * P1-T2: bundled HTML library maintenance runs once per
-     * process on a background executor after the first frame,
+     * activity instance (recreation re-runs the idempotent pass)
+     * on a background executor after the first frame,
      * never on the cold-start config load path. The pass itself
      * never throws (per-package quarantine); anything quarantined
      * is logged and visible in Diagnostics.
      */
     private fun scheduleBundledLibraryMaintenance() {
-        if (bundledLibraryMaintenanceScheduled || isSafeMode) return
+        if (bundledLibraryMaintenanceScheduled || isSafeMode ||
+            lastGoodFallbackActive
+        ) return
         if (!homeConfigStore.hasSharedStorageAccess()) return
         bundledLibraryMaintenanceScheduled = true
         lifecycleExecutor.execute {
@@ -3165,7 +3185,13 @@ class DikcizHomeActivity : Activity() {
 
     private fun directoryFingerprint(directory: File, ignoredNames: Set<String>): String {
         return directory.listFiles().orEmpty()
-            .filterNot { file -> file.name in ignoredNames }
+            // Atomic-write temps are not configuration (B2): a
+            // live or orphaned temp must not fingerprint as an
+            // external edit and trigger reload churn.
+            .filterNot { file ->
+                file.name in ignoredNames ||
+                    DikcizAtomicFiles.isTemporaryFile(file)
+            }
             .sortedBy(File::getName)
             .joinToString(FINGERPRINT_ENTRY_SEPARATOR) { file ->
                 "${file.name}:${file.length()}:${file.lastModified()}"
@@ -3344,7 +3370,11 @@ class DikcizHomeActivity : Activity() {
     ) {
         val needsHomeSurface = renderedHomeConfiguration == null
         isConfigurationErrorVisible = false
-        if (lastGoodFallbackActive && !isSafeMode) {
+        if (!isSafeMode &&
+            (lastGoodFallbackActive || DikcizLastGoodGuard.isActive)
+        ) {
+            // Clean live load: the fallback (this instance's, or a
+            // destroyed predecessor's guard) ends here.
             lastGoodFallbackActive = false
             lastGoodFallbackError = null
             setEditingControlsEnabled(true)
@@ -4070,7 +4100,7 @@ class DikcizHomeActivity : Activity() {
                 }
             }
             pageCanvas.setOnLongClickListener {
-                if (page.locked || isSafeMode) {
+                if (page.locked || isSafeMode || lastGoodFallbackActive) {
                     return@setOnLongClickListener false
                 }
                 showPageMenu(page)
@@ -4134,7 +4164,7 @@ class DikcizHomeActivity : Activity() {
                     }
                 }
                 canvas.setOnLongClickListener {
-                    if (page.locked || isSafeMode) false else {
+                    if (page.locked || isSafeMode || lastGoodFallbackActive) false else {
                         showPageMenu(page)
                         true
                     }
@@ -4371,7 +4401,7 @@ class DikcizHomeActivity : Activity() {
             contentDescription = getString(R.string.dikciz_empty_page)
             isClickable = true
             setOnLongClickListener {
-                if (page.locked || isSafeMode) {
+                if (page.locked || isSafeMode || lastGoodFallbackActive) {
                     return@setOnLongClickListener false
                 }
                 showPageMenu(page)
@@ -4390,7 +4420,8 @@ class DikcizHomeActivity : Activity() {
         isPageLocked: Boolean,
     ): FrameLayout {
         val isEnabled = widget.enabled
-        val isEditingLocked = isSafeMode || isPageLocked || widget.locked
+        val isEditingLocked = isSafeMode || lastGoodFallbackActive ||
+            isPageLocked || widget.locked
         val hasMoveGestureZone = !isEditingLocked
         val isContentOwnedSurface = widget is HtmlHomeWidget ||
             widget is AppHomeWidget ||
@@ -5939,7 +5970,6 @@ class DikcizHomeActivity : Activity() {
         return listOf(this) + List(group.childCount) { index -> group.getChildAt(index) }
             .flatMap { child -> child.descendantViews() }
     }
-
 
     private fun addAppWidgetContent(
         container: LinearLayout,
@@ -7719,7 +7749,6 @@ class DikcizHomeActivity : Activity() {
     internal fun requireHiddenAuthority(command: DikcizAutomationCommand) =
         DikcizActorPipeline.requireHiddenAuthority(command.actor)
 
-
     internal fun t4ActorLabel(command: DikcizAutomationCommand): String =
         command.actor?.effective?.label ?: "ownerUi:home"
 
@@ -8157,7 +8186,6 @@ class DikcizHomeActivity : Activity() {
             .put(DikcizAutomationControlPlane.KEY_WIDGET_ADDRESS, address)
             .put(KEY_OUTCOME, outcome)
     }
-
 
     internal fun automationConfigurationDocument(): JSONObject {
         val document = homeConfigStore.configurationDocument(loadAutomationConfiguration())
@@ -8736,7 +8764,6 @@ class DikcizHomeActivity : Activity() {
 
     internal fun themeSemanticID(themeID: String): String = "$SEMANTIC_THEME_PREFIX$themeID"
 
-
     private fun setWidgetMoveGestureZoneInteractive(widgetID: String, isInteractive: Boolean) {
         automationViews[moveHandleSemanticID(widgetID)]?.apply {
             isEnabled = isInteractive
@@ -8836,6 +8863,12 @@ class DikcizHomeActivity : Activity() {
         val selectedPage = updatedConfiguration.selectedPage() ?: return false
         showCachedPage(updatedConfiguration, selectedPage, animateTransition)
         scheduleNeighborPageCache()
+        if (lastGoodFallbackActive) {
+            // Navigation on the read-only snapshot is in-memory
+            // only (B1): persisting the selection would rewrite
+            // the corrupt tree's manifest.
+            return true
+        }
         val revision = ++pageSelectionSaveRevision
         pendingPageSelectionSaves++
         configurationPollExecutor.execute {
@@ -11550,7 +11583,6 @@ class DikcizHomeActivity : Activity() {
         }
     }
 
-
     private fun homeGestureActivationBounds(): Rect? {
         // Bounds come from the launcher content area, never from the
         // chrome row: with empty chromeShortcuts (or the row otherwise
@@ -11830,7 +11862,6 @@ class DikcizHomeActivity : Activity() {
             Toast.LENGTH_SHORT,
         ).show()
     }
-
 
     /**
      * Archive/unarchive from the app sheet (0.57.0). Launcher
@@ -13151,7 +13182,6 @@ class DikcizHomeActivity : Activity() {
         }
     }
 
-
     internal fun styleHtmlWidgetEditorInput(input: EditText, isSourceCode: Boolean) {
         input.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
@@ -13902,7 +13932,18 @@ class DikcizHomeActivity : Activity() {
         resetWidgetMovePreview(activeMove)
         activeWidgetMove = null
         activeMove.targetFailure?.let(this@DikcizHomeActivity::showGridFailureMessage)
-        if (isSafeMode || page.locked || source.locked || isWidgetDropPending) return
+        if (isSafeMode || lastGoodFallbackActive || page.locked ||
+            source.locked || isWidgetDropPending
+        ) {
+            if (lastGoodFallbackActive) {
+                Toast.makeText(
+                    this,
+                    R.string.dikciz_last_good_read_only,
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+            return
+        }
         if (components != null && groupID == null) return
         if (swapID == null && components == null && activeMove.targetCell == activeMove.initialCell) {
             settleDroppedWidget(activeMove.widgetID, releaseX, releaseY)
@@ -14083,6 +14124,19 @@ class DikcizHomeActivity : Activity() {
         if (isSafeMode) {
             dikcizLogger.warn(EVENT_SAFE_MODE_MUTATION_REJECTED)
             Toast.makeText(this, R.string.dikciz_safe_mode_message, Toast.LENGTH_LONG).show()
+            return false
+        }
+        if (lastGoodFallbackActive) {
+            // Read-only snapshot (B1): refuse before any load/save
+            // so settings edits cannot overwrite the corrupt tree.
+            // The store gate is the backstop for paths that skip
+            // this helper.
+            dikcizLogger.warn(EVENT_LAST_GOOD_MUTATION_REJECTED)
+            Toast.makeText(
+                this,
+                R.string.dikciz_last_good_read_only,
+                Toast.LENGTH_LONG,
+            ).show()
             return false
         }
         var currentConfiguration = homeConfiguration ?: return false
@@ -14474,7 +14528,6 @@ class DikcizHomeActivity : Activity() {
         return null
     }
 
-
     internal fun newWidgetID(title: String, configuration: HomeConfiguration? = homeConfiguration): String? {
         configuration ?: return null
         val usedIDs = configuration.pages
@@ -14493,7 +14546,6 @@ class DikcizHomeActivity : Activity() {
         }
         return null
     }
-
 
     private fun slugifyWidgetTitle(title: String): String {
         val normalizedTitle = Normalizer.normalize(title, Normalizer.Form.NFKD)
@@ -14808,6 +14860,7 @@ class DikcizHomeActivity : Activity() {
         const val EVENT_STORAGE_SETTINGS_LAUNCH_FAILED = "storage_settings_launch_failed"
         const val EVENT_SAFE_MODE_LAUNCH_REQUESTED = "safe_mode_launch_requested"
         const val EVENT_SAFE_MODE_MUTATION_REJECTED = "safe_mode_mutation_rejected"
+        const val EVENT_LAST_GOOD_MUTATION_REJECTED = "last_good_mutation_rejected"
         const val EVENT_SAFE_MODE_RENDERED = "safe_mode_rendered"
         const val EVENT_SETTINGS_OPENED = "settings_opened"
         const val EVENT_SETTINGS_PAGES_SAVED = "settings_pages_saved"

@@ -34,6 +34,12 @@ internal object DikcizCrashHandler {
     @Volatile
     private var installed = false
 
+    // One process death records one crash (review NB3): several
+    // threads dying together must not arm the crash-loop guard
+    // from a single incident.
+    private val crashRecorded =
+        java.util.concurrent.atomic.AtomicBoolean(false)
+
     @Volatile
     private var primaryDirectory: File? = null
 
@@ -57,7 +63,9 @@ internal object DikcizCrashHandler {
                 if (installed) return
                 val previous = Thread.getDefaultUncaughtExceptionHandler()
                 Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-                    DikcizCrashLoopGuard.recordProcessCrash()
+                    if (crashRecorded.compareAndSet(false, true)) {
+                        DikcizCrashLoopGuard.recordProcessCrash()
+                    }
                     runCatching {
                         val primary = primaryDirectory
                         // Flush queued log records (bounded) so the
