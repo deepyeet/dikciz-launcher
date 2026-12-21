@@ -17,6 +17,39 @@ internal data class DikcizHtmlWidgetPackage(
     val defaultHeightMode: HtmlWidgetHeightMode,
 )
 
+/**
+ * Observable record of bundled-library packages quarantined by
+ * Tier-0 maintenance (P1-T2): the package was skipped, its on-disk
+ * copy left untouched, and Home kept loading. Surfaced in
+ * Diagnostics; deduplicated by package + reason so repeated
+ * maintenance passes do not grow it without bound.
+ */
+internal object LibraryQuarantineReport {
+    internal data class Entry(
+        val packageID: String,
+        val reason: String,
+        val atMilliseconds: Long,
+    )
+
+    private val entries = mutableListOf<Entry>()
+
+    @Synchronized
+    fun record(packageID: String, reason: String) {
+        val bounded = reason.take(512)
+        if (entries.any { it.packageID == packageID && it.reason == bounded }) {
+            return
+        }
+        entries += Entry(packageID, bounded, System.currentTimeMillis())
+        while (entries.size > 64) entries.removeAt(0)
+    }
+
+    @Synchronized
+    fun snapshot(): List<Entry> = entries.toList()
+
+    @Synchronized
+    fun clear() = entries.clear()
+}
+
 internal class DikcizHtmlWidgetLibrary(
     private val environment: HomeStorageEnvironment,
     private val directory: File,
@@ -38,51 +71,126 @@ internal class DikcizHtmlWidgetLibrary(
      * set) is left byte-identical. Files are written atomically
      * and only when their content differs.
      */
+    /**
+     * Tier-0 quarantine (P1-T2): this maintenance pass MUST NEVER
+     * throw. It runs off the cold-start load path, and every
+     * per-package failure — interrupted-replacement recovery,
+     * asset read, oversized/corrupt on-disk copy, atomic replace —
+     * quarantines that one package (recorded in
+     * [LibraryQuarantineReport], existing target restored/left
+     * untouched) and continues with its siblings. The 0.106.0
+     * brick was exactly this pass throwing into config load.
+     */
+    // detekt: boundary - per-package quarantine: any failure is recorded and skipped, never thrown into Home
+    @Suppress("TooGenericExceptionCaught")
     fun installBundledPackages() {
-        ensureDirectory(directory, DIRECTORY_LABEL)
-        BUNDLED_PACKAGE_IDS.forEach { packageID ->
-            recoverInterruptedReplacement(packageID)
-            val target = packageDirectory(packageID)
-            val assetFiles = PACKAGE_FILE_NAMES.associateWith { name ->
-                environment.openAsset("$ASSET_DIRECTORY/$packageID/$name")
-                    .bufferedReader(StandardCharsets.UTF_8)
-                    .use { reader -> reader.readText() }
-            }
-            if (!target.exists()) {
-                ensureDirectory(target, packageID)
-                assetFiles.forEach { (name, content) ->
-                    writeAtomicFile(File(target, name), content)
-                }
-                return@forEach
-            }
-            // Present but unreadable is corrupt/edited, not absent:
-            // leave it alone (recoverInterruptedReplacement above
-            // already validated readable packages).
-            val existing = existingSource(target, packageID)
-                ?: return@forEach
-            val current = DikcizBundledWidgetRefresh.BundledSource(
-                packageId = packageID,
-                html = assetFiles.getValue(HTML_FILE_NAME),
-                css = assetFiles.getValue(CSS_FILE_NAME),
-                javascript = assetFiles.getValue(JAVASCRIPT_FILE_NAME),
+        try {
+            ensureDirectory(directory, DIRECTORY_LABEL)
+        } catch (exception: Exception) {
+            LibraryQuarantineReport.record(
+                DIRECTORY_LABEL,
+                exception.message ?: exception::class.java.simpleName,
             )
-            if (!DikcizBundledWidgetRefresh.libraryShouldWrite(
+            return
+        }
+        BUNDLED_PACKAGE_IDS.forEach { packageID ->
+            val target = packageDirectory(packageID)
+            val existedBefore = target.exists()
+            val snapshot = if (existedBefore) snapshotPackage(target) else null
+            try {
+                installBundledPackage(packageID, target)
+            } catch (exception: Exception) {
+                LibraryQuarantineReport.record(
                     packageID,
-                    existing,
-                    current,
+                    exception.message ?: exception::class.java.simpleName,
                 )
-            ) {
-                // Owner-edited (or unreadable) library copy: the
-                // library is the picker's stock, but an edit is
-                // still the owner's; never overwrite it.
-                return@forEach
+                if (snapshot != null) {
+                    restorePackageSnapshot(target, snapshot)
+                } else if (!existedBefore && target.exists()) {
+                    target.deleteRecursively()
+                }
             }
+        }
+    }
+
+    private fun installBundledPackage(packageID: String, target: File) {
+        recoverInterruptedReplacement(packageID)
+        val assetFiles = PACKAGE_FILE_NAMES.associateWith { name ->
+            environment.openAsset("$ASSET_DIRECTORY/$packageID/$name")
+                .bufferedReader(StandardCharsets.UTF_8)
+                .use { reader -> reader.readText() }
+        }
+        if (!target.exists()) {
+            ensureDirectory(target, packageID)
             assetFiles.forEach { (name, content) ->
+                writeAtomicFile(File(target, name), content)
+            }
+            return
+        }
+        val oversized = PACKAGE_FILE_NAMES.firstOrNull { name ->
+            File(target, name).length() > MAXIMUM_SOURCE_BYTES
+        }
+        if (oversized != null) {
+            throw HomeConfigException(
+                "$oversized exceeds the source size limit",
+            )
+        }
+        // Present but unreadable is corrupt/edited, not absent:
+        // leave it alone (recoverInterruptedReplacement above
+        // already validated readable packages).
+        val existing = existingSource(target, packageID) ?: return
+        val current = DikcizBundledWidgetRefresh.BundledSource(
+            packageId = packageID,
+            html = assetFiles.getValue(HTML_FILE_NAME),
+            css = assetFiles.getValue(CSS_FILE_NAME),
+            javascript = assetFiles.getValue(JAVASCRIPT_FILE_NAME),
+        )
+        if (!DikcizBundledWidgetRefresh.libraryShouldWrite(
+                packageID,
+                existing,
+                current,
+            )
+        ) {
+            // Owner-edited (or unreadable) library copy: the
+            // library is the picker's stock, but an edit is
+            // still the owner's; never overwrite it.
+            return
+        }
+        assetFiles.forEach { (name, content) ->
+            val file = File(target, name)
+            val onDisk = runCatching {
+                file.readText(StandardCharsets.UTF_8)
+            }.getOrNull()
+            if (onDisk != content) {
+                writeAtomicFile(file, content)
+            }
+        }
+    }
+
+    private fun snapshotPackage(target: File): Map<String, String?> =
+        PACKAGE_FILE_NAMES.associateWith { name ->
+            val file = File(target, name)
+            if (file.isFile && file.length() <= MAXIMUM_SOURCE_BYTES) {
+                runCatching { file.readText(StandardCharsets.UTF_8) }.getOrNull()
+            } else {
+                null
+            }
+        }
+
+    private fun restorePackageSnapshot(
+        target: File,
+        snapshot: Map<String, String?>,
+    ) {
+        snapshot.forEach { (name, content) ->
+            runCatching {
                 val file = File(target, name)
-                val onDisk = runCatching {
-                    file.readText(StandardCharsets.UTF_8)
-                }.getOrNull()
-                if (onDisk != content) {
+                if (content == null) {
+                    if (file.isFile && file.length() <= MAXIMUM_SOURCE_BYTES) {
+                        file.delete()
+                    }
+                } else if (!file.isFile ||
+                    file.readText(StandardCharsets.UTF_8) != content
+                ) {
                     writeAtomicFile(file, content)
                 }
             }
@@ -155,10 +263,16 @@ internal class DikcizHtmlWidgetLibrary(
         return packageValue
     }
 
+    // detekt: boundary - one corrupt package must not hide healthy siblings from the picker
+    @Suppress("TooGenericExceptionCaught")
     private fun loadPackageOrNull(packageID: String): DikcizHtmlWidgetPackage? {
         return try {
             loadPackage(packageID)
-        } catch (ignored: HomeConfigException) {
+        } catch (exception: Exception) {
+            LibraryQuarantineReport.record(
+                packageID,
+                exception.message ?: exception::class.java.simpleName,
+            )
             null
         }
     }

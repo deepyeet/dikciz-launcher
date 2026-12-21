@@ -108,7 +108,9 @@ internal class HomeConfigStore(
         ensurePublicDirectory(themeDirectory, "themes")
         ensurePublicDirectory(widgetLibraryDirectory, WIDGET_LIBRARY_DIRECTORY_NAME)
         ensureWallpaperDirectory()
-        htmlWidgetLibrary.installBundledPackages()
+        // Bundled library maintenance is deliberately NOT here:
+        // it is Tier-0 quarantined background work after the first
+        // frame (P1-T2), never a cold-start load dependency.
         if (!configurationFile.exists()) {
             saveBundledStarter()
         } else {
@@ -329,8 +331,23 @@ internal class HomeConfigStore(
         return configuration
     }
 
+    /**
+     * Explicit bundled-library maintenance (picker refresh, reset,
+     * post-first-frame background pass). Never throws; failures
+     * land in [LibraryQuarantineReport].
+     */
+    fun installBundledPackages() {
+        if (!hasSharedStorageAccess()) return
+        runCatching { ensurePublicDirectory(widgetLibraryDirectory, WIDGET_LIBRARY_DIRECTORY_NAME) }
+        htmlWidgetLibrary.installBundledPackages()
+    }
+
     fun htmlWidgetPackages(): List<DikcizHtmlWidgetPackage> {
         requireSharedStorageAccess()
+        // Picker/command surface, not the load path: seeding here
+        // preserves the always-seeded guarantee without putting
+        // maintenance back on cold start. Never throws.
+        htmlWidgetLibrary.installBundledPackages()
         return htmlWidgetLibrary.listPackages()
     }
 

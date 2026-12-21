@@ -1014,6 +1014,34 @@ class DikcizHomeActivity : Activity() {
         }
     }
 
+    private var bundledLibraryMaintenanceScheduled = false
+
+    /**
+     * P1-T2: bundled HTML library maintenance runs once per
+     * process on a background executor after the first frame,
+     * never on the cold-start config load path. The pass itself
+     * never throws (per-package quarantine); anything quarantined
+     * is logged and visible in Diagnostics.
+     */
+    private fun scheduleBundledLibraryMaintenance() {
+        if (bundledLibraryMaintenanceScheduled || isSafeMode) return
+        if (!homeConfigStore.hasSharedStorageAccess()) return
+        bundledLibraryMaintenanceScheduled = true
+        lifecycleExecutor.execute {
+            homeConfigStore.installBundledPackages()
+            val quarantined = LibraryQuarantineReport.snapshot()
+            if (quarantined.isNotEmpty()) {
+                dikcizLogger.warn(
+                    "bundled_library_quarantine",
+                    mapOf(
+                        "packages" to quarantined.joinToString(",") { it.packageID },
+                        "count" to quarantined.size,
+                    ),
+                )
+            }
+        }
+    }
+
     private fun logHomeReturnFirstFrame(
         startElapsedMilliseconds: Long,
         recreated: Boolean,
@@ -2428,6 +2456,7 @@ class DikcizHomeActivity : Activity() {
                 runCatching { syncAutomationService(configuration) }
             }
         }
+        runCatching { scheduleBundledLibraryMaintenance() }
         runCatching { prewarmCatalogue() }
         runCatching { appWidgetHost.startListening() }
         startConfigurationObserver()
@@ -8243,6 +8272,19 @@ class DikcizHomeActivity : Activity() {
             .put(KEY_MCP_CONTROL_PORT, mcpControlPlane.port)
             .put(KEY_SCREEN, DikcizDeviceAccessActivity.current()?.let { DikcizDeviceAccessActivity.SCREEN } ?: VALUE_HOME_SCREEN)
             .put(KEY_HTML_WIDGET_RESOURCES, htmlWidgetResourceDiagnostics())
+            .put(
+                "libraryQuarantine",
+                org.json.JSONArray().apply {
+                    LibraryQuarantineReport.snapshot().forEach { entry ->
+                        put(
+                            JSONObject()
+                                .put("packageId", entry.packageID)
+                                .put("reason", entry.reason)
+                                .put("atMilliseconds", entry.atMilliseconds),
+                        )
+                    }
+                },
+            )
             .put(DikcizDeviceInspection.KEY_APPLICATION, DikcizDeviceInspection.application(this, DikcizControlPlaneRuntime.runtimeInstanceId))
     }
 
