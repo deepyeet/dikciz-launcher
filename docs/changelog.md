@@ -7,6 +7,24 @@ nav_order: 10
 
 # Changelog
 
+## [0.106.1] - 2026-12-21
+
+### Fixed
+
+- **Config load bricked by the frecency-apps widget script**
+  (0.106.0 regression): the keyboard-aware scorer port grew the
+  bundled `frecency-apps/script.js` to 80,469 bytes, past the
+  widget library's 65,536-byte source cap. Bundled refresh copied
+  it to the phone and every config load then failed with
+  "script.js exceeds the source size limit". The per-file source
+  cap is now 262,144 bytes (aligned with the hard HTML document
+  cap), inline widget source is floored at the same bound so it
+  loads and refreshes under existing configs whose generic text
+  limit is 65,536, and regression tests pin every bundled
+  package against the loader caps. The script itself is
+  unchanged, so activation-pin grandfathering still applies and
+  the on-phone copy loads as-is.
+
 ## [0.106.0] - 2026-12-21
 
 ### Added
