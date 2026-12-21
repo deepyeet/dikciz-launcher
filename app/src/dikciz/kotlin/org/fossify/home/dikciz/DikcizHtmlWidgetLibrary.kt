@@ -519,7 +519,8 @@ internal class DikcizHtmlWidgetLibrary(
         const val MANIFEST_FILE_NAME = "widget.json"
         const val MAXIMUM_DESCRIPTION_CHARACTERS = 512
         const val MAXIMUM_PACKAGE_ID_CHARACTERS = 80
-        const val MAXIMUM_SOURCE_BYTES = 65_536L
+        const val MAXIMUM_SOURCE_BYTES =
+            HtmlWidgetResourceLimits.MAXIMUM_SOURCE_BYTES.toLong()
         const val MAXIMUM_TITLE_CHARACTERS = 120
         const val MINIMUM_VERSION = 1
         const val NUL_CHARACTER = '\u0000'

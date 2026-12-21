@@ -101,6 +101,15 @@ internal data class DikcizLimits(
 
 internal object HtmlWidgetResourceLimits {
     const val HARD_MAXIMUM_DOCUMENT_BYTES = 262_144
+
+    // Per-file source cap for widget-library packages and the
+    // floor for inline widget source text. Aligned with the
+    // hard document cap: a sanity bound against corrupt or
+    // runaway files, not a tight resource limit. The bundled
+    // frecency-apps script.js crossed the old 65,536 cap in
+    // 0.106.0 (80,469 bytes) and bricked config load; bundled
+    // sources are regression-tested against this value.
+    const val MAXIMUM_SOURCE_BYTES = 262_144
     const val HARD_MAXIMUM_RENDERERS_PER_PAGE = 32
     const val MINIMUM_DOCUMENT_BYTES = 1_024
     const val MINIMUM_RENDERERS_PER_PAGE = 0

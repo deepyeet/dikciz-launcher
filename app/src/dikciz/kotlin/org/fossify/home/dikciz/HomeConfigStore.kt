@@ -2589,7 +2589,19 @@ internal class HomeConfigStore(
         context: String,
         limits: DikcizLimits,
     ): String {
-        val value = requireString(key, context, limits.maxTextCharacters)
+        // Widget source only: floored at the source cap so a
+        // bundled script larger than the configured generic
+        // text limit still loads and refreshes (0.106.0
+        // frecency-apps script.js is 80,469 bytes against the
+        // default 65,536 maxTextCharacters).
+        val value = requireString(
+            key,
+            context,
+            maxOf(
+                limits.maxTextCharacters,
+                HtmlWidgetResourceLimits.MAXIMUM_SOURCE_BYTES,
+            ),
+        )
         validateText(value, limits)
         return value
     }
@@ -2783,7 +2795,12 @@ internal class HomeConfigStore(
     }
 
     private fun validateText(value: String, limits: DikcizLimits) {
-        if (value.length > limits.maxTextCharacters || value.contains(NUL_CHARACTER)) {
+        // Widget source only; see requireText for the floor.
+        val maximum = maxOf(
+            limits.maxTextCharacters,
+            HtmlWidgetResourceLimits.MAXIMUM_SOURCE_BYTES,
+        )
+        if (value.length > maximum || value.contains(NUL_CHARACTER)) {
             throw HomeConfigException("text has an invalid length or character")
         }
     }
