@@ -50,7 +50,7 @@ internal class DikcizRemoteTokensSettings(
         }
         form.addView(message)
         fun error(exception: Exception) {
-            message.text = exception.message ?: "Could not manage access tokens"
+            message.text = DikcizUserErrors.message(exception, "Could not manage access tokens")
         }
         val create = button("Create token") { edit(null) }
         form.addView(create)
@@ -267,7 +267,7 @@ internal class DikcizRemoteTokensSettings(
                 val result = auth.tokenCommandFromPhone(request)
                 if (item == null) showCreated(result.getString(KEY_TOKEN)) else show()
             } catch (exception: Exception) {
-                message.text = exception.message ?: "Could not save token"
+                message.text = DikcizUserErrors.message(exception, "Could not save token")
             }
         }
         val views = linkedMapOf<String, View>("remote-tokens:name" to name, "remote-tokens:filter" to filter, "remote-tokens:advanced" to advanced, "remote-tokens:selection" to summary,

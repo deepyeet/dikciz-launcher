@@ -552,11 +552,18 @@ class DikcizHomeActivity : Activity() {
     // failures share it, and attach/destroy transitions cancel
     // and re-drive it. No activity-local retry runnable.
 
+    // One-shot crash-loop auto Safe Mode (P1-T4), consumed from
+    // the guard at activity creation; explicit restart normally
+    // clears it.
+    private var autoSafeMode = false
+
     internal val isSafeMode: Boolean
-        get() = intent.getBooleanExtra(EXTRA_SAFE_MODE, false)
+        get() = autoSafeMode ||
+            intent.getBooleanExtra(EXTRA_SAFE_MODE, false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        autoSafeMode = DikcizCrashLoopGuard.consumeAutoSafeModePending()
         DikcizDeviceInspection.activityCreateCount += 1
         lastKnownConfiguration = AndroidConfiguration(resources.configuration)
         DikcizLegacyChatCleanup.runOnce(applicationContext)
@@ -9142,7 +9149,8 @@ class DikcizHomeActivity : Activity() {
                 false
             } catch (exception: DikcizAutomationRequestException) {
                 Toast.makeText(
-                    this, exception.message ?: "Blocked by policy",
+                    this,
+                    DikcizUserErrors.message(exception, "Blocked by policy"),
                     Toast.LENGTH_SHORT,
                 ).show()
                 true
@@ -11441,7 +11449,8 @@ class DikcizHomeActivity : Activity() {
                 )
             } catch (exception: DikcizAutomationRequestException) {
                 Toast.makeText(
-                    this, exception.message ?: "Blocked by policy",
+                    this,
+                    DikcizUserErrors.message(exception, "Blocked by policy"),
                     Toast.LENGTH_SHORT,
                 ).show()
                 return
@@ -12503,6 +12512,9 @@ class DikcizHomeActivity : Activity() {
     }
 
     internal fun restartInMode(shouldUseSafeMode: Boolean) {
+        if (!shouldUseSafeMode) {
+            autoSafeMode = false
+        }
         dikcizLogger.info(
             EVENT_SAFE_MODE_LAUNCH_REQUESTED,
             mapOf(FIELD_SAFE_MODE to shouldUseSafeMode),

@@ -178,12 +178,27 @@ internal class HomeConfigStore(
             // the on-disk source rather than refreshing unmigrated.
             return configuration
         }
+        // State-mutation runCatching audit (P1-T4): consent
+        // carry-over failure is logged with its disposition —
+        // loading continues and the Allow card re-prompts, which
+        // is the safe fallback; it must not silently strand or
+        // silently grant consent.
         runCatching {
             DikcizDataSurface.attach(context)
             DikcizDataSurface.transactUpdate(null) { state ->
                 DikcizBundledWidgetRefresh.migrateConsents(
                     state,
                     result.migrations,
+                )
+            }
+        }.onFailure { exception ->
+            runCatching {
+                DikcizLogger("HomeConfigStore", logDirectory).warn(
+                    "bundled_widget_consent_migration_failed",
+                    mapOf(
+                        "error_class" to exception::class.java.simpleName,
+                        "disposition" to "load_continues_allow_card_fallback",
+                    ),
                 )
             }
         }
@@ -805,6 +820,7 @@ internal class HomeConfigStore(
         val document = readLastGoodDocument() ?: return null
         return try {
             validateConfigurationDocument(document)
+        // detekt: invalid last-good document means no fallback; fatal panel is the disposition
         } catch (ignored: HomeConfigException) {
             null
         }

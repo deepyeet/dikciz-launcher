@@ -132,6 +132,7 @@ class DikcizBackupsRoundTripTest {
         try {
             restore(environment, preview)
             fail("restore must fail closed without a staged source")
+        // detekt: expected rejection asserted by code below
         } catch (expected: DikcizAutomationRequestException) {
             assertEquals("backup_preview_missing", expected.code)
         }
@@ -147,6 +148,7 @@ class DikcizBackupsRoundTripTest {
         try {
             preview(environment, backup.getString("path"), "wrong-passphrase-123")
             fail("wrong passphrase must be rejected")
+        // detekt: expected rejection asserted by code below
         } catch (expected: DikcizAutomationRequestException) {
             assertEquals("backup_decryption_failed", expected.code)
         }
@@ -157,6 +159,7 @@ class DikcizBackupsRoundTripTest {
         try {
             preview(environment, damagedFile.absolutePath)
             fail("bit-flipped archive must be rejected")
+        // detekt: expected rejection asserted by code below
         } catch (expected: DikcizAutomationRequestException) {
             assertEquals("backup_decryption_failed", expected.code)
         }
@@ -179,6 +182,7 @@ class DikcizBackupsRoundTripTest {
         try {
             restore(environment, preview)
             fail("expired preview must be rejected")
+        // detekt: expected rejection asserted by code below
         } catch (expected: DikcizAutomationRequestException) {
             assertEquals("backup_preview_expired", expected.code)
         }

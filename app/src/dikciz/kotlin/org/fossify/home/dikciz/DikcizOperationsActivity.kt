@@ -182,7 +182,7 @@ internal class DikcizOperationsActivity : Activity() {
                 }
             } catch (exception: Exception) {
                 android.util.Log.e("DikcizOperations", "Activity view refresh failed", exception)
-                handler.post { refreshing = false; status.text = exception.message ?: "Could not load this section. Choose it again to retry." }
+                handler.post { refreshing = false; status.text = DikcizUserErrors.message(exception, "Could not load this section") }
             }
         }
     }

@@ -806,6 +806,9 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
         when (commandType) {
             DikcizDeviceInspection.TYPE_RESTART -> {
                 if (result.optString("state") == "already_active") return
+                // NB3: an intentional frecency_restart resets the
+                // crash-loop ring; it is not a crash cycle.
+                DikcizCrashLoopGuard.resetForIntentionalRestart()
                 // The acknowledgement carrying the pre-bump
                 // runtimeInstanceId has been delivered; bump now
                 // and publish the requested mode before the UI
