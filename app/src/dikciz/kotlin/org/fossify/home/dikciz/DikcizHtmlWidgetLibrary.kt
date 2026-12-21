@@ -1,7 +1,6 @@
 package org.fossify.home.dikciz
 
 import android.content.Context
-import android.util.AtomicFile
 import java.io.File
 import java.nio.charset.StandardCharsets
 import org.json.JSONException
@@ -19,9 +18,14 @@ internal data class DikcizHtmlWidgetPackage(
 )
 
 internal class DikcizHtmlWidgetLibrary(
-    private val context: Context,
+    private val environment: HomeStorageEnvironment,
     private val directory: File,
 ) {
+    constructor(context: Context, directory: File) : this(
+        HomeStorageEnvironment.fromContext(context),
+        directory,
+    )
+
     /**
      * Seed or refresh every bundled package from APK assets.
      *
@@ -40,7 +44,7 @@ internal class DikcizHtmlWidgetLibrary(
             recoverInterruptedReplacement(packageID)
             val target = packageDirectory(packageID)
             val assetFiles = PACKAGE_FILE_NAMES.associateWith { name ->
-                context.assets.open("$ASSET_DIRECTORY/$packageID/$name")
+                environment.openAsset("$ASSET_DIRECTORY/$packageID/$name")
                     .bufferedReader(StandardCharsets.UTF_8)
                     .use { reader -> reader.readText() }
             }
@@ -481,20 +485,12 @@ internal class DikcizHtmlWidgetLibrary(
         }
     }
 
-    // detekt: boundary - any atomic write failure converts to HomeConfigException with cause (failWrite on the write path)
+    // detekt: boundary - any atomic write failure converts to HomeConfigException with cause
     @Suppress("TooGenericExceptionCaught")
     private fun writeAtomicFile(target: File, content: String) {
-        val atomicFile = AtomicFile(target)
-        val output = try {
-            atomicFile.startWrite()
-        } catch (exception: Exception) {
-            throw HomeConfigException("could not save ${target.name}", exception)
-        }
         try {
-            output.write(content.toByteArray(StandardCharsets.UTF_8))
-            atomicFile.finishWrite(output)
+            DikcizAtomicFiles.write(target, content.toByteArray(StandardCharsets.UTF_8))
         } catch (exception: Exception) {
-            atomicFile.failWrite(output)
             throw HomeConfigException("could not save ${target.name}", exception)
         }
     }

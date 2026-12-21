@@ -1,6 +1,7 @@
 package org.fossify.home.dikciz
 
 import android.content.Context
+import java.io.InputStream
 import java.nio.charset.StandardCharsets
 
 /**
@@ -188,10 +189,15 @@ internal object DikcizBundledWidgetRefresh {
 
     /** Current asset source for every seeded bundled package. */
     fun currentAssetSources(context: Context): Map<String, BundledSource> =
+        currentAssetSources { name -> context.assets.open(name) }
+
+    fun currentAssetSources(
+        openAsset: (String) -> InputStream,
+    ): Map<String, BundledSource> =
         DikcizActivationPins.BUNDLED_PACKAGE_ID_LIST.mapNotNull { packageId ->
-            val html = assetText(context, packageId, "index.html")
-            val css = assetText(context, packageId, "style.css")
-            val javascript = assetText(context, packageId, "script.js")
+            val html = assetText(openAsset, packageId, "index.html")
+            val css = assetText(openAsset, packageId, "style.css")
+            val javascript = assetText(openAsset, packageId, "script.js")
             if (html == null || css == null || javascript == null) {
                 null
             } else {
@@ -200,11 +206,11 @@ internal object DikcizBundledWidgetRefresh {
         }.toMap()
 
     private fun assetText(
-        context: Context,
+        openAsset: (String) -> InputStream,
         packageId: String,
         name: String,
     ): String? = try {
-        context.assets.open("widget-library/$packageId/$name")
+        openAsset("widget-library/$packageId/$name")
             .bufferedReader(StandardCharsets.UTF_8)
             .use { reader -> reader.readText() }
     } catch (_: Exception) {
