@@ -8,13 +8,13 @@ parent: "Developer manual"
 
 # Capability coverage
 
-This table describes dedicated Frecency operations. Generic intents, shell and Accessibility can cover additional tasks, but do not turn them into a typed API. The installed build's discovery is authoritative: 195 `frecency_*` tools at 0.105.0. New commands in this working version are not present in older APKs.
+This table describes dedicated Frecency operations. Generic intents, shell and Accessibility can cover additional tasks, but do not turn them into a typed API. The installed build's discovery is authoritative: 195 `frecency_*` tools at 0.106.0. New commands in this working version are not present in older APKs.
 
 | Area | Implemented | Remaining |
 | --- | --- | --- |
 | Launcher | Pages, grid, widgets, shortcuts/groups, themes, layout profiles, editing and full configuration as plain files under `/sdcard/Frecency/` | Continued platform compatibility and focused UI improvements. |
 | HTML widgets | Placed HTML/CSS/JavaScript widgets with a consented data surface: agenda, contacts, notifications, device status, clock, weather, Muse status and frecency projections render only after the owner consents each widget's exact address and source hash. 12 bundled packages | Widgets receive events only while rendered; there is no background script runtime (removed in 0.97.0). |
-| Search | Frecency-ranked app search with fuzzy matching, search providers, categories and a frequent-apps dock; offline search collections over launcher-owned content | Semantic embeddings and automatic private-data crawling are not implemented. |
+| Search | Frecency-ranked app search with one keyboard-aware fuzzy scorer (adjacent-key typos, transpositions, segment initialisms) shared by drawer, categories, search providers, the MCP app catalogue and the Frequent apps widget; search providers, categories and a frequent-apps dock; offline search collections over launcher-owned content | Semantic embeddings and automatic private-data crawling are not implemented. |
 | Automation and events | Typed actions, widget event subscriptions (battery, charging, screen, connectivity, calendar, contacts, notifications, packages, alarms, custom events), durable event journal with named consumers, policy, confirmation, rate limits and audit. See the [automation service audit](automation-service-audit.md) | Background automation belongs in an external app or a remote client reading the journal; Frecency does not run background scripts. |
 | Accessibility and notifications | Semantic UI snapshots, tap/swipe/text and global actions, screenshots, notification listing and control, Do Not Disturb, each behind owner-enabled gates with demand-tiered idle | Accessibility and notification access are owner-enabled Android services; without them those operations report unavailable. |
 | Bridges | Termux and Tasker bridges, share targets and inbox, Android roles, app shortcuts | Bridges delegate to the external app; Frecency does not sandbox what it runs. |

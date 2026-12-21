@@ -69,7 +69,7 @@ make gradle GRADLE_TASK=:app:assembleDikcizDebug
 
 Choose the focused live selector that covers a visible or protocol change. `make dikciz-test` is the broad shared-emulator suite. Physical-device work is separate and requires explicitly selected hardware. Documentation changes use [the website checks](documentation-site.md).
 
-Detekt is configured (`detekt.yml`, `app/detekt-baseline.xml` and the Gradle plugin; the orphaned Compose rules plugin was removed in 0.103.0, as the codebase contains no Compose code for it to check) but no Make target or CI job runs it. Wiring a scoped run needs a measured violation count from a Gradle host before it can gate anything. Decision deferred: the config and baselines are preserved across upstream refreshes, and detekt stays non-gating until that count exists. Do not add a half-wired detekt step to CI.
+Detekt gates correctness, performance and AI-edit risk only (0.106.0): `detekt.yml` is an explicit allowlist (`buildUponDefaultConfig` off) with no human-readability rules — no line-length, magic-number or complexity-metric gates — covering `main`, the `dikciz` flavor and flavor tests via `./gradlew :app:detekt`, run in CI (`.github/workflows/detekt.yml`) together with `scripts/check-detekt-discipline.py` (shrink-only upstream-main baseline, reasoned in-code suppressions, ignored-catch floor, `System.exit` grep). Type-resolution rules are intentionally absent: the plain task has no classpath, so they could not fire. Do not "fix" the config back into a style linter; the header comment in `detekt.yml` states the philosophy.
 
 ## Regenerate references
 

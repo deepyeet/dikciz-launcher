@@ -13,9 +13,10 @@ like, and back them up with the built-in encrypted local backup.
 
 ## What it does
 
-- **Search first.** Fuzzy (fzf-style) app search with frecency ranking,
-  search providers, and a frequent-apps dock. Exact and prefix matches
-  rank before frecency.
+- **Search first.** Keyboard-aware fuzzy app search (subsequence,
+  adjacent-key typos, transpositions, segment initialisms) with
+  frecency ranking, search providers, and a frequent-apps dock.
+  Exact and prefix matches rank before frecency.
 - **HTML data widgets.** Placed widgets are HTML/CSS/JavaScript with a
   consented data surface: agenda, contacts, notifications, device
   status, clock and weather projections render only after the owner
