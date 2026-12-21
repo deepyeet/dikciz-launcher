@@ -44,6 +44,9 @@ internal enum class HoldOutcome {
 
     /** Inside a declared HTML gesture zone: widget owns it. */
     DeferredToGestureZone,
+
+    /** Hold + release on empty home: empty-space menu strip. */
+    EmptySpaceMenu,
 }
 
 internal data class HoldGesture(
@@ -76,7 +79,10 @@ internal object HomeInteractionController {
         }
         return when (gesture.surface) {
             InteractionSurface.ResizableWidget -> HoldOutcome.ResizeFrame
-            InteractionSurface.EmptyHome -> HoldOutcome.Tap
+            InteractionSurface.EmptyHome -> HoldOutcome.EmptySpaceMenu
+            // Shortcut row: tap launches; hold-still is not a
+            // second popup (hold+move already returned drag).
+            InteractionSurface.PopupShortcut -> HoldOutcome.Tap
             else -> HoldOutcome.AppPopup
         }
     }

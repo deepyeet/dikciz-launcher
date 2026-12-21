@@ -268,9 +268,15 @@ class HomeInteractionControllerTest {
             ),
         )
         assertEquals(
-            HoldOutcome.Tap,
+            HoldOutcome.EmptySpaceMenu,
             HomeInteractionController.classify(
                 gesture(surface = InteractionSurface.EmptyHome),
+            ),
+        )
+        assertEquals(
+            HoldOutcome.Tap,
+            HomeInteractionController.classify(
+                gesture(surface = InteractionSurface.PopupShortcut),
             ),
         )
     }
