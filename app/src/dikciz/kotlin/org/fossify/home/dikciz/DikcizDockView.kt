@@ -163,6 +163,7 @@ internal class DikcizDockView @JvmOverloads constructor(
                     entry.onLongPressed()
                     true
                 }
+                DikcizAccessibilityActions.installAppActionsAction(this)
             }
             val iconSize = densityPixels(
                 iconSizeDp(dockHeightDp),
@@ -226,16 +227,22 @@ internal class DikcizDockView @JvmOverloads constructor(
         )
 
     private fun densityPixels(valueDP: Int): Int {
-        return (valueDP * resources.displayMetrics.density).toInt()
+        return LauncherDesignTokens.dpToPx(
+            valueDP, resources.displayMetrics.density,
+        )
     }
 
     internal companion object {
         private const val NO_SIZE = 0
         private const val MINIMUM_BUTTON_WIDTH_DP = 52
-        private const val VARIABLE_TEXT_SP = 9f
+        private val VARIABLE_TEXT_SP: Float =
+            LauncherDesignTokens.metrics(
+                LauncherSurface.FrequentDock,
+            ).metadataSp
 
         /** Frequent-apps grid icon edge; the dock matches it. */
-        const val GRID_ICON_DP = 48
+        val GRID_ICON_DP: Int =
+            LauncherDesignTokens.metrics(LauncherSurface.FrequentDock).iconDp
 
         /**
          * Cell width: icon plus breathing room, never below a

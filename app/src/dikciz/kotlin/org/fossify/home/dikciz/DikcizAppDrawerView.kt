@@ -762,7 +762,9 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     }
 
     private fun densityPixels(valueDP: Int): Int {
-        return (valueDP * resources.displayMetrics.density).toInt()
+        return LauncherDesignTokens.dpToPx(
+            valueDP, resources.displayMetrics.density,
+        )
     }
 
     private inner class ApplicationAdapter : BaseAdapter() {
@@ -946,14 +948,24 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         const val NO_SIZE = 0
         const val ROW_HORIZONTAL_PADDING_DP = 8
         const val ROW_ICON_INDEX = 0
-        const val ROW_ICON_SIZE_DP = 46
+        val ROW_ICON_SIZE_DP: Int = LauncherDesignTokens.metrics(
+            LauncherSurface.DrawerList,
+        ).iconDp
         const val ROW_LABELS_INDEX = 1
-        const val ROW_LABEL_GAP_DP = 14
-        const val ROW_LABEL_TEXT_SIZE_SP = 17F
+        val ROW_LABEL_GAP_DP: Int = LauncherDesignTokens.metrics(
+            LauncherSurface.DrawerList,
+        ).iconLabelGapDp
+        val ROW_LABEL_TEXT_SIZE_SP: Float =
+            LauncherDesignTokens.metrics(
+                LauncherSurface.DrawerList,
+            ).labelSp
         const val ROW_MINIMUM_HEIGHT_DP = 72
         const val ROW_OVERFLOW_INDEX = 2
         const val ROW_PACKAGE_GAP_DP = 2
-        const val ROW_PACKAGE_TEXT_SIZE_SP = 12F
+        val ROW_PACKAGE_TEXT_SIZE_SP: Float =
+            LauncherDesignTokens.metrics(
+                LauncherSurface.DrawerList,
+            ).metadataSp
         const val ROW_VERTICAL_PADDING_DP = 10
         const val SEARCH_CLEAR_SIZE_DP = 48
         const val SEARCH_FIELD_HEIGHT_DP = 50

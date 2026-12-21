@@ -2301,13 +2301,18 @@ class DikcizHomeActivity : Activity() {
         // additionally fades out after each page change.
         indicator.isOverlay = mode == DikcizPageIndicatorMode.Overlay ||
             mode == DikcizPageIndicatorMode.AutoHide
-        // Collapse the rail when its axis has fewer than two pages: no dot is
-        // drawn and the space returns to the grid. Page creation stays
-        // reachable through the launcher control sheet (Add page actions),
-        // and automation long-press on the registered rail view still works
-        // because the view remains in the hierarchy.
-        val eligible = pageTitles.size >= MINIMUM_PAGES_FOR_RAIL &&
-            mode != DikcizPageIndicatorMode.Hidden
+        // Invariant grid margin (P2.1, A-25): in-layout modes
+        // (Auto/Compact) reserve the rail strip at any page
+        // count, so adding a second page never resizes cells.
+        // Below two pages the rail is INVISIBLE (space held,
+        // nothing drawn, out of the accessibility tree); page
+        // creation stays in the launcher control sheet, and
+        // automation long-press on the registered rail view
+        // still works because it remains in the hierarchy.
+        val railLayout = LauncherDesignTokens.pageRailLayout(
+            mode, pageTitles.size,
+        )
+        val eligible = railLayout.indicatorVisible
         when (axis) {
             PageNavigationAxis.Horizontal -> horizontalIndicatorEligible = eligible
             PageNavigationAxis.Vertical -> verticalIndicatorEligible = eligible
@@ -2319,12 +2324,16 @@ class DikcizHomeActivity : Activity() {
             showPageIndicatorsTemporarily()
         }
         indicator.alpha = ENABLED_WIDGET_ALPHA
-        indicator.visibility = if (eligible) View.VISIBLE else View.GONE
-        // Only an in-layout rail earns the grid's outer-padding credit.
-        // Overlay rails float over the canvas and hidden rails are gone, so
-        // the grid keeps the full area in both modes.
-        val railInLayout = eligible && mode != DikcizPageIndicatorMode.Overlay &&
-            mode != DikcizPageIndicatorMode.AutoHide
+        indicator.visibility = when {
+            eligible -> View.VISIBLE
+            railLayout.reservesLayoutSpace -> View.INVISIBLE
+            else -> View.GONE
+        }
+        // Only an in-layout rail earns the grid's outer-padding
+        // credit, and it earns it at any page count (A-25).
+        // Overlay rails float over the canvas and hidden rails
+        // are gone, so the grid keeps the full area in both.
+        val railInLayout = railLayout.reservesLayoutSpace
         (cachedPageCanvases.values + widgetContainer).forEach { canvas ->
             when (axis) {
                 PageNavigationAxis.Horizontal -> canvas.isHorizontalRailVisible = railInLayout
@@ -6323,6 +6332,7 @@ class DikcizHomeActivity : Activity() {
             this,
             densityPixels(APP_SHORTCUT_ICON_LABEL_GAP_DP),
             densityPixels(iconCapDp),
+            standardLabelHeightPixels = tileLabelReservePixels(),
         ).apply {
             layoutParams = LinearLayout.LayoutParams(
                 densityPixels(appGroupMemberSizeDp(widget)),
@@ -6365,6 +6375,12 @@ class DikcizHomeActivity : Activity() {
                     }
                 },
             )
+            // Explicit menu action: touch long-press arms
+            // drag, accessibility must not (P2.1).
+            DikcizAccessibilityActions.installAppActionsAction(this) {
+                showAppGroupMemberMenu(pageID, widget, application)
+                true
+            }
             registerAutomationView(appGroupMemberSemanticID(widget.id, component), this)
         }
     }
@@ -6523,6 +6539,7 @@ class DikcizHomeActivity : Activity() {
                 widget.iconSizeDp ?: APP_SHORTCUT_ICON_MAXIMUM_DP,
             ),
             slotGeometry = true,
+            standardLabelHeightPixels = tileLabelReservePixels(),
         ).apply {
             contentDescription = appShortcutContentDescription(widget)
             icon?.let { drawable ->
@@ -6608,6 +6625,15 @@ class DikcizHomeActivity : Activity() {
             view.foreground = getDrawable(R.drawable.dikciz_drawer_row)
         }
         view.setOnClickListener { launchAppTile(widget, component) }
+        // TalkBack parity with touch long-press on the tile
+        // frame (widget edit actions), labeled (P2.1).
+        DikcizAccessibilityActions.installAppActionsAction(
+            view,
+            label = "Widget actions",
+        ) {
+            showWidgetEditActions(widget, view)
+            true
+        }
     }
 
     /**
@@ -14691,8 +14717,20 @@ class DikcizHomeActivity : Activity() {
     }
 
     internal fun densityPixels(dp: Int): Int {
-        return (dp * resources.displayMetrics.density).toInt()
+        return LauncherDesignTokens.dpToPx(
+            dp, resources.displayMetrics.density,
+        )
     }
+
+    /** Standard one-line tile label reserve (P2.1 baseline). */
+    internal fun tileLabelReservePixels(): Int =
+        LauncherDesignTokens.labelReservePx(
+            labelSp = LauncherDesignTokens.metrics(
+                LauncherSurface.HomeTile,
+            ).labelSp,
+            density = resources.displayMetrics.density,
+            fontScale = resources.configuration.fontScale,
+        )
 
     private fun pixelsToDP(pixels: Int): Int {
         return (pixels / resources.displayMetrics.density).roundToInt()
@@ -15343,8 +15381,14 @@ class DikcizHomeActivity : Activity() {
         const val SEMANTIC_PAGE_SEARCH_EMPTY = "launcher:page-search:empty"
         const val SEMANTIC_PAGE_SEARCH_PAGE_PREFIX = "launcher:page-search:page:"
         const val APP_SHORTCUT_BUTTON_ICON_GAP_DP = 8
-        const val APP_SHORTCUT_ICON_LABEL_GAP_DP = 4
-        const val APP_SHORTCUT_ICON_MAXIMUM_DP = 48
+        val APP_SHORTCUT_ICON_LABEL_GAP_DP: Int =
+            LauncherDesignTokens.metrics(
+                LauncherSurface.HomeTile,
+            ).iconLabelGapDp
+        val APP_SHORTCUT_ICON_MAXIMUM_DP: Int =
+            LauncherDesignTokens.metrics(
+                LauncherSurface.HomeTile,
+            ).iconDp
         const val MINIMUM_PAGES_FOR_RAIL = 2
         const val PAGE_INDICATOR_THICKNESS_DP = 48
         const val COMPACT_PAGE_INDICATOR_THICKNESS_DP = 32
@@ -15353,12 +15397,18 @@ class DikcizHomeActivity : Activity() {
         const val NO_WEIGHT = 0f
         const val FULL_WEIGHT = 1f
         const val NO_SIZE = 0
-        const val APP_GROUP_ICON_SIZE_DP = 18
+        val APP_GROUP_ICON_SIZE_DP: Int =
+            LauncherDesignTokens.metrics(
+                LauncherSurface.GroupMini,
+            ).iconDp
         const val APP_GROUP_PREVIEW_SIZE_DP = 50
         const val APP_GROUP_MEMBER_SIZE_DP = 76
         const val APP_GROUP_MEMBER_GAP_DP = 4
         const val APP_GROUP_MEMBER_LABEL_LINES = 2
-        const val APP_TILE_LABEL_LINES = 1
+        val APP_TILE_LABEL_LINES: Int =
+            LauncherDesignTokens.metrics(
+                LauncherSurface.HomeTile,
+            ).labelLines
         const val APP_GROUP_PANEL_MARGIN_DP = 8
         const val APP_GROUP_PANEL_MINIMUM_WIDTH_DP = 216
         const val APP_GROUP_PANEL_OPEN_SCALE = 0.82f
