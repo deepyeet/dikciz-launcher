@@ -379,12 +379,26 @@ internal object DikcizStateSnapshot {
             return JSONObject().put("available", false).put("reason", "grant_required")
         }
         val store = HomeConfigStore(context)
-        val document = runCatching {
+        // P1.5: quarantine load so a broken item never makes the
+        // launcher section unavailable; count + digest only, no
+        // raw paths/details.
+        val configuration = runCatching {
             if (!store.hasSharedStorageAccess()) null
-            else store.configurationDocument(store.loadOrCreate())
+            else store.loadOrCreate()
         }.getOrNull()
+        val document = configuration?.let {
+            store.configurationDocument(it)
+        }
         return JSONObject()
             .put("available", document != null)
+            .put(
+                "quarantinedCount",
+                configuration?.quarantineReport?.items?.size ?: 0,
+            )
+            .put(
+                "quarantineDigest",
+                configuration?.quarantineDigest() ?: "",
+            )
             .put("selectedPageId", DikcizRuntimeState.selectedPageId ?: JSONObject.NULL)
             .put("homePageId", DikcizRuntimeState.homePageId ?: JSONObject.NULL)
             .put("profileId", DikcizRuntimeState.profileId ?: JSONObject.NULL)

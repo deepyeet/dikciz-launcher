@@ -400,6 +400,10 @@ class DikcizHomeActivity : Activity() {
             DikcizLastGoodGuard.setActive(value)
         }
     internal var lastGoodFallbackError: HomeConfigException? = null
+    // P1.5 quarantine banner: dismissal keyed to quarantineDigest,
+    // so a changed broken set re-shows the banner.
+    internal var dismissedQuarantineDigest: String? = null
+    private var quarantineBannerView: LinearLayout? = null
     private var systemBackCallback: OnBackInvokedCallback? = null
     private var hasPendingDefaultHomePageSelection = false
     private var hasPendingRenderingAssetChange = false
@@ -3729,6 +3733,7 @@ class DikcizHomeActivity : Activity() {
         automationViews.clear()
         providerAutomationViews.clear()
         configureSafeModeControls()
+        renderQuarantineBanner(configuration)
         renderAgentCards()
         configurePageIndicators(configuration, selectedPage)
         if (replaceSurfaces || previous?.launcherBackground != configuration.launcherBackground) {
@@ -4391,6 +4396,382 @@ class DikcizHomeActivity : Activity() {
         dikcizLogger.info(EVENT_SAFE_MODE_RENDERED)
     }
 
+    // ---- P1.5 quarantine UI (placeholder, banner, details) ----
+
+    internal fun showQuarantineDiscardConfirm(
+        exception: DikcizUndoException,
+        onConfirm: () -> Unit,
+    ) {
+        val count = homeConfiguration?.quarantineReport?.items?.size ?: 0
+        val message = if (exception.code == "namespace_quarantined") {
+            getString(
+                R.string.frecency_quarantine_namespace_overwrite_confirm,
+            )
+        } else {
+            getString(
+                R.string.frecency_quarantine_discard_confirm,
+                count,
+            )
+        }
+        val dialog = DikcizDialogs.builder(this)
+            .setTitle(R.string.frecency_quarantine_banner_title)
+            .setMessage(message)
+            .setNegativeButton(R.string.dikciz_dialog_cancel, null)
+            .setPositiveButton(R.string.frecency_quarantine_remove) { _, _ ->
+                onConfirm()
+            }
+            .create()
+        showActiveDialog(
+            dialog,
+            positiveRole = DikcizButtonRole.Destructive,
+        )
+    }
+
+    private fun addQuarantinedWidgetContent(
+        container: LinearLayout,
+        widget: QuarantinedHomeWidget,
+        isPageLocked: Boolean,
+    ) {
+        val title = quarantinedWidgetDisplayTitle(
+            widget,
+            getString(R.string.frecency_quarantined_widget_title),
+        )
+        container.addView(TextView(this).apply {
+            text = title
+            contentDescription = "$title. ${widget.plainHeadline}"
+            setTextColor(getColor(R.color.dikciz_foreground))
+        })
+        container.addView(TextView(this).apply {
+            text = widget.plainHeadline
+            setTextColor(getColor(R.color.dikciz_muted_foreground))
+        })
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        val details = Button(this).apply {
+            isAllCaps = false
+            text = getString(R.string.frecency_quarantine_widget_details)
+            contentDescription = text
+            minHeight = densityPixels(48)
+            setOnClickListener { showQuarantineItemDetails(widget) }
+        }
+        registerAutomationView(
+            QuarantineSemanticIds.widgetDetails(widget.id),
+            details,
+        )
+        val remove = Button(this).apply {
+            isAllCaps = false
+            text = getString(R.string.frecency_quarantine_remove)
+            contentDescription = text
+            minHeight = densityPixels(48)
+            isEnabled = !isPageLocked && !isSafeMode &&
+                !lastGoodFallbackActive
+            setOnClickListener {
+                confirmRemoveQuarantinedWidget(widget)
+            }
+        }
+        registerAutomationView(
+            QuarantineSemanticIds.widgetRemove(widget.id),
+            remove,
+        )
+        actions.addView(details)
+        actions.addView(remove)
+        container.addView(actions)
+    }
+
+    private fun showQuarantineItemDetails(widget: QuarantinedHomeWidget) {
+        val dialog = DikcizDialogs.builder(this)
+            .setTitle(R.string.frecency_quarantined_widget_title)
+            .setMessage(
+                widget.plainHeadline + "\n\n" + widget.technicalDetail,
+            )
+            .setPositiveButton(android.R.string.ok, null)
+            .create()
+        showActiveDialog(dialog)
+    }
+
+    private fun confirmRemoveQuarantinedWidget(
+        widget: QuarantinedHomeWidget,
+    ) {
+        val page = homeConfiguration?.pages?.firstOrNull { candidate ->
+            candidate.widgets.any { it.id == widget.id }
+        } ?: return
+        val dialog = DikcizDialogs.builder(this)
+            .setTitle(R.string.frecency_quarantined_widget_title)
+            .setMessage(R.string.frecency_quarantine_remove_confirm)
+            .setNegativeButton(R.string.dikciz_dialog_cancel, null)
+            .setPositiveButton(R.string.frecency_quarantine_remove) { _, _ ->
+                applyQuarantineRemoval {
+                    homeConfigStore.removeQuarantinedWidget(
+                        page.id,
+                        widget.id,
+                        quarantineOwnerUndo("quarantineRemoveWidget"),
+                    )
+                }
+            }
+            .create()
+        showActiveDialog(
+            dialog,
+            positiveRole = DikcizButtonRole.Destructive,
+        )
+    }
+
+    private fun quarantineOwnerUndo(commandType: String) =
+        DikcizUndoContext.fromActor(
+            DikcizActor.ownerUi("quarantine"),
+            commandType,
+            discardQuarantined = true,
+        )
+
+    private fun applyQuarantineRemoval(
+        removal: () -> HomeConfiguration,
+    ) {
+        val previous = homeConfiguration
+        val updated = try {
+            removal()
+        } catch (exception: DikcizUndoException) {
+            Toast.makeText(
+                this,
+                DikcizUserErrors.message(exception, "Remove failed"),
+                Toast.LENGTH_LONG,
+            ).show()
+            return
+        } catch (exception: HomeConfigException) {
+            Toast.makeText(
+                this,
+                DikcizUserErrors.message(exception, "Remove failed"),
+                Toast.LENGTH_LONG,
+            ).show()
+            return
+        }
+        if (previous != null) {
+            cleanupRemovedProviderWidgets(previous, updated)
+        }
+        homeConfiguration = updated
+        DikcizRuntimeState.publishSelection(
+            updated.selectedPageID,
+            updated.homePageID,
+        )
+        syncAutomationService(updated)
+        renderConfiguration()
+        refreshLoadedConfigurationFingerprints(updated)
+    }
+
+    internal fun renderQuarantineBanner(
+        configuration: HomeConfiguration,
+    ) {
+        val digest = configuration.quarantineDigest()
+        val visible = !isSafeMode &&
+            quarantineBannerVisible(digest, dismissedQuarantineDigest)
+        if (!visible) {
+            quarantineBannerView?.visibility = View.GONE
+            return
+        }
+        val banner = quarantineBannerView ?: LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(
+                standardPadding(),
+                standardPadding(),
+                standardPadding(),
+                standardPadding(),
+            )
+            setBackgroundColor(getColor(R.color.dikciz_widget_background))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+            // After safe-mode controls, before agent cards/pages.
+            launcherContent.addView(this, 1)
+            quarantineBannerView = this
+        }
+        banner.removeAllViews()
+        banner.visibility = View.VISIBLE
+        banner.contentDescription = getString(
+            R.string.frecency_quarantine_banner_title,
+        )
+        banner.addView(TextView(this).apply {
+            text = getString(
+                R.string.frecency_quarantine_banner_message,
+                configuration.quarantineReport.items.size,
+            )
+            setTextColor(getColor(R.color.dikciz_foreground))
+            layoutParams = LinearLayout.LayoutParams(
+                0,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                1f,
+            )
+        })
+        val details = Button(this).apply {
+            isAllCaps = false
+            text = getString(R.string.frecency_quarantine_banner_details)
+            contentDescription = text
+            minHeight = densityPixels(48)
+            setOnClickListener { showQuarantineDetails() }
+        }
+        val dismiss = Button(this).apply {
+            isAllCaps = false
+            text = getString(R.string.frecency_quarantine_banner_dismiss)
+            contentDescription = text
+            minHeight = densityPixels(48)
+            setOnClickListener {
+                dismissedQuarantineDigest = digest
+                banner.visibility = View.GONE
+            }
+        }
+        banner.addView(details)
+        banner.addView(dismiss)
+        registerAutomationView(QuarantineSemanticIds.BANNER, banner)
+        registerAutomationView(
+            QuarantineSemanticIds.BANNER_DETAILS,
+            details,
+        )
+        registerAutomationView(
+            QuarantineSemanticIds.BANNER_DISMISS,
+            dismiss,
+        )
+    }
+
+    internal fun showQuarantineDetails() {
+        val configuration = homeConfiguration ?: return
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(
+                standardPadding(),
+                standardPadding(),
+                standardPadding(),
+                standardPadding(),
+            )
+        }
+        fun row(
+            label: String,
+            headline: String,
+            actionLabel: Int,
+            semanticId: String,
+            enabled: Boolean,
+            confirmMessage: String,
+            action: () -> Unit,
+        ) {
+            column.addView(TextView(this).apply {
+                text = "$label\n$headline"
+                setTextColor(getColor(R.color.dikciz_foreground))
+            })
+            val button = Button(this).apply {
+                isAllCaps = false
+                text = getString(actionLabel)
+                contentDescription = "$text: $label"
+                minHeight = densityPixels(48)
+                isEnabled = enabled
+                setOnClickListener {
+                    val dialog = DikcizDialogs.builder(
+                        this@DikcizHomeActivity,
+                    )
+                        .setTitle(
+                            R.string.frecency_quarantine_details_title,
+                        )
+                        .setMessage(confirmMessage)
+                        .setNegativeButton(
+                            R.string.dikciz_dialog_cancel,
+                            null,
+                        )
+                        .setPositiveButton(actionLabel) { _, _ ->
+                            action()
+                        }
+                        .create()
+                    showActiveDialog(
+                        dialog,
+                        positiveRole = DikcizButtonRole.Destructive,
+                    )
+                }
+            }
+            registerAutomationView(semanticId, button)
+            column.addView(button)
+        }
+        configuration.quarantinedPages.forEach { page ->
+            row(
+                label = page.pageId,
+                headline = page.plainHeadline,
+                actionLabel = R.string.frecency_quarantine_remove,
+                semanticId = QuarantineSemanticIds.pageRemove(page.pageId),
+                enabled = !isSafeMode && !lastGoodFallbackActive,
+                confirmMessage = getString(
+                    R.string.frecency_quarantine_remove_page_confirm,
+                    1,
+                ),
+            ) {
+                applyQuarantineRemoval {
+                    homeConfigStore.removeQuarantinedPage(
+                        page.pageId,
+                        quarantineOwnerUndo("quarantineRemovePage"),
+                    )
+                }
+            }
+        }
+        configuration.pages.forEach { page ->
+            page.quarantinedUnplacedWidgets.forEach { widget ->
+                row(
+                    label = widget.id,
+                    headline = widget.plainHeadline,
+                    actionLabel = R.string.frecency_quarantine_remove,
+                    semanticId = QuarantineSemanticIds.unplacedRemove(
+                        widget.id,
+                    ),
+                    enabled = !isSafeMode && !page.locked &&
+                        !lastGoodFallbackActive,
+                    confirmMessage = getString(
+                        R.string.frecency_quarantine_remove_confirm,
+                    ),
+                ) {
+                    applyQuarantineRemoval {
+                        homeConfigStore.removeQuarantinedUnplacedWidget(
+                            page.id,
+                            widget.id,
+                            quarantineOwnerUndo(
+                                "quarantineRemoveUnplaced",
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+        configuration.quarantinedNamespaces.forEach { namespace ->
+            row(
+                label = namespace.key,
+                headline = namespace.plainHeadline,
+                actionLabel =
+                    R.string.frecency_quarantine_reset_namespace,
+                semanticId = QuarantineSemanticIds.namespaceReset(
+                    namespace.key,
+                ),
+                enabled = !isSafeMode && !lastGoodFallbackActive,
+                confirmMessage = getString(
+                    R.string.frecency_quarantine_reset_confirm,
+                ),
+            ) {
+                applyQuarantineRemoval {
+                    homeConfigStore.resetQuarantinedNamespace(
+                        namespace.key,
+                        quarantineOwnerUndo("quarantineResetNamespace"),
+                    )
+                }
+            }
+        }
+        if (column.childCount == 0) {
+            column.addView(TextView(this).apply {
+                text = getString(
+                    R.string.frecency_quarantine_banner_message,
+                    0,
+                )
+            })
+        }
+        val dialog = DikcizDialogs.builder(this)
+            .setTitle(R.string.frecency_quarantine_details_title)
+            .setView(ScrollView(this).apply { addView(column) })
+            .setNegativeButton(R.string.dikciz_dialog_close, null)
+            .create()
+        showActiveDialog(dialog)
+    }
+
     private fun createEmptyPageView(page: HomePage): LinearLayout {
         return LinearLayout(this).apply {
             layoutParams = DikcizPageGridLayout.LayoutParams(fullPageCell())
@@ -4420,8 +4801,10 @@ class DikcizHomeActivity : Activity() {
         isPageLocked: Boolean,
     ): FrameLayout {
         val isEnabled = widget.enabled
+        // P1.5: placeholder suppresses move/resize/edit chrome.
         val isEditingLocked = isSafeMode || lastGoodFallbackActive ||
-            isPageLocked || widget.locked
+            isPageLocked || widget.locked ||
+            widget is QuarantinedHomeWidget
         val hasMoveGestureZone = !isEditingLocked
         val isContentOwnedSurface = widget is HtmlHomeWidget ||
             widget is AppHomeWidget ||
@@ -4453,11 +4836,23 @@ class DikcizHomeActivity : Activity() {
             }
             alpha = if (isEnabled) ENABLED_WIDGET_ALPHA else DISABLED_WIDGET_ALPHA
             background = if (drawsNativeFrame) dikcizStyleRenderer.createBackground(frameStyle) else null
-            contentDescription = widget.title
+            contentDescription = if (widget is QuarantinedHomeWidget) {
+                quarantinedWidgetDisplayTitle(
+                    widget,
+                    getString(
+                        R.string.frecency_quarantined_widget_title,
+                    ),
+                ) + ". " + widget.plainHeadline
+            } else {
+                widget.title
+            }
             resizeTouchCapture = { event ->
                 !isEditingLocked && shouldCaptureWidgetResizeTouch(this, event)
             }
             setOnLongClickListener {
+                if (widget is QuarantinedHomeWidget) {
+                    return@setOnLongClickListener false
+                }
                 if (widget is HtmlHomeWidget) {
                     return@setOnLongClickListener true
                 }
@@ -4527,8 +4922,11 @@ class DikcizHomeActivity : Activity() {
                         this, widget, isEnabled, widgetFrame,
                         isEditingLocked,
                     )
+                    is QuarantinedHomeWidget -> addQuarantinedWidgetContent(
+                        this, widget, isPageLocked,
+                    )
                 }
-                if (!isEnabled) {
+                if (!isEnabled && widget !is QuarantinedHomeWidget) {
                     addView(createDisabledWidgetView())
                 }
             }
@@ -4583,6 +4981,7 @@ class DikcizHomeActivity : Activity() {
             is HtmlHomeWidget -> Unit
             is SuggestionsHomeWidget -> Unit
             is CategoriesHomeWidget -> Unit
+            is QuarantinedHomeWidget -> Unit
             is AppHomeWidget,
             is AppGroupHomeWidget,
             is ProviderHomeWidget,
@@ -4775,6 +5174,11 @@ class DikcizHomeActivity : Activity() {
                 }
                 is CategoriesHomeWidget -> createWidgetEditButton(widget) {
                     showEditCategoriesWidgetDialog(widget)
+                }
+                // Unreachable: long-press is suppressed on the
+                // placeholder; Details is the only edit surface.
+                is QuarantinedHomeWidget -> createWidgetEditButton(widget) {
+                    showQuarantineItemDetails(widget)
                 }
             }
             addView(createWidgetActionRow(listOfNotNull(editAction, resizeAction)))
@@ -6874,6 +7278,11 @@ class DikcizHomeActivity : Activity() {
             .put(KEY_SELECTED_PAGE_ID, selectedPage.id)
             .put(KEY_PAGES, automationPages(configuration))
             .put(KEY_WIDGET_REFERENCES, automationWidgetReferences(configuration))
+            .put("quarantineDigest", configuration.quarantineDigest())
+            .put(
+                "quarantined",
+                HomeConfigQuarantine.toMcpSummary(configuration),
+            )
             .put(DikcizAutomationControlPlane.KEY_GRID, automationGrid(configuration.nativeGrid))
             .put(KEY_SCROLL, automationScrollState())
             .put(KEY_NODES, automationNodes())
@@ -6910,8 +7319,12 @@ class DikcizHomeActivity : Activity() {
                             .put(KEY_PAGE_LOCATION, page.referenceLocation())
                             .put(
                                 KEY_TITLE,
-                                if (redactTitle) JSONObject.NULL
-                                else boundedAutomationText(widget.title),
+                                when {
+                                    redactTitle -> JSONObject.NULL
+                                    widget is QuarantinedHomeWidget ->
+                                        "Unavailable widget"
+                                    else -> boundedAutomationText(widget.title)
+                                },
                             )
                             .put(KEY_TYPE, widget.typeReferenceValue())
                             .put(DikcizAutomationControlPlane.KEY_CELL, automationCell(widget.cell))
@@ -7364,6 +7777,12 @@ class DikcizHomeActivity : Activity() {
             DikcizWebWidgetContext.pageMap(
                 configuration, hiddenPackages = hiddenRedactionSet(),
             ),
+        ).put(
+            "quarantineDigest",
+            configuration.quarantineDigest(),
+        ).put(
+            "quarantined",
+            HomeConfigQuarantine.toMcpSummary(configuration),
         )
     }
 
@@ -7522,6 +7941,9 @@ class DikcizHomeActivity : Activity() {
                     DikcizAutomationControlPlane.KEY_MAX_COUNT,
                     widget.maxCount ?: JSONObject.NULL,
                 )
+            is QuarantinedHomeWidget -> document
+                .put("kind", "widget")
+                .put("headline", widget.plainHeadline)
             is CategoriesHomeWidget -> document
                 .put(
                     DikcizAutomationControlPlane.KEY_TOP_COUNT,
@@ -7946,7 +8368,7 @@ class DikcizHomeActivity : Activity() {
             homeConfigStore.validateConfigurationDocument(
                 homeConfigStore.configurationDocument(updated),
             )
-            try {
+            val saved = try {
                 homeConfigStore.save(
                     updated,
                     DikcizUndoContext.fromActor(
@@ -7954,9 +8376,18 @@ class DikcizHomeActivity : Activity() {
                         command.type,
                         summary = summary,
                         expectedRevision = expectedRevision,
+                        discardQuarantined = command.request
+                            .optBoolean("discardQuarantined", false),
                     ),
                     knownBefore = current,
                 )
+                if (!current.quarantineReport.isEmpty ||
+                    !updated.quarantineReport.isEmpty
+                ) {
+                    homeConfigStore.loadOrCreate()
+                } else {
+                    updated
+                }
             } catch (exception: DikcizUndoException) {
                 if (exception.code == "revision_conflict") {
                     throw DikcizAutomationRequestException(
@@ -7965,20 +8396,24 @@ class DikcizHomeActivity : Activity() {
                         cause = exception,
                     )
                 }
-                throw exception
+                throw DikcizAutomationRequestException(
+                    exception.code,
+                    exception.message.orEmpty(),
+                    cause = exception,
+                )
             }
-            cleanupRemovedProviderWidgets(current, updated)
-            homeConfiguration = updated
+            cleanupRemovedProviderWidgets(current, saved)
+            homeConfiguration = saved
             DikcizRuntimeState.publishSelection(
-                updated.selectedPageID, updated.homePageID,
+                saved.selectedPageID, saved.homePageID,
             )
             DikcizRuntimeState.publishProfile(
-                DikcizProfiles.activeProfile(updated).id,
+                DikcizProfiles.activeProfile(saved).id,
             )
-            syncAutomationService(updated)
+            syncAutomationService(saved)
             renderConfiguration()
-            refreshLoadedConfigurationFingerprints(updated)
-            current to updated
+            refreshLoadedConfigurationFingerprints(saved)
+            current to saved
         }
     }
 
@@ -8188,8 +8623,19 @@ class DikcizHomeActivity : Activity() {
     }
 
     internal fun automationConfigurationDocument(): JSONObject {
-        val document = homeConfigStore.configurationDocument(loadAutomationConfiguration())
+        val configuration = loadAutomationConfiguration()
+        val document = homeConfigStore.configurationDocument(configuration)
+        // P1.5 T3/T4: clean document (existing `config` key plus
+        // spec `configuration` alias) with sibling quarantineDigest
+        // and quarantined[] (relative paths, no raw/detail).
+        val payload = HomeConfigQuarantine.buildConfigGetPayload(
+            configuration,
+            document,
+        )
         return JSONObject().put(KEY_CONFIG, document)
+            .put("configuration", payload.getJSONObject("configuration"))
+            .put("quarantineDigest", payload.getString("quarantineDigest"))
+            .put("quarantined", payload.getJSONArray("quarantined"))
             .put("configRevision", DikcizCanonicalJson.structuralRevision(document))
             .put("configFullRevision", DikcizCanonicalJson.fullRevision(document))
     }
@@ -8815,7 +9261,16 @@ class DikcizHomeActivity : Activity() {
             return false
         }
         val destinationPageIndex = configuration.pages.indexOf(destinationPage)
-        if (destinationPageIndex == selectedPageIndex) {
+        // P1.5 RB6: explicitly selecting the fallback page sticks,
+        // even when it is already the rendered selection.
+        val selectionNeedsExplicitMark =
+            configuration.quarantinedSelectionState?.let {
+                !it.selectionExplicitlyChanged &&
+                    it.fallbackSelectedPageId == pageID
+            } == true
+        if (destinationPageIndex == selectedPageIndex &&
+            !selectionNeedsExplicitMark
+        ) {
             return true
         }
         val didUpdate = updatePageSelection { currentConfiguration ->
@@ -8826,7 +9281,13 @@ class DikcizHomeActivity : Activity() {
                     FIELD_TO_PAGE_INDEX to destinationPageIndex,
                 ),
             )
-            currentConfiguration.copy(selectedPageID = pageID)
+            currentConfiguration.copy(
+                selectedPageID = pageID,
+                quarantinedSelectionState =
+                    currentConfiguration.quarantinedSelectionState?.copy(
+                        selectionExplicitlyChanged = true,
+                    ),
+            )
         }
         if (didUpdate) {
             dikcizLogger.info(
@@ -8902,7 +9363,15 @@ class DikcizHomeActivity : Activity() {
     }
 
     private fun setHomePage(pageID: String) {
-        if (homeConfiguration?.homePageID == pageID) {
+        // P1.5 RB6: explicitly setting the fallback as home sticks.
+        val homeNeedsExplicitMark =
+            homeConfiguration?.quarantinedSelectionState?.let {
+                !it.homeExplicitlyChanged &&
+                    it.fallbackHomePageId == pageID
+            } == true
+        if (homeConfiguration?.homePageID == pageID &&
+            !homeNeedsExplicitMark
+        ) {
             dikcizLogger.debug(
                 EVENT_HOME_PAGE_SET_SKIPPED,
                 mapOf(FIELD_HOME_PAGE_ID to pageID),
@@ -8913,7 +9382,13 @@ class DikcizHomeActivity : Activity() {
                 if (configuration.pages.none { page -> page.id == pageID }) {
                     return@updateConfiguration configuration
                 }
-                configuration.copy(homePageID = pageID)
+                configuration.copy(
+                    homePageID = pageID,
+                    quarantinedSelectionState =
+                        configuration.quarantinedSelectionState?.copy(
+                            homeExplicitlyChanged = true,
+                        ),
+                )
             }
         ) {
             return
@@ -12487,7 +12962,13 @@ class DikcizHomeActivity : Activity() {
     internal fun resetDikcizHome() {
         try {
             resetToBundledConfiguration(
-                DikcizUndoContext.fromActor(DikcizActor.ownerUi("settings"), "reset"),
+                DikcizUndoContext.fromActor(
+                    DikcizActor.ownerUi("settings"),
+                    "reset",
+                    // The reset confirmation (with quarantined
+                    // count) is the explicit discard signal.
+                    discardQuarantined = true,
+                ),
             )
         } catch (exception: DikcizUndoException) {
             Toast.makeText(
@@ -13321,8 +13802,41 @@ class DikcizHomeActivity : Activity() {
             Toast.makeText(this, R.string.dikciz_page_not_empty, Toast.LENGTH_SHORT).show()
             return
         }
+        // P1.5 RB5: unplaced quarantined widgets on this page are
+        // discarded by the delete; confirm with exact count first.
+        val unplacedCount = page.quarantinedUnplacedWidgets.size
+        if (unplacedCount > 0) {
+            val dialog = DikcizDialogs.builder(this)
+                .setTitle(R.string.frecency_quarantine_details_title)
+                .setMessage(
+                    getString(
+                        R.string.frecency_quarantine_page_delete_confirm,
+                        unplacedCount,
+                    ),
+                )
+                .setNegativeButton(R.string.dikciz_dialog_cancel, null)
+                .setPositiveButton(R.string.frecency_quarantine_remove) { _, _ ->
+                    deletePageConfirmed(page, discardQuarantined = true)
+                }
+                .create()
+            showActiveDialog(
+                dialog,
+                positiveRole = DikcizButtonRole.Destructive,
+            )
+            return
+        }
+        deletePageConfirmed(page, discardQuarantined = false)
+    }
+
+    private fun deletePageConfirmed(
+        page: HomePage,
+        discardQuarantined: Boolean,
+    ) {
+        val configuration = homeConfiguration ?: return
         val deletionAxis = configuration.pages.pageDeletionAxis(page)
-        if (updateConfiguration { currentConfiguration ->
+        if (updateConfiguration(
+                discardQuarantined = discardQuarantined,
+            ) { currentConfiguration ->
             val remainingPages = currentConfiguration.pages
                 .filterNot { candidate -> candidate.id == page.id }
                 .compactPageCoordinatesAfterDeletion(page, deletionAxis)
@@ -14119,6 +14633,7 @@ class DikcizHomeActivity : Activity() {
 
     internal fun updateConfiguration(
         shouldRender: Boolean = true,
+        discardQuarantined: Boolean = false,
         transform: (HomeConfiguration) -> HomeConfiguration,
     ): Boolean {
         if (isSafeMode) {
@@ -14154,10 +14669,20 @@ class DikcizHomeActivity : Activity() {
                         DikcizActorContext.current()
                             ?: DikcizActor.ownerUi("home"),
                         DikcizAuditContext.current()?.commandType ?: "uiEdit",
+                        discardQuarantined = discardQuarantined,
                     ),
                     knownBefore = currentConfiguration,
                 )
-                updated
+                // P1.5: a quarantined save may strip a discarded
+                // namespace entry in the store; reload so the
+                // in-memory model matches disk exactly.
+                if (!currentConfiguration.quarantineReport.isEmpty ||
+                    !updated.quarantineReport.isEmpty
+                ) {
+                    homeConfigStore.loadOrCreate()
+                } else {
+                    updated
+                }
             }
         } catch (exception: DikcizUndoException) {
             dikcizLogger.error(
@@ -14167,6 +14692,34 @@ class DikcizHomeActivity : Activity() {
                     FIELD_ERROR_SUMMARY to exception.message.orEmpty(),
                 ),
             )
+            // P1.5: automation callers get the typed quarantine
+            // code; the phone UI gets an explicit confirm before
+            // any discard (namespace overwrite / page delete).
+            val actorKind = DikcizActorContext.current()?.effective?.kind
+            if (actorKind != null &&
+                actorKind != DikcizActorKind.OwnerUi &&
+                actorKind != DikcizActorKind.Gesture
+            ) {
+                throw DikcizAutomationRequestException(
+                    exception.code,
+                    exception.message.orEmpty(),
+                    cause = exception,
+                )
+            }
+            if (!discardQuarantined && exception.code in setOf(
+                    "namespace_quarantined",
+                    "configuration_quarantined",
+                )
+            ) {
+                showQuarantineDiscardConfirm(exception) {
+                    updateConfiguration(
+                        shouldRender = shouldRender,
+                        discardQuarantined = true,
+                        transform = transform,
+                    )
+                }
+                return false
+            }
             Toast.makeText(
                 this,
                 DikcizUserErrors.message(exception, "Undo failed"),
@@ -14209,7 +14762,10 @@ class DikcizHomeActivity : Activity() {
         currentConfiguration: HomeConfiguration,
         updatedConfiguration: HomeConfiguration,
     ) {
-        val retainedAppWidgetIDs = updatedConfiguration.providerAppWidgetIDs()
+        // P1.5 B11: quarantined provider bindings are exempt from
+        // cleanup; only a non-twin removal releases one.
+        val retainedAppWidgetIDs =
+            updatedConfiguration.retainedProviderAppWidgetIDs()
         val removedAppWidgetIDs = currentConfiguration.providerAppWidgetIDs()
             .filterNot(retainedAppWidgetIDs::contains)
         removedAppWidgetIDs.forEach(appWidgetHost::deleteAppWidgetId)
@@ -14530,9 +15086,16 @@ class DikcizHomeActivity : Activity() {
 
     internal fun newWidgetID(title: String, configuration: HomeConfiguration? = homeConfiguration): String? {
         configuration ?: return null
+        // P1.5 RB5: new IDs must not collide with healthy or
+        // quarantined page/widget IDs.
         val usedIDs = configuration.pages
             .flatMap(HomePage::widgets)
             .mapTo(mutableSetOf(), HomeWidget::id)
+        usedIDs += configuration.pages.map { it.id.lowercase() }
+        usedIDs += configuration.quarantinedIds()
+        val usedLowercase = usedIDs.mapTo(mutableSetOf()) {
+            it.lowercase()
+        }
         val slug = slugifyWidgetTitle(title)
         for (suffix in FIRST_WIDGET_ID_SUFFIX..MAXIMUM_WIDGET_ID_SUFFIX) {
             val candidate = suffixedWidgetID(
@@ -14540,7 +15103,7 @@ class DikcizHomeActivity : Activity() {
                 suffix = suffix,
                 maximumLength = configuration.limits.maxIdentifierCharacters,
             ) ?: return null
-            if (candidate !in usedIDs) {
+            if (candidate.lowercase() !in usedLowercase) {
                 return candidate
             }
         }

@@ -4488,6 +4488,7 @@ internal class HomeConfigStore(
         widgetId: String,
         undo: DikcizUndoContext,
     ): HomeConfiguration = withConfigurationLock {
+        requireQuarantineDiscardAuthority(undo, discardQuarantined = true)
         val current = loadOrCreate()
         requireQuarantineFresh(current)
         val page = current.pages.firstOrNull { it.id == pageId }
@@ -4515,7 +4516,7 @@ internal class HomeConfigStore(
         )
         save(
             next,
-            undo.copy(owner = true, discardQuarantined = true),
+            undo.copy(discardQuarantined = true),
             knownBefore = current,
         )
         deleteQuarantinedRaw(current, next)
@@ -4527,6 +4528,7 @@ internal class HomeConfigStore(
         widgetId: String,
         undo: DikcizUndoContext,
     ): HomeConfiguration = withConfigurationLock {
+        requireQuarantineDiscardAuthority(undo, discardQuarantined = true)
         val current = loadOrCreate()
         requireQuarantineFresh(current)
         val page = current.pages.firstOrNull { it.id == pageId }
@@ -4568,7 +4570,7 @@ internal class HomeConfigStore(
         )
         save(
             next,
-            undo.copy(owner = true, discardQuarantined = true),
+            undo.copy(discardQuarantined = true),
             knownBefore = current,
         )
         restoreFiles(twinSnapshot)
@@ -4582,6 +4584,7 @@ internal class HomeConfigStore(
         pageId: String,
         undo: DikcizUndoContext,
     ): HomeConfiguration = withConfigurationLock {
+        requireQuarantineDiscardAuthority(undo, discardQuarantined = true)
         val current = loadOrCreate()
         requireQuarantineFresh(current)
         val target = current.quarantinedPages
@@ -4611,7 +4614,7 @@ internal class HomeConfigStore(
         )
         save(
             next,
-            undo.copy(owner = true, discardQuarantined = true),
+            undo.copy(discardQuarantined = true),
             knownBefore = current,
         )
         if (!target.isDuplicateTwin) {
@@ -4624,6 +4627,7 @@ internal class HomeConfigStore(
         key: String,
         undo: DikcizUndoContext,
     ): HomeConfiguration = withConfigurationLock {
+        requireQuarantineDiscardAuthority(undo, discardQuarantined = true)
         val current = loadOrCreate()
         requireQuarantineFresh(current)
         val target = current.quarantinedNamespaces
@@ -4638,7 +4642,7 @@ internal class HomeConfigStore(
         )
         save(
             next,
-            undo.copy(owner = true, discardQuarantined = true),
+            undo.copy(discardQuarantined = true),
             knownBefore = current,
         )
         loadOrCreate()

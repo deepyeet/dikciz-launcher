@@ -200,6 +200,30 @@ internal fun HomeConfiguration.quarantinedIds(): Set<String> {
     return ids
 }
 
+/** Banner shows while quarantined and not dismissed for this digest. */
+internal fun quarantineBannerVisible(
+    digest: String,
+    dismissedDigest: String?,
+): Boolean = digest.isNotEmpty() && digest != dismissedDigest
+
+/** Semantic IDs for quarantine UI (spec T4), pure for tests. */
+internal object QuarantineSemanticIds {
+    const val BANNER = "quarantine:banner"
+    const val BANNER_DETAILS = "quarantine:banner:details"
+    const val BANNER_DISMISS = "quarantine:banner:dismiss"
+    fun widgetDetails(id: String) = "quarantine:widget:$id:details"
+    fun widgetRemove(id: String) = "quarantine:widget:$id:remove"
+    fun pageRemove(id: String) = "quarantine:page:$id:remove"
+    fun unplacedRemove(id: String) = "quarantine:unplaced:$id:remove"
+    fun namespaceReset(key: String) = "quarantine:namespace:$key:reset"
+}
+
+/** Empty-sentinel title resolves from strings at render (RNB3). */
+internal fun quarantinedWidgetDisplayTitle(
+    widget: QuarantinedHomeWidget,
+    resolvedTitle: String,
+): String = widget.title.ifEmpty { resolvedTitle }
+
 internal fun HomeConfiguration.preservedProviderAppWidgetIds(): Set<Int> {
     val ids = mutableSetOf<Int>()
     pages.forEach { page ->

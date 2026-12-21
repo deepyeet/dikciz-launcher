@@ -85,6 +85,27 @@ internal object DikcizLayoutApply {
         }
     }
 
+    /**
+     * Class B refusal (P1.5 Decision 2): layoutApply is an atomic
+     * whole-layout batch validated against the clean document, so
+     * it fails closed while any item is quarantined instead of
+     * silently dropping placeholders from the batch result. The
+     * caller fixes/removes the broken items (or uses single
+     * Class-A commands, which preserve quarantine) first.
+     */
+    fun requireNotQuarantined(configuration: HomeConfiguration) {
+        val report = configuration.quarantineReport
+        if (!report.isEmpty) {
+            throw DikcizAutomationRequestException(
+                "configuration_quarantined",
+                "layoutApply is unavailable while " +
+                    "${report.items.size} item(s) are quarantined (" +
+                    report.items.joinToString { it.id } +
+                    "); fix or remove them first",
+            )
+        }
+    }
+
     /** Existing command whose cell/grant this operation must pass (N1). */
     fun innerCommand(operation: JSONObject): Pair<String, JSONObject> {
         val op = operation.optString("op")

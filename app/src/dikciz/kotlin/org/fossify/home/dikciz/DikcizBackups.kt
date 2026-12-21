@@ -314,6 +314,20 @@ internal object DikcizBackups {
     ): Pair<ByteArray, String> {
         val config = session.store()
         val snapshot = config.withConfigurationLock {
+            // P1.5 RB8: a backup must be a complete working home.
+            // While items are quarantined the clean document would
+            // silently omit them, so create fails closed; the
+            // owner fixes/removes them on Home first (raw is
+            // archived on removal).
+            val live = config.loadOrCreate()
+            if (!live.quarantineReport.isEmpty) {
+                DikcizNativeCommands.failure(
+                    "backup_quarantined_items_present",
+                    "${live.quarantineReport.items.size} broken item(s) " +
+                        "are set aside on Home. Fix or remove them " +
+                        "first, then back up again.",
+                )
+            }
             val files = archiveFiles(root(session), includeData = true)
             JSONObject().put("version", 2).put("createdAt", System.currentTimeMillis())
                 .put("configuration", config.readConfigurationDocument()).put("files", files)
@@ -486,7 +500,11 @@ internal object DikcizBackups {
             }
             if ("config.json" !in paths) DikcizNativeCommands.invalid("Backup has no home manifest")
             val stagedStore = session.stagedStore(File(stage, "root"))
-            val configuration = stagedStore.loadOrCreate()
+            // P1.5 RB8: preview validates the archive strictly in
+            // staging; live quarantine does not block preview.
+            val configuration = stagedStore.loadOrCreate(
+                ConfigParseMode.STRICT,
+            )
             if (stagedStore.configurationDocument(configuration).toString() != snapshot.getJSONObject("configuration").toString()) {
                 // JSON key order is not significant; compare a normalized round trip through the existing parser.
                 val normalized = stagedStore.replaceConfigurationDocument(
@@ -504,6 +522,15 @@ internal object DikcizBackups {
                     snapshot.getJSONObject("configuration"),
                     snapshot.getJSONArray("files"),
                 ))
+                // Live quarantined count for the phone-UI restore
+                // confirm (RB8); restore archives them first.
+                .put(
+                    "liveQuarantinedCount",
+                    runCatching {
+                        session.store().loadOrCreate()
+                            .quarantineReport.items.size
+                    }.getOrDefault(0),
+                )
             atomicWrite(File(stage, "preview.json"), metadata.toString().toByteArray(Charsets.UTF_8))
             return metadata.put("previewId", id).put("state", "ready_for_confirmation")
                 .put("message", "Restore replaces home in format 2. Removed apps/, assistant/, scripts/ and automation/ sections in older archives are ignored, as is any legacy chat section. Remote authentication and listener settings remain. Restored widgets stay inactive unless activateAutomation=true. Imported pending app timers always require review.")
@@ -547,6 +574,29 @@ internal object DikcizBackups {
         requireStagedSource(stagedDirectory)
         val store = session.store()
         return store.withConfigurationLock {
+            // P1.5 RB8 Class C: restoring over a quarantined live
+            // tree discards broken raw data, so it is owner-only
+            // and archives the live raw first. confirm=true plus
+            // the UI count are the explicit discard signal.
+            val liveQuarantined = runCatching { store.loadOrCreate() }
+                .getOrNull()
+                ?.takeIf { !it.quarantineReport.isEmpty }
+            if (liveQuarantined != null) {
+                val effective = (actor ?: DikcizActorContext.current())
+                    ?.effective
+                if (effective?.isOwner != true) {
+                    DikcizNativeCommands.failure(
+                        "owner_required_to_discard_quarantine",
+                        "Restoring over " +
+                            "${liveQuarantined.quarantineReport.items.size} " +
+                            "quarantined item(s) requires owner authority",
+                    )
+                }
+                store.archiveQuarantined(
+                    liveQuarantined,
+                    "backup-restore",
+                )
+            }
             val rollback = File(work(session), "rollback/" + id)
             if (!rollback.mkdirs()) DikcizNativeCommands.failure("backup_storage_failed", "Cannot prepare restore rollback")
             // Removed roots (scripts/automation) are never replaced:
@@ -558,7 +608,7 @@ internal object DikcizBackups {
             val checkpoint = File(work(session), "restore.json")
             atomicWrite(checkpoint, JSONObject().put("id", id).apply { if (metadata.optInt("version", 1) == 2) put("version", 2) }.toString().toByteArray(Charsets.UTF_8))
             try {
-                stagedStore.loadOrCreate()
+                stagedStore.loadOrCreate(ConfigParseMode.STRICT)
                 // Journal the pre-restore configuration document before
                 // replacing the public tree (§3.4). Scope is partial:
                 // themes/fonts/wallpapers/widget-library/custom-app
@@ -572,7 +622,7 @@ internal object DikcizBackups {
                 )
                 val beforeDocument = store.currentDocumentOrNull()
                 val afterDocument = stagedStore.configurationDocument(
-                    stagedStore.loadOrCreate(),
+                    stagedStore.loadOrCreate(ConfigParseMode.STRICT),
                 )
                 val undoEntry = if (beforeDocument != null &&
                     DikcizCanonicalJson.structuralRevision(beforeDocument) !=
@@ -631,6 +681,10 @@ internal object DikcizBackups {
                 rollback.deleteRecursively()
                 stage.deleteRecursively()
                 JSONObject().put("state", "restored").put("sha256", metadata.getString("sha256"))
+                    .put(
+                        "quarantinedDiscarded",
+                        liveQuarantined?.quarantineReport?.items?.size ?: 0,
+                    )
                     .put("automationActivated", activateAutomation)
                     .put("activatedUnits", JSONArray(activatedUnits))
                     .put("undoId", undoEntry?.undoId ?: JSONObject.NULL)

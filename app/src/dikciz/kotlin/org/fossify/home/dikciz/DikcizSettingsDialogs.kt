@@ -5397,9 +5397,21 @@ internal fun DikcizHomeActivity.saveSettingsGrid(gridInputs: Map<DikcizGridSetti
  */
 
 internal fun DikcizHomeActivity.showResetConfirmation(settingsBack: SettingsBack = SettingsBack.Clear) {
+    // P1.5 RB5: reset confirm shows exact quarantined count.
+    val quarantinedCount =
+        homeConfiguration?.quarantineReport?.items?.size ?: 0
+    val message = getString(R.string.dikciz_reset_message) +
+        if (quarantinedCount > 0) {
+            "\n\n" + getString(
+                R.string.frecency_quarantine_discard_confirm,
+                quarantinedCount,
+            )
+        } else {
+            ""
+        }
     val dialog = DikcizDialogs.builder(this)
         .setTitle(R.string.dikciz_reset_title)
-        .setMessage(R.string.dikciz_reset_message)
+        .setMessage(message)
         .setNegativeButton(R.string.dikciz_dialog_cancel, null)
         .setPositiveButton(R.string.dikciz_reset_confirm) { _, _ -> resetDikcizHome() }
         .create()

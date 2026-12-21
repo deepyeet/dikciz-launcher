@@ -181,6 +181,16 @@ internal fun HomeConfiguration.providerAppWidgetIDs(): Set<Int> {
     }.toSet()
 }
 
+/**
+ * Provider bindings that must survive cleanup (P1.5 B11/RB4):
+ * healthy provider widgets plus every quarantined provider
+ * binding still preserved on disk. A non-twin quarantined
+ * removal drops its entry here (releasing the binding); a twin
+ * removal keeps the healthy twin's binding, so it stays.
+ */
+internal fun HomeConfiguration.retainedProviderAppWidgetIDs(): Set<Int> =
+    providerAppWidgetIDs() + preservedProviderAppWidgetIds()
+
 internal fun HomePage.findWidget(widgetID: String): HomeWidget? {
     return widgets.firstOrNull { widget -> widget.id == widgetID }
 }
@@ -302,6 +312,11 @@ internal fun HomeWidget.withRequestedLocks(requestedLocks: Map<String, Boolean>)
  * or into a neighbour, and that drop stays refused.
  */
 internal fun canSwapWidgetCells(source: HomeWidget, target: HomeWidget): Boolean {
+    // P1.5 RB5: a quarantined placeholder is never a drag source
+    // or a drop/swap/combine target; its cell stays occupied.
+    if (source is QuarantinedHomeWidget || target is QuarantinedHomeWidget) {
+        return false
+    }
     if (groupedComponents(source, target) != null) {
         return false
     }
@@ -347,6 +362,9 @@ internal fun HomePage.widgetAtCell(
  * every other widget owns its own content and has nothing to merge.
  */
 internal fun groupedComponents(source: HomeWidget, target: HomeWidget): List<String>? {
+    if (source is QuarantinedHomeWidget || target is QuarantinedHomeWidget) {
+        return null
+    }
     if (source !is AppHomeWidget) {
         return null
     }

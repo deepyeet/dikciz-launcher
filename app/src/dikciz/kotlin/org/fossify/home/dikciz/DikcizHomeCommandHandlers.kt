@@ -810,6 +810,8 @@ internal fun DikcizHomeActivity.layoutApplyAutomation(command: DikcizAutomationC
         } else {
             homeConfigStore.loadOrCreate()
         }
+        // P1.5 Class B: layoutApply refuses while quarantined.
+        DikcizLayoutApply.requireNotQuarantined(current)
         val beforeDocument = homeConfigStore.configurationDocument(current)
         val beforeRevision = DikcizCanonicalJson.structuralRevision(beforeDocument)
         if (beforeRevision != expectedRevision) {
@@ -938,8 +940,20 @@ internal fun DikcizHomeActivity.applyLayoutOperation(
             if (reference.locked) {
                 throw launcherFailure("page_locked", "Reference page is locked")
             }
-            if (configuration.pages.size >= configuration.limits.maxPages) {
+            if (configuration.pages.size +
+                configuration.quarantinedPages.size >=
+                configuration.limits.maxPages
+            ) {
                 throw launcherFailure("page_limit", "Page limit reached")
+            }
+            val requestedPageId = operation.optString("newPageId")
+            if (requestedPageId.isNotEmpty() &&
+                requestedPageId.lowercase() in configuration.quarantinedIds()
+            ) {
+                throw launcherFailure(
+                    "id_already_exists_quarantined",
+                    "Page id $requestedPageId is quarantined",
+                )
             }
             val title = operation.optString(
                 "title", getString(R.string.dikciz_new_page),
@@ -1065,13 +1079,23 @@ internal fun DikcizHomeActivity.applyLayoutOperation(
         }
         "setHomePage" -> {
             val target = page(operation.getString("pageId"))
-            configuration.copy(homePageID = target.id) to
-                JSONObject().put("homePageId", target.id)
+            configuration.copy(
+                homePageID = target.id,
+                quarantinedSelectionState =
+                    configuration.quarantinedSelectionState?.copy(
+                        homeExplicitlyChanged = true,
+                    ),
+            ) to JSONObject().put("homePageId", target.id)
         }
         "selectPage" -> {
             val target = page(operation.getString("pageId"))
-            configuration.copy(selectedPageID = target.id) to
-                JSONObject().put("selectedPageId", target.id)
+            configuration.copy(
+                selectedPageID = target.id,
+                quarantinedSelectionState =
+                    configuration.quarantinedSelectionState?.copy(
+                        selectionExplicitlyChanged = true,
+                    ),
+            ) to JSONObject().put("selectedPageId", target.id)
         }
         "widgetAdd" -> {
             val target = page(
@@ -1116,7 +1140,7 @@ internal fun DikcizHomeActivity.applyLayoutOperation(
             // uniqueness against the in-memory result too.
             val widget = if (configuration.pages.any { page ->
                     page.widgets.any { it.id == built.id }
-                }
+                } || built.id.lowercase() in configuration.quarantinedIds()
             ) {
                 val uniqueId = built.id + "-" +
                     java.util.UUID.randomUUID().toString().take(8)
@@ -1127,6 +1151,10 @@ internal fun DikcizHomeActivity.applyLayoutOperation(
                     is ProviderHomeWidget -> built.copy(id = uniqueId)
                     is SuggestionsHomeWidget -> built.copy(id = uniqueId)
                     is CategoriesHomeWidget -> built.copy(id = uniqueId)
+                    is QuarantinedHomeWidget -> throw launcherFailure(
+                        "item_quarantined",
+                        "Quarantined widget cannot be added",
+                    )
                 }
             } else {
                 built
@@ -1145,6 +1173,12 @@ internal fun DikcizHomeActivity.applyLayoutOperation(
                 )
             }
             val (owner, widget) = widgetTarget()
+            if (widget is QuarantinedHomeWidget) {
+                throw launcherFailure(
+                    "item_quarantined",
+                    "Quarantined widget must be removed from Home",
+                )
+            }
             if (owner.locked) {
                 throw launcherFailure("page_locked", "Page is locked")
             }
@@ -1159,6 +1193,12 @@ internal fun DikcizHomeActivity.applyLayoutOperation(
         }
         "widgetPatch" -> {
             val (owner, widget) = widgetTarget()
+            if (widget is QuarantinedHomeWidget) {
+                throw launcherFailure(
+                    "item_quarantined",
+                    "Quarantined widget cannot be patched",
+                )
+            }
             val patchFields = listOf(
                 "title", "enabled", "locked", "style", "component",
                 "displayStyle", "components", "showTitle",
@@ -1202,6 +1242,12 @@ internal fun DikcizHomeActivity.applyLayoutOperation(
         }
         "widgetMove", "widgetResize" -> {
             val (owner, widget) = widgetTarget()
+            if (widget is QuarantinedHomeWidget) {
+                throw launcherFailure(
+                    "item_quarantined",
+                    "Quarantined widget cannot be moved",
+                )
+            }
             if (owner.locked) {
                 throw launcherFailure("page_locked", "Page is locked")
             }
@@ -1326,7 +1372,13 @@ internal fun DikcizHomeActivity.pageManageAutomation(command: DikcizAutomationCo
         DikcizAutomationControlPlane.ACTION_SET_HOME -> {
             val pageID = request.getString(DikcizAutomationControlPlane.KEY_PAGE_ID)
             mutateAutomationPage(pageID, action) { current, _ ->
-                current.copy(homePageID = pageID)
+                current.copy(
+                    homePageID = pageID,
+                    quarantinedSelectionState =
+                        current.quarantinedSelectionState?.copy(
+                            homeExplicitlyChanged = true,
+                        ),
+                )
             }
         }
         else -> throw automationFailure("unsupported pageManage action")
@@ -1380,7 +1432,9 @@ internal fun DikcizHomeActivity.createAutomationPage(request: JSONObject, config
             if (title.length > current.limits.maxTitleCharacters) {
                 throw launcherFailure("validation_failed", "title exceeds the configured limit")
             }
-            if (current.pages.size >= current.limits.maxPages) {
+            if (current.pages.size + current.quarantinedPages.size >=
+                current.limits.maxPages
+            ) {
                 throw launcherFailure("page_limit", "Page limit reached")
             }
             val insertion = current.pageRailInsertion(reference, axis, side)
@@ -1423,7 +1477,12 @@ internal fun DikcizHomeActivity.deleteAutomationPage(request: JSONObject): JSONO
     }
     val pageID = request.getString(DikcizAutomationControlPlane.KEY_PAGE_ID)
     var deletedWidgetCount = 0
-    if (!updateConfiguration { current ->
+    if (!updateConfiguration(
+            discardQuarantined = request.optBoolean(
+                "discardQuarantined",
+                false,
+            ),
+        ) { current ->
             val page = current.pages.firstOrNull { it.id == pageID }
                 ?: throw launcherFailure("page_not_found", "Page does not exist")
             if (page.locked) throw launcherFailure("page_locked", "Page is locked")
@@ -1488,6 +1547,12 @@ internal fun DikcizHomeActivity.widgetManageAutomation(command: DikcizAutomation
                         ?: throw launcherFailure("widget_not_found", "Widget address does not exist")
                     val widget = page.findWidget(target.widgetID)
                         ?: throw launcherFailure("widget_not_found", "Widget address does not exist")
+                    if (widget is QuarantinedHomeWidget) {
+                        throw launcherFailure(
+                            "item_quarantined",
+                            "Quarantined widget must be removed from Home",
+                        )
+                    }
                     if (page.locked) throw launcherFailure("page_locked", "Page is locked")
                     if (widget.locked) throw launcherFailure("widget_locked", "Widget is locked")
                     // Mutation echo redaction: deleting by
@@ -1525,6 +1590,12 @@ internal fun DikcizHomeActivity.widgetManageAutomation(command: DikcizAutomation
         DikcizAutomationControlPlane.ACTION_SAVE_TO_LIBRARY -> {
             val page = configuration.pages.first { it.id == target.pageID }
             val widget = page.widgets.first { it.id == target.widgetID }
+            if (widget is QuarantinedHomeWidget) {
+                throw launcherFailure(
+                    "item_quarantined",
+                    "Quarantined widget cannot be saved to the library",
+                )
+            }
             val htmlWidget = widget as? HtmlHomeWidget
                 ?: throw launcherFailure("validation_failed", "saveToLibrary requires an HTML widget")
             val packageID = request.getString(DikcizAutomationControlPlane.KEY_PACKAGE_ID)
@@ -1603,6 +1674,12 @@ internal fun DikcizHomeActivity.patchAutomationWidget(
                 ?: throw launcherFailure("widget_not_found", "Widget address does not exist")
             val widget = page.findWidget(target.widgetID)
                 ?: throw launcherFailure("widget_not_found", "Widget address does not exist")
+            if (widget is QuarantinedHomeWidget) {
+                throw launcherFailure(
+                    "item_quarantined",
+                    "Quarantined widget cannot be patched",
+                )
+            }
             if (page.locked) throw launcherFailure("page_locked", "Page is locked")
             if (widget.locked && !isUnlockOnly) {
                 throw launcherFailure("widget_locked", "Widget is locked")
@@ -1636,6 +1713,12 @@ internal fun DikcizHomeActivity.patchWidgetFields(
     request: JSONObject,
     parsedStyle: DikcizStyle?,
 ): HomeWidget {
+    if (widget is QuarantinedHomeWidget) {
+        throw launcherFailure(
+            "item_quarantined",
+            "Quarantined widget cannot be patched",
+        )
+    }
     val title = if (request.has(DikcizAutomationControlPlane.KEY_TITLE)) {
         request.getString(DikcizAutomationControlPlane.KEY_TITLE)
     } else {
@@ -1809,6 +1892,10 @@ internal fun DikcizHomeActivity.patchWidgetFields(
                 maxCount = suggestionsMaxCountPatch(widget),
             )
         }
+        is QuarantinedHomeWidget -> throw launcherFailure(
+            "item_quarantined",
+            "Quarantined widget cannot be patched",
+        )
         is CategoriesHomeWidget -> {
             if (request.has(DikcizAutomationControlPlane.KEY_SHOW_TITLE)) rejectField("showTitle", "categories")
             rejectSuggestionsFields("categories")
@@ -2302,7 +2389,12 @@ internal fun DikcizHomeActivity.chromeGetAutomation(): JSONObject {
 internal fun DikcizHomeActivity.chromeSetAutomation(command: DikcizAutomationCommand): JSONObject {
     val request = command.request
     var savedChrome: DikcizChromeConfiguration? = null
-    val updated = updateConfiguration { configuration ->
+    val updated = updateConfiguration(
+        discardQuarantined = request.optBoolean(
+            "discardQuarantined",
+            false,
+        ),
+    ) { configuration ->
         val current = configuration.chrome
         val merged = try {
             current.copy(
@@ -2541,7 +2633,12 @@ internal fun DikcizHomeActivity.frecencyUpdateAutomation(command: DikcizAutomati
             )
     }
     var saved: DikcizFrecencyConfiguration? = null
-    val updated = updateConfiguration { configuration ->
+    val updated = updateConfiguration(
+        discardQuarantined = command.request.optBoolean(
+            "discardQuarantined",
+            false,
+        ),
+    ) { configuration ->
         val merged = try {
             DikcizFrecencyCodec.applyPatch(
                 configuration.frecency, patch,
@@ -4035,6 +4132,12 @@ internal fun DikcizHomeActivity.relocateAutomationWidget(
     val target = configuration.widgetTarget(address) ?: throw automationFailure(MESSAGE_WIDGET_NOT_FOUND)
     val page = configuration.pages.first { candidate -> candidate.id == target.pageID }
     val widget = page.widgets.first { candidate -> candidate.id == target.widgetID }
+    if (widget is QuarantinedHomeWidget) {
+        throw launcherFailure(
+            "item_quarantined",
+            "Quarantined widget cannot be moved or resized",
+        )
+    }
     val requested = requestedAutomationCell(command)
         ?: throw automationFailure(MESSAGE_GRID_CELL_REQUIRED)
     val placement = DikcizGridLayoutEngine.moveCandidate(
@@ -4264,6 +4367,7 @@ internal fun DikcizHomeActivity.tapAutomationWidget(semanticID: String): Boolean
         is ProviderHomeWidget,
         is SuggestionsHomeWidget,
         is CategoriesHomeWidget,
+        is QuarantinedHomeWidget,
         -> false
     }
 }
@@ -4448,6 +4552,14 @@ internal fun DikcizHomeActivity.replaceAutomationConfiguration(command: DikcizAu
                 expectedRevision = command.request.optString("expectedCurrentRevision")
                     .takeIf { it.isNotEmpty() },
                 allowWithoutUndo = command.request.optBoolean("allowWithoutUndo", false),
+                discardQuarantined = command.request.optBoolean(
+                    "discardQuarantined",
+                    false,
+                ),
+            ),
+            discardQuarantined = command.request.optBoolean(
+                "discardQuarantined",
+                false,
             ),
         )
     } catch (exception: DikcizUndoException) {
@@ -4514,6 +4626,10 @@ internal fun DikcizHomeActivity.resetAutomationConfiguration(command: DikcizAuto
                 expectedRevision = command.request.optString("expectedCurrentRevision")
                     .takeIf { it.isNotEmpty() },
                 allowWithoutUndo = command.request.optBoolean("allowWithoutUndo", false),
+                discardQuarantined = command.request.optBoolean(
+                    "discardQuarantined",
+                    false,
+                ),
             ),
         )
     } catch (exception: DikcizUndoException) {
