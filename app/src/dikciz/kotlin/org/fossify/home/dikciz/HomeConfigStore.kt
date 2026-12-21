@@ -731,6 +731,105 @@ internal class HomeConfigStore(
         return readJsonDocument(configurationFile, CONFIGURATION_FILE_NAME).parseLogging()
     }
 
+    /** App-private tree-complete last-good snapshot (P1-T3). */
+    val lastGoodSnapshotFile: File
+        get() = File(environment.appPrivateFilesDir, LAST_GOOD_SNAPSHOT_FILE_NAME)
+
+    /**
+     * Persist the expanded canonical document of a configuration
+     * that has just rendered cleanly for the user. Provenance
+     * invariant: callers invoke this ONLY after a clean,
+     * user-rendered first-frame home load — never from a
+     * background/MCP write path — so the snapshot always describes
+     * a home the owner actually saw working. The SHA-256 stamp is
+     * corruption detection, not tamper-proofing (NB2). Atomic
+     * temp+rename via [DikcizAtomicFiles]; unchanged documents are
+     * not rewritten. Never throws into the render path.
+     */
+    fun recordRenderedLastGood(configuration: HomeConfiguration): Boolean =
+        runCatching {
+            val document = configurationDocument(configuration)
+            val canonical = DikcizCanonicalJson.canonicalize(document)
+            val existing = readLastGoodDocument()
+            if (existing != null &&
+                DikcizCanonicalJson.canonicalize(existing) == canonical
+            ) {
+                return@runCatching true
+            }
+            val wrapper = JSONObject()
+                .put(LAST_GOOD_VERSION_KEY, LAST_GOOD_VERSION)
+                .put(
+                    LAST_GOOD_SHA256_KEY,
+                    DikcizCanonicalJson.sha256Hex(
+                        canonical.toByteArray(StandardCharsets.UTF_8),
+                    ),
+                )
+                .put(LAST_GOOD_DOCUMENT_KEY, document)
+            DikcizAtomicFiles.write(
+                lastGoodSnapshotFile,
+                wrapper.toString().toByteArray(StandardCharsets.UTF_8),
+            )
+            true
+        }.getOrDefault(false)
+
+    /**
+     * Validated last-good document, or null when absent, corrupt,
+     * checksum-mismatched, or no longer a valid configuration.
+     */
+    fun readLastGoodDocument(): JSONObject? {
+        val file = lastGoodSnapshotFile
+        if (!DikcizAtomicFiles.exists(file)) return null
+        if (file.length() > MAXIMUM_CONFIGURATION_DOCUMENT_BYTES * 2L) return null
+        return runCatching {
+            val wrapper = JSONObject(
+                DikcizAtomicFiles.readBounded(
+                    file,
+                    MAXIMUM_CONFIGURATION_DOCUMENT_BYTES * 2,
+                ).toString(StandardCharsets.UTF_8),
+            )
+            if (wrapper.optInt(LAST_GOOD_VERSION_KEY, -1) != LAST_GOOD_VERSION) {
+                return@runCatching null
+            }
+            val document = wrapper.optJSONObject(LAST_GOOD_DOCUMENT_KEY)
+                ?: return@runCatching null
+            val expected = wrapper.optString(LAST_GOOD_SHA256_KEY)
+            val actual = DikcizCanonicalJson.sha256Hex(
+                DikcizCanonicalJson.canonicalize(document)
+                    .toByteArray(StandardCharsets.UTF_8),
+            )
+            if (expected != actual) null else document
+        }.getOrNull()
+    }
+
+    fun readLastGoodConfiguration(): HomeConfiguration? {
+        val document = readLastGoodDocument() ?: return null
+        return try {
+            validateConfigurationDocument(document)
+        } catch (ignored: HomeConfigException) {
+            null
+        }
+    }
+
+    /** Last-good configuration, or a structured failure for the panel. */
+    fun requireLastGoodConfiguration(): HomeConfiguration =
+        readLastGoodConfiguration() ?: throw HomeConfigException(
+            "No valid last-good snapshot is available " +
+                "(${lastGoodSnapshotFile.absolutePath} missing or damaged)",
+        )
+
+    /**
+     * Promote the last-good document to the live tree through the
+     * normal strict replace path (undo journal included whenever a
+     * readable pre-image exists).
+     */
+    fun keepLastGoodPermanently(undo: DikcizUndoContext): HomeConfiguration {
+        val document = readLastGoodDocument()
+            ?: throw HomeConfigException(
+                "No valid last-good snapshot is available to keep",
+            )
+        return replaceConfigurationDocument(document, undo)
+    }
+
     fun readConfigurationDocument(): JSONObject {
         val configuration = loadOrCreate()
         return configurationDocument(configuration)
@@ -2895,6 +2994,11 @@ internal class HomeConfigStore(
         const val LEGACY_CONFIGURATION_DIRECTORY_NAME = "Dikciz"
         const val STARTER_IDENTITY_FILE_NAME = ".bundled-starter"
         const val CONFIGURATION_FILE_NAME = "config.json"
+        const val LAST_GOOD_SNAPSHOT_FILE_NAME = "last-good-snapshot.json"
+        private const val LAST_GOOD_VERSION = 1
+        private const val LAST_GOOD_VERSION_KEY = "version"
+        private const val LAST_GOOD_SHA256_KEY = "sha256"
+        private const val LAST_GOOD_DOCUMENT_KEY = "document"
         const val LOGS_DIRECTORY_NAME = "logs"
         const val THEMES_DIRECTORY_NAME = "themes"
         const val WIDGET_LIBRARY_DIRECTORY_NAME = "widget-library"

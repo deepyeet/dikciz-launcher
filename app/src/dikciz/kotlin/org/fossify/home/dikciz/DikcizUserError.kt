@@ -27,7 +27,53 @@ internal data class DikcizUserError(
  * else is classified by type, with [fallback] naming the operation
  * that failed ("Policy update failed").
  */
+/**
+ * Two-layer error (P1-T3/T4): a plain headline and next step for
+ * the user surface, with the raw technical detail kept separate
+ * behind an expandable "Technical details" affordance. Raw
+ * exception text (paths, JSON, class names) only ever appears in
+ * [technicalDetail], never in [headline]/[nextStep].
+ */
+internal data class UserErrorMessage(
+    val headline: String,
+    val nextStep: String,
+    val technicalDetail: String,
+)
+
 internal object DikcizUserErrors {
+    fun twoLayer(error: Throwable?, fallback: String): UserErrorMessage {
+        val technical = when {
+            error == null -> fallback
+            error.message.isNullOrBlank() -> error::class.java.name
+            else -> error::class.java.simpleName + ": " + error.message
+        }
+        return when (error) {
+            is HomeConfigException -> UserErrorMessage(
+                headline = "Frecency could not load your home configuration.",
+                nextStep = "Fix the configuration file, restore a backup, " +
+                    "or start in Safe Mode. Frecency reloads automatically " +
+                    "when the file changes.",
+                technicalDetail = technical,
+            )
+            is SecurityException -> UserErrorMessage(
+                headline = "$fallback: Android denied the permission this needs.",
+                nextStep = "Grant it in Android Settings, then try again.",
+                technicalDetail = technical,
+            )
+            is IOException -> UserErrorMessage(
+                headline = "$fallback: storage or network I/O failed.",
+                nextStep = "Check free space and the connection, then try again.",
+                technicalDetail = technical,
+            )
+            else -> UserErrorMessage(
+                headline = if (fallback.endsWith(".")) fallback else "$fallback.",
+                nextStep = "Try again; if it persists, copy diagnostics " +
+                    "and share them with the report.",
+                technicalDetail = technical,
+            )
+        }
+    }
+
     fun map(error: Throwable?, fallback: String): DikcizUserError {
         if (error == null) return DikcizUserError(fallback)
         return when (error) {

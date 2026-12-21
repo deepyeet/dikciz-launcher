@@ -387,6 +387,12 @@ class DikcizHomeActivity : Activity() {
                 .isControlPlaneStartRetryScheduled = value
         }
     internal var isConfigurationErrorVisible = false
+
+    // P1-T3 last-good fallback: true while the rendered home is
+    // the read-only last-good snapshot because the live tree
+    // failed to load. Cleared by the first clean live reload.
+    internal var lastGoodFallbackActive = false
+    internal var lastGoodFallbackError: HomeConfigException? = null
     private var systemBackCallback: OnBackInvokedCallback? = null
     private var hasPendingDefaultHomePageSelection = false
     private var hasPendingRenderingAssetChange = false
@@ -3331,6 +3337,11 @@ class DikcizHomeActivity : Activity() {
     ) {
         val needsHomeSurface = renderedHomeConfiguration == null
         isConfigurationErrorVisible = false
+        if (lastGoodFallbackActive && !isSafeMode) {
+            lastGoodFallbackActive = false
+            lastGoodFallbackError = null
+            setEditingControlsEnabled(true)
+        }
         if (hasSameConfiguration && !needsHomeSurface) {
             if (shouldRefreshRenderingAssets) {
                 refreshRenderingAssets()
@@ -3383,6 +3394,17 @@ class DikcizHomeActivity : Activity() {
             ),
         )
         renderConfiguration(refreshAssets = shouldRefreshRenderingAssets)
+        if (!isSafeMode && !lastGoodFallbackActive) {
+            // Provenance: snapshot only a clean load that has
+            // rendered for the user (first frame), on a background
+            // executor. Background/MCP writes never reach here.
+            val rendered = configuration
+            window.decorView.postOnAnimation {
+                lifecycleExecutor.execute {
+                    homeConfigStore.recordRenderedLastGood(rendered)
+                }
+            }
+        }
     }
 
     private fun rejectConfigurationReload(exception: Throwable, showFatalError: Boolean) {
@@ -3394,12 +3416,32 @@ class DikcizHomeActivity : Activity() {
                 FIELD_FATAL_ON_FAILURE to showFatalError,
             ),
         )
+        if (lastGoodFallbackActive) {
+            // Retry from the last-good banner failed again: stay on
+            // the working snapshot and re-offer the actions.
+            val failure = exception as? HomeConfigException
+                ?: HomeConfigException("Configuration reload failed")
+            lastGoodFallbackError = failure
+            Toast.makeText(
+                this,
+                DikcizUserErrors.twoLayer(failure, "Configuration update failed")
+                    .headline,
+                Toast.LENGTH_LONG,
+            ).show()
+            showLastGoodBanner(failure)
+            return
+        }
         if (homeConfiguration == null || showFatalError) {
             // The error surface replaces the home; a recreated
             // instance must not seed the configuration that just
             // failed validation back onto the screen.
             DikcizHomeProcessCache.process.invalidateConfiguration()
-            showConfigurationError(exception as? HomeConfigException ?: HomeConfigException("Configuration reload failed"))
+            val failure = exception as? HomeConfigException
+                ?: HomeConfigException("Configuration reload failed")
+            showConfigurationError(failure)
+            if (!isSafeMode) {
+                tryBootLastGoodFallback(failure)
+            }
             return
         }
         Toast.makeText(
@@ -3407,6 +3449,114 @@ class DikcizHomeActivity : Activity() {
                 DikcizUserErrors.message(exception, "Configuration update failed"),
                 Toast.LENGTH_LONG,
             ).show()
+    }
+
+    /**
+     * P1-T3: when the live tree fails to load, boot the
+     * tree-complete last-good snapshot in read-only banner mode
+     * instead of leaving the owner on a dead-end panel. The fatal
+     * panel is already showing; if a valid snapshot exists it is
+     * swapped in asynchronously, and the file observer keeps
+     * retrying the live tree automatically.
+     */
+    private fun tryBootLastGoodFallback(failure: HomeConfigException) {
+        lifecycleExecutor.execute {
+            val lastGood = homeConfigStore.readLastGoodConfiguration()
+                ?: return@execute
+            mainHandler.post {
+                if (isDestroyed || isFinishing || !isConfigurationErrorVisible) {
+                    return@post
+                }
+                lastGoodFallbackActive = true
+                lastGoodFallbackError = failure
+                isConfigurationErrorVisible = false
+                homeConfiguration = lastGood
+                dikcizLogger.configure(lastGood.logging)
+                DikcizRuntimeState.publishSelection(
+                    lastGood.selectedPageID,
+                    lastGood.homePageID,
+                )
+                renderConfiguration()
+                setEditingControlsEnabled(false)
+                startConfigurationErrorObserver()
+                dikcizLogger.warn(
+                    "last_good_fallback_booted",
+                    mapOf(FIELD_PAGE_COUNT to lastGood.pages.size),
+                )
+                showLastGoodBanner(failure)
+            }
+        }
+    }
+
+    internal fun showLastGoodBanner(failure: HomeConfigException) {
+        val message = DikcizUserErrors.twoLayer(
+            failure,
+            "Configuration update failed",
+        )
+        val dialog = DikcizDialogs.builder(this)
+            .setTitle(R.string.dikciz_last_good_title)
+            .setMessage(
+                getString(R.string.dikciz_last_good_body) +
+                    "\n\n" + message.nextStep,
+            )
+            .setPositiveButton(R.string.dikciz_last_good_keep) { _, _ ->
+                keepLastGoodPermanently()
+            }
+            .setNegativeButton(R.string.dikciz_error_retry) { _, _ ->
+                reloadConfiguration(true)
+            }
+            .setNeutralButton(R.string.dikciz_error_details) { _, _ ->
+                DikcizDialogs.builder(this)
+                    .setTitle(R.string.dikciz_error_details)
+                    .setMessage(
+                        homeConfigStore.configurationFile.absolutePath +
+                            "\n\n" + message.technicalDetail,
+                    )
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+            }
+            .create()
+        showActiveDialog(dialog, onShown = { publishAutomationUIRendered() })
+    }
+
+    private fun keepLastGoodPermanently() {
+        lifecycleExecutor.execute {
+            val result = runCatching {
+                homeConfigStore.keepLastGoodPermanently(
+                    DikcizUndoContext.fromActor(
+                        DikcizActor.ownerUi("lastGoodRecovery"),
+                        "lastGoodRestore",
+                        summary = "Keep last working home permanently",
+                        allowWithoutUndo = true,
+                    ),
+                )
+            }
+            mainHandler.post {
+                if (isDestroyed || isFinishing) return@post
+                result.onSuccess {
+                    Toast.makeText(
+                        this,
+                        R.string.dikciz_last_good_kept,
+                        Toast.LENGTH_LONG,
+                    ).show()
+                    reloadConfiguration(true)
+                }.onFailure { error ->
+                    Toast.makeText(
+                        this,
+                        DikcizUserErrors.message(
+                            error,
+                            "Could not keep the working version",
+                        ),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+            }
+        }
+    }
+
+    /** Fatal-panel Retry button: reload the live tree now. */
+    internal fun retryConfigurationLoad() {
+        reloadConfiguration(true)
     }
 
     private fun refreshRenderingAssets() {

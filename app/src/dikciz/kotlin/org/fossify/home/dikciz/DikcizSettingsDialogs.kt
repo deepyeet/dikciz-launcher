@@ -6781,16 +6781,122 @@ internal fun DikcizHomeActivity.showConfigurationError(exception: HomeConfigExce
     automationViews.clear()
     providerAutomationViews.clear()
     startConfigurationErrorObserver()
+    // Two-layer error (P1-T3/T4): plain headline + next step on
+    // the surface; raw exception text only behind Technical
+    // details. The panel is actionable on-device (no MCP needed)
+    // and notes that file-watch reload is automatic.
+    val message = DikcizUserErrors.twoLayer(
+        exception,
+        "Frecency could not load its config",
+    )
     widgetContainer.removeAllViews()
     widgetContainer.addView(createMessagePanel().apply {
         layoutParams = wholeGridLayoutParams()
         addView(createWidgetTitle(getString(R.string.dikciz_error_title)))
         addView(TextView(this@showConfigurationError).apply {
-            text = getString(
-                R.string.dikciz_error_body,
-                "${homeConfigStore.configurationFile.absolutePath}\n${exception.message}",
-            )
+            text = message.headline + "\n\n" + message.nextStep + "\n\n" +
+                getString(R.string.dikciz_error_auto_reload)
             setTextColor(getColor(R.color.dikciz_foreground))
         })
+        val details = TextView(this@showConfigurationError).apply {
+            text = homeConfigStore.configurationFile.absolutePath +
+                "\n\n" + message.technicalDetail
+            setTextColor(getColor(R.color.dikciz_foreground))
+            visibility = View.GONE
+            setTextIsSelectable(true)
+        }
+        fun actionButton(
+            labelRes: Int,
+            semanticID: String,
+            action: () -> Unit,
+        ): Button = Button(this@showConfigurationError).apply {
+            text = getString(labelRes)
+            isAllCaps = false
+            setOnClickListener { action() }
+            registerAutomationView(semanticID, this)
+        }
+        addView(actionButton(R.string.dikciz_error_retry, "configError:retry") {
+            retryConfigurationLoad()
+        })
+        addView(
+            actionButton(
+                R.string.dikciz_error_restore_backup,
+                "configError:restoreBackup",
+            ) {
+                DikcizBackupSettings(this@showConfigurationError) { backupDialog, views ->
+                    backupDialog.setOnShowListener {
+                        views().forEach { (id, view) ->
+                            registerAutomationView(id, view)
+                        }
+                        registerDialogCloseAutomationView(backupDialog)
+                        publishAutomationUIRendered()
+                    }
+                    showActiveDialog(
+                        backupDialog,
+                        onShown = { publishAutomationUIRendered() },
+                    )
+                }.show()
+            },
+        )
+        addView(actionButton(R.string.dikciz_error_safe_mode, "configError:safeMode") {
+            restartInMode(true)
+        })
+        addView(
+            actionButton(
+                R.string.dikciz_error_copy_diagnostics,
+                "configError:copyDiagnostics",
+            ) {
+                copyConfigurationErrorDiagnostics(message)
+            },
+        )
+        addView(actionButton(R.string.dikciz_error_details, "configError:details") {
+            details.visibility =
+                if (details.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        })
+        addView(details)
     })
+}
+
+internal fun DikcizHomeActivity.copyConfigurationErrorDiagnostics(
+    message: UserErrorMessage,
+) {
+    val bundle = runCatching { diagnosticsBundleForUi().toString(2) }
+        .getOrElse {
+            JSONObject()
+                .put("configPath", homeConfigStore.configurationFile.absolutePath)
+                .put("headline", message.headline)
+                .put("technicalDetail", message.technicalDetail)
+                .put(
+                    "libraryQuarantine",
+                    JSONArray().apply {
+                        LibraryQuarantineReport.snapshot().forEach { entry ->
+                            put(
+                                JSONObject()
+                                    .put("packageId", entry.packageID)
+                                    .put("reason", entry.reason),
+                            )
+                        }
+                    },
+                )
+                .toString(2)
+        }
+    val clipboard = getSystemService(android.content.ClipboardManager::class.java)
+    val clip = android.content.ClipData.newPlainText(
+        "Frecency diagnostics",
+        bundle,
+    )
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        clip.description.extras = android.os.PersistableBundle().apply {
+            putBoolean(
+                android.content.ClipDescription.EXTRA_IS_SENSITIVE,
+                true,
+            )
+        }
+    }
+    clipboard?.setPrimaryClip(clip)
+    Toast.makeText(
+        this,
+        R.string.dikciz_diagnostics_copied,
+        Toast.LENGTH_SHORT,
+    ).show()
 }
