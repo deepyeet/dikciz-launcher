@@ -669,6 +669,15 @@ internal class HomeConfigStore(
             // the clean pre-image rewrite would prune raw files, so
             // raw manifests alone are restored (review B6).
             if (entry != null &&
+                effectiveBefore?.quarantineReport?.isEmpty == false
+            ) {
+                // Review ND3: no lingering prepared entry for
+                // startup recovery to replay over a healed tree.
+                runCatching {
+                    journal.mark(entry, DikcizUndoJournal.STATE_ABORTED)
+                }
+            }
+            if (entry != null &&
                 effectiveBefore?.quarantineReport?.isEmpty != false
             ) {
                 val restored = runCatching {
@@ -3586,7 +3595,17 @@ internal class HomeConfigStore(
             page.requireTitle(TITLE_KEY, "page $pageId", limits)
             val position = page.requirePagePosition("page $pageId", limits)
             page.optionalBoolean(DikcizStyleCodec.LOCKED_KEY, "page $pageId")
-            page.requireArray(WIDGETS_KEY, "page $pageId")
+            val references = page.requireArray(WIDGETS_KEY, "page $pageId")
+            // Review ND2: validate every widget reference before
+            // mutating seenPositions/seenWidgetIds, so a bad ref
+            // cannot over-quarantine later healthy pages/widgets.
+            repeat(references.length()) { index ->
+                references.requireIdentifierAt(
+                    index,
+                    "$WIDGETS_KEY[$index]",
+                    limits,
+                )
+            }
             position
         } catch (failure: QuarantinePageFailure) {
             throw failure
@@ -3614,22 +3633,11 @@ internal class HomeConfigStore(
         var placedCount = 0
         var enabledHtmlCount = 0
         repeat(widgetReferences.length()) { index ->
-            // Review B7: a bad widget reference is Tier-2 page
-            // corruption; quarantine this page, not the home.
-            val widgetId = try {
-                widgetReferences.requireIdentifierAt(
-                    index,
-                    "$WIDGETS_KEY[$index]",
-                    limits,
-                )
-            } catch (failure: HomeConfigException) {
-                throw QuarantinePageFailure(
-                    "page_header_invalid",
-                    "A saved page could not be loaded",
-                    failure.message.orEmpty(),
-                    failure,
-                )
-            }
+            val widgetId = widgetReferences.requireIdentifierAt(
+                index,
+                "$WIDGETS_KEY[$index]",
+                limits,
+            )
             val screening = screenWidget(
                 pageId = pageId,
                 widgetId = widgetId,
@@ -4417,7 +4425,9 @@ internal class HomeConfigStore(
                     DikcizQuarantineArchive.Entry(
                         relativePath = "namespaces/${item.id}.json",
                         source = null,
-                        rawText = namespace?.rawJsonText,
+                        rawText = namespace?.let {
+                            rawNamespaceArchiveText(it.rawJsonText)
+                        },
                         errorCode = item.errorCode,
                     )
                 }

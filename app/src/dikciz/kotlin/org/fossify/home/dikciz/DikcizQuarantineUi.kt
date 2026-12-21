@@ -273,6 +273,7 @@ internal fun DikcizHomeActivity.showQuarantineDetails() {
         semanticId: String,
         enabled: Boolean,
         confirmMessage: String,
+        registerSemantic: Boolean = true,
         action: () -> Unit,
     ) {
         column.addView(TextView(this).apply {
@@ -307,7 +308,9 @@ internal fun DikcizHomeActivity.showQuarantineDetails() {
                 )
             }
         }
-        registerAutomationView(semanticId, button)
+        if (registerSemantic) {
+            registerAutomationView(semanticId, button)
+        }
         column.addView(button)
     }
     configuration.quarantinedPages.forEach { page ->
@@ -352,6 +355,8 @@ internal fun DikcizHomeActivity.showQuarantineDetails() {
                     confirmMessage = getString(
                         R.string.frecency_quarantine_remove_confirm,
                     ),
+                    // Card already owns this semantic ID (ND4).
+                    registerSemantic = false,
                 ) {
                     applyQuarantineRemoval {
                         homeConfigStore.removeQuarantinedWidget(
