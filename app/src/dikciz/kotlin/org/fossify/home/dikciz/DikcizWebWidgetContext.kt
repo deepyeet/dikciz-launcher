@@ -147,6 +147,10 @@ internal object DikcizWebWidgetContext {
                     is SuggestionsHomeWidget,
                     is CategoriesHomeWidget,
                     -> Unit
+                    // Redacted metadata only: no raw path/detail (B10).
+                    is QuarantinedHomeWidget -> document
+                        .put(FIELD_TITLE, "Unavailable widget")
+                        .put("headline", widget.plainHeadline)
                 }
             }
     }

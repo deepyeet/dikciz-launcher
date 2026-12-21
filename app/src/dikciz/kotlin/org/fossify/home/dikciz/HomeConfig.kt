@@ -31,6 +31,11 @@ internal data class HomeConfiguration(
     // DikcizCategories.
     val categories: DikcizCategoriesConfiguration =
         DikcizCategoriesConfiguration(),
+    // P1.5 quarantine tiers (spec v2.1 Decision 1). Empty/null on a
+    // clean load; the clean expanded document never contains these.
+    val quarantinedPages: List<QuarantinedPage> = emptyList(),
+    val quarantinedNamespaces: List<QuarantinedNamespace> = emptyList(),
+    val quarantinedSelectionState: QuarantinedSelectionState? = null,
 ) {
     fun requiresBackgroundAutomationService(): Boolean {
         // Only placed HTML widget event subscriptions need the
@@ -121,6 +126,7 @@ internal data class HomePage(
     val position: PagePosition,
     val widgets: List<HomeWidget>,
     val locked: Boolean = false,
+    val quarantinedUnplacedWidgets: List<QuarantinedUnplacedWidget> = emptyList(),
 )
 
 

@@ -206,6 +206,7 @@ internal fun HomeWidget.typeReferenceValue(): String {
         is ProviderHomeWidget -> WIDGET_TYPE_PROVIDER
         is SuggestionsHomeWidget -> WIDGET_TYPE_SUGGESTIONS
         is CategoriesHomeWidget -> WIDGET_TYPE_CATEGORIES
+        is QuarantinedHomeWidget -> "quarantined"
     }
 }
 
@@ -250,6 +251,8 @@ internal fun HomeWidget.withCell(cell: DikcizGridRectangle): HomeWidget {
         is ProviderHomeWidget -> copy(cell = cell)
         is SuggestionsHomeWidget -> copy(cell = cell)
         is CategoriesHomeWidget -> copy(cell = cell)
+        // Quarantined placeholders never move/resize (RB5).
+        is QuarantinedHomeWidget -> this
     }
 }
 
@@ -261,6 +264,7 @@ internal fun HomeWidget.withLocked(isLocked: Boolean): HomeWidget {
         is ProviderHomeWidget -> copy(locked = isLocked)
         is SuggestionsHomeWidget -> copy(locked = isLocked)
         is CategoriesHomeWidget -> copy(locked = isLocked)
+        is QuarantinedHomeWidget -> this
     }
 }
 
@@ -272,6 +276,7 @@ internal fun HomeWidget.withStyle(style: DikcizStyle?): HomeWidget {
         is ProviderHomeWidget -> copy(style = style)
         is SuggestionsHomeWidget -> copy(style = style)
         is CategoriesHomeWidget -> copy(style = style)
+        is QuarantinedHomeWidget -> this
     }
 }
 
@@ -284,6 +289,7 @@ internal fun HomeWidget.withRequestedLocks(requestedLocks: Map<String, Boolean>)
         is ProviderHomeWidget -> copy(locked = isLocked)
         is SuggestionsHomeWidget -> copy(locked = isLocked)
         is CategoriesHomeWidget -> copy(locked = isLocked)
+        is QuarantinedHomeWidget -> this
     }
 }
 
