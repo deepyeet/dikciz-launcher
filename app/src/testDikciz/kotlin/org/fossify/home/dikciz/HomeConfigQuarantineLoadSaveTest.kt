@@ -20,14 +20,19 @@ class HomeConfigQuarantineLoadSaveTest {
     @get:Rule
     val temporary = TemporaryFolder()
 
+    private var environmentCount = 0
+
     private fun environment(): HomeStorageEnvironment {
         val assets = listOf(
             File("src/dikciz/assets"),
             File("app/src/dikciz/assets"),
         ).first { it.isDirectory }
+        environmentCount += 1
         return HomeStorageEnvironment(
-            sharedStorageRoot = temporary.newFolder("shared"),
-            appPrivateFilesDir = temporary.newFolder("files"),
+            sharedStorageRoot =
+                temporary.newFolder("shared$environmentCount"),
+            appPrivateFilesDir =
+                temporary.newFolder("files$environmentCount"),
             hasSharedStorageAccess = { true },
             openAsset = { name -> File(assets, name).inputStream() },
         )
@@ -126,7 +131,9 @@ class HomeConfigQuarantineLoadSaveTest {
         assertTrue(store.recordRenderedLastGood(clean))
         val lastGoodBytes = store.lastGoodSnapshotFile.readBytes()
         val file = widgetFile(store, "home", "w1")
-        file.writeText("{broken widget")
+        val corrupt = JSONObject(file.readText())
+        corrupt.put("type", "bogusType")
+        file.writeText(corrupt.toString(2))
         val rawBytes = file.readBytes()
 
         val loaded = store.loadOrCreate()
@@ -702,7 +709,9 @@ class HomeConfigQuarantineLoadSaveTest {
         val (store, _) = seed(environment)
         val file = widgetFile(store, "home", "w1")
         val original = file.readText()
-        file.writeText("{broken")
+        val corrupt = JSONObject(original)
+        corrupt.put("type", "bogusType")
+        file.writeText(corrupt.toString(2))
         val loaded = store.loadOrCreate()
         assertEquals(1, loaded.quarantineReport.count)
         // External fix lands before the save.
@@ -748,7 +757,11 @@ class HomeConfigQuarantineLoadSaveTest {
             .filter { it.commandType == "beforeQuarantine" }
         assertEquals(1, preQuarantine.size)
 
-        widgetFile(store, "home", "w1").writeText("{broken")
+        widgetFile(store, "home", "w1").apply {
+            val corrupt = JSONObject(readText())
+            corrupt.put("type", "bogusType")
+            writeText(corrupt.toString(2))
+        }
         val loaded = store.loadOrCreate()
         store.save(
             loaded.copy(
@@ -780,7 +793,11 @@ class HomeConfigQuarantineLoadSaveTest {
     fun idCollisionAndMoveOntoPlaceholderRejected() {
         val environment = environment()
         val (store, _) = seed(environment)
-        widgetFile(store, "home", "w1").writeText("{broken")
+        widgetFile(store, "home", "w1").apply {
+            val corrupt = JSONObject(readText())
+            corrupt.put("type", "bogusType")
+            writeText(corrupt.toString(2))
+        }
         val loaded = store.loadOrCreate()
         assertTrue("w1" in loaded.quarantinedIds())
 

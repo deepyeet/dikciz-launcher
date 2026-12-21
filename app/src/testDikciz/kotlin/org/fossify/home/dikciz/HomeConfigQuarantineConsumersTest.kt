@@ -20,14 +20,19 @@ class HomeConfigQuarantineConsumersTest {
     @get:Rule
     val temporary = TemporaryFolder()
 
+    private var environmentCount = 0
+
     private fun environment(): HomeStorageEnvironment {
         val assets = listOf(
             File("src/dikciz/assets"),
             File("app/src/dikciz/assets"),
         ).first { it.isDirectory }
+        environmentCount += 1
         return HomeStorageEnvironment(
-            sharedStorageRoot = temporary.newFolder("shared"),
-            appPrivateFilesDir = temporary.newFolder("files"),
+            sharedStorageRoot =
+                temporary.newFolder("shared$environmentCount"),
+            appPrivateFilesDir =
+                temporary.newFolder("files$environmentCount"),
             hasSharedStorageAccess = { true },
             openAsset = { name -> File(assets, name).inputStream() },
         )
@@ -82,10 +87,14 @@ class HomeConfigQuarantineConsumersTest {
         )
 
     private fun corruptWidget(store: HomeConfigStore) {
-        File(
+        // Cell stays recoverable, so this is a placed placeholder.
+        val file = File(
             store.configurationDirectory,
             "pages/home/widgets/w1.json",
-        ).writeText("{broken widget")
+        )
+        val corrupt = JSONObject(file.readText())
+        corrupt.put("type", "bogusType")
+        file.writeText(corrupt.toString(2))
     }
 
     private fun archiveCount(environment: HomeStorageEnvironment) =
@@ -110,7 +119,7 @@ class HomeConfigQuarantineConsumersTest {
         assertTrue(item.has("path"))
         assertTrue(item.has("headline"))
         assertFalse(item.has("detail"))
-        assertFalse(payload.toString().contains("broken widget"))
+        assertFalse(payload.toString().contains("bogusType"))
         val cleanDocument = payload.getJSONObject("configuration")
         assertFalse(cleanDocument.toString().contains("quarantined"))
 
@@ -357,7 +366,7 @@ class HomeConfigQuarantineConsumersTest {
         assertFalse(item.has("detail"))
         assertEquals("quarantined", item.getString("type"))
         assertEquals("Unavailable widget", item.getString("title"))
-        assertFalse(summary.toString().contains("broken widget"))
+        assertFalse(summary.toString().contains("bogusType"))
 
         val placeholder = loaded.pages.first { it.id == "home" }
             .widgets.filterIsInstance<QuarantinedHomeWidget>()
@@ -370,6 +379,6 @@ class HomeConfigQuarantineConsumersTest {
         assertEquals("Unavailable widget", document.getString("title"))
         assertFalse(document.has("path"))
         assertFalse(document.has("detail"))
-        assertFalse(document.toString().contains("broken widget"))
+        assertFalse(document.toString().contains("bogusType"))
     }
 }

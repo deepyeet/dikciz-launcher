@@ -2297,6 +2297,22 @@ internal class HomeConfigStore(
             validateWidgets(page, configuration.limits, widgetIDs)
             validatePageGrid(page, configuration.nativeGrid)
         }
+        // P1.5 RB5: a healthy id may not reuse a non-twin
+        // quarantined id (create uniqueness vs healthy + quarantined).
+        // Twins legitimately share their healthy twin's id.
+        val healthyIDs = pageIDs + widgetIDs
+        val quarantinedIDs = configuration.pages.flatMap { page ->
+            page.quarantinedUnplacedWidgets
+                .filterNot { it.isDuplicateTwin }
+                .map { canonicalIdentifier(it.id) }
+        } + configuration.quarantinedPages
+            .filterNot { it.isDuplicateTwin }
+            .map { canonicalIdentifier(it.pageId) }
+        quarantinedIDs.firstOrNull { it in healthyIDs }?.let { collision ->
+            throw HomeConfigException(
+                "$CONFIGURATION_FILE_NAME id already exists quarantined: $collision",
+            )
+        }
         validateHtmlWidgetResources(configuration)
     }
 
