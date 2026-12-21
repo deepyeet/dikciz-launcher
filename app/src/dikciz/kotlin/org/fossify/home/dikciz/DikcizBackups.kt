@@ -144,7 +144,7 @@ internal object DikcizBackups {
                 DikcizNativeCommands.failure("backup_recovery_failed", "Restore rollback data is missing or incomplete")
             }
             session.store().withConfigurationLock {
-                replacePublic(session, previous, roots)
+                replacePublic(session, previous, roots, guardCode = "backup_recovery_failed")
                 DikcizAtomicFiles.delete(checkpoint)
             }
         } else {
@@ -435,7 +435,14 @@ internal object DikcizBackups {
             if (files.length() > MAXIMUM_FILES) DikcizNativeCommands.invalid("Too many backup files")
             var total = 0L
             val paths = mutableSetOf<String>()
-            val public = File(stage, "root/Dikciz")
+            // Stage under the current directory name. Staging as
+            // legacy "Dikciz" let the staged store rename the tree
+            // to "Frecency" during validation while restore copied
+            // from the hardcoded legacy path (P0-1 silent wipe).
+            val public = File(
+                stage,
+                "root/" + HomeConfigStore.CONFIGURATION_DIRECTORY_NAME,
+            )
             if (!public.mkdirs()) DikcizNativeCommands.failure("backup_storage_failed", "Cannot stage home")
             for (index in 0 until files.length()) {
                 val entry = files.getJSONObject(index)
@@ -505,6 +512,14 @@ internal object DikcizBackups {
             DikcizNativeCommands.failure("backup_preview_expired", "Preview expired. Preview the archive again.")
         }
         if (request.getString("sha256") != metadata.getString("sha256")) DikcizNativeCommands.invalid("Confirm the exact preview checksum")
+        // Capture the exact staged directory the preview validated
+        // (resolving a legacy-named stage by rename if needed) and
+        // fail closed before touching the live tree if it is gone
+        // or invalid. loadOrCreate() on a missing stage would seed
+        // a starter and restore that over the owner's home.
+        val stagedStore = session.stagedStore(File(stage, "root"))
+        val stagedDirectory = stagedStore.configurationDirectory
+        requireStagedSource(stagedDirectory)
         val store = session.store()
         return store.withConfigurationLock {
             val rollback = File(work(session), "rollback/" + id)
@@ -518,7 +533,6 @@ internal object DikcizBackups {
             val checkpoint = File(work(session), "restore.json")
             atomicWrite(checkpoint, JSONObject().put("id", id).apply { if (metadata.optInt("version", 1) == 2) put("version", 2) }.toString().toByteArray(Charsets.UTF_8))
             try {
-                val stagedStore = session.stagedStore(File(stage, "root"))
                 stagedStore.loadOrCreate()
                 // Journal the pre-restore configuration document before
                 // replacing the public tree (§3.4). Scope is partial:
@@ -560,7 +574,7 @@ internal object DikcizBackups {
                     null
                 }
                 withRestoreOwner {
-                    replacePublic(session, File(stage, "root/Dikciz"), roots)
+                    replacePublic(session, stagedDirectory, roots)
                     store.loadOrCreate()
                 }
                 // Commit point: after this atomic marker lands, recovery
@@ -620,7 +634,33 @@ internal object DikcizBackups {
         }
     }
 
-    private fun replacePublic(session: Session, source: File, roots: Set<String> = ROOTS) {
+    /**
+     * Fail-closed pre-delete guard (P0-1): the staged source must
+     * exist and contain a parseable config.json before anything in
+     * the live tree is deleted.
+     */
+    private fun requireStagedSource(source: File, code: String = "backup_preview_missing") {
+        val manifest = File(source, "config.json")
+        val valid = source.isDirectory && manifest.isFile &&
+            manifest.length() > 0L &&
+            runCatching {
+                JSONObject(manifest.readText(Charsets.UTF_8))
+            }.isSuccess
+        if (!valid) {
+            DikcizNativeCommands.failure(
+                code,
+                "Staged backup is missing or damaged. Preview the archive again.",
+            )
+        }
+    }
+
+    private fun replacePublic(
+        session: Session,
+        source: File,
+        roots: Set<String> = ROOTS,
+        guardCode: String = "backup_preview_missing",
+    ) {
+        requireStagedSource(source, guardCode)
         val destination = root(session)
         for (name in roots + ROOT_FILES) {
             val old = File(destination, name)

@@ -47,8 +47,17 @@ def transform_archive(tmp_path, mode, content):
 
 @pytest.mark.parametrize("protocol", PROTOCOLS)
 def test_operations_backup_round_trip(websocket_control, protocol, tmp_path):
-    ports = native_call("http", "fileRead", {"path": "/sdcard/Dikciz/control/ports.json"}, allowed_errors=("file_not_found",))
+    ports = native_call("http", "fileRead", {"path": "/sdcard/Frecency/control/ports.json"}, allowed_errors=("file_not_found",))
+    # P0-1 fixture: custom content in the backup must survive a
+    # restore onto a tree that has since diverged (the staged
+    # rename wipe restored the starter instead).
+    fixture = AUTOMATION.request(websocket_control, "configGet")["config"]
+    fixture["launcher"]["home"]["pages"][0]["title"] = "Backup fixture home"
+    AUTOMATION.request(websocket_control, "configReplace", config=fixture)
     backup = native_call(protocol, "backupCreate", {"passphrase": PASSPHRASE})
+    diverged = copy.deepcopy(fixture)
+    diverged["launcher"]["home"]["pages"][0]["title"] = "Diverged home"
+    AUTOMATION.request(websocket_control, "configReplace", config=diverged)
     encoded = read_archive(backup["path"])
     assert encoded.startswith(b"DIKCIZB1")
     decoded = json.loads(transform_archive(tmp_path, "decrypt", encoded))
@@ -62,13 +71,14 @@ def test_operations_backup_round_trip(websocket_control, protocol, tmp_path):
                 error="validation_failed")
     restored = native_call(protocol, "backupRestore", {"previewId": preview["previewId"], "sha256": preview["sha256"], "confirm": True})
     assert restored["state"] == "restored" and not restored["automationActivated"]
-    observed_ports = native_call("http", "fileRead", {"path": "/sdcard/Dikciz/control/ports.json"}, allowed_errors=("file_not_found",))
+    observed_ports = native_call("http", "fileRead", {"path": "/sdcard/Frecency/control/ports.json"}, allowed_errors=("file_not_found",))
     if "dataBase64" in ports:
         assert observed_ports["dataBase64"] == ports["dataBase64"]
     else:
         assert observed_ports["code"] == ports["code"] == "file_not_found"
     document = AUTOMATION.request(websocket_control, "configGet")["config"]
     assert "scripts" not in document and "automation" not in document
+    assert document["launcher"]["home"]["pages"][0]["title"] == "Backup fixture home"
 
 
 def test_operations_backup_legacy_chat_section_ignored(websocket_control, tmp_path):
@@ -128,7 +138,7 @@ def backup_rollback_copy(identifier):
     target = "files/backup-work/rollback/" + identifier
     roots = "pages widget-library themes fonts wallpapers config.json .bundled-starter"
     device_command("run-as " + DIKCIZ_DEBUG_PACKAGE + " mkdir -p " + target)
-    statement = "set -o pipefail; tar -cf - -C /sdcard/Dikciz " + roots + " | run-as " + DIKCIZ_DEBUG_PACKAGE + " tar -xf - -C " + target
+    statement = "set -o pipefail; tar -cf - -C /sdcard/Frecency " + roots + " | run-as " + DIKCIZ_DEBUG_PACKAGE + " tar -xf - -C " + target
     device_command(statement)
 
 
