@@ -66,8 +66,11 @@ internal object LauncherDesignTokens {
             // Bottom frecent centerpiece: largest icon, no
             // labels (owner 2026-12-18); metadata is the
             // variable-slot "Suggested" caption.
+            // Metadata is the variable-slot caption; 9sp
+            // because no label band is reserved in the row
+            // (pinned by DikcizWidgetRefresh052Test).
             LauncherSurface.FrequentDock -> TileMetrics(
-                iconDp = 48, labelSp = 0f, metadataSp = 10f,
+                iconDp = 48, labelSp = 0f, metadataSp = 9f,
                 iconLabelGapDp = 0, labelLines = 0,
             )
             // Fit-to-span widget: 48dp icons clip in common

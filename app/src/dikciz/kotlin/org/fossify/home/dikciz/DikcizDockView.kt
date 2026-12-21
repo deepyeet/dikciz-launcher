@@ -258,8 +258,7 @@ internal class DikcizDockView @JvmOverloads constructor(
          * No label band is reserved: this row is unlabeled.
          */
         fun iconSizeDp(dockHeightDp: Int): Int {
-            // Reserve covers the 10sp variable-slot caption.
-            return minOf(GRID_ICON_DP, dockHeightDp - 14)
+            return minOf(GRID_ICON_DP, dockHeightDp - 12)
                 .coerceAtLeast(24)
         }
     }
