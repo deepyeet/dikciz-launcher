@@ -172,19 +172,17 @@ internal class HomeConfigStore(
         if (!result.changed) {
             return configuration
         }
-        if (context == null) {
-            // Consent carry-over needs the private data-surface
-            // store; without a Context (pure-JVM staging/tests) keep
-            // the on-disk source rather than refreshing unmigrated.
-            return configuration
-        }
+        // Consent carry-over needs the private data-surface
+        // store; without a Context (pure-JVM staging/tests) keep
+        // the on-disk source rather than refreshing unmigrated.
+        val appContext = context ?: return configuration
         // State-mutation runCatching audit (P1-T4): consent
         // carry-over failure is logged with its disposition —
         // loading continues and the Allow card re-prompts, which
         // is the safe fallback; it must not silently strand or
         // silently grant consent.
         runCatching {
-            DikcizDataSurface.attach(context)
+            DikcizDataSurface.attach(appContext)
             DikcizDataSurface.transactUpdate(null) { state ->
                 DikcizBundledWidgetRefresh.migrateConsents(
                     state,
