@@ -55,6 +55,16 @@ internal enum class DikcizDockToggle(
     // adds it from the dock editor / chrome_set. No confirm on
     // disable: turning it off is the kill switch.
     Tasker("tasker", "Tasker", "Tasker"),
+    // Connectivity-check profile switch: tap flips the
+    // captive-portal probe endpoints between the China
+    // (google.cn) profile and rest-of-world (delete-to-stock)
+    // through the Shizuku shell route; long-press shows the
+    // full Settings.Global read-back. Picker-only like
+    // Tasker: not seeded into existing layouts and not in
+    // the fresh defaults or the bridge seed list. No
+    // confirm: flipping back is one tap and neither profile
+    // cuts remote control.
+    Connectivity("connectivityCheck", "Connectivity check", "NetCheck"),
     ;
 
     companion object {
@@ -333,6 +343,63 @@ internal object DikcizToggleLogic {
         )
     }
 
+    /**
+     * Connectivity tile state from the classified
+     * captive-portal profile. `on` is the China profile,
+     * off is rest-of-world, and Custom/Unknown are honestly
+     * neither (null). Writes need the Shizuku shell route,
+     * so the tile is Available only when that route is
+     * ready; otherwise it is ReadOnly and the detail still
+     * names the live profile plus why it cannot flip.
+     */
+    fun connectivityState(
+        classification: DikcizConnectivityCheck.Classification,
+        shizukuReady: Boolean,
+        shizukuDetail: String,
+    ): DikcizToggleState {
+        val profileDetail = when (classification.profile) {
+            DikcizConnectivityCheck.Profile.China ->
+                "China profile (google.cn probes)"
+            DikcizConnectivityCheck.Profile.RestOfWorld ->
+                "Rest-of-world profile (stock endpoints)"
+            DikcizConnectivityCheck.Profile.Custom ->
+                "Custom profile; mismatched: " +
+                    classification.mismatchedKeys.joinToString()
+            DikcizConnectivityCheck.Profile.Unknown ->
+                "Connectivity-check profile unknown " +
+                    "(Settings.Global read failed)"
+        }
+        val actionDetail = if (shizukuReady) {
+            when (classification.profile) {
+                DikcizConnectivityCheck.Profile.China ->
+                    "tap for rest-of-world"
+                DikcizConnectivityCheck.Profile.RestOfWorld ->
+                    "tap for China"
+                DikcizConnectivityCheck.Profile.Custom,
+                DikcizConnectivityCheck.Profile.Unknown ->
+                    "tap resets to rest-of-world"
+            }
+        } else {
+            "read-only until the Shizuku shell route is " +
+                "ready: $shizukuDetail"
+        }
+        return state(
+            DikcizDockToggle.Connectivity,
+            when (classification.profile) {
+                DikcizConnectivityCheck.Profile.China -> true
+                DikcizConnectivityCheck.Profile.RestOfWorld -> false
+                DikcizConnectivityCheck.Profile.Custom,
+                DikcizConnectivityCheck.Profile.Unknown -> null
+            },
+            if (shizukuReady) {
+                DikcizToggleAvailability.Available
+            } else {
+                DikcizToggleAvailability.ReadOnly
+            },
+            "$profileDetail; $actionDetail",
+        )
+    }
+
     fun safeModeState(safeMode: Boolean): DikcizToggleState = state(
         DikcizDockToggle.SafeMode, safeMode,
         DikcizToggleAvailability.ReadOnly,
@@ -491,6 +558,16 @@ internal class DikcizDockToggleController private constructor(
                     DikcizBridges.state().taskerWritePrefix,
             )
         }
+        DikcizDockToggle.Connectivity -> {
+            val status =
+                DikcizShizukuClient.status(requireContext())
+            DikcizToggleLogic.connectivityState(
+                classification = DikcizConnectivityCheck
+                    .classify(connectivityRawValues()),
+                shizukuReady = status.ready,
+                shizukuDetail = status.detail,
+            )
+        }
         DikcizDockToggle.Termux -> {
             val appContext = requireContext()
             DikcizBridges.attach(appContext)
@@ -517,6 +594,13 @@ internal class DikcizDockToggleController private constructor(
         }
         if (toggle == DikcizDockToggle.Tasker) {
             return toggleTasker()
+        }
+        if (toggle == DikcizDockToggle.Connectivity) {
+            // Blocking shell sequence; the dock UI special-
+            // cases this tile onto a background executor
+            // before the generic toggle path, so this branch
+            // is only for non-UI callers that accept blocking.
+            return flipConnectivity()
         }
         val current = state(toggle)
         if (current.availability != DikcizToggleAvailability.Available) {
@@ -579,6 +663,7 @@ internal class DikcizDockToggleController private constructor(
                 DikcizDockToggle.Shizuku -> current.detail
                 DikcizDockToggle.Termux -> current.detail
                 DikcizDockToggle.Tasker -> current.detail
+                DikcizDockToggle.Connectivity -> current.detail
             }
         }.getOrElse { error ->
             error.message ?: "Toggle failed"
@@ -721,6 +806,82 @@ internal class DikcizDockToggleController private constructor(
         }
         return "Tasker bridge enabled. " +
             state(DikcizDockToggle.Tasker).detail
+    }
+
+    /**
+     * Raw captive-portal Settings.Global strings (null value
+     * = key absent), or null when the read itself failed.
+     * Readable without any permission; the pure classifier
+     * parses the raw strings, including the int-valued
+     * mode/use_https keys.
+     */
+    private fun connectivityRawValues(): Map<String, String?>? =
+        runCatching {
+            val resolver = requireContext().contentResolver
+            DikcizConnectivityCheck.KEYS.associateWith { key ->
+                Settings.Global.getString(resolver, key)
+            }
+        }.getOrNull()
+
+    /** Full read-back text for the long-press detail dialog. */
+    fun connectivityDetailText(): String {
+        val raw = connectivityRawValues()
+        val classification =
+            DikcizConnectivityCheck.classify(raw)
+        val status = DikcizShizukuClient.status(requireContext())
+        val writeDetail = if (status.ready) {
+            "Shizuku shell route ready; tap flips the profile."
+        } else {
+            "Read-only until the Shizuku shell route is " +
+                "ready: ${status.detail}"
+        }
+        return DikcizConnectivityCheck.detailText(
+            raw, classification,
+        ) + "\n\n" + writeDetail
+    }
+
+    /**
+     * Connectivity tap: flip China <-> rest-of-world (Custom/
+     * Unknown reset to rest-of-world) through the Shizuku
+     * shell route with fixed commands, stopping at the first
+     * failure and verifying by read-back. Blocking — the
+     * dock UI runs this on a background executor behind an
+     * in-flight guard. When the shell route is not ready
+     * nothing is written and the honest read-only detail is
+     * the outcome.
+     */
+    fun flipConnectivity(): String {
+        val appContext = requireContext()
+        val status = DikcizShizukuClient.status(appContext)
+        val current = DikcizConnectivityCheck.classify(
+            connectivityRawValues(),
+        )
+        if (!status.ready) {
+            return DikcizToggleLogic.connectivityState(
+                classification = current,
+                shizukuReady = false,
+                shizukuDetail = status.detail,
+            ).detail
+        }
+        val target =
+            DikcizConnectivityCheck.flipTarget(current.profile)
+        return DikcizConnectivityCheck.writeProfile(
+            target = target,
+            runner = DikcizConnectivityCheck.ShellRunner {
+                command, timeoutMilliseconds ->
+                DikcizShizukuClient.runShell(
+                    appContext,
+                    command,
+                    timeoutMilliseconds,
+                    DikcizConnectivityCheck.MAXIMUM_OUTPUT_BYTES,
+                ).exitCode
+            },
+            readBack = {
+                DikcizConnectivityCheck.classify(
+                    connectivityRawValues(),
+                )
+            },
+        ).message
     }
 
     fun settingsIntent(toggle: DikcizDockToggle): Intent? = when (toggle) {

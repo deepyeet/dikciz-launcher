@@ -115,7 +115,7 @@ internal class DikcizOperationsActivity : Activity() {
         content = column()
         scroll = ScrollView(this).apply { isFillViewport = true; addView(content); contentDescription = "Activity history" }
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        tools = DikcizOperationsTools(this, content, status, views, worker, handler, ::showModal) { refresh(true) }
+        tools = DikcizOperationsTools(this, content, status, views, worker, handler, ::showModal)
         setContentView(root)
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -133,6 +133,8 @@ internal class DikcizOperationsActivity : Activity() {
         super.onSaveInstanceState(out)
     }
 
+    // detekt: UI boundary - any section load/render failure surfaces as status text with retry, never crashes the settings screen
+    @Suppress("TooGenericExceptionCaught")
     private fun refresh(force: Boolean = false) {
         if (refreshing || isFinishing || isDestroyed || (!force && modal?.isShowing == true) || (!force && ::scroll.isInitialized && scroll.scrollY > 0)) return
         refreshing = true
@@ -185,6 +187,8 @@ internal class DikcizOperationsActivity : Activity() {
         }
     }
 
+    // detekt: UI boundary - cancellation command failure surfaces as status text; operation state re-read on refresh
+    @Suppress("TooGenericExceptionCaught")
     private fun renderActivity(result: JSONObject) {
         val rows = result.getJSONArray("items")
         status.text = "Activity · " + result.getInt("total") + " records · retained for 7 days"
@@ -221,6 +225,8 @@ internal class DikcizOperationsActivity : Activity() {
         if (result.optBoolean("hasMore")) content.addView(label("Showing the latest $PAGE_SIZE records. Use activityRead to page through older history.", 13, MUTED))
     }
 
+    // detekt: UI boundary - activation command failure surfaces as status text with refresh-and-retry
+    @Suppress("TooGenericExceptionCaught")
     private fun renderResources(result: JSONObject) {
         status.text = "Resources · updates while this screen is open"
         val process = result.getJSONObject("process")
@@ -302,6 +308,8 @@ internal class DikcizOperationsActivity : Activity() {
         card("What Android can measure", result.getString("limitations"))
     }
 
+    // detekt: UI boundary - resource control failure surfaces as status text; state re-read on refresh
+    @Suppress("TooGenericExceptionCaught")
     private fun resourceButton(box: LinearLayout, title: String, target: String, id: String, pageId: String? = null) {
         box.addView(button(title) {
             DikcizDialogs.builder(this).setTitle(title + "?")

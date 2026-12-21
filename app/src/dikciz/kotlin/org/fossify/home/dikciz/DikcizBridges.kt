@@ -340,6 +340,8 @@ internal object DikcizBridges {
         corruptReason
     }
 
+    // detekt: parse fallback, fail-closed - any read/parse failure means no bridge enabled and no allowlist honoured
+    @Suppress("TooGenericExceptionCaught")
     private fun loadLocked() {
         val file = file() ?: run {
             cached = State()
@@ -616,6 +618,8 @@ internal object DikcizBridges {
         next
     }
 
+    // detekt: cleanup-rethrow - any atomic-write failure must failWrite before propagating
+    @Suppress("TooGenericExceptionCaught")
     private fun saveLocked(state: State) {
         val file = file() ?: return
         file.parentFile?.mkdirs()

@@ -84,6 +84,8 @@ internal object DikcizWeatherProvider {
      * caller stamps): available with place/current/today/hourly/
      * daily, or unavailable with a plain reason.
      */
+    // detekt: parse fallback - provider forecast parse failure serves stale cache or provider_error unavailable
+    @Suppress("TooGenericExceptionCaught")
     fun projection(
         context: Context,
         city: String,
@@ -183,6 +185,8 @@ internal object DikcizWeatherProvider {
         }
     }
 
+    // detekt: parse fallback - geocode response parse failure is city-not-found (null)
+    @Suppress("TooGenericExceptionCaught")
     private fun geocode(
         context: Context,
         cache: JSONObject,
@@ -238,6 +242,8 @@ internal object DikcizWeatherProvider {
      * falls back to JSON null instead of handing the widget
      * a zone its date handling would throw on.
      */
+    // detekt: parse probe - provider zone id rejected by ZoneId.of falls back to null
+    @Suppress("TooGenericExceptionCaught")
     internal fun validTimeZone(value: String): String? {
         val candidate = value.trim()
         if (candidate.isEmpty()) return null
@@ -505,6 +511,8 @@ internal object DikcizWeatherProvider {
         ?: JSONObject.NULL
 
     /** Open-Meteo local ISO time plus its UTC offset to epoch ms. */
+    // detekt: parse fallback - provider timestamp/offset parse failure is a null time
+    @Suppress("TooGenericExceptionCaught")
     internal fun isoToMilliseconds(
         value: String,
         offsetSeconds: Long,
@@ -516,6 +524,8 @@ internal object DikcizWeatherProvider {
         null
     }
 
+    // detekt: boundary - any network open/read failure is null; caller serves stale cache or unavailable
+    @Suppress("TooGenericExceptionCaught")
     private fun fetch(url: String): String? {
         fetchForTest?.let { return it(url) }
         val connection = try {
@@ -562,6 +572,8 @@ internal object DikcizWeatherProvider {
     private fun cacheFile(context: Context): File =
         File(context.filesDir, "control/$CACHE_FILE_NAME")
 
+    // detekt: parse fallback - unreadable/corrupt cache is an empty cache; next refresh refetches
+    @Suppress("TooGenericExceptionCaught")
     private fun loadCache(context: Context): JSONObject {
         cacheForTest?.let { return JSONObject(it.toString()) }
         return try {
@@ -576,6 +588,8 @@ internal object DikcizWeatherProvider {
         }
     }
 
+    // detekt: best-effort cache - failed cache write only means the next refresh fetches again
+    @Suppress("TooGenericExceptionCaught")
     private fun saveCache(context: Context, cache: JSONObject) {
         if (cacheForTest != null) {
             cacheForTest = JSONObject(cache.toString())

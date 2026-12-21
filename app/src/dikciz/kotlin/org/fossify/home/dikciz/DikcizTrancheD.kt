@@ -67,6 +67,13 @@ internal data class DikcizUnlockPageRule(
 )
 
 /**
+ * Shared whitespace split, compiled once: the matcher runs per
+ * label per keystroke and provider classification per query, so
+ * neither may recompile this per call.
+ */
+private val WHITESPACE_REGEX = Regex("\\s+")
+
+/**
  * Transliteration + pinyin + typo tolerance for the matcher.
  *
  * - Latin diacritics fold (café -> cafe, Straße -> strasse), so
@@ -87,7 +94,16 @@ internal object DikcizTextMatcher {
     /** Handicap for transliteration-only matches vs direct. */
     const val TRANSLITERATION_PENALTY = 8
 
+    // Compiled once (see WHITESPACE_REGEX): fold() and
+    // typoMatches() run per target on the search hot path.
+    private val COMBINING_MARKS = Regex("\\p{Mn}+")
+    private val NON_WORD = Regex("[^\\p{L}\\p{N}]+")
+
     fun fold(value: String): String {
+        // ASCII is already folded: no replacement below applies
+        // to it, NFD leaves it unchanged, and it contains no
+        // combining marks to strip.
+        if (value.all { it < '\u0080' }) return value
         val replaced = buildString(value.length) {
             for (character in value) {
                 append(
@@ -106,7 +122,7 @@ internal object DikcizTextMatcher {
             }
         }
         return Normalizer.normalize(replaced, Normalizer.Form.NFD)
-            .replace(Regex("\\p{Mn}+"), "")
+            .replace(COMBINING_MARKS, "")
     }
 
     /** Pinyin syllables for [value], or null if none transliterate. */
@@ -133,39 +149,119 @@ internal object DikcizTextMatcher {
         val targets = mutableListOf<String>()
         val folded = fold(label)
         if (folded != label) targets += folded
-        pinyin(label)?.let { targets += it }
-        pinyinInitials(label)?.let { targets += it }
+        // One syllable pass feeds both pinyin targets (the
+        // pinyin()/pinyinInitials() helpers each redo it).
+        val syllables = label.mapNotNull { PINYIN[it] }
+        if (syllables.isNotEmpty()) {
+            targets += syllables.joinToString("")
+            targets += syllables.joinToString("") {
+                it.first().toString()
+            }
+        }
         return targets.distinct()
     }
 
+    /** True when [value] has any non-ASCII character. */
+    internal fun hasNonAscii(value: String): Boolean {
+        for (character in value) {
+            if (character >= '\u0080') return true
+        }
+        return false
+    }
+
     /**
-     * Fallback score when the direct fzf match failed: folded
-     * query against extra targets (handicapped), then typo
-     * tolerance against label words. Null when nothing matches.
+     * Fallback score when the direct match failed: folded query
+     * against extra targets (handicapped and minimum-score
+     * gated), then whole-word typo tolerance at [TYPO_SCORE].
+     * Null when nothing matches. The query-side-diacritics case
+     * (folded query against an ASCII label itself) is handled by
+     * `DikcizFuzzySearch.PreparedQuery`, which knows whether the
+     * original query had non-ASCII characters.
      */
     fun fallbackScore(query: String, label: String): Int? {
         val foldedQuery = fold(query.trim().lowercase())
         if (foldedQuery.isEmpty()) return null
+        return fallbackScorePrepared(
+            DikcizFuzzySearch.terms(foldedQuery), label,
+        )
+    }
+
+    /**
+     * [fallbackScore] with the query side already folded and
+     * split ([foldedTerms] is `DikcizFuzzySearch.terms` of the
+     * non-empty folded query), so scoring many labels against
+     * one query folds/splits it once. Same score as
+     * [fallbackScore] on the unfolded query.
+     */
+    internal fun fallbackScorePrepared(
+        foldedTerms: List<String>,
+        label: String,
+    ): Int? {
+        val minimumScore = foldedTerms.sumOf {
+            DikcizFuzzySearch.minTermScore(it.length)
+        }
         var best: Int? = null
         for (target in extraTargets(label)) {
-            val score = DikcizFuzzySearch.directScore(foldedQuery, target)
-            if (score != null) {
-                val adjusted = score - TRANSLITERATION_PENALTY
-                if (best == null || adjusted > best) best = adjusted
+            val score = DikcizFuzzySearch.scoreTerms(
+                foldedTerms, target,
+            ) ?: continue
+            val adjusted = score - TRANSLITERATION_PENALTY
+            if (adjusted >= minimumScore &&
+                (best == null || adjusted > best)
+            ) {
+                best = adjusted
             }
         }
         if (best != null) return best
-        return if (typoMatches(foldedQuery, fold(label.lowercase()))) {
+        return if (wholeWordTypoMatchesPrepared(foldedTerms, label)) {
             TYPO_SCORE
         } else {
             null
         }
     }
 
+    /**
+     * Last-resort unweighted whole-word Damerau-Levenshtein
+     * check: every folded term (length >= 4) within edit
+     * distance 1 (2 for length >= 8) of a full label word.
+     * Catches non-keyboard cognitive substitutions the
+     * keyboard-aware channel rejects; the caller grants the
+     * flat [TYPO_SCORE], exempt from the minimum-score floor.
+     */
+    internal fun wholeWordTypoMatchesPrepared(
+        foldedTerms: List<String>,
+        label: String,
+    ): Boolean {
+        // Typo tolerance needs every term to allow an edit, so
+        // any term under 4 characters (or no terms) can never
+        // typo-match: skip folding/splitting the label at all.
+        if (foldedTerms.isEmpty() ||
+            foldedTerms.any { it.length < 4 }
+        ) {
+            return false
+        }
+        return typoMatchesTerms(
+            foldedTerms, fold(label.lowercase()),
+        )
+    }
+
     fun typoMatches(query: String, label: String): Boolean {
-        val terms = query.split(Regex("\\s+")).filter { it.isNotEmpty() }
-        if (terms.isEmpty()) return false
-        val words = label.split(Regex("[^\\p{L}\\p{N}]+"))
+        val terms = query.split(WHITESPACE_REGEX)
+            .filter { it.isNotEmpty() }
+        // As in fallbackScorePrepared: a term under 4
+        // characters allows no edits and fails the all-terms
+        // check, so the label split is skipped entirely.
+        if (terms.isEmpty() || terms.any { it.length < 4 }) {
+            return false
+        }
+        return typoMatchesTerms(terms, label)
+    }
+
+    private fun typoMatchesTerms(
+        terms: List<String>,
+        label: String,
+    ): Boolean {
+        val words = label.split(NON_WORD)
             .filter { it.isNotEmpty() }
         return terms.all { term ->
             val allowed = when {
@@ -329,6 +425,14 @@ internal object DikcizSignalAdjustments {
         val labels: List<String> = emptyList(),
     )
 
+    /** Per-package aggregates for [adjustments]; one pass. */
+    private class Aggregate {
+        var ownCount = 0
+        var firstSeen = Long.MAX_VALUE
+        var corrections = 0
+        var ownBypasses = 0
+    }
+
     fun adjustment(
         packageName: String,
         events: List<DikcizLaunchEvent>,
@@ -340,38 +444,133 @@ internal object DikcizSignalAdjustments {
         negativeSignalsEnabled: Boolean = true,
         coldStartEnabled: Boolean = true,
         seasonalEnabled: Boolean = true,
-    ): Adjustment {
-        var multiplier = 1.0
-        val labels = mutableListOf<String>()
-        val own = events.filter { it.packageName == packageName }
-        if (negativeSignalsEnabled && own.isNotEmpty()) {
+    ): Adjustment = adjustments(
+        listOf(packageName), events, nowMilliseconds,
+        monthCountsByPackage = mapOf(packageName to monthCounts),
+        currentMonth = currentMonth,
+        dwellMedianByPackage =
+            mapOf(packageName to dwellMedianMilliseconds),
+        dwellBaselineByPackage =
+            mapOf(packageName to dwellBaselineMilliseconds),
+        negativeSignalsEnabled = negativeSignalsEnabled,
+        coldStartEnabled = coldStartEnabled,
+        seasonalEnabled = seasonalEnabled,
+    ).getValue(packageName)
+
+    /**
+     * Batch form of [adjustment]: every requested package from
+     * one pass over [events] plus at most one (stable) sort,
+     * instead of a filter + sort + scan per package. Results
+     * are identical to calling [adjustment] per package: the
+     * correction count reads the same sorted adjacency pairs,
+     * a package's bypass count is the global search-bypass
+     * total minus its own bypass events (exactly the events
+     * the single form counts with `packageName != package`),
+     * and own count / first-seen are order-independent
+     * aggregates. Returns one entry per distinct requested
+     * package, in first-request order, including packages
+     * with no events (seasonal-only adjustments still apply).
+     */
+    fun adjustments(
+        packageNames: Collection<String>,
+        events: List<DikcizLaunchEvent>,
+        nowMilliseconds: Long,
+        monthCountsByPackage: Map<String, Map<Int, Int>> = emptyMap(),
+        currentMonth: Int = -1,
+        dwellMedianByPackage: Map<String, Long?> = emptyMap(),
+        dwellBaselineByPackage: Map<String, Long?> = emptyMap(),
+        negativeSignalsEnabled: Boolean = true,
+        coldStartEnabled: Boolean = true,
+        seasonalEnabled: Boolean = true,
+    ): Map<String, Adjustment> {
+        val aggregates = LinkedHashMap<String, Aggregate>()
+        for (packageName in packageNames) {
+            aggregates.putIfAbsent(packageName, Aggregate())
+        }
+        var totalBypasses = 0
+        for (event in events) {
+            if (negativeSignalsEnabled &&
+                event.source == DikcizLaunchSource.Search &&
+                event.rankShown >= 8
+            ) {
+                totalBypasses += 1
+                aggregates[event.packageName]?.let {
+                    it.ownBypasses += 1
+                }
+            }
+            val aggregate = aggregates[event.packageName] ?: continue
+            aggregate.ownCount += 1
+            if (event.timestampMilliseconds < aggregate.firstSeen) {
+                aggregate.firstSeen = event.timestampMilliseconds
+            }
+        }
+        // Corrections need global time adjacency, but only
+        // when negative signals are on and some requested
+        // package has events — the same condition under which
+        // the single form sorted. sortedBy is stable, so
+        // equal-timestamp adjacency matches the single form.
+        if (negativeSignalsEnabled &&
+            aggregates.values.any { it.ownCount > 0 }
+        ) {
             val sorted = events.sortedBy { it.timestampMilliseconds }
-            var corrections = 0
             for (index in 0 until sorted.lastIndex) {
                 val event = sorted[index]
                 val next = sorted[index + 1]
-                if (event.packageName == packageName &&
-                    next.packageName != packageName &&
+                if (next.packageName != event.packageName &&
                     next.timestampMilliseconds -
                     event.timestampMilliseconds in
                     1..CORRECTION_WINDOW_MILLISECONDS
                 ) {
-                    corrections += 1
+                    aggregates[event.packageName]?.let {
+                        it.corrections += 1
+                    }
                 }
             }
-            if (corrections >= 3) {
-                val penalty = min(0.25, corrections * 0.03)
+        }
+        val result = LinkedHashMap<String, Adjustment>(aggregates.size)
+        for ((packageName, aggregate) in aggregates) {
+            result[packageName] = adjustmentFor(
+                aggregate,
+                totalBypasses - aggregate.ownBypasses,
+                nowMilliseconds,
+                monthCountsByPackage[packageName].orEmpty(),
+                currentMonth,
+                dwellMedianByPackage[packageName],
+                dwellBaselineByPackage[packageName],
+                negativeSignalsEnabled,
+                coldStartEnabled,
+                seasonalEnabled,
+            )
+        }
+        return result
+    }
+
+    // detekt: private batch helper, single call site, named arguments
+    @Suppress("LongParameterList")
+    private fun adjustmentFor(
+        aggregate: Aggregate,
+        bypasses: Int,
+        nowMilliseconds: Long,
+        monthCounts: Map<Int, Int>,
+        currentMonth: Int,
+        dwellMedianMilliseconds: Long?,
+        dwellBaselineMilliseconds: Long?,
+        negativeSignalsEnabled: Boolean,
+        coldStartEnabled: Boolean,
+        seasonalEnabled: Boolean,
+    ): Adjustment {
+        var multiplier = 1.0
+        val labels = mutableListOf<String>()
+        if (negativeSignalsEnabled && aggregate.ownCount > 0) {
+            if (aggregate.corrections >= 3) {
+                val penalty = min(0.25, aggregate.corrections * 0.03)
                 multiplier -= penalty
                 labels += "Often corrected away from"
             }
             // Search bypass share: search picks landing outside
             // the predicted top-8 while this app was a frequent
             // incumbent (own events >= 8) — small, shared blame.
-            val bypasses = sorted.count {
-                it.source == DikcizLaunchSource.Search &&
-                    it.rankShown >= 8 && it.packageName != packageName
-            }
-            if (bypasses >= 10 && own.size >= 8) {
+            if (bypasses >= 10 && aggregate.ownCount >= 8) {
                 multiplier -= min(0.1, bypasses * 0.005)
                 labels += "Search often bypasses the suggestions"
             }
@@ -386,11 +585,12 @@ internal object DikcizSignalAdjustments {
                 labels += "Usually closed immediately"
             }
         }
-        if (coldStartEnabled && own.isNotEmpty()) {
-            val firstSeen = own.minOf { it.timestampMilliseconds }
-            val ageDays = (nowMilliseconds - firstSeen).toDouble() /
-                DikcizFrecencyScoring.DAY_MILLISECONDS
-            if (ageDays in 0.0..COLD_START_DAYS && own.size < 20) {
+        if (coldStartEnabled && aggregate.ownCount > 0) {
+            val ageDays = (nowMilliseconds - aggregate.firstSeen)
+                .toDouble() / DikcizFrecencyScoring.DAY_MILLISECONDS
+            if (ageDays in 0.0..COLD_START_DAYS &&
+                aggregate.ownCount < 20
+            ) {
                 val grace = 0.25 * (1.0 - ageDays / COLD_START_DAYS)
                 multiplier += grace
                 labels += "New app, still learning"
@@ -584,13 +784,13 @@ internal object DikcizProviderRanking {
         if ('.' in text && extension in FILE_EXTENSIONS) {
             return QueryClass.FileName
         }
-        val words = text.split(Regex("\\s+")).toSet()
+        val words = text.split(WHITESPACE_REGEX).toSet()
         if (words.any { it in DATE_WORDS }) return QueryClass.DateLike
         if (words.any { it in SETTINGS_WORDS }) {
             return QueryClass.SettingsLike
         }
         // Two capitalized words read as a person name.
-        val original = query.trim().split(Regex("\\s+"))
+        val original = query.trim().split(WHITESPACE_REGEX)
         if (original.size == 2 &&
             original.all { it.firstOrNull()?.isUpperCase() == true }
         ) {
@@ -638,11 +838,15 @@ internal object DikcizSmartGroups {
                 parsed.matchesExact(app.label, app.packageName) &&
                 parsed.matchesGroup(app.packageName, groupTitles) &&
                 (parsed.text.isBlank() ||
-                    DikcizFuzzySearch.matches(
+                    // (label, packageName) pairs go through
+                    // appMatches so the package handicap/floor
+                    // applies; tags are plain label text.
+                    DikcizFuzzySearch.appMatches(
                         parsed.text, app.label, app.packageName,
-                        *tagsByPackage[app.packageName]
-                            .orEmpty().toTypedArray(),
-                    ))
+                    ) ||
+                    tagsByPackage[app.packageName].orEmpty().any {
+                        DikcizFuzzySearch.matches(parsed.text, it)
+                    })
         }.map { it.packageName }.distinct()
     }
 

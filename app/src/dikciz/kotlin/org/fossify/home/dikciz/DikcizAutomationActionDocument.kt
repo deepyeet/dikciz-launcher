@@ -479,7 +479,6 @@ internal object DikcizAutomationActionDocument {
     private const val FIELD_INTENT_TYPE = "intentType"
     private const val FIELD_JAVASCRIPT = "javascript"
     private const val FIELD_NODE_ID = "nodeId"
-    private const val FIELD_PACKAGE_NAME = "packageName"
     private const val FIELD_PAYLOAD = "payload"
     private const val FIELD_PAGE_ID = "pageId"
     private const val FIELD_PROFILE_ID = "profileId"
@@ -511,14 +510,10 @@ internal object DikcizAutomationActionDocument {
     private const val MAXIMUM_INTENT_ACTION_CHARACTERS = 256
     private const val MAXIMUM_INTENT_TYPE_CHARACTERS = 16
     private const val MAXIMUM_NOTIFICATION_ACTION_TOKEN_CHARACTERS = 36
-    private const val MAXIMUM_PACKAGE_NAME_CHARACTERS = 255
-    private const val MAXIMUM_POSITION_MILLISECONDS = 86_400_000.0
     private const val MAXIMUM_STATE_DEPTH = 8
     private const val MAXIMUM_STATE_ENTRIES = 128
     private const val MAXIMUM_WIDGET_ADDRESS_OVERHEAD_CHARACTERS = 16
     private const val MAXIMUM_WIDGET_PATCH_FIELDS = 6
-    private const val MAXIMUM_VOLUME_PERCENT = 100.0
-    private val RECIPIENT_PATTERN = Regex("^\\+?[0-9][0-9 ()#*-]{1,19}$")
     private const val MESSAGE_INVALID_ACTION = "automation action is invalid"
     private const val MESSAGE_INVALID_ACTION_LIST = "automation actions must be a non-empty bounded array"
     private const val MESSAGE_INVALID_DOM_PATCH = "automation DOM patch is invalid"
@@ -528,8 +523,6 @@ internal object DikcizAutomationActionDocument {
     private const val MINIMUM_ACTION_COUNT = 1
     private const val MINIMUM_DOM_PATCH_FIELDS = 1
     private const val MINIMUM_GESTURE_COORDINATE = 0.0
-    private const val MINIMUM_POSITION_MILLISECONDS = 0.0
-    private const val MINIMUM_VOLUME_PERCENT = 0.0
     private const val MINIMUM_WIDGET_PATCH_FIELDS = 1
     private const val NEXT_STATE_DEPTH = 1
     private const val NUL_CHARACTER = '\u0000'
@@ -559,7 +552,6 @@ internal object DikcizAutomationActionDocument {
     private val APP_ACTION_KEYS = setOf(FIELD_ACTION, FIELD_COMPONENT, FIELD_TYPE)
     private val NOTIFICATION_ACTION_TOKEN_PATTERN = Regex("^[A-Za-z0-9_-]{1,36}$")
     private val NOTIFICATION_CONTROL_KEYS = setOf(FIELD_ACTION_TOKEN, FIELD_TYPE)
-    private val PACKAGE_NAME_PATTERN = Regex("^[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z][A-Za-z0-9_]*)+$")
     private val PATCH_STATE_KEYS = setOf(FIELD_TYPE, FIELD_VALUES)
     private val PATCH_DOM_KEYS = setOf(FIELD_TYPE, FIELD_VALUES, FIELD_WIDGET_ADDRESS, FIELD_SELECTOR)
     private val PATCH_WIDGET_KEYS = setOf(FIELD_TYPE, FIELD_VALUES, FIELD_WIDGET_ADDRESS)

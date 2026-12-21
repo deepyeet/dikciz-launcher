@@ -348,6 +348,12 @@ internal fun DikcizHomeActivity.showPolicySettings(focusConfirmationId: String? 
                                     .put("decision", "approve"),
                                 DikcizActor.ownerUi("policy"),
                             )
+                        }.onFailure { exception ->
+                            Toast.makeText(
+                                this@showPolicySettings,
+                                DikcizUserErrors.message(exception, "Policy confirmation failed"),
+                                Toast.LENGTH_SHORT,
+                            ).show()
                         }
                         showPolicySettings(settingsBack = SettingsBack.Keep)
                     },
@@ -366,6 +372,12 @@ internal fun DikcizHomeActivity.showPolicySettings(focusConfirmationId: String? 
                                     .put("decision", "deny"),
                                 DikcizActor.ownerUi("policy"),
                             )
+                        }.onFailure { exception ->
+                            Toast.makeText(
+                                this@showPolicySettings,
+                                DikcizUserErrors.message(exception, "Policy confirmation failed"),
+                                Toast.LENGTH_SHORT,
+                            ).show()
                         }
                         showPolicySettings(settingsBack = SettingsBack.Keep)
                     },
@@ -1397,6 +1409,13 @@ internal fun DikcizHomeActivity.showPrivilegedSettings(settingsBack: SettingsBac
                 )
             if (intent != null) {
                 runCatching { startActivity(intent) }
+                    .onFailure {
+                        Toast.makeText(
+                            this@showPrivilegedSettings,
+                            "Shizuku manager could not be opened",
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    }
             } else {
                 Toast.makeText(
                     this@showPrivilegedSettings,

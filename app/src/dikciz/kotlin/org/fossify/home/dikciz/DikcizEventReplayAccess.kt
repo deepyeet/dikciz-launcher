@@ -14,6 +14,8 @@ import org.fossify.home.dikciz.DikcizAutomationEventType as Event
  */
 internal class DikcizEventReplayAccess(
     private val context: Context,
+    // detekt: not read here, but callers construct/pass the logger whose init installs the crash handler and refreshes its directory; dropping the parameter would drop that side effect on the replay path
+    @Suppress("UnusedPrivateProperty")
     private val logger: DikcizLogger,
     private val actor: DikcizActor? = null,
 ) {

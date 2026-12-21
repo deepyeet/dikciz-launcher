@@ -1,22 +1,14 @@
-# Detekt gate (PLAN-REMAINDER.md v4 T3-4).
+# Detekt gate (OD-10, owner reframing 2026-12-21).
 #
-# Runs ./gradlew :app:detekt with the frozen baseline
-# app/detekt-baseline.xml (136 entries, maxIssues: 0 in
-# detekt.yml). A new violation fails the job; the baseline is
-# never regenerated in CI to hide one.
-#
-# Scope, measured 2026-12-20 at 0.104.0 (d93194e): the detekt
-# task analyzes the 42 Kotlin files of the upstream `main`
-# source set only. The 170-file `dikciz` product flavor is not
-# in the task's source yet; pointing detekt at it under the
-# current config reports 3,333 findings (2,598 unique
-# signatures), so widening the gate is a separate owner
-# decision with its own baseline, not a silent config change
-# here. The path filter still includes every Kotlin file so a
-# change that touches the analyzed set always runs the gate.
-# No Compose ruleset is wired: detekt.yml only exempts
-# @Composable/@Preview from a few rules, and the tree has no
-# Compose code.
+# Correctness / performance / AI-edit-risk rules only — see
+# detekt.yml header for the philosophy (no human-readability
+# linting; AI doesn't care about line length). Scope: upstream
+# main + dikciz flavor + flavor tests (300 Kotlin files),
+# wired in app/build.gradle.kts. Baseline holds accepted
+# upstream-main entries only, shrink-only; flavor/test sites
+# are fixed or suppressed in code with a reason, enforced by
+# scripts/check-detekt-discipline.py. The baseline is never
+# regenerated in CI to hide a finding.
 #
 # Never triggers pipeline.yml release or signing paths; no
 # secrets, safe on fork PRs.
@@ -35,6 +27,8 @@ on:
       - "gradle.properties"
       - "gradle/wrapper/**"
       - ".github/workflows/detekt.yml"
+      - "scripts/check-detekt-discipline.py"
+      - "scripts/detekt-ignored-catch-floor.txt"
   pull_request:
     paths:
       - "app/src/**/*.kt"
@@ -47,6 +41,8 @@ on:
       - "gradle.properties"
       - "gradle/wrapper/**"
       - ".github/workflows/detekt.yml"
+      - "scripts/check-detekt-discipline.py"
+      - "scripts/detekt-ignored-catch-floor.txt"
 
 permissions:
   contents: read
@@ -61,6 +57,12 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          # Full history: the discipline check compares the
+          # baseline entry set against the merge-base of the
+          # PR base / push before SHA, which a shallow clone
+          # cannot resolve (and the script fails closed).
+          fetch-depth: 0
       - uses: actions/setup-java@3a4f6e1af504cf6a31855fa899c6aa5355ba6c12 # v4.7.0
         with:
           distribution: temurin
@@ -75,5 +77,33 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             "platforms;android-36"
-      - name: Run detekt against the frozen baseline
+      - name: Detekt discipline (baseline/suppression guards)
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          base="${PR_BASE_SHA:-}"
+          if [ -z "$base" ]; then
+            base="${PUSH_BEFORE_SHA:-}"
+          fi
+          # First push of a branch reports an all-zero before
+          # SHA (or no base at all): fall back to the parent
+          # commit, and fail loudly if there is none rather
+          # than skipping the shrink-only check.
+          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ]; then
+            if git rev-parse --verify -q 'HEAD~1^{commit}' > /dev/null; then
+              base='HEAD~1'
+            else
+              echo "::error::cannot determine detekt baseline comparison ref: no PR base / push before SHA and no HEAD~1 (first commit?)"
+              exit 1
+            fi
+          fi
+          if ! against="$(git merge-base "$base" HEAD)"; then
+            echo "::error::cannot resolve merge-base of $base and HEAD for detekt baseline comparison"
+            exit 1
+          fi
+          echo "Comparing detekt baseline against $against (base $base)"
+          python3 scripts/check-detekt-discipline.py --against "$against"
+      - name: Run detekt (main + dikciz flavor + flavor tests)
         run: ./gradlew :app:detekt --no-daemon

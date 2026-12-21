@@ -166,40 +166,36 @@ class DikcizMcpPerfWave2Test {
             try {
                 resources.compactDocument(candidate, "test")
                 fail("compact must fail closed")
-            } catch (expected: Exception) {
-                assertTrue(
-                    expected is DikcizMcpResourceException ||
-                        expected is DikcizAutomationRequestException,
-                )
+            } catch (expected: DikcizMcpResourceException) {
+                // Fail-closed typed failure.
+            } catch (expected: DikcizAutomationRequestException) {
+                // Fail-closed typed failure.
             }
             try {
                 resources.templates(JSONObject(), candidate)
                 fail("templates must fail closed")
-            } catch (expected: Exception) {
-                assertTrue(
-                    expected is DikcizMcpResourceException ||
-                        expected is DikcizAutomationRequestException,
-                )
+            } catch (expected: DikcizMcpResourceException) {
+                // Fail-closed typed failure.
+            } catch (expected: DikcizAutomationRequestException) {
+                // Fail-closed typed failure.
             }
             try {
                 resources.namedGrantsDocument(candidate)
                 fail("grants must fail closed")
-            } catch (expected: Exception) {
-                assertTrue(
-                    expected is DikcizMcpResourceException ||
-                        expected is DikcizAutomationRequestException,
-                )
+            } catch (expected: DikcizMcpResourceException) {
+                // Fail-closed typed failure.
+            } catch (expected: DikcizAutomationRequestException) {
+                // Fail-closed typed failure.
             }
             // list/read fail closed too (review B-3): no compact
             // or grants descriptor, and no docs, for null/revoked.
             try {
                 resources.list(JSONObject(), candidate)
                 fail("list must fail closed")
-            } catch (expected: Exception) {
-                assertTrue(
-                    expected is DikcizMcpResourceException ||
-                        expected is DikcizAutomationRequestException,
-                )
+            } catch (expected: DikcizMcpResourceException) {
+                // Fail-closed typed failure.
+            } catch (expected: DikcizAutomationRequestException) {
+                // Fail-closed typed failure.
             }
             try {
                 resources.read(
@@ -207,11 +203,10 @@ class DikcizMcpPerfWave2Test {
                     candidate,
                 )
                 fail("read must fail closed")
-            } catch (expected: Exception) {
-                assertTrue(
-                    expected is DikcizMcpResourceException ||
-                        expected is DikcizAutomationRequestException,
-                )
+            } catch (expected: DikcizMcpResourceException) {
+                // Fail-closed typed failure.
+            } catch (expected: DikcizAutomationRequestException) {
+                // Fail-closed typed failure.
             }
             try {
                 resources.read(
@@ -220,11 +215,10 @@ class DikcizMcpPerfWave2Test {
                     candidate,
                 )
                 fail("grants read must fail closed")
-            } catch (expected: Exception) {
-                assertTrue(
-                    expected is DikcizMcpResourceException ||
-                        expected is DikcizAutomationRequestException,
-                )
+            } catch (expected: DikcizMcpResourceException) {
+                // Fail-closed typed failure.
+            } catch (expected: DikcizAutomationRequestException) {
+                // Fail-closed typed failure.
             }
         }
         // filterCatalogue: revoked owner fails closed, null is

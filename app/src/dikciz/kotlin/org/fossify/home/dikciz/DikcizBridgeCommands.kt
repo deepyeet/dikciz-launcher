@@ -336,8 +336,11 @@ internal object DikcizBridgeCommands {
             mapOf(
                 "packageName" to text(255),
                 "query" to text(128),
-                "limit" to integer(1, 200, 50),
-                "offset" to integer(0, 1_000_000, 0),
+                "limit" to integer(
+                    1, DikcizNativeCommands.MAXIMUM_LIMIT,
+                    DikcizNativeCommands.DEFAULT_LIMIT,
+                ),
+                "offset" to integer(0, DikcizNativeCommands.MAXIMUM_OFFSET, 0),
             ),
             readOnly = true,
         ),
@@ -1254,6 +1257,7 @@ internal object DikcizBridgeCommands {
                             throw DikcizAutomationRequestException(
                                 "validation_failed",
                                 exception.message ?: "destination invalid",
+                                cause = exception,
                             )
                         }
                     }
@@ -1621,6 +1625,8 @@ internal object DikcizBridgeCommands {
             )
     }
 
+    // detekt: boundary - any Termux startService rejection removes the pending entry and converts to bridge_target_unavailable with cause
+    @Suppress("TooGenericExceptionCaught")
     private fun termuxRun(
         context: Context,
         request: JSONObject,
@@ -1737,6 +1743,7 @@ internal object DikcizBridgeCommands {
                 "bridge_target_unavailable",
                 "Termux RunCommandService could not be started: " +
                     exception.javaClass.simpleName,
+                cause = exception,
             )
         }
         if (!waitForResult) {
@@ -2068,6 +2075,7 @@ internal object DikcizBridgeCommands {
             throw DikcizAutomationRequestException(
                 exception.code,
                 exception.message ?: "Tasker proxy read failed",
+                cause = exception,
             )
         }
     }
@@ -2099,6 +2107,7 @@ internal object DikcizBridgeCommands {
             throw DikcizAutomationRequestException(
                 exception.code,
                 exception.message ?: "Tasker proxy write failed",
+                cause = exception,
             )
         }
     }
@@ -2397,6 +2406,8 @@ internal object DikcizBridgeCommands {
         chatId = request.optString("chatId").ifEmpty { null },
     )
 
+    // detekt: boundary - any activity-start rejection converts to bridge_target_unavailable with cause; the main-thread hop captures and rethrows to the caller
+    @Suppress("TooGenericExceptionCaught")
     private fun startActivity(context: Context, intent: Intent) {
         // Stream copying runs off the main thread; the launch
         // itself hops back so background-activity-launch rules
@@ -2431,6 +2442,7 @@ internal object DikcizBridgeCommands {
                 "bridge_target_unavailable",
                 "Activity could not be started: " +
                     exception.javaClass.simpleName,
+                cause = exception,
             )
         }
     }
@@ -2507,6 +2519,8 @@ internal object DikcizBridgeCommands {
             )
     }
 
+    // detekt: boundary - any role-dialog start rejection converts to bridge_target_unavailable with cause
+    @Suppress("TooGenericExceptionCaught")
     private fun roleRequest(context: Context, request: JSONObject): JSONObject {
         val role = request.getString("role")
         if (role != "home") {
@@ -2553,6 +2567,7 @@ internal object DikcizBridgeCommands {
             throw DikcizAutomationRequestException(
                 "bridge_target_unavailable",
                 "Role request dialog could not be started",
+                cause = exception,
             )
         }
         return JSONObject()
@@ -2660,6 +2675,8 @@ internal object DikcizBridgeCommands {
         }.put("available", true)
     }
 
+    // detekt: boundary - any shortcut-start rejection converts to bridge_target_unavailable with cause
+    @Suppress("TooGenericExceptionCaught")
     private fun shortcutLaunch(
         context: Context,
         request: JSONObject,
@@ -2684,6 +2701,7 @@ internal object DikcizBridgeCommands {
                 "bridge_target_unavailable",
                 "Shortcut could not be started: " +
                     exception.javaClass.simpleName,
+                cause = exception,
             )
         }
         return JSONObject()
@@ -2692,6 +2710,8 @@ internal object DikcizBridgeCommands {
             .put("shortcutId", shortcutId)
     }
 
+    // detekt: boundary - any shortcut-pin rejection converts to bridge_target_unavailable with cause
+    @Suppress("TooGenericExceptionCaught")
     private fun shortcutPin(
         context: Context,
         request: JSONObject,
@@ -2733,6 +2753,7 @@ internal object DikcizBridgeCommands {
             throw DikcizAutomationRequestException(
                 "bridge_target_unavailable",
                 "Shortcut pin failed: " + exception.javaClass.simpleName,
+                cause = exception,
             )
         }
         val result = JSONObject()
@@ -2929,6 +2950,8 @@ internal object DikcizBridgeCommands {
      * FileProvider URI. Sender grants are never forwarded; the
      * receiver gets a read grant on Frecency's own copy only.
      */
+    // detekt: cleanup-rethrow - any copy failure deletes the reserved outbox target before propagating
+    @Suppress("TooGenericExceptionCaught")
     internal fun copyToOutbox(
         context: Context,
         uriText: String,
@@ -3077,6 +3100,8 @@ internal object DikcizBridgeCommands {
     internal fun clipDataGrantUris(streamUris: List<String>): List<String> =
         streamUris.distinct()
 
+    // detekt: cleanup-rethrow - any share failure deletes the copied streams before propagating
+    @Suppress("TooGenericExceptionCaught")
     private fun shareSend(
         context: Context,
         request: JSONObject,
@@ -3430,6 +3455,8 @@ internal object DikcizBridgeCommands {
      * owner manage, the share activity owner choice, and
      * text-only auto-forward. Streams re-share Frecency's copy.
      */
+    // detekt: cleanup-rethrow - any routing failure deletes the copied streams before propagating
+    @Suppress("TooGenericExceptionCaught")
     fun routeShareItem(
         context: Context,
         item: DikcizShareInbox.Item,
@@ -3517,6 +3544,8 @@ internal object DikcizBridgeCommands {
      * return its FileProvider URI. The copy is retained for the
      * share TTL (swept by DikcizShareInbox.sweepOutbox).
      */
+    // detekt: cleanup-rethrow - any copy failure deletes the reserved outbox target before propagating
+    @Suppress("TooGenericExceptionCaught")
     internal fun copyInboxStreamToOutbox(
         context: Context,
         stream: DikcizShareInbox.StreamItem,

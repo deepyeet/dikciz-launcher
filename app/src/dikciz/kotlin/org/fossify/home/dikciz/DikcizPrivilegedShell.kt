@@ -104,6 +104,8 @@ internal class DikcizPrivilegedShell {
         )
     }
 
+    // detekt: collector boundary - any stream read failure is recorded as collector.failure for the caller to classify
+    @Suppress("TooGenericExceptionCaught")
     private fun collectShellOutput(
         input: InputStream,
         collector: ShellOutputCollector,

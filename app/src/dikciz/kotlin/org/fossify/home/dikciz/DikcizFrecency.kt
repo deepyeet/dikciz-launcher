@@ -5,6 +5,7 @@ import java.io.File
 import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.max
+import kotlin.math.min
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -171,19 +172,27 @@ internal data class DikcizFrecencyConfiguration(
     /** Query-class provider promotion (tier still dominates). */
     val providerConditionalRanking: Boolean = true,
 ) {
+    // Package sets are built once per configuration instance
+    // (lazy), not rebuilt on every access: breakdown scoring
+    // and the surface gates read them per app per refresh. A
+    // configuration is an immutable snapshot — updates go
+    // through copy(), which builds fresh sets — so the cached
+    // sets are the same values the getters used to rebuild.
+    /** Hide list only, without archived apps. */
+    val explicitHiddenPackages: Set<String> by lazy { hidden.toSet() }
+    val archivedPackages: Set<String> by lazy {
+        archived.map { it.packageName }.toSet()
+    }
     /**
      * Every package that must leave Frecency surfaces: the hide
      * list plus archived apps. All existing hidden-surface gates
      * therefore cover archive with no per-surface change.
      */
-    val hiddenPackages: Set<String>
-        get() = hidden.toSet() + archived.map { it.packageName }
-    /** Hide list only, without archived apps. */
-    val explicitHiddenPackages: Set<String> get() = hidden.toSet()
-    val archivedPackages: Set<String>
-        get() = archived.map { it.packageName }.toSet()
-    val excludedPackages: Set<String> get() = exclusions.toSet()
-    val dontLearnPackages: Set<String> get() = dontLearn.toSet()
+    val hiddenPackages: Set<String> by lazy {
+        explicitHiddenPackages + archivedPackages
+    }
+    val excludedPackages: Set<String> by lazy { exclusions.toSet() }
+    val dontLearnPackages: Set<String> by lazy { dontLearn.toSet() }
 
     fun burstCap(): Double = preset.burstCap
     fun effectiveHysteresisMargin(): Double =
@@ -374,6 +383,30 @@ internal data class DikcizFrecencyBreakdown(
             .put("archived", archived))
 }
 
+/**
+ * Value-equal snapshot of per-package search ranking inputs
+ * (no lambdas), so a host can push fresh inputs to a search
+ * surface and the surface can skip re-rendering when nothing
+ * changed. [aliasesByToken] maps a normalized (trimmed,
+ * lowercase) owner alias token to the packages it points at.
+ * Empty maps leak no usage, alias, or note signal: that is
+ * the shape unauthorized / label-only callers must pass.
+ */
+internal data class DikcizAppSearchInputs(
+    val scoresByPackage: Map<String, Double> = emptyMap(),
+    val pinIndexByPackage: Map<String, Int> = emptyMap(),
+    val contextByPackage: Map<String, Double> = emptyMap(),
+    val extraTextByPackage: Map<String, String> = emptyMap(),
+    val aliasesByToken: Map<String, Set<String>> = emptyMap(),
+) {
+    fun aliasPackagesFor(query: String): Set<String> =
+        aliasesByToken[query.trim().lowercase()].orEmpty()
+
+    companion object {
+        val EMPTY = DikcizAppSearchInputs()
+    }
+}
+
 internal object DikcizFrecencyScoring {
     const val DAY_MILLISECONDS = 24L * 60 * 60 * 1000
 
@@ -441,24 +474,25 @@ internal object DikcizFrecencyScoring {
         val decayedLaunches = effectiveSignals?.let {
             decayedCount(it.launchesByDay, nowMilliseconds, halfLife)
         } ?: 0.0
-        val saturatedLaunches = effectiveSignals?.let { signal ->
+        // One Double view of the day buckets feeds the
+        // saturated sum and the burst term (previously the
+        // map was rebuilt three times per app).
+        val launchesByDay = effectiveSignals?.launchesByDay
+            ?.mapValues { it.value.toDouble() }
+        val saturatedLaunches = launchesByDay?.let {
             DikcizFrecencyMath.decayedSaturated(
-                signal.launchesByDay.mapValues { it.value.toDouble() },
-                nowMilliseconds, halfLife,
+                it, nowMilliseconds, halfLife,
             )
         } ?: 0.0
-        val burst = effectiveSignals?.let { signal ->
-            DikcizFrecencyMath.burstScore(
-                signal.launchesByDay.mapValues { it.value.toDouble() },
-                nowMilliseconds, configuration.burstCap(),
-            )
+        // One burst computation: the capped score is
+        // min(cap, uncapped), exactly burstScore's definition,
+        // so burstCapped below needs no second decayed pass.
+        val burstUncapped = launchesByDay?.let {
+            DikcizFrecencyMath.burstScoreUncapped(it, nowMilliseconds)
         } ?: 0.0
-        val burstUncapped = effectiveSignals?.let { signal ->
-            DikcizFrecencyMath.burstScore(
-                signal.launchesByDay.mapValues { it.value.toDouble() },
-                nowMilliseconds, Double.MAX_VALUE,
-            )
-        } ?: 0.0
+        val burst = min(
+            configuration.burstCap().coerceAtLeast(0.0), burstUncapped,
+        )
         val decayedSearch = effectiveSignals?.let {
             DikcizFrecencyMath.decayedSaturated(
                 it.searchSelectionsByDay.mapValues { entry ->
@@ -595,13 +629,12 @@ internal object DikcizFrecencyScoring {
         .map { it.packageName }
 
     /**
-     * Search order: fzf-style fuzzy score first (see
-     * [DikcizFuzzySearch]), so an exact/prefix/consecutive label
-     * match is never buried under a frequent scattered match;
-     * pins, then frecency score, then label break score ties.
-     * A non-match scores [Int.MIN_VALUE] and sorts last; callers
-     * filter non-matches out before ranking. An empty query
-     * scores 0 for everything, leaving pin/frecency order.
+     * Pure text score for one app (see [DikcizFuzzySearch]):
+     * keyboard-aware label/package score with no frecency,
+     * context, alias, or extraText input. A non-match scores
+     * [Int.MIN_VALUE]; an empty query scores 0 for everything.
+     * Ranking (tiers, bounded Tier-2 prior, pin/frecency
+     * tiebreaks) lives in [rankSearchBy] / [rankSearchMatchingBy].
      */
     fun searchScore(query: String, label: String, packageName: String): Int =
         DikcizFuzzySearch.appScore(query, label, packageName) ?: Int.MIN_VALUE
@@ -636,20 +669,37 @@ internal object DikcizFrecencyScoring {
         pinIndex: (T) -> Int? = { null },
         contextMultiplier: (T) -> Double = { 1.0 },
         aliasMatch: (T) -> Boolean = { false },
-    ): List<T> = decoratedSort(
-        items.map { item ->
-            item to searchScore(query, label(item), packageName(item))
-        },
-        query, label, component, score, pinIndex,
-        contextMultiplier, aliasMatch,
-    )
+    ): List<T> {
+        // One prepared query for the whole pass: terms are
+        // split once and the DP scratch is reused per item.
+        // The alias floor applies here as well as in
+        // rankSearchMatchingBy (plan section 6.1D names the
+        // latter): rankSearch passes real aliasPackages into
+        // this non-filtering ranker, so an alias hit whose
+        // label does not fuzzy-match must still sort at
+        // Tier 1 / ALIAS_MATCH_SCORE instead of Int.MIN_VALUE
+        // last. Callers passing no alias input are unaffected.
+        val prepared = DikcizFuzzySearch.PreparedQuery(query)
+        return decoratedSort(
+            items.map { item ->
+                val fuzzy = prepared.appScore(
+                    label(item), packageName(item),
+                )
+                item to (aliasFlooredScore(
+                    fuzzy, aliasMatch(item), prepared.isEmpty,
+                ) ?: Int.MIN_VALUE)
+            },
+            query, label, component, score, pinIndex,
+            contextMultiplier, aliasMatch,
+        ).map { it.item }
+    }
 
     /**
      * Single-pass drawer search: score each application once,
-     * drop non-matches, decorated-sort the survivors. Ranking is
-     * identical to filtering with `DikcizFuzzySearch.matches`
-     * then [rankSearch] — a match is exactly a non-null app
-     * score — without re-scoring inside every comparison.
+     * drop non-matches, decorated-sort the survivors. A match
+     * is exactly a non-null app score, a gated owner
+     * tags/notes ([extraTextByPackage]) score, or an owner
+     * alias hit, without re-scoring inside every comparison.
      */
     fun rankSearchMatching(
         applications: List<DikcizLaunchableApp>,
@@ -675,6 +725,35 @@ internal object DikcizFrecencyScoring {
         },
     )
 
+    /** [rankSearchMatching] over a [DikcizAppSearchInputs] snapshot. */
+    fun rankSearchMatching(
+        applications: List<DikcizLaunchableApp>,
+        query: String,
+        inputs: DikcizAppSearchInputs,
+    ): List<DikcizLaunchableApp> {
+        val aliasPackages = inputs.aliasPackagesFor(query)
+        return rankSearchMatchingBy(
+            applications, query,
+            label = { it.label },
+            packageName = { it.component.packageName },
+            component = { it.component.flattenToString() },
+            score = {
+                inputs.scoresByPackage[it.component.packageName] ?: 0.0
+            },
+            pinIndex = {
+                inputs.pinIndexByPackage[it.component.packageName]
+            },
+            contextMultiplier = {
+                inputs.contextByPackage[it.component.packageName] ?: 1.0
+            },
+            aliasMatch = { it.component.packageName in aliasPackages },
+            extraText = {
+                inputs.extraTextByPackage[it.component.packageName]
+                    .orEmpty()
+            },
+        )
+    }
+
     fun <T> rankSearchMatchingBy(
         items: List<T>,
         query: String,
@@ -686,35 +765,155 @@ internal object DikcizFrecencyScoring {
         contextMultiplier: (T) -> Double = { 1.0 },
         aliasMatch: (T) -> Boolean = { false },
         extraText: (T) -> String = { "" },
-    ): List<T> = decoratedSort(
-        items.mapNotNull { item ->
-            // Alias matches are admitted even when the label
-            // does not fuzzy-match the alias token at all.
-            // Owner tags/notes (tranche D) match at a handicap.
-            val fuzzy = DikcizFuzzySearch.appScore(
-                query, label(item), packageName(item),
-            ) ?: extraText(item).takeIf { it.isNotBlank() }?.let { text ->
-                DikcizFuzzySearch.score(query, text)?.minus(16)
-            }
-            when {
-                fuzzy != null -> item to fuzzy
-                aliasMatch(item) -> item to ALIAS_MATCH_SCORE
-                else -> null
-            }
-        },
-        query, label, component, score, pinIndex,
-        contextMultiplier, aliasMatch,
-    )
+    ): List<T> {
+        // One prepared query for the whole pass: terms are
+        // split once and the DP scratch is reused per item.
+        val prepared = DikcizFuzzySearch.PreparedQuery(query)
+        return decoratedSort(
+            items.mapNotNull { item ->
+                // Owner tags/notes compete with the label/package
+                // score at their handicap, gated by the query's
+                // minimum score, instead of only filling in when
+                // the label does not match at all. Alias matches
+                // are admitted even when nothing fuzzy-matches
+                // the alias token, and floor whichever score won.
+                val fuzzy = maxOfNullable(
+                    prepared.appScore(label(item), packageName(item)),
+                    extraText(item).takeIf { it.isNotBlank() }
+                        ?.let { text -> prepared.extraTextScore(text) },
+                )
+                aliasFlooredScore(
+                    fuzzy, aliasMatch(item), prepared.isEmpty,
+                )?.let { textScore -> item to textScore }
+            },
+            query, label, component, score, pinIndex,
+            contextMultiplier, aliasMatch,
+        ).map { it.item }
+    }
+
+    /**
+     * Diagnostic counterpart of the [DikcizAppSearchInputs]
+     * [rankSearchMatching] overload: the matched applications
+     * in exactly that ranking order, each with its score
+     * breakdown (text components from
+     * [DikcizFuzzySearch.explainApp], ranking priors filled in
+     * here). Invariant per row:
+     * `text.textScore + ranking.priorBonus ==
+     * effectiveSearchScore`. An empty query matches everything
+     * at text score 0 with no prior, preserving pure
+     * pin/frecency order. Cold path; the hot path returns
+     * primitive scores.
+     */
+    fun explainSearchMatching(
+        applications: List<DikcizLaunchableApp>,
+        query: String,
+        inputs: DikcizAppSearchInputs = DikcizAppSearchInputs.EMPTY,
+    ): List<Pair<DikcizLaunchableApp, DikcizSearchScoreBreakdown>> {
+        val prepared = DikcizFuzzySearch.PreparedQuery(query)
+        val aliasPackages = inputs.aliasPackagesFor(query)
+        val explained = applications.mapNotNull { application ->
+            val packageName = application.component.packageName
+            val breakdown = prepared.explainApp(
+                application.label,
+                packageName,
+                inputs.extraTextByPackage[packageName].orEmpty(),
+                packageName in aliasPackages,
+            )
+            if (breakdown.matched) application to breakdown else null
+        }
+        return decoratedSort(
+            explained.map { (application, breakdown) ->
+                (application to breakdown) to breakdown.text.textScore
+            },
+            query,
+            label = { it.first.label },
+            component = { it.first.component.flattenToString() },
+            score = {
+                inputs.scoresByPackage[it.first.component.packageName]
+                    ?: 0.0
+            },
+            pinIndex = {
+                inputs.pinIndexByPackage[it.first.component.packageName]
+            },
+            contextMultiplier = {
+                inputs.contextByPackage[it.first.component.packageName]
+                    ?: 1.0
+            },
+            aliasMatch = {
+                it.first.component.packageName in aliasPackages
+            },
+        ).map { decorated ->
+            val (application, breakdown) = decorated.item
+            application to breakdown.copy(
+                ranking = decorated.ranking,
+                effectiveSearchScore = decorated.effectiveSearchScore,
+            )
+        }
+    }
 
     /** Fuzzy score granted to an alias-only match. */
     const val ALIAS_MATCH_SCORE = 48
+
+    /** Cap on the Tier-2 frecency prior (raw frecency, log-scaled). */
+    const val MAX_FRECENCY_BONUS = 8
+
+    /**
+     * Cap on the combined Tier-2 prior (frecency + context).
+     * Bounded below one matched character (16) and below a
+     * keyboard substitution penalty (14+), so usage can only
+     * resolve close Tier-2 races, never bury a better match.
+     */
+    const val MAX_PRIOR_BONUS = 12
+
+    /**
+     * Alias monotonicity: an owner alias hit floors whichever
+     * text score won (label, package, or extraText) at
+     * [ALIAS_MATCH_SCORE], and admits the item when nothing
+     * fuzzy-matched. An empty query is untouched (text score
+     * 0, pure pin/frecency order).
+     */
+    private fun aliasFlooredScore(
+        fuzzy: Int?,
+        aliasMatch: Boolean,
+        queryIsEmpty: Boolean,
+    ): Int? = when {
+        queryIsEmpty -> fuzzy
+        aliasMatch -> maxOf(fuzzy ?: ALIAS_MATCH_SCORE, ALIAS_MATCH_SCORE)
+        else -> fuzzy
+    }
+
+    private fun maxOfNullable(first: Int?, second: Int?): Int? = when {
+        first == null -> second
+        second == null -> first
+        else -> maxOf(first, second)
+    }
+
+    /** One item with every ranking key computed exactly once. */
+    private class Decorated<T>(
+        val item: T,
+        val effectiveSearchScore: Int,
+        val label: String,
+        val component: String,
+        val ranking: DikcizRankingComponents,
+    )
 
     /**
      * Decorated sort: every ranking key is computed once per
      * item instead of inside the comparator, where the fuzzy
      * score (a DP over label and package) ran O(n log n) times
-     * per keystroke. Key order is the ranking contract: fuzzy
-     * score, pin index, frecency, label, component.
+     * per keystroke. Key order is the ranking contract: tier
+     * (0 exact label, 1 label prefix or owner alias, 2 other),
+     * effective search score (text score plus the bounded
+     * Tier-2 prior), pin index, effective frecency, label,
+     * component.
+     *
+     * The prior is additive and single-counted: the frecency
+     * bonus reads raw frecency, the context bonus reads the
+     * clamped context multiplier, and their sum is capped at
+     * [MAX_PRIOR_BONUS]. Tiers 0 and 1 get no prior, so exact
+     * and prefix matches are never reordered by usage; an
+     * empty query (Tier 2, text score 0) also gets no prior,
+     * preserving pure pin/frecency order on unfiltered views.
      */
     private fun <T> decoratedSort(
         scored: List<Pair<T, Int>>,
@@ -725,56 +924,65 @@ internal object DikcizFrecencyScoring {
         pinIndex: (T) -> Int?,
         contextMultiplier: (T) -> Double,
         aliasMatch: (T) -> Boolean,
-    ): List<T> {
-        class Decorated(
-            val item: T,
-            val tier: Int,
-            val searchScore: Int,
-            val pin: Int,
-            val frecency: Double,
-            val label: String,
-            val component: String,
-        )
+    ): List<Decorated<T>> {
         val normalizedQuery = query.trim().lowercase()
-        return scored.map { (item, searchScore) ->
+        return scored.map { (item, textScore) ->
             val itemLabel = label(item)
-            // Exact-prefix wins (item 5): tier 0 exact label,
-            // tier 1 label prefix or owner alias, tier 2 other
-            // fuzzy. Context can only reorder inside a tier.
             val tier = when {
                 normalizedQuery.isEmpty() -> 2
                 itemLabel.equals(normalizedQuery, ignoreCase = true) -> 0
-                itemLabel.lowercase().startsWith(normalizedQuery) -> 1
+                itemLabel.startsWith(normalizedQuery, ignoreCase = true) -> 1
                 aliasMatch(item) -> 1
                 else -> 2
             }
+            val rawFrecency = score(item)
             val context = contextMultiplier(item).coerceIn(
                 1.0, DikcizFrecencyMath.MAXIMUM_CONTEXT_MULTIPLIER,
             )
-            // Context bonus: at most ~11 fuzzy points (under one
-            // matched character) at the 2x cap.
-            val contextBonus = if (tier == 2) {
-                kotlin.math.round(16.0 * ln(context)).toInt()
+            val priorApplies = tier == 2 && normalizedQuery.isNotEmpty()
+            val frecencyBonus = if (priorApplies) {
+                min(
+                    MAX_FRECENCY_BONUS,
+                    kotlin.math.round(
+                        2.0 * ln(1.0 + max(0.0, rawFrecency)),
+                    ).toInt(),
+                )
             } else {
                 0
             }
+            // Applies even at zero frecency: context prediction
+            // is a prior in its own right, not a multiplier on
+            // the frecency bonus.
+            val contextBonus = if (priorApplies) {
+                kotlin.math.round(10.0 * ln(context)).toInt()
+            } else {
+                0
+            }
+            val priorBonus = min(
+                MAX_PRIOR_BONUS, frecencyBonus + contextBonus,
+            )
             Decorated(
                 item = item,
-                tier = tier,
-                searchScore = searchScore + contextBonus,
-                pin = pinIndex(item) ?: Int.MAX_VALUE,
-                frecency = score(item) * context,
+                effectiveSearchScore = textScore + priorBonus,
                 label = itemLabel,
                 component = component(item),
+                ranking = DikcizRankingComponents(
+                    tier = tier,
+                    frecencyBonus = frecencyBonus,
+                    contextBonus = contextBonus,
+                    priorBonus = priorBonus,
+                    pinIndex = pinIndex(item),
+                    effectiveFrecency = rawFrecency * context,
+                ),
             )
         }.sortedWith(
-            compareBy<Decorated> { it.tier }
-                .thenByDescending { it.searchScore }
-                .thenBy { it.pin }
-                .thenByDescending { it.frecency }
+            compareBy<Decorated<T>> { it.ranking.tier }
+                .thenByDescending { it.effectiveSearchScore }
+                .thenBy { it.ranking.pinIndex ?: Int.MAX_VALUE }
+                .thenByDescending { it.ranking.effectiveFrecency }
                 .thenBy(String.CASE_INSENSITIVE_ORDER) { it.label }
                 .thenBy { it.component },
-        ).map { it.item }
+        )
     }
 }
 
@@ -2319,20 +2527,63 @@ internal fun dikcizPackageOfComponent(component: String): String? {
  * because storage hiccuped. Only a process that has never seen a
  * config returns empty (no hide list could have been set through
  * this launcher yet in that state).
+ *
+ * A full config load parses the whole home tree (every page and
+ * widget document), and publish/snapshot paths ask for the hide
+ * list several times per cycle, so [load] first stats the root
+ * manifest — the one file carrying `launcher.frecency`, hence
+ * the hide list — and serves the cached list while its
+ * (length, mtime) fingerprint is unchanged. Any save that
+ * changes the hide list rewrites that manifest, so the next
+ * load re-parses; [remember] with a different list also drops
+ * the fingerprint, covering an in-process save landing in the
+ * same mtime tick at the same byte length. The bounded stale
+ * risk that remains: an external edit (or a save path that
+ * never calls [remember]) that changes the hide list while
+ * preserving both the manifest's byte length and its mtime
+ * tick is served stale until the fingerprint next changes or
+ * a differing list is remembered. That is the same
+ * name:length:mtime fingerprint shape the config-watch polls
+ * already trust for reload detection.
  */
 internal object DikcizHiddenApps {
+    /** Identity of the root manifest a cached list was parsed from. */
+    internal data class ConfigFingerprint(
+        val length: Long,
+        val lastModified: Long,
+    )
+
     @Volatile
     private var lastKnown: Set<String>? = null
 
+    /**
+     * Fingerprint of the manifest [lastKnown] was parsed from;
+     * null when the list came from [remember] or a load whose
+     * manifest identity is unknown, so the next load re-parses
+     * once to establish it.
+     */
+    @Volatile
+    private var cachedFingerprint: ConfigFingerprint? = null
+
     /** Publish the authoritative list whenever config loads/saves. */
     fun remember(hidden: Set<String>) {
-        lastKnown = hidden.toSet()
+        val next = hidden.toSet()
+        if (next != lastKnown) {
+            // A changed list may not have moved the manifest
+            // fingerprint (same length, same mtime tick); force
+            // the next load to re-parse and re-establish it.
+            // Remembering the same list — the per-publish hot
+            // path — keeps the fingerprint cache valid.
+            cachedFingerprint = null
+        }
+        lastKnown = next
     }
 
     internal fun lastKnownForTest(): Set<String>? = lastKnown
 
     internal fun resetForTest() {
         lastKnown = null
+        cachedFingerprint = null
     }
 
     /**
@@ -2340,22 +2591,64 @@ internal object DikcizHiddenApps {
      * is unit-testable: success replaces the cache, failure (null)
      * returns the cache.
      */
-    internal fun loadWith(reader: () -> Set<String>?): Set<String> {
+    internal fun loadWith(reader: () -> Set<String>?): Set<String> =
+        loadWithFingerprint(fingerprint = { null }, reader = reader)
+
+    /**
+     * Fingerprint-cached load, injectable for tests: an unchanged
+     * fingerprint serves the cached list without running
+     * [reader]; a changed or unknown fingerprint runs it. Success
+     * caches the list under the fingerprint taken *before* the
+     * parse, so a manifest rewritten during (or by) the parse —
+     * seeding, bundled-widget refresh — mismatches on the next
+     * load and re-parses once instead of pinning a stale list.
+     * Failure returns the last-known list and leaves the
+     * fingerprint untouched, so the next call retries the parse
+     * exactly as the uncached load did.
+     */
+    internal fun loadWithFingerprint(
+        fingerprint: () -> ConfigFingerprint?,
+        reader: () -> Set<String>?,
+    ): Set<String> {
+        val current = runCatching(fingerprint).getOrNull()
+        val cached = lastKnown
+        if (current != null && cached != null &&
+            current == cachedFingerprint
+        ) {
+            return cached
+        }
         val loaded = runCatching(reader).getOrNull()
         if (loaded != null) {
             lastKnown = loaded
+            cachedFingerprint = current
             return loaded
         }
         return lastKnown ?: emptySet()
     }
 
-    fun load(context: Context): Set<String> = loadWith {
-        val store = HomeConfigStore(context)
-        if (!store.hasSharedStorageAccess()) {
-            null
-        } else {
-            store.loadOrCreate().frecency.hiddenPackages
-        }
+    fun load(context: Context): Set<String> {
+        // Store construction and the access check stay inside
+        // the fail-closed lambdas, as they were inside the
+        // uncached reader: any failure there returns the
+        // last-known list instead of escaping.
+        val store by lazy { HomeConfigStore(context) }
+        return loadWithFingerprint(
+            fingerprint = {
+                val file = store.configurationFile
+                if (store.hasSharedStorageAccess() && file.isFile) {
+                    ConfigFingerprint(file.length(), file.lastModified())
+                } else {
+                    null
+                }
+            },
+            reader = {
+                if (store.hasSharedStorageAccess()) {
+                    store.loadOrCreate().frecency.hiddenPackages
+                } else {
+                    null
+                }
+            },
+        )
     }
 
     fun visibleTo(context: Context, actor: DikcizActor?): Set<String> =

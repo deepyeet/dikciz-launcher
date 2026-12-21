@@ -58,24 +58,777 @@
             return Promise.reject(error);
         }
     }
-    // Fuzzy subsequence: every query character appears in the
-    // label in order (case/space/punctuation-insensitive), so
-    // "gm" matches "Google Maps" and "ggl" matches "Google".
-    // Order stays frecency order; this only filters.
-    function normalize(value) {
-        return String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-    }
-    function fuzzyMatches(label, rawQuery) {
-        const needle = normalize(rawQuery);
-        if (!needle) return true;
-        const haystack = normalize(label);
-        let index = 0;
-        for (const character of haystack) {
-            if (character === needle[index]) index += 1;
-            if (index === needle.length) return true;
+    // Unified keyboard-aware search ranking: a pure-JS port of
+    // the launcher scorer (SEARCH-RANKING-PLAN.md v1.1 section
+    // 3-4.6, tiers section 5.1) over the projected label +
+    // packageName, so this widget ranks exactly like the drawer
+    // and the native categorized widget. QWERTY key distance
+    // (never alphabet distance) prices typo substitutions;
+    // segment initialisms ("AGV" -> AdGuard VPN) are a second
+    // channel; package matches are exact-subsequence only with
+    // a 24-point handicap and a minimum-score floor, so weak
+    // package noise ("sgv" inside googlevoice) cannot surface.
+    // Deliberately NOT ported, because the projection withholds
+    // them: raw frecency counts (list index is the tiebreak),
+    // context multipliers, owner aliases/notes, and the
+    // diacritic/pinyin/whole-word fallback channel. Parity is
+    // pinned by search-ranking-parity-corpus.json; the scorer
+    // block between the markers below is self-contained so
+    // scripts/check-search-ranking-parity.mjs can extract and
+    // exercise it directly. Per-keystroke cost over the whole
+    // 512-app pool is held down by the section 4.5 neighbor-
+    // mask/subsequence label pre-filter plus per-item cached
+    // lowercase/bonuses/initials (the pool is stable between
+    // refreshes); --bench on the parity runner records it.
+    // === search-ranking scorer begin ===
+    const SearchScorer = (() => {
+        const NO_MATCH = -1000000000;
+        const SCORE_MATCH = 16;
+        const PACKAGE_PENALTY = 24;
+        const BONUS_EXACT = 32;
+        const MAX_QUERY_TERMS = 8;
+        const MAX_QUERY_TERM_LENGTH = 32;
+        // Phone QWERTY geometry: number row + three staggered
+        // letter rows, x offsets (0, 0, 0.5, 1.25), y = row.
+        const KEY_ROWS = [
+            ["1234567890", 0],
+            ["qwertyuiop", 0],
+            ["asdfghjkl", 0.5],
+            ["zxcvbnm", 1.25],
+        ];
+        const KEY_POS = {};
+        KEY_ROWS.forEach(([keys, xOffset], y) => {
+            [...keys].forEach((key, col) => {
+                KEY_POS[key] = [xOffset + col, y];
+            });
+        });
+        // Kotlin Char.isLetterOrDigit is L* + Nd only.
+        const LETTER_OR_DIGIT = /[\p{L}\p{Nd}]/u;
+        const LETTER = /\p{L}/u;
+        const DIGIT = /\p{Nd}/u;
+        const WHITESPACE = /\s/;
+        const lowerChar = character =>
+            character.toLowerCase().charAt(0);
+        const isUpper = character =>
+            character.toLowerCase() !== character;
+        const isLower = character =>
+            character.toUpperCase() !== character;
+        function keyDistance(first, second) {
+            const a = KEY_POS[first];
+            const b = KEY_POS[second];
+            if (!a || !b) return Infinity;
+            return Math.hypot(a[0] - b[0], a[1] - b[1]);
         }
-        return false;
-    }
+        // Precomputed layout tables indexed by ASCII code,
+        // mirroring DikcizKeyboardDistance: substitution
+        // penalty round(9 + 5d) (-1 when identical, off-layout,
+        // or beyond the tight 1.65 / wide 1.85 cap) and
+        // neighbor masks (the key itself plus every key within
+        // the cap) over the 36 layout keys, split into lo/hi
+        // int32 halves (bits 0-30 / 31-35; digits 0-9, then
+        // a-z at 10-35) for the label pre-filter.
+        const SUB_TIGHT = new Int8Array(128 * 128).fill(-1);
+        const SUB_WIDE = new Int8Array(128 * 128).fill(-1);
+        const NEIGHBOR_TIGHT_LO = new Int32Array(128);
+        const NEIGHBOR_TIGHT_HI = new Int32Array(128);
+        const NEIGHBOR_WIDE_LO = new Int32Array(128);
+        const NEIGHBOR_WIDE_HI = new Int32Array(128);
+        const charBitLo = code => {
+            const bit = code >= 48 && code <= 57 ? code - 48
+                : code >= 97 && code <= 122 ? code - 87 : -1;
+            return bit >= 0 && bit < 31 ? 1 << bit : 0;
+        };
+        const charBitHi = code => {
+            const bit = code >= 48 && code <= 57 ? code - 48
+                : code >= 97 && code <= 122 ? code - 87 : -1;
+            return bit >= 31 ? 1 << (bit - 31) : 0;
+        };
+        for (const first of Object.keys(KEY_POS)) {
+            const firstCode = first.charCodeAt(0);
+            let tightLo = charBitLo(firstCode);
+            let tightHi = charBitHi(firstCode);
+            let wideLo = tightLo;
+            let wideHi = tightHi;
+            for (const second of Object.keys(KEY_POS)) {
+                const secondCode = second.charCodeAt(0);
+                const distance = keyDistance(first, second);
+                if (!(distance > 0)) continue;
+                const penalty = Math.round(9 + 5 * distance);
+                if (distance <= 1.65) {
+                    SUB_TIGHT[firstCode * 128 + secondCode] =
+                        penalty;
+                    tightLo |= charBitLo(secondCode);
+                    tightHi |= charBitHi(secondCode);
+                }
+                if (distance <= 1.85) {
+                    SUB_WIDE[firstCode * 128 + secondCode] =
+                        penalty;
+                    wideLo |= charBitLo(secondCode);
+                    wideHi |= charBitHi(secondCode);
+                }
+            }
+            NEIGHBOR_TIGHT_LO[firstCode] = tightLo;
+            NEIGHBOR_TIGHT_HI[firstCode] = tightHi;
+            NEIGHBOR_WIDE_LO[firstCode] = wideLo;
+            NEIGHBOR_WIDE_HI[firstCode] = wideHi;
+        }
+        function boundaryBonus(target, index, isPackage) {
+            if (index === 0) return isPackage ? 0 : 10;
+            const previous = target[index - 1];
+            const current = target[index];
+            if (WHITESPACE.test(previous)) return 10;
+            if ("/,:;".includes(previous)) return 9;
+            if (!LETTER_OR_DIGIT.test(previous)) return 8;
+            if ((isLower(previous) && isUpper(current)) ||
+                    (!DIGIT.test(previous) && DIGIT.test(current)) ||
+                    (DIGIT.test(previous) && LETTER.test(current))) {
+                return 7;
+            }
+            if (isUpper(previous) && isUpper(current) &&
+                    index + 1 < target.length &&
+                    isLower(target[index + 1])) return 7;
+            return 0;
+        }
+        const leadingGapPenalty = skipped => skipped === 0
+            ? 0 : Math.max(-9, -3 - (skipped - 1));
+        const minTermScore = length =>
+            [0, 6, 14, 20, 24][length] ?? 28;
+        function maxEditsFor(length, isPackage) {
+            if (isPackage || length <= 2) return 0;
+            return length <= 6 ? 1 : 2;
+        }
+        // Soft smart-case: a single leading uppercase (mobile
+        // auto-cap) is neutral; multi-upper or non-initial
+        // uppercase earns +3 for UPPER==UPPER (multi-upper
+        // only) and -3 for upper query over lower target.
+        // Per-term constants the DP would otherwise recompute
+        // per cell (case flags, leading-slip and fat-finger
+        // key-distance gates) are resolved once here.
+        function prepareTerm(term) {
+            const upperCount = [...term].filter(isUpper).length;
+            const lower = [...term].map(lowerChar).join("");
+            const m = term.length;
+            const fatFingerOk = new Uint8Array(m);
+            if (m >= 4) {
+                for (let i = 2; i <= m; i += 1) {
+                    const distance = keyDistance(
+                        lower[i - 1], lower[i - 2]);
+                    fatFingerOk[i - 1] =
+                        distance > 0 && distance <= 1.65 ? 1 : 0;
+                }
+            }
+            return {
+                term,
+                lower,
+                multiUpper: upperCount >= 2,
+                activeCase: upperCount >= 2 ||
+                    (upperCount === 1 && !isUpper(term[0])),
+                upperFlags: Uint8Array.from(
+                    {length: m},
+                    (_, i) => isUpper(term[i]) ? 1 : 0),
+                slipOk: m >= 5 &&
+                    keyDistance(lower[0], lower[1]) <= 1.65,
+                fatFingerOk,
+                // Upper bounds used to skip a channel that
+                // cannot beat the score already in hand:
+                // initialism gains are 36 then 19/char plus at
+                // most +3 case/char; a 0-edit package term is
+                // 16 + 2*10 + 3 first, then 16 + 10 + 3.
+                initialismMax: 36 + 19 * (m - 1) + 3 * m,
+                packageTermMax: 39 + 29 * (m - 1),
+            };
+        }
+        // Case delta split by target class, resolved per
+        // query char: [delta vs upper target, vs lower].
+        function caseDeltas(prepared, index) {
+            if (!prepared.activeCase ||
+                    !prepared.upperFlags[index]) {
+                return [0, 0];
+            }
+            return [prepared.multiUpper ? 3 : 0, -3];
+        }
+        // Per-target data cached across keystrokes (the pool
+        // is stable between refreshes): per-char lowercase,
+        // boundary bonuses, upper/lower flags, the layout-key
+        // presence mask for the pre-filter, and (label only)
+        // segment initials. Building this once per item is
+        // what keeps a keystroke off the regex/alloc path.
+        function prepareTarget(text, isPackage) {
+            const n = text.length;
+            const lower = [...text].map(lowerChar).join("");
+            const bonuses = new Uint8Array(n);
+            const upper = new Uint8Array(n);
+            const lowerFlag = new Uint8Array(n);
+            let maskLo = 0;
+            let maskHi = 0;
+            for (let j = 0; j < n; j += 1) {
+                bonuses[j] = boundaryBonus(text, j, isPackage);
+                upper[j] = isUpper(text[j]) ? 1 : 0;
+                lowerFlag[j] = isLower(text[j]) ? 1 : 0;
+                const code = lower.charCodeAt(j);
+                maskLo |= charBitLo(code);
+                maskHi |= charBitHi(code);
+            }
+            let initials = null;
+            let initialsLower = "";
+            let initialsUpper = null;
+            let initialsLowerFlag = null;
+            if (!isPackage) {
+                initials = [];
+                const upperFlags = [];
+                const lowerFlags = [];
+                for (let j = 0; j < n; j += 1) {
+                    if (bonuses[j] > 0 &&
+                            LETTER_OR_DIGIT.test(text[j])) {
+                        initials.push(text[j]);
+                        upperFlags.push(upper[j]);
+                        lowerFlags.push(lowerFlag[j]);
+                    }
+                }
+                initialsLower = initials.map(lowerChar).join("");
+                initialsUpper = Uint8Array.from(upperFlags);
+                initialsLowerFlag = Uint8Array.from(lowerFlags);
+            }
+            return {
+                text, lower, bonuses, upper, lowerFlag,
+                maskLo, maskHi, initials, initialsLower,
+                initialsUpper, initialsLowerFlag,
+            };
+        }
+        // O(n) pre-filter, score-identical to running the DP:
+        // zero-edit terms need a plain subsequence; edit terms
+        // count query chars with no keyboard neighbor (or
+        // exact off-layout presence) in the target — each such
+        // miss must be consumed by an edit operation, so more
+        // misses than the budget cannot match. Mirrors the
+        // Kotlin passesPrefilter (plan section 4.5).
+        function passesPrefilter(prepared, target, maxEdits) {
+            const {lower} = prepared;
+            const m = prepared.term.length;
+            const targetLower = target.lower;
+            if (maxEdits === 0) {
+                let index = 0;
+                for (let j = 0;
+                        j < targetLower.length && index < m;
+                        j += 1) {
+                    if (targetLower[j] === lower[index]) {
+                        index += 1;
+                    }
+                }
+                return index >= m;
+            }
+            const tight = m === 3;
+            const neighborLo = tight
+                ? NEIGHBOR_TIGHT_LO : NEIGHBOR_WIDE_LO;
+            const neighborHi = tight
+                ? NEIGHBOR_TIGHT_HI : NEIGHBOR_WIDE_HI;
+            let misses = 0;
+            for (let i = 0; i < m; i += 1) {
+                const queryLower = lower[i];
+                const code = lower.charCodeAt(i);
+                const nearLo = code < 128 ? neighborLo[code] : 0;
+                const nearHi = code < 128 ? neighborHi[code] : 0;
+                if (((nearLo & target.maskLo) |
+                        (nearHi & target.maskHi)) === 0 &&
+                        !(queryLower &&
+                            targetLower.includes(queryLower))) {
+                    misses += 1;
+                    if (misses > maxEdits) return false;
+                }
+            }
+            return true;
+        }
+        // Reused DP scratch: six flat layers (prev2/prev/cur x
+        // matched/best), grown on demand, never reallocated
+        // per item or keystroke. scoreSequence is not
+        // reentrant, so sharing across calls is safe.
+        const scratch = [];
+        function scratchLayers(size) {
+            while (scratch.length < 6) {
+                scratch.push(new Int32Array(size));
+            }
+            for (let i = 0; i < 6; i += 1) {
+                if (scratch[i].length < size) {
+                    scratch[i] = new Int32Array(size);
+                }
+                scratch[i].fill(NO_MATCH, 0, size);
+            }
+            return scratch;
+        }
+        // Channel A: keyboard-aware sequence alignment DP over
+        // (term chars x edit layers x target chars). matched
+        // ends aligned at target[j]; best carries gap
+        // extensions. Returns the raw score or null; the
+        // minTermScore gate lives in the callers.
+        function scoreSequence(prepared, target, isPackage) {
+            const {term, lower} = prepared;
+            const m = term.length;
+            const n = target.text.length;
+            const maxEdits = maxEditsFor(m, isPackage);
+            if (n === 0 || m - maxEdits > n) return null;
+            if (!passesPrefilter(prepared, target, maxEdits)) {
+                return null;
+            }
+            const targetLower = target.lower;
+            const bonuses = target.bonuses;
+            const subTable = m === 3 ? SUB_TIGHT : SUB_WIDE;
+            const layers = scratchLayers((maxEdits + 1) * n);
+            let prev2Matched = layers[0];
+            let prev2Best = layers[1];
+            let prevMatched = layers[2];
+            let prevBest = layers[3];
+            let curMatched = layers[4];
+            let curBest = layers[5];
+            for (let i = 1; i <= m; i += 1) {
+                const queryLower = lower[i - 1];
+                const queryCode = lower.charCodeAt(i - 1);
+                const [deltaUpper, deltaLower] =
+                    caseDeltas(prepared, i - 1);
+                const [prevDeltaUpper, prevDeltaLower] = i >= 2
+                    ? caseDeltas(prepared, i - 2) : [0, 0];
+                curMatched.fill(NO_MATCH, 0, (maxEdits + 1) * n);
+                curBest.fill(NO_MATCH, 0, (maxEdits + 1) * n);
+                for (let e = 0; e <= maxEdits; e += 1) {
+                    const row = e * n;
+                    const prevRow = (e - 1) * n;
+                    for (let j = 0; j < n; j += 1) {
+                        const targetLowerChar = targetLower[j];
+                        const delta = target.upper[j]
+                            ? deltaUpper
+                            : target.lowerFlag[j] ? deltaLower : 0;
+                        let best = NO_MATCH;
+                        if (queryLower === targetLowerChar) {
+                            if (i === 1 && e === 0) {
+                                const value = leadingGapPenalty(j) +
+                                    SCORE_MATCH + 2 * bonuses[j] +
+                                    delta;
+                                if (value > best) best = value;
+                            }
+                            // Leading fat-finger slip: an extra
+                            // neighbouring key before the real
+                            // first character ("21pass").
+                            if (i === 2 && e === 1 && !isPackage &&
+                                    prepared.slipOk) {
+                                const value = leadingGapPenalty(j) +
+                                    SCORE_MATCH + 2 * bonuses[j] -
+                                    12 + delta;
+                                if (value > best) best = value;
+                            }
+                            if (i > 1 && j > 0) {
+                                const consec = prevMatched[row + j - 1];
+                                if (consec > NO_MATCH / 2) {
+                                    const value = consec +
+                                        SCORE_MATCH +
+                                        Math.max(bonuses[j], 4) +
+                                        delta;
+                                    if (value > best) best = value;
+                                }
+                                // 3-char typo matches must be
+                                // contiguous runs, never
+                                // scattered after a gap.
+                                if (!(m === 3 && e > 0)) {
+                                    const afterGap =
+                                        prevBest[row + j - 1];
+                                    if (afterGap > NO_MATCH / 2) {
+                                        const value = afterGap - 3 +
+                                            SCORE_MATCH + bonuses[j] +
+                                            delta;
+                                        if (value > best) {
+                                            best = value;
+                                        }
+                                    }
+                                }
+                            }
+                        } else if (e >= 1) {
+                            const targetCode =
+                                targetLower.charCodeAt(j);
+                            const penalty = queryCode < 128 &&
+                                    targetCode < 128
+                                ? subTable[queryCode * 128 +
+                                    targetCode]
+                                : -1;
+                            if (penalty > 0) {
+                                const credit = SCORE_MATCH - penalty;
+                                if (i === 1 && e === 1) {
+                                    const value =
+                                        leadingGapPenalty(j) +
+                                        credit + bonuses[j] + delta;
+                                    if (value > best) best = value;
+                                }
+                                if (i > 1 && j > 0) {
+                                    const consec =
+                                        prevMatched[prevRow + j - 1];
+                                    if (consec > NO_MATCH / 2) {
+                                        const value = consec +
+                                            credit +
+                                            Math.floor(Math.max(
+                                                bonuses[j], 4) / 2) +
+                                            delta;
+                                        if (value > best) {
+                                            best = value;
+                                        }
+                                    }
+                                    if (m > 3) {
+                                        const afterGap =
+                                            prevBest[prevRow + j - 1];
+                                        if (afterGap > NO_MATCH / 2) {
+                                            const value = afterGap -
+                                                3 + credit +
+                                                Math.floor(
+                                                    bonuses[j] / 2) +
+                                                delta;
+                                            if (value > best) {
+                                                best = value;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        // Adjacent transposition ("Chorme").
+                        if (e >= 1 && i >= 2 && j >= 1 &&
+                                queryLower === targetLower[j - 1] &&
+                                lower[i - 2] === targetLowerChar &&
+                                queryLower !== lower[i - 2]) {
+                            const caseTotal = (target.upper[j]
+                                    ? prevDeltaUpper
+                                    : target.lowerFlag[j]
+                                        ? prevDeltaLower : 0) +
+                                (target.upper[j - 1]
+                                    ? deltaUpper
+                                    : target.lowerFlag[j - 1]
+                                        ? deltaLower : 0);
+                            const second = SCORE_MATCH +
+                                Math.max(bonuses[j], 4);
+                            if (i === 2 && e === 1) {
+                                const value =
+                                    leadingGapPenalty(j - 1) +
+                                    SCORE_MATCH +
+                                    2 * bonuses[j - 1] + second - 10 +
+                                    caseTotal;
+                                if (value > best) best = value;
+                            }
+                            if (i >= 3 && j >= 2) {
+                                const consec =
+                                    prev2Matched[prevRow + j - 2];
+                                if (consec > NO_MATCH / 2) {
+                                    const value = consec +
+                                        SCORE_MATCH +
+                                        Math.max(bonuses[j - 1], 4) +
+                                        second - 10 + caseTotal;
+                                    if (value > best) best = value;
+                                }
+                                const afterGap =
+                                    prev2Best[prevRow + j - 2];
+                                if (afterGap > NO_MATCH / 2) {
+                                    const value = afterGap - 3 +
+                                        SCORE_MATCH +
+                                        bonuses[j - 1] + second - 10 +
+                                        caseTotal;
+                                    if (value > best) best = value;
+                                }
+                            }
+                        }
+                        // Extra query keystroke staying at
+                        // target[j]: a duplication ("geminii",
+                        // -6) or a fat-finger neighbour slip
+                        // (-12, gated on the next query char
+                        // matching the next target char so
+                        // insertion+omission cannot bypass
+                        // keyboard distance).
+                        if (e >= 1 && i >= 2) {
+                            const staying =
+                                prevMatched[prevRow + j];
+                            if (staying > NO_MATCH / 2) {
+                                if (queryLower === lower[i - 2]) {
+                                    const value = staying - 6;
+                                    if (value > best) best = value;
+                                } else if (prepared
+                                        .fatFingerOk[i - 1] &&
+                                        (i === m ||
+                                            (j + 1 < n &&
+                                                lower[i] ===
+                                                    targetLower[j + 1]))) {
+                                    const value = staying - 12;
+                                    if (value > best) best = value;
+                                }
+                            }
+                        }
+                        curMatched[row + j] = best;
+                        const skipped = j === 0
+                            ? NO_MATCH : curBest[row + j - 1] - 1;
+                        curBest[row + j] =
+                            best > skipped ? best : skipped;
+                    }
+                }
+                const oldPrev2Matched = prev2Matched;
+                const oldPrev2Best = prev2Best;
+                prev2Matched = prevMatched;
+                prev2Best = prevBest;
+                prevMatched = curMatched;
+                prevBest = curBest;
+                curMatched = oldPrev2Matched;
+                curBest = oldPrev2Best;
+            }
+            let result = NO_MATCH;
+            const cells = (maxEdits + 1) * n;
+            for (let cell = 0; cell < cells; cell += 1) {
+                if (prevMatched[cell] > result) {
+                    result = prevMatched[cell];
+                }
+            }
+            return result > NO_MATCH / 2 ? result : null;
+        }
+        // Channel B: contiguous segment-initialism scorer over
+        // the cached segment initials (alphanumeric chars at a
+        // boundary: start, after space/punctuation, camel/digit
+        // hump): "AdGuard VPN" -> "AGV", "1Password" -> "1P".
+        function scoreInitialism(prepared, target) {
+            const {term, lower} = prepared;
+            const m = term.length;
+            const initials = target.initials;
+            const k = initials.length;
+            if (m < 2 || m > k || k < 2) return null;
+            const initialsLower = target.initialsLower;
+            const subTable = m === 3 ? SUB_TIGHT : SUB_WIDE;
+            const maxEdits = m === 2 ? 0 : 1;
+            let result = null;
+            for (let start = 0; start + m <= k; start += 1) {
+                const dp = Array.from({length: m + 1}, () =>
+                    new Array(maxEdits + 1).fill(NO_MATCH));
+                dp[0][0] = -4 * start;
+                for (let idx = 0; idx < m; idx += 1) {
+                    const [deltaUpper, deltaLower] =
+                        caseDeltas(prepared, idx);
+                    const delta = target.initialsUpper[start + idx]
+                        ? deltaUpper
+                        : target.initialsLowerFlag[start + idx]
+                            ? deltaLower : 0;
+                    for (let e = 0; e <= maxEdits; e += 1) {
+                        const value = dp[idx][e];
+                        if (value <= NO_MATCH / 2) continue;
+                        const exactGain = SCORE_MATCH +
+                            (idx === 0 && start === 0 ? 20 : 3);
+                        if (lower[idx] ===
+                                initialsLower[start + idx]) {
+                            dp[idx + 1][e] = Math.max(dp[idx + 1][e],
+                                value + exactGain + delta);
+                        } else if (e + 1 <= maxEdits) {
+                            const queryCode = lower.charCodeAt(idx);
+                            const targetCode = initialsLower
+                                .charCodeAt(start + idx);
+                            const penalty = queryCode < 128 &&
+                                    targetCode < 128
+                                ? subTable[queryCode * 128 +
+                                    targetCode]
+                                : -1;
+                            if (penalty > 0) {
+                                const actual =
+                                    (SCORE_MATCH - penalty) +
+                                    (idx === 0 && start === 0
+                                        ? 10 : 1);
+                                dp[idx + 1][e + 1] = Math.max(
+                                    dp[idx + 1][e + 1],
+                                    value + actual + delta);
+                            }
+                        }
+                        if (e + 1 <= maxEdits && idx + 1 < m &&
+                                lower[idx] ===
+                                    initialsLower[start + idx + 1] &&
+                                lower[idx + 1] ===
+                                    initialsLower[start + idx] &&
+                                lower[idx] !== lower[idx + 1]) {
+                            const [nextUpper, nextLower] =
+                                caseDeltas(prepared, idx + 1);
+                            const caseTotal = (target
+                                    .initialsUpper[start + idx + 1]
+                                    ? deltaUpper
+                                    : target.initialsLowerFlag[
+                                        start + idx + 1]
+                                        ? deltaLower : 0) +
+                                (target.initialsUpper[start + idx]
+                                    ? nextUpper
+                                    : target.initialsLowerFlag[
+                                        start + idx]
+                                        ? nextLower : 0);
+                            dp[idx + 2][e + 1] = Math.max(
+                                dp[idx + 2][e + 1],
+                                value + exactGain + 19 - 10 +
+                                    caseTotal);
+                        }
+                    }
+                }
+                for (let e = 0; e <= maxEdits; e += 1) {
+                    if (dp[m][e] > NO_MATCH / 2) {
+                        result = result === null
+                            ? dp[m][e] : Math.max(result, dp[m][e]);
+                    }
+                }
+            }
+            return result;
+        }
+        function prepareQuery(query) {
+            const trimmed = String(query || "").trim();
+            const terms = trimmed.split(/\s+/).filter(Boolean)
+                .slice(0, MAX_QUERY_TERMS)
+                .map(term => prepareTerm(
+                    term.slice(0, MAX_QUERY_TERM_LENGTH)));
+            return {
+                trimmed,
+                trimmedLower: trimmed.toLowerCase(),
+                terms,
+                minimumScore: terms.reduce((sum, prepared) =>
+                    sum + minTermScore(prepared.term.length), 0),
+                packageScoreMax: terms.reduce((sum, prepared) =>
+                    sum + prepared.packageTermMax, 0) -
+                    PACKAGE_PENALTY,
+            };
+        }
+        // App text score over prepared targets: label channel
+        // (per-term max of sequence/initialism, each gated by
+        // minTermScore, +32 for an exact full-label match)
+        // against the handicapped package channel; null when
+        // neither clears its floor. Empty query scores 0. A
+        // channel is skipped only when its theoretical maximum
+        // cannot beat the score already in hand.
+        function appScorePrepared(preparedQuery, cached) {
+            const {terms, trimmedLower, minimumScore} =
+                preparedQuery;
+            if (!terms.length) return 0;
+            let labelScore = 0;
+            for (const prepared of terms) {
+                let termScore = scoreSequence(
+                    prepared, cached.labelTarget, false);
+                if (termScore === null ||
+                        termScore < prepared.initialismMax) {
+                    const initialism = scoreInitialism(
+                        prepared, cached.labelTarget);
+                    if (initialism !== null &&
+                            (termScore === null ||
+                                initialism > termScore)) {
+                        termScore = initialism;
+                    }
+                }
+                if (termScore === null ||
+                        termScore < minTermScore(
+                            prepared.term.length)) {
+                    labelScore = null;
+                    break;
+                }
+                labelScore += termScore;
+            }
+            if (labelScore !== null &&
+                    cached.labelFullLower === trimmedLower) {
+                labelScore += BONUS_EXACT;
+            }
+            if (labelScore !== null &&
+                    labelScore >= preparedQuery.packageScoreMax) {
+                return labelScore;
+            }
+            let packageScore = 0;
+            for (const prepared of terms) {
+                const termScore = scoreSequence(
+                    prepared, cached.packageTarget, true);
+                if (termScore === null ||
+                        termScore < minTermScore(
+                            prepared.term.length)) {
+                    packageScore = null;
+                    break;
+                }
+                packageScore += termScore;
+            }
+            if (packageScore !== null) {
+                packageScore -= PACKAGE_PENALTY;
+                if (packageScore < minimumScore) packageScore = null;
+            }
+            if (labelScore === null) return packageScore;
+            if (packageScore === null) return labelScore;
+            return Math.max(labelScore, packageScore);
+        }
+        function appScore(preparedQuery, label, packageName) {
+            return appScorePrepared(preparedQuery, {
+                labelTarget: prepareTarget(label, false),
+                packageTarget: prepareTarget(packageName, true),
+                labelFullLower: label.toLowerCase(),
+            });
+        }
+        // Drawer tiers: 0 exact label, 1 literal label prefix,
+        // 2 everything else. Empty query is tier 2 (pure
+        // frecency order, untouched).
+        function tierForLower(preparedQuery, labelFullLower) {
+            const normalized = preparedQuery.trimmedLower;
+            if (!normalized) return 2;
+            if (labelFullLower === normalized) return 0;
+            return labelFullLower.startsWith(normalized) ? 1 : 2;
+        }
+        function tierFor(preparedQuery, label) {
+            return tierForLower(
+                preparedQuery, label.toLowerCase());
+        }
+        function packageOf(item) {
+            if (item.package) return item.package;
+            if (item.packageName) return item.packageName;
+            const component = String(item.component || "");
+            const slash = component.indexOf("/");
+            return slash > 0 ? component.slice(0, slash) : "";
+        }
+        // Prepared label/package targets cached per item
+        // object; the pool array is stable between refreshes,
+        // so a keystroke reuses them instead of rebuilding
+        // lowercase/bonus/initials data for all 512 apps.
+        // Label/package identity is revalidated so a mutated
+        // item rebuilds instead of scoring stale text.
+        const itemCache = new WeakMap();
+        function preparedItem(item) {
+            const label = item.label || "";
+            const packageName = packageOf(item);
+            let cached = itemCache.get(item);
+            if (!cached || cached.label !== label ||
+                    cached.packageName !== packageName) {
+                cached = {
+                    label,
+                    packageName,
+                    labelTarget: prepareTarget(label, false),
+                    packageTarget: prepareTarget(
+                        packageName, true),
+                    labelFullLower: label.toLowerCase(),
+                };
+                itemCache.set(item, cached);
+            }
+            return cached;
+        }
+        // Rank {item, index} entries (index = frecency list
+        // position) by tier, score, frecency index, label.
+        // Non-matches drop out.
+        function rankEntries(entries, preparedQuery) {
+            const ranked = [];
+            for (const entry of entries) {
+                const cached = preparedItem(entry.item);
+                const score = appScorePrepared(
+                    preparedQuery, cached);
+                if (score === null) continue;
+                ranked.push({
+                    item: entry.item,
+                    index: entry.index,
+                    score,
+                    tier: tierForLower(
+                        preparedQuery, cached.labelFullLower),
+                    labelLower: cached.labelFullLower,
+                });
+            }
+            ranked.sort((a, b) =>
+                a.tier - b.tier ||
+                b.score - a.score ||
+                a.index - b.index ||
+                a.labelLower.localeCompare(b.labelLower) ||
+                String(a.item.component || "")
+                    .localeCompare(String(b.item.component || "")));
+            return ranked;
+        }
+        return {prepareQuery, appScore, tierFor, packageOf,
+            rankEntries};
+    })();
+    // === search-ranking scorer end ===
     function initialOf(label) {
         return String(label || "").trim().slice(0, 1).toUpperCase();
     }
@@ -100,11 +853,24 @@
     // view (the dock already shows them), included the
     // moment a search or swipe filter is active.
     function visibleItems() {
-        const filtering = !!query || !!groupFilter;
+        if (query.trim()) {
+            // Active search: score the whole pool (dock apps
+            // included, swipe group still applied) and return
+            // strict relevance order; render() shows it as a
+            // flat ranked grid.
+            const prepared = SearchScorer.prepareQuery(query);
+            const entries = items
+                .map((item, index) => ({item, index}))
+                .filter(entry => inGroup(entry.item, groupFilter));
+            return SearchScorer.rankEntries(entries, prepared)
+                .map(entry => entry.item);
+        }
+        // Unfiltered / swipe-filtered only: frecency order
+        // untouched, dock apps hidden unless a swipe filter
+        // is active.
         return items.filter(item =>
-            (filtering || !item.dock) &&
-            inGroup(item, groupFilter) &&
-            fuzzyMatches(item.label, query));
+            (groupFilter || !item.dock) &&
+            inGroup(item, groupFilter));
     }
     // Category grouping for a tall cell, one cluster per
     // category: the shown top-N (already frecency-ordered)
@@ -394,11 +1160,20 @@
             grid.style.gridTemplateRows =
                 "repeat(" + rows + ",minmax(0,1fr))";
             const shown = visible.slice(0, count);
-            for (const cluster of weaklyGrouped(shown)) {
-                cluster.items.forEach((item, index) => {
-                    grid.append(tile(item, icon, showLabels,
-                        index === 0 ? cluster.category : null));
-                });
+            if (query.trim()) {
+                // Active search bypasses category grouping:
+                // a flat ranked grid, so relevance order
+                // #1..#N is exactly what the owner sees.
+                for (const item of shown) {
+                    grid.append(tile(item, icon, showLabels));
+                }
+            } else {
+                for (const cluster of weaklyGrouped(shown)) {
+                    cluster.items.forEach((item, index) => {
+                        grid.append(tile(item, icon, showLabels,
+                            index === 0 ? cluster.category : null));
+                    });
+                }
             }
         } else {
             grid.classList.remove("fit");

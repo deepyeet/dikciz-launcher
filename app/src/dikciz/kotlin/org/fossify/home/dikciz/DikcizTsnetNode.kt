@@ -164,6 +164,8 @@ internal object DikcizTsnetNode {
         false
     }
 
+    // detekt: parse fallback - any config read/parse failure fails closed to disabled defaults
+    @Suppress("TooGenericExceptionCaught")
     fun config(context: Context): Config {
         val file = configFile(context)
         if (!file.isFile) return Config()
@@ -203,6 +205,8 @@ internal object DikcizTsnetNode {
         return Config(enabled = enabled, hostname = hostname, tags = tags)
     }
 
+    // detekt: cleanup-rethrow - any atomic-write failure must failWrite before converting to IllegalStateException
+    @Suppress("TooGenericExceptionCaught")
     fun saveConfig(context: Context, config: Config) {
         require(isValidHostname(config.hostname)) { "invalid tsnet hostname" }
         require(isValidTags(config.tags)) { "invalid tsnet tags" }
@@ -300,6 +304,8 @@ internal object DikcizTsnetNode {
      * on the background thread, except for pre-dispatch rejections
      * which call it synchronously.
      */
+    // detekt: boundary - executor rejection (RuntimeException) is recorded and reported via onResult, never thrown to caller
+    @Suppress("TooGenericExceptionCaught")
     fun startAsync(
         context: Context,
         mcpPort: Int,
@@ -348,6 +354,8 @@ internal object DikcizTsnetNode {
         }
     }
 
+    // detekt: boundary - any bridge failure incl. LinkageError converts to the start error string; Throwable is deliberate (see catch)
+    @Suppress("TooGenericExceptionCaught")
     private fun startOnExecutor(
         generation: Long,
         appContext: Context,
@@ -482,6 +490,8 @@ internal object DikcizTsnetNode {
     }
 
     /** JSON status from the Go node, or a local stub when absent/off. */
+    // detekt: boundary - any bridge/status failure converts to a not-running stub carrying lastError class
+    @Suppress("TooGenericExceptionCaught")
     fun statusJson(context: Context): String {
         if (!bridgeLoaded || runtimeState == RuntimeState.IDLE || !isSupportedAbi() || !isCompiledIn()) {
             return JSONObject()
@@ -532,6 +542,8 @@ internal object DikcizTsnetNode {
             },
         )
 
+    // detekt: best-effort probe - any bridge logs failure (incl. LinkageError) falls back to the unavailable stub
+    @Suppress("TooGenericExceptionCaught")
     internal fun logsJson(
         maxLines: Int,
         bridgeReady: Boolean,

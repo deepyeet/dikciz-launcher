@@ -4,9 +4,15 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -191,6 +197,215 @@ class DikcizTranche0102Test {
         }
     }
 
+
+    @Test
+    fun ownerResolveVerifiesOnceOutsideLockAndTokenSkipsBcrypt() {
+        withFixture { fixture ->
+            val scopedBearer = fixture.createScopedToken()
+            // Token resolve is digest-only: no bcrypt verify.
+            val beforeToken = fixture.verifyCount.get()
+            assertNotNull(fixture.auth.resolve(scopedBearer))
+            assertEquals(beforeToken, fixture.verifyCount.get())
+
+            // Hold the owner verify open mid-flight: status()
+            // (the watchdog path) must answer while it runs,
+            // proving bcrypt no longer holds the record lock.
+            val verifyEntered = CountDownLatch(1)
+            val releaseVerify = CountDownLatch(1)
+            fixture.verifyHook = {
+                verifyEntered.countDown()
+                releaseVerify.await(10, TimeUnit.SECONDS)
+            }
+            val executor = Executors.newFixedThreadPool(2)
+            try {
+                val beforeOwner = fixture.verifyCount.get()
+                val resolved = executor.submit<DikcizRemoteAccess?> {
+                    fixture.auth.resolve(OWNER_BEARER)
+                }
+                assertTrue(verifyEntered.await(5, TimeUnit.SECONDS))
+                val status = executor.submit<DikcizRemoteAccessAuthStatus> {
+                    fixture.auth.status()
+                }
+                assertTrue(status.get(5, TimeUnit.SECONDS).enabled)
+                releaseVerify.countDown()
+                assertNotNull(resolved.get(5, TimeUnit.SECONDS))
+                assertEquals(beforeOwner + 1, fixture.verifyCount.get())
+            } finally {
+                releaseVerify.countDown()
+                fixture.verifyHook = null
+                executor.shutdownNow()
+            }
+
+            // Unknown token-shaped secret falls through to the
+            // owner verify exactly once, as before.
+            val beforeUnknownToken = fixture.verifyCount.get()
+            assertNull(
+                fixture.auth.resolve(
+                    "Bearer dkt1.0123456789abcdef." + "A".repeat(43),
+                ),
+            )
+            assertEquals(beforeUnknownToken + 1, fixture.verifyCount.get())
+
+            // Wrong password: exactly one verify, fail closed.
+            val beforeWrong = fixture.verifyCount.get()
+            assertNull(fixture.auth.resolve("Bearer wrong-password-123"))
+            assertEquals(beforeWrong + 1, fixture.verifyCount.get())
+        }
+    }
+
+    @Test
+    fun recordChangeDuringVerifyRejectsGrant() {
+        withFixture { fixture ->
+            // Pause landing during the out-of-lock verify: the
+            // password matches the snapshot, but the grant must
+            // be rejected against the record as it now stands.
+            val pauseOnce = AtomicBoolean(true)
+            fixture.verifyHook = {
+                if (pauseOnce.compareAndSet(true, false)) {
+                    fixture.auth.setEnabledFromPhone(false)
+                }
+            }
+            try {
+                assertNull(fixture.auth.resolve(OWNER_BEARER))
+            } finally {
+                fixture.verifyHook = null
+            }
+            fixture.auth.setEnabledFromPhone(true)
+            assertNotNull(fixture.auth.resolve(OWNER_BEARER))
+
+            // Password rotation during verify likewise rejects
+            // the old credential; the new one resolves.
+            val rotateOnce = AtomicBoolean(true)
+            fixture.verifyHook = {
+                if (rotateOnce.compareAndSet(true, false)) {
+                    fixture.auth.setPasswordFromPhone(
+                        "rotated-password-456".toCharArray(),
+                    )
+                }
+            }
+            try {
+                assertNull(fixture.auth.resolve(OWNER_BEARER))
+            } finally {
+                fixture.verifyHook = null
+            }
+            assertNull(fixture.auth.resolve(OWNER_BEARER))
+            assertNotNull(
+                fixture.auth.resolve("Bearer rotated-password-456"),
+            )
+        }
+    }
+
+    @Test
+    fun threadedAccessStillEnforcesRevocation() {
+        withFixture { fixture ->
+            val scopedBearer = fixture.createScopedToken()
+            val scopedAccess = fixture.auth.resolve(scopedBearer)
+            assertNotNull(scopedAccess)
+            val ownerAccess = fixture.auth.resolve(OWNER_BEARER)
+            assertNotNull(ownerAccess)
+
+            // Revoking the token kills the already-threaded
+            // access: currency and executeRemoteCommand both
+            // refuse it, no fresh resolve needed to notice.
+            fixture.auth.tokenCommandFromPhone(
+                JSONObject()
+                    .put("action", "revoke")
+                    .put(DikcizRemotePolicy.KEY_ID, fixture.scopedTokenId),
+            )
+            assertFalse(scopedAccess!!.isCurrent())
+            try {
+                fixture.auth.executeRemoteCommand(
+                    DikcizRemotePolicy.TYPE_TOKENS,
+                    scopedBearer,
+                    JSONObject().put("action", "list"),
+                    verifiedAccess = scopedAccess,
+                )
+                fail("revoked threaded access must be refused")
+            } catch (exception: DikcizRemoteAccessAuthException) {
+                assertEquals(
+                    DikcizRemoteAccessAuth.ERROR_AUTH_REQUIRED,
+                    exception.code,
+                )
+            }
+
+            // Pausing kills threaded owner access the same way.
+            fixture.auth.setEnabledFromPhone(false)
+            assertFalse(ownerAccess!!.isCurrent())
+            try {
+                fixture.auth.executeRemoteCommand(
+                    DikcizAutomationControlPlane.TYPE_REMOTE_AUTH_DISABLE,
+                    OWNER_BEARER,
+                    verifiedAccess = ownerAccess,
+                )
+                fail("paused threaded owner access must be refused")
+            } catch (exception: DikcizRemoteAccessAuthException) {
+                assertEquals(
+                    DikcizRemoteAccessAuth.ERROR_AUTH_REQUIRED,
+                    exception.code,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun executeRemoteCommandResolvesOnceOrNotAtAllWhenThreaded() {
+        withFixture { fixture ->
+            val before = fixture.verifyCount.get()
+            fixture.auth.executeRemoteCommand(
+                DikcizAutomationControlPlane.TYPE_REMOTE_AUTH_DISABLE,
+                OWNER_BEARER,
+            )
+            // One verify for the whole command (was: capability
+            // check plus actor capture, both under the lock).
+            assertEquals(before + 1, fixture.verifyCount.get())
+            fixture.auth.setEnabledFromPhone(true)
+
+            val ownerAccess = fixture.auth.resolve(OWNER_BEARER)
+            assertNotNull(ownerAccess)
+            val beforeThreaded = fixture.verifyCount.get()
+            fixture.auth.executeRemoteCommand(
+                DikcizAutomationControlPlane.TYPE_REMOTE_AUTH_DISABLE,
+                OWNER_BEARER,
+                verifiedAccess = ownerAccess,
+            )
+            assertEquals(beforeThreaded, fixture.verifyCount.get())
+        }
+    }
+
+    @Test
+    fun parsedRecordCachedUntilFingerprintChanges() {
+        withFixture { fixture ->
+            val scopedBearer = fixture.createScopedToken()
+            fixture.storage.readCount.set(0)
+            val access = fixture.auth.resolve(scopedBearer)
+            assertNotNull(access)
+            assertNotNull(fixture.auth.resolve(OWNER_BEARER))
+            assertTrue(fixture.auth.status().enabled)
+            assertTrue(access!!.isCurrent())
+            // Write-through cache: no record re-read/re-parse
+            // across resolve, status and currency checks.
+            assertEquals(0, fixture.storage.readCount.get())
+
+            // An external writer flipping enabled invalidates
+            // by fingerprint and fails closed immediately.
+            val document = JSONObject(
+                String(
+                    Files.readAllBytes(fixture.recordFile.toPath()),
+                    Charsets.UTF_8,
+                ),
+            )
+            document.put("enabled", false)
+            Files.write(
+                fixture.recordFile.toPath(),
+                document.toString().toByteArray(Charsets.UTF_8),
+            )
+            assertFalse(fixture.auth.status().enabled)
+            assertTrue(fixture.storage.readCount.get() > 0)
+            assertNull(fixture.auth.resolve(scopedBearer))
+            assertFalse(access.isCurrent())
+        }
+    }
+
     private fun assertClearRefused(fixture: Fixture) {
         try {
             fixture.auth.clearPasswordFromPhone()
@@ -206,8 +421,12 @@ class DikcizTranche0102Test {
     /** Plain-file record IO standing in for AtomicFile. */
     private class FileRecordStorage :
         DikcizRemoteAccessAuth.RecordStorage {
-        override fun read(file: File): ByteArray? =
-            if (file.isFile) Files.readAllBytes(file.toPath()) else null
+        val readCount = AtomicInteger()
+
+        override fun read(file: File): ByteArray? {
+            readCount.incrementAndGet()
+            return if (file.isFile) Files.readAllBytes(file.toPath()) else null
+        }
 
         override fun write(file: File, bytes: ByteArray) {
             val parent = file.parentFile
@@ -246,15 +465,24 @@ class DikcizTranche0102Test {
         }
     }
 
-    private class Fixture(root: File) {
+    private class Fixture(private val root: File) {
         val log = CapturingLog()
+        val storage = FileRecordStorage()
+        val verifyCount = AtomicInteger()
+        var verifyHook: (() -> Unit)? = null
+        val recordFile: File
+            get() = File(root, "private/control/remote-auth.json")
         val auth = DikcizRemoteAccessAuth(
             File(root, "private"),
             File(root, "legacy"),
             DikcizLogger("test-auth", File(root, "logs")),
-            recordStorage = FileRecordStorage(),
+            recordStorage = storage,
             lineageStorage = MemoryLineageStorage(),
             logSink = log,
+            verifyObserver = {
+                verifyCount.incrementAndGet()
+                verifyHook?.invoke()
+            },
         )
         var scopedTokenId: String? = null
 

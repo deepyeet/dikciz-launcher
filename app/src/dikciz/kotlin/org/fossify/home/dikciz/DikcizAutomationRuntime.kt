@@ -313,6 +313,8 @@ internal class DikcizAutomationRuntime(
     }
 
 
+    // detekt: boundary-rethrow - any action failure is marked failed in the debugger, then rethrown unchanged
+    @Suppress("TooGenericExceptionCaught")
     private fun executeAction(
         configuration: HomeConfiguration,
         actor: DikcizActor,

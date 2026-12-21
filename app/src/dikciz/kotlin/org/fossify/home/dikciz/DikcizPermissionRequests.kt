@@ -144,6 +144,8 @@ internal class DikcizPermissionRequests(
             manager.getNotificationChannel(CHANNEL_ID)?.importance != NotificationManager.IMPORTANCE_NONE
     }
 
+    // detekt: best-effort notification - any platform runtime failure is logged by class and reported as not posted (false), never escapes to the permission flow
+    @Suppress("TooGenericExceptionCaught")
     private fun postNotification(requirement: DikcizDeviceAccessRequirement): Boolean {
         val manager = context.getSystemService(NotificationManager::class.java)
         if (!manager.areNotificationsEnabled()) return false

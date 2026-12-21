@@ -70,6 +70,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 import org.fossify.home.BuildConfig
 import org.fossify.home.R
@@ -474,6 +475,10 @@ class DikcizHomeActivity : Activity() {
     // cache key (see dikcizChromeEntriesStale).
     private var renderedChromeShowLabels: Boolean? = null
     private var dockToggleController: DikcizDockToggleController? = null
+    // One connectivity-profile flip at a time: the write is a
+    // multi-command shell sequence, and a second tap mid-flip
+    // would race it against a half-written profile.
+    private val connectivityFlipInFlight = AtomicBoolean(false)
 
     private fun dockToggles(): DikcizDockToggleController =
         dockToggleController ?: DikcizDockToggleController(
@@ -520,6 +525,19 @@ class DikcizHomeActivity : Activity() {
     @Volatile
     private var lastFrecencyPins: Map<String, Int> =
         DikcizDisplayedOrderState.pins
+    /**
+     * Last computed search context multipliers by package.
+     * Context derives from the usage event log
+     * ([searchContextByPackage]), so it is only ever computed
+     * on the async drawer-metadata scan and cached here for
+     * the categories widget search; the main thread never
+     * reads the event log to build search inputs. Empty
+     * until the first drawer scan lands in this activity
+     * instance (context then simply contributes no bonus).
+     */
+    @Volatile
+    private var lastContextByPackage: Map<String, Double> =
+        emptyMap()
     internal var horizontalIndicatorEligible = false
     internal var verticalIndicatorEligible = false
     internal val hidePageIndicatorsRunnable = Runnable { hidePageIndicators() }
@@ -670,6 +688,7 @@ class DikcizHomeActivity : Activity() {
                     ) ?: throw exception
                     throw DikcizAutomationRequestException(
                         exception.code, exception.message.orEmpty(), recovery,
+                        cause = exception,
                     )
                 }
             }
@@ -784,7 +803,7 @@ class DikcizHomeActivity : Activity() {
         // computes the next pending order.
         applyPendingDockRefreshAtReturn()
         refreshDock()
-        startLauncherServicesAfterFirstFrame(resumePrograms = true)
+        startLauncherServicesAfterFirstFrame()
         logHomeReturnFirstFrame(
             startElapsedMilliseconds,
             recreated = recreated,
@@ -806,6 +825,8 @@ class DikcizHomeActivity : Activity() {
      * error still replaces the surface with the error screen.
      * Safe mode and cold starts (empty cache) never seed.
      */
+    // detekt: boundary - any seed render failure is logged and drops the seed whole; the synchronous cold-start load then runs
+    @Suppress("TooGenericExceptionCaught")
     private fun seedFromProcessCacheIfNeeded() {
         val cached = DikcizHomeProcessCache.process
             .seedConfiguration(isSafeMode)
@@ -922,6 +943,15 @@ class DikcizHomeActivity : Activity() {
         hasPendingConfigurationRender = false
         if (homeConfiguration != null && renderedHomeConfiguration != null) {
             runCatching { renderConfiguration(refreshAssets = true) }
+                .onFailure { exception ->
+                    dikcizLogger.warn(
+                        EVENT_CONFIGURATION_CHANGED,
+                        mapOf(
+                            FIELD_ERROR_CLASS to
+                                exception::class.java.simpleName,
+                        ),
+                    )
+                }
         }
     }
 
@@ -975,9 +1005,7 @@ class DikcizHomeActivity : Activity() {
      * start here is idempotent, and a stop before the frame just
      * defers to the next start.
      */
-    private fun startLauncherServicesAfterFirstFrame(
-        resumePrograms: Boolean = false,
-    ) {
+    private fun startLauncherServicesAfterFirstFrame() {
         window.decorView.postOnAnimation {
             if (!isActivityStarted || isFinishing || isDestroyed) {
                 return@postOnAnimation
@@ -2423,6 +2451,8 @@ class DikcizHomeActivity : Activity() {
      * instead of leaving the MCP backend answering 502 until Home is
      * reopened. Rate-limited so a persistently unbindable port cannot churn.
      */
+    // detekt: boundary - watchdog entry: any heal failure is logged and the next poll retries; it never crashes Home
+    @Suppress("TooGenericExceptionCaught")
     private fun healControlPlanes(reason: String) {
         // Watchdog entry point: a healing failure is logged and the
         // next poll retries; it never crashes Home.
@@ -2496,6 +2526,8 @@ class DikcizHomeActivity : Activity() {
         return automationControlPlane.isListening() && mcpControlPlane.isListening()
     }
 
+    // detekt: boundary - any listener start failure is logged by class; Home renders regardless and heal retries
+    @Suppress("TooGenericExceptionCaught")
     private fun startControlPlanesIfNeeded() {
         try {
             startControlPlanesLocked()
@@ -2687,6 +2719,8 @@ class DikcizHomeActivity : Activity() {
         restartControlPlanes()
     }
 
+    // detekt: probe/boundary - fingerprint failure keeps the last fingerprint; poll failure is logged and the watchdog reschedules in finally
+    @Suppress("TooGenericExceptionCaught")
     private fun pollControlConfiguration() {
         if (isDestroyed || isFinishing) return
         configurationPollExecutor.execute {
@@ -2704,7 +2738,7 @@ class DikcizHomeActivity : Activity() {
                     val root = homeConfigStore.configurationFile.parentFile
                     val directory = File(root, DikcizRemoteAccessAuth.CONTROL_DIRECTORY_NAME)
                     directoryFingerprint(directory, emptySet())
-                } catch (exception: RuntimeException) {
+                } catch (ignored: RuntimeException) {
                     // Keep the watchdog alive on a fingerprint failure.
                     controlConfigFingerprint
                 }
@@ -2911,6 +2945,8 @@ class DikcizHomeActivity : Activity() {
     }
 
     /** Rebinds both control planes using the current public listener configuration. */
+    // detekt: boundary - any rebind failure is logged by class; heal/poll retries, never crashes Home
+    @Suppress("TooGenericExceptionCaught")
     internal fun restartControlPlanes() {
         try {
             restartControlPlanesLocked()
@@ -3291,6 +3327,15 @@ class DikcizHomeActivity : Activity() {
             cleanupRemovedProviderWidgets(previous, configuration)
             if (!isSafeMode) {
                 runCatching { homeConfigStore.journalExternalEdit(previous, configuration) }
+                    .onFailure { exception ->
+                        dikcizLogger.warn(
+                            EVENT_CONFIGURATION_SAVE_FAILED,
+                            mapOf(
+                                FIELD_ERROR_CLASS to
+                                    exception::class.java.simpleName,
+                            ),
+                        )
+                    }
             }
         }
         homeConfiguration = configuration
@@ -3347,12 +3392,14 @@ class DikcizHomeActivity : Activity() {
         )
     }
 
+    // detekt: boundary - any backup/undo recovery failure is logged and converts to HomeConfigException with cause; configuration is not loaded
+    @Suppress("TooGenericExceptionCaught")
     private fun configurationForCurrentMode(selectHome: Boolean): HomeConfiguration {
         try {
             DikcizBackups.recover(applicationContext)
         } catch (exception: Exception) {
             dikcizLogger.error("backup_recovery_failed", mapOf("error_class" to exception.javaClass.simpleName))
-            throw HomeConfigException("Restore recovery needs attention. Current configuration has not been loaded.")
+            throw HomeConfigException("Restore recovery needs attention. Current configuration has not been loaded.", cause = exception)
         }
         if (homeConfigStore.hasSharedStorageAccess()) {
             try {
@@ -3366,6 +3413,7 @@ class DikcizHomeActivity : Activity() {
                 )
                 throw HomeConfigException(
                     "Undo journal recovery needs attention. Current configuration has not been loaded.",
+                    cause = exception,
                 )
             }
         }
@@ -3793,6 +3841,12 @@ class DikcizHomeActivity : Activity() {
                         startTrackedActivity(
                             Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)),
                         )
+                    }.onFailure { exception ->
+                        Toast.makeText(
+                            this,
+                            DikcizUserErrors.message(exception, "Opening link failed"),
+                            Toast.LENGTH_LONG,
+                        ).show()
                     }
                 }
             }
@@ -5596,7 +5650,7 @@ class DikcizHomeActivity : Activity() {
             } else {
                 DikcizHtmlDomPatchOutcome.OperationFailed
             }
-        } catch (_: InterruptedException) {
+        } catch (ignored: InterruptedException) {
             Thread.currentThread().interrupt()
             DikcizHtmlDomPatchOutcome.OperationFailed
         }
@@ -6879,7 +6933,7 @@ class DikcizHomeActivity : Activity() {
         }
         return try {
             view.resources.getResourceName(viewID)
-        } catch (_: Resources.NotFoundException) {
+        } catch (ignored: Resources.NotFoundException) {
             JSONObject.NULL
         }
     }
@@ -6945,7 +6999,7 @@ class DikcizHomeActivity : Activity() {
                 packageManager.checkPermission(Manifest.permission.READ_EXTERNAL_STORAGE, targetPackage) ==
                     android.content.pm.PackageManager.PERMISSION_GRANTED
             }
-        } catch (_: SecurityException) {
+        } catch (ignored: SecurityException) {
             false
         }
         if (!hasAccess) {
@@ -6953,6 +7007,8 @@ class DikcizHomeActivity : Activity() {
         }
     }
 
+    // detekt: boundary - any handoff start failure restores listeners via restoreAfterFailedHandoff (logged there)
+    @Suppress("TooGenericExceptionCaught")
     private fun performLauncherHandoff(targetPackage: String) {
         DikcizControlPlaneRuntime.cancelControlPlaneStartRetry()
         // Stop-rule table: listeners, tsnet, FGS and the
@@ -6997,9 +7053,9 @@ class DikcizHomeActivity : Activity() {
                         socket.connect(java.net.InetSocketAddress(address, endpoint.port), LAUNCHER_HANDOFF_CONNECT_TIMEOUT_MILLISECONDS)
                     }
                     true
-                } catch (_: java.io.IOException) {
+                } catch (ignored: java.io.IOException) {
                     false
-                } catch (_: SecurityException) {
+                } catch (ignored: SecurityException) {
                     false
                 }
             }
@@ -7044,7 +7100,7 @@ class DikcizHomeActivity : Activity() {
                 EVENT_ACCESSIBILITY_SNAPSHOT_REJECTED,
                 mapOf(FIELD_REASON to exception.code),
             )
-            throw DikcizAutomationRequestException(exception.code, exception.message.orEmpty())
+            throw DikcizAutomationRequestException(exception.code, exception.message.orEmpty(), cause = exception)
         }
     }
 
@@ -7081,7 +7137,7 @@ class DikcizHomeActivity : Activity() {
                     FIELD_REASON to exception.code,
                 ),
             )
-            throw DikcizAutomationRequestException(exception.code, exception.message.orEmpty())
+            throw DikcizAutomationRequestException(exception.code, exception.message.orEmpty(), cause = exception)
         }
     }
 
@@ -7135,8 +7191,12 @@ class DikcizHomeActivity : Activity() {
      * shortcuts keep the `appAction` addShortcut route and Android provider
      * widgets use `providerManage`.
      */
-    internal fun launcherFailure(code: String, message: String): DikcizAutomationRequestException {
-        return DikcizAutomationRequestException(code, message)
+    internal fun launcherFailure(
+        code: String,
+        message: String,
+        cause: Throwable? = null,
+    ): DikcizAutomationRequestException {
+        return DikcizAutomationRequestException(code, message, cause = cause)
     }
 
     internal fun pageManageDocument(
@@ -7285,6 +7345,7 @@ class DikcizHomeActivity : Activity() {
         } catch (exception: HomeConfigException) {
             throw launcherFailure(
                 "validation_failed", exception.message.orEmpty(),
+                cause = exception,
             )
         } ?: return null
         val requested = DikcizWidgetOptionsCodec.resizedCell(
@@ -7376,6 +7437,17 @@ class DikcizHomeActivity : Activity() {
             emptyMap()
         }
         val month = dikcizCurrentMonth(wallNow)
+        // Batch: one pass + at most one sort for all packages,
+        // identical per-package results (OD-10 wave C).
+        val adjustments = DikcizSignalAdjustments.adjustments(
+            applications.map { it.component.packageName },
+            events, wallNow,
+            monthCountsByPackage = seasonal,
+            currentMonth = month,
+            negativeSignalsEnabled = configuration.negativeSignals,
+            coldStartEnabled = configuration.coldStartGrace,
+            seasonalEnabled = configuration.seasonalReactivation,
+        )
         val breakdowns = applications.map { application ->
             val packageName = application.component.packageName
             DikcizFrecencyScoring.breakdown(
@@ -7383,16 +7455,7 @@ class DikcizHomeActivity : Activity() {
                 signals[packageName],
                 configuration,
                 now,
-                adjustment = DikcizSignalAdjustments.adjustment(
-                    packageName, events, wallNow,
-                    monthCounts = seasonal[packageName].orEmpty(),
-                    currentMonth = month,
-                    negativeSignalsEnabled =
-                        configuration.negativeSignals,
-                    coldStartEnabled = configuration.coldStartGrace,
-                    seasonalEnabled =
-                        configuration.seasonalReactivation,
-                ),
+                adjustment = adjustments.getValue(packageName),
             )
         }
         val ranked = if (explainOrder) {
@@ -7455,22 +7518,16 @@ class DikcizHomeActivity : Activity() {
             useCharging = frecency?.chargingContext == true,
             useBluetooth = frecency?.bluetoothContext == true,
         )
-        val hourCache = mutableMapOf<Long, Int>()
         val hourOf: (Long) -> Int = { timestamp ->
-            hourCache.getOrPut(timestamp) {
-                java.util.Calendar.getInstance().apply {
-                    timeInMillis = timestamp
-                }.get(java.util.Calendar.HOUR_OF_DAY)
-            }
+            java.util.Calendar.getInstance().apply {
+                timeInMillis = timestamp
+            }.get(java.util.Calendar.HOUR_OF_DAY)
         }
-        return events.map { it.packageName }.distinct()
-            .mapNotNull { packageName ->
-                val multiplier = DikcizContextBoost.multiplier(
-                    packageName, events, context, hourOf,
-                )
-                if (multiplier > 1.0) packageName to multiplier
-                else null
-            }.toMap()
+        // Batch form memoises hourOf per distinct timestamp.
+        return DikcizContextBoost.multipliers(
+            events.map { it.packageName }.distinct(),
+            events, context, hourOf,
+        ).filterValues { it > 1.0 }
     }
 
     internal fun requireHiddenAuthority(command: DikcizAutomationCommand) =
@@ -7668,6 +7725,7 @@ class DikcizHomeActivity : Activity() {
             } catch (exception: HomeConfigException) {
                 throw automationFailure(
                     exception.message ?: MESSAGE_CONFIGURATION_SAVE_FAILED,
+                    cause = exception,
                 )
             }
             homeConfigStore.validateConfigurationDocument(
@@ -7689,6 +7747,7 @@ class DikcizHomeActivity : Activity() {
                     throw DikcizAutomationRequestException(
                         "config_revision_conflict",
                         exception.message.orEmpty(),
+                        cause = exception,
                     )
                 }
                 throw exception
@@ -7946,14 +8005,21 @@ class DikcizHomeActivity : Activity() {
         val frecency = homeConfiguration?.frecency ?: DikcizFrecencyConfiguration()
         // Hidden apps leave the catalogue for every actor (widgets and
         // custom apps included) unless includeHidden was authorized.
+        // App-match semantics (appScore != null, one prepared
+        // query for the whole pass): keyboard-typo and
+        // initialism queries match like drawer search, weak
+        // package subsequences do not, and an empty query
+        // scores 0 for everything so the sort routing below
+        // (frecency/foreground/label) is unchanged. No alias
+        // or extra-text input here, for any actor.
+        val preparedQuery = DikcizFuzzySearch.PreparedQuery(query)
         val matching = launchableApps().filter { application ->
             (includeHidden ||
                 application.component.packageName !in frecency.hiddenPackages) &&
-                DikcizFuzzySearch.matches(
-                    query,
+                preparedQuery.appScore(
                     application.label,
                     application.component.packageName,
-                )
+                ) != null
         }
         // DATA_READ.usage (foreground time) is not widget/custom access and
         // is separate from appInventory: actors that could not run the
@@ -8480,10 +8546,14 @@ class DikcizHomeActivity : Activity() {
         }
     }
 
-    internal fun automationFailure(message: String): DikcizAutomationRequestException {
+    internal fun automationFailure(
+        message: String,
+        cause: Throwable? = null,
+    ): DikcizAutomationRequestException {
         return DikcizAutomationRequestException(
             DikcizAutomationControlPlane.ERROR_VALIDATION_FAILED,
             message,
+            cause = cause,
         )
     }
 
@@ -9145,7 +9215,7 @@ class DikcizHomeActivity : Activity() {
         return when (shortcut.kind) {
             DikcizChromeShortcutKind.Action -> {
                 val action = checkNotNull(shortcut.action)
-                val (labelResourceID, iconResourceID, iconSizeDP, tintResourceID, semanticID) =
+                val presentation =
                     when (action) {
                         DikcizChromeAction.AppDrawer -> ChromeActionPresentation(
                             R.string.dikciz_launcher_control_app_drawer,
@@ -9177,17 +9247,17 @@ class DikcizHomeActivity : Activity() {
                         )
                     }
                 DikcizLauncherControlView.Entry(
-                    label = shortcut.label ?: getString(labelResourceID),
+                    label = shortcut.label ?: getString(presentation.labelResourceID),
                     icon = chromeGlyphDrawable(
                         this,
-                        iconResourceID,
-                        densityPixels(iconSizeDP),
-                        tintResourceID,
+                        presentation.iconResourceID,
+                        densityPixels(presentation.iconSizeDP),
+                        presentation.tintResourceID,
                     ),
-                    semanticID = semanticID,
+                    semanticID = presentation.semanticID,
                     displayLabel = chromeDisplayLabel(
                         shortcut.kind,
-                        shortcut.label ?: getString(labelResourceID),
+                        shortcut.label ?: getString(presentation.labelResourceID),
                     ),
                     onLongPressed = { showDockEditSheet(index) },
                 ) {
@@ -9227,6 +9297,8 @@ class DikcizHomeActivity : Activity() {
                                 R.drawable.dikciz_icon_toggle_termux
                             DikcizDockToggle.Tasker ->
                                 R.drawable.dikciz_icon_toggle_tasker
+                            DikcizDockToggle.Connectivity ->
+                                R.drawable.dikciz_icon_toggle_connectivity
                         },
                         densityPixels(CHROME_GLYPH_SIZE_DP),
                         R.color.dikciz_foreground,
@@ -9241,7 +9313,14 @@ class DikcizHomeActivity : Activity() {
                         shortcut.label ?: toggle.shortLabel,
                     ),
                     onLongPressed = {
-                        if (toggle == DikcizDockToggle.Termux) {
+                        if (toggle == DikcizDockToggle.Connectivity) {
+                            // Long-press: full captive-portal
+                            // read-back detail (Termux-style
+                            // special case before the generic
+                            // settings-intent fallback), with
+                            // Edit dock still reachable.
+                            showConnectivityDetail(index)
+                        } else if (toggle == DikcizDockToggle.Termux) {
                             // Long-press: Bridges settings/detail.
                             showBridgesSettings()
                         } else if (toggle == DikcizDockToggle.Tasker &&
@@ -9255,6 +9334,14 @@ class DikcizHomeActivity : Activity() {
                                 ?.let { intent ->
                                     runCatching {
                                         startActivity(intent)
+                                    }.onFailure { exception ->
+                                        Toast.makeText(
+                                            this,
+                                            DikcizUserErrors.message(
+                                                exception, "Opening settings failed",
+                                            ),
+                                            Toast.LENGTH_LONG,
+                                        ).show()
                                     }
                                 } ?: showDockEditSheet(index)
                         }
@@ -9326,12 +9413,75 @@ class DikcizHomeActivity : Activity() {
                 .toString()
                 .trim()
                 .ifEmpty { null }
-        } catch (exception: android.content.pm.PackageManager.NameNotFoundException) {
+        } catch (ignored: android.content.pm.PackageManager.NameNotFoundException) {
             null
         }
     }
 
+    /**
+     * Connectivity tile tap: the flip is a multi-command
+     * Shizuku shell sequence, so it runs on the dock
+     * background executor behind an in-flight guard (a second
+     * tap mid-flip is told so, never queued against a
+     * half-written profile) and reports on the main thread.
+     */
+    private fun onConnectivityTileTapped() {
+        if (!connectivityFlipInFlight.compareAndSet(false, true)) {
+            Toast.makeText(
+                this,
+                "Connectivity flip already in progress",
+                Toast.LENGTH_SHORT,
+            ).show()
+            return
+        }
+        val queued = runCatching {
+            dockExecutor.execute {
+                val outcome = runCatching {
+                    dockToggles().flipConnectivity()
+                }.getOrElse { error ->
+                    error.message ?: "Connectivity flip failed"
+                }
+                runOnUiThread {
+                    connectivityFlipInFlight.set(false)
+                    Toast.makeText(
+                        this, outcome, Toast.LENGTH_LONG,
+                    ).show()
+                    renderedChromeShortcuts = null
+                    renderedChromeShowLabels = null
+                    configureLauncherControl()
+                }
+            }
+        }
+        if (queued.isFailure) {
+            connectivityFlipInFlight.set(false)
+            Toast.makeText(
+                this,
+                "Connectivity flip could not start",
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
+
+    /** Long-press detail: full read-back plus Edit dock. */
+    private fun showConnectivityDetail(index: Int) {
+        AlertDialog.Builder(this)
+            .setTitle(DikcizDockToggle.Connectivity.label)
+            .setMessage(dockToggles().connectivityDetailText())
+            .setPositiveButton("Edit dock") { _, _ ->
+                showDockEditSheet(index)
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
     private fun onDockToggleTapped(toggle: DikcizDockToggle) {
+        // Special-cased before the generic toggle path: the
+        // connectivity flip is async shell work, never a
+        // synchronous main-thread toggle.
+        if (toggle == DikcizDockToggle.Connectivity) {
+            onConnectivityTileTapped()
+            return
+        }
         val controller = dockToggles()
         val state = controller.state(toggle)
         fun apply() {
@@ -9700,6 +9850,79 @@ class DikcizHomeActivity : Activity() {
         }
     }
 
+    /**
+     * Search-ranking inputs for the categories widget,
+     * built on the main thread strictly from in-memory
+     * caches and configuration: adopted frecency
+     * scores/pins, the context multipliers cached by the
+     * async drawer-metadata scan, and owner aliases /
+     * tags / notes derived from the loaded configuration.
+     * Never reads the usage event log (context is the only
+     * event-log-derived input, and it arrives via
+     * [lastContextByPackage]).
+     */
+    private fun currentCategoriesSearchInputs():
+        DikcizAppSearchInputs {
+        val frecency = homeConfiguration?.frecency
+        return DikcizAppSearchInputs(
+            scoresByPackage = lastFrecencyScores,
+            pinIndexByPackage = lastFrecencyPins,
+            contextByPackage = lastContextByPackage,
+            extraTextByPackage = frecency?.let { config ->
+                searchExtraTextByPackage(config)
+            } ?: emptyMap(),
+            aliasesByToken = frecency?.let { config ->
+                searchAliasesByToken(config.aliases)
+            } ?: emptyMap(),
+        )
+    }
+
+    /** Owner tags/notes text per package, as drawer search. */
+    private fun searchExtraTextByPackage(
+        config: DikcizFrecencyConfiguration,
+    ): Map<String, String> =
+        (config.tags.keys + config.notes.keys).associateWith { pkg ->
+            (config.tags[pkg].orEmpty().joinToString(" ") + " " +
+                config.notes[pkg].orEmpty()).trim()
+        }
+
+    /**
+     * Owner aliases normalized to the value-equal
+     * token -> packages shape [DikcizAppSearchInputs]
+     * carries (trimmed, lowercase keys; blank tokens and
+     * packages dropped; case-variant tokens union).
+     */
+    private fun searchAliasesByToken(
+        aliases: Map<String, String>,
+    ): Map<String, Set<String>> {
+        if (aliases.isEmpty()) return emptyMap()
+        val byToken = mutableMapOf<String, MutableSet<String>>()
+        for ((token, packageName) in aliases) {
+            val normalized = token.trim().lowercase()
+            if (normalized.isEmpty() || packageName.isBlank()) {
+                continue
+            }
+            byToken.getOrPut(normalized) { mutableSetOf() } +=
+                packageName
+        }
+        return byToken
+    }
+
+    /**
+     * Push fresh search inputs to every mounted categories
+     * widget. The snapshot is value-equal and the widget
+     * re-renders only while its query is non-empty, so an
+     * unchanged or idle push is zero view churn.
+     */
+    private fun pushCategoriesSearchInputs() {
+        pruneCategoriesWidgetViews()
+        if (categoriesWidgetViews.isEmpty()) return
+        val inputs = currentCategoriesSearchInputs()
+        categoriesWidgetViews.values.forEach { view ->
+            view.setSearchInputs(inputs)
+        }
+    }
+
     internal fun bindCategoriesWidgets(
         adoptNewOrder: Boolean = false,
     ) {
@@ -9709,11 +9932,22 @@ class DikcizHomeActivity : Activity() {
             page.widgets.filterIsInstance<CategoriesHomeWidget>()
                 .map { page to it }
         }
+        // One snapshot per bind, pushed before setSections
+        // so a search render triggered by either call ranks
+        // with the fresh inputs. This is also the score /
+        // metadata refresh landing: dock adoption and
+        // configuration renders both rebind here.
+        val searchInputs = if (widgets.isEmpty()) {
+            null
+        } else {
+            currentCategoriesSearchInputs()
+        }
         widgets.forEach { (page, widget) ->
             val view = categoriesWidgetViews[widget.id]
                 ?: return@forEach
             view.editingEnabled = widget.enabled && !widget.locked &&
                 !page.locked && !isSafeMode
+            searchInputs?.let { view.setSearchInputs(it) }
             view.setSections(
                 if (widget.enabled) {
                     stabilizeCategorySections(
@@ -9942,6 +10176,10 @@ class DikcizHomeActivity : Activity() {
         }
         categoriesWidgetViews[widget.id] = view
         container.addView(view)
+        // Seed search ranking before the first sections
+        // render; later score/metadata landings re-push via
+        // bindCategoriesWidgets / pushCategoriesSearchInputs.
+        view.setSearchInputs(currentCategoriesSearchInputs())
         val configuration = homeConfiguration
         view.setSections(
             if (isEnabled && configuration != null) {
@@ -10211,6 +10449,11 @@ class DikcizHomeActivity : Activity() {
                     }
                 }
             }
+        }.onFailure { exception ->
+            dikcizLogger.warn(
+                EVENT_DOCK_REFRESHED,
+                mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
+            )
         }
     }
 
@@ -10320,6 +10563,8 @@ class DikcizHomeActivity : Activity() {
         }
     }
 
+    // detekt: boundary - dock is decorative: any ranking failure is logged, the row is kept/hidden and the in-flight flag clears on the main post
+    @Suppress("TooGenericExceptionCaught")
     internal fun refreshDock(userInitiated: Boolean = false) {
         val configuration = homeConfiguration ?: return
         // Effective dock: profile over chrome.
@@ -10390,7 +10635,7 @@ class DikcizHomeActivity : Activity() {
                     mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
                 )
                 null
-            } catch (exception: OutOfMemoryError) {
+            } catch (ignored: OutOfMemoryError) {
                 null
             }
             mainHandler.post {
@@ -10623,7 +10868,9 @@ class DikcizHomeActivity : Activity() {
                 // stability baseline before it was ever shown.
                 pendingStabilityState =
                     DikcizDockStabilityState.State(
-                        order = plan.order.take(16),
+                        order = plan.order.take(
+                            DikcizChromeConfiguration.MAXIMUM_DOCK_COUNT,
+                        ),
                         epochDay = today,
                         churnSpent = spent + stabilized.churn,
                         variablePackage = plan.variablePackage,
@@ -10761,6 +11008,8 @@ class DikcizHomeActivity : Activity() {
         )
     }
 
+    // detekt: probe - any label lookup failure omits this dock entry (null) instead of failing the row
+    @Suppress("TooGenericExceptionCaught")
     private fun dockEntry(
         packageName: String,
         dockHeightDp: Int,
@@ -10772,7 +11021,7 @@ class DikcizHomeActivity : Activity() {
             packageManager.getApplicationLabel(
                 packageManager.getApplicationInfo(packageName, NO_PACKAGE_FLAGS),
             ).toString().trim().ifEmpty { null }
-        } catch (exception: RuntimeException) {
+        } catch (ignored: RuntimeException) {
             null
         } ?: return null
         val application = DikcizLaunchableApp(label = label, component = component)
@@ -10793,6 +11042,7 @@ class DikcizHomeActivity : Activity() {
             // Placeholder; refreshDock assigns the opaque slot index once
             // filtering settles which entries actually render.
             semanticID = SEMANTIC_DOCK,
+            isVariable = isVariable,
             onSelected = {
                 launchExplicitComponent(
                     component, DikcizLaunchSource.Dock,
@@ -11250,10 +11500,7 @@ class DikcizHomeActivity : Activity() {
         appDrawer.frecencyPins = emptyMap()
         appDrawer.searchAliases = frecency?.aliases ?: emptyMap()
         appDrawer.extraTextByPackage = frecency?.let { config ->
-            (config.tags.keys + config.notes.keys).associateWith { pkg ->
-                (config.tags[pkg].orEmpty().joinToString(" ") + " " +
-                    config.notes[pkg].orEmpty()).trim()
-            }
+            searchExtraTextByPackage(config)
         } ?: emptyMap()
         appDrawer.groupMembersByPackage = groupMembersByPackage()
         dockExecutor.execute {
@@ -11273,6 +11520,16 @@ class DikcizHomeActivity : Activity() {
             lastFrecencyScores = scores
             lastFrecencyPins = pins
             mainHandler.post {
+                // Drawer-metadata refresh landing: cache the
+                // event-log-derived context (computed above,
+                // off-main) and push fresh search inputs to
+                // mounted categories widgets even if the
+                // drawer already closed. Value-equal inputs
+                // and idle widgets make this zero-churn.
+                lastContextByPackage = context
+                if (!isDestroyed && !isFinishing) {
+                    pushCategoriesSearchInputs()
+                }
                 if (appDrawer.isOpen) {
                     // Setting scores re-applies the current query.
                     appDrawer.frecencyPins = pins
@@ -11898,7 +12155,7 @@ class DikcizHomeActivity : Activity() {
     internal fun themeSelectionDescription(configuration: HomeConfiguration): String {
         val catalog = try {
             dikcizThemeStore.loadCatalog()
-        } catch (_: HomeConfigException) {
+        } catch (ignored: HomeConfigException) {
             return getString(R.string.dikciz_theme_status_unavailable)
         }
         return themeSelectionDescription(configuration, catalog)
@@ -13797,6 +14054,14 @@ class DikcizHomeActivity : Activity() {
                             startActivity(
                                 DikcizCalendarChip.viewIntent(event),
                             )
+                        }.onFailure { exception ->
+                            Toast.makeText(
+                                this,
+                                DikcizUserErrors.message(
+                                    exception, "Opening calendar failed",
+                                ),
+                                Toast.LENGTH_LONG,
+                            ).show()
                         }
                     }
                 }

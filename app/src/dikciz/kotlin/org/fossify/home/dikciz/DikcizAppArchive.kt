@@ -609,6 +609,8 @@ internal object DikcizAppArchive {
         )
     }
 
+    // detekt: platform boundary - any PackageInstaller runtime failure is reported as state=failed with class/message, never escapes to caller
+    @Suppress("TooGenericExceptionCaught")
     internal fun requestAndroidArchive(
         context: Context,
         packageName: String,
@@ -639,6 +641,8 @@ internal object DikcizAppArchive {
         }
     }
 
+    // detekt: platform boundary - any PackageInstaller runtime failure is reported as state=failed with class/message, never escapes to caller
+    @Suppress("TooGenericExceptionCaught")
     internal fun requestAndroidUnarchive(
         context: Context,
         packageName: String,

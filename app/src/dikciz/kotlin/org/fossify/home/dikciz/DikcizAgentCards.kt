@@ -105,6 +105,8 @@ internal object DikcizAgentCards {
      * buttons arm only on a qualifying down and fire only when the
      * matching up arrives. Pure for unit tests.
      */
+    // detekt: pure MotionEvent-field predicate for unit tests; parameters mirror the event fields in order, production callers pass them named
+    @Suppress("LongParameterList")
     internal fun isRealOwnerTouch(
         action: Int,
         toolType: Int,
@@ -1219,8 +1221,11 @@ internal object DikcizAgentCards {
                 "includeResolved reports recently resolved cards.",
             mapOf(
                 "includeResolved" to bool(),
-                "limit" to integer(1, 200, 50),
-                "offset" to integer(0, 1_000_000, 0),
+                "limit" to integer(
+                    1, DikcizNativeCommands.MAXIMUM_LIMIT,
+                    DikcizNativeCommands.DEFAULT_LIMIT,
+                ),
+                "offset" to integer(0, DikcizNativeCommands.MAXIMUM_OFFSET, 0),
             ),
             readOnly = false,
         ),

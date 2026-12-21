@@ -160,6 +160,8 @@ internal object DikcizPrivileged {
         corruptReason
     }
 
+    // detekt: parse fallback, fail-closed - any read/parse failure is empty privileged state with corrupt class recorded
+    @Suppress("TooGenericExceptionCaught")
     private fun loadLocked() {
         val file = file() ?: run {
             cached = State()
@@ -330,6 +332,8 @@ internal object DikcizPrivileged {
         next
     }
 
+    // detekt: cleanup-rethrow - any atomic-write failure must failWrite before propagating
+    @Suppress("TooGenericExceptionCaught")
     private fun saveLocked(state: State) {
         val file = file() ?: return
         file.parentFile?.mkdirs()

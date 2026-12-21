@@ -173,17 +173,43 @@ internal object DikcizCategories {
         return if (changed) next else null
     }
 
-    /** Frecency order: pins first, then score, then label. */
+    /**
+     * Frecency order: pins first, then score, then label.
+     * Decorated sort: pin, score and lowercased label are
+     * computed once per item instead of per comparison. The
+     * comparator keys and their precedence are unchanged, and
+     * there is deliberately no final tiebreak — items equal on
+     * all three keys keep their input order (stable sort),
+     * exactly as the undecorated comparator ordered them.
+     */
     fun <T> frecencyOrder(
         items: List<T>,
         packageName: (T) -> String,
         label: (T) -> String,
         scores: Map<String, Double>,
         pinIndexByPackage: Map<String, Int>,
-    ): List<T> = items.sortedWith(
-        compareBy<T> { pinIndexByPackage[packageName(it)] ?: Int.MAX_VALUE }
-            .thenByDescending { scores[packageName(it)] ?: 0.0 }
-            .thenBy { label(it).lowercase() },
+    ): List<T> = items
+        .map { item ->
+            val pkg = packageName(item)
+            FrecencyOrderKey(
+                item = item,
+                pinIndex = pinIndexByPackage[pkg] ?: Int.MAX_VALUE,
+                score = scores[pkg] ?: 0.0,
+                lowerLabel = label(item).lowercase(),
+            )
+        }
+        .sortedWith(
+            compareBy<FrecencyOrderKey<T>> { it.pinIndex }
+                .thenByDescending { it.score }
+                .thenBy { it.lowerLabel },
+        )
+        .map { it.item }
+
+    private data class FrecencyOrderKey<T>(
+        val item: T,
+        val pinIndex: Int,
+        val score: Double,
+        val lowerLabel: String,
     )
 }
 

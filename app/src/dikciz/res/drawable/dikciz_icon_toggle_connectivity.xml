@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols-style wifi glyph for the Connectivity
+     check dock quick-toggle: captive-portal probe profile. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="@color/dikciz_foreground">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M4.93,9.93A10,10 0 0,1 19.07,9.93L17.37,11.63A7.6,7.6 0 0,0 6.63,11.63ZM7.47,12.47A6.4,6.4 0 0,1 16.53,12.47L14.97,14.03A4.2,4.2 0 0,0 9.03,14.03ZM12,15.8a1.7,1.7 0 1,0 0,3.4a1.7,1.7 0 1,0 0,-3.4Z" />
+</vector>

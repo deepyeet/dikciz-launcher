@@ -231,6 +231,8 @@ internal object DikcizCommandJobs {
         }
     }
 
+    // detekt: storage boundary - any retained-job load failure converts to job_storage_invalid (typed failures rethrown as-is)
+    @Suppress("TooGenericExceptionCaught")
     private fun initialize(context: Context, logger: DikcizLogger) {
         if (directory != null) return
         val root = File(context.filesDir, "command-jobs")
@@ -260,14 +262,17 @@ internal object DikcizCommandJobs {
                 }
                 loaded[id] = record
             }
+        } catch (exception: DikcizAutomationRequestException) {
+            throw exception
         } catch (exception: Exception) {
-            if (exception is DikcizAutomationRequestException) throw exception
             throw DikcizAutomationRequestException("job_storage_invalid", "Cannot load retained command jobs").apply { initCause(exception) }
         }
         records.putAll(loaded)
         directory = root
     }
 
+    // detekt: job boundary - any job execution failure must record STATE_FAILED/outcomeKnown=false instead of killing the worker
+    @Suppress("TooGenericExceptionCaught")
     private fun start(context: Context, request: JSONObject, logger: DikcizLogger, autoRequestPermissions: Boolean, access: DikcizRemoteAccess? = null, readOnly: Boolean = false, actor: DikcizActor? = null): JSONObject {
         val key = request.getString(KEY_REQUEST)
         val origin = actor ?: access?.let(DikcizActor::token)
@@ -435,6 +440,8 @@ internal object DikcizCommandJobs {
         persist(record)
     }
 
+    // detekt: cleanup-rethrow - any atomic-write failure must failWrite before propagating
+    @Suppress("TooGenericExceptionCaught")
     private fun persist(record: JSONObject, root: File? = directory) {
         // Production always initializes storage in execute()
         // before any record exists; a null directory is the

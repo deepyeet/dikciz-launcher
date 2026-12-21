@@ -66,6 +66,28 @@ class DikcizSearchGrammarTest {
     }
 
     @Test
+    fun exclusionsAndGroupFiltersAreStrictZeroEdit() {
+        // Plan sections 6.1E/9.2: -term exclusions and group
+        // titles use matchesStrict (maxEdits=0), so a keyboard
+        // typo in the operator never typo-excludes the app the
+        // owner is searching for.
+        val excluded = DikcizSearchGrammar.parse("muse -nuse")
+        assertEquals(listOf("nuse"), excluded.excludes)
+        assertFalse(excluded.isExcluded("Muse", "com.muse.app"))
+        assertTrue(excluded.isExcluded("Nuse", "com.example.nuse"))
+        val grouped = DikcizSearchGrammar.parse("in:travel maps")
+        val groups = mapOf(
+            "com.maps" to setOf("Travel"),
+            "com.bank" to setOf("Finance"),
+        )
+        assertTrue(grouped.matchesGroup("com.maps", groups))
+        assertFalse(grouped.matchesGroup("com.bank", groups))
+        // A typo'd group filter does not typo-collide either.
+        val typoGroup = DikcizSearchGrammar.parse("in:trsvel maps")
+        assertFalse(typoGroup.matchesGroup("com.maps", groups))
+    }
+
+    @Test
     fun aliasPackagesResolve() {
         val parsed = DikcizSearchGrammar.parse("gm")
         assertEquals(

@@ -344,6 +344,8 @@ internal object DikcizDataSurface {
         return loaded
     }
 
+    // detekt: parse fallback - any document read/parse failure is empty state with corruptReason set to the error class
+    @Suppress("TooGenericExceptionCaught")
     private fun loadLocked() {
         val file = file() ?: run {
             cached = State()
@@ -616,6 +618,8 @@ internal object DikcizDataSurface {
         saveLocked(next)
     }
 
+    // detekt: boundary - any persist failure failWrites on the write path and returns false to the caller
+    @Suppress("TooGenericExceptionCaught")
     private fun saveLocked(next: State): Boolean {
         val previous = stateLocked()
         val file = file()
@@ -644,7 +648,7 @@ internal object DikcizDataSurface {
             corruptReason = null
             reconcileIndexLocked(previous.fileIndex, next.fileIndex)
             true
-        } catch (exception: Exception) {
+        } catch (ignored: Exception) {
             false
         }
     }
@@ -738,6 +742,8 @@ internal object DikcizDataSurface {
 
     fun searchableEntryCount(): Int = searchableIndex().entries.size
 
+    // detekt: parse fallback - corrupt/unreadable index is an empty index, never a partial one
+    @Suppress("TooGenericExceptionCaught")
     private fun loadIndexLocked(): FileIndex {
         val file = indexFile() ?: return FileIndex()
         if (!file.isFile || file.length() > MAXIMUM_INDEX_BYTES) {
@@ -789,12 +795,14 @@ internal object DikcizDataSurface {
                 roots = roots,
                 truncated = document.optBoolean("truncated"),
             )
-        } catch (exception: Exception) {
+        } catch (ignored: Exception) {
             // A corrupt index is an empty index, never a partial one.
             FileIndex()
         }
     }
 
+    // detekt: boundary - any index persist failure failWrites on the write path and returns false to the caller
+    @Suppress("TooGenericExceptionCaught")
     private fun saveIndexLocked(index: FileIndex): Boolean {
         val file = indexFile()
         if (file == null) {
@@ -834,7 +842,7 @@ internal object DikcizDataSurface {
             }
             cachedIndex = index
             true
-        } catch (exception: Exception) {
+        } catch (ignored: Exception) {
             false
         }
     }

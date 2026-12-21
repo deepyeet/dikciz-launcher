@@ -11,11 +11,13 @@ package org.fossify.home.dikciz
  *   a:  apps (explicit)
  *
  * Operators anywhere in the query:
- *   -term        exclude fuzzy matches of term
+ *   -term        exclude strict (0-edit) matches of term, so
+ *                -nuse never typo-excludes Muse
  *   "exact"      exact-phrase term (substring, case-insensitive)
- *   in:group     only apps in a group whose title matches
+ *   in:group     only apps in a group whose title strictly
+ *                (0-edit) matches
  *   tag:name     same group filter by tag name
- * Remaining terms AND together through the fzf matcher.
+ * Remaining terms AND together through the fuzzy matcher.
  *
  * A scope prefix only counts at the start of the query, so
  * typing a colon inside a name never hijacks the search.
@@ -47,6 +49,21 @@ internal data class DikcizParsedQuery(
         get() = text.isBlank() && exactPhrases.isEmpty() &&
             scope == null && groupFilter == null
 
+    // Strict queries hoisted per exclusion/group term, built
+    // once per parsed query instead of once per app checked.
+    // A PreparedQuery owns reusable DP scratch and is not
+    // thread-safe, so a parsed query belongs to one ranking
+    // pass; parse again for a concurrent pass. These are body
+    // properties, not constructor properties, so data-class
+    // equality/copy stay over the parsed fields alone.
+    private val excludeQueries:
+        List<DikcizFuzzySearch.PreparedQuery> by lazy {
+            excludes.map { DikcizFuzzySearch.PreparedQuery(it) }
+        }
+    private val groupQuery: DikcizFuzzySearch.PreparedQuery? by lazy {
+        groupFilter?.let { DikcizFuzzySearch.PreparedQuery(it) }
+    }
+
     /** Packages the owner alias for a query token points at. */
     fun aliasPackages(aliases: Map<String, String>): Set<String> {
         if (aliases.isEmpty()) return emptySet()
@@ -55,9 +72,15 @@ internal data class DikcizParsedQuery(
         return tokens.mapNotNull { aliases[it] }.toSet()
     }
 
+    /**
+     * Strict (0-edit) exclusion against label or package:
+     * `-nuse` excludes literal `nuse` matches without
+     * typo-excluding `Muse`.
+     */
     fun isExcluded(label: String, packageName: String): Boolean =
-        excludes.any { term ->
-            DikcizFuzzySearch.matches(term, label, packageName)
+        excludeQueries.any { prepared ->
+            prepared.scoreStrict(label) != null ||
+                prepared.scoreStrict(packageName) != null
         }
 
     fun matchesExact(label: String, packageName: String): Boolean =
@@ -69,17 +92,17 @@ internal data class DikcizParsedQuery(
     /**
      * Group filter: [groupMembersByPackage] maps package ->
      * group titles. No filter matches everything; a filter
-     * matches when any of the package's group titles fuzzy-
-     * matches it.
+     * matches when any of the package's group titles strictly
+     * (0-edit) matches it, so group titles never typo-collide.
      */
     fun matchesGroup(
         packageName: String,
         groupMembersByPackage: Map<String, Set<String>>,
     ): Boolean {
-        val filter = groupFilter ?: return true
+        val prepared = groupQuery ?: return true
         val titles = groupMembersByPackage[packageName].orEmpty()
         return titles.any { title ->
-            DikcizFuzzySearch.matches(filter, title)
+            prepared.scoreStrict(title) != null
         }
     }
 

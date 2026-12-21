@@ -28,6 +28,8 @@ import org.json.JSONTokener
 import java.nio.charset.StandardCharsets
 import kotlin.math.roundToInt
 
+// detekt: single construction site; widget identity/context/logger plus distinct lifecycle and command callbacks, grouping them would only rename the same wiring
+@Suppress("LongParameterList")
 @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
 internal class DikcizHtmlWidgetView(
     context: Context,

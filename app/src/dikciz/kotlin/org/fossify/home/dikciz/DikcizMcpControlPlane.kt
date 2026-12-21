@@ -2,7 +2,6 @@ package org.fossify.home.dikciz
 
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
@@ -31,7 +30,7 @@ internal class DikcizMcpControlPlane private constructor(
     private val target: DikcizAutomationTarget,
     private val logger: DikcizLogger,
     private val authGate: AuthGate,
-    private val executeHttpCommand: (JSONObject, String?, Boolean, Boolean) -> String,
+    private val executeHttpCommand: (JSONObject, String?, Boolean, Boolean, DikcizRemoteAccess?) -> String,
     private val resourceProvider: ResourceProvider,
     private val serverVersion: String = SERVER_VERSION,
 ) {
@@ -41,10 +40,11 @@ internal class DikcizMcpControlPlane private constructor(
     }
 
     internal interface AuthGate {
-        fun acceptsAuthorization(authorization: String?): Boolean
+        // One resolve per HTTP request, at the transport gate;
+        // the verified access is threaded through dispatch and
+        // its currency re-checked (requireCurrent) where the
+        // old code re-resolved the same credential.
         fun resolve(authorization: String?): DikcizRemoteAccess?
-        fun authorizationMonitor(authorization: String?): () -> Boolean
-        fun executeRemoteCommand(commandType: String, authorization: String?): JSONObject
     }
 
     internal interface ResourceProvider {
@@ -65,7 +65,7 @@ internal class DikcizMcpControlPlane private constructor(
         target: DikcizAutomationTarget,
         logger: DikcizLogger,
         remoteAccessAuth: DikcizRemoteAccessAuth,
-        executeHttpCommand: (JSONObject, String?, Boolean, Boolean) -> String,
+        executeHttpCommand: (JSONObject, String?, Boolean, Boolean, DikcizRemoteAccess?) -> String,
         resources: DikcizMcpResources,
         serverVersion: String = SERVER_VERSION,
     ) : this(
@@ -78,14 +78,8 @@ internal class DikcizMcpControlPlane private constructor(
         target = target,
         logger = logger,
         authGate = object : AuthGate {
-            override fun acceptsAuthorization(authorization: String?): Boolean =
-                remoteAccessAuth.acceptsAuthorization(authorization)
             override fun resolve(authorization: String?): DikcizRemoteAccess? =
                 remoteAccessAuth.resolve(authorization)
-            override fun authorizationMonitor(authorization: String?): () -> Boolean =
-                remoteAccessAuth.authorizationMonitor(authorization)
-            override fun executeRemoteCommand(commandType: String, authorization: String?): JSONObject =
-                remoteAccessAuth.executeRemoteCommand(commandType, authorization)
         },
         executeHttpCommand = executeHttpCommand,
         resourceProvider = object : ResourceProvider {
@@ -175,6 +169,8 @@ internal class DikcizMcpControlPlane private constructor(
     internal fun queuedWorkerCountForTest(): Int = workerPool?.queue?.size ?: 0
 
     @Synchronized
+    // detekt: boundary - any bind/pool/thread failure is logged by class, partial state torn down, returns false; escaping would kill Home startup
+    @Suppress("TooGenericExceptionCaught")
     fun start(endpoint: InetSocketAddress): Boolean {
         if (!isRunning.compareAndSet(false, true)) {
             return true
@@ -295,6 +291,8 @@ internal class DikcizMcpControlPlane private constructor(
         connectionSockets.clear()
     }
 
+    // detekt: boundary - accept failures are logged, back off and escalate to rebind; dispatch rejection is logged and closes that socket only
+    @Suppress("TooGenericExceptionCaught")
     private fun acceptConnections(
         generation: Int,
         listenerSocket: ServerSocket,
@@ -327,7 +325,7 @@ internal class DikcizMcpControlPlane private constructor(
                 }
                 try {
                     Thread.sleep(acceptBackoffMilliseconds(consecutiveFailures))
-                } catch (interrupted: InterruptedException) {
+                } catch (ignored: InterruptedException) {
                     Thread.currentThread().interrupt()
                     return
                 }
@@ -345,7 +343,7 @@ internal class DikcizMcpControlPlane private constructor(
                         connectionSockets.remove(socket)
                     }
                 }
-            } catch (_: RejectedExecutionException) {
+            } catch (ignored: RejectedExecutionException) {
                 if (!isRunning.get() || generation != listenerGeneration) {
                     connectionSockets.remove(socket)
                     DikcizWorkerGuard.closeQuietly(socket)
@@ -367,12 +365,20 @@ internal class DikcizMcpControlPlane private constructor(
                                 connectionSockets.remove(socket)
                             }
                         }
-                    } catch (_: RuntimeException) {
+                    } catch (exception: RuntimeException) {
+                        logger.warn(
+                            EVENT_MCP_REQUEST_REJECTED,
+                            mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
+                        )
                         connectionSockets.remove(socket)
                         DikcizWorkerGuard.closeQuietly(socket)
                     }
                 }
-            } catch (_: RuntimeException) {
+            } catch (exception: RuntimeException) {
+                logger.warn(
+                    EVENT_MCP_REQUEST_REJECTED,
+                    mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
+                )
                 connectionSockets.remove(socket)
                 DikcizWorkerGuard.closeQuietly(socket)
             }
@@ -394,7 +400,7 @@ internal class DikcizMcpControlPlane private constructor(
             output.write(BUSY_RESPONSE_BYTES)
             output.flush()
             runCatching { socket.shutdownOutput() }
-        } catch (_: IOException) {
+        } catch (ignored: IOException) {
             // Peer already closed or timed out before reading 503.
         } finally {
             DikcizWorkerGuard.closeQuietly(socket)
@@ -443,6 +449,8 @@ internal class DikcizMcpControlPlane private constructor(
             ACCEPT_BACKOFF_MAX_MILLISECONDS,
         )
 
+    // detekt: boundary - any request failure is logged by class and answered 500; the connection closes in finally, never escapes the worker
+    @Suppress("TooGenericExceptionCaught")
     private fun handleConnection(socket: Socket) {
         // Every write/flush below can throw IOException when the
         // client disconnects or times out mid-response (broken
@@ -464,8 +472,8 @@ internal class DikcizMcpControlPlane private constructor(
                     ),
                 )
                 validateOrigin(parsed.headers)
-                validateRemoteAuthorization(parsed.headers)
-                handleRequest(parsed, output, socket)
+                val access = validateRemoteAuthorization(parsed.headers)
+                handleRequest(parsed, output, socket, access)
             } catch (exception: McpHttpException) {
                 logger.warn(
                     EVENT_MCP_REQUEST_REJECTED,
@@ -518,12 +526,12 @@ internal class DikcizMcpControlPlane private constructor(
     ) {
         try {
             writeError(output, statusCode, message, headers)
-        } catch (_: IOException) {
+        } catch (ignored: IOException) {
             // Client disconnected before the error could be sent.
         }
     }
 
-    private fun handleRequest(request: HttpRequest, output: BufferedOutputStream, connection: Socket) {
+    private fun handleRequest(request: HttpRequest, output: BufferedOutputStream, connection: Socket, access: DikcizRemoteAccess) {
         if (request.path == HTTP_COMMAND_PATH) {
             if (request.method != HTTP_METHOD_POST) {
                 writeResponse(output, HTTP_STATUS_METHOD_NOT_ALLOWED, null, mapOf(HEADER_ALLOW to HTTP_METHOD_POST))
@@ -535,13 +543,13 @@ internal class DikcizMcpControlPlane private constructor(
             val command = try {
                 JSONObject(String(request.body, StandardCharsets.UTF_8))
             } catch (exception: JSONException) {
-                throw McpHttpException(HTTP_STATUS_BAD_REQUEST, REASON_INVALID_JSON, MESSAGE_INVALID_JSON)
+                throw McpHttpException(HTTP_STATUS_BAD_REQUEST, REASON_INVALID_JSON, MESSAGE_INVALID_JSON, cause = exception)
             }
             if (command.optString(DikcizAutomationControlPlane.KEY_TYPE) in setOf(DikcizShellStreams.TYPE_START, DikcizShellStreams.TYPE_STOP)) {
-                handleHttpStream(command, request, output, connection)
+                handleHttpStream(command, request, output, connection, access)
                 return
             }
-            val response = executeHttpCommand(command, request.headers[HEADER_AUTHORIZATION], false, true)
+            val response = executeHttpCommand(command, request.headers[HEADER_AUTHORIZATION], false, true, access)
             val document = JSONObject(response)
             writeJson(output, document)
             if (document.optString(DikcizAutomationControlPlane.KEY_TYPE) == DikcizAutomationControlPlane.TYPE_RESULT) {
@@ -557,16 +565,16 @@ internal class DikcizMcpControlPlane private constructor(
         }
         when (request.method) {
             HTTP_METHOD_GET -> writeMethodNotAllowed(output)
-            HTTP_METHOD_DELETE -> deleteSession(request, output)
-            HTTP_METHOD_POST -> postMessage(request, output, connection)
+            HTTP_METHOD_DELETE -> deleteSession(request, output, access)
+            HTTP_METHOD_POST -> postMessage(request, output, connection, access)
             else -> writeMethodNotAllowed(output)
         }
     }
 
-    private fun deleteSession(request: HttpRequest, output: BufferedOutputStream) {
+    private fun deleteSession(request: HttpRequest, output: BufferedOutputStream, access: DikcizRemoteAccess) {
         val sessionID = request.headers[HEADER_MCP_SESSION_ID]
             ?: throw McpHttpException(HTTP_STATUS_BAD_REQUEST, REASON_SESSION_REQUIRED, MESSAGE_SESSION_REQUIRED)
-        requireSession(request.headers)
+        requireSession(request.headers, access)
         if (sessions.remove(sessionID) == null) {
             throw McpHttpException(HTTP_STATUS_NOT_FOUND, REASON_UNKNOWN_SESSION, MESSAGE_UNKNOWN_SESSION)
         }
@@ -576,12 +584,12 @@ internal class DikcizMcpControlPlane private constructor(
         writeResponse(output, HTTP_STATUS_NO_CONTENT, null)
     }
 
-    private fun postMessage(request: HttpRequest, output: BufferedOutputStream, connection: Socket) {
+    private fun postMessage(request: HttpRequest, output: BufferedOutputStream, connection: Socket, access: DikcizRemoteAccess) {
         validatePostHeaders(request.headers)
         val message = parseMessage(request.body)
         val method = message.requireMcpString(KEY_METHOD)
         if (method == METHOD_INITIALIZE) {
-            initialize(message, request.headers, output)
+            initialize(message, request.headers, output, access)
             return
         }
         val stateless = !request.headers.containsKey(HEADER_MCP_SESSION_ID)
@@ -589,7 +597,7 @@ internal class DikcizMcpControlPlane private constructor(
             if (!validateModernRequest(message, request.headers, output)) return
             McpSession(PROTOCOL_VERSION).apply { isInitialized.set(true) }
         } else {
-            requireSession(request.headers).also { validateProtocolVersion(message, request.headers, it) }
+            requireSession(request.headers, access).also { validateProtocolVersion(message, request.headers, it) }
         }
         session.touch()
         when (method) {
@@ -598,7 +606,7 @@ internal class DikcizMcpControlPlane private constructor(
                 jsonRpcSuccess(
                     message.requireID(),
                     discovery(
-                        requireAccess(request.headers[HEADER_AUTHORIZATION]),
+                        requireCurrentAccess(access),
                     ),
                 ),
             )
@@ -621,7 +629,7 @@ internal class DikcizMcpControlPlane private constructor(
                     output,
                     toolsListResponse(
                         message,
-                        requireAccess(request.headers[HEADER_AUTHORIZATION]),
+                        requireCurrentAccess(access),
                     ),
                 )
             }
@@ -635,7 +643,7 @@ internal class DikcizMcpControlPlane private constructor(
                     output,
                     resourceResponse(
                         message, method,
-                        requireAccess(request.headers[HEADER_AUTHORIZATION]),
+                        requireCurrentAccess(access),
                     ),
                 )
             }
@@ -644,10 +652,10 @@ internal class DikcizMcpControlPlane private constructor(
                 requireInitialized(session)
                 val toolName = normalizeToolName(message.requireObject(KEY_PARAMS).requireMcpString(KEY_NAME))
                 if (toolName in setOf(TOOL_SHELL_STREAM, TOOL_SHELL_STREAM_STOP)) {
-                    handleStreamingTool(message, request, session, output, connection)
+                    handleStreamingTool(message, request, session, output, connection, access)
                     return
                 }
-                val result = callTool(message, request.headers[HEADER_AUTHORIZATION])
+                val result = callTool(message, request.headers[HEADER_AUTHORIZATION], access)
                 writeJson(output, jsonRpcSuccess(message.requireID(), result))
                 if (!result.optBoolean(KEY_IS_ERROR)) {
                     val toolName = normalizeToolName(message.getJSONObject(KEY_PARAMS).getString(KEY_NAME))
@@ -666,11 +674,11 @@ internal class DikcizMcpControlPlane private constructor(
         }
     }
 
-    private fun handleHttpStream(rawCommand: JSONObject, request: HttpRequest, output: BufferedOutputStream, connection: Socket) {
+    private fun handleHttpStream(rawCommand: JSONObject, request: HttpRequest, output: BufferedOutputStream, connection: Socket, access: DikcizRemoteAccess) {
         val requestID = rawCommand.optString(DikcizAutomationControlPlane.KEY_REQUEST_ID)
         try {
             val command = DikcizPermissionRequests.operation(rawCommand)
-            val streamAccess = requireAccess(request.headers[HEADER_AUTHORIZATION])
+            val streamAccess = requireCurrentAccess(access)
             streamAccess
                 .requireCommand(command.getString(DikcizAutomationControlPlane.KEY_TYPE), command)
             if (requestID.length != 36 || runCatching { UUID.fromString(requestID).toString() }.getOrNull() != requestID) {
@@ -691,9 +699,9 @@ internal class DikcizMcpControlPlane private constructor(
                 writeJson(output, streamEnvelope(requestID, shellStreams.stop(owner, command), false))
                 return
             }
-            dispatchCommand(DikcizPermissionRequests.command(DikcizShellStreams.TYPE_START, rawCommand), request.headers[HEADER_AUTHORIZATION])
+            dispatchCommand(DikcizPermissionRequests.command(DikcizShellStreams.TYPE_START, rawCommand), streamAccess)
             val stream = shellStreams.open(owner, command)
-            val isAuthorized = authGate.authorizationMonitor(request.headers[HEADER_AUTHORIZATION])
+            val isAuthorized = { streamAccess.isCurrent() }
             streamingSockets.add(connection)
             try {
                 writeStreamHeaders(output)
@@ -716,7 +724,7 @@ internal class DikcizMcpControlPlane private constructor(
         }
     }
 
-    private fun handleStreamingTool(message: JSONObject, request: HttpRequest, session: McpSession, output: BufferedOutputStream, connection: Socket) {
+    private fun handleStreamingTool(message: JSONObject, request: HttpRequest, session: McpSession, output: BufferedOutputStream, connection: Socket, access: DikcizRemoteAccess) {
         val requestID = message.requireID()
         val params = message.requireObject(KEY_PARAMS)
         val stop = normalizeToolName(params.getString(KEY_NAME)) == TOOL_SHELL_STREAM_STOP
@@ -730,7 +738,7 @@ internal class DikcizMcpControlPlane private constructor(
             else HTTP_STREAM_OWNER_PREFIX + (request.headers[HEADER_AUTHORIZATION] ?: HTTP_ANONYMOUS_OWNER)
         try {
             val arguments = DikcizPermissionRequests.operation(rawArguments)
-            val streamAccess = requireAccess(request.headers[HEADER_AUTHORIZATION])
+            val streamAccess = requireCurrentAccess(access)
             streamAccess
                 .requireCommand(if (stop) DikcizShellStreams.TYPE_STOP else DikcizShellStreams.TYPE_START, arguments)
             DikcizShellStreams.validate(arguments, stop)
@@ -747,9 +755,9 @@ internal class DikcizMcpControlPlane private constructor(
             if (level !in STREAM_LOG_LEVELS) {
                 throw DikcizAutomationRequestException(DikcizAutomationControlPlane.ERROR_VALIDATION_FAILED, MESSAGE_STREAM_LOG_OPT_IN)
             }
-            dispatchCommand(DikcizPermissionRequests.command(DikcizShellStreams.TYPE_START, rawArguments), request.headers[HEADER_AUTHORIZATION])
+            dispatchCommand(DikcizPermissionRequests.command(DikcizShellStreams.TYPE_START, rawArguments), streamAccess)
             val stream = shellStreams.open(owner, arguments)
-            val isAuthorized = authGate.authorizationMonitor(request.headers[HEADER_AUTHORIZATION])
+            val isAuthorized = { streamAccess.isCurrent() }
             streamingSockets.add(connection)
             try {
                 writeStreamHeaders(output)
@@ -814,7 +822,7 @@ internal class DikcizMcpControlPlane private constructor(
         }
     }
 
-    private fun initialize(message: JSONObject, headers: Map<String, String>, output: BufferedOutputStream) {
+    private fun initialize(message: JSONObject, headers: Map<String, String>, output: BufferedOutputStream, access: DikcizRemoteAccess) {
         if (headers.containsKey(HEADER_MCP_SESSION_ID)) {
             throw McpHttpException(HTTP_STATUS_BAD_REQUEST, REASON_UNEXPECTED_SESSION, MESSAGE_UNEXPECTED_SESSION)
         }
@@ -858,7 +866,7 @@ internal class DikcizMcpControlPlane private constructor(
             }
         }
         val sessionID = UUID.randomUUID().toString()
-        sessions[sessionID] = McpSession(negotiatedVersion, authGate.resolve(headers[HEADER_AUTHORIZATION])?.id)
+        sessions[sessionID] = McpSession(negotiatedVersion, access.id)
         publishSessionStats()
         logger.info(EVENT_MCP_SESSION_CREATED)
         val result = JSONObject()
@@ -907,8 +915,8 @@ internal class DikcizMcpControlPlane private constructor(
                     getJSONObject(KEY_ERROR).put(KEY_DATA, JSONObject().put(DikcizMcpResources.KEY_URI, uri))
                 }
             }
-        } catch (exception: DikcizAutomationRequestException) {
-            // Revoked between requireAccess and the resource read:
+        } catch (ignored: DikcizAutomationRequestException) {
+            // Revoked between the gate check and the resource read:
             // fail closed as unauthorized, never a 500.
             jsonRpcError(
                 requestID, DikcizMcpResources.JSON_RPC_INVALID_PARAMS,
@@ -979,7 +987,9 @@ internal class DikcizMcpControlPlane private constructor(
         }
     }
 
-    private fun callTool(message: JSONObject, authorization: String?, readOnly: Boolean = false, remote: Boolean = true): JSONObject {
+    // detekt: boundary - any tool failure is logged by class and converted to an internal-error tool failure; typed rejections handled above
+    @Suppress("TooGenericExceptionCaught")
+    private fun callTool(message: JSONObject, authorization: String?, access: DikcizRemoteAccess, readOnly: Boolean = false, remote: Boolean = true): JSONObject {
         val params = message.requireObject(KEY_PARAMS)
         val toolName = normalizeToolName(params.requireMcpString(KEY_NAME))
         val commandType = TOOL_COMMANDS[toolName]
@@ -1014,7 +1024,7 @@ internal class DikcizMcpControlPlane private constructor(
             val command = JSONObject(rawArguments.toString())
                 .put(DikcizAutomationControlPlane.KEY_TYPE, commandType)
                 .put(DikcizAutomationControlPlane.KEY_REQUEST_ID, UUID.randomUUID().toString())
-            val response = JSONObject(executeHttpCommand(command, authorization, readOnly, remote))
+            val response = JSONObject(executeHttpCommand(command, authorization, readOnly, remote, access))
             if (response.optString(DikcizAutomationControlPlane.KEY_TYPE) == DikcizAutomationControlPlane.TYPE_ERROR) {
                 return toolFailure(
                     response.getString(DikcizAutomationControlPlane.KEY_MESSAGE),
@@ -1100,20 +1110,16 @@ internal class DikcizMcpControlPlane private constructor(
             .put(KEY_IS_ERROR, true)
     }
 
+    // Stream-start dispatch only: both callers pass
+    // DikcizShellStreams.TYPE_START. Ordinary tool commands
+    // (including waitFor and the remote-auth types) route
+    // through executeHttpCommand into the automation plane,
+    // which owns those branches; do not re-add copies here.
     private fun dispatchCommand(
         command: DikcizAutomationCommand,
-        authorization: String?,
+        access: DikcizRemoteAccess,
     ): JSONObject {
-        val access = authGate.resolve(authorization)
-            ?: throw DikcizAutomationRequestException("remote_auth_required", "A valid remote credential is required")
         access.requireCommand(command.type, command.request)
-        if (command.type in DikcizAutomationControlPlane.REMOTE_AUTH_COMMAND_TYPES) {
-            try {
-                return authGate.executeRemoteCommand(command.type, authorization)
-            } catch (exception: DikcizRemoteAccessAuthException) {
-                throw DikcizAutomationRequestException(exception.code, exception.message.orEmpty())
-            }
-        }
         val actor = DikcizActor.token(access)
         // Full pipeline (grant + safe mode + policy), not only the
         // remote-grant check above, under the command's
@@ -1123,9 +1129,6 @@ internal class DikcizMcpControlPlane private constructor(
             actor, command.type, command.request,
             executionId = command.executionId,
         )
-        if (command.type == DikcizAutomationControlPlane.TYPE_WAIT_FOR) {
-            return waitForAutomationView(command.copy(access = access, actor = actor))
-        }
         val effective = command.copy(access = access, actor = actor)
         val result = if (target.requiresMainThread(effective)) {
             callOnMain { DikcizActorContext.withActor(actor) { target.execute(effective) } }
@@ -1133,53 +1136,6 @@ internal class DikcizMcpControlPlane private constructor(
             DikcizActorContext.withActor(actor) { target.execute(effective) }
         }
         return target.completeResult(result)
-    }
-
-    private fun waitForAutomationView(command: DikcizAutomationCommand): JSONObject {
-        val semanticID = command.request.getString(DikcizAutomationControlPlane.KEY_SEMANTIC_ID)
-        val timeoutMilliseconds = command.request.getInt(DikcizAutomationControlPlane.KEY_TIMEOUT_MILLISECONDS)
-        val deadlineMilliseconds = SystemClock.elapsedRealtime() + timeoutMilliseconds
-        var snapshot: JSONObject
-        while (true) {
-            snapshot = callOnMain {
-                DikcizActorContext.withActor(
-                    command.actor ?: command.access?.let(DikcizActor::token),
-                ) { target.snapshot() }
-            }
-            val node = snapshot.optJSONArray(DikcizAutomationControlPlane.KEY_NODES)
-                ?.let { nodes ->
-                    (0 until nodes.length())
-                        .asSequence()
-                        .mapNotNull(nodes::optJSONObject)
-                        .firstOrNull { candidate ->
-                            candidate.optString(DikcizAutomationControlPlane.KEY_SEMANTIC_ID) == semanticID
-                        }
-                }
-            if (node != null) {
-                return JSONObject()
-                    .put(DikcizAutomationControlPlane.KEY_FOUND, true)
-                    .put(DikcizAutomationControlPlane.KEY_NODE, node)
-                    .put(DikcizAutomationControlPlane.KEY_SNAPSHOT, snapshot)
-            }
-            val remainingMilliseconds = deadlineMilliseconds - SystemClock.elapsedRealtime()
-            if (remainingMilliseconds <= 0) {
-                return JSONObject()
-                    .put(DikcizAutomationControlPlane.KEY_FOUND, false)
-                    .put(DikcizAutomationControlPlane.KEY_SEMANTIC_ID, semanticID)
-                    .put(DikcizAutomationControlPlane.KEY_SNAPSHOT, snapshot)
-            }
-            try {
-                Thread.sleep(
-                    minOf(DikcizAutomationControlPlane.WAIT_POLL_INTERVAL_MILLISECONDS, remainingMilliseconds),
-                )
-            } catch (_: InterruptedException) {
-                Thread.currentThread().interrupt()
-                throw DikcizAutomationRequestException(
-                    DikcizAutomationControlPlane.ERROR_TIMEOUT,
-                    DikcizAutomationControlPlane.MESSAGE_WAIT_INTERRUPTED,
-                )
-            }
-        }
     }
 
     private fun validatePostHeaders(headers: Map<String, String>) {
@@ -1200,33 +1156,43 @@ internal class DikcizMcpControlPlane private constructor(
         throw McpHttpException(HTTP_STATUS_FORBIDDEN, REASON_ORIGIN, MESSAGE_ORIGIN)
     }
 
-    private fun requireAccess(authorization: String?): DikcizRemoteAccess =
-        authGate.resolve(authorization)
-            ?: run {
-                DikcizAudit.noteUnauthenticated("mcp")
-                throw McpHttpException(HTTP_STATUS_UNAUTHORIZED, REASON_AUTHORIZATION, MESSAGE_REMOTE_AUTH_REQUIRED, REMOTE_AUTH_CHALLENGE_HEADER)
-            }
-
-    private fun validateRemoteAuthorization(headers: Map<String, String>) {
-        if (authGate.acceptsAuthorization(headers[HEADER_AUTHORIZATION])) {
-            return
+    /**
+     * The gate already resolved this request's credential once;
+     * where the old code resolved it again before use, re-check
+     * currency instead. Revocation/rotation/pausing between the
+     * gate and here still fails closed with the same 401.
+     */
+    private fun requireCurrentAccess(access: DikcizRemoteAccess): DikcizRemoteAccess {
+        if (!access.isCurrent()) {
+            DikcizAudit.noteUnauthenticated("mcp")
+            throw McpHttpException(HTTP_STATUS_UNAUTHORIZED, REASON_AUTHORIZATION, MESSAGE_REMOTE_AUTH_REQUIRED, REMOTE_AUTH_CHALLENGE_HEADER)
         }
-        DikcizAudit.noteUnauthenticated("mcp")
-        throw McpHttpException(
-            HTTP_STATUS_UNAUTHORIZED,
-            REASON_AUTHORIZATION,
-            MESSAGE_REMOTE_AUTH_REQUIRED,
-            REMOTE_AUTH_CHALLENGE_HEADER,
-        )
+        return access
     }
 
-    private fun requireSession(headers: Map<String, String>): McpSession {
+    private fun validateRemoteAuthorization(headers: Map<String, String>): DikcizRemoteAccess =
+        authGate.resolve(headers[HEADER_AUTHORIZATION])
+            ?: run {
+                DikcizAudit.noteUnauthenticated("mcp")
+                throw McpHttpException(
+                    HTTP_STATUS_UNAUTHORIZED,
+                    REASON_AUTHORIZATION,
+                    MESSAGE_REMOTE_AUTH_REQUIRED,
+                    REMOTE_AUTH_CHALLENGE_HEADER,
+                )
+            }
+
+    private fun requireSession(headers: Map<String, String>, access: DikcizRemoteAccess): McpSession {
         cleanExpiredSessions()
         val sessionID = headers[HEADER_MCP_SESSION_ID]
             ?: throw McpHttpException(HTTP_STATUS_BAD_REQUEST, REASON_SESSION_REQUIRED, MESSAGE_SESSION_REQUIRED)
         val session = sessions[sessionID]
             ?: throw McpHttpException(HTTP_STATUS_NOT_FOUND, REASON_UNKNOWN_SESSION, MESSAGE_UNKNOWN_SESSION)
-        if (session.identity != authGate.resolve(headers[HEADER_AUTHORIZATION])?.id) {
+        // Identity binding plus currency: a credential revoked
+        // or rotated since the gate (or since initialize) gets
+        // the same unknown-session answer a fresh resolve
+        // returning null produced before.
+        if (session.identity != access.id || !access.isCurrent()) {
             throw McpHttpException(HTTP_STATUS_NOT_FOUND, REASON_UNKNOWN_SESSION, MESSAGE_UNKNOWN_SESSION)
         }
         return session
@@ -1316,8 +1282,8 @@ internal class DikcizMcpControlPlane private constructor(
                 try {
                     val bytes = Base64.getDecoder().decode(headerName.removePrefix(HEADER_BASE64_PREFIX).removeSuffix(HEADER_BASE64_SUFFIX))
                     StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString()
-                } catch (_: IllegalArgumentException) { return reject(JSON_RPC_HEADER_MISMATCH, "Invalid encoded Mcp-Name header") }
-                  catch (_: java.nio.charset.CharacterCodingException) { return reject(JSON_RPC_HEADER_MISMATCH, "Invalid UTF-8 Mcp-Name header") }
+                } catch (ignored: IllegalArgumentException) { return reject(JSON_RPC_HEADER_MISMATCH, "Invalid encoded Mcp-Name header") }
+                  catch (ignored: java.nio.charset.CharacterCodingException) { return reject(JSON_RPC_HEADER_MISMATCH, "Invalid UTF-8 Mcp-Name header") }
             } else headerName
             if (decoded != bodyName) return reject(JSON_RPC_HEADER_MISMATCH, "Mcp-Name header must match the request body")
         }
@@ -1470,7 +1436,7 @@ internal class DikcizMcpControlPlane private constructor(
         val message = try {
             JSONObject(String(body, StandardCharsets.UTF_8))
         } catch (exception: JSONException) {
-            throw McpHttpException(HTTP_STATUS_BAD_REQUEST, REASON_INVALID_JSON, MESSAGE_INVALID_JSON)
+            throw McpHttpException(HTTP_STATUS_BAD_REQUEST, REASON_INVALID_JSON, MESSAGE_INVALID_JSON, cause = exception)
         }
         if (message.optString(KEY_JSON_RPC) != JSON_RPC_VERSION) {
             throw McpHttpException(HTTP_STATUS_BAD_REQUEST, REASON_INVALID_JSON_RPC, MESSAGE_INVALID_JSON_RPC)
@@ -1586,6 +1552,8 @@ internal class DikcizMcpControlPlane private constructor(
             .put(KEY_ERROR, JSONObject().put(KEY_CODE, code).put(KEY_MESSAGE, message))
     }
 
+    // detekt: boundary-rethrow - any main-thread failure is captured and rethrown unchanged on the caller thread; Throwable is deliberate
+    @Suppress("TooGenericExceptionCaught")
     private fun <T> callOnMain(action: () -> T): T {
         if (mainThread.isOnMainThread()) {
             return action()
@@ -1724,7 +1692,8 @@ internal class DikcizMcpControlPlane private constructor(
         val reason: String,
         message: String,
         val responseHeaders: Map<String, String> = emptyMap(),
-    ) : IllegalArgumentException(message)
+        cause: Throwable? = null,
+    ) : IllegalArgumentException(message, cause)
 
     companion object {
         // ---- P-2 gzip / P-3 session hygiene (pure, tested) ----
@@ -2097,7 +2066,7 @@ internal class DikcizMcpControlPlane private constructor(
             target: DikcizAutomationTarget,
             logger: DikcizLogger,
             authGate: AuthGate,
-            executeHttpCommand: (JSONObject, String?, Boolean, Boolean) -> String,
+            executeHttpCommand: (JSONObject, String?, Boolean, Boolean, DikcizRemoteAccess?) -> String,
             serverVersion: String = SERVER_VERSION,
             resourceProvider: ResourceProvider = object : ResourceProvider {
                 override fun list(
@@ -2551,8 +2520,8 @@ internal class DikcizMcpControlPlane private constructor(
                 listOf(
                     ToolArgument("action", "Inner action object: {type, request} with the inner command type and its fields.", SCHEMA_TYPE_OBJECT, true),
                     ToolArgument("postcondition", "Postcondition object: {kind, packageName?, pageId?, semanticId?, text?, revision?, changedFromActionStart?, field?, value?}.", SCHEMA_TYPE_OBJECT, true),
-                    ToolArgument(DikcizAutomationControlPlane.KEY_TIMEOUT_MILLISECONDS, "Postcondition timeout, 100 to 60000 ms. Defaults to 5000.", SCHEMA_TYPE_INTEGER, false, minimum = 100, maximum = 60000, defaultValue = 5000),
-                    ToolArgument("pollIntervalMilliseconds", "Postcondition poll interval, 50 to 5000 ms. Defaults to 250.", SCHEMA_TYPE_INTEGER, false, minimum = 50, maximum = 5000, defaultValue = 250),
+                    ToolArgument(DikcizAutomationControlPlane.KEY_TIMEOUT_MILLISECONDS, "Postcondition timeout, ${DikcizVerifiedAction.MINIMUM_TIMEOUT_MILLISECONDS} to ${DikcizVerifiedAction.MAXIMUM_TIMEOUT_MILLISECONDS} ms. Defaults to ${DikcizVerifiedAction.DEFAULT_TIMEOUT_MILLISECONDS}.", SCHEMA_TYPE_INTEGER, false, minimum = DikcizVerifiedAction.MINIMUM_TIMEOUT_MILLISECONDS, maximum = DikcizVerifiedAction.MAXIMUM_TIMEOUT_MILLISECONDS, defaultValue = DikcizVerifiedAction.DEFAULT_TIMEOUT_MILLISECONDS),
+                    ToolArgument("pollIntervalMilliseconds", "Postcondition poll interval, ${DikcizVerifiedAction.MINIMUM_POLL_INTERVAL_MILLISECONDS} to ${DikcizVerifiedAction.MAXIMUM_POLL_INTERVAL_MILLISECONDS} ms. Defaults to ${DikcizVerifiedAction.DEFAULT_POLL_INTERVAL_MILLISECONDS}.", SCHEMA_TYPE_INTEGER, false, minimum = DikcizVerifiedAction.MINIMUM_POLL_INTERVAL_MILLISECONDS, maximum = DikcizVerifiedAction.MAXIMUM_POLL_INTERVAL_MILLISECONDS, defaultValue = DikcizVerifiedAction.DEFAULT_POLL_INTERVAL_MILLISECONDS),
                 ),
                 false,
             ),
@@ -2638,7 +2607,7 @@ internal class DikcizMcpControlPlane private constructor(
                     "autoHide (default) floats it over the page taking no layout space and fades it after page changes, hidden removes it. Both axes use the same mode; a rail appears only when its axis has at least two pages. chromeShortcuts replaces the whole bottom mini-shortcut row " +
                     "(0 to 8 entries; empty hides the row unless page indicators are also hidden, in which case one launcher-control pill stays as a touch path to settings): each entry is {kind:app, component, label?} with a component from " +
                     "frecency_app_catalogue, {kind:action, action:appDrawer|pageSearch|assistant|launcherControl, label?}, " +
-                    "{kind:toggle, toggle:mcp|tsnet|accessibilityGate|notificationGate|doNotDisturb|flashlight|safeMode|shizuku|termux|tasker, label?} quick-toggle tile with live state, or {kind:page, pageId, label?}. " +
+                    "{kind:toggle, toggle:mcp|tsnet|accessibilityGate|notificationGate|doNotDisturb|flashlight|safeMode|shizuku|termux|tasker|connectivityCheck, label?} quick-toggle tile with live state, or {kind:page, pageId, label?}. " +
                     "Saved under launcher.chrome; builds before 0.40.0 preserve but ignore it. Blocked in safe mode.",
                 listOf(
                     ToolArgument(DikcizAutomationControlPlane.KEY_DOCK_MODE, "Dock row mode: static, recents, frecency or predictive.", SCHEMA_TYPE_STRING, false, maximumLength = 32),
@@ -2662,7 +2631,7 @@ internal class DikcizMcpControlPlane private constructor(
                                     .put("kind", JSONObject().put(KEY_TYPE, SCHEMA_TYPE_STRING).put(KEY_DESCRIPTION, "app, action, toggle or page."))
                                     .put("component", JSONObject().put(KEY_TYPE, SCHEMA_TYPE_STRING).put(KEY_DESCRIPTION, "Launchable component for kind app, from frecency_app_catalogue."))
                                     .put("action", JSONObject().put(KEY_TYPE, SCHEMA_TYPE_STRING).put(KEY_DESCRIPTION, "Built-in action for kind action: appDrawer, pageSearch, assistant or launcherControl."))
-                                    .put("toggle", JSONObject().put(KEY_TYPE, SCHEMA_TYPE_STRING).put(KEY_DESCRIPTION, "Quick toggle for kind toggle: mcp, tsnet, accessibilityGate, notificationGate, doNotDisturb, flashlight, safeMode, shizuku, termux or tasker."))
+                                    .put("toggle", JSONObject().put(KEY_TYPE, SCHEMA_TYPE_STRING).put(KEY_DESCRIPTION, "Quick toggle for kind toggle: mcp, tsnet, accessibilityGate, notificationGate, doNotDisturb, flashlight, safeMode, shizuku, termux, tasker or connectivityCheck."))
                                     .put("pageId", JSONObject().put(KEY_TYPE, SCHEMA_TYPE_STRING).put(KEY_DESCRIPTION, "Launcher page ID for kind page."))
                                     .put("label", JSONObject().put(KEY_TYPE, SCHEMA_TYPE_STRING).put(KEY_DESCRIPTION, "Optional accessible label override.")),
                             )

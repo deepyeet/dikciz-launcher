@@ -18,9 +18,11 @@ import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import org.json.JSONException
 import org.json.JSONObject
@@ -63,7 +65,8 @@ internal class DikcizAutomationRequestException(
     val code: String,
     message: String,
     val permissionRequest: JSONObject? = null,
-) : IllegalArgumentException(message)
+    cause: Throwable? = null,
+) : IllegalArgumentException(message, cause)
 
 /**
  * Restart request shape: safeMode is optional, so it is allowed but not
@@ -76,6 +79,101 @@ internal object DikcizRestartCommandKeys {
         DikcizAutomationControlPlane.KEY_TYPE,
     )
     val ALLOWED: Set<String> = REQUIRED + DikcizAutomationControlPlane.KEY_SAFE_MODE
+}
+
+/**
+ * Client slots reserved at accept time (OD-10 B2). The cap used to
+ * be checked against the established-client set, which only grows
+ * after the handshake (10 s timeout plus bcrypt), so a connection
+ * flood spawned unbounded pre-auth threads/FDs. Reserving here
+ * counts in-flight handshakes against
+ * [DikcizAutomationControlPlane.MAXIMUM_CLIENT_COUNT]; the slot is
+ * released when the handler finishes (handshake failure, dispatch
+ * rejection, or disconnect). One instance per listener generation,
+ * so a handler outliving stop() releases into its own generation
+ * and cannot eat a restarted listener's slots. Pure and
+ * unit-testable without the control plane companion.
+ */
+internal class DikcizAutomationClientSlots(private val capacity: Int) {
+    private val reserved = AtomicInteger()
+
+    fun tryReserve(): Boolean {
+        while (true) {
+            val current = reserved.get()
+            if (current >= capacity) {
+                return false
+            }
+            if (reserved.compareAndSet(current, current + 1)) {
+                return true
+            }
+        }
+    }
+
+    fun release() {
+        // Floor at zero: a double release must never drive the
+        // count negative and silently widen the cap.
+        reserved.updateAndGet { current -> maxOf(0, current - 1) }
+    }
+
+    fun reservedCount(): Int = reserved.get()
+}
+
+/**
+ * Bounded worker pool for the automation plane (OD-10 B2),
+ * mirroring the MCP plane's bounded pool + queue + AbortPolicy.
+ * Legitimate concurrent tasks are capped by construction: one
+ * reader and one writer per client slot, plus the shell-stream
+ * cap. The queue only absorbs transient overlap (a disconnecting
+ * writer lingers up to its poll timeout while its replacement
+ * starts); overflow rejects, and the accept path closes that
+ * socket instead of queueing pre-auth work without bound. No
+ * rejector pool: unlike MCP's 503 write, rejecting here is a
+ * plain close, which never blocks the accept thread. Pure
+ * factory so the bound is unit-testable off-device.
+ */
+internal object DikcizAutomationWorkerPool {
+    const val MAXIMUM_THREAD_COUNT =
+        DikcizAutomationControlPlane.MAXIMUM_CLIENT_COUNT * 2 +
+            DikcizShellStreams.MAXIMUM_STREAM_COUNT
+    const val QUEUE_CAPACITY =
+        DikcizAutomationControlPlane.MAXIMUM_CLIENT_COUNT * 2
+
+    fun create(logger: DikcizLogger): ThreadPoolExecutor =
+        ThreadPoolExecutor(
+            MAXIMUM_THREAD_COUNT,
+            MAXIMUM_THREAD_COUNT,
+            0L,
+            TimeUnit.MILLISECONDS,
+            ArrayBlockingQueue(QUEUE_CAPACITY),
+            DikcizWorkerGuard.threadFactory(
+                DikcizAutomationControlPlane.THREAD_NAME_PREFIX,
+                logger,
+                DikcizAutomationControlPlane.EVENT_WORKER_FAILED,
+            ),
+            ThreadPoolExecutor.AbortPolicy(),
+        )
+}
+
+/**
+ * waitFor poll schedule (OD-10 B2). The target API exposes only a
+ * full snapshot (no semantic-ID registry or existence check), and
+ * the result contract returns that snapshot, so each poll still
+ * builds one on the main thread; polling it every 50 ms for a
+ * full timeout was ~100 snapshot builds. The interval now doubles
+ * from the original 50 ms to a 500 ms cap (~14 polls over the 5 s
+ * maximum timeout), trading worst-case detection latency of
+ * 500 ms for the main-thread savings. First poll stays immediate
+ * and the final sleep is clamped to the deadline, so timeout and
+ * result semantics are unchanged.
+ */
+internal object DikcizWaitPollSchedule {
+    const val INITIAL_INTERVAL_MILLISECONDS =
+        DikcizAutomationControlPlane.WAIT_POLL_INTERVAL_MILLISECONDS
+    const val MAXIMUM_INTERVAL_MILLISECONDS =
+        DikcizAutomationControlPlane.WAIT_POLL_MAXIMUM_INTERVAL_MILLISECONDS
+
+    fun nextIntervalMilliseconds(currentMilliseconds: Long): Long =
+        minOf(currentMilliseconds * 2, MAXIMUM_INTERVAL_MILLISECONDS)
 }
 
 internal class DikcizAutomationControlPlane(
@@ -161,30 +259,66 @@ internal class DikcizAutomationControlPlane(
     private var serverSocket: ServerSocket? = null
 
     @Volatile
-    private var workerPool: ExecutorService? = null
+    private var workerPool: ThreadPoolExecutor? = null
+
+    /**
+     * Every accepted socket from accept() until its handler task
+     * finishes, mirroring the MCP plane. shutdownNow() discards
+     * queued tasks without running them, and pre-handshake clients
+     * are not in [clients] yet, so without this registry stop()
+     * would leak queued and in-flight handshake FDs.
+     */
+    private val connectionSockets = ConcurrentHashMap.newKeySet<Socket>()
 
     @Synchronized
+    // detekt: boundary - any listener bind/pool failure is logged by class, partial state torn down, returns false; escaping would kill Home startup
+    @Suppress("TooGenericExceptionCaught")
     fun start(endpoint: InetSocketAddress): Boolean {
         if (!isRunning.compareAndSet(false, true)) {
             return true
         }
         try {
-            port = endpoint.port
             listenAddress = endpoint.address.hostAddress ?: DikcizControlPorts.DEFAULT_LISTEN_ADDRESS
-            serverSocket = ServerSocket().apply { reuseAddress = true }
-            serverSocket?.bind(endpoint)
-            workerPool = Executors.newCachedThreadPool(
-                DikcizWorkerGuard.threadFactory(
-                    THREAD_NAME_PREFIX, logger, EVENT_WORKER_FAILED,
-                ),
-            )
+            port = endpoint.port
+            val boundSocket = ServerSocket().apply { reuseAddress = true }
+            // Publish before bind so the failure path below closes
+            // it: a bind failure (port in use) must not leak the
+            // socket FD on every heal/retry attempt.
+            serverSocket = boundSocket
+            boundSocket.bind(endpoint)
+            port = boundSocket.localPort
+            val pool = DikcizAutomationWorkerPool.create(logger)
+            workerPool = pool
+            // Fresh slots per listener generation: the accept loop
+            // captures this instance and hands it to each handler,
+            // so a handler outliving stop() releases into its own
+            // generation, never a restarted listener's cap.
+            val slots = DikcizAutomationClientSlots(MAXIMUM_CLIENT_COUNT)
             val generation = ++listenerGeneration
-            val socket = serverSocket
-            val pool = workerPool
-            if (socket == null || pool == null) {
-                throw IllegalStateException("listener did not initialise")
+            // Dedicated accept thread isolated from workerPool and
+            // assigned synchronously before start() returns, so
+            // isListening() never races startup (mirrors MCP B5d)
+            // and a saturated pool cannot starve accepting.
+            val thread = Thread(
+                {
+                    DikcizWorkerGuard.runGuarded(logger, EVENT_WORKER_FAILED) {
+                        acceptClients(generation, boundSocket, pool, slots)
+                    }
+                },
+                "${THREAD_NAME_PREFIX}accept",
+            ).apply {
+                isDaemon = true
+                setUncaughtExceptionHandler { _, throwable ->
+                    runCatching {
+                        logger.error(
+                            EVENT_WORKER_FAILED,
+                            mapOf(FIELD_ERROR_CLASS to throwable::class.java.simpleName),
+                        )
+                    }
+                }
             }
-            pool.execute { acceptClients(generation, socket, pool) }
+            acceptThread = thread
+            thread.start()
             logger.info(
                 EVENT_CONTROL_PLANE_STARTED,
                 mapOf(FIELD_BIND_ADDRESS to listenAddress, FIELD_PORT to port),
@@ -192,10 +326,14 @@ internal class DikcizAutomationControlPlane(
             return true
         } catch (exception: Exception) {
             isRunning.set(false)
+            listenerGeneration += 1
+            acceptThread?.interrupt()
+            acceptThread = null
             DikcizWorkerGuard.closeQuietly(serverSocket)
             serverSocket = null
             workerPool?.shutdownNow()
             workerPool = null
+            closeConnectionSockets()
             logger.error(
                 EVENT_CONTROL_PLANE_START_FAILED,
                 mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName, FIELD_PORT to port),
@@ -210,16 +348,31 @@ internal class DikcizAutomationControlPlane(
             return
         }
         listenerGeneration += 1
+        val accepting = acceptThread
         acceptThread = null
-        shellStreams.close()
         DikcizWorkerGuard.closeQuietly(serverSocket)
         serverSocket = null
+        accepting?.interrupt()
+        shellStreams.close()
         clients.forEach { client -> runCatching { client.close() } }
         clients.clear()
         onClientsChanged?.invoke()
         workerPool?.shutdownNow()
         workerPool = null
+        // After shutdownNow: queued handler tasks are discarded
+        // without running, and in-flight handlers block on socket
+        // reads that interrupt() cannot wake. Closing every
+        // tracked socket releases queued FDs and unblocks
+        // in-flight handshakes/readers. A socket accepted after
+        // this sweep sees the generation change (or a shut-down
+        // pool) and is closed by the accept loop instead.
+        closeConnectionSockets()
         logger.info(EVENT_CONTROL_PLANE_STOPPED)
+    }
+
+    private fun closeConnectionSockets() {
+        connectionSockets.forEach { DikcizWorkerGuard.closeQuietly(it) }
+        connectionSockets.clear()
     }
 
     fun publish(
@@ -305,14 +458,14 @@ internal class DikcizAutomationControlPlane(
     }
 
 
+    // detekt: boundary - accept failures are logged, back off and escalate to rebind; dispatch rejection is logged and closes that socket only
+    @Suppress("TooGenericExceptionCaught")
     private fun acceptClients(
         generation: Int,
         listenerSocket: ServerSocket,
-        pool: ExecutorService,
+        pool: ThreadPoolExecutor,
+        slots: DikcizAutomationClientSlots,
     ) {
-        if (generation == listenerGeneration) {
-            acceptThread = Thread.currentThread()
-        }
         var consecutiveFailures = 0
         while (isRunning.get() && generation == listenerGeneration) {
             val socket = try {
@@ -339,25 +492,62 @@ internal class DikcizAutomationControlPlane(
                 }
                 try {
                     Thread.sleep(acceptBackoffMilliseconds(consecutiveFailures))
-                } catch (interrupted: InterruptedException) {
+                } catch (ignored: InterruptedException) {
                     Thread.currentThread().interrupt()
                     return
                 }
                 continue
             }
             consecutiveFailures = 0
-            if (clients.size >= MAXIMUM_CLIENT_COUNT) {
+            if (!isRunning.get() || generation != listenerGeneration) {
+                // Accepted while stop() was sweeping: this socket
+                // missed closeConnectionSockets, so close it here
+                // instead of dispatching into a dead generation.
+                DikcizWorkerGuard.closeQuietly(socket)
+                return
+            }
+            // Reserve the slot at accept time (OD-10 B2): the cap
+            // covers in-flight handshakes, not just established
+            // clients, so a pre-auth flood is rejected here with a
+            // plain close instead of spawning threads/FDs. The
+            // handler releases the slot on every exit path.
+            if (!slots.tryReserve()) {
                 DikcizWorkerGuard.closeQuietly(socket)
                 logger.warn(EVENT_CLIENT_REJECTED, mapOf(FIELD_REASON to REASON_CLIENT_LIMIT))
                 continue
             }
+            connectionSockets.add(socket)
             try {
                 pool.execute {
-                    DikcizWorkerGuard.runGuarded(logger, EVENT_WORKER_FAILED) {
-                        handleClient(socket)
+                    try {
+                        DikcizWorkerGuard.runGuarded(logger, EVENT_WORKER_FAILED) {
+                            handleClient(socket, pool, slots)
+                        }
+                    } finally {
+                        connectionSockets.remove(socket)
                     }
                 }
+            } catch (ignored: RejectedExecutionException) {
+                // Bounded pool + queue saturated (or shut down):
+                // reject and close, mirroring the MCP plane. The
+                // close never blocks, so no rejector pool is
+                // needed and the accept loop keeps draining.
+                slots.release()
+                connectionSockets.remove(socket)
+                DikcizWorkerGuard.closeQuietly(socket)
+                if (isRunning.get() && generation == listenerGeneration) {
+                    logger.warn(
+                        EVENT_CLIENT_REJECTED,
+                        mapOf(FIELD_REASON to REASON_SERVER_BUSY),
+                    )
+                }
             } catch (exception: RuntimeException) {
+                slots.release()
+                connectionSockets.remove(socket)
+                logger.warn(
+                    EVENT_CLIENT_REJECTED,
+                    mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
+                )
                 DikcizWorkerGuard.closeQuietly(socket)
             }
         }
@@ -369,7 +559,24 @@ internal class DikcizAutomationControlPlane(
             ACCEPT_BACKOFF_MAX_MILLISECONDS,
         )
 
-    private fun handleClient(socket: Socket) {
+    private fun handleClient(
+        socket: Socket,
+        pool: ThreadPoolExecutor,
+        slots: DikcizAutomationClientSlots,
+    ) {
+        // The slot reserved at accept time is released on every
+        // exit: constructor failure, handshake rejection, writer
+        // rejection, disconnect, and stop()-forced close alike.
+        try {
+            handleReservedClient(socket, pool)
+        } finally {
+            slots.release()
+        }
+    }
+
+    // detekt: boundary - any handshake/frame failure ends this client only and is logged by class; typed rejections handled in their own clause
+    @Suppress("TooGenericExceptionCaught")
+    private fun handleReservedClient(socket: Socket, pool: ThreadPoolExecutor) {
         // ClientConnection grabs the socket streams in its
         // constructor; that, the handshake writes and every frame
         // read can throw IOException on a vanished client. All of
@@ -391,7 +598,19 @@ internal class DikcizAutomationControlPlane(
             client.performHandshake()
             clients.add(client)
             onClientsChanged?.invoke()
-            client.startWriter(workerPool ?: return)
+            if (!client.startWriter(pool)) {
+                // Bounded pool saturated: without a writer the
+                // client can neither receive events nor responses,
+                // so end it here; finally removes and closes it.
+                logger.warn(
+                    EVENT_CLIENT_REJECTED,
+                    mapOf(
+                        FIELD_REASON to REASON_SERVER_BUSY,
+                        FIELD_CLIENT_ID to client.id,
+                    ),
+                )
+                return
+            }
             logger.info(EVENT_CLIENT_CONNECTED, mapOf(FIELD_CLIENT_ID to client.id))
             receiveClientMessages(client)
         } catch (exception: DikcizAutomationRequestException) {
@@ -435,10 +654,12 @@ internal class DikcizAutomationControlPlane(
         }
     }
 
+    // detekt: boundary - any command failure is logged by class and answered internal_error; the client loop must survive it
+    @Suppress("TooGenericExceptionCaught")
     private fun handleTextMessage(client: ClientConnection, message: String) {
         val request = try {
             JSONObject(message)
-        } catch (exception: JSONException) {
+        } catch (ignored: JSONException) {
             client.sendText(errorResponse(null, ERROR_VALIDATION_FAILED, MESSAGE_INVALID_JSON))
             return
         }
@@ -447,7 +668,14 @@ internal class DikcizAutomationControlPlane(
             client.sendText(errorResponse(null, ERROR_VALIDATION_FAILED, MESSAGE_INVALID_REQUEST_ID))
             return
         }
-        if (!remoteAccessAuth.acceptsAuthorization(client.authorization)) {
+        // Resolve once per message and thread the verified
+        // access into dispatch; this used to re-resolve (owner
+        // bcrypt included) at the gate, in handleCommand and
+        // again in handleVerifiedCommand. Hello and shell
+        // streams keep using the handshake access below, whose
+        // requireCurrent checks are unchanged.
+        val messageAccess = remoteAccessAuth.resolve(client.authorization)
+        if (messageAccess == null) {
             DikcizAudit.noteUnauthenticated("websocket")
             logger.warn(
                 EVENT_COMMAND_REJECTED,
@@ -469,7 +697,11 @@ internal class DikcizAutomationControlPlane(
             val response = if (!client.hasCompletedHello) {
                 handleHello(client, request, requestID)
             } else {
-                handleCommand(request, requestID, client.authorization, remote = true, transport = "websocket")
+                handleCommand(
+                    request, requestID, client.authorization,
+                    remote = true, verifiedAccess = messageAccess,
+                    transport = "websocket",
+                )
             }
             val afterWrite: (() -> Unit)? = if (isEstablishedCommand &&
                 request.optString(KEY_TYPE) in DikcizDeviceInspection.RESPONSE_COMMAND_TYPES
@@ -551,19 +783,31 @@ internal class DikcizAutomationControlPlane(
                 ),
         )
         val stream = shellStreams.open(client.id, request)
-        val isAuthorized = remoteAccessAuth.authorizationMonitor(client.authorization)
+        val isAuthorized = { client.access?.isCurrent() == true }
         val accepted = client.sendText(streamResult(requestID, stream.description())) {
-            workerPool?.execute {
-                DikcizWorkerGuard.runGuarded(logger, EVENT_WORKER_FAILED) {
-                val completed = stream.consume(
-                    isAllowed = { client.isOpen() && isAuthorized() },
-                    abortConnection = { client.close() },
-                ) { event ->
-                    client.sendText(streamEvent(requestID, event))
+            // The bounded pool can reject (OD-10 B2): cancel the
+            // stream instead of letting the rejection escape into
+            // the writer thread and close the whole client.
+            val pool = workerPool
+            if (pool == null) {
+                stream.cancel(DikcizShellStreams.STATE_CANCELLED)
+            } else {
+                try {
+                    pool.execute {
+                        DikcizWorkerGuard.runGuarded(logger, EVENT_WORKER_FAILED) {
+                            val completed = stream.consume(
+                                isAllowed = { client.isOpen() && isAuthorized() },
+                                abortConnection = { client.close() },
+                            ) { event ->
+                                client.sendText(streamEvent(requestID, event))
+                            }
+                            client.sendText(streamEvent(requestID, completed))
+                        }
+                    }
+                } catch (ignored: RejectedExecutionException) {
+                    stream.cancel(DikcizShellStreams.STATE_CANCELLED)
                 }
-                client.sendText(streamEvent(requestID, completed))
-                }
-            } ?: stream.cancel(DikcizShellStreams.STATE_CANCELLED)
+            }
         }
         if (!accepted) stream.cancel(DikcizShellStreams.STATE_CANCELLED)
     }
@@ -638,6 +882,8 @@ internal class DikcizAutomationControlPlane(
             .toString()
     }
 
+    // detekt: boundary - any command failure is logged by class and converted to an internal_error response
+    @Suppress("TooGenericExceptionCaught")
     internal fun executeLocalCommand(request: JSONObject, authorization: String? = null, readOnly: Boolean = false, remote: Boolean = false, verifiedAccess: DikcizRemoteAccess? = null, actor: DikcizActor? = null, transport: String = if (remote) "remote" else "local", executionId: String? = null): String {
         val requestID = request.opt(KEY_REQUEST_ID) as? String
         if (requestID == null || !isValidRequestID(requestID)) {
@@ -675,6 +921,15 @@ internal class DikcizAutomationControlPlane(
         transport: String = if (remote) "remote" else "local",
         executionId: String? = null,
     ): String {
+        // Resolve-once (OD-10 B1): transports thread the access
+        // they already verified; only a remote caller without
+        // one resolves here, and that access is passed on so
+        // handleVerifiedCommand never resolves a second time.
+        // Revocation/rotation/pausing after the transport gate
+        // is still caught per call by requireCurrent inside the
+        // pipeline requireCommand checks (precheck, execute,
+        // dispatch, handler) and by executeRemoteCommand's
+        // under-lock currency + capability re-check.
         val access = verifiedAccess ?: if (remote) remoteAccessAuth.resolve(authorization) else null
         // Dispatch entry: mint the server-generated execution
         // identity for this dispatch (unless an outer in-process
@@ -692,7 +947,7 @@ internal class DikcizAutomationControlPlane(
             // Explicit actor propagation: remote callers get their token
             // actor here, not whatever a previous thread-local held.
             DikcizActorContext.withActor(actor ?: access?.let(DikcizActor::token)) {
-                handleVerifiedCommand(rawRequest, requestID, authorization, readOnly, remote, verifiedAccess, actor, dispatchExecutionId)
+                handleVerifiedCommand(rawRequest, requestID, authorization, readOnly, remote, access, actor, dispatchExecutionId)
             }
         }
     }
@@ -753,9 +1008,12 @@ internal class DikcizAutomationControlPlane(
         val result = if (commandType in REMOTE_AUTH_COMMAND_TYPES) {
             try {
                 if (commandType == DikcizRemotePolicy.TYPE_INFO && verifiedAccess != null) verifiedAccess.toJson()
-                else remoteAccessAuth.executeRemoteCommand(commandType, authorization, request)
+                else remoteAccessAuth.executeRemoteCommand(
+                    commandType, authorization, request,
+                    verifiedAccess = if (remote) access else null,
+                )
             } catch (exception: DikcizRemoteAccessAuthException) {
-                throw DikcizAutomationRequestException(exception.code, exception.message.orEmpty())
+                throw DikcizAutomationRequestException(exception.code, exception.message.orEmpty(), cause = exception)
             }
         } else {
             dispatchCommand(DikcizPermissionRequests.command(commandType, rawRequest).copy(readOnly = readOnly, access = access, actor = effectiveActor, executionId = executionId))
@@ -868,10 +1126,11 @@ internal class DikcizAutomationControlPlane(
             if (step.delayMilliseconds > 0) {
                 try {
                     Thread.sleep(step.delayMilliseconds.toLong())
-                } catch (_: InterruptedException) {
+                } catch (exception: InterruptedException) {
                     Thread.currentThread().interrupt()
                     throw DikcizAutomationRequestException(
                         ERROR_TIMEOUT, "Sequence was interrupted",
+                        cause = exception,
                     )
                 }
             }
@@ -1107,7 +1366,7 @@ internal class DikcizAutomationControlPlane(
             }
             try {
                 Thread.sleep(minOf(100L, remaining))
-            } catch (_: InterruptedException) {
+            } catch (ignored: InterruptedException) {
                 Thread.currentThread().interrupt()
                 return outcome.put("checks", checks)
             }
@@ -1218,8 +1477,14 @@ internal class DikcizAutomationControlPlane(
                     SystemClock.elapsedRealtime() - startedAt,
                 )
         }
-        val timeout = command.request.optInt(KEY_TIMEOUT_MILLISECONDS, 5000)
-        val poll = command.request.optInt("pollIntervalMilliseconds", 250)
+        val timeout = command.request.optInt(
+            KEY_TIMEOUT_MILLISECONDS,
+            DikcizVerifiedAction.DEFAULT_TIMEOUT_MILLISECONDS,
+        )
+        val poll = command.request.optInt(
+            "pollIntervalMilliseconds",
+            DikcizVerifiedAction.DEFAULT_POLL_INTERVAL_MILLISECONDS,
+        )
         val deadline = SystemClock.elapsedRealtime() + timeout
         var checks = 0
         var last: DikcizVerifiedAction.Observation? = null
@@ -1291,10 +1556,11 @@ internal class DikcizAutomationControlPlane(
             if (remaining <= 0) break
             try {
                 Thread.sleep(minOf(poll.toLong(), remaining))
-            } catch (_: InterruptedException) {
+            } catch (exception: InterruptedException) {
                 Thread.currentThread().interrupt()
                 throw DikcizAutomationRequestException(
                     ERROR_TIMEOUT, "Verified action polling was interrupted",
+                    cause = exception,
                 )
             }
         }
@@ -1330,6 +1596,12 @@ internal class DikcizAutomationControlPlane(
         val semanticID = command.request.getString(KEY_SEMANTIC_ID)
         val timeoutMilliseconds = command.request.getInt(KEY_TIMEOUT_MILLISECONDS)
         val deadlineMilliseconds = SystemClock.elapsedRealtime() + timeoutMilliseconds
+        // No cheap existence check exists on the target API (only
+        // the full snapshot, which the result also returns), so
+        // polls back off per DikcizWaitPollSchedule instead of
+        // rebuilding the snapshot on the main thread every 50 ms.
+        var pollIntervalMilliseconds =
+            DikcizWaitPollSchedule.INITIAL_INTERVAL_MILLISECONDS
         var snapshot: JSONObject
         while (true) {
             command.access?.requireCurrent()
@@ -1359,11 +1631,15 @@ internal class DikcizAutomationControlPlane(
                     .put(KEY_SNAPSHOT, snapshot)
             }
             try {
-                Thread.sleep(minOf(WAIT_POLL_INTERVAL_MILLISECONDS, remainingMilliseconds))
-            } catch (_: InterruptedException) {
+                // Clamp to the deadline so the final poll still
+                // lands exactly at timeout, as before.
+                Thread.sleep(minOf(pollIntervalMilliseconds, remainingMilliseconds))
+            } catch (exception: InterruptedException) {
                 Thread.currentThread().interrupt()
-                throw DikcizAutomationRequestException(ERROR_TIMEOUT, MESSAGE_WAIT_INTERRUPTED)
+                throw DikcizAutomationRequestException(ERROR_TIMEOUT, MESSAGE_WAIT_INTERRUPTED, cause = exception)
             }
+            pollIntervalMilliseconds =
+                DikcizWaitPollSchedule.nextIntervalMilliseconds(pollIntervalMilliseconds)
         }
     }
 
@@ -1725,6 +2001,7 @@ internal class DikcizAutomationControlPlane(
                     throw DikcizAutomationRequestException(
                         ERROR_VALIDATION_FAILED,
                         exception.message.orEmpty(),
+                        cause = exception,
                     )
                 }
             }
@@ -2145,6 +2422,7 @@ internal class DikcizAutomationControlPlane(
                 throw DikcizAutomationRequestException(
                     ERROR_VALIDATION_FAILED,
                     exception.message ?: "chromeShortcuts is invalid",
+                    cause = exception,
                 )
             }
         }
@@ -2163,6 +2441,7 @@ internal class DikcizAutomationControlPlane(
             throw DikcizAutomationRequestException(
                 ERROR_VALIDATION_FAILED,
                 exception.message ?: "patch is invalid",
+                cause = exception,
             )
         }
     }
@@ -2175,6 +2454,7 @@ internal class DikcizAutomationControlPlane(
             throw DikcizAutomationRequestException(
                 ERROR_VALIDATION_FAILED,
                 exception.message ?: "patch is invalid",
+                cause = exception,
             )
         }
     }
@@ -2237,6 +2517,8 @@ internal class DikcizAutomationControlPlane(
             .toString()
     }
 
+    // detekt: boundary-rethrow - any main-thread failure is captured and rethrown unchanged on the caller thread; Throwable is deliberate
+    @Suppress("TooGenericExceptionCaught")
     private fun <T> callOnMain(action: () -> T): T {
         if (Looper.myLooper() == mainHandler.looper) {
             return action()
@@ -2264,7 +2546,7 @@ internal class DikcizAutomationControlPlane(
     private fun isValidRequestID(value: String): Boolean {
         return try {
             UUID.fromString(value).toString() == value.lowercase()
-        } catch (_: IllegalArgumentException) {
+        } catch (ignored: IllegalArgumentException) {
             false
         }
     }
@@ -2326,16 +2608,18 @@ internal class DikcizAutomationControlPlane(
                 writeForbiddenResponse()
                 throw DikcizAutomationRequestException(ERROR_ORIGIN_FORBIDDEN, MESSAGE_ORIGIN_FORBIDDEN)
             }
-            if (parsedHeaders.hasDuplicateAuthorization ||
-                !remoteAccessAuth.acceptsAuthorization(headers[HEADER_AUTHORIZATION])
-            ) {
+            val resolvedAccess = if (parsedHeaders.hasDuplicateAuthorization) {
+                null
+            } else {
+                remoteAccessAuth.resolve(headers[HEADER_AUTHORIZATION])
+            }
+            if (resolvedAccess == null) {
                 DikcizAudit.noteUnauthenticated("websocket")
                 writeUnauthorizedResponse()
                 throw DikcizAutomationRequestException(ERROR_REMOTE_AUTH_REQUIRED, MESSAGE_REMOTE_AUTH_REQUIRED)
             }
             authorization = headers[HEADER_AUTHORIZATION]
-            access = remoteAccessAuth.resolve(authorization)
-                ?: throw DikcizAutomationRequestException(ERROR_REMOTE_AUTH_REQUIRED, MESSAGE_REMOTE_AUTH_REQUIRED)
+            access = resolvedAccess
             val key = headers[HEADER_WEBSOCKET_KEY]
                 ?: throw DikcizAutomationRequestException(ERROR_VALIDATION_FAILED, MESSAGE_MISSING_FIELD)
             val accept = createAcceptKey(key)
@@ -2357,24 +2641,34 @@ internal class DikcizAutomationControlPlane(
             socket.soTimeout = 0
         }
 
-        fun startWriter(workerPool: ExecutorService) {
-            workerPool.execute writer@{
-                while (isOpen()) {
-                    val frame = try {
-                        outgoingFrames.poll(OUTGOING_FRAME_WAIT_SECONDS, TimeUnit.SECONDS)
-                    } catch (_: InterruptedException) {
-                        Thread.currentThread().interrupt()
-                        return@writer
-                    } ?: continue
-                    try {
-                        writeFrame(frame.opcode, frame.payload)
-                        frame.afterWrite?.invoke()
-                    } catch (_: Exception) {
-                        // Broken pipe: this client only, writer ends.
-                        runCatching { close() }
-                        return@writer
+        // detekt: cleanup - any write failure (broken pipe) ends this client's writer only; other clients are unaffected
+        @Suppress("TooGenericExceptionCaught")
+        fun startWriter(workerPool: ExecutorService): Boolean {
+            // The bounded pool can reject (OD-10 B2); report it so
+            // the handler ends this client instead of leaving a
+            // reader with no writer.
+            return try {
+                workerPool.execute writer@{
+                    while (isOpen()) {
+                        val frame = try {
+                            outgoingFrames.poll(OUTGOING_FRAME_WAIT_SECONDS, TimeUnit.SECONDS)
+                        } catch (ignored: InterruptedException) {
+                            Thread.currentThread().interrupt()
+                            return@writer
+                        } ?: continue
+                        try {
+                            writeFrame(frame.opcode, frame.payload)
+                            frame.afterWrite?.invoke()
+                        } catch (ignored: Exception) {
+                            // Broken pipe: this client only, writer ends.
+                            runCatching { close() }
+                            return@writer
+                        }
                     }
                 }
+                true
+            } catch (ignored: RejectedExecutionException) {
+                false
             }
         }
 
@@ -2553,7 +2847,7 @@ internal class DikcizAutomationControlPlane(
         private fun isValidWebSocketKey(value: String): Boolean {
             return try {
                 Base64.getDecoder().decode(value).size == WEBSOCKET_KEY_BYTES
-            } catch (_: IllegalArgumentException) {
+            } catch (ignored: IllegalArgumentException) {
                 false
             }
         }
@@ -2925,6 +3219,7 @@ internal class DikcizAutomationControlPlane(
         const val MINIMUM_WAIT_TIMEOUT_MILLISECONDS = 1
         const val PROTOCOL_VERSION = 1
         const val REASON_CLIENT_LIMIT = "client_limit"
+        const val REASON_SERVER_BUSY = "server_busy"
         const val THREAD_NAME_PREFIX = "dikciz-automation-"
         const val TYPE_DIAGNOSTICS = "diagnostics"
         const val TYPE_CONFIG_GET = "configGet"
@@ -3011,6 +3306,7 @@ internal class DikcizAutomationControlPlane(
         const val OUTCOME_SUCCEEDED = "succeeded"
         const val VALUE_UNKNOWN_COMMAND_TYPE = "unknown"
         const val WAIT_POLL_INTERVAL_MILLISECONDS = 50L
+        const val WAIT_POLL_MAXIMUM_INTERVAL_MILLISECONDS = 500L
         // Browsers always send Origin and page scripts cannot change it. Native clients
         // send none. Only device-loopback pages may reach the WebSocket and MCP planes.
         val LOCAL_ORIGIN_PATTERN = Regex("^https?://(127\\.0\\.0\\.1|localhost)(:[0-9]{1,5})?$")

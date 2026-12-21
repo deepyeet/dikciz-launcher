@@ -541,14 +541,14 @@ internal object DikcizEventJournal {
     val DEFINITIONS = listOf(
         DikcizNativeCommands.Definition(TYPE_CONSUMER_READ, "frecency_event_consumer_read",
             "Read durable events after a named consumer's last acknowledged cursor. Reading never acknowledges. Consumers are actor-namespaced for every non-owner. Feed types are filtered by grant epoch: legacy events.read/explicit/commandAudit holders never receive T2 change-feed types, events.read.v2/commandChangeFeed alone sees only journal-always metadata, both epochs see the full journal. Inspect historyGap before continuing.",
-            mapOf("name" to text(80), "limit" to integer(1, 200), "waitMilliseconds" to integer(0, 30000),
+            mapOf("name" to text(80), "limit" to integer(1, DikcizNativeCommands.MAXIMUM_LIMIT.toLong()), "waitMilliseconds" to integer(0, 30000),
                 "eventTypes" to JSONObject().put("type", "array").put("minItems", 1).put("maxItems", MAXIMUM_FILTERS)
                     .put("uniqueItems", true).put("items", text(128))), setOf("name")),
         DikcizNativeCommands.Definition(TYPE_CONSUMER_ACK, "frecency_event_consumer_ack",
             "Persist your actor-namespaced named consumer cursor after successful handling. Cursor must not move backwards or beyond the last dispatched event. Does not run actions. Requires the matching explicit operation grant, events.read.v2, for scoped clients.",
             mapOf("name" to text(80), "cursor" to integer(0, MAXIMUM_CURSOR)), setOf("name", "cursor"), readOnly = false),
         DikcizNativeCommands.Definition(TYPE_CONSUMERS, "frecency_event_consumers_list",
-            "List your actor-namespaced durable named event consumer cursors (owner sees all). Requires the matching explicit operation grant, events.read.v2, for scoped clients.", mapOf("limit" to integer(1, 200), "offset" to integer(0, 1000000))),
+            "List your actor-namespaced durable named event consumer cursors (owner sees all). Requires the matching explicit operation grant, events.read.v2, for scoped clients.", mapOf("limit" to integer(1, DikcizNativeCommands.MAXIMUM_LIMIT.toLong()), "offset" to integer(0, DikcizNativeCommands.MAXIMUM_OFFSET.toLong()))),
         DikcizNativeCommands.Definition(TYPE_CONSUMER_FORGET, "frecency_event_consumer_forget",
             "Delete one of your actor-namespaced consumers' acknowledgements. A subsequent read starts at zero and may report an expired history gap. Requires the matching explicit operation grant, events.read.v2, for scoped clients.",
             mapOf("name" to text(80)), setOf("name"), readOnly = false),

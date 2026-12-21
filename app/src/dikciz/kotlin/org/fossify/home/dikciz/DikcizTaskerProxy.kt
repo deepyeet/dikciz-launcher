@@ -119,6 +119,8 @@ internal object DikcizTaskerProxy {
         private val connectTimeoutMs: Int = CONNECT_TIMEOUT_MS,
         private val readTimeoutMs: Int = READ_TIMEOUT_MS,
     ) : Transport {
+        // detekt: boundary - ProxyException passes through unwrapped; any socket/parse failure converts to tasker_proxy_down with error class in message
+        @Suppress("TooGenericExceptionCaught", "RethrowCaughtException")
         override fun request(
             method: String,
             path: String,
@@ -178,6 +180,7 @@ internal object DikcizTaskerProxy {
                         "the vendored TaskerMCP project, enable the " +
                         "TaskerMCP HTTP profile and pair the token " +
                         "in Bridges settings.",
+                    cause = exception,
                 )
             } finally {
                 runCatching { socket.close() }
@@ -192,7 +195,8 @@ internal object DikcizTaskerProxy {
     internal class ProxyException(
         val code: String,
         message: String,
-    ) : IllegalStateException(message)
+        cause: Throwable? = null,
+    ) : IllegalStateException(message, cause)
 
     /** Parse a raw HTTP response; pure, unit-tested. */
     internal fun parseHttpResponse(
@@ -314,6 +318,8 @@ internal object DikcizTaskerProxy {
 
     fun isConfigured(): Boolean = storedToken() != null
 
+    // detekt: cleanup-rethrow - any token write failure failWrites before propagating
+    @Suppress("TooGenericExceptionCaught")
     private fun storeToken(token: String) {
         if (useTestTokenStore) {
             testToken = token
@@ -651,7 +657,7 @@ internal object DikcizTaskerProxy {
         val sharedOutcome = deleteSharedBackup(sharedFile)
         val xml = response.text()
         val document = parseTaskerXml(xml)
-        redact(document, token)
+        redact(document)
         val redacted = serialize(document)
             .replace(token, "[redacted]")
         Backup(
@@ -965,6 +971,8 @@ internal object DikcizTaskerProxy {
 
     @Volatile internal var testLastWrite: JSONObject? = null
 
+    // detekt: best-effort diagnostic - record write failure failWrites and is dropped; the Tasker write itself is verified/reported separately
+    @Suppress("TooGenericExceptionCaught")
     internal fun recordLastWrite(
         tool: String,
         kind: String?,
@@ -1864,6 +1872,8 @@ internal object DikcizTaskerProxy {
         return document
     }
 
+    // detekt: parse boundary - any XML parse failure converts to tasker_proxy_bad_xml with error class in message
+    @Suppress("TooGenericExceptionCaught")
     internal fun parseStrictXml(xml: String): Document {
         if (xml.toByteArray(Charsets.UTF_8).size >
             MAX_BACKUP_BYTES
@@ -1922,6 +1932,7 @@ internal object DikcizTaskerProxy {
                 "tasker_proxy_bad_xml",
                 "Tasker configuration is not well-formed XML " +
                     "(${exception.javaClass.simpleName}).",
+                cause = exception,
             )
         }
         checkXmlLimits(document.documentElement, 1, intArrayOf(0))
@@ -1961,7 +1972,7 @@ internal object DikcizTaskerProxy {
      * A restored redacted config gets "[redacted]" as that global;
      * re-running Setup after a restore is the recovery.
      */
-    internal fun redact(document: Document, token: String) {
+    internal fun redact(document: Document) {
         val variables = document.getElementsByTagName("Variable")
         for (index in 0 until variables.length) {
             val element = variables.item(index) as? Element

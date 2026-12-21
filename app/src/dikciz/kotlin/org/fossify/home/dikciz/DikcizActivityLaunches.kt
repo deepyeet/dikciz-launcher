@@ -157,7 +157,7 @@ internal object DikcizActivityLaunches {
                     if (!completion.await(TIMEOUT_MILLISECONDS + COMPLETION_GRACE_MILLISECONDS, TimeUnit.MILLISECONDS)) {
                         finish(UNVERIFIED, REASON_OBSERVATION_TIMEOUT)
                     }
-                } catch (exception: InterruptedException) {
+                } catch (ignored: InterruptedException) {
                     Thread.currentThread().interrupt()
                     finish(UNVERIFIED, REASON_INTERRUPTED)
                 }
@@ -258,6 +258,8 @@ internal object DikcizActivityAvailability {
         exists && activityEnabled && applicationEnabled &&
             (exported || samePackage)
 
+    // detekt: platform probe - any package-manager runtime failure means the activity is unavailable
+    @Suppress("TooGenericExceptionCaught")
     fun isAvailable(
         context: Context,
         component: ComponentName,

@@ -7968,7 +7968,7 @@
         "type": "string"
        },
        "toggle": {
-        "description": "Quick toggle for kind toggle: mcp, tsnet, accessibilityGate, notificationGate, doNotDisturb, flashlight, safeMode, shizuku, termux or tasker.",
+        "description": "Quick toggle for kind toggle: mcp, tsnet, accessibilityGate, notificationGate, doNotDisturb, flashlight, safeMode, shizuku, termux, tasker or connectivityCheck.",
         "type": "string"
        }
       },

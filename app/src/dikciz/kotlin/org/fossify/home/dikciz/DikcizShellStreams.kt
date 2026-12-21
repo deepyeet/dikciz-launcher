@@ -74,6 +74,8 @@ internal class DikcizShellStreams(
             }
         }
 
+        // detekt: boundary - any watchdog/stream failure is logged (error_class) and converted to a failed/cancelled stream state
+        @Suppress("TooGenericExceptionCaught")
         fun consume(
             isAllowed: () -> Boolean,
             abortConnection: () -> Unit,
@@ -96,7 +98,7 @@ internal class DikcizShellStreams(
                         if (reason.get() != null) terminate()
                         Thread.sleep(POLL_MILLISECONDS)
                     }
-                } catch (exception: InterruptedException) {
+                } catch (ignored: InterruptedException) {
                     Thread.currentThread().interrupt()
                 } catch (exception: Exception) {
                     logger.error(EVENT_STREAM_FAILED, mapOf(FIELD_STREAM_ID to id, FIELD_ERROR_CLASS to exception::class.java.simpleName))
@@ -165,7 +167,7 @@ internal class DikcizShellStreams(
             } catch (exception: DikcizAutomationRequestException) {
                 reason.compareAndSet(null, exception.code)
                 logger.warn(EVENT_STREAM_REJECTED, mapOf(FIELD_STREAM_ID to id, KEY_STATE to exception.code))
-            } catch (exception: InterruptedException) {
+            } catch (ignored: InterruptedException) {
                 Thread.currentThread().interrupt()
                 cancel(STATE_CANCELLED)
             } catch (exception: Exception) {
@@ -210,6 +212,8 @@ internal class DikcizShellStreams(
             return result
         }
 
+        // detekt: cleanup - privileged kill failure is logged (error_class); destroyForcibly still runs
+        @Suppress("TooGenericExceptionCaught")
         private fun terminate() {
             val current = process ?: return
             if (processGroup > 1 && killed.compareAndSet(false, true)) {

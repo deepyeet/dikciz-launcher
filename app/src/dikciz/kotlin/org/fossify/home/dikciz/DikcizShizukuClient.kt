@@ -63,7 +63,6 @@ internal object DikcizShizukuClient {
     private const val PERMISSION_REQUEST_CODE = 0x5A17
     private const val MINIMUM_SERVER_VERSION = 11
     private const val OUTPUT_READ_BUFFER_BYTES = 4_096
-    private const val TERMINATION_WAIT_MILLISECONDS = 500L
     private const val READER_JOIN_MILLISECONDS = 1_000L
 
     data class Status(
@@ -251,6 +250,8 @@ internal object DikcizShizukuClient {
      * part of that check, so a server restart into root mode
      * between status and run cannot slip through.
      */
+    // detekt: bridge boundary - any Shizuku process-start failure converts to ERROR_NOT_READY naming the stage, cause chained
+    @Suppress("TooGenericExceptionCaught")
     fun runShell(
         context: Context,
         command: String,
@@ -282,7 +283,7 @@ internal object DikcizShizukuClient {
                 ERROR_NOT_READY,
                 "Shizuku process start failed: " +
                     exception.javaClass.simpleName,
-            )
+            ).apply { initCause(exception) }
         }
         // T3-3 (B14): inside a command job, register the child
         // for jobCancel destroy and capture the job output sink
@@ -302,6 +303,8 @@ internal object DikcizShizukuClient {
         }
     }
 
+    // detekt: bridge boundary - wait/exit-read failures destroy-or-report by stage as ERROR_NOT_READY, cause chained
+    @Suppress("TooGenericExceptionCaught")
     private fun runProcess(
         process: ShizukuRemoteProcess,
         timeout: Long,
@@ -342,7 +345,7 @@ internal object DikcizShizukuClient {
                 ERROR_NOT_READY,
                 "Shizuku process wait failed: " +
                     exception.javaClass.simpleName,
-            )
+            ).apply { initCause(exception) }
         }
         if (!exited) {
             runCatching { process.destroy() }
@@ -363,7 +366,7 @@ internal object DikcizShizukuClient {
                 ERROR_NOT_READY,
                 "Shizuku process exit read failed: " +
                     exception.javaClass.simpleName,
-            )
+            ).apply { initCause(exception) }
         }
         return DikcizShellResult(
             exitCode = exitCode,

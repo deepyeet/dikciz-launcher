@@ -372,7 +372,7 @@ internal object DikcizBatch {
                     )
                 }).also { submitted += it }
             }
-        } catch (exception: RejectedExecutionException) {
+        } catch (ignored: RejectedExecutionException) {
             // Whole-batch overload: cancel queued inners. Inners
             // already running cannot be un-started; cancel(true)
             // interrupts them, but a read that ignores interrupts
@@ -404,15 +404,15 @@ internal object DikcizBatch {
                     remaining <= 0 -> throw TimeoutException()
                     else -> future.get(remaining, TimeUnit.NANOSECONDS)
                 }
-            } catch (exception: CancellationException) {
+            } catch (ignored: CancellationException) {
                 // Cancelled while queued behind a timed-out sibling.
                 timedOut = true
                 timeoutEntry(call, timeoutMilliseconds)
-            } catch (exception: TimeoutException) {
+            } catch (ignored: TimeoutException) {
                 timedOut = true
                 futures.forEach { it.cancel(true) }
                 timeoutEntry(call, timeoutMilliseconds)
-            } catch (exception: ExecutionException) {
+            } catch (ignored: ExecutionException) {
                 JSONObject()
                     .put("index", call.index)
                     .put("type", call.type)
@@ -426,7 +426,7 @@ internal object DikcizBatch {
                         "message",
                         DikcizAutomationControlPlane.MESSAGE_INTERNAL_ERROR,
                     )
-            } catch (exception: InterruptedException) {
+            } catch (ignored: InterruptedException) {
                 Thread.currentThread().interrupt()
                 futures.forEach { it.cancel(true) }
                 throw DikcizAutomationRequestException(

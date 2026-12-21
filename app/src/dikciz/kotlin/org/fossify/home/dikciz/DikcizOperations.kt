@@ -203,7 +203,7 @@ internal object DikcizOperations {
     @Synchronized
     fun execute(type: String, request: JSONObject, actor: DikcizActor? = null): JSONObject = when (type) {
         TYPE_READ -> read(request)
-        TYPE_RESOURCES -> resources(actor)
+        TYPE_RESOURCES -> resources()
         TYPE_CONTROL -> control(request, actor)
         TYPE_CANCEL -> {
             val id = request.getString("activityId")
@@ -461,7 +461,7 @@ internal object DikcizOperations {
         return result
     }
 
-    private fun resources(actor: DikcizActor? = null): JSONObject {
+    private fun resources(): JSONObject {
         val actors = JSONArray()
         database().rawQuery("""SELECT actor, COUNT(*), SUM(duration), SUM(cpu),
             SUM(CASE WHEN outcome = 'running' THEN 1 ELSE 0 END)
@@ -566,10 +566,11 @@ internal object DikcizOperations {
                 "Denied attempts coalesce per minute window into chained summaries plus live aggregates flagged " +
                 "unfinalised. Every response carries the audit chain head and prune checkpoint; verifyChain=true " +
                 "verifies the returned page plus checkpoint continuity. Retention is configurable with " +
-                "activityConfigure (default 7 days / 10000 records). Requires the matching explicit operation " +
+                "activityConfigure (default ${DikcizAudit.DEFAULT_RETENTION_DAYS} days / ${DikcizAudit.DEFAULT_MAXIMUM_RECORDS} records). Requires the matching explicit operation " +
                 "grant for scoped remote clients.",
             mapOf(
-                "limit" to integer(1, 200), "offset" to integer(0, 1000000),
+                "limit" to integer(1, DikcizNativeCommands.MAXIMUM_LIMIT),
+                "offset" to integer(0, DikcizNativeCommands.MAXIMUM_OFFSET),
                 "actor" to text(MAXIMUM_ACTOR), "outcome" to text(32),
                 "command" to text(64),
                 "since" to JSONObject().put("type", "integer").put("minimum", 0),

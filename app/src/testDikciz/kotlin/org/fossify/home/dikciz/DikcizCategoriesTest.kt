@@ -255,6 +255,39 @@ class DikcizCategoriesTest {
     }
 
     @Test
+    fun frecencyOrderFullTiesKeepInputOrderAndKeysComputedOnce() {
+        // No final tiebreak: equal pin, score and lowercased
+        // label keep input order (stable sort), including
+        // labels that differ only by case.
+        val apps = listOf(
+            app("beta", "com.one"),
+            app("Beta", "com.two"),
+            app("BETA", "com.three"),
+            app("alpha", "com.four"),
+        )
+        var labelCalls = 0
+        var packageCalls = 0
+        val ordered = DikcizCategories.frecencyOrder(
+            apps,
+            packageName = { packageCalls += 1; it.packageName },
+            label = { labelCalls += 1; it.label },
+            scores = mapOf(
+                "com.one" to 5.0, "com.two" to 5.0,
+                "com.three" to 5.0, "com.four" to 5.0,
+            ),
+            pinIndexByPackage = emptyMap(),
+        )
+        assertEquals(
+            listOf("alpha", "beta", "Beta", "BETA"),
+            ordered.map { it.label },
+        )
+        // Decorated sort: keys precomputed once per item,
+        // not once per comparison.
+        assertEquals(apps.size, labelCalls)
+        assertEquals(apps.size, packageCalls)
+    }
+
+    @Test
     fun widgetCodecDefaultsAndRoundTrip() {
         val widget = CategoriesHomeWidget(
             id = "categories", title = "Categories",
@@ -390,5 +423,136 @@ class DikcizCategoriesTest {
             categories,
         ) { listOf(app("Reader", "com.reader")) }
         assertEquals("reading", suggestions[0].categoryId)
+    }
+
+    @Test
+    fun categorizedSearchRanksLikeDrawerSearch() {
+        // Plan sections 6.2.1/9.2: the native categorized
+        // widget no longer contains()-filters in section
+        // order; it first-wins dedupes non-top-row entries by
+        // component, then ranks through the same
+        // rankSearchMatchingBy as the drawer, so both
+        // surfaces return the identical order for the same
+        // inputs (keyboard typos and initialisms included).
+        fun entry(
+            label: String,
+            packageName: String,
+            categoryId: String?,
+        ) = DikcizCategoryTileEntry(
+            label = label,
+            component = "$packageName/$packageName.Main",
+            packageName = packageName,
+            icon = null,
+            sourceCategoryId = categoryId,
+        )
+        val sections = listOf(
+            DikcizCategorySection(
+                categoryId = null,
+                title = "Top",
+                entries = listOf(
+                    entry("Voice", "com.google.android.apps.googlevoice", null),
+                ),
+                isTopRow = true,
+            ),
+            DikcizCategorySection(
+                categoryId = "tools",
+                title = "Tools",
+                entries = listOf(
+                    entry("Pushover", "net.superblock.pushover", "tools"),
+                    entry("Muse", "com.muse.app", "tools"),
+                    entry("AdGuard VPN", "com.adguard.vpn", "tools"),
+                ),
+            ),
+            DikcizCategorySection(
+                categoryId = "social",
+                title = "Social",
+                entries = listOf(
+                    // Duplicate component: first occurrence
+                    // (Tools) survives the dedup.
+                    entry("Muse", "com.muse.app", "social"),
+                    entry("Reddit", "com.reddit.frontpage", "social"),
+                    entry("1Password", "com.agilebits.onepassword", "social"),
+                ),
+            ),
+        )
+        val inputs = DikcizAppSearchInputs(
+            scoresByPackage = mapOf(
+                "net.superblock.pushover" to 200.0,
+                "com.reddit.frontpage" to 10.0,
+            ),
+        )
+        fun categorized(query: String): List<String> {
+            val seen = mutableSetOf<String>()
+            val candidates = sections
+                .filter { !it.isTopRow }
+                .flatMap { it.entries }
+                .filter { seen.add(it.component) }
+            val aliasPackages = inputs.aliasPackagesFor(query)
+            return DikcizFrecencyScoring.rankSearchMatchingBy(
+                candidates, query,
+                label = { it.label },
+                packageName = { it.packageName },
+                component = { it.component },
+                score = {
+                    inputs.scoresByPackage[it.packageName] ?: 0.0
+                },
+                pinIndex = {
+                    inputs.pinIndexByPackage[it.packageName]
+                },
+                contextMultiplier = {
+                    inputs.contextByPackage[it.packageName] ?: 1.0
+                },
+                aliasMatch = { it.packageName in aliasPackages },
+                extraText = {
+                    inputs.extraTextByPackage[it.packageName].orEmpty()
+                },
+            ).map { it.component }
+        }
+        val drawerApps = sections
+            .filter { !it.isTopRow }
+            .flatMap { it.entries }
+            .distinctBy { it.component }
+        fun drawer(query: String): List<String> {
+            val aliasPackages = inputs.aliasPackagesFor(query)
+            return DikcizFrecencyScoring.rankSearchMatchingBy(
+                drawerApps, query,
+                label = { it.label },
+                packageName = { it.packageName },
+                component = { it.component },
+                score = {
+                    inputs.scoresByPackage[it.packageName] ?: 0.0
+                },
+                pinIndex = {
+                    inputs.pinIndexByPackage[it.packageName]
+                },
+                contextMultiplier = {
+                    inputs.contextByPackage[it.packageName] ?: 1.0
+                },
+                aliasMatch = { it.packageName in aliasPackages },
+                extraText = {
+                    inputs.extraTextByPackage[it.packageName].orEmpty()
+                },
+            ).map { it.component }
+        }
+        for (query in listOf("Nuse", "sgv", "AGV", "2pass", "Rddt")) {
+            assertEquals(
+                "query=$query",
+                drawer(query),
+                categorized(query),
+            )
+        }
+        // The intended app wins each owner example, and the
+        // top-row-only Voice never leaks into search results.
+        assertEquals(
+            "com.muse.app/com.muse.app.Main",
+            categorized("Nuse").first(),
+        )
+        assertEquals(
+            "com.adguard.vpn/com.adguard.vpn.Main",
+            categorized("sgv").first(),
+        )
+        assertFalse(
+            categorized("sgv").any { it.contains("googlevoice") },
+        )
     }
 }

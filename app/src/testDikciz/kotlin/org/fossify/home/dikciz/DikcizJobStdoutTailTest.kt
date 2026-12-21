@@ -125,6 +125,8 @@ class DikcizJobStdoutTailTest {
         assertFalse(buffer.truncated())
     }
 
+    // detekt: worker thread captures any shell failure into shellFailure so the test thread can assert on it instead of losing it
+    @Suppress("TooGenericExceptionCaught")
     @Test
     fun shellOutputStreamsIntoJobTailAndCancelDestroysChild() {
         val job = record()

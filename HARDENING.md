@@ -39,7 +39,7 @@ of enablement; renaming resets it), accessibility view IDs,
 `data-dikciz-*` attributes and theme IDs. Everything user-visible
 says Frecency.
 
-## 0.100.0-0.105.0
+## 0.100.0-0.106.0
 
 - 0.100.0: Tasker config writes (`taskerPut`/`taskerDelete`/
   `taskerImport`, 190 -> 193 tools) behind a separate phone-only
@@ -161,6 +161,43 @@ says Frecency.
   no new exported components, no grant-bundle widening. Built
   and unit-tested off-device; physical-device acceptance is
   still owed for 0.103.0-0.105.0.
+
+- 0.106.0: detekt correctness gate over flavor+tests, NetCheck
+  tile, keyboard-aware search ranking. Detekt is an explicit
+  allowlist (`buildUponDefaultConfig` off) covering `main` +
+  `dikciz` flavor + flavor tests, aimed at correctness,
+  performance and AI-edit risk only: no line-length,
+  magic-number or complexity-metric rules, and type-resolution
+  rules intentionally absent (the plain task has no classpath,
+  so they cannot fire; the `System.exit` ban is a grep in the
+  discipline script). `scripts/check-detekt-discipline.py`
+  enforces a shrink-only upstream-main-only baseline, smallest-
+  scope reasoned suppressions for exception rules, and an
+  ignored-catch floor ratchet; CI compares the baseline against
+  the merge-base and fails closed. Defects fixed under it
+  include auth bcrypt resolve-once off the global lock, bounded
+  slot-reserved WebSocket accept, `waitFor` polling backoff,
+  prepared drawer-search queries, batch frecency aggregates,
+  and silent failures made visible; no auth or transport
+  weakening. The picker-only `connectivityCheck` (NetCheck)
+  tile flips captive-portal endpoints China (google.cn + http
+  hicloud fallback) vs rest-of-world (delete-to-stock) through
+  the Shizuku shell route only — no `WRITE_SECURE_SETTINGS`,
+  read-back-verified, fail-closed, Custom/Unknown tap goes to
+  rest-of-world, applies on next network reconnect. Search
+  ranking is one keyboard-aware scorer across drawer, native
+  categories, search providers and the MCP app catalogue
+  (adjacent-key typos, transpositions, segment initialisms;
+  package matches exact-subsequence only at a handicap; capped
+  frecency prior), so MCP catalogue search admits
+  keyboard-typo/initialism matches with no tool schema or
+  permission change; the `frecency-apps` JS port's changed
+  script hash is grandfathered by activation pins (no
+  re-consent tap for placed instances). Merged manifest
+  unchanged at 21 permissions / 20 components; 195 tools
+  unchanged, no grant-bundle widening. Built and unit-tested
+  off-device; physical-device acceptance is still owed for
+  0.103.0-0.106.0.
 
 ## Auth and listeners
 - Remote auth fails closed: no password configured, or auth disabled, means

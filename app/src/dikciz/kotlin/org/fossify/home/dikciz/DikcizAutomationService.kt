@@ -157,9 +157,11 @@ internal class DikcizAutomationService : Service() {
         audioManager = getSystemService(AudioManager::class.java)
     }
 
+    // detekt: boundary - any post-promotion runtime failure is logged and stops the service non-sticky instead of crash-looping the launcher
+    @Suppress("TooGenericExceptionCaught")
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         latestStartID = startId
-        val foregroundReady = startForegroundForConfiguration(configuration)
+        val foregroundReady = promoteToForeground()
         if (intent?.action == DIKCIZ_AUTOMATION_SERVICE_ACTION_STOP) {
             if (stopSelfResult(startId)) stopForeground(STOP_FOREGROUND_REMOVE)
             return START_NOT_STICKY
@@ -267,6 +269,8 @@ internal class DikcizAutomationService : Service() {
         configureSources(loadedConfiguration)
     }
 
+    // detekt: best-effort probe - each source registers independently; a runtime failure is logged and disables that source only
+    @Suppress("TooGenericExceptionCaught")
     private fun configureSources(loadedConfiguration: HomeConfiguration) {
         if (!loadedConfiguration.requiresBackgroundAutomationService()) {
             cancelAlarm()
@@ -277,7 +281,7 @@ internal class DikcizAutomationService : Service() {
         }
         unregisterSources()
         replaceConfigurationObservers(loadedConfiguration)
-        if (!startForegroundForConfiguration(loadedConfiguration)) {
+        if (!promoteToForeground()) {
             unregisterSources()
             stopSelfResult(latestStartID)
             return
@@ -287,7 +291,7 @@ internal class DikcizAutomationService : Service() {
         // never the service or the launcher hosting it.
         listOf<() -> Unit>(
             { registerSystemReceiver(loadedConfiguration) },
-            { registerPackageLifecycleReceiver(loadedConfiguration) },
+            { registerPackageLifecycleReceiver() },
             { emitConfiguredNightMode(loadedConfiguration) },
             { emitConfiguredDeviceConfiguration(loadedConfiguration) },
             { registerCalendarEvents(loadedConfiguration) },
@@ -307,7 +311,9 @@ internal class DikcizAutomationService : Service() {
         }
     }
 
-    private fun startForegroundForConfiguration(configuration: HomeConfiguration?): Boolean {
+    // detekt: boundary - any foreground-promotion runtime failure is logged and converted to a rejected-start verdict; escaping would kill the launcher
+    @Suppress("TooGenericExceptionCaught")
+    private fun promoteToForeground(): Boolean {
         // Every start command reaches startForeground. Android gives five
         // seconds from startForegroundService to that call and kills the whole
         // process otherwise, and only the platform knows whether an earlier
@@ -428,7 +434,7 @@ internal class DikcizAutomationService : Service() {
         emitConfiguredInterruptionFilter(configuration)
     }
 
-    private fun registerPackageLifecycleReceiver(configuration: HomeConfiguration) {
+    private fun registerPackageLifecycleReceiver() {
         if (packageLifecycleReceiverRegistered) {
             unregisterReceiver(packageLifecycleReceiver)
             packageLifecycleReceiverRegistered = false

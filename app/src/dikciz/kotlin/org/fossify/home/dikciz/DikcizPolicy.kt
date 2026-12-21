@@ -379,6 +379,8 @@ internal object DikcizPolicy {
         }.getOrDefault(emptyList())
     }
 
+    // detekt: cleanup-rethrow - any atomic-write failure must failWrite before propagating
+    @Suppress("TooGenericExceptionCaught")
     private fun writeAtomic(file: File, bytes: ByteArray) {
         val atomic = AtomicFile(file)
         val stream = atomic.startWrite()
@@ -1434,7 +1436,7 @@ internal object DikcizPolicy {
                 return@forEach
             }
             checkRequirements(
-                rule, requireClause, call, mode, nowMilliseconds, plan,
+                rule, requireClause, call, nowMilliseconds, plan,
             )
         }
         if (dryRunRequest) {
@@ -1499,7 +1501,6 @@ internal object DikcizPolicy {
         rule: Rule,
         requireClause: JSONObject,
         call: Call,
-        mode: Mode,
         nowMilliseconds: Long,
         plan: RequirementPlan,
     ) {

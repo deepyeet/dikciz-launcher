@@ -7,6 +7,77 @@ nav_order: 10
 
 # Changelog
 
+## [0.106.0] - 2026-12-21
+
+### Added
+
+- **NetCheck connectivity tile** (`connectivityCheck`, picker-only,
+  not seeded into existing layouts or defaults): one tap flips the
+  captive-portal connectivity-check endpoints between the China
+  profile (google.cn plus the MIUI/Huawei http fallback) and
+  rest-of-world (delete-to-stock: every `captive_portal_*` key
+  removed). State is read back from `Settings.Global` and shown
+  honestly as China / RestOfWorld / Custom / Unknown; a tap from
+  Custom or Unknown goes to rest-of-world. Writes go through the
+  Shizuku shell route only (read-only until that route is ready;
+  no `WRITE_SECURE_SETTINGS` permission), are verified by
+  read-back, fail closed on any failed key, and apply on the next
+  network reconnect. Long-press shows the full read-back.
+
+### Changed
+
+- **Keyboard-aware search ranking**: one scorer now ranks the app
+  drawer, the native categories widget (previously
+  substring-only), search-provider app rows and the MCP app
+  catalogue. On top of fzf-style subsequence matching it admits
+  adjacent-key typos (`Rddt` -> Reddit, `Nuse` -> Muse),
+  transpositions, duplications, fat-finger insertions and
+  segment initialisms (`AGV`/`sgv` -> AdGuard VPN, `2pass` ->
+  1Password), with soft smart case (an auto-capitalized first
+  letter is neutral), a per-term score floor that rejects
+  garbage matches, package-name matching restricted to exact
+  subsequences at a handicap (weak package noise no longer
+  surfaces), pinyin/diacritic fallback, and a capped frecency
+  prior that cannot bury a better match. MCP catalogue search
+  (`frecency_app_catalogue`) therefore admits keyboard-typo and
+  initialism matches; no tool schema or permission change (still
+  195 tools). The bundled `frecency-apps` widget runs a pure-JS
+  port of the same scorer, checked against the Kotlin scorer by
+  a parity corpus/runner; its changed script hash is
+  grandfathered by activation pins, so placed instances load
+  without a re-consent tap.
+- **Detekt correctness gate**: detekt now covers the upstream
+  `main` source set, the `dikciz` flavor and flavor tests with an
+  explicit allowlist config aimed at correctness, performance and
+  AI-edit risk only — no line-length, magic-number or
+  complexity-metric rules. A discipline script enforces a
+  shrink-only upstream-main baseline, reasoned in-code
+  suppressions and an ignored-catch floor. The audit behind it
+  fixed real defects: owner-password bcrypt verified 3-4x per
+  MCP call inside the global auth lock (now resolve-once,
+  off-lock), unbounded WebSocket accept pool (now slot-reserved
+  and bounded), `waitFor` 50 ms main-thread polling (backoff to
+  500 ms), per-keystroke drawer-search regex/normalizer work
+  (prepared query), frecency breakdown O(apps x events) (batch
+  aggregates), stability-sort quadratic behaviour and held-swap
+  overcount, supervisor stale split-brain flag, hidden-apps full
+  config parse per call (fingerprint cache), categories full
+  rebuild per bind, a dead divergent MCP `waitFor` copy, the
+  dock variable-slot guard never being wired, and silent
+  failures made visible across settings/policy/Shizuku/config
+  paths. Magic-number audit found zero live inconsistencies and
+  zero unit confusion; must-agree literals were de-duplicated
+  where agreement matters.
+
+No new Android permissions (21 merged, unchanged), no new
+exported components (20, unchanged), no new tools (195,
+unchanged), no grant-bundle widening. Built and unit-tested
+off-device; physical-device acceptance is still owed for
+0.103.0-0.106.0, including the NetCheck tile read-back and flips,
+the five search examples in drawer, categories and Frequent
+apps, and placed `frecency-apps` instances loading without a
+consent prompt, before this release is called proven.
+
 ## [0.105.0] - 2026-12-20
 
 ### Added

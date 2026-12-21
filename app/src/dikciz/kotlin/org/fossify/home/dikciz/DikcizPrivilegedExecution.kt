@@ -75,10 +75,9 @@ internal object DikcizPrivilegedExecution {
                 }
                 request.getInt(field)
             }
+        } catch (exception: DikcizAutomationRequestException) {
+            throw exception
         } catch (exception: IllegalArgumentException) {
-            if (exception is DikcizAutomationRequestException) {
-                throw exception
-            }
             DikcizNativeCommands.invalid(
                 exception.message ?: "invalid gesture",
             )
@@ -90,7 +89,7 @@ internal object DikcizPrivilegedExecution {
         } catch (exception: DikcizAccessibilityAutomationException) {
             throw DikcizAutomationRequestException(
                 exception.code, exception.message.orEmpty(),
-            )
+            ).apply { initCause(exception) }
         }
     }
 
@@ -107,7 +106,7 @@ internal object DikcizPrivilegedExecution {
         } catch (exception: DikcizAccessibilityAutomationException) {
             throw DikcizAutomationRequestException(
                 exception.code, exception.message.orEmpty(),
-            )
+            ).apply { initCause(exception) }
         }
     }
 

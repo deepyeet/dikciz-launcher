@@ -258,7 +258,7 @@ version: ## Print the launcher repository version
 release-apk: ensure-dev-image ## Build the signed Dikciz release APK into dist/ (needs SIGNING_KEY_ALIAS, SIGNING_KEY_PASSWORD, SIGNING_STORE_PASSWORD)
 	@[[ "$(DIKCIZ_RELEASE_KEYSTORE)" != /* && "$(DIKCIZ_RELEASE_KEYSTORE)" != *..* ]] || { printf '%s\n' "DIKCIZ_RELEASE_KEYSTORE must be a workspace-relative path" >&2; exit 1; }
 	@$(subst -w /work,-e SIGNING_KEY_ALIAS -e SIGNING_KEY_PASSWORD -e SIGNING_STORE_PASSWORD -e SIGNING_STORE_FILE=/work/$(DIKCIZ_RELEASE_KEYSTORE) -e DIKCIZ_RELEASE_CERT_SHA256=$(DIKCIZ_RELEASE_CERT_SHA256) -w /work,$(DEV_RUN)) bash scripts/frecency-release-apk.sh "$(DIKCIZ_RELEASE_APK)"
-test-tooling: audit-compose dikciz-command-docs-test dikciz-search-docs-test dikciz-search-docs-check dikciz-unit-test ## Check lab contracts, command docs, Dikciz unit tests and reversible upstream refresh
+test-tooling: audit-compose dikciz-command-docs-test dikciz-search-docs-test dikciz-search-docs-check dikciz-search-parity dikciz-unit-test ## Check lab contracts, command docs, Dikciz unit tests and reversible upstream refresh
 	@$(DEV_RUN) bash scripts/test-upstream-refresh.sh
 check-images: emulator-ready ## Check both local lab images, installing the pinned release once the SDK license is accepted
 build: GRADLE_TASK := :app:assembleDikcizDebug
@@ -319,6 +319,15 @@ dikciz-search-docs-check: ensure-dev-image ## Reject a stale packaged documentat
 
 dikciz-search-docs-test: ensure-dev-image ## Test deterministic documentation search corpus generation
 	@$(DEV_RUN) python3 -m pytest -q tests/search
+
+.PHONY: dikciz-search-parity
+# Pinned node image (DOCS_NODE_IMAGE below); read-only mount, the
+# runner only reads script.js and the parity corpus.
+dikciz-search-parity: ## Check JS widget scorer parity against the search-ranking corpus
+	@docker run --rm --init --cap-drop ALL --security-opt no-new-privileges:true \
+		--user $(UID):$(GID) -e HOME=/tmp \
+		-v "$(CURDIR):/work:ro" -w /work \
+		$(DOCS_NODE_IMAGE) node scripts/check-search-ranking-parity.mjs
 
 .PHONY: dikciz-command-docs dikciz-command-docs-test dikciz-permission-docs dikciz-permission-docs-test
 

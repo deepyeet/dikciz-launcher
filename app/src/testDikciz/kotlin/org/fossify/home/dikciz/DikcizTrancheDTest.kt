@@ -230,6 +230,50 @@ class DikcizTrancheDTest {
     }
 
     @Test
+    fun matcherExactScoresAndShortTermTypoSkip() {
+        // Exact pins for the fallback path (precompiled
+        // regexes, hoisted folded terms, ASCII fold fast
+        // path): transliteration scores are the direct score
+        // on the extra target minus the handicap, and
+        // non-keyboard whole-word typo matches score
+        // TYPO_SCORE.
+        assertEquals(88, DikcizFuzzySearch.score("cafe", "Café"))
+        assertEquals(128, DikcizFuzzySearch.score("weixin", "微信"))
+        assertEquals(48, DikcizFuzzySearch.score("wx", "微信"))
+        // Keyboard-aware scoring (SEARCH-RANKING-PLAN.md
+        // section 9.2): "calender" is now a QWERTY-proximate
+        // substitution (e<->a, d=1.803 within the wide cap),
+        // not a whole-word fallback; a non-keyboard whole-word
+        // typo still falls back to TYPO_SCORE.
+        assertEquals(
+            156,
+            DikcizFuzzySearch.score("calender", "Calendar"),
+        )
+        assertEquals(
+            DikcizTextMatcher.TYPO_SCORE,
+            DikcizFuzzySearch.score("calxndar", "Calendar"),
+        )
+        assertEquals("Calendar", DikcizTextMatcher.fold("Calendar"))
+        // A term under 4 characters allows no edits and fails
+        // the all-terms typo check, so short and mixed queries
+        // never typo-match (the label fold/split is skipped);
+        // transliteration above still applies to short queries.
+        assertFalse(DikcizTextMatcher.typoMatches("ab cd", "ac bd"))
+        assertFalse(
+            DikcizTextMatcher.typoMatches(
+                "calender xyz", "calendar",
+            ),
+        )
+        assertTrue(
+            DikcizTextMatcher.typoMatches("calender", "calendar"),
+        )
+        assertNull(DikcizFuzzySearch.score("ab", "Calendar"))
+        assertNull(
+            DikcizFuzzySearch.score("calender xyz", "Calendar"),
+        )
+    }
+
+    @Test
     fun providerConditionalRankingClasses() {
         assertEquals(
             DikcizProviderRanking.QueryClass.PhoneNumber,
@@ -397,6 +441,133 @@ class DikcizTrancheDTest {
         assertEquals(
             "localOnlySensitive",
             DikcizSearchProviderKind.Calendar.privacyClass,
+        )
+    }
+
+    /**
+     * OD-10 wave C: the batch adjustments() must reproduce
+     * adjustment() exactly (multiplier and labels) on events
+     * exercising every branch at once — corrections, search
+     * bypass (including the package's own bypass events, which
+     * the batch form subtracts back out), dwell, cold-start,
+     * seasonal — across flag combinations, unsorted input,
+     * duplicate and unknown packages, and an empty log.
+     */
+    @Test
+    fun batchAdjustmentsMatchSingleAdjustments() {
+        val base = now - 10 * day
+        val events = mutableListOf<DikcizLaunchEvent>()
+        for (index in 0 until 10) {
+            // com.bad corrected away to com.good within 30s.
+            events += event("com.bad", base + index * day)
+            events += event("com.good", base + index * day + 30_000)
+            // Search picks landing outside the top-8.
+            events += event(
+                "com.other", base + index * day + 12 * 3_600_000,
+                source = DikcizLaunchSource.Search, rank = 9,
+            )
+        }
+        // com.bad's own bypass-rank search picks: counted in
+        // the global total, excluded from its own bypasses.
+        for (index in 0 until 3) {
+            events += event(
+                "com.bad", base + index * day + 6 * 3_600_000,
+                source = DikcizLaunchSource.Search, rank = 12,
+            )
+        }
+        // Established app: too many events for cold-start.
+        for (index in 0 until 25) {
+            events += event(
+                "com.old", now - (100 - index) * day + 3 * 3_600_000,
+            )
+        }
+        events += event("com.new", now - day)
+        // Equal timestamps: stable-sort adjacency (delta 0 is
+        // not a correction; the +1s step after it is).
+        events += event("com.tieA", base - 2 * day)
+        events += event("com.tieB", base - 2 * day)
+        events += event("com.tieC", base - 2 * day + 1_000)
+        // Unsorted input: both forms see the same list.
+        val shuffled = events.reversed()
+        val packages = listOf(
+            "com.bad", "com.good", "com.other", "com.old",
+            "com.new", "com.tieA", "com.tieB", "com.tieC",
+            "com.unknown", "com.bad",
+        )
+        val monthCounts = mapOf(
+            "com.bad" to mapOf(11 to 20, 0 to 2, 6 to 1),
+            "com.old" to mapOf(6 to 30, 11 to 1),
+            "com.unknown" to mapOf(11 to 12),
+        )
+        val dwellMedian = mapOf<String, Long?>(
+            "com.bad" to 1_000L, "com.good" to 60_000L,
+        )
+        val dwellBaseline = mapOf<String, Long?>(
+            "com.bad" to 100_000L, "com.good" to 100_000L,
+        )
+        // (negative, coldStart, seasonal, currentMonth)
+        val variants = listOf(
+            listOf(1, 1, 1, 11), listOf(0, 1, 1, 11),
+            listOf(1, 0, 1, 11), listOf(1, 1, 0, 11),
+            listOf(0, 0, 0, -1), listOf(1, 1, 1, 6),
+        )
+        for (variant in variants) {
+            val negative = variant[0]
+            val cold = variant[1]
+            val seasonal = variant[2]
+            val month = variant[3]
+            for (log in listOf(shuffled, emptyList())) {
+                val batch = DikcizSignalAdjustments.adjustments(
+                    packages, log, now,
+                    monthCountsByPackage = monthCounts,
+                    currentMonth = month,
+                    dwellMedianByPackage = dwellMedian,
+                    dwellBaselineByPackage = dwellBaseline,
+                    negativeSignalsEnabled = negative == 1,
+                    coldStartEnabled = cold == 1,
+                    seasonalEnabled = seasonal == 1,
+                )
+                assertEquals(
+                    packages.distinct(), batch.keys.toList(),
+                )
+                for (packageName in packages.distinct()) {
+                    val single = DikcizSignalAdjustments.adjustment(
+                        packageName, log, now,
+                        monthCounts = monthCounts[packageName]
+                            .orEmpty(),
+                        currentMonth = month,
+                        dwellMedianMilliseconds =
+                            dwellMedian[packageName],
+                        dwellBaselineMilliseconds =
+                            dwellBaseline[packageName],
+                        negativeSignalsEnabled = negative == 1,
+                        coldStartEnabled = cold == 1,
+                        seasonalEnabled = seasonal == 1,
+                    )
+                    assertEquals(
+                        "variant=$variant pkg=$packageName " +
+                            "log=${log.size}",
+                        single, batch.getValue(packageName),
+                    )
+                }
+            }
+        }
+        // The all-on variant really exercised every label.
+        val bad = DikcizSignalAdjustments.adjustments(
+            packages, shuffled, now,
+            monthCountsByPackage = monthCounts, currentMonth = 11,
+            dwellMedianByPackage = dwellMedian,
+            dwellBaselineByPackage = dwellBaseline,
+        ).getValue("com.bad")
+        assertEquals(
+            listOf(
+                "Often corrected away from",
+                "Search often bypasses the suggestions",
+                "Usually closed immediately",
+                "New app, still learning",
+                "Used around this time of year",
+            ),
+            bad.labels,
         )
     }
 }

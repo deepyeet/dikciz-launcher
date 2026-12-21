@@ -3,6 +3,7 @@ package org.fossify.home.dikciz
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -204,6 +205,25 @@ class DikcizFrecencyEngineTest {
     }
 
     @Test
+    fun heldSwapsCountsRefusedPairOnceAcrossSwapPasses() {
+        // b ranks ahead of a but only by 0.05 (< margin), so
+        // the (a, b) swap is refused. e/d/c keep swapping
+        // below them for several passes, re-examining (a, b)
+        // each pass; it must still count as one held swap.
+        val result = DikcizStability.stabilize(
+            previousOrder = listOf("a", "b", "c", "d", "e"),
+            ranked = listOf("b", "a", "e", "d", "c"),
+            scores = mapOf(
+                "a" to 2.0, "b" to 2.05,
+                "c" to 0.0, "d" to 1.0, "e" to 2.0,
+            ),
+            margin = 0.15, churnBudget = 4,
+        )
+        assertEquals(listOf("a", "b", "e", "d", "c"), result.order)
+        assertEquals(1, result.heldSwaps)
+    }
+
+    @Test
     fun tempPinRanksAfterPinsAndExpires() {
         val configuration = DikcizFrecencyConfiguration(
             pins = listOf("com.pinned"),
@@ -330,6 +350,69 @@ class DikcizFrecencyEngineTest {
     }
 
     @Test
+    fun tierTwoPriorIsBoundedAndSingleCounted() {
+        // Plan section 5.1: inside Tier 2 the prior is
+        // min(12, min(8, round(2*ln(1+F))) + round(10*ln(C))),
+        // frecency on raw F and context on clamped C, so usage
+        // resolves close races (<=12 points) but never buries a
+        // clearly better text match. "mail" raw scores:
+        // K-9 Mail 90, Proton Mail 87.
+        data class App(val label: String, val pkg: String)
+        val apps = listOf(
+            App("K-9 Mail", "com.k9"),
+            App("Proton Mail", "ch.protonmail"),
+        )
+        fun ranked(
+            frecency: Double,
+            context: Double,
+        ): List<String> = DikcizFrecencyScoring.rankSearchMatchingBy(
+            apps, "mail",
+            label = { it.label },
+            packageName = { it.pkg },
+            component = { "${it.pkg}/.Main" },
+            score = { if (it.pkg == "ch.protonmail") frecency else 0.0 },
+            contextMultiplier = {
+                if (it.pkg == "ch.protonmail") context else 1.0
+            },
+        ).map { it.pkg }
+        // No usage: text score decides.
+        assertEquals("com.k9", ranked(0.0, 1.0).first())
+        // Heavy frecency alone: +8 prior flips the 3-point race.
+        assertEquals("ch.protonmail", ranked(200.0, 1.0).first())
+        // Context alone at F=0 still applies: round(10*ln2)=+7.
+        assertEquals("ch.protonmail", ranked(0.0, 2.0).first())
+        // The 12-point cap cannot overcome a >12-point text
+        // deficit: Reddit ("Rddt" 80, F=0) stays ahead of
+        // RedReader (56) even at max frecency + context
+        // (56 + 12 = 68 < 80).
+        val typoApps = listOf(
+            App("Reddit", "com.reddit.frontpage"),
+            App("RedReader", "org.quantumbadger.redreader"),
+        )
+        val typoRanked = DikcizFrecencyScoring.rankSearchMatchingBy(
+            typoApps, "Rddt",
+            label = { it.label },
+            packageName = { it.pkg },
+            component = { "${it.pkg}/.Main" },
+            score = {
+                if (it.pkg == "org.quantumbadger.redreader") {
+                    200.0
+                } else {
+                    0.0
+                }
+            },
+            contextMultiplier = {
+                if (it.pkg == "org.quantumbadger.redreader") {
+                    2.0
+                } else {
+                    1.0
+                }
+            },
+        )
+        assertEquals("com.reddit.frontpage", typoRanked.first().pkg)
+    }
+
+    @Test
     fun shadowReplayWalkForwardNoLeakage() {
         // com.daily every day, com.rare once at the end.
         val events = mutableListOf<DikcizLaunchEvent>()
@@ -440,5 +523,202 @@ class DikcizFrecencyEngineTest {
                 // expected
             }
         }
+    }
+
+    /**
+     * OD-10 wave C: the batch multipliers() must reproduce
+     * multiplier() exactly across hour-bucket, charging,
+     * Bluetooth and transition branches, the <4-events
+     * evidence gate, a self previous-package, and unknown /
+     * duplicate packages. hourOf is consulted at most once
+     * per distinct timestamp of an evidence-gated package.
+     */
+    @Test
+    fun batchContextMultipliersMatchSingleMultipliers() {
+        val hour = 3_600_000L
+        val events = mutableListOf<DikcizLaunchEvent>()
+        for (index in 0 until 12) {
+            events += DikcizLaunchEvent(
+                "com.morning", now - index * day + 8 * hour,
+                DikcizLaunchSource.Drawer,
+                previousPackage = "com.alarm",
+                charging = true, bluetoothBucket = "bt:car",
+            )
+            events += DikcizLaunchEvent(
+                "com.evening", now - index * day + 20 * hour,
+                DikcizLaunchSource.Drawer,
+                previousPackage = "com.work",
+                charging = index % 3 == 0,
+                bluetoothBucket = if (index % 4 == 0) {
+                    "bt:car"
+                } else {
+                    null
+                },
+            )
+            events += DikcizLaunchEvent(
+                "com.alarm", now - index * day + 7 * hour,
+                DikcizLaunchSource.External,
+            )
+        }
+        // Duplicate timestamps: hourOf must be memoised.
+        repeat(3) {
+            events += DikcizLaunchEvent(
+                "com.morning", now + 8 * hour,
+                DikcizLaunchSource.Drawer,
+                previousPackage = "com.alarm",
+                charging = true, bluetoothBucket = "bt:car",
+            )
+        }
+        // Below the evidence gate.
+        for (index in 0 until 3) {
+            events += DikcizLaunchEvent(
+                "com.sparse", now - index * day + 8 * hour,
+                DikcizLaunchSource.Drawer,
+                previousPackage = "com.alarm",
+            )
+        }
+        val hourOf: (Long) -> Int = { timestamp ->
+            ((timestamp / hour) % 24).toInt()
+        }
+        val packages = listOf(
+            "com.morning", "com.evening", "com.alarm",
+            "com.sparse", "com.unknown", "com.morning",
+        )
+        val contexts = listOf(
+            DikcizSearchContext(
+                hourOfDay = 8, charging = true,
+                previousPackage = "com.alarm",
+                bluetoothBucket = "bt:car",
+                useCharging = true, useBluetooth = true,
+            ),
+            DikcizSearchContext(
+                hourOfDay = 20, charging = false,
+                previousPackage = "com.morning",
+                bluetoothBucket = "bt:other",
+                useCharging = true, useBluetooth = true,
+            ),
+            DikcizSearchContext(hourOfDay = 8),
+            DikcizSearchContext(
+                hourOfDay = 3, previousPackage = "com.nobody",
+                useCharging = true, useBluetooth = true,
+            ),
+        )
+        for (context in contexts) {
+            val batch = DikcizContextBoost.multipliers(
+                packages, events, context, hourOf,
+            )
+            assertEquals(packages.distinct(), batch.keys.toList())
+            for (packageName in packages.distinct()) {
+                assertEquals(
+                    "context=$context pkg=$packageName",
+                    DikcizContextBoost.multiplier(
+                        packageName, events, context, hourOf,
+                    ),
+                    batch.getValue(packageName), 0.0,
+                )
+            }
+        }
+        assertTrue(
+            DikcizContextBoost.multipliers(
+                packages, events, contexts[0], hourOf,
+            ).getValue("com.morning") > 1.0,
+        )
+        // hourOf call budget: distinct timestamps of packages
+        // with >= 4 own events only (com.sparse excluded).
+        var hourCalls = 0
+        DikcizContextBoost.multipliers(
+            packages, events, contexts[0],
+        ) { timestamp ->
+            hourCalls += 1
+            hourOf(timestamp)
+        }
+        val expectedCalls = events
+            .filter { it.packageName != "com.sparse" }
+            .map { it.timestampMilliseconds }
+            .distinct().size
+        assertEquals(expectedCalls, hourCalls)
+    }
+
+    /**
+     * OD-10 wave C: breakdown derives the capped burst from
+     * one uncapped computation (values identical to
+     * burstScore), and the configuration package sets are
+     * built once per instance instead of per access.
+     */
+    @Test
+    fun breakdownBurstCapAndHoistedConfigSets() {
+        val today = now / day
+        val configuration = DikcizFrecencyConfiguration(
+            hidden = listOf("com.hidden", "com.hidden"),
+            exclusions = listOf("com.excluded"),
+            dontLearn = listOf("com.private"),
+            archived = listOf(
+                DikcizArchivedApp("com.archived", now),
+            ),
+        )
+        assertEquals(
+            setOf("com.hidden", "com.archived"),
+            configuration.hiddenPackages,
+        )
+        assertEquals(
+            setOf("com.hidden"), configuration.explicitHiddenPackages,
+        )
+        assertEquals(
+            setOf("com.archived"), configuration.archivedPackages,
+        )
+        assertEquals(
+            setOf("com.excluded"), configuration.excludedPackages,
+        )
+        assertEquals(
+            setOf("com.private"), configuration.dontLearnPackages,
+        )
+        assertSame(
+            configuration.hiddenPackages, configuration.hiddenPackages,
+        )
+        assertSame(
+            configuration.excludedPackages,
+            configuration.excludedPackages,
+        )
+        assertSame(
+            configuration.dontLearnPackages,
+            configuration.dontLearnPackages,
+        )
+        // Heavy burst: capped exactly at the preset cap.
+        val huge = breakdown(
+            "Huge", "com.huge",
+            DikcizAppSignals(
+                "com.huge", launchesByDay = mapOf(today to 500),
+                lastUsedMilliseconds = now,
+            ),
+            configuration,
+        )
+        assertEquals(
+            DikcizFrecencyMath.burstScore(
+                mapOf(today to 500.0), now, configuration.burstCap(),
+            ),
+            huge.burstScore, 0.0,
+        )
+        assertEquals(configuration.burstCap(), huge.burstScore, 0.0)
+        assertTrue(huge.burstCapped)
+        // Light use: uncapped value passes through.
+        val light = breakdown(
+            "Light", "com.light",
+            DikcizAppSignals(
+                "com.light", launchesByDay = mapOf(today to 1),
+                lastUsedMilliseconds = now,
+            ),
+            configuration,
+        )
+        assertEquals(
+            DikcizFrecencyMath.burstScoreUncapped(
+                mapOf(today to 1.0), now,
+            ),
+            light.burstScore, 0.0,
+        )
+        assertFalse(light.burstCapped)
+        // No signals: zero burst, not capped.
+        val none = breakdown("None", "com.none", null, configuration)
+        assertEquals(0.0, none.burstScore, 0.0)
+        assertFalse(none.burstCapped)
     }
 }

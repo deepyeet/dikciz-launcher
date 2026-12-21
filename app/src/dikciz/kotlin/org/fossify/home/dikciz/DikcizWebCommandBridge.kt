@@ -39,7 +39,7 @@ internal class DikcizWebCommandBridge(
                 return
             }
             JSONObject(payload)
-        } catch (exception: JSONException) {
+        } catch (ignored: JSONException) {
             reject(null, ERROR_VALIDATION, MESSAGE_INVALID_JSON)
             return
         }
@@ -70,7 +70,7 @@ internal class DikcizWebCommandBridge(
                     }
                 }
             }
-        } catch (exception: RejectedExecutionException) {
+        } catch (ignored: RejectedExecutionException) {
             reject(request.optString(DikcizAutomationControlPlane.KEY_REQUEST_ID), ERROR_BUSY, MESSAGE_BUSY)
         }
     }

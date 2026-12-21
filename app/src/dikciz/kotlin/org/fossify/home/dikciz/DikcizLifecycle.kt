@@ -219,6 +219,8 @@ internal object DikcizLifecycle {
         }
     }
 
+    // detekt: parse fallback, fail-closed - any read/parse failure (missing file excepted) is corrupt state with class recorded
+    @Suppress("TooGenericExceptionCaught")
     private fun loadLocked() {
         val file = file() ?: run {
             cached = State()
@@ -285,6 +287,8 @@ internal object DikcizLifecycle {
         return document
     }
 
+    // detekt: cleanup-rethrow - any atomic-write failure must failWrite before propagating
+    @Suppress("TooGenericExceptionCaught")
     private fun saveLocked(state: State) {
         // Never persist a state parse() would reject on reload:
         // an unparseable file fails closed and loses everything.

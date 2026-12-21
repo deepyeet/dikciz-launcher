@@ -322,7 +322,7 @@ internal class DikcizAppActionRunner(
                     useRoot = true,
                 )
             }
-        } catch (exception: IOException) {
+        } catch (ignored: IOException) {
             logger.warn(
                 EVENT_APP_ACTION_REJECTED,
                 mapOf(

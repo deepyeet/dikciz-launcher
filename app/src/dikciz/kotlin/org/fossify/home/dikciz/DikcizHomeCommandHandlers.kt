@@ -537,7 +537,7 @@ internal fun DikcizHomeActivity.executeAutomationCommand(command: DikcizAutomati
                     ),
                 )
             } catch (exception: DikcizAccessibilityAutomationException) {
-                throw DikcizAutomationRequestException(exception.code, exception.message.orEmpty())
+                throw DikcizAutomationRequestException(exception.code, exception.message.orEmpty(), cause = exception)
             }
         }
         DikcizDeviceInspection.TYPE_DEVICE_INFO -> DikcizDeviceInspection.deviceInfo(this, DikcizControlPlaneRuntime.runtimeInstanceId)
@@ -664,7 +664,7 @@ internal fun DikcizHomeActivity.dispatchAutomationActions(command: DikcizAutomat
             configuration.limits,
         )
     } catch (exception: IllegalArgumentException) {
-        throw automationFailure(exception.message ?: MESSAGE_INVALID_AUTOMATION_ACTIONS)
+        throw automationFailure(exception.message ?: MESSAGE_INVALID_AUTOMATION_ACTIONS, cause = exception)
     }
     val actor = command.actor ?: command.access?.let(DikcizActor::token)
         ?: throw automationFailure(MESSAGE_CONFIGURATION_UNAVAILABLE)
@@ -712,7 +712,7 @@ internal fun DikcizHomeActivity.addAutomationWidget(command: DikcizAutomationCom
                 command.request.getString(DikcizAutomationControlPlane.KEY_PACKAGE_ID),
             )
         } catch (exception: HomeConfigException) {
-            throw launcherFailure("widget_package_unavailable", exception.message.orEmpty())
+            throw launcherFailure("widget_package_unavailable", exception.message.orEmpty(), cause = exception)
         }
     } else {
         null
@@ -836,6 +836,8 @@ internal fun DikcizHomeActivity.layoutApplyAutomation(command: DikcizAutomationC
                     exception.code,
                     "operations[$index] (${operation.optString("op")}): " +
                         exception.message.orEmpty(),
+                    exception.permissionRequest,
+                    cause = exception,
                 )
             }
         }
@@ -879,6 +881,7 @@ internal fun DikcizHomeActivity.layoutApplyAutomation(command: DikcizAutomationC
                 throw DikcizAutomationRequestException(
                     "config_revision_conflict",
                     exception.message.orEmpty(),
+                    cause = exception,
                 )
             }
             throw exception
@@ -1087,6 +1090,7 @@ internal fun DikcizHomeActivity.applyLayoutOperation(
                     throw launcherFailure(
                         "widget_package_unavailable",
                         exception.message.orEmpty(),
+                        cause = exception,
                     )
                 }
             } else {
@@ -1182,6 +1186,7 @@ internal fun DikcizHomeActivity.applyLayoutOperation(
                 } catch (exception: HomeConfigException) {
                     throw launcherFailure(
                         "validation_failed", exception.message.orEmpty(),
+                        cause = exception,
                     )
                 }
             } else {
@@ -1246,6 +1251,7 @@ internal fun DikcizHomeActivity.applyLayoutOperation(
             } catch (exception: HomeConfigException) {
                 throw launcherFailure(
                     "theme_catalogue_unavailable", exception.message.orEmpty(),
+                    cause = exception,
                 )
             }
             val theme = catalog.themes.firstOrNull { it.id == themeId }
@@ -1525,7 +1531,7 @@ internal fun DikcizHomeActivity.widgetManageAutomation(command: DikcizAutomation
             val existingIDs = try {
                 homeConfigStore.htmlWidgetPackages().map { it.id }.toSet()
             } catch (exception: HomeConfigException) {
-                throw launcherFailure("widget_library_unavailable", exception.message.orEmpty())
+                throw launcherFailure("widget_library_unavailable", exception.message.orEmpty(), cause = exception)
             }
             if (packageID in existingIDs && !request.optBoolean(DikcizAutomationControlPlane.KEY_CONFIRM)) {
                 throw launcherFailure(
@@ -1536,7 +1542,7 @@ internal fun DikcizHomeActivity.widgetManageAutomation(command: DikcizAutomation
             val savedPackage = try {
                 homeConfigStore.saveHtmlWidgetPackage(htmlWidget, packageID)
             } catch (exception: HomeConfigException) {
-                throw launcherFailure("widget_library_unavailable", exception.message.orEmpty())
+                throw launcherFailure("widget_library_unavailable", exception.message.orEmpty(), cause = exception)
             }
             dikcizLogger.info(EVENT_WIDGET_MANAGED, mapOf(FIELD_WIDGET_ID to target.widgetID, FIELD_ACTION to action))
             JSONObject()
@@ -1587,7 +1593,7 @@ internal fun DikcizHomeActivity.patchAutomationWidget(
             DikcizStyleCodec.parseOptionalStyle(request, "widgetManage patch")
                 ?: throw launcherFailure("validation_failed", "style must be an object or null")
         } catch (exception: HomeConfigException) {
-            throw launcherFailure("validation_failed", exception.message.orEmpty())
+            throw launcherFailure("validation_failed", exception.message.orEmpty(), cause = exception)
         }
     } else {
         null
@@ -1666,6 +1672,7 @@ internal fun DikcizHomeActivity.patchWidgetFields(
             throw launcherFailure(
                 "validation_failed",
                 exception.message.orEmpty(),
+                cause = exception,
             )
         }
     }
@@ -1826,6 +1833,7 @@ internal fun DikcizHomeActivity.patchWidgetFields(
                         throw launcherFailure(
                             "validation_failed",
                             exception.message.orEmpty(),
+                            cause = exception,
                         )
                     }
                 } else {
@@ -1855,6 +1863,7 @@ internal fun DikcizHomeActivity.patchWidgetFields(
     } catch (exception: HomeConfigException) {
         throw launcherFailure(
             "validation_failed", exception.message.orEmpty(),
+            cause = exception,
         )
     } ?: return patched
     return try {
@@ -1862,6 +1871,7 @@ internal fun DikcizHomeActivity.patchWidgetFields(
     } catch (exception: HomeConfigException) {
         throw launcherFailure(
             "validation_failed", exception.message.orEmpty(),
+            cause = exception,
         )
     }
 }
@@ -1878,7 +1888,7 @@ internal fun DikcizHomeActivity.themeApplyAutomation(command: DikcizAutomationCo
     val catalog = try {
         dikcizThemeStore.loadCatalog()
     } catch (exception: HomeConfigException) {
-        throw launcherFailure("theme_catalogue_unavailable", exception.message.orEmpty())
+        throw launcherFailure("theme_catalogue_unavailable", exception.message.orEmpty(), cause = exception)
     }
     val theme = catalog.themes.firstOrNull { it.id == themeID }
         ?: throw launcherFailure("theme_not_found", "Theme does not exist in the catalogue")
@@ -1920,12 +1930,12 @@ internal fun DikcizHomeActivity.launcherCatalogueAutomation(): JSONObject {
     val packages = try {
         homeConfigStore.htmlWidgetPackages()
     } catch (exception: HomeConfigException) {
-        throw launcherFailure("widget_library_unavailable", exception.message.orEmpty())
+        throw launcherFailure("widget_library_unavailable", exception.message.orEmpty(), cause = exception)
     }
     val catalog = try {
         dikcizThemeStore.loadCatalog()
     } catch (exception: HomeConfigException) {
-        throw launcherFailure("theme_catalogue_unavailable", exception.message.orEmpty())
+        throw launcherFailure("theme_catalogue_unavailable", exception.message.orEmpty(), cause = exception)
     }
     val widgetPackages = JSONArray()
     packages.forEach { widgetPackage ->
@@ -2136,10 +2146,10 @@ internal fun DikcizHomeActivity.providerManageAutomation(command: DikcizAutomati
                     "bind_approval_pending"
                 } catch (exception: ActivityNotFoundException) {
                     discardPendingProviderWidget(EVENT_WIDGET_BIND_FAILED, exception)
-                    throw launcherFailure("provider_bind_unavailable", "Android bind approval is unavailable")
+                    throw launcherFailure("provider_bind_unavailable", "Android bind approval is unavailable", cause = exception)
                 } catch (exception: SecurityException) {
                     discardPendingProviderWidget(EVENT_WIDGET_BIND_FAILED, exception)
-                    throw launcherFailure("provider_bind_unavailable", "Android bind approval is unavailable")
+                    throw launcherFailure("provider_bind_unavailable", "Android bind approval is unavailable", cause = exception)
                 }
             }
             dikcizLogger.info(EVENT_WIDGET_MANAGED, mapOf(FIELD_WIDGET_ID to widget.id, FIELD_ACTION to action))
@@ -2201,10 +2211,10 @@ internal fun DikcizHomeActivity.providerManageAutomation(command: DikcizAutomati
                 )
             } catch (exception: ActivityNotFoundException) {
                 providerReconfigurationFailed(widget, exception)
-                throw launcherFailure("provider_configuration_unavailable", "Configuration activity is unavailable")
+                throw launcherFailure("provider_configuration_unavailable", "Configuration activity is unavailable", cause = exception)
             } catch (exception: SecurityException) {
                 providerReconfigurationFailed(widget, exception)
-                throw launcherFailure("provider_configuration_unavailable", "Configuration activity is unavailable")
+                throw launcherFailure("provider_configuration_unavailable", "Configuration activity is unavailable", cause = exception)
             }
             dikcizLogger.info(EVENT_PROVIDER_WIDGET_RECONFIGURATION_REQUESTED, mapOf(FIELD_WIDGET_ID to widget.id))
             JSONObject()
@@ -2231,7 +2241,7 @@ internal fun DikcizHomeActivity.configValidateAutomation(command: DikcizAutomati
     val configuration = try {
         homeConfigStore.validateConfigurationDocument(document)
     } catch (exception: HomeConfigException) {
-        throw launcherFailure("configuration_invalid", exception.message.orEmpty())
+        throw launcherFailure("configuration_invalid", exception.message.orEmpty(), cause = exception)
     }
     return JSONObject()
         .put("valid", true)
@@ -2357,7 +2367,7 @@ internal fun DikcizHomeActivity.chromeSetAutomation(command: DikcizAutomationCom
                 },
             )
         } catch (exception: HomeConfigException) {
-            throw automationFailure(exception.message ?: MESSAGE_CONFIGURATION_SAVE_FAILED)
+            throw automationFailure(exception.message ?: MESSAGE_CONFIGURATION_SAVE_FAILED, cause = exception)
         }
         savedChrome = merged
         configuration.copy(chrome = merged)
@@ -2511,6 +2521,7 @@ internal fun DikcizHomeActivity.frecencyUpdateAutomation(command: DikcizAutomati
             throw automationFailure(
                 exception.message
                     ?: MESSAGE_CONFIGURATION_SAVE_FAILED,
+                cause = exception,
             )
         }
         val applications = launchableApps()
@@ -2539,6 +2550,7 @@ internal fun DikcizHomeActivity.frecencyUpdateAutomation(command: DikcizAutomati
         } catch (exception: HomeConfigException) {
             throw automationFailure(
                 exception.message ?: MESSAGE_CONFIGURATION_SAVE_FAILED,
+                cause = exception,
             )
         }
         saved = merged
@@ -2599,12 +2611,19 @@ internal fun DikcizHomeActivity.frecencyExplainAutomation(command: DikcizAutomat
     val limit = command.request.optInt(
         DikcizAutomationControlPlane.KEY_LIMIT, MAXIMUM_APP_CATALOGUE_ENTRIES,
     )
+    // App-match semantics (appScore != null, one prepared
+    // query for the whole pass), same as the catalogue:
+    // keyboard-typo/initialism queries match, weak package
+    // subsequences do not, empty query matches everything.
+    // Filtering only; explain ordering/coarsening below is
+    // unchanged and no alias/extra-text input is consulted.
+    val preparedQuery = DikcizFuzzySearch.PreparedQuery(query)
     val applications = launchableApps().filter { application ->
         (includeHidden ||
             application.component.packageName !in configuration.hiddenPackages) &&
-            DikcizFuzzySearch.matches(
-                query, application.label, application.component.packageName,
-            )
+            preparedQuery.appScore(
+                application.label, application.component.packageName,
+            ) != null
     }
     val (ranked, detailed) = frecencyBreakdowns(
         configuration, applications, explainOrder = true,
@@ -3013,7 +3032,7 @@ internal fun DikcizHomeActivity.settingsDiagnosticsAutomation(
         try {
             controlPorts.setPortsOnly(websocketPort, mcpPort)
         } catch (exception: DikcizControlPortsException) {
-            throw automationFailure(exception.message.orEmpty())
+            throw automationFailure(exception.message.orEmpty(), cause = exception)
         }
         // Restart is delayed (CONTROL_PORTS_RESTART_DELAY) so
         // this response reaches the caller before its connection
@@ -3161,6 +3180,7 @@ internal fun DikcizHomeActivity.appearanceSetAutomation(
                         } catch (exception: HomeConfigException) {
                             throw automationFailure(
                                 exception.message.orEmpty(),
+                                cause = exception,
                             )
                         }
                     },
@@ -3178,6 +3198,7 @@ internal fun DikcizHomeActivity.appearanceSetAutomation(
                     } catch (exception: HomeConfigException) {
                         throw automationFailure(
                             exception.message.orEmpty(),
+                            cause = exception,
                         )
                     }
                 },
@@ -4376,16 +4397,18 @@ internal fun DikcizHomeActivity.loadAutomationConfiguration(): HomeConfiguration
     return try {
         homeConfigStore.loadOrCreate()
     } catch (exception: HomeConfigException) {
+        // Log even when a fallback is served: otherwise a corrupt
+        // config silently pins automation to stale state forever.
+        dikcizLogger.warn(
+            EVENT_AUTOMATION_CONFIGURATION_READ_REJECTED,
+            mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
+        )
         val fallbackConfiguration = DikcizAutomationEventBus.lastAcceptedConfiguration(applicationContext)
             ?: homeConfiguration
         if (fallbackConfiguration != null) {
             fallbackConfiguration
         } else {
-            dikcizLogger.warn(
-                EVENT_AUTOMATION_CONFIGURATION_READ_REJECTED,
-                mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
-            )
-            throw automationFailure(exception.message.orEmpty())
+            throw automationFailure(exception.message.orEmpty(), cause = exception)
         }
     }
 }
@@ -4400,7 +4423,7 @@ internal fun DikcizHomeActivity.replaceAutomationConfiguration(command: DikcizAu
     val incoming = try {
         homeConfigStore.validateConfigurationDocument(document)
     } catch (exception: HomeConfigException) {
-        throw automationFailure(exception.message.orEmpty())
+        throw automationFailure(exception.message.orEmpty(), cause = exception)
     }
     val current = runCatching { homeConfigStore.loadOrCreate() }
         .getOrNull()
@@ -4428,13 +4451,13 @@ internal fun DikcizHomeActivity.replaceAutomationConfiguration(command: DikcizAu
             ),
         )
     } catch (exception: DikcizUndoException) {
-        throw DikcizAutomationRequestException(exception.code, exception.message.orEmpty())
+        throw DikcizAutomationRequestException(exception.code, exception.message.orEmpty(), cause = exception)
     } catch (exception: HomeConfigException) {
         dikcizLogger.warn(
             EVENT_AUTOMATION_CONFIGURATION_REPLACE_REJECTED,
             mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
         )
-        throw automationFailure(exception.message.orEmpty())
+        throw automationFailure(exception.message.orEmpty(), cause = exception)
     }
     if (isSafeMode) {
         // Recovery path: the document was strictly validated and
@@ -4494,9 +4517,9 @@ internal fun DikcizHomeActivity.resetAutomationConfiguration(command: DikcizAuto
             ),
         )
     } catch (exception: DikcizUndoException) {
-        throw DikcizAutomationRequestException(exception.code, exception.message.orEmpty())
+        throw DikcizAutomationRequestException(exception.code, exception.message.orEmpty(), cause = exception)
     } catch (exception: HomeConfigException) {
-        throw automationFailure(exception.message.orEmpty())
+        throw automationFailure(exception.message.orEmpty(), cause = exception)
     }
     val savedDocument = homeConfigStore.configurationDocument(configuration)
     return JSONObject()
@@ -4506,6 +4529,8 @@ internal fun DikcizHomeActivity.resetAutomationConfiguration(command: DikcizAuto
         .put(DikcizAutomationControlPlane.KEY_SNAPSHOT, automationSnapshot())
 }
 
+// detekt: boundary - any shell backend failure is logged by class and converts to automationFailure
+@Suppress("TooGenericExceptionCaught")
 internal fun DikcizHomeActivity.runAutomationShell(command: DikcizAutomationCommand): JSONObject {
     val shellCommand = command.request.getString(DikcizAutomationControlPlane.KEY_COMMAND)
     val useRoot = command.request.opt(DikcizAutomationControlPlane.KEY_ROOT) as? Boolean ?: false
@@ -4581,12 +4606,21 @@ internal fun DikcizHomeActivity.runAutomationShell(command: DikcizAutomationComm
             mapOf(FIELD_REASON to exception.code),
         )
         throw exception
+    } catch (exception: InterruptedException) {
+        // waitFor/join in the shell backends clear the flag when
+        // they throw; restore it before converting to an error.
+        Thread.currentThread().interrupt()
+        dikcizLogger.error(
+            EVENT_AUTOMATION_SHELL_FAILED,
+            mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
+        )
+        throw automationFailure(MESSAGE_SHELL_FAILED, cause = exception)
     } catch (exception: Exception) {
         dikcizLogger.error(
             EVENT_AUTOMATION_SHELL_FAILED,
             mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
         )
-        throw automationFailure(MESSAGE_SHELL_FAILED)
+        throw automationFailure(MESSAGE_SHELL_FAILED, cause = exception)
     }
     val durationMilliseconds = SystemClock.elapsedRealtime() - startedAtMilliseconds
     dikcizLogger.info(
@@ -4626,13 +4660,13 @@ internal fun DikcizHomeActivity.dispatchAutomationIntent(command: DikcizAutomati
             EVENT_AUTOMATION_INTENT_REJECTED,
             mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
         )
-        throw automationFailure(MESSAGE_INTENT_UNAVAILABLE)
+        throw automationFailure(MESSAGE_INTENT_UNAVAILABLE, cause = exception)
     } catch (exception: SecurityException) {
         dikcizLogger.warn(
             EVENT_AUTOMATION_INTENT_REJECTED,
             mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
         )
-        throw automationFailure(MESSAGE_INTENT_REJECTED)
+        throw automationFailure(MESSAGE_INTENT_REJECTED, cause = exception)
     }
     dikcizLogger.info(EVENT_AUTOMATION_INTENT_DISPATCHED, mapOf(FIELD_INTENT_TYPE to intentType))
     return JSONObject()
@@ -5191,6 +5225,8 @@ internal fun DikcizHomeActivity.openAutomationAppSettings() {
     )
 }
 
+// detekt: boundary - config-reload path: a sync failure is logged and must never fail Home or the reload
+@Suppress("TooGenericExceptionCaught")
 internal fun DikcizHomeActivity.syncAutomationService(configuration: HomeConfiguration) {
     // Accessibility demand follows the configuration (HTML
     // subscriptions) and safe mode, and must re-resolve
@@ -5221,6 +5257,8 @@ internal fun DikcizHomeActivity.syncAutomationService(configuration: HomeConfigu
     }
 }
 
+// detekt: best-effort cleanup - any startService rejection is logged and falls back to direct stopService
+@Suppress("TooGenericExceptionCaught")
 internal fun DikcizHomeActivity.requestAutomationServiceStop() {
     val stopIntent = Intent(this, DikcizAutomationService::class.java)
         .setAction(DIKCIZ_AUTOMATION_SERVICE_ACTION_STOP)
@@ -5241,6 +5279,8 @@ internal fun DikcizHomeActivity.requestAutomationServiceStop() {
 // deadline; the service then promotes itself with startForeground. Only a hidden
 // launcher needs startForegroundService, whose deadline a busy startup main thread
 // can miss, killing the launcher with ForegroundServiceDidNotStartInTimeException.
+// detekt: boundary - any service-start rejection (incl. ForegroundServiceStartNotAllowed) is logged and returns false
+@Suppress("TooGenericExceptionCaught")
 internal fun DikcizHomeActivity.requestAutomationServiceStart(): Boolean {
     val serviceIntent = Intent(this, DikcizAutomationService::class.java)
     try {

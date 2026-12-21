@@ -250,17 +250,17 @@ internal object DikcizActorPipeline {
         when (effective.kind) {
             DikcizActorKind.OwnerUi, DikcizActorKind.OwnerToken -> {
                 effective.access?.requireCommand(type, request)
-                if (effective.readOnly) requireReadOnlyCell(type, cell)
+                if (effective.readOnly) requireReadOnlyCell(cell)
                 enforcePolicy(actor, type, request, cell, safeMode, policyMode, executionId)
-                if (recordAudit) recordAuthorized(effective, type, request, cell)
+                if (recordAudit) recordAuthorized(effective, type, request)
                 return cell
             }
             DikcizActorKind.ScopedToken -> {
                 val access = effective.access ?: throw denied(type, "scoped token actor has no access")
                 access.requireCommand(type, request)
-                if (effective.readOnly) requireReadOnlyCell(type, cell)
+                if (effective.readOnly) requireReadOnlyCell(cell)
                 enforcePolicy(actor, type, request, cell, safeMode, policyMode, executionId)
-                if (recordAudit) recordAuthorized(effective, type, request, cell)
+                if (recordAudit) recordAuthorized(effective, type, request)
                 return cell
             }
             else -> Unit
@@ -283,7 +283,7 @@ internal object DikcizActorPipeline {
         }
         if (allowed) {
             enforcePolicy(actor, type, request, required, safeMode, policyMode, executionId)
-            if (recordAudit) recordAuthorized(effective, type, request, required)
+            if (recordAudit) recordAuthorized(effective, type, request)
         }
         if (!allowed) {
             throw denied(
@@ -698,7 +698,6 @@ internal object DikcizActorPipeline {
         effective: DikcizActor,
         type: String,
         request: JSONObject?,
-        cell: DikcizCommandCell?,
     ) {
         val authorizedBy = when (effective.kind) {
             DikcizActorKind.OwnerToken, DikcizActorKind.ScopedToken ->
@@ -709,7 +708,7 @@ internal object DikcizActorPipeline {
         DikcizAuditContext.recordAuthorized(type, authorizedBy)
     }
 
-    private fun requireReadOnlyCell(type: String, cell: DikcizCommandCell?) {
+    private fun requireReadOnlyCell(cell: DikcizCommandCell?) {
         if (cell?.readOnly != true) {
             throw DikcizAutomationRequestException(
                 DikcizMcpControlPlane.ERROR_READ_ONLY_VIOLATION,

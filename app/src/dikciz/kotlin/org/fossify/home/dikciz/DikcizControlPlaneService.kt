@@ -139,6 +139,8 @@ internal class DikcizControlPlaneService : Service() {
                 .keepaliveEnabled
         }.getOrDefault(false)
 
+    // detekt: best-effort persist - stop proceeds under in-process latch; failure logged by class only
+    @Suppress("TooGenericExceptionCaught")
     private fun persistKeepaliveEnabled(enabled: Boolean) {
         try {
             DikcizControlPlaneRuntime.controlPorts
@@ -160,6 +162,8 @@ internal class DikcizControlPlaneService : Service() {
         resolved?.activityInfo?.packageName == packageName
     }.getOrDefault(false)
 
+    // detekt: platform boundary - ForegroundServiceStartNotAllowed and kin must not escape and kill the process; falls back to notification check
+    @Suppress("TooGenericExceptionCaught")
     private fun startForegroundNotification(): Boolean {
         // Every step (channel, build, promote, active-notification
         // probe) is fail-safe: any RuntimeException means "not
@@ -188,7 +192,7 @@ internal class DikcizControlPlaneService : Service() {
                 startForeground(NOTIFICATION_ID, notification)
             }
             true
-        } catch (exception: RuntimeException) {
+        } catch (ignored: RuntimeException) {
             // ForegroundServiceStartNotAllowedException is an
             // IllegalStateException; letting any of these escape
             // kills the process.
@@ -288,6 +292,8 @@ internal class DikcizControlPlaneService : Service() {
          * tick, never thrown into the caller. A disabled keepalive is
          * never started, whatever the caller believes.
          */
+        // detekt: platform boundary - refused foreground-service start is a false result for the caller, not a crash
+        @Suppress("TooGenericExceptionCaught")
         fun ensureStarted(context: Context, keepaliveEnabled: Boolean): Boolean {
             if (!dikcizKeepaliveShouldStart(keepaliveEnabled, stopOptOutLatched, isRunning)) {
                 return isRunning && keepaliveEnabled && !stopOptOutLatched
@@ -296,7 +302,7 @@ internal class DikcizControlPlaneService : Service() {
                 context.startForegroundService(
                     Intent(context, DikcizControlPlaneService::class.java),
                 ) != null
-            } catch (exception: RuntimeException) {
+            } catch (ignored: RuntimeException) {
                 false
             }
             // Synchronous state: callers reporting keepaliveRunning
@@ -309,6 +315,8 @@ internal class DikcizControlPlaneService : Service() {
         }
 
         /** Stops the keepalive now; the persisted opt-out is the caller's. */
+        // detekt: best-effort stop - refused stopService leaves lifetime bounded by the service's own start-command checks
+        @Suppress("TooGenericExceptionCaught")
         fun stop(context: Context) {
             listenersRunning = false
             try {
@@ -317,7 +325,7 @@ internal class DikcizControlPlaneService : Service() {
                 // listenerKeepaliveGet/Set must not report the service
                 // still running while onDestroy is queued.
                 isRunning = false
-            } catch (exception: RuntimeException) {
+            } catch (ignored: RuntimeException) {
                 // Nothing to stop through a refused call; the service's
                 // own start-command checks still bound its lifetime.
             }
@@ -331,6 +339,8 @@ internal class DikcizControlPlaneService : Service() {
          * refused background start leaves the text for the next Home
          * return instead of posting a standalone notification.
          */
+        // detekt: best-effort refresh - refused background start leaves notification text for next start command/Home return
+        @Suppress("TooGenericExceptionCaught")
         fun setListenersRunning(
             context: Context,
             running: Boolean,
@@ -347,7 +357,7 @@ internal class DikcizControlPlaneService : Service() {
             }
             try {
                 context.startService(Intent(context, DikcizControlPlaneService::class.java))
-            } catch (exception: RuntimeException) {
+            } catch (ignored: RuntimeException) {
                 // Background start refused; the next start command or
                 // Home return refreshes the text.
             }
