@@ -21,6 +21,8 @@ internal class DikcizBackupSettings(
 ) {
     private val handler = Handler(Looper.getMainLooper())
 
+    // detekt: UI boundary - a malformed preview surfaces as dialog text, never crashes the callback (P0-2)
+    @Suppress("TooGenericExceptionCaught")
     fun show(initialPath: String = "") {
         lateinit var dialog: AlertDialog
         val form = column()
