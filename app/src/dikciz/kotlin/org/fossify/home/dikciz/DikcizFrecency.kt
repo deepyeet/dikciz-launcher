@@ -1058,6 +1058,65 @@ internal object DikcizFrecencyCodec {
         return parse(document, frecencyContext)
     }
 
+    /**
+     * Privacy-safe fallback for a corrupt `launcher.frecency`
+     * namespace (P1.5 RB1). Real serialized keys are `hidden`
+     * (string list) and `archived` (object list); the derived
+     * `hiddenPackages`/`archivedPackages` properties are never
+     * persisted. Corrupt `hidden` OR corrupt `archived` fails
+     * closed (null -> last-good) so hidden/archived apps never
+     * silently resurface. Everything else fails open, carrying
+     * best-effort valid `exclusions`/`dontLearn`. Duplicates are
+     * deduplicated rather than failing closed.
+     */
+    fun extractPrivacyPreservingFallback(
+        rawJson: JSONObject,
+    ): DikcizFrecencyConfiguration? {
+        val context = "launcher.frecency"
+        fun packageList(key: String, maximum: Int): List<String>? {
+            if (!rawJson.has(key)) return emptyList()
+            val array = rawJson.opt(key) as? JSONArray ?: return null
+            if (array.length() > maximum) return null
+            val values = mutableListOf<String>()
+            for (index in 0 until array.length()) {
+                val value = array.opt(index) as? String ?: return null
+                if (!isValidPackage(value)) return null
+                if (value !in values) values += value
+            }
+            return values
+        }
+        val hidden = packageList(
+            HIDDEN_KEY,
+            DikcizFrecencyConfiguration.MAXIMUM_HIDDEN,
+        ) ?: return null
+        val archived = try {
+            parseArchived(rawJson, context)
+        // detekt: corrupt archived fails closed via null fallback
+        } catch (_: HomeConfigException) {
+            return null
+        }
+        if (archived.any { !isValidPackage(it.packageName) }) return null
+        val fallback = DikcizFrecencyConfiguration(
+            hidden = hidden,
+            archived = archived.distinctBy { it.packageName },
+            exclusions = packageList(
+                EXCLUSIONS_KEY,
+                DikcizFrecencyConfiguration.MAXIMUM_EXCLUSIONS,
+            ).orEmpty(),
+            dontLearn = packageList(
+                DONT_LEARN_KEY,
+                DikcizFrecencyConfiguration.MAXIMUM_DONT_LEARN,
+            ).orEmpty(),
+        )
+        return try {
+            validate(fallback, context)
+            fallback
+        // detekt: invalid privacy fallback fails closed via null
+        } catch (_: HomeConfigException) {
+            null
+        }
+    }
+
     fun parse(document: JSONObject, context: String): DikcizFrecencyConfiguration {
         requireOnlyKeys(document, KEYS, context)
         if (document.has(VERSION_KEY)) {

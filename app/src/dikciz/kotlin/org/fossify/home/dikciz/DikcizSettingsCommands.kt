@@ -129,6 +129,9 @@ internal object DikcizSettingsCommands {
                 "document" to obj("Style or background document."),
                 "clear" to bool(),
                 "expectedConfigRevision" to text(128),
+                // P1.5: overwriting a quarantined background /
+                // styleDefaults namespace needs owner discard.
+                "discardQuarantined" to bool(),
             ),
             setOf("scope"), readOnly = false, mainThread = true,
         ),

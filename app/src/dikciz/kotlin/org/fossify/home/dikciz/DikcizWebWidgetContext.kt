@@ -108,6 +108,17 @@ internal object DikcizWebWidgetContext {
         includeState: Boolean = true,
         hiddenPackages: Set<String> = emptySet(),
     ): JSONObject {
+        if (widget is QuarantinedHomeWidget) {
+            // P1.5 B10: redacted metadata only — no address, size,
+            // options, raw path or technical detail rides homeGet /
+            // widgetGet / snapshot for a quarantined widget.
+            return JSONObject()
+                .put(FIELD_ID, widget.id)
+                .put(FIELD_TYPE, "quarantined")
+                .put(FIELD_CELL, cellDocument(widget.cell))
+                .put(FIELD_TITLE, "Unavailable widget")
+                .put("headline", widget.plainHeadline)
+        }
         val redactTitle = widgetNamesHidden(widget, hiddenPackages)
         return JSONObject()
             .put(FIELD_ADDRESS, page.widgetAddress(widget).persistedValue)
@@ -147,6 +158,8 @@ internal object DikcizWebWidgetContext {
                     is SuggestionsHomeWidget,
                     is CategoriesHomeWidget,
                     -> Unit
+                    // Unreachable: quarantined returns above (B10).
+                    is QuarantinedHomeWidget -> Unit
                 }
             }
     }

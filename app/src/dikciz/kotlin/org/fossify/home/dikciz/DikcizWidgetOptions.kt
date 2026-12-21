@@ -210,6 +210,10 @@ internal object DikcizWidgetOptionsCodec {
                     "options is not valid for ${widget.typeReferenceValue()} " +
                         "widgets (no icon grid to size)",
                 )
+            is QuarantinedHomeWidget ->
+                throw HomeConfigException(
+                    "item_quarantined: options is not valid for quarantined widgets",
+                )
         }
     }
 
@@ -238,11 +242,13 @@ internal object DikcizWidgetOptionsCodec {
             )
             is ProviderHomeWidget ->
                 DikcizWidgetOptions()
+            is QuarantinedHomeWidget ->
+                DikcizWidgetOptions()
         }
     }
 
     fun optionsSupported(widget: HomeWidget): Boolean =
-        widget !is ProviderHomeWidget
+        widget !is ProviderHomeWidget && widget !is QuarantinedHomeWidget
 
     /** The unified `size` document: the widget's grid span. */
     fun sizeDocument(widget: HomeWidget): JSONObject = JSONObject()

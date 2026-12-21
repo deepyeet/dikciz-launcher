@@ -339,11 +339,18 @@ internal object DikcizProfiles {
     ): HomeConfiguration {
         if (!configuration.profiles.materialized) return configuration
         val active = activeProfile(configuration)
-        val visible = active.pageIds.toSet()
+        // P1.5: repair never lands selection/home on a quarantined
+        // page even when the profile still references it.
+        val healthy = configuration.pages.map(HomePage::id).toSet()
+        val visible = active.pageIds.toSet() intersect healthy
         val selected = configuration.selectedPageID
-            .takeIf { it in visible } ?: active.selectedPageId
+            .takeIf { it in visible }
+            ?: active.selectedPageId.takeIf { it in healthy }
+            ?: configuration.selectedPageID
         val home = configuration.homePageID
-            .takeIf { it in visible } ?: active.homePageId
+            .takeIf { it in visible }
+            ?: active.homePageId.takeIf { it in healthy }
+            ?: configuration.homePageID
         if (selected == configuration.selectedPageID &&
             home == configuration.homePageID
         ) {
@@ -633,9 +640,13 @@ internal object DikcizProfilesCodec {
             profiles = profiles,
         )
         validate(updated, context)
+        // P1.5 RB2: quarantined page refs are exempt here exactly
+        // as in validateConfiguration; they stay in the profile
+        // until the page heals or is removed.
         validateAgainstPages(
             updated,
-            configuration.pages.map(HomePage::id).toSet(),
+            configuration.pages.map(HomePage::id).toSet() +
+                configuration.quarantinedPages.map { it.pageId },
             context,
         )
         return updated

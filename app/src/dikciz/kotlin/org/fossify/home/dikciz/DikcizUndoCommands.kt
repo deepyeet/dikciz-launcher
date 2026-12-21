@@ -231,6 +231,31 @@ internal object DikcizUndoCommands {
             )
     }
 
+    /**
+     * P1.5 RB3: undo is paused while quarantined. Pre-images are
+     * clean documents; applying one would discard quarantined raw
+     * data, and previewing against the clean model would misstate
+     * what apply does. Post-resolution, the quarantine_edit_barrier
+     * has invalidated pre-quarantine entries (state check in
+     * undoApply, preimageForRevision exclusion in configDiff).
+     */
+    private fun requireUndoAvailable(context: Context) {
+        val store = HomeConfigStore(context)
+        if (!store.hasSharedStorageAccess()) return
+        val configuration = runCatching { store.loadOrCreate() }
+            .getOrNull() ?: return
+        val report = configuration.quarantineReport
+        if (!report.isEmpty) {
+            throw DikcizAutomationRequestException(
+                "undo_unavailable_while_quarantined",
+                "Undo is paused while ${report.items.size} item(s) " +
+                    "are quarantined (" +
+                    report.items.joinToString { it.id } +
+                    "); fix or remove them first",
+            )
+        }
+    }
+
     // ---- configDiff ------------------------------------------------
 
     private fun configDiff(context: Context, request: JSONObject, actor: DikcizActor?): JSONObject {
@@ -283,9 +308,21 @@ internal object DikcizUndoCommands {
                     .put("fromRevision", JSONObject.NULL)
             }
         }
-        return DikcizConfigDiff.diff(from, to, includeSource)
+        val result = DikcizConfigDiff.diff(from, to, includeSource)
             .put("valid", true)
             .put("sourceIncluded", includeSource)
+        // P1.5: diff is against the clean model; quarantined items
+        // are attached as a warning, never diffed as content.
+        val live = runCatching {
+            if (store.hasSharedStorageAccess()) store.loadOrCreate() else null
+        }.getOrNull()
+        if (live != null && !live.quarantineReport.isEmpty) {
+            result.put(
+                "quarantined",
+                HomeConfigQuarantine.toMcpSummary(live),
+            ).put("quarantineDigest", live.quarantineDigest())
+        }
+        return result
     }
 
     // ---- undo ------------------------------------------------------
@@ -332,7 +369,14 @@ internal object DikcizUndoCommands {
     )
 
     private fun undoPreview(context: Context, request: JSONObject, actor: DikcizActor?): JSONObject {
+        requireUndoAvailable(context)
         val entry = entryOrNotFound(context, request.getString("undoId"), actor)
+        if (journal(context).isBarrierInvalidated(entry)) {
+            DikcizNativeCommands.failure(
+                "undo_not_available",
+                "Undo entry predates a quarantine barrier and cannot be applied",
+            )
+        }
         val current = currentDocument(context)
         val preimage = journal(context).preimage(entry)
         val currentRevision = DikcizCanonicalJson.structuralRevision(current)
@@ -363,10 +407,11 @@ internal object DikcizUndoCommands {
     }
 
     private fun undoApply(context: Context, request: JSONObject, actor: DikcizActor?): JSONObject {
+        requireUndoAvailable(context)
         val entry = entryOrNotFound(context, request.getString("undoId"), actor)
         if (entry.state !in setOf(
                 DikcizUndoJournal.STATE_COMMITTED, DikcizUndoJournal.STATE_RECOVERED,
-            )
+            ) || journal(context).isBarrierInvalidated(entry)
         ) {
             DikcizNativeCommands.failure(
                 "undo_not_available",

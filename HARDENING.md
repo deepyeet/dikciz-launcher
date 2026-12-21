@@ -39,7 +39,7 @@ of enablement; renaming resets it), accessibility view IDs,
 `data-dikciz-*` attributes and theme IDs. Everything user-visible
 says Frecency.
 
-## 0.100.0-0.106.0
+## 0.100.0-0.107.0
 
 - 0.100.0: Tasker config writes (`taskerPut`/`taskerDelete`/
   `taskerImport`, 190 -> 193 tools) behind a separate phone-only
@@ -198,6 +198,27 @@ says Frecency.
   unchanged, no grant-bundle widening. Built and unit-tested
   off-device; physical-device acceptance is still owed for
   0.103.0-0.106.0.
+
+- 0.107.0: config safety net + quarantine (P1 + P1.5) and the
+  OD-M11 search-order contract. Bundled library installs move off
+  the cold-start load path with per-package quarantine; a
+  tree-complete last-good snapshot backs banner fallback and the
+  fatal recovery panel; early crash handler and version-aware
+  crash-loop guard; backup staged-rename wipe and preview-crash
+  P0s fixed fail-closed. One corrupt widget, page or namespace is
+  quarantined with raw files preserved byte-for-byte instead of
+  bricking the home: discard requires owner plus explicit
+  `discardQuarantined:true` and archives first, `layoutApply` and
+  backup creation refuse while quarantined, undo pauses, and
+  quarantined raw content is redacted on automation surfaces
+  (`quarantined` + `quarantineDigest` only). Text search in the
+  frecency-apps widget is flat rank order with no dividers
+  (grouping is unfiltered/swipe-filter only); the widget-js suite
+  is blocking in `make test-tooling` again. Merged manifest
+  unchanged at 21 permissions / 20 components; 195 tools
+  unchanged, no grant-bundle widening. Built and unit-tested
+  off-device; physical-device acceptance is still owed for
+  0.93-0.107.0.
 
 ## Auth and listeners
 - Remote auth fails closed: no password configured, or auth disabled, means

@@ -7,6 +7,59 @@ nav_order: 10
 
 # Changelog
 
+## [Unreleased]
+
+## [0.107.0] - 2026-12-21
+
+### Added
+
+- **Safety net (P1)**: bundled HTML widget library installs off the
+  cold-start load path with per-package quarantine, so one broken
+  bundled package cannot brick config load; a tree-complete
+  `last-good` configuration snapshot backs banner fallback and an
+  actionable fatal recovery panel (Retry, Restore Last Good, Restore
+  Backup, Safe Mode, Copy Diagnostics) instead of a dead end; an
+  early crash handler plus version-aware crash-loop guard drops to
+  Safe Mode after repeated crashes; errors carry a plain headline
+  plus next step with expandable details. The website analytics
+  script is stripped, a merged-manifest baseline check pins the
+  21-permission set, and the frecency-apps widget JS suite runs in
+  blocking CI.
+- **Config quarantine (P1.5)**: one corrupt widget, page or settings namespace
+  no longer bricks the home. Broken items are set aside with their raw
+  files preserved byte-for-byte, shown as an "Unavailable widget"
+  placeholder card and a Home banner with Details/Remove/Reset, and
+  reported to automation as `quarantined` plus `quarantineDigest` on
+  `configGet`/`homeGet`/`stateSnapshot`. Writes that would discard broken
+  data require the owner plus `discardQuarantined:true` and archive the
+  raw files first; `layoutApply` and backup creation refuse while
+  quarantined; undo pauses. Corrupt frecency `hidden`/`archived` still
+  fails closed to last-good. See
+  [configuration](configuration.md#quarantined-broken-saved-items).
+
+### Fixed
+
+- **Backup restore could wipe the home to the starter** (P1): a
+  staged `Dikciz` to `Frecency` rename during restore deleted the
+  restored tree, and a malformed `scripts` key crashed the backup
+  preview UI. Both are fixed fail-closed with round-trip regression
+  tests; a pre-delete guard refuses to clear a tree it cannot prove
+  is the staged copy.
+
+### Changed
+
+- **Frequent apps text search is flat rank order** (OD-M11,
+  owner-accepted 2026-12-21): searching the tall frecency-apps
+  widget shows results in scorer rank order with no category
+  grouping or divider rails, so a better match is never pushed
+  behind a cluster divider. Grouping and dividers remain in the
+  unfiltered view and under the swipe/gesture semantic filter;
+  clearing the search restores the grouped flow. No new Android
+  permissions, components or tools (195 tools, 21 merged
+  permissions unchanged). Physical-device acceptance is still owed
+  for 0.93-0.107.0, including the quarantine placeholder/banner and
+  backup checks in the device gate runbook.
+
 ## [0.106.1] - 2026-12-21
 
 ### Fixed

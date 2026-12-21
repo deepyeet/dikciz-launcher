@@ -1854,7 +1854,7 @@ internal class DikcizAutomationControlPlane(
                 }
             }
             ACTION_DELETE -> {
-                request.requireOnlyFields(setOf(KEY_ACTION, KEY_PAGE_ID, KEY_CONFIRM), "pageManage delete")
+                request.requireOnlyFields(setOf(KEY_ACTION, KEY_PAGE_ID, KEY_CONFIRM, KEY_DISCARD_QUARANTINED), "pageManage delete")
                 request.requireBoundedString(KEY_PAGE_ID, MAXIMUM_SEMANTIC_ID_CHARACTERS)
                 if (request.has(KEY_CONFIRM)) request.requireBooleanField(KEY_CONFIRM)
             }
@@ -2072,6 +2072,20 @@ internal class DikcizAutomationControlPlane(
                 ERROR_VALIDATION_FAILED, "allowWithoutUndo must be boolean",
             )
         }
+        validateDiscardQuarantined(request)
+    }
+
+    /** P1.5 RB5/RB8 explicit discard signal; owner authority is
+     * enforced at the store choke point, never by this flag alone. */
+    private fun validateDiscardQuarantined(request: JSONObject) {
+        if (request.has(KEY_DISCARD_QUARANTINED) &&
+            request.opt(KEY_DISCARD_QUARANTINED) !is Boolean
+        ) {
+            throw DikcizAutomationRequestException(
+                ERROR_VALIDATION_FAILED,
+                "discardQuarantined must be boolean",
+            )
+        }
     }
 
     private fun validateCommand(request: JSONObject, commandType: String) {
@@ -2108,7 +2122,10 @@ internal class DikcizAutomationControlPlane(
             TYPE_BATCH -> DikcizBatch.validate(request)
             DikcizLayoutApply.TYPE -> DikcizLayoutApply.validate(request)
             TYPE_ADD_WIDGET -> validateAddWidget(request)
-            TYPE_PAGE_MANAGE -> validatePageManage(request)
+            TYPE_PAGE_MANAGE -> {
+                validatePageManage(request)
+                validateDiscardQuarantined(request)
+            }
             TYPE_WIDGET_MANAGE -> validateWidgetManage(request)
             TYPE_PROVIDER_MANAGE -> validateProviderManage(request)
             TYPE_THEME_APPLY -> request.requireBoundedString(KEY_THEME_ID, MAXIMUM_SEMANTIC_ID_CHARACTERS)
@@ -2227,7 +2244,10 @@ internal class DikcizAutomationControlPlane(
             }
             TYPE_HOME_GET -> Unit
             TYPE_CHROME_GET -> Unit
-            TYPE_CHROME_SET -> validateChromeSet(request)
+            TYPE_CHROME_SET -> {
+                validateChromeSet(request)
+                validateDiscardQuarantined(request)
+            }
             TYPE_FRECENCY_GET -> Unit
             TYPE_GESTURES_GET -> Unit
             TYPE_GESTURES_UPDATE -> {
@@ -2237,6 +2257,7 @@ internal class DikcizAutomationControlPlane(
                     )
                 }
                 validateExpectedRevision(request)
+                validateDiscardQuarantined(request)
             }
             TYPE_SEARCH_PROVIDERS_GET -> Unit
             TYPE_SEARCH_PROVIDERS_UPDATE -> {
@@ -2247,6 +2268,7 @@ internal class DikcizAutomationControlPlane(
                     )
                 }
                 validateExpectedRevision(request)
+                validateDiscardQuarantined(request)
             }
             TYPE_SEARCH_PROVIDERS_QUERY -> {
                 request.requireBoundedString(KEY_QUERY, MAXIMUM_SEARCH_QUERY_CHARACTERS)
@@ -2277,7 +2299,10 @@ internal class DikcizAutomationControlPlane(
                     )
                 }
             }
-            TYPE_CATEGORY_MANAGE -> validateCategoryManage(request)
+            TYPE_CATEGORY_MANAGE -> {
+                validateCategoryManage(request)
+                validateDiscardQuarantined(request)
+            }
             TYPE_PROFILES_LIST -> Unit
             TYPE_PROFILE_SWITCH -> {
                 request.requireBoundedString(KEY_PROFILE_ID, MAXIMUM_ID_CHARACTERS)
@@ -2302,6 +2327,7 @@ internal class DikcizAutomationControlPlane(
                     }
                 }
                 validateExpectedRevision(request)
+                validateDiscardQuarantined(request)
             }
             TYPE_DND_GET -> Unit
             TYPE_DND_SET -> {
@@ -2313,7 +2339,10 @@ internal class DikcizAutomationControlPlane(
                     )
                 }
             }
-            TYPE_FRECENCY_UPDATE -> validateFrecencyUpdate(request)
+            TYPE_FRECENCY_UPDATE -> {
+                validateFrecencyUpdate(request)
+                validateDiscardQuarantined(request)
+            }
             TYPE_FRECENCY_EXPLAIN -> validateFrecencyExplain(request)
             TYPE_USAGE_ANALYTICS -> validateUsageAnalytics(request)
             TYPE_LISTENER_KEEPALIVE_GET -> Unit
@@ -3063,6 +3092,7 @@ internal class DikcizAutomationControlPlane(
         const val KEY_CONFIG = "config"
         const val KEY_EXPECTED_REVISION = "expectedCurrentRevision"
         const val KEY_ALLOW_WITHOUT_UNDO = "allowWithoutUndo"
+        const val KEY_DISCARD_QUARANTINED = "discardQuarantined"
         const val KEY_DELTA_Y = "deltaY"
         const val KEY_EVENT = "event"
         const val KEY_FIELDS = "fields"
@@ -3379,8 +3409,8 @@ internal class DikcizAutomationControlPlane(
             TYPE_ACCESSIBILITY_ACTION to ACCESSIBILITY_ACTION_REQUIRED_KEYS + KEY_TEXT,
             TYPE_SNAPSHOT to setOf(KEY_REQUEST_ID, KEY_TYPE),
             TYPE_CONFIG_GET to setOf(KEY_REQUEST_ID, KEY_TYPE),
-            TYPE_CONFIG_REPLACE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_CONFIG, KEY_EXPECTED_REVISION, KEY_ALLOW_WITHOUT_UNDO),
-            TYPE_CONFIG_SEED to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_CONFIG, KEY_EXPECTED_REVISION, KEY_ALLOW_WITHOUT_UNDO),
+            TYPE_CONFIG_REPLACE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_CONFIG, KEY_EXPECTED_REVISION, KEY_ALLOW_WITHOUT_UNDO, KEY_DISCARD_QUARANTINED),
+            TYPE_CONFIG_SEED to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_CONFIG, KEY_EXPECTED_REVISION, KEY_ALLOW_WITHOUT_UNDO, KEY_DISCARD_QUARANTINED),
             TYPE_AUTOMATION_SERVICE_SYNC to setOf(KEY_REQUEST_ID, KEY_TYPE),
             TYPE_AUTOMATION_STATUS to setOf(KEY_REQUEST_ID, KEY_TYPE),
             TYPE_AUTOMATION_DISPATCH to setOf(
@@ -3394,7 +3424,7 @@ internal class DikcizAutomationControlPlane(
             TYPE_REMOTE_AUTH_STATUS to setOf(KEY_REQUEST_ID, KEY_TYPE),
             TYPE_REMOTE_AUTH_ENABLE to setOf(KEY_REQUEST_ID, KEY_TYPE),
             TYPE_REMOTE_AUTH_DISABLE to setOf(KEY_REQUEST_ID, KEY_TYPE),
-            TYPE_RESET to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_EXPECTED_REVISION, KEY_ALLOW_WITHOUT_UNDO),
+            TYPE_RESET to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_EXPECTED_REVISION, KEY_ALLOW_WITHOUT_UNDO, KEY_DISCARD_QUARANTINED),
             TYPE_FIND to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_SEMANTIC_ID),
             TYPE_TAP to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_SEMANTIC_ID),
             TYPE_LONG_PRESS to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_SEMANTIC_ID),
@@ -3422,6 +3452,7 @@ internal class DikcizAutomationControlPlane(
             TYPE_PAGE_MANAGE to setOf(
                 KEY_REQUEST_ID, KEY_TYPE, KEY_ACTION, KEY_PAGE_ID, KEY_TITLE,
                 KEY_AXIS, KEY_SIDE, KEY_DIRECTION, KEY_LOCKED, KEY_CONFIRM,
+                KEY_DISCARD_QUARANTINED,
             ),
             TYPE_WIDGET_MANAGE to setOf(
                 KEY_REQUEST_ID, KEY_TYPE, KEY_ACTION, KEY_WIDGET_ADDRESS, KEY_CONFIRM, KEY_TITLE,
@@ -3457,14 +3488,17 @@ internal class DikcizAutomationControlPlane(
                 KEY_GROUP_AUTO_SORT,
                 KEY_PAGE_INDICATOR_MODE,
                 KEY_CHROME_SHORTCUTS,
+                KEY_DISCARD_QUARANTINED,
             ),
             TYPE_GESTURES_GET to setOf(KEY_REQUEST_ID, KEY_TYPE),
             TYPE_GESTURES_UPDATE to setOf(
                 KEY_REQUEST_ID, KEY_TYPE, KEY_PATCH, KEY_EXPECTED_CONFIG_REVISION,
+                KEY_DISCARD_QUARANTINED,
             ),
             TYPE_SEARCH_PROVIDERS_GET to setOf(KEY_REQUEST_ID, KEY_TYPE),
             TYPE_SEARCH_PROVIDERS_UPDATE to setOf(
                 KEY_REQUEST_ID, KEY_TYPE, KEY_PATCH, KEY_EXPECTED_CONFIG_REVISION,
+                KEY_DISCARD_QUARANTINED,
             ),
             TYPE_SEARCH_PROVIDERS_QUERY to setOf(
                 KEY_REQUEST_ID, KEY_TYPE, KEY_QUERY, KEY_LIMIT,
@@ -3477,7 +3511,7 @@ internal class DikcizAutomationControlPlane(
             TYPE_CATEGORY_MANAGE to setOf(
                 KEY_REQUEST_ID, KEY_TYPE, KEY_ACTION, KEY_CATEGORY_ID,
                 KEY_TITLE, KEY_COMPONENT, KEY_COMPONENTS, KEY_CONFIRM,
-                KEY_EXPECTED_CONFIG_REVISION,
+                KEY_EXPECTED_CONFIG_REVISION, KEY_DISCARD_QUARANTINED,
             ),
             TYPE_PROFILES_LIST to setOf(KEY_REQUEST_ID, KEY_TYPE),
             TYPE_PROFILE_SWITCH to setOf(
@@ -3486,11 +3520,12 @@ internal class DikcizAutomationControlPlane(
             ),
             TYPE_PROFILES_UPDATE to setOf(
                 KEY_REQUEST_ID, KEY_TYPE, KEY_PATCH, KEY_EXPECTED_CONFIG_REVISION,
+                KEY_DISCARD_QUARANTINED,
             ),
             TYPE_DND_GET to setOf(KEY_REQUEST_ID, KEY_TYPE),
             TYPE_DND_SET to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_FILTER),
             TYPE_FRECENCY_GET to setOf(KEY_REQUEST_ID, KEY_TYPE),
-            TYPE_FRECENCY_UPDATE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_PATCH),
+            TYPE_FRECENCY_UPDATE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_PATCH, KEY_DISCARD_QUARANTINED),
             TYPE_FRECENCY_EXPLAIN to setOf(
                 KEY_REQUEST_ID, KEY_TYPE, KEY_QUERY, KEY_OFFSET, KEY_LIMIT,
                 KEY_INCLUDE_HIDDEN,

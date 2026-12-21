@@ -116,9 +116,18 @@ class HomeConfigLastGoodFallbackTest {
         )
         val pageBytes = pageFile.readBytes()
         pageFile.writeText("{broken")
+        // P1.5: a corrupt page with a healthy page remaining
+        // quarantines instead of failing the live load; last-good
+        // is untouched and STRICT still fails.
+        val quarantined = store.loadOrCreate()
+        assertEquals(listOf("home"), quarantined.pages.map { it.id })
+        assertEquals(
+            listOf("custom"),
+            quarantined.quarantinedPages.map { it.pageId },
+        )
         try {
-            store.loadOrCreate()
-            fail("corrupt page must fail the live load")
+            store.loadOrCreate(ConfigParseMode.STRICT)
+            fail("corrupt page must fail a strict load")
         // detekt: expected failure asserted below
         } catch (expected: HomeConfigException) {
             assertTrue(expected.message!!.isNotBlank())

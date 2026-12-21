@@ -13,6 +13,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import java.util.concurrent.Executors
+import org.fossify.home.R
 import org.json.JSONObject
 
 internal class DikcizBackupSettings(
@@ -47,7 +48,17 @@ internal class DikcizBackupSettings(
             execute(DikcizBackups.TYPE_CREATE, request) { result, error ->
                 if (!dialog.isShowing) return@execute
                 create.isEnabled = true
-                feedback.text = error ?: "Saved encrypted backup:\n" + result!!.getString("path")
+                feedback.text = when {
+                    // P1.5 RB8: plain actionable guidance when
+                    // backup is paused by quarantined items.
+                    error != null && error.contains("set aside on Home") ->
+                        context.getString(
+                            R.string.frecency_quarantine_backup_blocked_title,
+                        ) + "\n" + error
+                    error != null -> error
+                    else -> "Saved encrypted backup:\n" +
+                        result!!.getString("path")
+                }
             }
         }
         form.addView(TextView(context).apply { text = "Restore"; textSize = 20f; setPadding(0, 24, 0, 8) })
@@ -122,6 +133,14 @@ internal class DikcizBackupSettings(
             text = "${preview.getInt("pages")} pages · ${preview.getInt("widgets")} widgets\n" +
                 (if (preview.optBoolean("legacyChatIgnored")) "Legacy chat data in this archive will be ignored.\n" else "") +
                 (if (preview.optInt("version", 1) >= 2) "This replaces your home. " else "This replaces your home; directories outside the archive are preserved. ") +
+                // P1.5 RB8: exact quarantined count + archive notice.
+                (preview.optInt("liveQuarantinedCount", 0).takeIf { it > 0 }
+                    ?.let { count ->
+                        context.getString(
+                            R.string.frecency_quarantine_restore_confirm,
+                            count,
+                        ) + "\n"
+                    } ?: "") +
                 "Control listener addresses and remote credentials stay unchanged. Restored pending app timers always require review and explicit rearming."
         }
         form.addView(summary)

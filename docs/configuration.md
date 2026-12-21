@@ -235,7 +235,7 @@ The native drawer and the `appCatalogue` and `appAction` commands share the same
 }
 ```
 
-`dockMode` controls the native dock row above the bottom chrome. `static` hides it, leaving any dock as ordinary page widgets. `recents` (default) shows the most recently foregrounded apps first, `frecency` ranks by the configurable frecency model below (pins first, then decayed launch/search/notification counts, recency and foreground minutes over the configured window), and `predictive` (0.72.0) reserves exactly one slot for the most-recent app (home -> back; a second recency slot only on an extremely strong alternation signal — runner-up resumed within 30 minutes, within 10 minutes of the most-recent app, with repeated or sustained use behind it), then puts next-app suggestions next — the same confidence-gated suggestion engine as the Suggested next apps widget, computed even when no such widget is placed — and fills the remaining `dockCount` slots from the frecency ranking. It is not a recents list: recency beyond the reserved slot(s) earns nothing. Predictive mode has no stability state and no separate variable slot, so the row apart from the reserved slot may reorder on a refresh; with `suggestionsEnabled` off the non-reserved slots are a plain frecency fill. The frecency data projection behind the Frequent apps widget (fields version 2, 0.75.0) returns the whole launchable pool in frecency order with each app's first effective category title as `category` (0.78.0 first-class categories, implicit from enabled app groups until materialised; null when ungrouped) and a `dock` flag for packages in the predictive dock row; the widget hides dock apps only in its unfiltered view, so search and letter filtering can still find them, and a tall widget weakly groups by category in one frecency-first flow, with slim vertical divider rails between clusters instead of category sections. Hidden and excluded apps never reach the dock in any dynamic mode, and dont-learn apps never reach the predictive row from either source. The dynamic modes need Android Usage access for their ranking, exclude Frecency itself, and are native first-party UI: usage data is never exposed to HTML widgets or custom apps. The mode is also selectable on-phone under Settings > Dock; the picker shows the effective mode and, when the active profile overrides `dockMode`, labels the override and writes the choice through to that profile; the `chromeShortcuts` mini-shortcut/toggle row below the dock stays separate and configurable in every mode. The default is `recents` by owner choice, so recent apps are visible to anyone who can see the Home screen. Automation surfaces do not repeat that exposure: dock entries use opaque slot IDs (`launcher:dock:<slot>`), semantic and accessibility snapshot labels are redacted, screenshot dock pixels are masked, and dock long-press — including any long-dwell gesture over the row, whatever its kind — is denied unless the actor also holds usage authority (see [automation control](automation-control.md)). Tap a dock entry to resume the app; long-press opens its app actions; swipe up from the row opens the drawer (with search focused) instead of paging. `dockCount` is 1 to 16 (default 8); the row scrolls horizontally past the screen width instead of shrinking targets. `dockHeightDp` is the row height, 48 to 96, default 64; icons match the frequent-apps grid (48dp at the default height) with no pill background. `dockShowLabels` (default false, persisted only when true) shows text labels under dock icons. Existing static dock widgets are not removed automatically; delete them or set `dockMode` to `static` to avoid two dock rows.
+`dockMode` controls the native dock row above the bottom chrome. `static` hides it, leaving any dock as ordinary page widgets. `recents` (default) shows the most recently foregrounded apps first, `frecency` ranks by the configurable frecency model below (pins first, then decayed launch/search/notification counts, recency and foreground minutes over the configured window), and `predictive` (0.72.0) reserves exactly one slot for the most-recent app (home -> back; a second recency slot only on an extremely strong alternation signal — runner-up resumed within 30 minutes, within 10 minutes of the most-recent app, with repeated or sustained use behind it), then puts next-app suggestions next — the same confidence-gated suggestion engine as the Suggested next apps widget, computed even when no such widget is placed — and fills the remaining `dockCount` slots from the frecency ranking. It is not a recents list: recency beyond the reserved slot(s) earns nothing. Predictive mode has no stability state and no separate variable slot, so the row apart from the reserved slot may reorder on a refresh; with `suggestionsEnabled` off the non-reserved slots are a plain frecency fill. The frecency data projection behind the Frequent apps widget (fields version 2, 0.75.0) returns the whole launchable pool in frecency order with each app's first effective category title as `category` (0.78.0 first-class categories, implicit from enabled app groups until materialised; null when ungrouped) and a `dock` flag for packages in the predictive dock row; the widget hides dock apps only in its unfiltered view, so search and letter filtering can still find them, and a tall widget weakly groups by category in one frecency-first flow, with slim vertical divider rails between clusters instead of category sections. That grouping applies to the unfiltered view and to the swipe/gesture semantic filter; text search is flat rank order with no grouping or dividers, so the scorer's ranking is the whole order and a better match is never pushed behind a cluster divider (OD-M11, owner-accepted 2026-12-21), and clearing the search restores the grouped flow. Hidden and excluded apps never reach the dock in any dynamic mode, and dont-learn apps never reach the predictive row from either source. The dynamic modes need Android Usage access for their ranking, exclude Frecency itself, and are native first-party UI: usage data is never exposed to HTML widgets or custom apps. The mode is also selectable on-phone under Settings > Dock; the picker shows the effective mode and, when the active profile overrides `dockMode`, labels the override and writes the choice through to that profile; the `chromeShortcuts` mini-shortcut/toggle row below the dock stays separate and configurable in every mode. The default is `recents` by owner choice, so recent apps are visible to anyone who can see the Home screen. Automation surfaces do not repeat that exposure: dock entries use opaque slot IDs (`launcher:dock:<slot>`), semantic and accessibility snapshot labels are redacted, screenshot dock pixels are masked, and dock long-press — including any long-dwell gesture over the row, whatever its kind — is denied unless the actor also holds usage authority (see [automation control](automation-control.md)). Tap a dock entry to resume the app; long-press opens its app actions; swipe up from the row opens the drawer (with search focused) instead of paging. `dockCount` is 1 to 16 (default 8); the row scrolls horizontally past the screen width instead of shrinking targets. `dockHeightDp` is the row height, 48 to 96, default 64; icons match the frequent-apps grid (48dp at the default height) with no pill background. `dockShowLabels` (default false, persisted only when true) shows text labels under dock icons. Existing static dock widgets are not removed automatically; delete them or set `dockMode` to `static` to avoid two dock rows.
 
 `pageIndicatorMode` controls both page rails identically; a rail is present only when its axis has at least two pages, so a vertical-only home shows only the vertical rail and adding a horizontal page brings the horizontal rail back. `auto` is the full 48dp in-layout rail, `compact` is a 24dp in-layout rail with smaller dots, `overlay` floats the compact rails over the page canvas taking no layout space, `autoHide` (default) floats them the same way and fades them out shortly after each page change, and `hidden` removes them. Page creation stays reachable from the launcher control sheet in every mode.
 
@@ -459,6 +459,61 @@ Remotely, `launcherCatalogue` lists template packages, themes (with selected sta
 ## Logs
 
 Frecency writes JSON Lines diagnostics under `/sdcard/Frecency/logs/YYYY-MM-DD.log`, with UTC dates in filenames and complete UTC timestamps in each record. Open **Settings**, **Configure logging** to choose the minimum level (`debug`, `info`, `warn` or `error`) and retention from 1 to 90 days. Saving applies immediately; Cancel does not change configuration. DEBUG includes all levels; INFO includes INFO, WARN and ERROR. Native edits preserve the other logging values. Existing file-based logging edits also reload automatically. Defaults are INFO, seven days and a 16 MiB cleanup budget. Cleanup removes older daily files; the active UTC day's file stays even if it exceeds the budget. HTML widget console warnings and errors are included as HTML-kind records with the stable widget ID. Assignment-shaped credentials and bearer values in console text are redacted before persistence. If an Android WebView renderer is lost, Frecency destroys and recreates only that widget in its existing native frame. The Settings viewer returns a bounded safe record list. App-action records retain the action and target as `actionType` and nullable `componentPackage` in the viewer and both control planes. The raw files use `action` and `component_package`. Successful app launches remain logged without a success popup. They do not return raw state, widget text, or configuration.
+
+## Quarantined (broken) saved items
+
+One corrupt widget, page or settings namespace no longer takes the whole
+home down. Loading sets the broken item aside — quarantined — and the rest
+of the home loads and works normally. The broken files are kept byte-for-byte
+unchanged on disk until you fix them externally (the next load picks the fix
+up automatically) or remove them on the phone. Unrelated edits never rewrite
+or delete quarantined raw data, and the last-good snapshot is never replaced
+by a quarantined load.
+
+On Home, a placed broken widget shows an "Unavailable widget" placeholder
+card occupying its saved cell, with Details and Remove. A banner counts the
+set-aside items; its Details list covers broken pages, unplaced widgets and
+broken settings namespaces, each with Remove or Reset to default. Removing
+or resetting first archives the raw files to app-private
+`quarantine-archive/` (newest 10 snapshots, 4 MiB total) and asks for
+confirmation showing the count. Semantic IDs:
+`quarantine:widget:<id>:details`, `quarantine:widget:<id>:remove`,
+`quarantine:banner`, `quarantine:banner:details`,
+`quarantine:banner:dismiss`, `quarantine:page:<id>:remove`,
+`quarantine:unplaced:<id>:remove`, `quarantine:namespace:<key>:reset`.
+
+Still fatal (last-good/safe-mode recovery, unchanged): a missing, unreadable,
+oversized or wrong-version root `config.json`, unknown `launcher.home` keys,
+corrupt limits/logging/native grid, zero healthy pages, and a frecency
+namespace whose `hidden`/`archived` privacy lists cannot be extracted — the
+launcher fails closed rather than risk unhiding apps. When only other
+frecency fields are corrupt, the valid `hidden`/`archived` lists are
+preserved and stay in effect.
+
+Automation contract: `configGet` returns the clean document (quarantined
+items are never in it) plus `quarantineDigest` (empty when clean) and
+`quarantined[{kind,id,pageId?,path,errorCode,headline}]` — no raw content,
+no technical detail. `homeGet`, `widgetGet` and UI snapshots show
+placeholders redacted (`type:"quarantined"`, title "Unavailable widget", no
+path); `stateSnapshot` reports `quarantinedCount` and the digest;
+`configDiff` diffs clean documents and notes quarantined items. Mutating a
+placeholder fails with `item_quarantined`; creating an id that collides with
+a quarantined item fails with `id_already_exists_quarantined`;
+`layoutApply` refuses while anything is quarantined
+(`configuration_quarantined`). Any write that would delete or overwrite
+quarantined data — `configReplace`/`configSeed`/`configReset`, deleting a
+page that holds broken widgets, overwriting a broken namespace
+(`chromeSet`, `frecencyUpdate`, `gesturesUpdate`,
+`searchProvidersUpdate`, `categoryManage`, `profilesUpdate`,
+`appearanceSet`), backup restore — requires the owner plus an explicit
+`discardQuarantined:true` signal (backup restore: owner plus its confirm),
+archives the raw files first, and denies scoped tokens with
+`owner_required_to_discard_quarantine`. A namespace overwrite without the
+signal fails with `namespace_quarantined`. If a broken file is fixed
+externally between load and save, the save aborts with
+`external_config_changed` instead of clobbering the fix. Undo is paused
+while quarantined (`undo_unavailable_while_quarantined`); pre-quarantine
+journal entries are invalidated by the first quarantined-era save.
 
 ## Recovery
 

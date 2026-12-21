@@ -547,4 +547,24 @@
     <string name="dikciz_control_service_stop">Stop keepalive</string>
     <string name="dikciz_control_keepalive_toggle">Keep control listeners reachable in the background</string>
     <string name="dikciz_control_keepalive_message">Shows an ongoing notification and keeps Frecency at foreground importance while other apps are open, so the MCP and WebSocket listeners stay reachable. Turning it off may let Android kill the listeners until Home is reopened.</string>
+    <!-- P1.5 config quarantine (spec v2.1 RB7: all keys pre-declared in T1) -->
+    <string name="frecency_quarantined_widget_title">Unavailable widget</string>
+    <string name="frecency_quarantine_banner_title">Some saved items could not be loaded</string>
+    <string name="frecency_quarantine_banner_message">%1$d saved item(s) are broken and were set aside. Everything else works. The broken files are kept unchanged until you fix or remove them.</string>
+    <string name="frecency_quarantine_banner_details">Details</string>
+    <string name="frecency_quarantine_banner_dismiss">Dismiss</string>
+    <string name="frecency_quarantine_details_title">Broken saved items</string>
+    <string name="frecency_quarantine_remove">Remove</string>
+    <string name="frecency_quarantine_reset_namespace">Reset to default</string>
+    <string name="frecency_quarantine_remove_confirm">Remove this broken item? A copy of its saved files is kept in the app-private quarantine archive first.</string>
+    <string name="frecency_quarantine_remove_page_confirm">Remove this broken page and its %1$d saved widget file(s)? A copy is kept in the app-private quarantine archive first.</string>
+    <string name="frecency_quarantine_reset_confirm">Reset this broken setting to its default? A copy of the broken value is kept in the app-private quarantine archive first.</string>
+    <string name="frecency_quarantine_page_delete_confirm">This page contains %1$d broken item(s). Deleting the page removes them too; a copy is kept in the app-private quarantine archive first.</string>
+    <string name="frecency_quarantine_namespace_overwrite_confirm">This setting is broken and was set aside. Saving will replace the broken saved value; a copy is kept in the app-private quarantine archive first.</string>
+    <string name="frecency_quarantine_discard_confirm">This will clear %1$d broken item(s). A copy of their saved files is kept in the app-private quarantine archive first.</string>
+    <string name="frecency_quarantine_backup_blocked_title">Backup paused</string>
+    <string name="frecency_quarantine_backup_blocked_message">%1$d broken item(s) are set aside on Home. Fix or remove them on Home first, then back up again, so the backup is a complete working home.</string>
+    <string name="frecency_quarantine_restore_confirm">Restoring will clear %1$d broken item(s) currently set aside. A copy of their saved files is kept in the app-private quarantine archive first.</string>
+    <string name="frecency_quarantine_widget_details">Details</string>
+    <string name="frecency_quarantine_undo_paused">Undo is paused while broken items are set aside.</string>
 </resources>

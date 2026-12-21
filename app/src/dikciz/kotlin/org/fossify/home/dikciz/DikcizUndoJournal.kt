@@ -30,6 +30,8 @@ internal data class DikcizUndoContext(
     val owner: Boolean = false,
     /** Seed/migration/staging saves that must not journal, with reason. */
     val skipJournalReason: String? = null,
+    /** P1.5 RB5/RB8: explicit owner discard of quarantined raw data. */
+    val discardQuarantined: Boolean = false,
 ) {
     val partition: String
         get() = when (actorKind) {
@@ -47,6 +49,7 @@ internal data class DikcizUndoContext(
             summary: String = commandType,
             expectedRevision: String? = null,
             allowWithoutUndo: Boolean = false,
+            discardQuarantined: Boolean = false,
         ): DikcizUndoContext {
             val effective = actor?.effective
             return DikcizUndoContext(
@@ -57,6 +60,7 @@ internal data class DikcizUndoContext(
                 expectedRevision = expectedRevision,
                 allowWithoutUndo = allowWithoutUndo,
                 owner = effective?.isOwner == true,
+                discardQuarantined = discardQuarantined,
             )
         }
 
@@ -115,6 +119,8 @@ internal class DikcizUndoJournal(private val directory: File) {
         const val STATE_COMMITTED = "committed"
         const val STATE_ABORTED = "aborted"
         const val STATE_RECOVERED = "recovered"
+        const val STATE_INVALIDATED = "invalidated"
+        const val COMMAND_QUARANTINE_BARRIER = "quarantine_edit_barrier"
         private val ID_PATTERN = Regex("[a-f0-9-]{36}")
         private val PARTITION_CAPS = mapOf(
             "owner" to 40, "placed" to 10, "external" to 10, "system" to 10,
@@ -307,6 +313,49 @@ internal class DikcizUndoJournal(private val directory: File) {
         null
     }
 
+    /**
+     * P1.5 RB3 Gate 3: a quarantined-era save invalidates every
+     * pre-quarantine entry so post-resolution undo can never roll
+     * back across quarantined edits. The barrier entry itself is
+     * the record; invalidated entries stay listed but unusable.
+     */
+    fun writeQuarantineBarrier(
+        beforeDocument: JSONObject,
+        afterRevision: String,
+    ): DikcizUndoEntry? {
+        val barrier = appendCommitted(
+            DikcizUndoContext(
+                actorLabel = "system:quarantine",
+                actorKind = "system",
+                commandType = COMMAND_QUARANTINE_BARRIER,
+                summary = "Undo paused while quarantined; earlier entries invalidated",
+            ),
+            beforeDocument,
+            afterRevision,
+        ) ?: return null
+        // Review B4: invalidate every earlier applicable entry
+        // (committed or recovered, same-millisecond included) and
+        // the barrier itself, so nothing pre-quarantine or the
+        // barrier can be applied after resolution.
+        entries()
+            .filter {
+                it.at <= barrier.at &&
+                    it.state in setOf(STATE_COMMITTED, STATE_RECOVERED)
+            }
+            .forEach { mark(it, STATE_INVALIDATED) }
+        return barrier
+    }
+
+    /** True when [entry] predates (or is) a quarantine barrier. */
+    fun isBarrierInvalidated(entry: DikcizUndoEntry): Boolean {
+        if (entry.state == STATE_INVALIDATED) return true
+        if (entry.commandType == COMMAND_QUARANTINE_BARRIER) return true
+        return entries().any {
+            it.commandType == COMMAND_QUARANTINE_BARRIER &&
+                it.at >= entry.at && it.undoId != entry.undoId
+        }
+    }
+
     fun entries(): List<DikcizUndoEntry> = synchronized(lock) { readEntriesLocked() }
 
     fun entry(undoId: String): DikcizUndoEntry? {
@@ -351,7 +400,8 @@ internal class DikcizUndoJournal(private val directory: File) {
         visible: (DikcizUndoEntry) -> Boolean = { true },
     ): Pair<DikcizUndoEntry, JSONObject>? =
         entries().filter {
-            it.beforeRevision == revision && it.state != STATE_PREPARED && visible(it)
+            it.beforeRevision == revision && it.state != STATE_PREPARED &&
+                it.state != STATE_INVALIDATED && visible(it)
         }
             .maxByOrNull { it.at }
             ?.let { it to preimage(it) }

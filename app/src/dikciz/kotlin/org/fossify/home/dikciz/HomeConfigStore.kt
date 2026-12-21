@@ -93,14 +93,24 @@ internal class HomeConfigStore(
 
     fun <T> withConfigurationLock(operation: () -> T): T = synchronized(CONFIGURATION_LOCK, operation)
 
-    fun loadOrCreate(): HomeConfiguration = withConfigurationLock {
+    /**
+     * Class A load (P1.5 Decision 2): QUARANTINE by default so a
+     * corrupt widget/page/namespace never bricks the home while a
+     * healthy page survives. Class B/C callers pass STRICT or gate
+     * on the quarantine report explicitly.
+     */
+    fun loadOrCreate(
+        mode: ConfigParseMode = ConfigParseMode.QUARANTINE,
+    ): HomeConfiguration = withConfigurationLock {
         if (!environment.isOverrideRoot && DikcizBackups.blocksConfiguration(environment)) {
             throw HomeConfigException("Restore recovery is pending. Open Frecency Home to finish recovery.")
         }
-        loadStoredConfiguration()
+        loadStoredConfiguration(mode)
     }
 
-    private fun loadStoredConfiguration(): HomeConfiguration {
+    private fun loadStoredConfiguration(
+        mode: ConfigParseMode = ConfigParseMode.QUARANTINE,
+    ): HomeConfiguration {
         requireSharedStorageAccess()
         ensureConfigurationDirectory()
         ensurePublicDirectory(pagesDirectory, "pages")
@@ -113,7 +123,13 @@ internal class HomeConfigStore(
         // frame (P1-T2), never a cold-start load dependency.
         if (!configurationFile.exists()) {
             saveBundledStarter()
-        } else {
+        } else if (mode == ConfigParseMode.STRICT ||
+            runCatching { loadConfigurationTree(ConfigParseMode.QUARANTINE) }
+                .getOrNull()?.quarantineReport?.isEmpty != false
+        ) {
+            // Load-time auto-saves are suppressed while quarantined
+            // (B4): a pristine-starter reconcile must never rewrite
+            // manifests over quarantined raw files.
             reconcileBundledStarter()
         }
         if (!configurationFile.isFile) {
@@ -125,7 +141,12 @@ internal class HomeConfigStore(
             )
         }
 
-        val configuration = refreshBundledPlacedWidgets(loadConfigurationTree())
+        val loaded = loadConfigurationTree(mode)
+        val configuration = if (loaded.quarantineReport.isEmpty) {
+            refreshBundledPlacedWidgets(loaded)
+        } else {
+            loaded
+        }
         if (serializeConfiguration(configuration).toByteArray(StandardCharsets.UTF_8).size >
             configuration.limits.maxConfigBytes
         ) {
@@ -133,7 +154,8 @@ internal class HomeConfigStore(
                 "${CONFIGURATION_FILE_NAME} exceeds its configured maxConfigBytes limit",
             )
         }
-        if (configuration.pages.any { page -> page.widgets.filterIsInstance<HtmlHomeWidget>().any { widget ->
+        if (configuration.quarantineReport.isEmpty &&
+            configuration.pages.any { page -> page.widgets.filterIsInstance<HtmlHomeWidget>().any { widget ->
                 htmlWidgetStates.needsMigration(page.id, widget.id)
             } }
         ) {
@@ -322,6 +344,22 @@ internal class HomeConfigStore(
         undo: DikcizUndoContext,
     ): HomeConfiguration {
         requireSharedStorageAccess()
+        // Review NB8: a stale clean in-memory model must not
+        // bypass the discard gate; probe disk when it shows no
+        // quarantine.
+        val current = if (
+            currentConfiguration == null ||
+            currentConfiguration.quarantineReport.isEmpty
+        ) {
+            runCatching { loadConfigurationTree(ConfigParseMode.QUARANTINE) }
+                .getOrNull() ?: currentConfiguration
+        } else {
+            currentConfiguration
+        }
+        if (current != null && !current.quarantineReport.isEmpty) {
+            requireQuarantineDiscardAuthority(undo, undo.discardQuarantined)
+            // Save gate archives discarded raw data once.
+        }
         val bundledConfiguration = loadBundledConfiguration()
         val configuration = currentConfiguration?.copy(
             limits = bundledConfiguration.limits,
@@ -338,8 +376,11 @@ internal class HomeConfigStore(
             profiles = bundledConfiguration.profiles,
             categories = bundledConfiguration.categories,
             pages = bundledConfiguration.pages,
+            quarantinedPages = emptyList(),
+            quarantinedNamespaces = emptyList(),
+            quarantinedSelectionState = null,
         ) ?: bundledConfiguration
-        save(configuration, undo, knownBefore = currentConfiguration)
+        save(configuration, undo, knownBefore = current)
         htmlWidgetLibrary.installBundledPackages()
         return configuration
     }
@@ -406,9 +447,15 @@ internal class HomeConfigStore(
         configuration: HomeConfiguration,
         undo: DikcizUndoContext,
         knownBefore: HomeConfiguration? = null,
+        journalWholeDocument: Boolean = false,
     ) = withConfigurationLock {
         requireLastGoodWritable(undo)
-        saveStoredConfiguration(configuration, undo, knownBefore)
+        saveStoredConfiguration(
+            configuration,
+            undo,
+            knownBefore,
+            journalWholeDocument,
+        )
     }
 
     /**
@@ -439,11 +486,41 @@ internal class HomeConfigStore(
     // detekt: cleanup-rethrow - any tree-write failure restores the pre-image (or leaves the journal entry for startup recovery), then rethrows
     @Suppress("TooGenericExceptionCaught")
     private fun saveStoredConfiguration(
-        configuration: HomeConfiguration,
+        inputConfiguration: HomeConfiguration,
         undo: DikcizUndoContext,
         knownBefore: HomeConfiguration?,
+        journalWholeDocument: Boolean = false,
     ) {
         requireSharedStorageAccess()
+        // P1.5 effect-based discard gate (RB5/RB8) at the one save
+        // choke point: any save whose effect drops or overwrites
+        // quarantined raw data needs owner authority + explicit
+        // discard, and archives the raw data first. Dirty
+        // quarantined namespaces are stripped from the saved model
+        // once discard is authorised so the raw value is not
+        // re-emitted over the owner's new value.
+        val effectiveBefore = knownBefore ?: if (
+            !environment.isOverrideRoot && undo.skipJournalReason == null &&
+            configurationFile.isFile
+        ) {
+            runCatching { loadConfigurationTree(ConfigParseMode.QUARANTINE) }
+                .getOrNull()
+        } else {
+            null
+        }
+        // RB6: external fix between load and save aborts before
+        // the discard gate can archive/overwrite it, including
+        // quarantined -> clean transition saves (review B6).
+        if (!environment.isOverrideRoot &&
+            undo.skipJournalReason == null
+        ) {
+            effectiveBefore?.let { requireQuarantineFresh(it) }
+        }
+        val configuration = enforceQuarantineDiscardGate(
+            inputConfiguration,
+            effectiveBefore,
+            undo,
+        )
         validateConfiguration(configuration)
         val serializedConfiguration = serializeConfiguration(configuration)
         val configurationBytes = serializedConfiguration.toByteArray(StandardCharsets.UTF_8)
@@ -453,6 +530,52 @@ internal class HomeConfigStore(
             )
         }
         ensureConfigurationDirectory()
+        if (!configuration.quarantineReport.isEmpty ||
+            (!journalWholeDocument &&
+                effectiveBefore?.quarantineReport?.isEmpty == false)
+        ) {
+            // RB6 clobber guard + RB3 Gate 1/3: quarantined-era
+            // Class-A saves bypass the external-edit journal (the
+            // freshness check replaces it), never journal a clean
+            // pre-image that would prune raw files on undo, and
+            // write the undo barrier instead.
+            requireQuarantineFresh(configuration)
+            effectiveBefore?.let { requireQuarantineFresh(it) }
+            val afterDocument = JSONObject(serializedConfiguration)
+            val afterRevision =
+                DikcizCanonicalJson.structuralRevision(afterDocument)
+            val beforeDocument = currentDocumentOrNull()
+            if (undo.expectedRevision != null) {
+                val beforeRevision = beforeDocument?.let {
+                    DikcizCanonicalJson.structuralRevision(it)
+                }
+                if (undo.expectedRevision != beforeRevision) {
+                    throw DikcizUndoException(
+                        "revision_conflict",
+                        "Configuration changed since the expected revision; re-read and retry",
+                    )
+                }
+            }
+            val rawSnapshot = snapshotRawManifests()
+            try {
+                writeConfigurationTree(configuration)
+            } catch (failure: Exception) {
+                restoreRawManifests(rawSnapshot)
+                throw failure
+            }
+            markStarterSuperseded()
+            DikcizUndo.suppressedExternalRevision = afterRevision
+            if (!environment.isOverrideRoot && undo.skipJournalReason == null) {
+                runCatching {
+                    DikcizUndo.attach(environment.appPrivateFilesDir)
+                        .writeQuarantineBarrier(
+                            beforeDocument ?: afterDocument,
+                            afterRevision,
+                        )
+                }
+            }
+            return
+        }
         if (environment.isOverrideRoot || undo.skipJournalReason != null) {
             writeConfigurationTree(configuration)
             markStarterSuperseded()
@@ -532,13 +655,31 @@ internal class HomeConfigStore(
                 throw exception
             }
         }
+        val rawSnapshot = snapshotRawManifests()
         try {
             writeConfigurationTree(configuration)
         } catch (failure: Exception) {
+            // Quarantined raw manifests restore byte-identically;
+            // a clean pre-image rewrite must never prune them (B6).
+            restoreRawManifests(rawSnapshot)
             // Partial tree possible: restore the pre-image immediately
             // and mark recovered; if that fails, leave the prepared
             // entry for startup recovery and surface the failure.
-            if (entry != null) {
+            // Over a quarantined before-tree (whole-document replace)
+            // the clean pre-image rewrite would prune raw files, so
+            // raw manifests alone are restored (review B6).
+            if (entry != null &&
+                effectiveBefore?.quarantineReport?.isEmpty == false
+            ) {
+                // Review ND3: no lingering prepared entry for
+                // startup recovery to replay over a healed tree.
+                runCatching {
+                    journal.mark(entry, DikcizUndoJournal.STATE_ABORTED)
+                }
+            }
+            if (entry != null &&
+                effectiveBefore?.quarantineReport?.isEmpty != false
+            ) {
                 val restored = runCatching {
                     writeConfigurationTree(
                         parseConfiguration(beforeDocument.toString(JSON_INDENTATION_SPACES)),
@@ -571,7 +712,7 @@ internal class HomeConfigStore(
     fun currentDocumentOrNull(): JSONObject? {
         if (!configurationFile.isFile) return null
         return runCatching {
-            configurationDocument(loadConfigurationTree())
+            configurationDocument(loadConfigurationTree(ConfigParseMode.QUARANTINE))
         }.getOrNull()
     }
 
@@ -689,6 +830,19 @@ internal class HomeConfigStore(
      */
     fun recoverUndoJournal(): String? = withConfigurationLock {
         if (environment.isOverrideRoot) return@withConfigurationLock null
+        // RB3 Gate 2: never replay a clean pre-image over a
+        // quarantined live tree on boot; defer until resolution.
+        val probe = if (configurationFile.isFile) {
+            runCatching { loadConfigurationTree(ConfigParseMode.QUARANTINE) }
+                .getOrNull()
+        } else {
+            null
+        }
+        if (probe != null && !probe.quarantineReport.isEmpty) {
+            return@withConfigurationLock "deferred_quarantine: undo journal " +
+                "recovery deferred while ${probe.quarantineReport.count} " +
+                "broken item(s) are set aside"
+        }
         val journal = DikcizUndo.attach(environment.appPrivateFilesDir)
         val currentRevision = currentDocumentOrNull()
             ?.let { DikcizCanonicalJson.structuralRevision(it) }
@@ -752,11 +906,25 @@ internal class HomeConfigStore(
             DikcizLastGoodGuard.requireWritable("selected-page save")
         }
         val latest = loadOrCreate()
-        saveSelectedPageManifest(latest.copy(selectedPageID = configuration.selectedPageID))
+        // RB6: an explicit selection sticks even when it names the
+        // fallback page, so the original quarantined selection is
+        // no longer re-emitted.
+        val selectionState = latest.quarantinedSelectionState?.copy(
+            selectionExplicitlyChanged = true,
+        )
+        saveSelectedPageManifest(
+            latest.copy(
+                selectedPageID = configuration.selectedPageID,
+                quarantinedSelectionState = selectionState,
+            ),
+        )
     }
 
     private fun saveSelectedPageManifest(configuration: HomeConfiguration) {
         requireSharedStorageAccess()
+        if (!configuration.quarantineReport.isEmpty) {
+            requireQuarantineFresh(configuration)
+        }
         if (configuration.pages.none { page -> page.id == configuration.selectedPageID }) {
             throw HomeConfigException(SELECTED_PAGE_ID_MISSING_MESSAGE)
         }
@@ -806,6 +974,11 @@ internal class HomeConfigStore(
             // Provenance (B1): the snapshot itself is never a
             // "clean rendered load" worth re-recording.
             if (DikcizLastGoodGuard.isActive) return@runCatching false
+            // Dual last-good guard (B13): a quarantined render is
+            // not a clean home worth snapshotting.
+            if (!configuration.quarantineReport.isEmpty) {
+                return@runCatching false
+            }
             val document = configurationDocument(configuration)
             val canonical = DikcizCanonicalJson.canonicalize(document)
             val existing = readLastGoodDocument()
@@ -890,8 +1063,13 @@ internal class HomeConfigStore(
         // admits; undo journaling inside the strict replace path
         // is unchanged, so Keep stays undoable whenever a readable
         // pre-image exists.
+        // Replace save gate archives discarded raw data once.
         return DikcizLastGoodGuard.withExplicitRecovery {
-            replaceConfigurationDocument(document, undo)
+            replaceConfigurationDocument(
+                document,
+                undo.copy(discardQuarantined = true),
+                discardQuarantined = true,
+            )
         }
     }
 
@@ -906,13 +1084,15 @@ internal class HomeConfigStore(
     fun hasSameSerializedConfiguration(
         first: HomeConfiguration,
         second: HomeConfiguration,
-    ): Boolean = serializeConfiguration(first) == serializeConfiguration(second)
+    ): Boolean = serializeConfiguration(first) == serializeConfiguration(second) &&
+        first.quarantineDigest() == second.quarantineDigest()
 
     fun hasSameStaticConfiguration(
         first: HomeConfiguration,
         second: HomeConfiguration,
     ): Boolean = serializeConfiguration(first.withoutRuntimeState()) ==
-        serializeConfiguration(second.withoutRuntimeState())
+        serializeConfiguration(second.withoutRuntimeState()) &&
+        first.quarantineDigest() == second.quarantineDigest()
 
     /**
      * Dry-run validation of a complete configuration document: the same
@@ -943,8 +1123,28 @@ internal class HomeConfigStore(
     fun replaceConfigurationDocument(
         document: JSONObject,
         undo: DikcizUndoContext,
+        discardQuarantined: Boolean = false,
     ): HomeConfiguration {
         requireSharedStorageAccess()
+        // Class C (RB5/RB8): replacing the whole document over a
+        // quarantined disk discards raw data, so it needs owner
+        // authority + explicit discard, archiving raw first. A
+        // still-fatal disk (corrupt root) has no quarantine report
+        // and stays a recovery write.
+        val probe = if (!environment.isOverrideRoot && configurationFile.isFile) {
+            runCatching { loadConfigurationTree(ConfigParseMode.QUARANTINE) }
+                .getOrNull()
+        } else {
+            null
+        }
+        val discarding = probe != null && !probe.quarantineReport.isEmpty
+        if (discarding) {
+            requireQuarantineDiscardAuthority(
+                undo,
+                discardQuarantined || undo.discardQuarantined,
+            )
+            // Save gate archives discarded raw data once.
+        }
         val serializedConfiguration = document.toString(JSON_INDENTATION_SPACES)
         if (serializedConfiguration.toByteArray(StandardCharsets.UTF_8).size > MAXIMUM_CONFIGURATION_DOCUMENT_BYTES) {
             throw HomeConfigException(
@@ -952,7 +1152,15 @@ internal class HomeConfigStore(
             )
         }
         val configuration = parseConfiguration(serializedConfiguration)
-        save(configuration, undo)
+        save(
+            configuration,
+            if (discarding) undo.copy(discardQuarantined = true) else undo,
+            knownBefore = probe,
+            journalWholeDocument = true,
+        )
+        if (discarding && probe != null) {
+            deleteQuarantinedRaw(probe, configuration)
+        }
         return configuration
     }
 
@@ -982,6 +1190,28 @@ internal class HomeConfigStore(
                 page.widgets.filterIsInstance<HtmlHomeWidget>().forEach { widget ->
                     addAll(htmlWidgetStates.watchDirectories(page.id, widget.id))
                 }
+                // Quarantined state dirs are watched so an external
+                // fix triggers auto-reload (B11).
+                page.widgets.filterIsInstance<QuarantinedHomeWidget>()
+                    .forEach { widget ->
+                        widget.rawStateRelativeDir?.let { relative ->
+                            add(File(configurationDirectory, relative))
+                        }
+                    }
+                page.quarantinedUnplacedWidgets.forEach { widget ->
+                    widget.rawStateRelativeDir?.let { relative ->
+                        add(File(configurationDirectory, relative))
+                    }
+                }
+            }
+            configuration.quarantinedPages.forEach { page ->
+                add(File(configurationDirectory, page.rawRelativeDir))
+                add(
+                    File(
+                        File(configurationDirectory, page.rawRelativeDir),
+                        WIDGETS_DIRECTORY_NAME,
+                    ),
+                )
             }
         }.distinctBy(File::getAbsolutePath)
     }
@@ -1074,7 +1304,12 @@ internal class HomeConfigStore(
         }
     }
 
-    private fun loadConfigurationTree(): HomeConfiguration {
+    private fun loadConfigurationTree(
+        mode: ConfigParseMode = ConfigParseMode.STRICT,
+    ): HomeConfiguration {
+        if (mode == ConfigParseMode.QUARANTINE) {
+            return loadQuarantineTree()
+        }
         val root = readJsonDocument(configurationFile, CONFIGURATION_FILE_NAME)
         val limits = root.requireObject(LIMITS_NAMESPACE_KEY, CONFIGURATION_FILE_NAME).parseLimits()
         val launcher = root.requireObject(LAUNCHER_NAMESPACE_KEY, CONFIGURATION_FILE_NAME)
@@ -1160,6 +1395,9 @@ internal class HomeConfigStore(
     private fun writeConfigurationTree(configuration: HomeConfiguration) {
         configuration.pages.forEach { page ->
             page.widgets.forEach { widget ->
+                // Quarantined raw files are never rewritten (B4);
+                // QuarantinedHomeWidget.toJson() throws as fail-safe.
+                if (widget is QuarantinedHomeWidget) return@forEach
                 val document = widget.toJson()
                 if (widget is HtmlHomeWidget) htmlWidgetStates.save(page.id, widget, document)
                 writeAtomicFileIfChanged(
@@ -1193,11 +1431,24 @@ internal class HomeConfigStore(
      */
     private fun pruneRemovedPageDocuments(configuration: HomeConfiguration) {
         val pageIDs = configuration.pages.mapTo(mutableSetOf(), HomePage::id)
+        // Quarantined page dirs and widget/state dirs are exempt
+        // from prune until explicit removal (B3/B4).
+        configuration.quarantinedPages.forEach { pageIDs += it.pageId }
         configuration.pages.forEach { page ->
             val keptWidgetFiles = page.widgets.mapTo(mutableSetOf()) { widget ->
                 "${widget.id}.$JSON_FILE_EXTENSION"
             }
-            htmlWidgetStates.prune(page.id, page.widgets.filterIsInstance<HtmlHomeWidget>().map { widget -> widget.id }.toSet())
+            page.quarantinedUnplacedWidgets.forEach { widget ->
+                keptWidgetFiles += "${widget.id}.$JSON_FILE_EXTENSION"
+            }
+            val keptStateIDs = page.widgets
+                .filterIsInstance<HtmlHomeWidget>()
+                .map { widget -> widget.id }
+                .toMutableSet()
+            page.widgets.filterIsInstance<QuarantinedHomeWidget>()
+                .forEach { keptStateIDs += it.id }
+            page.quarantinedUnplacedWidgets.forEach { keptStateIDs += it.id }
+            htmlWidgetStates.prune(page.id, keptStateIDs)
             deleteOwnedJsonFiles(widgetDirectory(page.id), keptWidgetFiles)
         }
         pagesDirectory.listFiles().orEmpty().forEach { directory ->
@@ -1232,7 +1483,10 @@ internal class HomeConfigStore(
 
     private fun widgetDirectory(pageID: String): File = File(pageDirectory(pageID), WIDGETS_DIRECTORY_NAME)
 
-    private fun parseConfiguration(rawConfiguration: String): HomeConfiguration {
+    private fun parseConfiguration(
+        rawConfiguration: String,
+        validate: Boolean = true,
+    ): HomeConfiguration {
         val root = try {
             JSONObject(rawConfiguration)
         } catch (exception: JSONException) {
@@ -1309,7 +1563,7 @@ internal class HomeConfigStore(
                 "$LAUNCHER_NAMESPACE_KEY.$HOME_NAMESPACE_KEY",
             ).parsePages(limits),
         )
-        validateConfiguration(configuration)
+        if (validate) validateConfiguration(configuration)
         return configuration
     }
 
@@ -2042,7 +2296,8 @@ internal class HomeConfigStore(
         )
         DikcizProfilesCodec.validateAgainstPages(
             configuration.profiles,
-            configuration.pages.map(HomePage::id).toSet(),
+            configuration.pages.map(HomePage::id).toSet() +
+                configuration.quarantinedPages.map { it.pageId }.toSet(),
             "$LAUNCHER_NAMESPACE_KEY.${DikcizProfilesCodec.PROFILES_KEY}",
         )
         validateNamespaces(configuration.rootNamespaces, CONFIGURATION_FILE_NAME)
@@ -2078,6 +2333,22 @@ internal class HomeConfigStore(
             }
             validateWidgets(page, configuration.limits, widgetIDs)
             validatePageGrid(page, configuration.nativeGrid)
+        }
+        // P1.5 RB5: a healthy id may not reuse a non-twin
+        // quarantined id (create uniqueness vs healthy + quarantined).
+        // Twins legitimately share their healthy twin's id.
+        val healthyIDs = pageIDs + widgetIDs
+        val quarantinedIDs = configuration.pages.flatMap { page ->
+            page.quarantinedUnplacedWidgets
+                .filterNot { it.isDuplicateTwin }
+                .map { canonicalIdentifier(it.id) }
+        } + configuration.quarantinedPages
+            .filterNot { it.isDuplicateTwin }
+            .map { canonicalIdentifier(it.pageId) }
+        quarantinedIDs.firstOrNull { it in healthyIDs }?.let { collision ->
+            throw HomeConfigException(
+                "$CONFIGURATION_FILE_NAME id already exists quarantined: $collision",
+            )
         }
         validateHtmlWidgetResources(configuration)
     }
@@ -2247,6 +2518,16 @@ internal class HomeConfigStore(
         widgetIDs: MutableSet<String>,
     ) {
         validateIdentifier(widget.id, limits, "widget id")
+        if (widget is QuarantinedHomeWidget) {
+            // Placeholder: empty-sentinel title, no type validation;
+            // grid occupancy is checked in validatePageGrid (RB5).
+            if (!widgetIDs.add(canonicalIdentifier(widget.id))) {
+                throw HomeConfigException(
+                    "$CONFIGURATION_FILE_NAME has a case-insensitive duplicate widget id: ${widget.id}",
+                )
+            }
+            return
+        }
         validateTitle(widget.title, limits, "widget title")
         widget.style?.let { style ->
             DikcizStyleCodec.validate(style, "widget ${widget.id}.${DikcizStyleCodec.STYLE_KEY}")
@@ -2285,6 +2566,7 @@ internal class HomeConfigStore(
                     widget.columns, widget.iconSizeDp, "widget ${widget.id}",
                 )
             }
+            is QuarantinedHomeWidget -> Unit
         }
     }
 
@@ -2434,7 +2716,9 @@ internal class HomeConfigStore(
                     )
                     put(
                         DikcizProfilesCodec.PROFILES_KEY,
-                        with(DikcizProfilesCodec) { configuration.profiles.toJson() },
+                        with(DikcizProfilesCodec) {
+                            filteredProfiles(configuration).toJson()
+                        },
                     )
                     // Categories (0.78.0) serialize only once
                     // materialised; absent means implicit
@@ -2514,6 +2798,7 @@ internal class HomeConfigStore(
                 },
             )
         }
+        applyQuarantinedNamespacesToManifest(root, configuration)
         return root.toString(JSON_INDENTATION_SPACES)
     }
 
@@ -2569,13 +2854,39 @@ internal class HomeConfigStore(
     }
 
     private fun HomeConfiguration.toHomeManifestJson(): JSONObject {
+        val selection = quarantinedSelectionState
+        val manifestHomePageID = if (
+            selection?.originalHomePageId != null &&
+            !selection.homeExplicitlyChanged
+        ) {
+            selection.originalHomePageId
+        } else {
+            homePageID
+        }
+        val manifestSelectedPageID = if (
+            selection?.originalSelectedPageId != null &&
+            !selection.selectionExplicitlyChanged
+        ) {
+            selection.originalSelectedPageId
+        } else {
+            selectedPageID
+        }
         return JSONObject()
-            .put(HOME_PAGE_ID_KEY, homePageID)
-            .put(SELECTED_PAGE_ID_KEY, selectedPageID)
+            .put(HOME_PAGE_ID_KEY, manifestHomePageID)
+            .put(SELECTED_PAGE_ID_KEY, manifestSelectedPageID)
             .put(NATIVE_GRID_KEY, nativeGrid.toJson())
             .put(DikcizStyleCodec.STYLE_DEFAULTS_KEY, DikcizStyleCodec.run { styleDefaults.toJson() })
             .put(PAGES_KEY, JSONArray().apply {
-                pages.forEach { page -> put(page.id) }
+                HomeConfigQuarantine.mergeManifestIds(
+                    pages.map(HomePage::id),
+                    quarantinedPages.map { page ->
+                        Triple(
+                            page.pageId,
+                            page.originalManifestIndex,
+                            page.isDuplicateTwin,
+                        )
+                    },
+                ).forEach(::put)
             })
             .apply {
                 launcherBackground?.let { background ->
@@ -2595,7 +2906,9 @@ internal class HomeConfigStore(
             .put(POSITION_KEY, position.toJson())
             .put(DikcizStyleCodec.LOCKED_KEY, locked)
             .put(WIDGETS_KEY, JSONArray().apply {
-                widgets.forEach { put(it.toJson()) }
+                // Clean document only: placeholders never serialise.
+                widgets.filterNot { it is QuarantinedHomeWidget }
+                    .forEach { put(it.toJson()) }
             })
         return json
     }
@@ -2607,7 +2920,16 @@ internal class HomeConfigStore(
             .put(POSITION_KEY, position.toJson())
             .put(DikcizStyleCodec.LOCKED_KEY, locked)
             .put(WIDGETS_KEY, JSONArray().apply {
-                widgets.forEach { widget -> put(widget.id) }
+                HomeConfigQuarantine.mergeManifestIds(
+                    widgets.map(HomeWidget::id),
+                    quarantinedUnplacedWidgets.map { widget ->
+                        Triple(
+                            widget.id,
+                            widget.originalManifestIndex,
+                            widget.isDuplicateTwin,
+                        )
+                    },
+                ).forEach(::put)
             })
     }
 
@@ -2618,6 +2940,11 @@ internal class HomeConfigStore(
     }
 
     private fun HomeWidget.toJson(): JSONObject {
+        if (this is QuarantinedHomeWidget) {
+            throw IllegalStateException(
+                "item_quarantined: quarantined widget $id must never serialise",
+            )
+        }
         val json = JSONObject()
             .put(ID_KEY, id)
             .put(TITLE_KEY, title)
@@ -2679,6 +3006,9 @@ internal class HomeConfigStore(
                     json, columns, iconSizeDp, showLabels,
                 )
             }
+            is QuarantinedHomeWidget -> throw IllegalStateException(
+                "item_quarantined: quarantined widget $id must never serialise",
+            )
         }
         return json
     }
@@ -3027,6 +3357,1505 @@ internal class HomeConfigStore(
             }
             resolved
         }
+    }
+
+    // ------------------------------------------------------------------
+    // P1.5 config quarantine (spec v2.1 Decisions 1-5, RB1-RB8)
+    // ------------------------------------------------------------------
+
+    private data class WidgetScreening(
+        val healthyJson: JSONObject?,
+        val healthyWidget: HomeWidget?,
+        val placed: QuarantinedHomeWidget?,
+        val unplaced: QuarantinedUnplacedWidget?,
+        val originalIndex: Int,
+    )
+
+    private data class PageScreening(
+        val expandedJson: JSONObject,
+        val placeholders: List<QuarantinedHomeWidget>,
+        val unplaced: List<QuarantinedUnplacedWidget>,
+        val widgetOrder: List<String>,
+    )
+
+    /**
+     * QUARANTINE tree load: screen every page/widget/namespace,
+     * quarantine what is broken, parse the clean remainder, then
+     * inject placeholders and validate the whole. Still-fatal set
+     * (Decision 3) throws exactly as STRICT does.
+     */
+    private fun loadQuarantineTree(): HomeConfiguration {
+        val root = readJsonDocument(configurationFile, CONFIGURATION_FILE_NAME)
+        if (root.requireInt(VERSION_KEY, CONFIGURATION_FILE_NAME) !=
+            CURRENT_CONFIGURATION_VERSION
+        ) {
+            throw HomeConfigException(
+                "$CONFIGURATION_FILE_NAME version must be $CURRENT_CONFIGURATION_VERSION",
+            )
+        }
+        val limits = root.requireObject(LIMITS_NAMESPACE_KEY, CONFIGURATION_FILE_NAME)
+            .parseLimits()
+        root.parseLogging()
+        val launcher = root.requireObject(LAUNCHER_NAMESPACE_KEY, CONFIGURATION_FILE_NAME)
+        val home = launcher.requireObject(HOME_NAMESPACE_KEY, LAUNCHER_NAMESPACE_KEY)
+        home.requireOnlyKeys(HOME_KEYS, "$LAUNCHER_NAMESPACE_KEY.$HOME_NAMESPACE_KEY")
+        val nativeGrid = home.parseNativeGrid("$LAUNCHER_NAMESPACE_KEY.$HOME_NAMESPACE_KEY")
+        val originalSelected = home.requireIdentifier(
+            SELECTED_PAGE_ID_KEY,
+            "$LAUNCHER_NAMESPACE_KEY.$HOME_NAMESPACE_KEY",
+            limits,
+        )
+        val originalHome = home.optionalIdentifier(
+            HOME_PAGE_ID_KEY,
+            "$LAUNCHER_NAMESPACE_KEY.$HOME_NAMESPACE_KEY",
+            limits,
+        ) ?: originalSelected
+
+        val quarantinedNamespaces = mutableListOf<QuarantinedNamespace>()
+        val expandedRoot = JSONObject(root.toString())
+        val expandedLauncher = expandedRoot.getJSONObject(LAUNCHER_NAMESPACE_KEY)
+        val expandedHome = expandedLauncher.getJSONObject(HOME_NAMESPACE_KEY)
+        screenNamespaces(
+            launcher,
+            home,
+            expandedLauncher,
+            expandedHome,
+            quarantinedNamespaces,
+        )
+
+        val pageReferences = home.requireArray(
+            PAGES_KEY,
+            "$LAUNCHER_NAMESPACE_KEY.$HOME_NAMESPACE_KEY",
+        )
+        if (pageReferences.length() < MINIMUM_PAGE_COUNT) {
+            throw HomeConfigException(
+                "$LAUNCHER_NAMESPACE_KEY.$HOME_NAMESPACE_KEY.$PAGES_KEY must contain " +
+                    "$MINIMUM_PAGE_COUNT through ${limits.maxPages} pages",
+            )
+        }
+        val quarantinedPages = mutableListOf<QuarantinedPage>()
+        val screenings = linkedMapOf<String, PageScreening>()
+        val expandedPages = JSONArray()
+        val seenPageIds = mutableSetOf<String>()
+        val seenPositions = mutableSetOf<PagePosition>()
+        val seenWidgetIds = mutableSetOf<String>()
+        var healthyPageCount = 0
+        repeat(pageReferences.length()) { index ->
+            val pageId = pageReferences.requireIdentifierAt(
+                index,
+                "$PAGES_KEY[$index]",
+                limits,
+            )
+            if (!seenPageIds.add(canonicalIdentifier(pageId))) {
+                quarantinedPages += quarantinedPageRecord(
+                    pageId,
+                    index,
+                    isDuplicateTwin = true,
+                    errorCode = "page_duplicate_id",
+                    headline = "A saved page appears twice",
+                    detail = "pages/$pageId is listed more than once",
+                )
+                return@repeat
+            }
+            if (healthyPageCount >= limits.maxPages) {
+                quarantinedPages += quarantinedPageRecord(
+                    pageId,
+                    index,
+                    isDuplicateTwin = false,
+                    errorCode = "limit_exceeded",
+                    headline = "A saved page is over the page limit",
+                    detail = "pages/$pageId exceeds maxPages ${limits.maxPages}",
+                )
+                return@repeat
+            }
+            val screening = try {
+                screenPage(
+                    pageId,
+                    limits,
+                    nativeGrid,
+                    seenWidgetIds,
+                    seenPositions,
+                )
+            } catch (failure: QuarantinePageFailure) {
+                quarantinedPages += quarantinedPageRecord(
+                    pageId,
+                    index,
+                    isDuplicateTwin = false,
+                    errorCode = failure.errorCode,
+                    headline = failure.headline,
+                    detail = failure.message.orEmpty(),
+                )
+                null
+            }
+            if (screening != null) {
+                healthyPageCount++
+                screenings[pageId] = screening
+                expandedPages.put(screening.expandedJson)
+            }
+        }
+        if (healthyPageCount < MINIMUM_PAGE_COUNT) {
+            throw HomeConfigException(
+                "No healthy page could be loaded from $CONFIGURATION_FILE_NAME",
+            )
+        }
+        val healthyPageIds = screenings.keys.toList()
+        val fallbackHome = originalHome.takeIf { it in healthyPageIds }
+            ?: healthyPageIds.first()
+        val fallbackSelected = originalSelected.takeIf { it in healthyPageIds }
+            ?: fallbackHome
+        expandedHome.put(SELECTED_PAGE_ID_KEY, fallbackSelected)
+        expandedHome.put(HOME_PAGE_ID_KEY, fallbackHome)
+        expandedHome.put(PAGES_KEY, expandedPages)
+
+        var configuration = parseConfiguration(
+            expandedRoot.toString(),
+            validate = false,
+        )
+        // Inject placeholders/unplaced in original manifest order.
+        configuration = configuration.copy(
+            pages = configuration.pages.map { page ->
+                val screening = screenings[page.id] ?: return@map page
+                val healthyById = page.widgets.associateBy(HomeWidget::id)
+                val placedById = screening.placeholders.associateBy { it.id }
+                val ordered = screening.widgetOrder.mapNotNull { widgetId ->
+                    healthyById[widgetId] ?: placedById[widgetId]
+                }
+                page.copy(
+                    widgets = ordered,
+                    quarantinedUnplacedWidgets = screening.unplaced,
+                )
+            },
+            quarantinedPages = quarantinedPages,
+            quarantinedNamespaces = quarantinedNamespaces,
+            quarantinedSelectionState = if (
+                originalSelected !in healthyPageIds ||
+                originalHome !in healthyPageIds
+            ) {
+                QuarantinedSelectionState(
+                    originalSelectedPageId = originalSelected,
+                    fallbackSelectedPageId = fallbackSelected,
+                    originalHomePageId = originalHome,
+                    fallbackHomePageId = fallbackHome,
+                )
+            } else {
+                null
+            },
+        )
+        // HTML document-byte budget attribution needs the real
+        // widget context, so it runs post-parse (Decision 3).
+        configuration = quarantineHtmlBudgetExcess(configuration)
+        // Profiles referencing a page that is neither healthy nor
+        // quarantined quarantine the profiles namespace (RB2);
+        // references to quarantined pages stay unfiltered.
+        configuration = quarantineInvalidProfiles(configuration, root)
+        validateConfiguration(configuration)
+        return configuration
+    }
+
+    private class QuarantinePageFailure(
+        val errorCode: String,
+        val headline: String,
+        message: String,
+        cause: Throwable? = null,
+    ) : Exception(message, cause)
+
+    private fun screenPage(
+        pageId: String,
+        limits: DikcizLimits,
+        nativeGrid: DikcizNativeGrid,
+        seenWidgetIds: MutableSet<String>,
+        seenPositions: MutableSet<PagePosition>,
+    ): PageScreening {
+        val pageFile = File(pageDirectory(pageId), PAGE_FILE_NAME)
+        val page = try {
+            readJsonDocument(pageFile, "$PAGES_DIRECTORY_NAME/$pageId/$PAGE_FILE_NAME")
+        } catch (failure: HomeConfigException) {
+            throw QuarantinePageFailure(
+                errorCode = when {
+                    !pageFile.isFile -> "page_missing"
+                    pageFile.length() > MAXIMUM_CONFIGURATION_DOCUMENT_BYTES ->
+                        "page_oversized"
+                    else -> "page_corrupt"
+                },
+                headline = "A saved page could not be loaded",
+                message = failure.message.orEmpty(),
+                cause = failure,
+            )
+        }
+        val header = try {
+            page.requireOnlyKeys(PAGE_KEYS, "page $pageId")
+            val persistedId = page.requireIdentifier(ID_KEY, PAGE_FILE_NAME, limits)
+            if (persistedId != pageId) {
+                throw QuarantinePageFailure(
+                    "page_id_mismatch",
+                    "A saved page could not be loaded",
+                    "page reference $pageId does not match page id $persistedId",
+                )
+            }
+            page.requireTitle(TITLE_KEY, "page $pageId", limits)
+            val position = page.requirePagePosition("page $pageId", limits)
+            page.optionalBoolean(DikcizStyleCodec.LOCKED_KEY, "page $pageId")
+            val references = page.requireArray(WIDGETS_KEY, "page $pageId")
+            // Review ND2: validate every widget reference before
+            // mutating seenPositions/seenWidgetIds, so a bad ref
+            // cannot over-quarantine later healthy pages/widgets.
+            repeat(references.length()) { index ->
+                references.requireIdentifierAt(
+                    index,
+                    "$WIDGETS_KEY[$index]",
+                    limits,
+                )
+            }
+            position
+        } catch (failure: QuarantinePageFailure) {
+            throw failure
+        } catch (failure: HomeConfigException) {
+            throw QuarantinePageFailure(
+                "page_header_invalid",
+                "A saved page could not be loaded",
+                failure.message.orEmpty(),
+                failure,
+            )
+        }
+        if (!seenPositions.add(header)) {
+            throw QuarantinePageFailure(
+                "page_duplicate_position",
+                "A saved page overlaps another page",
+                "page $pageId duplicates position ${header.column},${header.row}",
+            )
+        }
+        val widgetReferences = page.getJSONArray(WIDGETS_KEY)
+        val healthyJson = JSONArray()
+        val placeholders = mutableListOf<QuarantinedHomeWidget>()
+        val unplaced = mutableListOf<QuarantinedUnplacedWidget>()
+        val widgetOrder = mutableListOf<String>()
+        val occupied = mutableListOf<DikcizGridRectangle>()
+        var placedCount = 0
+        var enabledHtmlCount = 0
+        repeat(widgetReferences.length()) { index ->
+            val widgetId = widgetReferences.requireIdentifierAt(
+                index,
+                "$WIDGETS_KEY[$index]",
+                limits,
+            )
+            val screening = screenWidget(
+                pageId = pageId,
+                widgetId = widgetId,
+                index = index,
+                limits = limits,
+                nativeGrid = nativeGrid,
+                seenWidgetIds = seenWidgetIds,
+                occupied = occupied,
+                placedCount = placedCount,
+                enabledHtmlCount = enabledHtmlCount,
+            )
+            screening.healthyJson?.let { healthyJson.put(it) }
+            screening.placed?.let { placeholders += it }
+            screening.unplaced?.let { unplaced += it }
+            if (screening.healthyJson != null || screening.placed != null) {
+                widgetOrder += widgetId
+                placedCount++
+                val cell = screening.healthyWidget?.cell ?: screening.placed?.cell
+                cell?.let { occupied += it }
+                val healthy = screening.healthyWidget
+                if (healthy is HtmlHomeWidget && healthy.enabled) {
+                    enabledHtmlCount++
+                }
+            }
+        }
+        return PageScreening(
+            expandedJson = JSONObject(page.toString()).put(WIDGETS_KEY, healthyJson),
+            placeholders = placeholders,
+            unplaced = unplaced,
+            widgetOrder = widgetOrder,
+        )
+    }
+
+    private fun screenWidget(
+        pageId: String,
+        widgetId: String,
+        index: Int,
+        limits: DikcizLimits,
+        nativeGrid: DikcizNativeGrid,
+        seenWidgetIds: MutableSet<String>,
+        occupied: List<DikcizGridRectangle>,
+        placedCount: Int,
+        enabledHtmlCount: Int,
+    ): WidgetScreening {
+        val rawRelativePath =
+            "$PAGES_DIRECTORY_NAME/$pageId/$WIDGETS_DIRECTORY_NAME/" +
+                "$widgetId.$JSON_FILE_EXTENSION"
+        val stateRelativeDir =
+            "$PAGES_DIRECTORY_NAME/$pageId/$WIDGETS_DIRECTORY_NAME/$widgetId"
+        val widgetFile = File(widgetDirectory(pageId), "$widgetId.$JSON_FILE_EXTENSION")
+        val stateDir = File(widgetDirectory(pageId), widgetId)
+        fun rawHash(): String = rawContentHash(widgetFile, stateDir)
+        fun unplaced(
+            errorCode: String,
+            headline: String,
+            detail: String,
+            typeHint: String? = null,
+            providerId: Int? = null,
+            twin: Boolean = false,
+        ) = WidgetScreening(
+            healthyJson = null,
+            healthyWidget = null,
+            placed = null,
+            unplaced = QuarantinedUnplacedWidget(
+                id = widgetId,
+                originalManifestIndex = index,
+                isDuplicateTwin = twin,
+                widgetTypeHint = typeHint,
+                preservedProviderAppWidgetId = providerId,
+                rawRelativePath = rawRelativePath,
+                rawStateRelativeDir = stateRelativeDir,
+                rawContentSha256 = rawHash(),
+                errorCode = errorCode,
+                plainHeadline = headline,
+                technicalDetail = HomeConfigQuarantine.technicalDetail(detail),
+            ),
+            originalIndex = index,
+        )
+        fun placedOrUnplaced(
+            errorCode: String,
+            headline: String,
+            detail: String,
+            cell: DikcizGridRectangle?,
+            typeHint: String?,
+            providerId: Int?,
+        ): WidgetScreening {
+            val canPlace = cell != null &&
+                DikcizGridLayoutEngine.isWithinBounds(nativeGrid, cell) &&
+                !DikcizGridLayoutEngine.collides(cell, occupied) &&
+                placedCount < limits.maxWidgetsPerPage
+            return if (canPlace && cell != null) {
+                WidgetScreening(
+                    healthyJson = null,
+                    healthyWidget = null,
+                    placed = QuarantinedHomeWidget(
+                        id = widgetId,
+                        cell = cell,
+                        originalManifestIndex = index,
+                        widgetTypeHint = typeHint,
+                        preservedProviderAppWidgetId = providerId,
+                        rawRelativePath = rawRelativePath,
+                        rawStateRelativeDir = stateRelativeDir,
+                        rawContentSha256 = rawHash(),
+                        errorCode = errorCode,
+                        plainHeadline = headline,
+                        technicalDetail =
+                            HomeConfigQuarantine.technicalDetail(detail),
+                    ),
+                    unplaced = null,
+                    originalIndex = index,
+                )
+            } else {
+                unplaced(errorCode, headline, detail, typeHint, providerId)
+            }
+        }
+
+        if (!seenWidgetIds.add(canonicalIdentifier(widgetId))) {
+            val hint = runCatching {
+                readJsonDocument(widgetFile, rawRelativePath)
+            }.getOrNull()
+            return unplaced(
+                errorCode = "widget_duplicate_id",
+                headline = "A saved widget appears twice",
+                detail = "$rawRelativePath duplicates an earlier widget id",
+                typeHint = hint?.let { widgetTypeHint(it) },
+                providerId = hint?.let { preservedProviderId(it) },
+                twin = true,
+            )
+        }
+        val widgetJson = try {
+            readJsonDocument(widgetFile, rawRelativePath)
+        } catch (failure: HomeConfigException) {
+            return placedOrUnplaced(
+                errorCode = when {
+                    !widgetFile.isFile -> "widget_missing"
+                    widgetFile.length() > MAXIMUM_CONFIGURATION_DOCUMENT_BYTES ->
+                        "widget_oversized"
+                    else -> "widget_corrupt"
+                },
+                headline = "A saved widget could not be loaded",
+                detail = failure.message.orEmpty(),
+                cell = null,
+                typeHint = null,
+                providerId = null,
+            )
+        }
+        val typeHint = widgetTypeHint(widgetJson)
+        val providerId = preservedProviderId(widgetJson)
+        val cell = runCatching {
+            widgetJson.requireWidgetCell("widget $widgetId")
+        }.getOrNull()
+        val persistedId = runCatching {
+            widgetJson.requireIdentifier(ID_KEY, "widget $widgetId", limits)
+        }.getOrNull()
+        if (persistedId != widgetId) {
+            return placedOrUnplaced(
+                "widget_id_mismatch",
+                "A saved widget could not be loaded",
+                "widget reference $widgetId does not match widget id $persistedId",
+                cell,
+                typeHint,
+                providerId,
+            )
+        }
+        if (typeHint == HTML_WIDGET_TYPE) {
+            try {
+                htmlWidgetStates.expand(pageId, widgetId, widgetJson)
+            } catch (failure: HomeConfigException) {
+                return placedOrUnplaced(
+                    "widget_state_corrupt",
+                    "A saved widget could not be loaded",
+                    failure.message.orEmpty(),
+                    cell,
+                    typeHint,
+                    providerId,
+                )
+            }
+        }
+        val parsed = try {
+            val widget = widgetJson.parseWidget("widget $widgetId", limits)
+                ?: return WidgetScreening(null, null, null, null, index)
+            validateWidget(widget, limits, mutableSetOf())
+            widget
+        } catch (failure: HomeConfigException) {
+            return placedOrUnplaced(
+                "widget_parse_failed",
+                "A saved widget could not be loaded",
+                failure.message.orEmpty(),
+                cell,
+                typeHint,
+                providerId,
+            )
+        }
+        if (!DikcizGridLayoutEngine.isWithinBounds(nativeGrid, parsed.cell)) {
+            return unplaced(
+                "widget_cell_out_of_bounds",
+                "A saved widget does not fit the grid",
+                "widget $widgetId cell leaves the native grid",
+                typeHint,
+                providerId,
+            )
+        }
+        if (DikcizGridLayoutEngine.collides(parsed.cell, occupied)) {
+            return unplaced(
+                "widget_grid_overlap",
+                "A saved widget overlaps another widget",
+                "widget $widgetId cell overlaps another widget",
+                typeHint,
+                providerId,
+            )
+        }
+        if (placedCount >= limits.maxWidgetsPerPage) {
+            return unplaced(
+                "limit_exceeded",
+                "A saved widget is over the widget limit",
+                "widget $widgetId exceeds maxWidgetsPerPage ${limits.maxWidgetsPerPage}",
+                typeHint,
+                providerId,
+            )
+        }
+        if (parsed is HtmlHomeWidget && parsed.enabled &&
+            enabledHtmlCount >= limits.maxHtmlWidgetsPerPage
+        ) {
+            return unplaced(
+                "widget_html_count_exceeded",
+                "A saved widget is over the HTML widget limit",
+                "widget $widgetId exceeds maxHtmlWidgetsPerPage " +
+                    limits.maxHtmlWidgetsPerPage,
+                typeHint,
+                providerId,
+            )
+        }
+        return WidgetScreening(widgetJson, parsed, null, null, index)
+    }
+
+    private fun widgetTypeHint(widgetJson: JSONObject): String? =
+        widgetJson.optString(TYPE_KEY)
+            .takeIf { it.isNotEmpty() && it.length <= 32 }
+
+    private fun preservedProviderId(widgetJson: JSONObject): Int? {
+        if (widgetJson.optString(TYPE_KEY) != PROVIDER_WIDGET_TYPE) return null
+        val value = widgetJson.opt(APP_WIDGET_ID_KEY) as? Number ?: return null
+        return value.toInt().takeIf { it >= MINIMUM_APP_WIDGET_ID }
+    }
+
+    private fun quarantinedPageRecord(
+        pageId: String,
+        index: Int,
+        isDuplicateTwin: Boolean,
+        errorCode: String,
+        headline: String,
+        detail: String,
+    ): QuarantinedPage {
+        val relativeDir = "$PAGES_DIRECTORY_NAME/$pageId"
+        return QuarantinedPage(
+            pageId = pageId,
+            originalManifestIndex = index,
+            isDuplicateTwin = isDuplicateTwin,
+            rawRelativeDir = relativeDir,
+            rawContentSha256 = directoryContentHash(pageDirectory(pageId)),
+            errorCode = errorCode,
+            plainHeadline = headline,
+            technicalDetail = HomeConfigQuarantine.technicalDetail(detail),
+        )
+    }
+
+    private fun quarantineHtmlBudgetExcess(
+        configuration: HomeConfiguration,
+    ): HomeConfiguration {
+        var changed = false
+        val pages = configuration.pages.map { page ->
+            val widgets = page.widgets.map { widget ->
+                if (widget !is HtmlHomeWidget || !widget.enabled) {
+                    return@map widget
+                }
+                val context = DikcizWebWidgetContext.selfWidget(
+                    configuration,
+                    page,
+                    widget,
+                )
+                val bytes = DikcizHtmlWidgetDocument.byteCount(widget, context)
+                if (bytes <= configuration.limits.maxHtmlWidgetDocumentBytes) {
+                    return@map widget
+                }
+                changed = true
+                val index = page.widgets.indexOf(widget)
+                QuarantinedHomeWidget(
+                    id = widget.id,
+                    cell = widget.cell,
+                    originalManifestIndex = index,
+                    widgetTypeHint = HTML_WIDGET_TYPE,
+                    preservedProviderAppWidgetId = null,
+                    rawRelativePath = "$PAGES_DIRECTORY_NAME/${page.id}/" +
+                        "$WIDGETS_DIRECTORY_NAME/${widget.id}.$JSON_FILE_EXTENSION",
+                    rawStateRelativeDir = "$PAGES_DIRECTORY_NAME/${page.id}/" +
+                        "$WIDGETS_DIRECTORY_NAME/${widget.id}",
+                    rawContentSha256 = rawContentHash(
+                        File(
+                            widgetDirectory(page.id),
+                            "${widget.id}.$JSON_FILE_EXTENSION",
+                        ),
+                        File(widgetDirectory(page.id), widget.id),
+                    ),
+                    errorCode = "widget_budget_exceeded",
+                    plainHeadline = "A saved widget is too large to load",
+                    technicalDetail = HomeConfigQuarantine.technicalDetail(
+                        "widget ${widget.id} exceeds the HTML widget " +
+                            "document byte limit",
+                    ),
+                )
+            }
+            page.copy(widgets = widgets)
+        }
+        return if (changed) configuration.copy(pages = pages) else configuration
+    }
+
+    private fun quarantineInvalidProfiles(
+        configuration: HomeConfiguration,
+        root: JSONObject,
+    ): HomeConfiguration {
+        if (!configuration.profiles.materialized) return configuration
+        val known = configuration.pages.map(HomePage::id).toSet() +
+            configuration.quarantinedPages.map { it.pageId }.toSet()
+        val missing = configuration.profiles.profiles
+            .flatMap { it.pageIds }
+            .filter { it !in known }
+        if (missing.isEmpty()) return configuration
+        val launcher = root.optJSONObject(LAUNCHER_NAMESPACE_KEY)
+        val raw = launcher?.opt(DikcizProfilesCodec.PROFILES_KEY)
+        val rawText = raw?.let { encodeRawNamespace(it) }.orEmpty()
+        return configuration.copy(
+            profiles = DikcizProfilesConfiguration(),
+            quarantinedNamespaces = configuration.quarantinedNamespaces +
+                QuarantinedNamespace(
+                    parentScope = NamespaceParent.LAUNCHER,
+                    key = DikcizProfilesCodec.PROFILES_KEY,
+                    rawJsonText = rawText,
+                    rawContentSha256 = sha256Hex(rawText),
+                    fallbackValue = DikcizProfilesConfiguration(),
+                    errorCode = "namespace_invalid",
+                    plainHeadline = "A saved setting could not be loaded",
+                    technicalDetail = HomeConfigQuarantine.technicalDetail(
+                        "launcher.profiles references missing page(s): " +
+                            missing.joinToString(),
+                    ),
+                ),
+        )
+    }
+
+    /**
+     * Screen the 8 optional namespaces (Decision 4): corrupt ones
+     * fall back safely and are recorded; frecency fails closed
+     * when hidden/archived cannot be extracted (RB1).
+     */
+    private fun screenNamespaces(
+        launcher: JSONObject,
+        home: JSONObject,
+        expandedLauncher: JSONObject,
+        expandedHome: JSONObject,
+        quarantined: MutableList<QuarantinedNamespace>,
+    ) {
+        fun record(
+            parent: NamespaceParent,
+            key: String,
+            raw: Any,
+            fallback: Any?,
+            failure: HomeConfigException,
+        ) {
+            val rawText = encodeRawNamespace(raw)
+            quarantined += QuarantinedNamespace(
+                parentScope = parent,
+                key = key,
+                rawJsonText = rawText,
+                rawContentSha256 = sha256Hex(rawText),
+                fallbackValue = fallback,
+                errorCode = "namespace_invalid",
+                plainHeadline = "A saved setting could not be loaded",
+                technicalDetail = HomeConfigQuarantine.technicalDetail(
+                    failure.message,
+                ),
+            )
+        }
+        fun launcherNamespace(
+            key: String,
+            fallback: Any?,
+            parseAndValidate: () -> Unit,
+            installFallback: () -> Unit,
+        ) {
+            if (!launcher.has(key)) return
+            try {
+                parseAndValidate()
+            } catch (failure: HomeConfigException) {
+                record(
+                    NamespaceParent.LAUNCHER,
+                    key,
+                    launcher.get(key),
+                    fallback,
+                    failure,
+                )
+                installFallback()
+            }
+        }
+        launcherNamespace(
+            DikcizChromeCodec.CHROME_KEY,
+            DikcizChromeConfiguration(),
+            {
+                DikcizChromeCodec.validate(
+                    DikcizChromeCodec.parseOptional(launcher, LAUNCHER_NAMESPACE_KEY),
+                    "$LAUNCHER_NAMESPACE_KEY.${DikcizChromeCodec.CHROME_KEY}",
+                )
+            },
+            { expandedLauncher.remove(DikcizChromeCodec.CHROME_KEY) },
+        )
+        if (launcher.has(DikcizFrecencyCodec.FRECENCY_KEY)) {
+            try {
+                DikcizFrecencyCodec.validate(
+                    DikcizFrecencyCodec.parseOptional(
+                        launcher,
+                        LAUNCHER_NAMESPACE_KEY,
+                    ),
+                    "$LAUNCHER_NAMESPACE_KEY.${DikcizFrecencyCodec.FRECENCY_KEY}",
+                )
+            } catch (failure: HomeConfigException) {
+                val raw = launcher.get(DikcizFrecencyCodec.FRECENCY_KEY)
+                val fallback = (raw as? JSONObject)?.let {
+                    DikcizFrecencyCodec.extractPrivacyPreservingFallback(it)
+                } ?: throw HomeConfigException(
+                    "launcher.frecency hidden/archived could not be " +
+                        "preserved; refusing to unhide apps",
+                    failure,
+                )
+                record(
+                    NamespaceParent.LAUNCHER,
+                    DikcizFrecencyCodec.FRECENCY_KEY,
+                    raw,
+                    fallback,
+                    failure,
+                )
+                expandedLauncher.put(
+                    DikcizFrecencyCodec.FRECENCY_KEY,
+                    with(DikcizFrecencyCodec) { fallback.toJson() },
+                )
+            }
+        }
+        launcherNamespace(
+            DikcizGesturesCodec.GESTURES_KEY,
+            DikcizGesturesConfiguration(),
+            {
+                DikcizGesturesCodec.validate(
+                    DikcizGesturesCodec.parseOptional(
+                        launcher,
+                        LAUNCHER_NAMESPACE_KEY,
+                    ),
+                    "$LAUNCHER_NAMESPACE_KEY.${DikcizGesturesCodec.GESTURES_KEY}",
+                )
+            },
+            { expandedLauncher.remove(DikcizGesturesCodec.GESTURES_KEY) },
+        )
+        launcherNamespace(
+            DikcizSearchProvidersCodec.SEARCH_PROVIDERS_KEY,
+            DikcizSearchProvidersConfiguration(),
+            {
+                DikcizSearchProvidersCodec.validate(
+                    DikcizSearchProvidersCodec.parseOptional(
+                        launcher,
+                        LAUNCHER_NAMESPACE_KEY,
+                    ),
+                    "$LAUNCHER_NAMESPACE_KEY." +
+                        DikcizSearchProvidersCodec.SEARCH_PROVIDERS_KEY,
+                )
+            },
+            {
+                expandedLauncher.remove(
+                    DikcizSearchProvidersCodec.SEARCH_PROVIDERS_KEY,
+                )
+            },
+        )
+        launcherNamespace(
+            DikcizProfilesCodec.PROFILES_KEY,
+            DikcizProfilesConfiguration(),
+            {
+                DikcizProfilesCodec.validate(
+                    DikcizProfilesCodec.parseOptional(
+                        launcher,
+                        LAUNCHER_NAMESPACE_KEY,
+                    ),
+                    "$LAUNCHER_NAMESPACE_KEY.${DikcizProfilesCodec.PROFILES_KEY}",
+                )
+            },
+            { expandedLauncher.remove(DikcizProfilesCodec.PROFILES_KEY) },
+        )
+        launcherNamespace(
+            DikcizCategoriesCodec.CATEGORIES_KEY,
+            DikcizCategoriesConfiguration(),
+            {
+                DikcizCategoriesCodec.validate(
+                    DikcizCategoriesCodec.parseOptional(
+                        launcher,
+                        LAUNCHER_NAMESPACE_KEY,
+                    ),
+                    "$LAUNCHER_NAMESPACE_KEY.${DikcizCategoriesCodec.CATEGORIES_KEY}",
+                )
+            },
+            { expandedLauncher.remove(DikcizCategoriesCodec.CATEGORIES_KEY) },
+        )
+        if (home.has(DikcizLauncherBackgroundCodec.BACKGROUND_KEY)) {
+            try {
+                DikcizLauncherBackgroundCodec.parseOptional(
+                    home,
+                    "$LAUNCHER_NAMESPACE_KEY.$HOME_NAMESPACE_KEY",
+                )?.let { background ->
+                    DikcizLauncherBackgroundCodec.validate(
+                        background,
+                        "$LAUNCHER_NAMESPACE_KEY.$HOME_NAMESPACE_KEY." +
+                            DikcizLauncherBackgroundCodec.BACKGROUND_KEY,
+                    )
+                }
+            } catch (failure: HomeConfigException) {
+                record(
+                    NamespaceParent.HOME,
+                    DikcizLauncherBackgroundCodec.BACKGROUND_KEY,
+                    home.get(DikcizLauncherBackgroundCodec.BACKGROUND_KEY),
+                    null,
+                    failure,
+                )
+                expandedHome.remove(DikcizLauncherBackgroundCodec.BACKGROUND_KEY)
+            }
+        }
+        if (home.has(DikcizStyleCodec.STYLE_DEFAULTS_KEY)) {
+            try {
+                val defaults = DikcizStyleCodec.parseOptionalStyleDefaults(
+                    home,
+                    "$LAUNCHER_NAMESPACE_KEY.$HOME_NAMESPACE_KEY",
+                )
+                DikcizStyleCodec.validate(
+                    defaults.widget,
+                    "$LAUNCHER_NAMESPACE_KEY.$HOME_NAMESPACE_KEY." +
+                        "${DikcizStyleCodec.STYLE_DEFAULTS_KEY}.widget",
+                )
+            } catch (failure: HomeConfigException) {
+                record(
+                    NamespaceParent.HOME,
+                    DikcizStyleCodec.STYLE_DEFAULTS_KEY,
+                    home.get(DikcizStyleCodec.STYLE_DEFAULTS_KEY),
+                    DikcizStyleDefaults(),
+                    failure,
+                )
+                expandedHome.remove(DikcizStyleCodec.STYLE_DEFAULTS_KEY)
+            }
+        }
+    }
+
+    /** Profiles with quarantined page ids filtered (clean doc only, RB2). */
+    private fun filteredProfiles(
+        configuration: HomeConfiguration,
+    ): DikcizProfilesConfiguration {
+        val quarantinedIds = configuration.quarantinedPages
+            .map { it.pageId }
+            .toSet()
+        if (quarantinedIds.isEmpty() ||
+            !configuration.profiles.materialized
+        ) {
+            return configuration.profiles
+        }
+        val healthyIds = configuration.pages.map(HomePage::id).toSet()
+        val profiles = configuration.profiles.profiles.mapNotNull { profile ->
+            val pageIds = profile.pageIds.filter { it !in quarantinedIds }
+            if (pageIds.isEmpty()) {
+                null
+            } else {
+                profile.copy(
+                    pageIds = pageIds,
+                    homePageId = profile.homePageId
+                        .takeIf { it in pageIds } ?: pageIds.first(),
+                    selectedPageId = profile.selectedPageId
+                        .takeIf { it in pageIds } ?: pageIds.first(),
+                )
+            }
+        }
+        if (profiles.isEmpty()) return DikcizProfilesConfiguration()
+        val active = configuration.profiles.activeProfileId
+            ?.takeIf { id -> profiles.any { it.id == id } }
+            ?: profiles.first().id
+        return DikcizProfilesConfiguration(
+            activeProfileId = active,
+            profiles = profiles.filter { profile ->
+                profile.pageIds.all { it in healthyIds }
+            }.ifEmpty { profiles },
+        )
+    }
+
+    /** Re-emit quarantined namespace raw JSON in the manifest only. */
+    private fun applyQuarantinedNamespacesToManifest(
+        root: JSONObject,
+        configuration: HomeConfiguration,
+    ) {
+        if (configuration.quarantinedNamespaces.isEmpty()) return
+        val launcher = root.optJSONObject(LAUNCHER_NAMESPACE_KEY) ?: return
+        val home = launcher.optJSONObject(HOME_NAMESPACE_KEY)
+        configuration.quarantinedNamespaces.forEach { namespace ->
+            val raw = decodeRawNamespace(namespace.rawJsonText)
+            when (namespace.parentScope) {
+                NamespaceParent.LAUNCHER -> launcher.put(namespace.key, raw)
+                NamespaceParent.HOME -> home?.put(namespace.key, raw)
+            }
+        }
+    }
+
+    private fun namespaceFieldValue(
+        configuration: HomeConfiguration,
+        namespace: QuarantinedNamespace,
+    ): Any? = when (namespace.parentScope to namespace.key) {
+        NamespaceParent.LAUNCHER to DikcizChromeCodec.CHROME_KEY ->
+            configuration.chrome
+        NamespaceParent.LAUNCHER to DikcizFrecencyCodec.FRECENCY_KEY ->
+            configuration.frecency
+        NamespaceParent.LAUNCHER to DikcizGesturesCodec.GESTURES_KEY ->
+            configuration.gestures
+        NamespaceParent.LAUNCHER to
+            DikcizSearchProvidersCodec.SEARCH_PROVIDERS_KEY ->
+            configuration.searchProviders
+        NamespaceParent.LAUNCHER to DikcizProfilesCodec.PROFILES_KEY ->
+            configuration.profiles
+        NamespaceParent.LAUNCHER to DikcizCategoriesCodec.CATEGORIES_KEY ->
+            configuration.categories
+        NamespaceParent.HOME to DikcizLauncherBackgroundCodec.BACKGROUND_KEY ->
+            configuration.launcherBackground
+        NamespaceParent.HOME to DikcizStyleCodec.STYLE_DEFAULTS_KEY ->
+            configuration.styleDefaults
+        else -> namespace.fallbackValue
+    }
+
+    internal fun requireQuarantineDiscardAuthority(
+        undo: DikcizUndoContext,
+        discardQuarantined: Boolean,
+    ) {
+        if (!undo.owner) {
+            throw DikcizUndoException(
+                "owner_required_to_discard_quarantine",
+                "Only the owner may discard broken saved items",
+            )
+        }
+        if (!discardQuarantined) {
+            throw DikcizUndoException(
+                "configuration_quarantined",
+                "Broken saved items are set aside; explicit " +
+                    "discardQuarantined=true is required to clear them",
+            )
+        }
+    }
+
+    private fun quarantineItemKey(item: QuarantineItem): String =
+        "${item.kind}\u0000${item.pageId.orEmpty()}\u0000${item.id}"
+
+    /**
+     * Effect-based gate: returns the configuration to save, or
+     * throws typed errors. Archives discarded raw data first.
+     */
+    private fun enforceQuarantineDiscardGate(
+        configuration: HomeConfiguration,
+        before: HomeConfiguration?,
+        undo: DikcizUndoContext,
+    ): HomeConfiguration {
+        if (environment.isOverrideRoot || undo.skipJournalReason != null) {
+            return configuration
+        }
+        var result = configuration
+        val dirtyNamespaces = result.quarantinedNamespaces.filter { namespace ->
+            namespaceFieldValue(result, namespace) != namespace.fallbackValue
+        }
+        val beforeItems = before?.quarantineReport?.items.orEmpty()
+        val afterKeys = result.quarantineReport.items
+            .map(::quarantineItemKey)
+            .toSet()
+        val discarded = beforeItems.filter {
+            quarantineItemKey(it) !in afterKeys
+        }
+        if (dirtyNamespaces.isEmpty() && discarded.isEmpty()) return result
+        if (dirtyNamespaces.isNotEmpty() && discarded.isEmpty() &&
+            !undo.discardQuarantined
+        ) {
+            throw DikcizUndoException(
+                "namespace_quarantined",
+                "A broken saved setting (${dirtyNamespaces.first().key}) " +
+                    "would be overwritten; reset it or pass " +
+                    "discardQuarantined=true as the owner",
+            )
+        }
+        requireQuarantineDiscardAuthority(undo, undo.discardQuarantined)
+        if (before != null && discarded.isNotEmpty()) {
+            archiveQuarantinedItems(before, discarded, "discard")
+        }
+        if (dirtyNamespaces.isNotEmpty()) {
+            archiveQuarantinedNamespaces(dirtyNamespaces, "namespace-overwrite")
+            result = result.copy(
+                quarantinedNamespaces = result.quarantinedNamespaces
+                    .filter { it !in dirtyNamespaces },
+            )
+        }
+        return result
+    }
+
+    /** RB6 pre-write freshness check against external fixes. */
+    internal fun requireQuarantineFresh(configuration: HomeConfiguration) {
+        if (configuration.quarantineReport.isEmpty) return
+        fun changed(what: String): Nothing = throw DikcizUndoException(
+            "external_config_changed",
+            "$what changed on disk since it was loaded; reload before saving",
+        )
+        configuration.pages.forEach { page ->
+            page.widgets.filterIsInstance<QuarantinedHomeWidget>()
+                .forEach { widget ->
+                    val current = rawContentHash(
+                        File(configurationDirectory, widget.rawRelativePath),
+                        widget.rawStateRelativeDir?.let {
+                            File(configurationDirectory, it)
+                        },
+                    )
+                    if (current != widget.rawContentSha256) {
+                        changed(widget.rawRelativePath)
+                    }
+                }
+            page.quarantinedUnplacedWidgets.forEach { widget ->
+                val current = rawContentHash(
+                    File(configurationDirectory, widget.rawRelativePath),
+                    widget.rawStateRelativeDir?.let {
+                        File(configurationDirectory, it)
+                    },
+                )
+                if (current != widget.rawContentSha256) {
+                    changed(widget.rawRelativePath)
+                }
+            }
+        }
+        configuration.quarantinedPages.forEach { page ->
+            val current = directoryContentHash(
+                File(configurationDirectory, page.rawRelativeDir),
+            )
+            if (current != page.rawContentSha256) {
+                changed(page.rawRelativeDir)
+            }
+        }
+        if (configuration.quarantinedNamespaces.isNotEmpty()) {
+            val root = runCatching {
+                readJsonDocument(configurationFile, CONFIGURATION_FILE_NAME)
+            }.getOrNull() ?: changed(CONFIGURATION_FILE_NAME)
+            val launcher = root.optJSONObject(LAUNCHER_NAMESPACE_KEY)
+            val home = launcher?.optJSONObject(HOME_NAMESPACE_KEY)
+            configuration.quarantinedNamespaces.forEach { namespace ->
+                val parent = when (namespace.parentScope) {
+                    NamespaceParent.LAUNCHER -> launcher
+                    NamespaceParent.HOME -> home
+                }
+                val current = parent?.opt(namespace.key)
+                    ?: changed("launcher.${namespace.key}")
+                if (sha256Hex(encodeRawNamespace(current)) !=
+                    namespace.rawContentSha256
+                ) {
+                    changed("launcher.${namespace.key}")
+                }
+            }
+        }
+    }
+
+    internal fun archiveQuarantined(
+        configuration: HomeConfiguration,
+        reason: String,
+    ): File? = archiveQuarantinedItems(
+        configuration,
+        configuration.quarantineReport.items,
+        reason,
+    )
+
+    private fun archiveQuarantinedItems(
+        configuration: HomeConfiguration,
+        items: List<QuarantineItem>,
+        reason: String,
+    ): File? {
+        if (items.isEmpty()) return null
+        val entries = items.map { item ->
+            when (item.kind) {
+                "namespace" -> {
+                    val namespace = configuration.quarantinedNamespaces
+                        .firstOrNull { it.key == item.id }
+                    DikcizQuarantineArchive.Entry(
+                        relativePath = "namespaces/${item.id}.json",
+                        source = null,
+                        rawText = namespace?.let {
+                            rawNamespaceArchiveText(it.rawJsonText)
+                        },
+                        errorCode = item.errorCode,
+                    )
+                }
+                "page" -> DikcizQuarantineArchive.Entry(
+                    relativePath = item.rawRelativePath.orEmpty(),
+                    source = item.rawRelativePath?.let {
+                        File(configurationDirectory, it)
+                    },
+                    errorCode = item.errorCode,
+                )
+                else -> DikcizQuarantineArchive.Entry(
+                    relativePath = item.rawRelativePath.orEmpty(),
+                    source = item.rawRelativePath?.let {
+                        File(configurationDirectory, it)
+                    },
+                    errorCode = item.errorCode,
+                )
+            }
+        }.toMutableList()
+        // Include HTML state dirs alongside widget files.
+        configuration.pages.forEach { page ->
+            page.widgets.filterIsInstance<QuarantinedHomeWidget>()
+                .filter { widget ->
+                    items.any { it.kind == "widget" && it.id == widget.id }
+                }
+                .forEach { widget ->
+                    widget.rawStateRelativeDir?.let { relative ->
+                        entries += DikcizQuarantineArchive.Entry(
+                            relativePath = relative,
+                            source = File(configurationDirectory, relative),
+                            errorCode = widget.errorCode,
+                        )
+                    }
+                }
+            page.quarantinedUnplacedWidgets
+                .filter { widget ->
+                    items.any {
+                        it.kind == "unplacedWidget" && it.id == widget.id
+                    }
+                }
+                .forEach { widget ->
+                    widget.rawStateRelativeDir?.let { relative ->
+                        entries += DikcizQuarantineArchive.Entry(
+                            relativePath = relative,
+                            source = File(configurationDirectory, relative),
+                            errorCode = widget.errorCode,
+                        )
+                    }
+                }
+        }
+        return DikcizQuarantineArchive.archive(
+            environment.appPrivateFilesDir,
+            reason,
+            entries,
+        )
+    }
+
+    /**
+     * Lossless raw namespace encoding (review B2): wrap the value
+     * in a 1-element array so string/number/boolean/null raw values
+     * round-trip exactly instead of being re-parsed unquoted.
+     */
+    private fun encodeRawNamespace(raw: Any): String =
+        JSONArray().put(raw).toString()
+
+    private fun decodeRawNamespace(rawJsonText: String): Any =
+        runCatching { JSONArray(rawJsonText).get(0) }
+            .getOrDefault(rawJsonText)
+
+    private fun rawNamespaceArchiveText(rawJsonText: String): String =
+        when (val raw = decodeRawNamespace(rawJsonText)) {
+            is String -> JSONObject.quote(raw)
+            else -> raw.toString()
+        }
+
+    private fun archiveQuarantinedNamespaces(
+        namespaces: List<QuarantinedNamespace>,
+        reason: String,
+    ): File? = DikcizQuarantineArchive.archive(
+        environment.appPrivateFilesDir,
+        reason,
+        namespaces.map { namespace ->
+            DikcizQuarantineArchive.Entry(
+                relativePath = "namespaces/${namespace.key}.json",
+                source = null,
+                rawText = rawNamespaceArchiveText(namespace.rawJsonText),
+                errorCode = namespace.errorCode,
+            )
+        },
+    )
+
+    /** Delete raw files for discarded items, honouring twin safety. */
+    internal fun deleteQuarantinedRaw(
+        before: HomeConfiguration,
+        after: HomeConfiguration,
+    ) {
+        val afterKeys = after.quarantineReport.items
+            .map(::quarantineItemKey)
+            .toSet()
+        // Review B1: never delete a path the after-model holds
+        // healthy (configReplace/keepLastGood repairing the same
+        // id writes the healthy file before this runs).
+        val healthyPaths = buildSet {
+            after.pages.forEach { page ->
+                add("$PAGES_DIRECTORY_NAME/${page.id}")
+                page.widgets.forEach { widget ->
+                    add(
+                        "$PAGES_DIRECTORY_NAME/${page.id}/" +
+                            "$WIDGETS_DIRECTORY_NAME/${widget.id}.json",
+                    )
+                    add(
+                        "$PAGES_DIRECTORY_NAME/${page.id}/" +
+                            "$WIDGETS_DIRECTORY_NAME/${widget.id}",
+                    )
+                }
+            }
+        }
+        before.pages.forEach { page ->
+            page.widgets.filterIsInstance<QuarantinedHomeWidget>()
+                .forEach { widget ->
+                    val key = "widget\u0000${page.id}\u0000${widget.id}"
+                    if (key !in afterKeys &&
+                        widget.rawRelativePath !in healthyPaths
+                    ) {
+                        File(configurationDirectory, widget.rawRelativePath)
+                            .delete()
+                        widget.rawStateRelativeDir?.let {
+                            deleteTree(File(configurationDirectory, it))
+                        }
+                    }
+                }
+            page.quarantinedUnplacedWidgets.forEach { widget ->
+                val key = "unplacedWidget\u0000${page.id}\u0000${widget.id}"
+                if (key !in afterKeys && !widget.isDuplicateTwin &&
+                    widget.rawRelativePath !in healthyPaths
+                ) {
+                    File(configurationDirectory, widget.rawRelativePath)
+                        .delete()
+                    widget.rawStateRelativeDir?.let {
+                        deleteTree(File(configurationDirectory, it))
+                    }
+                }
+            }
+        }
+        before.quarantinedPages.forEach { page ->
+            val key = "page\u0000\u0000${page.pageId}"
+            if (key !in afterKeys && !page.isDuplicateTwin &&
+                page.rawRelativeDir !in healthyPaths
+            ) {
+                deleteTree(File(configurationDirectory, page.rawRelativeDir))
+            }
+        }
+    }
+
+    private fun deleteTree(file: File) {
+        if (file.isDirectory) {
+            file.listFiles().orEmpty().forEach(::deleteTree)
+        }
+        file.delete()
+    }
+
+    // --- Explicit removal APIs (RB4/RB8) ---
+
+    fun removeQuarantinedWidget(
+        pageId: String,
+        widgetId: String,
+        undo: DikcizUndoContext,
+    ): HomeConfiguration = withConfigurationLock {
+        requireQuarantineDiscardAuthority(undo, discardQuarantined = true)
+        val current = loadOrCreate()
+        requireQuarantineFresh(current)
+        val page = current.pages.firstOrNull { it.id == pageId }
+            ?: throw HomeConfigException("page $pageId does not exist")
+        if (page.widgets.none {
+                it is QuarantinedHomeWidget && it.id == widgetId
+            }
+        ) {
+            throw HomeConfigException(
+                "item_quarantined: widget $widgetId is not quarantined",
+            )
+        }
+        val next = current.copy(
+            pages = current.pages.map { candidate ->
+                if (candidate.id == pageId) {
+                    candidate.copy(
+                        widgets = candidate.widgets.filterNot {
+                            it is QuarantinedHomeWidget && it.id == widgetId
+                        },
+                    )
+                } else {
+                    candidate
+                }
+            },
+        )
+        save(
+            next,
+            undo.copy(discardQuarantined = true),
+            knownBefore = current,
+        )
+        deleteQuarantinedRaw(current, next)
+        loadOrCreate()
+    }
+
+    fun removeQuarantinedUnplacedWidget(
+        pageId: String,
+        widgetId: String,
+        undo: DikcizUndoContext,
+    ): HomeConfiguration = withConfigurationLock {
+        requireQuarantineDiscardAuthority(undo, discardQuarantined = true)
+        val current = loadOrCreate()
+        requireQuarantineFresh(current)
+        val page = current.pages.firstOrNull { it.id == pageId }
+            ?: throw HomeConfigException("page $pageId does not exist")
+        val target = page.quarantinedUnplacedWidgets
+            .firstOrNull { it.id == widgetId }
+            ?: throw HomeConfigException(
+                "item_quarantined: widget $widgetId is not quarantined",
+            )
+        // Twin safety: snapshot shared files so prune during save
+        // can never delete the healthy twin's file/state (RB4).
+        val twinSnapshot = if (target.isDuplicateTwin) {
+            snapshotFiles(
+                listOf(
+                    File(configurationDirectory, target.rawRelativePath),
+                ) + listOfNotNull(
+                    target.rawStateRelativeDir?.let {
+                        File(configurationDirectory, it)
+                    },
+                ).flatMap { dir ->
+                    dir.walkTopDown().filter { it.isFile }.toList()
+                },
+            )
+        } else {
+            emptyMap()
+        }
+        val next = current.copy(
+            pages = current.pages.map { candidate ->
+                if (candidate.id == pageId) {
+                    candidate.copy(
+                        quarantinedUnplacedWidgets =
+                            candidate.quarantinedUnplacedWidgets
+                                .filterNot { it.id == widgetId },
+                    )
+                } else {
+                    candidate
+                }
+            },
+        )
+        save(
+            next,
+            undo.copy(discardQuarantined = true),
+            knownBefore = current,
+        )
+        restoreFiles(twinSnapshot)
+        if (!target.isDuplicateTwin) {
+            deleteQuarantinedRaw(current, next)
+        }
+        loadOrCreate()
+    }
+
+    fun removeQuarantinedPage(
+        pageId: String,
+        undo: DikcizUndoContext,
+    ): HomeConfiguration = withConfigurationLock {
+        requireQuarantineDiscardAuthority(undo, discardQuarantined = true)
+        val current = loadOrCreate()
+        requireQuarantineFresh(current)
+        val target = current.quarantinedPages
+            .firstOrNull { it.pageId == pageId }
+            ?: throw HomeConfigException(
+                "item_quarantined: page $pageId is not quarantined",
+            )
+        // Review B3: twin removal drops only the duplicate
+        // manifest entry; the healthy twin keeps its profile
+        // membership and selection originals.
+        val next = if (target.isDuplicateTwin) {
+            current.copy(
+                quarantinedPages = current.quarantinedPages
+                    .filterNot { it.pageId == pageId },
+            )
+        } else {
+            current.copy(
+                quarantinedPages = current.quarantinedPages
+                    .filterNot { it.pageId == pageId },
+                profiles = DikcizProfiles.withPageRemoved(
+                    current.copy(
+                        pages = current.pages,
+                    ),
+                    pageId,
+                ).profiles,
+                quarantinedSelectionState =
+                    current.quarantinedSelectionState?.let { state ->
+                        state.copy(
+                            originalSelectedPageId =
+                                state.originalSelectedPageId
+                                    ?.takeIf { it != pageId },
+                            originalHomePageId = state.originalHomePageId
+                                ?.takeIf { it != pageId },
+                        )
+                    },
+            )
+        }
+        save(
+            next,
+            undo.copy(discardQuarantined = true),
+            knownBefore = current,
+        )
+        if (!target.isDuplicateTwin) {
+            deleteQuarantinedRaw(current, next)
+        }
+        loadOrCreate()
+    }
+
+    fun resetQuarantinedNamespace(
+        key: String,
+        undo: DikcizUndoContext,
+    ): HomeConfiguration = withConfigurationLock {
+        requireQuarantineDiscardAuthority(undo, discardQuarantined = true)
+        val current = loadOrCreate()
+        requireQuarantineFresh(current)
+        val target = current.quarantinedNamespaces
+            .firstOrNull { it.key == key }
+            ?: throw HomeConfigException(
+                "namespace_quarantined: $key is not quarantined",
+            )
+        // Save gate archives the discarded namespace once (NB4).
+        val next = current.copy(
+            quarantinedNamespaces = current.quarantinedNamespaces
+                .filterNot { it.key == key },
+        )
+        save(
+            next,
+            undo.copy(discardQuarantined = true),
+            knownBefore = current,
+        )
+        loadOrCreate()
+    }
+
+    private fun snapshotFiles(files: List<File>): Map<File, ByteArray> =
+        files.filter { it.isFile && it.length() <= MAXIMUM_CONFIGURATION_DOCUMENT_BYTES }
+            .associateWith { it.readBytes() }
+
+    private fun restoreFiles(snapshot: Map<File, ByteArray>) {
+        snapshot.forEach { (file, bytes) ->
+            if (!file.isFile || !file.readBytes().contentEquals(bytes)) {
+                file.parentFile?.mkdirs()
+                DikcizAtomicFiles.write(file, bytes)
+            }
+        }
+    }
+
+    private fun snapshotRawManifests(): Map<File, ByteArray> {
+        val files = mutableListOf(configurationFile)
+        pagesDirectory.listFiles().orEmpty()
+            .filter { it.isDirectory }
+            .forEach { files += File(it, PAGE_FILE_NAME) }
+        return snapshotFiles(files)
+    }
+
+    private fun restoreRawManifests(snapshot: Map<File, ByteArray>) {
+        restoreFiles(snapshot)
+    }
+
+    // --- Capped raw hashing (RNB2) ---
+
+    private fun sha256Hex(text: String): String =
+        DikcizCanonicalJson.sha256Hex(
+            text.toByteArray(StandardCharsets.UTF_8),
+        )
+
+    private fun cappedFileBytes(file: File): ByteArray {
+        if (!file.isFile) return ByteArray(0)
+        return file.inputStream().use { stream ->
+            val out = ByteArrayOutputStream()
+            val buffer = ByteArray(64 * 1024)
+            while (out.size() < MAXIMUM_CONFIGURATION_DOCUMENT_BYTES) {
+                val read = stream.read(
+                    buffer,
+                    0,
+                    minOf(
+                        buffer.size,
+                        MAXIMUM_CONFIGURATION_DOCUMENT_BYTES - out.size(),
+                    ),
+                )
+                if (read < 0) break
+                out.write(buffer, 0, read)
+            }
+            out.toByteArray()
+        }
+    }
+
+    private fun rawContentHash(file: File, stateDir: File?): String {
+        val parts = mutableListOf<String>()
+        parts += if (file.isFile) {
+            "file:${file.length()}:" +
+                DikcizCanonicalJson.sha256Hex(cappedFileBytes(file))
+        } else {
+            "missing:${file.name}"
+        }
+        if (stateDir != null && stateDir.isDirectory) {
+            parts += directoryHashParts(stateDir)
+        }
+        return sha256Hex(parts.joinToString("\n"))
+    }
+
+    private fun directoryContentHash(directory: File): String {
+        if (!directory.isDirectory) return sha256Hex("missing:${directory.name}")
+        return sha256Hex(directoryHashParts(directory).joinToString("\n"))
+    }
+
+    private fun directoryHashParts(directory: File): List<String> {
+        val cap = 32L * 1024 * 1024
+        var total = 0L
+        val parts = mutableListOf<String>()
+        val files = directory.walkTopDown()
+            .filter { it.isFile }
+            .sortedBy { it.relativeTo(directory).path }
+            .toList()
+        for (file in files) {
+            if (total > cap) {
+                parts += "truncated:$total"
+                break
+            }
+            total += file.length()
+            parts += "${file.relativeTo(directory).path}:${file.length()}:" +
+                DikcizCanonicalJson.sha256Hex(cappedFileBytes(file))
+        }
+        return parts
     }
 
     companion object {
