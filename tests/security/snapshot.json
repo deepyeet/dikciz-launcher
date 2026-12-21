@@ -7264,6 +7264,9 @@
     "clear": {
      "type": "boolean"
     },
+    "discardQuarantined": {
+     "type": "boolean"
+    },
     "document": {
      "description": "Style or background document.",
      "type": "object"
@@ -7848,6 +7851,10 @@
      "description": "Must be true for destructive actions (page/widget delete, replacing a library package).",
      "type": "boolean"
     },
+    "discardQuarantined": {
+     "description": "Owner only: explicitly discard quarantined (broken, set-aside) saved items this write would delete or overwrite; raw files are archived first. Without it such writes fail with configuration_quarantined or namespace_quarantined; scoped tokens fail with owner_required_to_discard_quarantine.",
+     "type": "boolean"
+    },
     "expectedConfigRevision": {
      "description": "Optional sha256: config revision CAS; mismatch fails with config_revision_conflict.",
      "maxLength": 80,
@@ -7981,6 +7988,10 @@
      "minItems": 0,
      "type": "array"
     },
+    "discardQuarantined": {
+     "description": "Owner only: explicitly discard quarantined (broken, set-aside) saved items this write would delete or overwrite; raw files are archived first. Without it such writes fail with configuration_quarantined or namespace_quarantined; scoped tokens fail with owner_required_to_discard_quarantine.",
+     "type": "boolean"
+    },
     "dockCount": {
      "description": "Dock entries to show, 1 to 16.",
      "maximum": 16,
@@ -8113,6 +8124,10 @@
      "description": "Complete Frecency configuration document.",
      "type": "object"
     },
+    "discardQuarantined": {
+     "description": "Owner only: explicitly discard quarantined (broken, set-aside) saved items this write would delete or overwrite; raw files are archived first. Without it such writes fail with configuration_quarantined or namespace_quarantined; scoped tokens fail with owner_required_to_discard_quarantine.",
+     "type": "boolean"
+    },
     "expectedCurrentRevision": {
      "description": "Optional CAS guard: structural configRevision the caller last read. Mismatch fails with revision_conflict.",
      "maxLength": 80,
@@ -8148,6 +8163,10 @@
     "autoRequestPermissions": {
      "default": false,
      "description": "Owner permission recovery; never grants or retries.",
+     "type": "boolean"
+    },
+    "discardQuarantined": {
+     "description": "Owner only: explicitly discard quarantined (broken, set-aside) saved items this write would delete or overwrite; raw files are archived first. Without it such writes fail with configuration_quarantined or namespace_quarantined; scoped tokens fail with owner_required_to_discard_quarantine.",
      "type": "boolean"
     },
     "expectedCurrentRevision": {
@@ -8187,6 +8206,10 @@
     "config": {
      "description": "Complete Frecency configuration document.",
      "type": "object"
+    },
+    "discardQuarantined": {
+     "description": "Owner only: explicitly discard quarantined (broken, set-aside) saved items this write would delete or overwrite; raw files are archived first. Without it such writes fail with configuration_quarantined or namespace_quarantined; scoped tokens fail with owner_required_to_discard_quarantine.",
+     "type": "boolean"
     },
     "expectedCurrentRevision": {
      "description": "Optional CAS guard: structural configRevision the caller last read. Mismatch fails with revision_conflict.",
@@ -9608,6 +9631,10 @@
      "description": "Owner permission recovery; never grants or retries.",
      "type": "boolean"
     },
+    "discardQuarantined": {
+     "description": "Owner only: explicitly discard quarantined (broken, set-aside) saved items this write would delete or overwrite; raw files are archived first. Without it such writes fail with configuration_quarantined or namespace_quarantined; scoped tokens fail with owner_required_to_discard_quarantine.",
+     "type": "boolean"
+    },
     "patch": {
      "description": "Patch object: {simulate?, weights?, halfLifeDays?, windowDays?, pins?, tempPins?, boosts?, demotions?, dontLearn?, aliases?, preset?, hysteresisMargin?, churnBudgetPerDay?, suggestionsEnabled?, dockVariableSlotEnabled?, chargingContext?, bluetoothContext?, calendarChip?, unlockPageAutoSelect?, unlockPageRules?, negativeSignals?, coldStartGrace?, seasonalReactivation?, freezeStartedAtEpochMilliseconds?, freezeUntilEpochMilliseconds?, freezeLabel?, tags?, notes?, smartGroups?, savedSearches?, providerConditionalRanking?, exclusions?, hidden?, archived?}. At least one field.",
      "type": "object"
@@ -9663,6 +9690,10 @@
     "autoRequestPermissions": {
      "default": false,
      "description": "Owner permission recovery; never grants or retries.",
+     "type": "boolean"
+    },
+    "discardQuarantined": {
+     "description": "Owner only: explicitly discard quarantined (broken, set-aside) saved items this write would delete or overwrite; raw files are archived first. Without it such writes fail with configuration_quarantined or namespace_quarantined; scoped tokens fail with owner_required_to_discard_quarantine.",
      "type": "boolean"
     },
     "expectedConfigRevision": {
@@ -10984,6 +11015,10 @@
      "maxLength": 32,
      "type": "string"
     },
+    "discardQuarantined": {
+     "description": "Owner only: explicitly discard quarantined (broken, set-aside) saved items this write would delete or overwrite; raw files are archived first. Without it such writes fail with configuration_quarantined or namespace_quarantined; scoped tokens fail with owner_required_to_discard_quarantine.",
+     "type": "boolean"
+    },
     "locked": {
      "description": "New lock state. Required for pageManage lock; optional patch field for widgetManage.",
      "type": "boolean"
@@ -11362,6 +11397,10 @@
     "autoRequestPermissions": {
      "default": false,
      "description": "Owner permission recovery; never grants or retries.",
+     "type": "boolean"
+    },
+    "discardQuarantined": {
+     "description": "Owner only: explicitly discard quarantined (broken, set-aside) saved items this write would delete or overwrite; raw files are archived first. Without it such writes fail with configuration_quarantined or namespace_quarantined; scoped tokens fail with owner_required_to_discard_quarantine.",
      "type": "boolean"
     },
     "expectedConfigRevision": {
@@ -12225,6 +12264,10 @@
     "autoRequestPermissions": {
      "default": false,
      "description": "Owner permission recovery; never grants or retries.",
+     "type": "boolean"
+    },
+    "discardQuarantined": {
+     "description": "Owner only: explicitly discard quarantined (broken, set-aside) saved items this write would delete or overwrite; raw files are archived first. Without it such writes fail with configuration_quarantined or namespace_quarantined; scoped tokens fail with owner_required_to_discard_quarantine.",
      "type": "boolean"
     },
     "expectedConfigRevision": {

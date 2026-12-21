@@ -703,7 +703,7 @@ MCP: [`frecency_config_diff`](command-reference.md#frecency_config_diff). The li
 
 ## configGet
 
-Read the complete validated Frecency configuration document with its structural configRevision and configFullRevision.
+Read the clean validated Frecency configuration document with its structural configRevision and configFullRevision. Broken saved items are set aside (quarantined), never in the document: the result carries quarantineDigest (empty when clean) and quarantined[{kind,id,pageId?,path,errorCode,headline}] with no raw content or technical detail.
 
 MCP: [`frecency_config_get`](command-reference.md#frecency_config_get). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -713,7 +713,7 @@ MCP: [`frecency_config_get`](command-reference.md#frecency_config_get). The link
 
 ## configReplace
 
-Validate, journal, atomically save, and reload a complete Frecency configuration document. The previous configuration is kept in the undo journal. Optional expectedCurrentRevision is a CAS guard against concurrent edits; allowWithoutUndo (owner only) proceeds when the undo pre-image exceeds the journal cap.
+Validate, journal, atomically save, and reload a complete Frecency configuration document. The previous configuration is kept in the undo journal. Optional expectedCurrentRevision is a CAS guard against concurrent edits; allowWithoutUndo (owner only) proceeds when the undo pre-image exceeds the journal cap. Over a quarantined disk this discards broken items: owner + discardQuarantined=true required, raw archived first.
 
 MCP: [`frecency_config_replace`](command-reference.md#frecency_config_replace). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -723,7 +723,7 @@ MCP: [`frecency_config_replace`](command-reference.md#frecency_config_replace). 
 
 ## configSeed
 
-Validate, journal, atomically save, and reload a complete Frecency configuration document before launcher use. Optional expectedCurrentRevision CAS and owner allowWithoutUndo as in configReplace.
+Validate, journal, atomically save, and reload a complete Frecency configuration document before launcher use. Optional expectedCurrentRevision CAS and owner allowWithoutUndo as in configReplace. Over a quarantined disk this discards broken items: owner + discardQuarantined=true required, raw archived first.
 
 MCP: [`frecency_config_seed`](command-reference.md#frecency_config_seed). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1201,7 +1201,7 @@ MCP: [`frecency_grid_set`](command-reference.md#frecency_grid_set). The linked r
 
 ## homeGet
 
-Read pages keyed by home alias, stable page ID, and H/V address, with each page's widget map.
+Read pages keyed by home alias, stable page ID, and H/V address, with each page's widget map. Quarantined items appear redacted (type quarantined, title Unavailable widget, no path/detail) plus quarantineDigest and a quarantined summary.
 
 MCP: [`frecency_home_get`](command-reference.md#frecency_home_get). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1333,7 +1333,7 @@ MCP: [`frecency_launcher_logs_tail`](command-reference.md#frecency_launcher_logs
 
 ## layoutApply
 
-Apply 1 to 64 layout operations (pageCreate/pageDelete/pageRename/pageMove/pageLock/setHomePage, widgetAdd html/appGroup/suggestions/categories, widgetDelete/widgetPatch/widgetMove/widgetResize, gridSet, themeApply, selectPage) as one atomic save: in-memory transform, strict whole-result validation, mandatory expectedConfigRevision CAS (mismatch returns config_revision_conflict and saves nothing), one undo entry. dryRun returns the redacted diff against the CAS base and writes nothing. Any invalid operation saves nothing and names its index. Provider-widget add is excluded (owner bind approval is not atomic). Each operation is re-checked against its own command grant; needs explicit command.layoutApply or launcher.edit.v3.
+Apply 1 to 64 layout operations (pageCreate/pageDelete/pageRename/pageMove/pageLock/setHomePage, widgetAdd html/appGroup/suggestions/categories, widgetDelete/widgetPatch/widgetMove/widgetResize, gridSet, themeApply, selectPage) as one atomic save: in-memory transform, strict whole-result validation, mandatory expectedConfigRevision CAS (mismatch returns config_revision_conflict and saves nothing), one undo entry. dryRun returns the redacted diff against the CAS base and writes nothing. Any invalid operation saves nothing and names its index. Provider-widget add is excluded (owner bind approval is not atomic). Each operation is re-checked against its own command grant; needs explicit command.layoutApply or launcher.edit.v3. Refused with configuration_quarantined while any saved item is quarantined (broken and set aside); fix or remove them on Home first.
 
 MCP: [`frecency_layout_apply`](command-reference.md#frecency_layout_apply). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -1748,7 +1748,7 @@ MCP: [`frecency_request_device_access`](command-reference.md#frecency_request_de
 
 ## reset
 
-Restore the bundled Frecency configuration while retaining permitted unknown root namespaces. The previous configuration is kept in the undo journal. Optional expectedCurrentRevision CAS and owner allowWithoutUndo as in configReplace.
+Restore the bundled Frecency configuration while retaining permitted unknown root namespaces. The previous configuration is kept in the undo journal. Optional expectedCurrentRevision CAS and owner allowWithoutUndo as in configReplace. While quarantined, owner + discardQuarantined=true required, raw archived first.
 
 MCP: [`frecency_config_reset`](command-reference.md#frecency_config_reset). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 
@@ -2365,7 +2365,7 @@ MCP: [`frecency_wait_for`](command-reference.md#frecency_wait_for). The linked r
 
 ## widgetGet
 
-Read one widget by its stable H/V widget address.
+Read one widget by its stable H/V widget address. A quarantined placeholder returns only id, type quarantined, cell, redacted title and headline; mutating it fails with item_quarantined.
 
 MCP: [`frecency_widget_get`](command-reference.md#frecency_widget_get). The linked reference contains required and optional parameters, full nested schemas and language invocation patterns.
 

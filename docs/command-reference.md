@@ -1665,6 +1665,7 @@ WebView invocation: `await frecency.command("appearanceSet", fields)`. `fields` 
 | `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `clear` | No | `boolean` | `Not declared` | See the complete schema below. |
+| `discardQuarantined` | No | `boolean` | `Not declared` | See the complete schema below. |
 | `document` | No | `object` | `Not declared` | Style or background document. |
 | `expectedConfigRevision` | No | `string` | `Not declared` | See the complete schema below. {"maxLength": 128} |
 | `scope` | Yes | `string` | `Not declared` | See the complete schema below. {"enum": ["widgetDefault", "background", "themeFile"], "maxLength": 64} |
@@ -1695,6 +1696,9 @@ WebView invocation: `await frecency.command("appearanceSet", fields)`. `fields` 
       "type": "boolean"
     },
     "clear": {
+      "type": "boolean"
+    },
+    "discardQuarantined": {
       "type": "boolean"
     },
     "document": {
@@ -2535,6 +2539,7 @@ WebView invocation: `await frecency.command("categoryManage", fields)`. `fields`
 | `component` | No | `string` | `Not declared` | Flattened Android component from frecency_app_catalogue, such as com.example/com.example.MainActivity. {"maxLength": 512} |
 | `components` | No | `array` | `Not declared` | Components for create (initial members) or assign/unassign, from frecency_app_catalogue. {"maxItems": 128, "minItems": 1} |
 | `confirm` | No | `boolean` | `Not declared` | Must be true for destructive actions (page/widget delete, replacing a library package). |
+| `discardQuarantined` | No | `boolean` | `Not declared` | Owner only: explicitly discard quarantined (broken, set-aside) saved items this write would delete or overwrite; raw files are archived first. Without it such writes fail with configuration_quarantined or namespace_quarantined; scoped tokens fail with owner_required_to_discard_quarantine. |
 | `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS; mismatch fails with config_revision_conflict. {"maxLength": 80} |
 | `title` | No | `string` | `Not declared` | Category title for create/rename, at most 120 characters. {"maxLength": 120} |
 
@@ -2597,6 +2602,10 @@ WebView invocation: `await frecency.command("categoryManage", fields)`. `fields`
     },
     "confirm": {
       "description": "Must be true for destructive actions (page/widget delete, replacing a library package).",
+      "type": "boolean"
+    },
+    "discardQuarantined": {
+      "description": "Owner only: explicitly discard quarantined (broken, set-aside) saved items this write would delete or overwrite; raw files are archived first. Without it such writes fail with configuration_quarantined or namespace_quarantined; scoped tokens fail with owner_required_to_discard_quarantine.",
       "type": "boolean"
     },
     "expectedConfigRevision": {
@@ -2726,6 +2735,7 @@ WebView invocation: `await frecency.command("chromeSet", fields)`. `fields` must
 | `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `chromeShortcuts` | No | `array` | `Not declared` | Ordered mini-shortcuts replacing the bottom chrome row. Each item is an object: {kind:app, component, label?}, {kind:action, action, label?}, {kind:toggle, toggle, label?} or {kind:page, pageId, label?}. {"maxItems": 8, "minItems": 0} |
+| `discardQuarantined` | No | `boolean` | `Not declared` | Owner only: explicitly discard quarantined (broken, set-aside) saved items this write would delete or overwrite; raw files are archived first. Without it such writes fail with configuration_quarantined or namespace_quarantined; scoped tokens fail with owner_required_to_discard_quarantine. |
 | `dockCount` | No | `integer` | `Not declared` | Dock entries to show, 1 to 16. {"maximum": 16, "minimum": 1} |
 | `dockHeightDp` | No | `integer` | `Not declared` | Dock row height in dp, 48 to 96, default 64. {"maximum": 96, "minimum": 48} |
 | `dockMode` | No | `string` | `Not declared` | Dock row mode: static, recents, frecency or predictive. {"maxLength": 32} |
@@ -2797,6 +2807,10 @@ WebView invocation: `await frecency.command("chromeSet", fields)`. `fields` must
       "maxItems": 8,
       "minItems": 0,
       "type": "array"
+    },
+    "discardQuarantined": {
+      "description": "Owner only: explicitly discard quarantined (broken, set-aside) saved items this write would delete or overwrite; raw files are archived first. Without it such writes fail with configuration_quarantined or namespace_quarantined; scoped tokens fail with owner_required_to_discard_quarantine.",
+      "type": "boolean"
     },
     "dockCount": {
       "description": "Dock entries to show, 1 to 16.",
@@ -2902,7 +2916,7 @@ WebView invocation: `await frecency.command("configDiff", fields)`. `fields` mus
 
 ## frecency_config_get
 
-Read the complete validated Frecency configuration document with its structural configRevision and configFullRevision.
+Read the clean validated Frecency configuration document with its structural configRevision and configFullRevision. Broken saved items are set aside (quarantined), never in the document: the result carries quarantineDigest (empty when clean) and quarantined[{kind,id,pageId?,path,errorCode,headline}] with no raw content or technical detail.
 
 Ordinary command: `configGet`. [Token scope definitions](token-permissions.md#configget). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -2946,7 +2960,7 @@ WebView invocation: `await frecency.command("configGet", fields)`. `fields` must
 
 ## frecency_config_replace
 
-Validate, journal, atomically save, and reload a complete Frecency configuration document. The previous configuration is kept in the undo journal. Optional expectedCurrentRevision is a CAS guard against concurrent edits; allowWithoutUndo (owner only) proceeds when the undo pre-image exceeds the journal cap.
+Validate, journal, atomically save, and reload a complete Frecency configuration document. The previous configuration is kept in the undo journal. Optional expectedCurrentRevision is a CAS guard against concurrent edits; allowWithoutUndo (owner only) proceeds when the undo pre-image exceeds the journal cap. Over a quarantined disk this discards broken items: owner + discardQuarantined=true required, raw archived first.
 
 Ordinary command: `configReplace`. [Token scope definitions](token-permissions.md#configreplace). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -2959,6 +2973,7 @@ WebView invocation: `await frecency.command("configReplace", fields)`. `fields` 
 | `allowWithoutUndo` | No | `boolean` | `Not declared` | Owner only: proceed even when the undo pre-image exceeds the journal cap. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `config` | Yes | `object` | `Not declared` | Complete Frecency configuration document. |
+| `discardQuarantined` | No | `boolean` | `Not declared` | Owner only: explicitly discard quarantined (broken, set-aside) saved items this write would delete or overwrite; raw files are archived first. Without it such writes fail with configuration_quarantined or namespace_quarantined; scoped tokens fail with owner_required_to_discard_quarantine. |
 | `expectedCurrentRevision` | No | `string` | `Not declared` | Optional CAS guard: structural configRevision the caller last read. Mismatch fails with revision_conflict. {"maxLength": 80} |
 
 
@@ -2993,6 +3008,10 @@ WebView invocation: `await frecency.command("configReplace", fields)`. `fields` 
     "config": {
       "description": "Complete Frecency configuration document.",
       "type": "object"
+    },
+    "discardQuarantined": {
+      "description": "Owner only: explicitly discard quarantined (broken, set-aside) saved items this write would delete or overwrite; raw files are archived first. Without it such writes fail with configuration_quarantined or namespace_quarantined; scoped tokens fail with owner_required_to_discard_quarantine.",
+      "type": "boolean"
     },
     "expectedCurrentRevision": {
       "description": "Optional CAS guard: structural configRevision the caller last read. Mismatch fails with revision_conflict.",
@@ -3009,7 +3028,7 @@ WebView invocation: `await frecency.command("configReplace", fields)`. `fields` 
 
 ## frecency_config_reset
 
-Restore the bundled Frecency configuration while retaining permitted unknown root namespaces. The previous configuration is kept in the undo journal. Optional expectedCurrentRevision CAS and owner allowWithoutUndo as in configReplace.
+Restore the bundled Frecency configuration while retaining permitted unknown root namespaces. The previous configuration is kept in the undo journal. Optional expectedCurrentRevision CAS and owner allowWithoutUndo as in configReplace. While quarantined, owner + discardQuarantined=true required, raw archived first.
 
 Ordinary command: `reset`. [Token scope definitions](token-permissions.md#reset). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -3021,6 +3040,7 @@ WebView invocation: `await frecency.command("reset", fields)`. `fields` must con
 | `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `allowWithoutUndo` | No | `boolean` | `Not declared` | Owner only: proceed even when the undo pre-image exceeds the journal cap. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
+| `discardQuarantined` | No | `boolean` | `Not declared` | Owner only: explicitly discard quarantined (broken, set-aside) saved items this write would delete or overwrite; raw files are archived first. Without it such writes fail with configuration_quarantined or namespace_quarantined; scoped tokens fail with owner_required_to_discard_quarantine. |
 | `expectedCurrentRevision` | No | `string` | `Not declared` | Optional CAS guard: structural configRevision the caller last read. Mismatch fails with revision_conflict. {"maxLength": 80} |
 
 
@@ -3052,6 +3072,10 @@ WebView invocation: `await frecency.command("reset", fields)`. `fields` must con
       "description": "Owner permission recovery; never grants or retries.",
       "type": "boolean"
     },
+    "discardQuarantined": {
+      "description": "Owner only: explicitly discard quarantined (broken, set-aside) saved items this write would delete or overwrite; raw files are archived first. Without it such writes fail with configuration_quarantined or namespace_quarantined; scoped tokens fail with owner_required_to_discard_quarantine.",
+      "type": "boolean"
+    },
     "expectedCurrentRevision": {
       "description": "Optional CAS guard: structural configRevision the caller last read. Mismatch fails with revision_conflict.",
       "maxLength": 80,
@@ -3064,7 +3088,7 @@ WebView invocation: `await frecency.command("reset", fields)`. `fields` must con
 
 ## frecency_config_seed
 
-Validate, journal, atomically save, and reload a complete Frecency configuration document before launcher use. Optional expectedCurrentRevision CAS and owner allowWithoutUndo as in configReplace.
+Validate, journal, atomically save, and reload a complete Frecency configuration document before launcher use. Optional expectedCurrentRevision CAS and owner allowWithoutUndo as in configReplace. Over a quarantined disk this discards broken items: owner + discardQuarantined=true required, raw archived first.
 
 Ordinary command: `configSeed`. [Token scope definitions](token-permissions.md#configseed). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -3077,6 +3101,7 @@ WebView invocation: `await frecency.command("configSeed", fields)`. `fields` mus
 | `allowWithoutUndo` | No | `boolean` | `Not declared` | Owner only: proceed even when the undo pre-image exceeds the journal cap. |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
 | `config` | Yes | `object` | `Not declared` | Complete Frecency configuration document. |
+| `discardQuarantined` | No | `boolean` | `Not declared` | Owner only: explicitly discard quarantined (broken, set-aside) saved items this write would delete or overwrite; raw files are archived first. Without it such writes fail with configuration_quarantined or namespace_quarantined; scoped tokens fail with owner_required_to_discard_quarantine. |
 | `expectedCurrentRevision` | No | `string` | `Not declared` | Optional CAS guard: structural configRevision the caller last read. Mismatch fails with revision_conflict. {"maxLength": 80} |
 
 
@@ -3111,6 +3136,10 @@ WebView invocation: `await frecency.command("configSeed", fields)`. `fields` mus
     "config": {
       "description": "Complete Frecency configuration document.",
       "type": "object"
+    },
+    "discardQuarantined": {
+      "description": "Owner only: explicitly discard quarantined (broken, set-aside) saved items this write would delete or overwrite; raw files are archived first. Without it such writes fail with configuration_quarantined or namespace_quarantined; scoped tokens fail with owner_required_to_discard_quarantine.",
+      "type": "boolean"
     },
     "expectedCurrentRevision": {
       "description": "Optional CAS guard: structural configRevision the caller last read. Mismatch fails with revision_conflict.",
@@ -5262,6 +5291,7 @@ WebView invocation: `await frecency.command("frecencyUpdate", fields)`. `fields`
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
 | `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
+| `discardQuarantined` | No | `boolean` | `Not declared` | Owner only: explicitly discard quarantined (broken, set-aside) saved items this write would delete or overwrite; raw files are archived first. Without it such writes fail with configuration_quarantined or namespace_quarantined; scoped tokens fail with owner_required_to_discard_quarantine. |
 | `patch` | Yes | `object` | `Not declared` | Patch object: {simulate?, weights?, halfLifeDays?, windowDays?, pins?, tempPins?, boosts?, demotions?, dontLearn?, aliases?, preset?, hysteresisMargin?, churnBudgetPerDay?, suggestionsEnabled?, dockVariableSlotEnabled?, chargingContext?, bluetoothContext?, calendarChip?, unlockPageAutoSelect?, unlockPageRules?, negativeSignals?, coldStartGrace?, seasonalReactivation?, freezeStartedAtEpochMilliseconds?, freezeUntilEpochMilliseconds?, freezeLabel?, tags?, notes?, smartGroups?, savedSearches?, providerConditionalRanking?, exclusions?, hidden?, archived?}. At least one field. |
 
 
@@ -5287,6 +5317,10 @@ WebView invocation: `await frecency.command("frecencyUpdate", fields)`. `fields`
     "autoRequestPermissions": {
       "default": false,
       "description": "Owner permission recovery; never grants or retries.",
+      "type": "boolean"
+    },
+    "discardQuarantined": {
+      "description": "Owner only: explicitly discard quarantined (broken, set-aside) saved items this write would delete or overwrite; raw files are archived first. Without it such writes fail with configuration_quarantined or namespace_quarantined; scoped tokens fail with owner_required_to_discard_quarantine.",
       "type": "boolean"
     },
     "patch": {
@@ -5358,6 +5392,7 @@ WebView invocation: `await frecency.command("gesturesUpdate", fields)`. `fields`
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
 | `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
+| `discardQuarantined` | No | `boolean` | `Not declared` | Owner only: explicitly discard quarantined (broken, set-aside) saved items this write would delete or overwrite; raw files are archived first. Without it such writes fail with configuration_quarantined or namespace_quarantined; scoped tokens fail with owner_required_to_discard_quarantine. |
 | `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS; mismatch fails with config_revision_conflict. {"maxLength": 80} |
 | `patch` | Yes | `object` | `Not declared` | Patch object with a mappings object keyed by gesture name. |
 
@@ -5384,6 +5419,10 @@ WebView invocation: `await frecency.command("gesturesUpdate", fields)`. `fields`
     "autoRequestPermissions": {
       "default": false,
       "description": "Owner permission recovery; never grants or retries.",
+      "type": "boolean"
+    },
+    "discardQuarantined": {
+      "description": "Owner only: explicitly discard quarantined (broken, set-aside) saved items this write would delete or overwrite; raw files are archived first. Without it such writes fail with configuration_quarantined or namespace_quarantined; scoped tokens fail with owner_required_to_discard_quarantine.",
       "type": "boolean"
     },
     "expectedConfigRevision": {
@@ -5483,7 +5522,7 @@ WebView invocation: `await frecency.command("gridSet", fields)`. `fields` must c
 
 ## frecency_home_get
 
-Read pages keyed by home alias, stable page ID, and H/V address, with each page's widget map.
+Read pages keyed by home alias, stable page ID, and H/V address, with each page's widget map. Quarantined items appear redacted (type quarantined, title Unavailable widget, no path/detail) plus quarantineDigest and a quarantined summary.
 
 Ordinary command: `homeGet`. [Token scope definitions](token-permissions.md#homeget). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -6273,7 +6312,7 @@ WebView invocation: `await frecency.command("launcherLogsTail", fields)`. `field
 
 ## frecency_layout_apply
 
-Apply 1 to 64 layout operations (pageCreate/pageDelete/pageRename/pageMove/pageLock/setHomePage, widgetAdd html/appGroup/suggestions/categories, widgetDelete/widgetPatch/widgetMove/widgetResize, gridSet, themeApply, selectPage) as one atomic save: in-memory transform, strict whole-result validation, mandatory expectedConfigRevision CAS (mismatch returns config_revision_conflict and saves nothing), one undo entry. dryRun returns the redacted diff against the CAS base and writes nothing. Any invalid operation saves nothing and names its index. Provider-widget add is excluded (owner bind approval is not atomic). Each operation is re-checked against its own command grant; needs explicit command.layoutApply or launcher.edit.v3.
+Apply 1 to 64 layout operations (pageCreate/pageDelete/pageRename/pageMove/pageLock/setHomePage, widgetAdd html/appGroup/suggestions/categories, widgetDelete/widgetPatch/widgetMove/widgetResize, gridSet, themeApply, selectPage) as one atomic save: in-memory transform, strict whole-result validation, mandatory expectedConfigRevision CAS (mismatch returns config_revision_conflict and saves nothing), one undo entry. dryRun returns the redacted diff against the CAS base and writes nothing. Any invalid operation saves nothing and names its index. Provider-widget add is excluded (owner bind approval is not atomic). Each operation is re-checked against its own command grant; needs explicit command.layoutApply or launcher.edit.v3. Refused with configuration_quarantined while any saved item is quarantined (broken and set aside); fix or remove them on Home first.
 
 Ordinary command: `layoutApply`. [Token scope definitions](token-permissions.md#layoutapply). [Result envelope and task guides](developer-manual.md#result-contract).
 
@@ -7378,6 +7417,7 @@ WebView invocation: `await frecency.command("pageManage", fields)`. `fields` mus
 | `axis` | No | `string` | `Not declared` | pageManage create axis: horizontal or vertical. Defaults to horizontal. {"maxLength": 32} |
 | `confirm` | No | `boolean` | `Not declared` | Must be true for destructive actions (page/widget delete, replacing a library package). |
 | `direction` | No | `string` | `Not declared` | pageManage move direction: left, right, up, or down. {"maxLength": 32} |
+| `discardQuarantined` | No | `boolean` | `Not declared` | Owner only: explicitly discard quarantined (broken, set-aside) saved items this write would delete or overwrite; raw files are archived first. Without it such writes fail with configuration_quarantined or namespace_quarantined; scoped tokens fail with owner_required_to_discard_quarantine. |
 | `locked` | No | `boolean` | `Not declared` | New lock state. Required for pageManage lock; optional patch field for widgetManage. |
 | `pageId` | No | `string` | `Not declared` | Stable Frecency page ID from frecency_snapshot. {"maxLength": 256} |
 | `side` | No | `string` | `Not declared` | pageManage create side: before or after the rail extremity. Defaults to after. {"maxLength": 32} |
@@ -7434,6 +7474,10 @@ WebView invocation: `await frecency.command("pageManage", fields)`. `fields` mus
       "description": "pageManage move direction: left, right, up, or down.",
       "maxLength": 32,
       "type": "string"
+    },
+    "discardQuarantined": {
+      "description": "Owner only: explicitly discard quarantined (broken, set-aside) saved items this write would delete or overwrite; raw files are archived first. Without it such writes fail with configuration_quarantined or namespace_quarantined; scoped tokens fail with owner_required_to_discard_quarantine.",
+      "type": "boolean"
     },
     "locked": {
       "description": "New lock state. Required for pageManage lock; optional patch field for widgetManage.",
@@ -7998,6 +8042,7 @@ WebView invocation: `await frecency.command("profilesUpdate", fields)`. `fields`
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
 | `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
+| `discardQuarantined` | No | `boolean` | `Not declared` | Owner only: explicitly discard quarantined (broken, set-aside) saved items this write would delete or overwrite; raw files are archived first. Without it such writes fail with configuration_quarantined or namespace_quarantined; scoped tokens fail with owner_required_to_discard_quarantine. |
 | `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS. {"maxLength": 80} |
 | `patch` | Yes | `object` | `Not declared` | Patch object: upsert, delete, activeProfileId, saveCurrentAs. |
 
@@ -8024,6 +8069,10 @@ WebView invocation: `await frecency.command("profilesUpdate", fields)`. `fields`
     "autoRequestPermissions": {
       "default": false,
       "description": "Owner permission recovery; never grants or retries.",
+      "type": "boolean"
+    },
+    "discardQuarantined": {
+      "description": "Owner only: explicitly discard quarantined (broken, set-aside) saved items this write would delete or overwrite; raw files are archived first. Without it such writes fail with configuration_quarantined or namespace_quarantined; scoped tokens fail with owner_required_to_discard_quarantine.",
       "type": "boolean"
     },
     "expectedConfigRevision": {
@@ -9317,6 +9366,7 @@ WebView invocation: `await frecency.command("searchProvidersUpdate", fields)`. `
 | `_ack` | No | `boolean` | `false` | Slim ack instead of full result; stripped before dispatch. |
 | `_fields` | No | `array` | `Not declared` | Keep only listed dot-paths from result; overrides _ack. {"maxItems": 32} |
 | `autoRequestPermissions` | No | `boolean` | `false` | Owner permission recovery; never grants or retries. |
+| `discardQuarantined` | No | `boolean` | `Not declared` | Owner only: explicitly discard quarantined (broken, set-aside) saved items this write would delete or overwrite; raw files are archived first. Without it such writes fail with configuration_quarantined or namespace_quarantined; scoped tokens fail with owner_required_to_discard_quarantine. |
 | `expectedConfigRevision` | No | `string` | `Not declared` | Optional sha256: config revision CAS. {"maxLength": 80} |
 | `patch` | Yes | `object` | `Not declared` | Patch object: providers, customActions, fileRoots, webSearchUrlTemplate. |
 
@@ -9343,6 +9393,10 @@ WebView invocation: `await frecency.command("searchProvidersUpdate", fields)`. `
     "autoRequestPermissions": {
       "default": false,
       "description": "Owner permission recovery; never grants or retries.",
+      "type": "boolean"
+    },
+    "discardQuarantined": {
+      "description": "Owner only: explicitly discard quarantined (broken, set-aside) saved items this write would delete or overwrite; raw files are archived first. Without it such writes fail with configuration_quarantined or namespace_quarantined; scoped tokens fail with owner_required_to_discard_quarantine.",
       "type": "boolean"
     },
     "expectedConfigRevision": {
@@ -12150,7 +12204,7 @@ WebView invocation: `await frecency.command("waitFor", fields)`. `fields` must c
 
 ## frecency_widget_get
 
-Read one widget by its stable H/V widget address.
+Read one widget by its stable H/V widget address. A quarantined placeholder returns only id, type quarantined, cell, redacted title and headline; mutating it fails with item_quarantined.
 
 Ordinary command: `widgetGet`. [Token scope definitions](token-permissions.md#widgetget). [Result envelope and task guides](developer-manual.md#result-contract).
 
