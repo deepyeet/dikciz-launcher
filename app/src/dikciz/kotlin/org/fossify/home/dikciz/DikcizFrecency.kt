@@ -1091,6 +1091,7 @@ internal object DikcizFrecencyCodec {
         ) ?: return null
         val archived = try {
             parseArchived(rawJson, context)
+        // detekt: corrupt archived fails closed via null fallback
         } catch (_: HomeConfigException) {
             return null
         }
@@ -1110,6 +1111,7 @@ internal object DikcizFrecencyCodec {
         return try {
             validate(fallback, context)
             fallback
+        // detekt: invalid privacy fallback fails closed via null
         } catch (_: HomeConfigException) {
             null
         }

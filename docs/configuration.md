@@ -460,6 +460,61 @@ Remotely, `launcherCatalogue` lists template packages, themes (with selected sta
 
 Frecency writes JSON Lines diagnostics under `/sdcard/Frecency/logs/YYYY-MM-DD.log`, with UTC dates in filenames and complete UTC timestamps in each record. Open **Settings**, **Configure logging** to choose the minimum level (`debug`, `info`, `warn` or `error`) and retention from 1 to 90 days. Saving applies immediately; Cancel does not change configuration. DEBUG includes all levels; INFO includes INFO, WARN and ERROR. Native edits preserve the other logging values. Existing file-based logging edits also reload automatically. Defaults are INFO, seven days and a 16 MiB cleanup budget. Cleanup removes older daily files; the active UTC day's file stays even if it exceeds the budget. HTML widget console warnings and errors are included as HTML-kind records with the stable widget ID. Assignment-shaped credentials and bearer values in console text are redacted before persistence. If an Android WebView renderer is lost, Frecency destroys and recreates only that widget in its existing native frame. The Settings viewer returns a bounded safe record list. App-action records retain the action and target as `actionType` and nullable `componentPackage` in the viewer and both control planes. The raw files use `action` and `component_package`. Successful app launches remain logged without a success popup. They do not return raw state, widget text, or configuration.
 
+## Quarantined (broken) saved items
+
+One corrupt widget, page or settings namespace no longer takes the whole
+home down. Loading sets the broken item aside — quarantined — and the rest
+of the home loads and works normally. The broken files are kept byte-for-byte
+unchanged on disk until you fix them externally (the next load picks the fix
+up automatically) or remove them on the phone. Unrelated edits never rewrite
+or delete quarantined raw data, and the last-good snapshot is never replaced
+by a quarantined load.
+
+On Home, a placed broken widget shows an "Unavailable widget" placeholder
+card occupying its saved cell, with Details and Remove. A banner counts the
+set-aside items; its Details list covers broken pages, unplaced widgets and
+broken settings namespaces, each with Remove or Reset to default. Removing
+or resetting first archives the raw files to app-private
+`quarantine-archive/` (newest 10 snapshots, 4 MiB total) and asks for
+confirmation showing the count. Semantic IDs:
+`quarantine:widget:<id>:details`, `quarantine:widget:<id>:remove`,
+`quarantine:banner`, `quarantine:banner:details`,
+`quarantine:banner:dismiss`, `quarantine:page:<id>:remove`,
+`quarantine:unplaced:<id>:remove`, `quarantine:namespace:<key>:reset`.
+
+Still fatal (last-good/safe-mode recovery, unchanged): a missing, unreadable,
+oversized or wrong-version root `config.json`, unknown `launcher.home` keys,
+corrupt limits/logging/native grid, zero healthy pages, and a frecency
+namespace whose `hidden`/`archived` privacy lists cannot be extracted — the
+launcher fails closed rather than risk unhiding apps. When only other
+frecency fields are corrupt, the valid `hidden`/`archived` lists are
+preserved and stay in effect.
+
+Automation contract: `configGet` returns the clean document (quarantined
+items are never in it) plus `quarantineDigest` (empty when clean) and
+`quarantined[{kind,id,pageId?,path,errorCode,headline}]` — no raw content,
+no technical detail. `homeGet`, `widgetGet` and UI snapshots show
+placeholders redacted (`type:"quarantined"`, title "Unavailable widget", no
+path); `stateSnapshot` reports `quarantinedCount` and the digest;
+`configDiff` diffs clean documents and notes quarantined items. Mutating a
+placeholder fails with `item_quarantined`; creating an id that collides with
+a quarantined item fails with `id_already_exists_quarantined`;
+`layoutApply` refuses while anything is quarantined
+(`configuration_quarantined`). Any write that would delete or overwrite
+quarantined data — `configReplace`/`configSeed`/`configReset`, deleting a
+page that holds broken widgets, overwriting a broken namespace
+(`chromeSet`, `frecencyUpdate`, `gesturesUpdate`,
+`searchProvidersUpdate`, `categoryManage`, `profilesUpdate`,
+`appearanceSet`), backup restore — requires the owner plus an explicit
+`discardQuarantined:true` signal (backup restore: owner plus its confirm),
+archives the raw files first, and denies scoped tokens with
+`owner_required_to_discard_quarantine`. A namespace overwrite without the
+signal fails with `namespace_quarantined`. If a broken file is fixed
+externally between load and save, the save aborts with
+`external_config_changed` instead of clobbering the fix. Undo is paused
+while quarantined (`undo_unavailable_while_quarantined`); pre-quarantine
+journal entries are invalidated by the first quarantined-era save.
+
 ## Recovery
 
 **Reset Frecency home** restores the bundled home, grid and validation limits. It keeps other root namespaces and unrelated Android launcher data. It removes obsolete Frecency AppWidget allocations.

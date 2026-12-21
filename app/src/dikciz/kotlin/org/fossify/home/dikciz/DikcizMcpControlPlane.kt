@@ -2502,9 +2502,9 @@ internal class DikcizMcpControlPlane private constructor(
             ToolDefinition("frecency_accessibility_snapshot", "Read current Android app", "Read a bounded snapshot of the active Android accessibility tree. The owner must first enable Frecency cross-app automation in Android Accessibility settings.", emptyList(), true),
             ToolDefinition("frecency_accessibility_action", "Act on current Android app", "Run one supported action on a node from an unexpired accessibility snapshot.", listOf(accessibilitySnapshotIDArgument(), accessibilityNodeIDArgument(), accessibilityActionArgument(), optionalAccessibilityTextArgument()), false),
             ToolDefinition("frecency_snapshot", "Frecency UI snapshot", "Read the current semantic launcher UI tree.", emptyList(), true),
-            ToolDefinition("frecency_config_get", "Read Frecency configuration", "Read the complete validated Frecency configuration document with its structural configRevision and configFullRevision.", emptyList(), true),
-            ToolDefinition("frecency_config_replace", "Replace Frecency configuration", "Validate, journal, atomically save, and reload a complete Frecency configuration document. The previous configuration is kept in the undo journal. Optional expectedCurrentRevision is a CAS guard against concurrent edits; allowWithoutUndo (owner only) proceeds when the undo pre-image exceeds the journal cap.", listOf(configArgument(), expectedRevisionArgument(), allowWithoutUndoArgument()), false),
-            ToolDefinition("frecency_config_seed", "Seed Frecency configuration", "Validate, journal, atomically save, and reload a complete Frecency configuration document before launcher use. Optional expectedCurrentRevision CAS and owner allowWithoutUndo as in configReplace.", listOf(configArgument(), expectedRevisionArgument(), allowWithoutUndoArgument()), false),
+            ToolDefinition("frecency_config_get", "Read Frecency configuration", "Read the clean validated Frecency configuration document with its structural configRevision and configFullRevision. Broken saved items are set aside (quarantined), never in the document: the result carries quarantineDigest (empty when clean) and quarantined[{kind,id,pageId?,path,errorCode,headline}] with no raw content or technical detail.", emptyList(), true),
+            ToolDefinition("frecency_config_replace", "Replace Frecency configuration", "Validate, journal, atomically save, and reload a complete Frecency configuration document. The previous configuration is kept in the undo journal. Optional expectedCurrentRevision is a CAS guard against concurrent edits; allowWithoutUndo (owner only) proceeds when the undo pre-image exceeds the journal cap. Over a quarantined disk this discards broken items: owner + discardQuarantined=true required, raw archived first.", listOf(configArgument(), expectedRevisionArgument(), allowWithoutUndoArgument(), discardQuarantinedArgument()), false),
+            ToolDefinition("frecency_config_seed", "Seed Frecency configuration", "Validate, journal, atomically save, and reload a complete Frecency configuration document before launcher use. Optional expectedCurrentRevision CAS and owner allowWithoutUndo as in configReplace. Over a quarantined disk this discards broken items: owner + discardQuarantined=true required, raw archived first.", listOf(configArgument(), expectedRevisionArgument(), allowWithoutUndoArgument(), discardQuarantinedArgument()), false),
             ToolDefinition("frecency_config_validate", "Validate Frecency configuration", "Dry-run the strict configuration parse and validation used by configReplace, without saving, rendering or activating anything. Returns valid with page/widget counts, or a configuration_invalid error. Works in safe mode and while storage access blocks the saved configuration.", listOf(configArgument()), true),
             ToolDefinition("frecency_automation_service_sync", "Sync Frecency automation service", "Ask the private Android service to reload its public configuration and re-register widget event subscriptions.", emptyList(), false),
             ToolDefinition("frecency_automation_status", "Read Frecency automation status", "Read automation event types, widget subscription fields, Android access state and inactive widget units.", emptyList(), true),
@@ -2513,7 +2513,7 @@ internal class DikcizMcpControlPlane private constructor(
             ToolDefinition(TOOL_REMOTE_AUTH_STATUS, "Read remote auth status", "Read remote WebSocket and MCP bearer-auth state without exposing its verifier.", emptyList(), true),
             ToolDefinition(TOOL_REMOTE_AUTH_ENABLE, "Resume remote bearer authentication", "Resume remote access: require the existing phone-configured bearer authentication and access tokens (kept intact while paused) on both remote control planes.", emptyList(), false),
             ToolDefinition(TOOL_REMOTE_AUTH_DISABLE, "Pause remote bearer auth", "Pause remote access: every remote caller is refused (fail closed, never headerless) while the verifier and all access tokens are retained intact for resume. Pausing never requires revoking tokens; only clearing authentication on the phone does.", emptyList(), false),
-            ToolDefinition("frecency_config_reset", "Reset Frecency configuration", "Restore the bundled Frecency configuration while retaining permitted unknown root namespaces. The previous configuration is kept in the undo journal. Optional expectedCurrentRevision CAS and owner allowWithoutUndo as in configReplace.", listOf(expectedRevisionArgument(), allowWithoutUndoArgument()), false),
+            ToolDefinition("frecency_config_reset", "Reset Frecency configuration", "Restore the bundled Frecency configuration while retaining permitted unknown root namespaces. The previous configuration is kept in the undo journal. Optional expectedCurrentRevision CAS and owner allowWithoutUndo as in configReplace. While quarantined, owner + discardQuarantined=true required, raw archived first.", listOf(expectedRevisionArgument(), allowWithoutUndoArgument(), discardQuarantinedArgument()), false),
             ToolDefinition(
                 "frecency_verified_action", "Run a verified Frecency action",
                 "Execute one allowlisted inner command (launcher mutations, appAction launch/appInfo, selectPage, tap/longPress/setText/scroll, accessibilityAction, notificationManage; intent owner-only) through the full grant pipeline under your actor, then poll a postcondition (foregroundPackage, launcherPage, semanticNodePresent/Absent, accessibilityNodePresent, notificationAbsent, configRevision, deviceState, packageInstalled/Absent) until it holds or timeoutMilliseconds expires. Result state is verified, unverified (observed only through a coarse/unavailable source, never claimed as proof), timeout with last observed state, or action_failed. There is no presence/in-hand gate (removed in 0.53): input injection runs when grants, policy and the phone-only gates allow it, including while the phone is in hand. Needs explicit command.verifiedAction plus the inner command and postcondition read grants; no bundle includes it.",
@@ -2527,7 +2527,7 @@ internal class DikcizMcpControlPlane private constructor(
             ),
             ToolDefinition(
                 "frecency_layout_apply", "Apply an atomic Frecency layout batch",
-                "Apply 1 to 64 layout operations (pageCreate/pageDelete/pageRename/pageMove/pageLock/setHomePage, widgetAdd html/appGroup/suggestions/categories, widgetDelete/widgetPatch/widgetMove/widgetResize, gridSet, themeApply, selectPage) as one atomic save: in-memory transform, strict whole-result validation, mandatory expectedConfigRevision CAS (mismatch returns config_revision_conflict and saves nothing), one undo entry. dryRun returns the redacted diff against the CAS base and writes nothing. Any invalid operation saves nothing and names its index. Provider-widget add is excluded (owner bind approval is not atomic). Each operation is re-checked against its own command grant; needs explicit command.layoutApply or launcher.edit.v3.",
+                "Apply 1 to 64 layout operations (pageCreate/pageDelete/pageRename/pageMove/pageLock/setHomePage, widgetAdd html/appGroup/suggestions/categories, widgetDelete/widgetPatch/widgetMove/widgetResize, gridSet, themeApply, selectPage) as one atomic save: in-memory transform, strict whole-result validation, mandatory expectedConfigRevision CAS (mismatch returns config_revision_conflict and saves nothing), one undo entry. dryRun returns the redacted diff against the CAS base and writes nothing. Any invalid operation saves nothing and names its index. Provider-widget add is excluded (owner bind approval is not atomic). Each operation is re-checked against its own command grant; needs explicit command.layoutApply or launcher.edit.v3. Refused with configuration_quarantined while any saved item is quarantined (broken and set aside); fix or remove them on Home first.",
                 listOf(
                     ToolArgument("operations", "Layout operation objects, each {op, ...fields of the equivalent single command}.", SCHEMA_TYPE_ARRAY, true, items = JSONObject().put(KEY_TYPE, SCHEMA_TYPE_OBJECT), itemCount = 1..64),
                     ToolArgument("expectedConfigRevision", "Mandatory CAS: structural configRevision the batch was planned against.", SCHEMA_TYPE_STRING, true, maximumLength = 128),
@@ -2555,7 +2555,7 @@ internal class DikcizMcpControlPlane private constructor(
             ),
             ToolDefinition("frecency_wait_for", "Wait for Frecency node", "Wait up to a bounded interval for one semantic ID to appear in the launcher snapshot.", listOf(semanticIDArgument(), timeoutArgument()), true),
             ToolDefinition("frecency_find", "Find Frecency node", "Find one node by its stable semantic ID.", listOf(semanticIDArgument()), true),
-            ToolDefinition("frecency_home_get", "Read Frecency page map", "Read pages keyed by home alias, stable page ID, and H/V address, with each page's widget map.", emptyList(), true),
+            ToolDefinition("frecency_home_get", "Read Frecency page map", "Read pages keyed by home alias, stable page ID, and H/V address, with each page's widget map. Quarantined items appear redacted (type quarantined, title Unavailable widget, no path/detail) plus quarantineDigest and a quarantined summary.", emptyList(), true),
             ToolDefinition("frecency_tap", "Tap Frecency node", "Tap one actionable semantic ID.", listOf(semanticIDArgument()), false),
             ToolDefinition("frecency_long_press", "Long press Frecency node", "Long press one semantic ID.", listOf(semanticIDArgument()), false),
             ToolDefinition("frecency_select_page", "Select Frecency page", "Select one page by its stable ID.", listOf(pageIDArgument()), false),
@@ -2573,7 +2573,7 @@ internal class DikcizMcpControlPlane private constructor(
             ToolDefinition("frecency_screenshot", "Capture Frecency screenshot", "Capture a bounded PNG of the launcher.", emptyList(), true),
             ToolDefinition("frecency_ui_dump", "Dump Frecency UI", "Read the current semantic launcher UI tree.", emptyList(), true),
             ToolDefinition("frecency_diagnostics", "Read Frecency diagnostics", "Read local control-plane diagnostics.", emptyList(), true),
-            ToolDefinition("frecency_widget_get", "Read Frecency widget", "Read one widget by its stable H/V widget address.", listOf(widgetAddressArgument()), true),
+            ToolDefinition("frecency_widget_get", "Read Frecency widget", "Read one widget by its stable H/V widget address. A quarantined placeholder returns only id, type quarantined, cell, redacted title and headline; mutating it fails with item_quarantined.", listOf(widgetAddressArgument()), true),
             ToolDefinition(TOOL_GRID_SET, "Set Frecency page grid", "Replace the page grid used by every page. Reflow widget rectangles to fit, relocate collisions and remove overflow items in saved order. Return the saved grid and evictedWidgets with pageId/id records. Evicting app shortcuts leaves their apps installed.", listOf(gridColumnsArgument(), gridRowsArgument(), gridGapArgument(), gridOuterPaddingArgument()), false),
             ToolDefinition(
                 TOOL_ADD_WIDGET,
@@ -2638,6 +2638,7 @@ internal class DikcizMcpControlPlane private constructor(
                             .put(KEY_REQUIRED, org.json.JSONArray().put("kind")),
                         itemCount = 0..DikcizChromeConfiguration.MAXIMUM_CHROME_SHORTCUTS,
                     ),
+                    discardQuarantinedArgument(),
                 ),
                 false,
             ),
@@ -2655,6 +2656,7 @@ internal class DikcizMcpControlPlane private constructor(
                         "Patch object: {simulate?, weights?, halfLifeDays?, windowDays?, pins?, tempPins?, boosts?, demotions?, dontLearn?, aliases?, preset?, hysteresisMargin?, churnBudgetPerDay?, suggestionsEnabled?, dockVariableSlotEnabled?, chargingContext?, bluetoothContext?, calendarChip?, unlockPageAutoSelect?, unlockPageRules?, negativeSignals?, coldStartGrace?, seasonalReactivation?, freezeStartedAtEpochMilliseconds?, freezeUntilEpochMilliseconds?, freezeLabel?, tags?, notes?, smartGroups?, savedSearches?, providerConditionalRanking?, exclusions?, hidden?, archived?}. At least one field.",
                         SCHEMA_TYPE_OBJECT, true,
                     ),
+                    discardQuarantinedArgument(),
                 ),
                 false,
             ),
@@ -2687,6 +2689,7 @@ internal class DikcizMcpControlPlane private constructor(
                 listOf(
                     ToolArgument(DikcizAutomationControlPlane.KEY_PATCH, "Patch object with a mappings object keyed by gesture name.", SCHEMA_TYPE_OBJECT, true),
                     ToolArgument(DikcizAutomationControlPlane.KEY_EXPECTED_CONFIG_REVISION, "Optional sha256: config revision CAS; mismatch fails with config_revision_conflict.", SCHEMA_TYPE_STRING, false, maximumLength = 80),
+                    discardQuarantinedArgument(),
                 ),
                 false,
             ),
@@ -2701,6 +2704,7 @@ internal class DikcizMcpControlPlane private constructor(
                 listOf(
                     ToolArgument(DikcizAutomationControlPlane.KEY_PATCH, "Patch object: providers, customActions, fileRoots, webSearchUrlTemplate.", SCHEMA_TYPE_OBJECT, true),
                     ToolArgument(DikcizAutomationControlPlane.KEY_EXPECTED_CONFIG_REVISION, "Optional sha256: config revision CAS.", SCHEMA_TYPE_STRING, false, maximumLength = 80),
+                    discardQuarantinedArgument(),
                 ),
                 false,
             ),
@@ -2744,6 +2748,7 @@ internal class DikcizMcpControlPlane private constructor(
                 listOf(
                     ToolArgument(DikcizAutomationControlPlane.KEY_PATCH, "Patch object: upsert, delete, activeProfileId, saveCurrentAs.", SCHEMA_TYPE_OBJECT, true),
                     ToolArgument(DikcizAutomationControlPlane.KEY_EXPECTED_CONFIG_REVISION, "Optional sha256: config revision CAS.", SCHEMA_TYPE_STRING, false, maximumLength = 80),
+                    discardQuarantinedArgument(),
                 ),
                 false,
             ),
@@ -2781,6 +2786,7 @@ internal class DikcizMcpControlPlane private constructor(
                     ),
                     confirmArgument(),
                     ToolArgument(DikcizAutomationControlPlane.KEY_EXPECTED_CONFIG_REVISION, "Optional sha256: config revision CAS; mismatch fails with config_revision_conflict.", SCHEMA_TYPE_STRING, false, maximumLength = 80),
+                    discardQuarantinedArgument(),
                 ),
                 false, isDestructive = true,
             ),
@@ -2834,6 +2840,7 @@ internal class DikcizMcpControlPlane private constructor(
                     groupTitleArgument(),
                     pageAxisArgument(), pageSideArgument(), pageDirectionArgument(),
                     lockedArgument(), confirmArgument(),
+                    discardQuarantinedArgument(),
                 ),
                 false, isDestructive = true,
             ),
@@ -3449,6 +3456,13 @@ internal class DikcizMcpControlPlane private constructor(
             SCHEMA_TYPE_STRING,
             false,
             maximumLength = 80,
+        )
+
+        private fun discardQuarantinedArgument(): ToolArgument = ToolArgument(
+            DikcizAutomationControlPlane.KEY_DISCARD_QUARANTINED,
+            "Owner only: explicitly discard quarantined (broken, set-aside) saved items this write would delete or overwrite; raw files are archived first. Without it such writes fail with configuration_quarantined or namespace_quarantined; scoped tokens fail with owner_required_to_discard_quarantine.",
+            SCHEMA_TYPE_BOOLEAN,
+            false,
         )
 
         private fun allowWithoutUndoArgument(): ToolArgument = ToolArgument(

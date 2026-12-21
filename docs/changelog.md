@@ -7,6 +7,22 @@ nav_order: 10
 
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **Config quarantine**: one corrupt widget, page or settings namespace
+  no longer bricks the home. Broken items are set aside with their raw
+  files preserved byte-for-byte, shown as an "Unavailable widget"
+  placeholder card and a Home banner with Details/Remove/Reset, and
+  reported to automation as `quarantined` plus `quarantineDigest` on
+  `configGet`/`homeGet`/`stateSnapshot`. Writes that would discard broken
+  data require the owner plus `discardQuarantined:true` and archive the
+  raw files first; `layoutApply` and backup creation refuse while
+  quarantined; undo pauses. Corrupt frecency `hidden`/`archived` still
+  fails closed to last-good. See
+  [configuration](configuration.md#quarantined-broken-saved-items).
+
 ## [0.106.1] - 2026-12-21
 
 ### Fixed

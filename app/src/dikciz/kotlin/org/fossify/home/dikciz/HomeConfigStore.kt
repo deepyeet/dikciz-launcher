@@ -3517,7 +3517,8 @@ internal class HomeConfigStore(
         val errorCode: String,
         val headline: String,
         message: String,
-    ) : Exception(message)
+        cause: Throwable? = null,
+    ) : Exception(message, cause)
 
     private fun screenPage(
         pageId: String,
@@ -3539,6 +3540,7 @@ internal class HomeConfigStore(
                 },
                 headline = "A saved page could not be loaded",
                 message = failure.message.orEmpty(),
+                cause = failure,
             )
         }
         val header = try {
@@ -3563,6 +3565,7 @@ internal class HomeConfigStore(
                 "page_header_invalid",
                 "A saved page could not be loaded",
                 failure.message.orEmpty(),
+                failure,
             )
         }
         if (!seenPositions.add(header)) {

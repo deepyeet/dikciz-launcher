@@ -16,6 +16,15 @@ A backup contains home configuration, page and widget documents and state, scrip
 
 Remote passwords, access tokens, control listener settings, logs and unrelated operational databases are excluded. The undo journal, audit database and keys, state snapshots, keep-awake leases and token lineage are private operational state and are likewise excluded from backups; restoring a backup never resurrects them. Custom-app runtime records are the explicit exception described below. A restore preserves the destination device's authentication and listener address/ports. Android permissions and special access are device settings and must be granted separately. Package installations are not backed up.
 
+While broken saved items are quarantined (set aside, see
+[configuration](configuration.md#quarantined-broken-saved-items)), backup
+creation fails closed with `backup_quarantined_items_present` rather than
+silently omitting them; fix or remove them on Home first. Preview still
+works and reports `liveQuarantinedCount`. Restore over a quarantined home
+is owner-only, archives the broken raw files first, and reports
+`quarantinedDiscarded`; scoped tokens are denied with
+`owner_required_to_discard_quarantine`.
+
 Limits are 4096 public files, 2048 UTF-8 bytes per relative path, 32 MiB of public file data and 64 MiB encoded archive size. Large recordings can exceed those bounds. Backups fail explicitly rather than omitting files.
 
 ## Preview before replacing data

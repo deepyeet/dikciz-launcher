@@ -319,7 +319,11 @@ internal fun DikcizHomeActivity.showQuarantineDetails() {
             enabled = !isSafeMode && !lastGoodFallbackActive,
             confirmMessage = getString(
                 R.string.frecency_quarantine_remove_page_confirm,
-                1,
+                java.io.File(
+                    homeConfigStore.configurationDirectory,
+                    page.rawRelativeDir + "/widgets",
+                ).listFiles().orEmpty()
+                    .count { it.name.endsWith(".json") },
             ),
         ) {
             applyQuarantineRemoval {
