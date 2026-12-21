@@ -115,6 +115,7 @@ class DikcizBundledSourceLimitsTest {
                 DikcizHtmlWidgetLibrary(stubContext(), root)
                     .loadPackage("frecency-apps")
                 fail("oversized script.js must be rejected")
+            // detekt: expected rejection asserted below, not swallowed
             } catch (expected: HomeConfigException) {
                 assertTrue(
                     expected.message.orEmpty()
