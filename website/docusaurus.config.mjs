@@ -17,7 +17,6 @@ export default {
   onBrokenAnchors: "throw",
   markdown: { format: "detect", mermaid: true, hooks: { onBrokenMarkdownLinks: "throw" } },
   staticDirectories: ["static", ".assets"],
-  scripts: [{ src: "https://psyb0t.github.io/analytics.js", async: true }],
   presets: [
     ["classic", {
       blog: false,
