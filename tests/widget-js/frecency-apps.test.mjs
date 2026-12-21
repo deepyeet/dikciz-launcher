@@ -419,9 +419,15 @@ async function tallWidget(items) {
         "singleton clusters keep frecency order after Alpha");
 }
 
-// --- Filtering a tall cell refills the dividers over the
-//     filtered set: search narrows, clusters regroup, and
-//     dividers for filtered-out categories disappear.
+// --- OD-M11 contract (owner accepted Neon's judgement
+//     2026-12-21): text search in a tall cell is flat rank
+//     order with NO category grouping or dividers — the
+//     scorer's ranking is the whole order, so a better
+//     match is never pushed behind a cluster divider.
+//     Grouping/dividers apply only to the unfiltered view
+//     and to the swipe/gesture semantic filter (not text
+//     search; see the swipe-filter divider test below),
+//     and clearing the search restores the grouping.
 {
     const pool = [
         ["Alpha One", "Travel"], ["Beta One", "Work"],
@@ -438,9 +444,13 @@ async function tallWidget(items) {
         "unfiltered grouped flow");
     w.byId.search.value = "two";
     w.byId.search.dispatch("input");
+    // Flat rank order, no dividers: "two" matches earlier
+    // in "Beta Two" than in "Alpha Two", so Beta ranks
+    // first despite the unfiltered Travel-before-Work
+    // cluster order.
     assert.deepEqual(flow(w),
-        ["|Travel", "Alpha Two", "|Work", "Beta Two"],
-        "search refills dividers over the filtered set");
+        ["Beta Two", "Alpha Two"],
+        "search is flat rank order with no dividers (OD-M11)");
     w.byId.search.value = "";
     w.byId.search.dispatch("input");
     assert.equal(flow(w).filter(token => token === "|Media").length, 1,
