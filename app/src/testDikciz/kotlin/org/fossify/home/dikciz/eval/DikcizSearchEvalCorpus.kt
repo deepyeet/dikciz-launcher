@@ -107,6 +107,15 @@ internal data class EvalCase(
     val targetAdd: String?,
     val gateClass: String,
     val jsParityRequired: Boolean,
+    /**
+     * AN-F1 B3: the only sanctioned JS-parity exclusion is
+     * CATALOG_ALIAS_KOTLIN_ONLY (Kotlin Tier 2.5 catalog has
+     * no JS counterpart), verified mechanically by the
+     * 4-condition verifier in check-eval-js-parity.mjs plus
+     * the gate test. Null on every ordinary case.
+     */
+    val jsParityExclusionClass: String? = null,
+    val jsParityExclusionReason: String? = null,
     val garbageClass: String? = null,
     val poolExcludePackages: List<String> = emptyList(),
     /**
@@ -330,6 +339,12 @@ internal object DikcizSearchEvalCorpusLoader {
             targetAdd = baseline.optStringOrNull("targetAdd"),
             gateClass = obj.getString("gateClass"),
             jsParityRequired = obj.getBoolean("jsParityRequired"),
+            jsParityExclusionClass = obj.optStringOrNull(
+                "jsParityExclusionClass",
+            ),
+            jsParityExclusionReason = obj.optStringOrNull(
+                "jsParityExclusionReason",
+            ),
             garbageClass = obj.optStringOrNull("garbageClass"),
             poolExcludePackages = stringList(
                 obj.optJSONArray("poolExcludePackages"),

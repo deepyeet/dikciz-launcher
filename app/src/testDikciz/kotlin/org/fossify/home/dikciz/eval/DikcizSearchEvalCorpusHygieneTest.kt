@@ -90,12 +90,16 @@ class DikcizSearchEvalCorpusHygieneTest {
         assertEquals(24, byCategory["garbage-c1"])
         assertEquals(20, byCategory["garbage-c2"])
         assertEquals(16, byCategory["garbage-c3"])
-        assertEquals(16, byCategory["alias-tier"])
+        assertEquals(24, byCategory["alias-tier"])
+        // AN-F1 B2: Cat D-ext Dev synonyms, never held-out.
+        assertEquals(8, byCategory["alias-dev-ext"])
         assertEquals(4, byCategory["new-install"])
         assertEquals(1, byCategory["centerpiece-churn"])
         assertEquals(5, byCategory["app-graph"])
         assertEquals(10, byCategory["cap-invariant"])
-        assertEquals(129, dev.cases.size)
+        assertEquals(145, dev.cases.size)
+        // Pure 212 window held-out: 12 curated B cases here
+        // plus 200 generated H cases (AN-F1 B2).
         assertEquals(12, heldOut.cases.size)
         assertTrue(
             heldOut.cases.all {
@@ -135,9 +139,25 @@ class DikcizSearchEvalCorpusHygieneTest {
         // jsParityRequired: Cats A + B + C only.
         val jsCases = (dev.cases + heldOut.cases)
             .filter { it.jsParityRequired }
-        // Cats A+B+C minus win-23-gemqini (W-3 whole-word fallback,
-        // jsParityRequired=false) = 104.
-        assertEquals(8 + 25 + 60 + 12 - 1, jsCases.size)
+        // Cats A+B+C minus win-23-gemqini (W-3 whole-word
+        // fallback) minus garb-c3-09-cmr (AN-F1 B3
+        // CATALOG_ALIAS_KOTLIN_ONLY exclusion) = 103.
+        assertEquals(8 + 25 + 60 + 12 - 2, jsCases.size)
+        val exclusions = (dev.cases + heldOut.cases)
+            .filter { it.jsParityExclusionClass != null }
+        assertTrue(
+            "CATALOG_ALIAS_KOTLIN_ONLY exclusions " +
+                "${exclusions.size} > 3 (E6 sign-off)",
+            exclusions.size <= 3,
+        )
+        assertTrue(
+            exclusions.all {
+                it.jsParityExclusionClass ==
+                    "CATALOG_ALIAS_KOTLIN_ONLY" &&
+                    !it.jsParityRequired &&
+                    !it.jsParityExclusionReason.isNullOrBlank()
+            },
+        )
         assertTrue(
             jsCases.all {
                 it.category in setOf(
@@ -153,20 +173,24 @@ class DikcizSearchEvalCorpusHygieneTest {
         // corpusVersion agrees across splits (baseline asserted
         // against it in Dev/Gate tests).
         assertEquals(dev.corpusVersion, heldOut.corpusVersion)
-        // B3: expectedCatalogTierLabel is parsed (not dropped)
-        // and every alias case carries it; enforcement is P5b
-        // Add6 adapter wiring, acknowledged inert until then.
+        // B3 wired (Add 6): expectedCatalogTierLabel is
+        // enforced by the harness against production tiers;
+        // no inert-input acknowledgments remain anywhere.
         val alias = dev.cases.filter { it.category == "alias-tier" }
-        assertEquals(16, alias.size)
+        assertEquals(24, alias.size)
         assertTrue(
-            alias.all {
-                it.desired.expectedCatalogTierLabel == "TIER_2_5" &&
-                    "expectedCatalogTierLabel" in
-                    it.acknowledgedInertInputs
+            alias.filter { it.desired.catalogTargets.isNotEmpty() }
+                .all {
+                    it.desired.expectedCatalogTierLabel == "TIER_2_5"
+                },
+        )
+        assertTrue(
+            (dev.cases + heldOut.cases).all {
+                it.acknowledgedInertInputs.isEmpty()
             },
         )
-        // B3: exactly cap-07/09/10 set inert prior/alias inputs,
-        // each explicitly acknowledged; no other case may.
+        // B3: exactly cap-07/09/10 set prior/alias override
+        // inputs, now consumed by the shipped adapter.
         val inertCases = dev.cases.filter { case ->
             case.poolOverrides.any { override ->
                 override.graphPrior != null ||
@@ -184,7 +208,7 @@ class DikcizSearchEvalCorpusHygieneTest {
             inertCases.map { it.id }.toSet(),
         )
         assertTrue(
-            inertCases.all { it.acknowledgedInertInputs.isNotEmpty() },
+            inertCases.all { it.acknowledgedInertInputs.isEmpty() },
         )
         // W-4 pool exclusion is exactly the FairEmail split case.
         val excluding = dev.cases.filter {

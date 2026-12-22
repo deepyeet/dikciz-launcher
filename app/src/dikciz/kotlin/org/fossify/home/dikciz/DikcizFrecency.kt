@@ -171,6 +171,13 @@ internal data class DikcizFrecencyConfiguration(
     val savedSearches: List<DikcizSavedSearch> = emptyList(),
     /** Query-class provider promotion (tier still dominates). */
     val providerConditionalRanking: Boolean = true,
+    /**
+     * Static catalog aliases (Tier 2.5, P5b Add 6). Additive
+     * and default-on; omitted from serialization when true so
+     * downgrade ignores nothing it cannot read. The catalog
+     * asset itself is never backed up, only this boolean.
+     */
+    val catalogAliasesEnabled: Boolean = true,
 ) {
     // Package sets are built once per configuration instance
     // (lazy), not rebuilt on every access: breakdown scoring
@@ -398,9 +405,31 @@ internal data class DikcizAppSearchInputs(
     val contextByPackage: Map<String, Double> = emptyMap(),
     val extraTextByPackage: Map<String, String> = emptyMap(),
     val aliasesByToken: Map<String, Set<String>> = emptyMap(),
+    /**
+     * Static catalog aliases by base package (Tier 2.5).
+     * Public APK constants, not personal data; empty when
+     * `catalogAliasesEnabled` is off or the catalog has not
+     * loaded yet. Work-profile packages resolve through
+     * [catalogAliasesFor] base-package stripping.
+     */
+    val catalogAliasesByPackage:
+        Map<String, List<DikcizCatalogAliasEntry>> = emptyMap(),
+    /** New-install decay `[0, 1]` by package (Add 4). */
+    val newInstallDecayByPackage: Map<String, Double> = emptyMap(),
+    /** App-graph affinity `[0, 1]` by package (Add 3 input). */
+    val graphAffinityByPackage: Map<String, Double> = emptyMap(),
+    /** Per-query affinity `[0, 1]` by package (Add 3 input). */
+    val queryAffinityByPackage: Map<String, Double> = emptyMap(),
 ) {
     fun aliasPackagesFor(query: String): Set<String> =
         aliasesByToken[query.trim().lowercase()].orEmpty()
+
+    fun catalogAliasesFor(
+        packageName: String,
+    ): List<DikcizCatalogAliasEntry> =
+        catalogAliasesByPackage[
+            DikcizAliasCatalog.basePackageName(packageName)
+        ].orEmpty()
 
     companion object {
         val EMPTY = DikcizAppSearchInputs()
@@ -669,6 +698,11 @@ internal object DikcizFrecencyScoring {
         pinIndex: (T) -> Int? = { null },
         contextMultiplier: (T) -> Double = { 1.0 },
         aliasMatch: (T) -> Boolean = { false },
+        catalogAliases: (T) -> List<DikcizCatalogAliasEntry> =
+            { emptyList() },
+        newInstallDecay: (T) -> Double = { 0.0 },
+        graphAffinity: (T) -> Double = { 0.0 },
+        queryAffinity: (T) -> Double = { 0.0 },
     ): List<T> {
         // One prepared query for the whole pass: terms are
         // split once and the DP scratch is reused per item.
@@ -680,17 +714,31 @@ internal object DikcizFrecencyScoring {
         // Tier 1 / ALIAS_MATCH_SCORE instead of Int.MIN_VALUE
         // last. Callers passing no alias input are unaffected.
         val prepared = DikcizFuzzySearch.PreparedQuery(query)
+        val catalogOnly = mutableSetOf<T>()
+        val strongLiteral = mutableSetOf<T>()
         return decoratedSort(
             items.map { item ->
                 val fuzzy = prepared.appScore(
                     label(item), packageName(item),
                 )
-                item to (aliasFlooredScore(
-                    fuzzy, aliasMatch(item), prepared.isEmpty,
-                ) ?: Int.MIN_VALUE)
+                val textScore = catalogAdmittedScore(
+                    prepared, item, fuzzy,
+                    aliasMatch(item),
+                    CatalogCandidateText(
+                        label(item), packageName(item), "",
+                    ),
+                    catalogAliases(item), catalogOnly,
+                    strongLiteral,
+                ) ?: Int.MIN_VALUE
+                item to textScore
             },
             query, label, component, score, pinIndex,
             contextMultiplier, aliasMatch,
+            catalogOnlyMatch = { it in catalogOnly },
+            strongLiteralMatch = { it in strongLiteral },
+            newInstallDecay = newInstallDecay,
+            graphAffinity = graphAffinity,
+            queryAffinity = queryAffinity,
         ).map { it.item }
     }
 
@@ -751,6 +799,24 @@ internal object DikcizFrecencyScoring {
                 inputs.extraTextByPackage[it.component.packageName]
                     .orEmpty()
             },
+            catalogAliases = {
+                inputs.catalogAliasesFor(it.component.packageName)
+            },
+            newInstallDecay = {
+                inputs.newInstallDecayByPackage[
+                    it.component.packageName
+                ] ?: 0.0
+            },
+            graphAffinity = {
+                inputs.graphAffinityByPackage[
+                    it.component.packageName
+                ] ?: 0.0
+            },
+            queryAffinity = {
+                inputs.queryAffinityByPackage[
+                    it.component.packageName
+                ] ?: 0.0
+            },
         )
     }
 
@@ -765,10 +831,17 @@ internal object DikcizFrecencyScoring {
         contextMultiplier: (T) -> Double = { 1.0 },
         aliasMatch: (T) -> Boolean = { false },
         extraText: (T) -> String = { "" },
+        catalogAliases: (T) -> List<DikcizCatalogAliasEntry> =
+            { emptyList() },
+        newInstallDecay: (T) -> Double = { 0.0 },
+        graphAffinity: (T) -> Double = { 0.0 },
+        queryAffinity: (T) -> Double = { 0.0 },
     ): List<T> {
         // One prepared query for the whole pass: terms are
         // split once and the DP scratch is reused per item.
         val prepared = DikcizFuzzySearch.PreparedQuery(query)
+        val catalogOnly = mutableSetOf<T>()
+        val strongLiteral = mutableSetOf<T>()
         return decoratedSort(
             items.mapNotNull { item ->
                 // Owner tags/notes compete with the label/package
@@ -777,17 +850,33 @@ internal object DikcizFrecencyScoring {
                 // the label does not match at all. Alias matches
                 // are admitted even when nothing fuzzy-matches
                 // the alias token, and floor whichever score won.
+                // Catalog aliases (Tier 2.5) are consulted when
+                // no strong literal channel and no owner alias
+                // matched; see catalogAdmittedScore.
                 val fuzzy = maxOfNullable(
                     prepared.appScore(label(item), packageName(item)),
                     extraText(item).takeIf { it.isNotBlank() }
                         ?.let { text -> prepared.extraTextScore(text) },
                 )
-                aliasFlooredScore(
-                    fuzzy, aliasMatch(item), prepared.isEmpty,
-                )?.let { textScore -> item to textScore }
+                val textScore = catalogAdmittedScore(
+                    prepared, item, fuzzy,
+                    aliasMatch(item),
+                    CatalogCandidateText(
+                        label(item), packageName(item),
+                        extraText(item),
+                    ),
+                    catalogAliases(item), catalogOnly,
+                    strongLiteral,
+                )
+                textScore?.let { item to it }
             },
             query, label, component, score, pinIndex,
             contextMultiplier, aliasMatch,
+            catalogOnlyMatch = { it in catalogOnly },
+            strongLiteralMatch = { it in strongLiteral },
+            newInstallDecay = newInstallDecay,
+            graphAffinity = graphAffinity,
+            queryAffinity = queryAffinity,
         ).map { it.item }
     }
 
@@ -809,42 +898,112 @@ internal object DikcizFrecencyScoring {
         query: String,
         inputs: DikcizAppSearchInputs = DikcizAppSearchInputs.EMPTY,
     ): List<Pair<DikcizLaunchableApp, DikcizSearchScoreBreakdown>> {
-        val prepared = DikcizFuzzySearch.PreparedQuery(query)
         val aliasPackages = inputs.aliasPackagesFor(query)
-        val explained = applications.mapNotNull { application ->
-            val packageName = application.component.packageName
-            val breakdown = prepared.explainApp(
-                application.label,
-                packageName,
-                inputs.extraTextByPackage[packageName].orEmpty(),
-                packageName in aliasPackages,
-            )
-            if (breakdown.matched) application to breakdown else null
-        }
-        return decoratedSort(
-            explained.map { (application, breakdown) ->
-                (application to breakdown) to breakdown.text.textScore
-            },
-            query,
-            label = { it.first.label },
-            component = { it.first.component.flattenToString() },
+        return explainSearchMatchingBy(
+            applications, query,
+            label = { it.label },
+            packageName = { it.component.packageName },
+            component = { it.component.flattenToString() },
             score = {
-                inputs.scoresByPackage[it.first.component.packageName]
+                inputs.scoresByPackage[it.component.packageName]
                     ?: 0.0
             },
             pinIndex = {
-                inputs.pinIndexByPackage[it.first.component.packageName]
+                inputs.pinIndexByPackage[it.component.packageName]
             },
             contextMultiplier = {
-                inputs.contextByPackage[it.first.component.packageName]
+                inputs.contextByPackage[it.component.packageName]
                     ?: 1.0
             },
             aliasMatch = {
-                it.first.component.packageName in aliasPackages
+                it.component.packageName in aliasPackages
             },
+            extraText = {
+                inputs.extraTextByPackage[it.component.packageName]
+                    .orEmpty()
+            },
+            catalogAliases = {
+                inputs.catalogAliasesFor(it.component.packageName)
+            },
+            newInstallDecay = {
+                inputs.newInstallDecayByPackage[
+                    it.component.packageName
+                ] ?: 0.0
+            },
+            graphAffinity = {
+                inputs.graphAffinityByPackage[
+                    it.component.packageName
+                ] ?: 0.0
+            },
+            queryAffinity = {
+                inputs.queryAffinityByPackage[
+                    it.component.packageName
+                ] ?: 0.0
+            },
+        )
+    }
+
+    /**
+     * Generic [explainSearchMatching]: matched items in
+     * exactly [rankSearchMatchingBy] order with breakdowns.
+     * The eval harness ranks through this so its measured
+     * order and priors are production values, not a replica.
+     */
+    fun <T> explainSearchMatchingBy(
+        items: List<T>,
+        query: String,
+        label: (T) -> String,
+        packageName: (T) -> String,
+        component: (T) -> String,
+        score: (T) -> Double,
+        pinIndex: (T) -> Int? = { null },
+        contextMultiplier: (T) -> Double = { 1.0 },
+        aliasMatch: (T) -> Boolean = { false },
+        extraText: (T) -> String = { "" },
+        catalogAliases: (T) -> List<DikcizCatalogAliasEntry> =
+            { emptyList() },
+        newInstallDecay: (T) -> Double = { 0.0 },
+        graphAffinity: (T) -> Double = { 0.0 },
+        queryAffinity: (T) -> Double = { 0.0 },
+    ): List<Pair<T, DikcizSearchScoreBreakdown>> {
+        val prepared = DikcizFuzzySearch.PreparedQuery(query)
+        val explained = items.mapNotNull { item ->
+            val breakdown = prepared.explainApp(
+                label(item),
+                packageName(item),
+                extraText(item),
+                aliasMatch(item),
+                catalogAliases(item),
+            )
+            if (breakdown.matched) item to breakdown else null
+        }
+        return decoratedSort(
+            explained.map { (item, breakdown) ->
+                (item to breakdown) to breakdown.text.textScore
+            },
+            query,
+            label = { label(it.first) },
+            component = { component(it.first) },
+            score = { score(it.first) },
+            pinIndex = { pinIndex(it.first) },
+            contextMultiplier = { contextMultiplier(it.first) },
+            aliasMatch = { aliasMatch(it.first) },
+            catalogOnlyMatch = {
+                it.second.channel ==
+                    DikcizMatchChannel.CATALOG_ALIAS
+            },
+            strongLiteralMatch = {
+                prepared.isStrongLiteral(
+                    it.second.channel,
+                    it.second.text.textScore,
+                )
+            },
+            newInstallDecay = { newInstallDecay(it.first) },
+            graphAffinity = { graphAffinity(it.first) },
+            queryAffinity = { queryAffinity(it.first) },
         ).map { decorated ->
-            val (application, breakdown) = decorated.item
-            application to breakdown.copy(
+            val (item, breakdown) = decorated.item
+            item to breakdown.copy(
                 ranking = decorated.ranking,
                 effectiveSearchScore = decorated.effectiveSearchScore,
             )
@@ -858,12 +1017,88 @@ internal object DikcizFrecencyScoring {
     const val MAX_FRECENCY_BONUS = 8
 
     /**
-     * Cap on the combined Tier-2 prior (frecency + context).
-     * Bounded below one matched character (16) and below a
-     * keyboard substitution penalty (14+), so usage can only
-     * resolve close Tier-2 races, never bury a better match.
+     * Cap on the combined Tier-2/2.5 prior (frecency +
+     * context + graph + per-query + new-install, 2-slope
+     * saturated). Bounded below one matched character (16)
+     * and below a keyboard substitution penalty (14+), so
+     * usage can only resolve close races, never bury a
+     * better match: `min(12, ...) < 14` is invariant.
      */
     const val MAX_PRIOR_BONUS = 12
+
+    /** Sub-score caps: graph 6, per-query 5, new-install 4. */
+    const val MAX_GRAPH_BONUS = 6
+    const val MAX_QUERY_BONUS = 5
+
+    /**
+     * Unified prior combiner (E6 G-2): piecewise-linear
+     * 2-slope saturation over the raw sub-score sum `R`.
+     * Bit-identical to the shipped frecency+context prior
+     * for `R <= 8`; `9 <= R <= 15` compresses by 1..3 points
+     * to reserve headroom so a live graph/per-query signal
+     * still discriminates between two heavy apps
+     * (`R=12 -> 9` vs `R=22 -> 12`); maxed priors (`R=30`)
+     * saturate at exactly [MAX_PRIOR_BONUS]. Tiers 0 and 1
+     * always get 0.
+     */
+    fun priorBonusFor(tier: Int, rawPriorSum: Int): Int = when {
+        tier !in 2..DikcizRankingComponents.TIER_CATALOG_ALIAS -> 0
+        rawPriorSum <= 8 -> max(0, rawPriorSum)
+        else -> min(
+            MAX_PRIOR_BONUS,
+            8 + (rawPriorSum - 8) / 3,
+        )
+    }
+
+    /**
+     * Tier 2.5 admission shared by the hot rankers, mirroring
+     * [DikcizFuzzySearch.PreparedQuery.explainApp]: owner
+     * alias and strong literal matches keep their literal
+     * score; a weak literal (or a miss) with a catalog hit
+     * is admitted via the catalog at Tier 3. Records the
+     * catalog/strong classification for [decoratedSort]'s
+     * order class. The channel-detail strength recompute
+     * runs only in the ambiguous score band.
+     */
+    private data class CatalogCandidateText(
+        val label: String,
+        val packageName: String,
+        val extraText: String,
+    )
+
+    private fun <T> catalogAdmittedScore(
+        prepared: DikcizFuzzySearch.PreparedQuery,
+        item: T,
+        fuzzy: Int?,
+        aliasMatched: Boolean,
+        text: CatalogCandidateText,
+        aliases: List<DikcizCatalogAliasEntry>,
+        catalogOnly: MutableSet<T>,
+        strongLiteral: MutableSet<T>,
+    ): Int? {
+        val floored = aliasFlooredScore(
+            fuzzy, aliasMatched, prepared.isEmpty,
+        )
+        if (prepared.isEmpty || aliasMatched) return floored
+        val strong = fuzzy != null && (
+            fuzzy >= DikcizFuzzySearch.STRONG_LITERAL_MIN_SCORE ||
+                (fuzzy >= DikcizFuzzySearch.WINDOW_STRONG_MIN_SCORE &&
+                    prepared.isStrongLiteral(
+                        text.label, text.packageName,
+                        text.extraText,
+                    ))
+            )
+        if (strong) {
+            strongLiteral += item
+            return floored
+        }
+        val catalog = prepared.catalogAliasScore(aliases)
+        if (catalog != null) {
+            catalogOnly += item
+            return catalog.score
+        }
+        return floored
+    }
 
     /**
      * Alias monotonicity: an owner alias hit floors whichever
@@ -890,6 +1125,7 @@ internal object DikcizFrecencyScoring {
 
     /** One item with every ranking key computed exactly once. */
     private class Decorated<T>(
+        val orderClass: Int,
         val item: T,
         val effectiveSearchScore: Int,
         val label: String,
@@ -902,18 +1138,25 @@ internal object DikcizFrecencyScoring {
      * item instead of inside the comparator, where the fuzzy
      * score (a DP over label and package) ran O(n log n) times
      * per keystroke. Key order is the ranking contract: tier
-     * (0 exact label, 1 label prefix or owner alias, 2 other),
-     * effective search score (text score plus the bounded
-     * Tier-2 prior), pin index, effective frecency, label,
-     * component.
+     * (0 exact label, 1 label prefix or owner alias, 2 literal
+     * fuzzy, 3 catalog alias / Tier 2.5), effective search
+     * score (text score plus the bounded prior), pin index,
+     * effective frecency, label, component. Order class
+     * compares strictly before score: exact (0), prefix or
+     * user alias (1), strong literal fuzzy (2), catalog
+     * alias Tier 2.5 (3), weak literal fuzzy (4) — so a
+     * catalog alias with maxed priors can never outrank a
+     * strong literal match (cap-10) or a user alias, while
+     * weak subsequence crowding cannot bury it either.
      *
-     * The prior is additive and single-counted: the frecency
-     * bonus reads raw frecency, the context bonus reads the
-     * clamped context multiplier, and their sum is capped at
-     * [MAX_PRIOR_BONUS]. Tiers 0 and 1 get no prior, so exact
-     * and prefix matches are never reordered by usage; an
-     * empty query (Tier 2, text score 0) also gets no prior,
-     * preserving pure pin/frecency order on unfiltered views.
+     * The prior is additive and single-counted across five
+     * sub-scores (frecency on raw frecency, context on the
+     * clamped multiplier, graph/per-query/new-install on
+     * `[0, 1]` affinities), combined by [priorBonusFor].
+     * Tiers 0 and 1 get no prior, so exact and prefix matches
+     * are never reordered by usage; an empty query (Tier 2,
+     * text score 0) also gets no prior, preserving pure
+     * pin/frecency order on unfiltered views.
      */
     private fun <T> decoratedSort(
         scored: List<Pair<T, Int>>,
@@ -924,6 +1167,11 @@ internal object DikcizFrecencyScoring {
         pinIndex: (T) -> Int?,
         contextMultiplier: (T) -> Double,
         aliasMatch: (T) -> Boolean,
+        catalogOnlyMatch: (T) -> Boolean = { false },
+        strongLiteralMatch: (T) -> Boolean = { false },
+        newInstallDecay: (T) -> Double = { 0.0 },
+        graphAffinity: (T) -> Double = { 0.0 },
+        queryAffinity: (T) -> Double = { 0.0 },
     ): List<Decorated<T>> {
         val normalizedQuery = query.trim().lowercase()
         return scored.map { (item, textScore) ->
@@ -933,13 +1181,20 @@ internal object DikcizFrecencyScoring {
                 itemLabel.equals(normalizedQuery, ignoreCase = true) -> 0
                 itemLabel.startsWith(normalizedQuery, ignoreCase = true) -> 1
                 aliasMatch(item) -> 1
+                catalogOnlyMatch(item) ->
+                    DikcizRankingComponents.TIER_CATALOG_ALIAS
                 else -> 2
             }
             val rawFrecency = score(item)
             val context = contextMultiplier(item).coerceIn(
                 1.0, DikcizFrecencyMath.MAXIMUM_CONTEXT_MULTIPLIER,
             )
-            val priorApplies = tier == 2 && normalizedQuery.isNotEmpty()
+            val graph = graphAffinity(item).coerceIn(0.0, 1.0)
+            val queryAff = queryAffinity(item).coerceIn(0.0, 1.0)
+            val newDecay = newInstallDecay(item).coerceIn(0.0, 1.0)
+            val priorApplies = tier in
+                2..DikcizRankingComponents.TIER_CATALOG_ALIAS &&
+                normalizedQuery.isNotEmpty()
             val frecencyBonus = if (priorApplies) {
                 min(
                     MAX_FRECENCY_BONUS,
@@ -958,10 +1213,46 @@ internal object DikcizFrecencyScoring {
             } else {
                 0
             }
-            val priorBonus = min(
-                MAX_PRIOR_BONUS, frecencyBonus + contextBonus,
-            )
+            val graphBonus = if (priorApplies) {
+                min(
+                    MAX_GRAPH_BONUS,
+                    kotlin.math.round(MAX_GRAPH_BONUS * graph)
+                        .toInt(),
+                )
+            } else {
+                0
+            }
+            val queryBonus = if (priorApplies) {
+                min(
+                    MAX_QUERY_BONUS,
+                    kotlin.math.round(MAX_QUERY_BONUS * queryAff)
+                        .toInt(),
+                )
+            } else {
+                0
+            }
+            val newInstallBonus = if (priorApplies) {
+                DikcizNewInstallTracker.searchBonus(newDecay)
+            } else {
+                0
+            }
+            val rawPriorSum = frecencyBonus + contextBonus +
+                graphBonus + queryBonus + newInstallBonus
+            val priorBonus = if (priorApplies) {
+                priorBonusFor(tier, rawPriorSum)
+            } else {
+                0
+            }
             Decorated(
+                orderClass = when {
+                    normalizedQuery.isEmpty() -> 2
+                    tier == 0 -> 0
+                    tier == 1 -> 1
+                    tier == DikcizRankingComponents
+                        .TIER_CATALOG_ALIAS -> 3
+                    strongLiteralMatch(item) -> 2
+                    else -> 4
+                },
                 item = item,
                 effectiveSearchScore = textScore + priorBonus,
                 label = itemLabel,
@@ -972,11 +1263,19 @@ internal object DikcizFrecencyScoring {
                     contextBonus = contextBonus,
                     priorBonus = priorBonus,
                     pinIndex = pinIndex(item),
-                    effectiveFrecency = rawFrecency * context,
+                    // Saturation tiebreak: live signals keep
+                    // discriminating when both apps cap at 12.
+                    effectiveFrecency = rawFrecency * context *
+                        (1.0 + 0.25 * graph + 0.20 * queryAff +
+                            0.10 * newDecay),
+                    graphBonus = graphBonus,
+                    queryBonus = queryBonus,
+                    newInstallBonus = newInstallBonus,
+                    rawPriorSum = rawPriorSum,
                 ),
             )
         }.sortedWith(
-            compareBy<Decorated<T>> { it.ranking.tier }
+            compareBy<Decorated<T>> { it.orderClass }
                 .thenByDescending { it.effectiveSearchScore }
                 .thenBy { it.ranking.pinIndex ?: Int.MAX_VALUE }
                 .thenByDescending { it.ranking.effectiveFrecency }
@@ -1029,6 +1328,7 @@ internal object DikcizFrecencyCodec {
     private const val SMART_GROUPS_KEY = "smartGroups"
     private const val SAVED_SEARCHES_KEY = "savedSearches"
     private const val PROVIDER_RANKING_KEY = "providerConditionalRanking"
+    private const val CATALOG_ALIASES_KEY = "catalogAliasesEnabled"
     private const val VERSION = 1
     private const val MAXIMUM_PACKAGE_CHARACTERS = 256
     private const val MAXIMUM_COMPONENT_CHARACTERS = 512
@@ -1043,7 +1343,7 @@ internal object DikcizFrecencyCodec {
         NEGATIVE_SIGNALS_KEY, COLD_START_KEY, SEASONAL_KEY,
         FREEZE_START_KEY, FREEZE_UNTIL_KEY, FREEZE_LABEL_KEY,
         TAGS_KEY, NOTES_KEY, SMART_GROUPS_KEY, SAVED_SEARCHES_KEY,
-        PROVIDER_RANKING_KEY,
+        PROVIDER_RANKING_KEY, CATALOG_ALIASES_KEY,
     )
     private val WEIGHT_KEYS = setOf(
         "frequency", "recency", "foreground", "search", "notification",
@@ -1227,6 +1527,9 @@ internal object DikcizFrecencyCodec {
             ).map { DikcizSavedSearch(it.first, it.second) },
             providerConditionalRanking = optionalBoolean(
                 document, PROVIDER_RANKING_KEY, context, true,
+            ),
+            catalogAliasesEnabled = optionalBoolean(
+                document, CATALOG_ALIASES_KEY, context, true,
             ),
         )
         validate(configuration, context)
@@ -1419,6 +1722,10 @@ internal object DikcizFrecencyCodec {
             providerConditionalRanking = optionalBoolean(
                 patch, PROVIDER_RANKING_KEY, context,
                 current.providerConditionalRanking,
+            ),
+            catalogAliasesEnabled = optionalBoolean(
+                patch, CATALOG_ALIASES_KEY, context,
+                current.catalogAliasesEnabled,
             ),
         )
         validate(updated, context)
@@ -1857,6 +2164,9 @@ internal object DikcizFrecencyCodec {
             }
             if (!providerConditionalRanking) {
                 put(PROVIDER_RANKING_KEY, false)
+            }
+            if (!catalogAliasesEnabled) {
+                put(CATALOG_ALIASES_KEY, false)
             }
         }
 

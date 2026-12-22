@@ -129,6 +129,12 @@ internal object DikcizActivationPins {
             "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
         ),
         "frecency-apps" to setOf(
+            // AN-F1 N5: JS labelStrong per-term winning
+            // channel (window resets initialism flag).
+            "ff1d0c2c7521f078d32246067a57f7c99aec5df9ad5278750b7a9c16e7228fd7",
+            // P5b Add 6 parked: strong/weak Tier 2 order
+            // class in the pure-JS scorer (Kotlin parity).
+            "083375e2beaf2282d641b062d91a3818c19a2aac7a9a76a3b9b8f28e496f77aa",
             // P5b Add 5 on P2.2 (0.110.0): contiguous-window
             // search channel + C3 hardening in the pure-JS
             // scorer, merged with the P2.2 app-cell long-press

@@ -103,13 +103,18 @@ function checkParity(scorer, corpus) {
                 item => item.label === entry.item.label,
             );
             if (entry.score !== expected.expectedScore ||
-                    entry.tier !== expected.expectedTier) {
+                    entry.tier !== expected.expectedTier ||
+                    (expected.expectedOrderClass !== undefined &&
+                        entry.orderClass !==
+                            expected.expectedOrderClass)) {
                 failures.push(
                     `${rankingCase.id} label=` +
                     `${JSON.stringify(entry.item.label)} expected ` +
                     `score=${expected.expectedScore} ` +
-                    `tier=${expected.expectedTier}, got ` +
-                    `score=${entry.score} tier=${entry.tier}`,
+                    `tier=${expected.expectedTier} ` +
+                    `orderClass=${expected.expectedOrderClass}, got ` +
+                    `score=${entry.score} tier=${entry.tier} ` +
+                    `orderClass=${entry.orderClass}`,
                 );
             }
         }

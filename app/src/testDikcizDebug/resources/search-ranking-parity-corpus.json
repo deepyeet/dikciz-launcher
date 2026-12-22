@@ -4,7 +4,7 @@
   "scope": "ASCII label/package parity between the Kotlin scorer and the pure-JS port in assets/widget-library/frecency-apps/script.js. Excludes section 4.7 (diacritic folding, CJK pinyin, whole-word TYPO_SCORE=12 fallback), owner aliases, extraText notes, and frecency/context priors, which the widget projection withholds; non-keyboard-rejection cases therefore expect null here even though Kotlin score() falls back to 12.",
   "scoreSemantics": "expectedScore is appScore(query, label, packageName): per-term max(scoreSequence, scoreInitialism, scoreWindow) on the label, each term gated by minTermScore, summed, +32 when the label equals the trimmed query ignoring case; against the package channel (exact-subsequence scoreSequence with maxEdits=0, per-term minTermScore gate, sum minus PACKAGE_PENALTY=24, gated at >= sum of minTermScore). Null means no match. Where plan section 8.2 quotes score() for an exact-label case (Mpv/mpv 76), this corpus records the appScore value (108).",
   "tierSemantics": "expectedTier per section 5.1: 0 exact label, 1 literal label prefix (case-insensitive, whole trimmed query), 2 otherwise; empty query is tier 2. Null when expectedScore is null.",
-  "rankingSemantics": "Sort matched items by tier ascending, expectedScore descending, frecencyIndex ascending (projected list position, the widget tiebreak in place of raw frecency), then label ascending. Competitors are given better (lower) frecencyIndex values so relevance must beat list position. expectedOrder lists matched labels only.",
+  "rankingSemantics": "Sort matched items by order class ascending (0 exact, 1 prefix, 2 strong literal fuzzy: score >= 64 or anchored window >= 52, 4 weak literal fuzzy; 3 is the Kotlin-only catalog Tier 2.5 and never appears here), expectedScore descending, frecencyIndex ascending (projected list position, the widget tiebreak in place of raw frecency), then label ascending. Competitors are given better (lower) frecencyIndex values so relevance must beat list position. expectedOrder lists matched labels only. expectedOrderClass, when present, pins the strong/weak classification directly (AN-F1 N5 multi-term mixed-channel cases).",
   "jsScorerExtraction": "The JS scorer is the self-contained block between the 'search-ranking scorer begin/end' marker comments in script.js; a node parity runner extracts it and calls SearchScorer.appScore(SearchScorer.prepareQuery(query), label, packageName), SearchScorer.tierFor(...), and SearchScorer.rankEntries(entries, preparedQuery).",
   "cases": [
     {
@@ -1166,6 +1166,60 @@
       "expectedOrder": [
         "Gemini",
         "Files"
+      ]
+    },
+    {
+      "id": "rank-agv-fen-mixed",
+      "query": "agv fen",
+      "note": "AN-F1 N5: initialism term agv + window term fen (fen on Gemini) classifies weak (order class 4) in the 52..63 band, so the 61-point window-strong competitor ranks above the 63-point mixed match",
+      "items": [
+        {
+          "label": "Camera AdGuard Gemini",
+          "packageName": "com.example.cameraadguardgemini",
+          "frecencyIndex": 0,
+          "expectedScore": 63,
+          "expectedTier": 2,
+          "expectedOrderClass": 4
+        },
+        {
+          "label": "Camera Gemini Drive",
+          "packageName": "com.example.camerageminidrive",
+          "frecencyIndex": 5,
+          "expectedScore": 61,
+          "expectedTier": 2,
+          "expectedOrderClass": 2
+        }
+      ],
+      "expectedOrder": [
+        "Camera Gemini Drive",
+        "Camera AdGuard Gemini"
+      ]
+    },
+    {
+      "id": "rank-fen-vsm-mixed",
+      "query": "fen vsm",
+      "note": "AN-F1 N5: window term fen (on Gemini) + weak scattered term vsm classifies strong (order class 2) in the 52..63 band, so the 53-point mixed match ranks above the 63-point weak scattered competitor",
+      "items": [
+        {
+          "label": "Never Museum Seven",
+          "packageName": "com.example.nevermuseumseven",
+          "frecencyIndex": 0,
+          "expectedScore": 63,
+          "expectedTier": 2,
+          "expectedOrderClass": 4
+        },
+        {
+          "label": "Notes Gemini",
+          "packageName": "com.example.notesgemini",
+          "frecencyIndex": 5,
+          "expectedScore": 53,
+          "expectedTier": 2,
+          "expectedOrderClass": 2
+        }
+      ],
+      "expectedOrder": [
+        "Notes Gemini",
+        "Never Museum Seven"
       ]
     }
   ]

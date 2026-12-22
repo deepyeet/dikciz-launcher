@@ -1046,12 +1046,31 @@
         // neither clears its floor. Empty query scores 0. A
         // channel is skipped only when its theoretical maximum
         // cannot beat the score already in hand.
-        function appScorePrepared(preparedQuery, cached) {
+        // Strong/weak Tier 2 split mirroring Kotlin
+        // PreparedQuery.isStrongLiteral: literal fuzzy at
+        // 64+ (or an anchored window match at 52+) ranks
+        // above Tier 2.5 catalog aliases; weak subsequence
+        // hits rank below them. JS has no catalog, but the
+        // strong-before-weak literal order must match.
+        const STRONG_LITERAL_MIN_SCORE = 64;
+        const WINDOW_STRONG_MIN_SCORE = 52;
+        function appScorePreparedDetail(preparedQuery, cached) {
             const {terms, trimmedLower, minimumScore} =
                 preparedQuery;
-            if (!terms.length) return 0;
+            if (!terms.length) return {score: 0, strong: false};
             let labelScore = 0;
+            let anyWindow = false;
+            let anyInitialism = false;
             for (const prepared of terms) {
+                // Per-term winning-channel flags mirroring
+                // Kotlin scoreTerm: initialism wins only over
+                // sequence, window wins only over the current
+                // best and resets the initialism flag, so a
+                // window that beats an initialism on the same
+                // term classifies as LABEL_WINDOW (strong in
+                // the 52..63 band), not initialism.
+                let termInitialism = false;
+                let termWindow = false;
                 let termScore = scoreSequence(
                     prepared, cached.labelTarget, false);
                 if (termScore === null ||
@@ -1062,6 +1081,7 @@
                             (termScore === null ||
                                 initialism > termScore)) {
                         termScore = initialism;
+                        termInitialism = true;
                     }
                 }
                 if (termScore === null ||
@@ -1072,8 +1092,13 @@
                             (termScore === null ||
                                 windowScore > termScore)) {
                         termScore = windowScore;
+                        termInitialism = false;
+                        termWindow = true;
                     }
                 }
+                anyInitialism = anyInitialism ||
+                    termInitialism;
+                anyWindow = anyWindow || termWindow;
                 if (termScore === null ||
                         termScore < minTermScore(
                             prepared.term.length)) {
@@ -1086,9 +1111,13 @@
                     cached.labelFullLower === trimmedLower) {
                 labelScore += BONUS_EXACT;
             }
+            const labelStrong = labelScore !== null &&
+                (labelScore >= STRONG_LITERAL_MIN_SCORE ||
+                    (anyWindow && !anyInitialism &&
+                        labelScore >= WINDOW_STRONG_MIN_SCORE));
             if (labelScore !== null &&
                     labelScore >= preparedQuery.packageScoreMax) {
-                return labelScore;
+                return {score: labelScore, strong: labelStrong};
             }
             let packageScore = 0;
             for (const prepared of terms) {
@@ -1116,9 +1145,26 @@
                     packageScore = null;
                 }
             }
-            if (labelScore === null) return packageScore;
-            if (packageScore === null) return labelScore;
-            return Math.max(labelScore, packageScore);
+            if (labelScore === null) {
+                return packageScore === null ? null : {
+                    score: packageScore,
+                    strong: packageScore >=
+                        STRONG_LITERAL_MIN_SCORE,
+                };
+            }
+            if (packageScore === null ||
+                    labelScore >= packageScore) {
+                return {score: labelScore, strong: labelStrong};
+            }
+            return {
+                score: packageScore,
+                strong: packageScore >= STRONG_LITERAL_MIN_SCORE,
+            };
+        }
+        function appScorePrepared(preparedQuery, cached) {
+            const detail = appScorePreparedDetail(
+                preparedQuery, cached);
+            return detail === null ? null : detail.score;
         }
         function appScore(preparedQuery, label, packageName) {
             return appScorePrepared(preparedQuery, {
@@ -1139,6 +1185,20 @@
         function tierFor(preparedQuery, label) {
             return tierForLower(
                 preparedQuery, label.toLowerCase());
+        }
+        // Kotlin decoratedSort order class for literal rows:
+        // 0 exact, 1 prefix, 2 strong fuzzy, 4 weak fuzzy
+        // (3 is the Kotlin-only catalog Tier 2.5).
+        function orderClassFor(preparedQuery, label, packageName) {
+            const tier = tierFor(preparedQuery, label);
+            if (tier <= 1) return tier;
+            if (!preparedQuery.terms.length) return 2;
+            const detail = appScorePreparedDetail(preparedQuery, {
+                labelTarget: prepareTarget(label, false),
+                packageTarget: prepareTarget(packageName, true),
+                labelFullLower: label.toLowerCase(),
+            });
+            return detail !== null && detail.strong ? 2 : 4;
         }
         function packageOf(item) {
             if (item.package) return item.package;
@@ -1179,20 +1239,24 @@
             const ranked = [];
             for (const entry of entries) {
                 const cached = preparedItem(entry.item);
-                const score = appScorePrepared(
+                const detail = appScorePreparedDetail(
                     preparedQuery, cached);
-                if (score === null) continue;
+                if (detail === null) continue;
+                const tier = tierForLower(
+                    preparedQuery, cached.labelFullLower);
                 ranked.push({
                     item: entry.item,
                     index: entry.index,
-                    score,
-                    tier: tierForLower(
-                        preparedQuery, cached.labelFullLower),
+                    score: detail.score,
+                    tier,
+                    orderClass: tier <= 1 ? tier
+                        : !preparedQuery.terms.length ? 2
+                        : detail.strong ? 2 : 4,
                     labelLower: cached.labelFullLower,
                 });
             }
             ranked.sort((a, b) =>
-                a.tier - b.tier ||
+                a.orderClass - b.orderClass ||
                 b.score - a.score ||
                 a.index - b.index ||
                 a.labelLower.localeCompare(b.labelLower) ||
@@ -1201,7 +1265,7 @@
             return ranked;
         }
         return {prepareQuery, appScore, tierFor, packageOf,
-            rankEntries};
+            orderClassFor, rankEntries};
     })();
     // === search-ranking scorer end ===
     function initialOf(label) {

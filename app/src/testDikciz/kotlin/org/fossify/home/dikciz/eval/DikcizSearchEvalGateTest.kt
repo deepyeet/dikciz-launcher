@@ -5,8 +5,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * P5a-E4 full gate suite (541 cases: 329 dev + 212 held-out,
- * P5a-F1 counts).
+ * P5a-E4 full gate suite (557 cases: 345 dev + 212 held-out).
+ * AN-F1 B2: the 8 non-independent alias synonyms are Dev
+ * Cat D-ext cases, never held-out evidence; held-out is the
+ * pure 212 window set (12 B + 200 H) under strict
+ * 0-mismatch aggregate locking (expectedFailCount +
+ * ledgerSha256, no curated-mismatch allowance).
  * Held-out firewall: aggregate metrics only; individual held-out
  * failures print only with -Ddikciz.eval.verboseHeldOut=true
  * (E6-only; opening them forces seed/case rotation per spec).
@@ -50,10 +54,10 @@ class DikcizSearchEvalGateTest {
         System.getProperty("dikciz.eval.writeSnapshot") == "true"
 
     @Test
-    fun fullCorpusIs541CasesWithLockedBaseline() {
-        assertEquals(329, devOutcomes.size)
+    fun fullCorpusIs557CasesWithLockedBaseline() {
+        assertEquals(345, devOutcomes.size)
         assertEquals(212, heldOutOutcomes.size)
-        assertEquals(541, summary.totalCases)
+        assertEquals(557, summary.totalCases)
         assertEquals(0, summary.capViolations)
         println(DikcizSearchEvalMetrics.summaryMarkdown(summary))
         println(
@@ -70,10 +74,9 @@ class DikcizSearchEvalGateTest {
             }
         }
         if (writeSnapshotMode()) {
-            val existingLedger = runCatching {
-                DikcizSearchEvalHarness.loadSnapshot()
-                    .jsParityDivergenceLedger
-            }.getOrDefault(emptyList())
+            // AN-F1 B3: jsParityDivergenceLedger is strictly
+            // empty; catalog-only divergences go through the
+            // CATALOG_ALIAS_KOTLIN_ONLY exclusion verifier.
             val snapshot = DikcizSearchEvalMetrics.buildSnapshot(
                 corpusVersion = dev.corpusVersion,
                 recordedAtCommit = System.getProperty(
@@ -82,7 +85,7 @@ class DikcizSearchEvalGateTest {
                 summary = summary,
                 devOutcomes = devOutcomes,
                 heldOutOutcomes = heldOutOutcomes,
-                jsDivergences = existingLedger,
+                jsDivergences = emptyList(),
             )
             DikcizSearchEvalHarness.writeSnapshot(snapshot)
             println(
@@ -138,19 +141,65 @@ class DikcizSearchEvalGateTest {
                 heldFailing.map { it.case.id },
             ),
         )
-        // Aggregate-only held-out failure messages (B2 firewall).
+        // Strict 0-mismatch locking (AN-F1 B2): dev curated
+        // ledger exact; held-out locked aggregate-only by
+        // expectedFailCount + ledgerSha256 above (any change
+        // to the failing set breaks the hash). No runtime
+        // curated-mismatch allowance remains, and held-out
+        // cases are never identified individually.
         val devCurated = DikcizSearchEvalHarness
             .curatedLedgerFailures(devOutcomes)
-        val heldCuratedCount = DikcizSearchEvalHarness
-            .curatedLedgerFailures(heldOutOutcomes).size
         assertTrue(
             "curated ledger drift (dev):\n" +
-                devCurated.joinToString("\n") +
-                "\nheld-out curated mismatches: $heldCuratedCount" +
-                " (aggregate only; do not inspect individual " +
-                "held-out failures)",
-            devCurated.isEmpty() && heldCuratedCount == 0,
+                devCurated.joinToString("\n"),
+            devCurated.isEmpty(),
         )
+        // AN-F1 B3: divergence ledger strictly empty, and
+        // every CATALOG_ALIAS_KOTLIN_ONLY exclusion carries
+        // measured evidence matching the locked snapshot.
+        // Conditions (2) disabled-Kotlin == JS top-1 and
+        // (3) JS desired are verified by
+        // scripts/check-eval-js-parity.mjs; (1) channel/tier,
+        // (3) Kotlin desired, and (4) count <= 3 here.
+        assertTrue(
+            "jsParityDivergenceLedger must be [] (AN-F1 B3)",
+            snapshot.jsParityDivergenceLedger.isEmpty(),
+        )
+        val measuredExclusions = devOutcomes
+            .mapNotNull { it.catalogExclusion }
+            .sortedBy { it.id }
+        assertEquals(
+            "jsParityCatalogExclusions drift",
+            snapshot.jsParityCatalogExclusions
+                .sortedBy { it.id },
+            measuredExclusions,
+        )
+        assertTrue(
+            "CATALOG_ALIAS_KOTLIN_ONLY exclusions " +
+                "${measuredExclusions.size} > 3 (E6 sign-off)",
+            measuredExclusions.size <= 3,
+        )
+        for (exclusion in measuredExclusions) {
+            assertEquals(
+                "exclusion class ${exclusion.id}",
+                "CATALOG_ALIAS_KOTLIN_ONLY",
+                exclusion.exclusionClass,
+            )
+            assertEquals(
+                "exclusion top1 channel ${exclusion.id}",
+                "CATALOG_ALIAS",
+                exclusion.kotlinTop1Channel,
+            )
+            assertEquals(
+                "exclusion top1 tier ${exclusion.id}",
+                3,
+                exclusion.kotlinTop1Tier,
+            )
+            assertTrue(
+                "exclusion desired ${exclusion.id}",
+                exclusion.kotlinDesiredMet,
+            )
+        }
         // JS divergence ledger Kotlin side must match measured
         // Kotlin outcomes; JS side is verified by
         // scripts/check-eval-js-parity.mjs. Ledger entries are

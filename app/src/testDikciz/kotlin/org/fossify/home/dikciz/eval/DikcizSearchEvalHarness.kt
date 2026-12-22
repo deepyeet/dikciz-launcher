@@ -1,32 +1,24 @@
 package org.fossify.home.dikciz.eval
 
 import java.io.File
-import org.fossify.home.dikciz.DikcizFrecencyMath
+import org.fossify.home.dikciz.DikcizAliasCatalog
+import org.fossify.home.dikciz.DikcizCatalogAliasEntry
 import org.fossify.home.dikciz.DikcizFrecencyScoring
 import org.fossify.home.dikciz.DikcizFuzzySearch
-import org.fossify.home.dikciz.DikcizRankingComponents
+import org.fossify.home.dikciz.DikcizNewInstallTracker
 import org.fossify.home.dikciz.DikcizSearchScoreBreakdown
 import org.json.JSONObject
-import kotlin.math.ln
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.roundToInt
 
 /**
  * P5a-E3 harness engine + shipped-production adapter.
  *
- * Zero production edits: ranking order comes from production
- * [DikcizFrecencyScoring.rankSearchMatchingBy] and text
- * breakdowns from production [DikcizFuzzySearch.explainApp].
- * `explainSearchMatching` itself cannot run on the JVM unit-test
- * classpath (it dereferences Android ComponentName packageName /
- * flattenToString, which the mockable android.jar stubs to null),
- * so ranking prior components are recomputed here from the
- * documented decoratedSort formula using production constants,
- * and every case cross-checks that sorting by the recomputed
- * keys reproduces the production order exactly. Any drift
- * between this replica and production fails the case loudly
- * instead of silently measuring a replica.
+ * Ranking order and breakdowns come from production
+ * [DikcizFrecencyScoring.explainSearchMatchingBy] (the
+ * generic twin of the drawer path), including Tier 2.5
+ * catalog aliases loaded from the real production asset
+ * and the unified 2-slope prior. Every case cross-checks
+ * that sorting by the breakdown keys reproduces the
+ * production order exactly.
  */
 internal interface DikcizSearchEvalAdapter {
     fun scoreApp(query: String, label: String, packageName: String): Int?
@@ -39,6 +31,19 @@ internal interface DikcizSearchEvalAdapter {
     ): DikcizSearchScoreBreakdown
 
     fun rankApps(
+        candidates: List<EvalCandidate>,
+        query: String,
+    ): List<Pair<EvalCandidate, DikcizSearchScoreBreakdown>>
+
+    /**
+     * AN-F1 B3 anti-hiding ranking: catalogAliasesEnabled
+     * = false (empty catalog for every candidate, including
+     * pool-override aliases). A CATALOG_ALIAS_KOTLIN_ONLY
+     * exclusion is valid only if this top-1 equals the JS
+     * top-1, proving no pure-text divergence hides behind
+     * the catalog.
+     */
+    fun rankAppsWithoutCatalog(
         candidates: List<EvalCandidate>,
         query: String,
     ): List<Pair<EvalCandidate, DikcizSearchScoreBreakdown>>
@@ -90,8 +95,21 @@ internal object ShippedProductionEvalAdapter : DikcizSearchEvalAdapter {
     override fun rankApps(
         candidates: List<EvalCandidate>,
         query: String,
-    ): List<Pair<EvalCandidate, DikcizSearchScoreBreakdown>> {
-        val ordered = DikcizFrecencyScoring.rankSearchMatchingBy(
+    ): List<Pair<EvalCandidate, DikcizSearchScoreBreakdown>> =
+        rankApps(candidates, query, catalogEnabled = true)
+
+    override fun rankAppsWithoutCatalog(
+        candidates: List<EvalCandidate>,
+        query: String,
+    ): List<Pair<EvalCandidate, DikcizSearchScoreBreakdown>> =
+        rankApps(candidates, query, catalogEnabled = false)
+
+    private fun rankApps(
+        candidates: List<EvalCandidate>,
+        query: String,
+        catalogEnabled: Boolean,
+    ): List<Pair<EvalCandidate, DikcizSearchScoreBreakdown>> =
+        DikcizFrecencyScoring.explainSearchMatchingBy(
             candidates,
             query,
             label = { it.label },
@@ -102,23 +120,25 @@ internal object ShippedProductionEvalAdapter : DikcizSearchEvalAdapter {
             contextMultiplier = { it.contextMultiplier },
             aliasMatch = { it.userAlias },
             extraText = { it.extraText },
+            catalogAliases = { candidate ->
+                if (!catalogEnabled) {
+                    emptyList()
+                } else if (candidate.catalogAliases.isNotEmpty()) {
+                    candidate.catalogAliases.map { term ->
+                        DikcizCatalogAliasEntry(term)
+                    }
+                } else {
+                    catalogByPackage[
+                        DikcizAliasCatalog.basePackageName(
+                            candidate.packageName,
+                        )
+                    ].orEmpty()
+                }
+            },
+            newInstallDecay = { it.newInstallPrior },
+            graphAffinity = { it.graphPrior },
+            queryAffinity = { it.queryLearningPrior },
         )
-        return ordered.map { candidate ->
-            val text = explainApp(
-                query,
-                candidate.label,
-                candidate.packageName,
-                candidate.extraText,
-                candidate.userAlias,
-            )
-            val ranking = rankingComponents(candidate, query, text)
-            candidate to text.copy(
-                ranking = ranking,
-                effectiveSearchScore = text.text.textScore +
-                    ranking.priorBonus,
-            )
-        }
-    }
 
     override fun rankAppsWithContext(
         context: ReplayContext,
@@ -129,23 +149,72 @@ internal object ShippedProductionEvalAdapter : DikcizSearchEvalAdapter {
     override fun rankBarSnapshot(
         context: ReplayContext,
         barSize: Int,
-    ): List<EvalCandidate> = context.appStates.values
-        .sortedWith(
-            compareBy<ReplayAppState> { it.pinIndex ?: Int.MAX_VALUE }
-                .thenByDescending { it.frecencyScore }
-                .thenBy(String.CASE_INSENSITIVE_ORDER) {
-                    it.candidate.label
+    ): List<EvalCandidate> {
+        val ranked = context.appStates.values
+            .sortedWith(
+                compareBy<ReplayAppState> { it.pinIndex ?: Int.MAX_VALUE }
+                    .thenByDescending { it.frecencyScore }
+                    .thenBy(String.CASE_INSENSITIVE_ORDER) {
+                        it.candidate.label
+                    }
+                    .thenBy { it.candidate.component },
+            )
+        val bar = ranked.take(barSize).toMutableList()
+        // Add 4 tail slot: a qualifying fresh install occupies
+        // only slot K-1, displacing its previous occupant;
+        // slots 0..K-2 never move.
+        if (barSize >= 2) {
+            val visibleHead = bar.dropLast(1)
+                .map { it.candidate.packageName }
+                .toSet()
+            val tail = DikcizNewInstallTracker.tailSlotCandidate(
+                ranked.map { state ->
+                    DikcizNewInstallTracker.TailCandidate(
+                        packageName = state.candidate.packageName,
+                        decay = newInstallDecay(context, state),
+                        ageMinutes = (
+                            context.nowMin - state.installedAtMin
+                            ).toDouble(),
+                        launchesSinceInstall =
+                            state.launchMinutes.size,
+                    )
+                },
+                alreadyVisible = visibleHead,
+            )
+            if (tail != null &&
+                bar.lastOrNull()?.candidate?.packageName !=
+                tail.packageName
+            ) {
+                val state = ranked.first {
+                    it.candidate.packageName == tail.packageName
                 }
-                .thenBy { it.candidate.component },
-        )
-        .take(barSize)
-        .map { state ->
+                if (bar.size == barSize) bar.removeAt(bar.lastIndex)
+                bar.add(state)
+            }
+        }
+        return bar.map { state ->
             state.candidate.copy(
                 frecency = state.frecencyScore,
                 pinIndex = state.pinIndex,
                 contextMultiplier = state.contextMultiplier,
             )
         }
+    }
+
+    private fun newInstallDecay(
+        context: ReplayContext,
+        state: ReplayAppState,
+    ): Double = DikcizNewInstallTracker.decayFromTimestamps(
+        // Replay epoch shifted +43200 min so t=0 installs are
+        // not the tracker's unknown-install sentinel (0 ms):
+        // pre-existing apps (-43200) land exactly on the
+        // launcher first run and never boost; installs at or
+        // after t=0 are fresh.
+        firstInstallMs = (state.installedAtMin + 43_200L) * 60_000L,
+        launcherFirstRunMs = 0L,
+        nowMs = (context.nowMin + 43_200L) * 60_000L,
+        launchesSinceInstall = state.launchMinutes.size,
+    )
 
     private fun contextCandidates(
         context: ReplayContext,
@@ -154,51 +223,32 @@ internal object ShippedProductionEvalAdapter : DikcizSearchEvalAdapter {
             frecency = state.frecencyScore,
             pinIndex = state.pinIndex,
             contextMultiplier = state.contextMultiplier,
+            newInstallPrior = newInstallDecay(context, state),
         )
     }
 
     /**
-     * Replica of production decoratedSort prior math, using
-     * production constants. Cross-checked against production
-     * order on every case by the harness.
+     * The real production catalog asset, parsed by the
+     * production parser. The garbage gate therefore measures
+     * the full loaded catalog over core-512, not a mock.
      */
-    internal fun rankingComponents(
-        candidate: EvalCandidate,
-        query: String,
-        text: DikcizSearchScoreBreakdown,
-    ): DikcizRankingComponents {
-        val tier = text.ranking.tier
-        val context = candidate.contextMultiplier.coerceIn(
-            1.0,
-            DikcizFrecencyMath.MAXIMUM_CONTEXT_MULTIPLIER,
-        )
-        val priorApplies = tier == 2 && query.trim().isNotEmpty()
-        val frecencyBonus = if (priorApplies) {
-            min(
-                DikcizFrecencyScoring.MAX_FRECENCY_BONUS,
-                (2.0 * ln(1.0 + max(0.0, candidate.frecency)))
-                    .roundToInt(),
+    internal val catalogByPackage:
+        Map<String, List<DikcizCatalogAliasEntry>> by lazy {
+            val candidates = listOf(
+                "src/dikciz/assets/search/app-aliases.json",
+                "app/src/dikciz/assets/search/app-aliases.json",
             )
-        } else {
-            0
+            val file = candidates.map { File(it) }
+                .firstOrNull { it.isFile }
+                ?: throw IllegalStateException(
+                    "app-aliases.json not found",
+                )
+            val result = DikcizAliasCatalog.parse(file.readText())
+            check(result.rejection == null) {
+                "production catalog rejected: ${result.rejection}"
+            }
+            result.byPackage
         }
-        val contextBonus = if (priorApplies) {
-            (10.0 * ln(context)).roundToInt()
-        } else {
-            0
-        }
-        return DikcizRankingComponents(
-            tier = tier,
-            frecencyBonus = frecencyBonus,
-            contextBonus = contextBonus,
-            priorBonus = min(
-                DikcizFrecencyScoring.MAX_PRIOR_BONUS,
-                frecencyBonus + contextBonus,
-            ),
-            pinIndex = candidate.pinIndex,
-            effectiveFrecency = candidate.frecency * context,
-        )
-    }
 }
 
 internal class DikcizSearchEvalHarness(
@@ -357,12 +407,49 @@ internal class DikcizSearchEvalHarness(
             } else {
                 null
             },
+            catalogExclusion = case.jsParityExclusionClass
+                ?.let { exclusionClass ->
+                    val top = ranked.firstOrNull()
+                    CatalogExclusionEvidence(
+                        id = case.id,
+                        exclusionClass = exclusionClass,
+                        kotlinTop1 = top?.first?.packageName,
+                        kotlinTop1Channel =
+                            top?.second?.channel?.name,
+                        kotlinTop1Tier =
+                            top?.second?.ranking?.tier,
+                        kotlinCatalogDisabledTop1 = adapter
+                            .rankAppsWithoutCatalog(
+                                candidates,
+                                query,
+                            )
+                            .firstOrNull()?.first?.packageName,
+                        kotlinDesiredMet = failures.isEmpty(),
+                    )
+                },
         )
     }
 
     private val replicaComparator =
         compareBy<Pair<EvalCandidate, DikcizSearchScoreBreakdown>> {
-            it.second.ranking.tier
+            // Production order class: exact 0, prefix/user
+            // alias 1, strong literal 2, catalog Tier 2.5 3,
+            // weak literal 4 (empty query stays class 2).
+            val breakdown = it.second
+            when {
+                breakdown.ranking.tier == 0 -> 0
+                breakdown.ranking.tier == 1 -> 1
+                breakdown.channel ==
+                    org.fossify.home.dikciz.DikcizMatchChannel
+                        .CATALOG_ALIAS -> 3
+                breakdown.text.textScore == 0 -> 2
+                breakdown.text.textScore >= 64 -> 2
+                breakdown.channel ==
+                    org.fossify.home.dikciz.DikcizMatchChannel
+                        .LABEL_WINDOW &&
+                    breakdown.text.textScore >= 52 -> 2
+                else -> 4
+            }
         }.thenByDescending { it.second.effectiveSearchScore }
             .thenBy { it.second.ranking.pinIndex ?: Int.MAX_VALUE }
             .thenByDescending { it.second.ranking.effectiveFrecency }
@@ -427,6 +514,22 @@ internal class DikcizSearchEvalHarness(
             ) {
                 failures.add("catalog miss $catalog")
             }
+            if (desired.expectedCatalogTierLabel != null) {
+                val row = ranked.firstOrNull {
+                    it.first.packageName == catalog
+                }
+                if (row != null &&
+                    row.second.ranking.tier >= 3 &&
+                    row.second.ranking.tierLabel !=
+                    desired.expectedCatalogTierLabel
+                ) {
+                    failures.add(
+                        "catalog tier ${row.second.ranking.tierLabel} " +
+                            "want ${desired.expectedCatalogTierLabel} " +
+                            "for $catalog",
+                    )
+                }
+            }
         }
         if (desired.maxPriorBonus != null) {
             for ((candidate, breakdown) in ranked) {
@@ -466,39 +569,18 @@ internal class DikcizSearchEvalHarness(
     }
 
     /**
-     * B3 loud failure: fields the shipped adapter does not
-     * consume (graph/newInstall/queryLearning priors,
-     * catalogAliases, expectedCatalogTierLabel) must be listed
-     * in the case's acknowledgedInertInputs. An unacknowledged
-     * inert field fails the case instead of letting its PASS be
-     * read as evidence about a mechanism that never ran. P5b
-     * adapter wiring (Add3/Add4/Add6) removes the acknowledgment
-     * and re-baselines in the same PR.
+     * B3 loud failure, now fully wired: graph/newInstall/
+     * queryLearning priors, catalogAliases and
+     * expectedCatalogTierLabel are all consumed by the
+     * shipped adapter (Add 6 + Add 4 + unified prior), so
+     * no input is inert. A stale acknowledgment in the
+     * corpus fails loudly instead of silently persisting.
      */
     internal fun unacknowledgedInertInputs(
         case: EvalCase,
-    ): List<String> {
-        val inert = mutableSetOf<String>()
-        for (override in case.poolOverrides) {
-            if (override.graphPrior != null) inert.add("graphPrior")
-            if (override.newInstallPrior != null) {
-                inert.add("newInstallPrior")
-            }
-            if (override.queryLearningPrior != null) {
-                inert.add("queryLearningPrior")
-            }
-            if (override.catalogAliases.isNotEmpty()) {
-                inert.add("catalogAliases")
-            }
-        }
-        if (case.desired.expectedCatalogTierLabel != null) {
-            inert.add("expectedCatalogTierLabel")
-        }
-        return (inert - case.acknowledgedInertInputs.toSet()).map {
-            "unacknowledged inert input $it: shipped adapter " +
-                "does not consume it; acknowledge explicitly in " +
-                "acknowledgedInertInputs or wire the P5b adapter"
-        }
+    ): List<String> = case.acknowledgedInertInputs.map {
+        "stale inert-input acknowledgment $it: the shipped " +
+            "adapter consumes it now; remove the acknowledgment"
     }
 
     fun evaluateDev(corpus: EvalCorpus): List<CaseOutcome> {
