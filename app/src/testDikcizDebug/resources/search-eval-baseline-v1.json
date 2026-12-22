@@ -16,8 +16,8 @@
   "knownFailCount": 117,
   "devWindowTop1": 0.7723,
   "capViolations": 0,
-  "latency512P95Us": 720,
-  "heldOutCases": 220,
+  "latency512P95Us": 711,
+  "heldOutCases": 212,
   "garbage": {
    "c3Violations": 0,
    "c1FalsePositivePairs": 0,
@@ -36,7 +36,7 @@
    "c3Cases": 16,
    "c1CleanCases": 24
   },
-  "devCases": 337,
+  "devCases": 345,
   "steadyStateChurn": {
    "avgSlotChurn": 0.06,
    "snapshots": 21,
@@ -44,32 +44,24 @@
    "peakSlotChurn": 0.2
   },
   "desiredPassCount": 440,
-  "latency512MedianUs": 695,
+  "latency512MedianUs": 694,
   "mrrOverall": 0.8146,
   "recallAt5": 0.937,
   "heldOutWindowTop1": 0.75,
   "totalCases": 557,
   "top1Overall": 0.7689
  },
+ "jsParityCatalogExclusions": [{
+  "kotlinDesiredMet": true,
+  "exclusionClass": "CATALOG_ALIAS_KOTLIN_ONLY",
+  "kotlinCatalogDisabledTop1": "com.synth100.cloud.manager",
+  "kotlinTop1": "com.google.android.GoogleCamera",
+  "kotlinTop1Channel": "CATALOG_ALIAS",
+  "id": "garb-c3-09-cmr",
+  "kotlinTop1Tier": 3
+ }],
  "schemaVersion": 1,
- "jsParityDivergenceLedger": [
-  {
-   "id": "garb-c3-09-cmr",
-   "kotlin": {
-    "targetMatched": null,
-    "forbiddenPresent": false,
-    "top1": "com.google.android.GoogleCamera",
-    "anyMatch": true
-   },
-   "js": {
-    "top1": "com.synth100.cloud.manager",
-    "anyMatch": true,
-    "targetMatched": null,
-    "forbiddenPresent": false
-   },
-   "targetFixUnit": "P5b-Add6-catalog-kotlin-only"
-  }
- ],
+ "jsParityDivergenceLedger": [],
  "corpusVersion": "1.0.0",
  "heldOutKnownFailSummary": {
   "expectedFailCount": 53,
@@ -493,12 +485,6 @@
    "forbiddenPresent": null,
    "top1": null,
    "anyMatch": false
-  },
-  "garb-c3-09-cmr": {
-   "targetMatched": null,
-   "forbiddenPresent": false,
-   "top1": "com.google.android.GoogleCamera",
-   "anyMatch": true
   },
   "win-10-apoyify": {
    "targetMatched": true,
@@ -955,5 +941,5 @@
    "id": "win-16-vsm"
   }
  ],
- "recordedAtCommit": "d5df655"
+ "recordedAtCommit": "155b1d1"
 }
