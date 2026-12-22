@@ -721,13 +721,12 @@ internal object DikcizFrecencyScoring {
                 val fuzzy = prepared.appScore(
                     label(item), packageName(item),
                 )
-                val floored = aliasFlooredScore(
-                    fuzzy, aliasMatch(item), prepared.isEmpty,
-                )
                 val textScore = catalogAdmittedScore(
-                    prepared, item, fuzzy, floored,
-                    aliasMatch(item), label(item),
-                    packageName(item), "",
+                    prepared, item, fuzzy,
+                    aliasMatch(item),
+                    CatalogCandidateText(
+                        label(item), packageName(item), "",
+                    ),
                     catalogAliases(item), catalogOnly,
                     strongLiteral,
                 ) ?: Int.MIN_VALUE
@@ -859,13 +858,13 @@ internal object DikcizFrecencyScoring {
                     extraText(item).takeIf { it.isNotBlank() }
                         ?.let { text -> prepared.extraTextScore(text) },
                 )
-                val floored = aliasFlooredScore(
-                    fuzzy, aliasMatch(item), prepared.isEmpty,
-                )
                 val textScore = catalogAdmittedScore(
-                    prepared, item, fuzzy, floored,
-                    aliasMatch(item), label(item),
-                    packageName(item), extraText(item),
+                    prepared, item, fuzzy,
+                    aliasMatch(item),
+                    CatalogCandidateText(
+                        label(item), packageName(item),
+                        extraText(item),
+                    ),
                     catalogAliases(item), catalogOnly,
                     strongLiteral,
                 )
@@ -1061,25 +1060,32 @@ internal object DikcizFrecencyScoring {
      * order class. The channel-detail strength recompute
      * runs only in the ambiguous score band.
      */
+    private data class CatalogCandidateText(
+        val label: String,
+        val packageName: String,
+        val extraText: String,
+    )
+
     private fun <T> catalogAdmittedScore(
         prepared: DikcizFuzzySearch.PreparedQuery,
         item: T,
         fuzzy: Int?,
-        floored: Int?,
         aliasMatched: Boolean,
-        itemLabel: String,
-        itemPackage: String,
-        itemExtraText: String,
+        text: CatalogCandidateText,
         aliases: List<DikcizCatalogAliasEntry>,
         catalogOnly: MutableSet<T>,
         strongLiteral: MutableSet<T>,
     ): Int? {
+        val floored = aliasFlooredScore(
+            fuzzy, aliasMatched, prepared.isEmpty,
+        )
         if (prepared.isEmpty || aliasMatched) return floored
         val strong = fuzzy != null && (
             fuzzy >= DikcizFuzzySearch.STRONG_LITERAL_MIN_SCORE ||
                 (fuzzy >= DikcizFuzzySearch.WINDOW_STRONG_MIN_SCORE &&
                     prepared.isStrongLiteral(
-                        itemLabel, itemPackage, itemExtraText,
+                        text.label, text.packageName,
+                        text.extraText,
                     ))
             )
         if (strong) {
