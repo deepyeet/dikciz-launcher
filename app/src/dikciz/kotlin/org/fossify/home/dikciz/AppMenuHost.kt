@@ -142,10 +142,15 @@ internal fun DikcizHomeActivity.showAppMenu(
     onCategoryMove: (() -> Unit)? = null,
     onMoveToPage: (() -> Unit)? = null,
 ) {
+    // P2.2-F1: non-home surfaces place onto the target page
+    // (explicit pageId, else selected page); its lock state must
+    // reach the model or Add to Home stays enabled on a locked
+    // page. Callers may also pass widget-lock state; OR both.
+    val effectiveIsPageLocked = isPageLocked || isTargetPageLocked(pageId)
     // A-14: locked/safe never silently swallows the press — the
     // popup opens with editing actions disabled, plus a tactile
     // pulse so the state is felt, not just seen.
-    if (isPageLocked || isSafeMode) {
+    if (effectiveIsPageLocked || isSafeMode) {
         anchorView?.performHapticFeedback(
             HapticFeedbackConstants.LONG_PRESS,
         )
@@ -174,7 +179,7 @@ internal fun DikcizHomeActivity.showAppMenu(
         pageId = pageId,
         widgetId = widgetId,
         categoryId = categoryId,
-        isPageLocked = isPageLocked,
+        isPageLocked = effectiveIsPageLocked,
         isSafeMode = isSafeMode,
         isSystemApp = isSystem,
         canUninstall = !isSystem,
@@ -430,5 +435,15 @@ internal fun DikcizHomeActivity.showHomeTileAppMenu(
         isPageLocked = isPageLocked || widget.locked,
         onEdit = { showWidgetEditActions(widget, anchorView) },
         onRemove = { deleteTopLevelWidget(widget.id) },
+    )
+}
+
+/** P2.2-F1: lock state of the Add-to-Home placement target. */
+internal fun DikcizHomeActivity.isTargetPageLocked(pageId: String?): Boolean {
+    val configuration = homeConfiguration ?: return true
+    return resolveTargetPageLocked(
+        pageId = pageId,
+        pages = configuration.pages.map { it.id to it.locked },
+        selectedPageId = configuration.selectedPageID,
     )
 }

@@ -119,4 +119,39 @@ class AppSurfacePopupWiringTest {
         assertTrue(catalogue.contains("loadAllProfiles"))
         assertTrue(catalogue.contains("getActivityList"))
     }
+
+    @Test
+    fun addToHomeHostGuardAndTargetLockWiring() {
+        // P2.2-F1: showAppMenu ORs caller widget-lock with the
+        // placement target page lock; host add/pin entrypoints
+        // fail closed before any config mutation.
+        val host = source("AppMenuHost.kt")
+        assertTrue(
+            host.contains(
+                "isPageLocked || isTargetPageLocked(pageId)",
+            ),
+        )
+        assertTrue(host.contains("effectiveIsPageLocked"))
+        val activity = source("DikcizHomeActivity.kt")
+        assertTrue(activity.contains("fun layoutMutationBlocked"))
+        val add = activity.substringAfter(
+            "internal fun addAppShortcut(\n        target:",
+        ).substringBefore("internal fun appShortcutComponent")
+        assertTrue(
+            add.indexOf("layoutMutationBlocked(target.pageID)") in
+                0 until add.indexOf("insertWidget"),
+        )
+        val pin = activity.substringAfter(
+            "internal fun addShortcutTile(",
+        ).substringBefore("internal fun isForceStopAvailable")
+        assertTrue(
+            pin.indexOf("layoutMutationBlocked(page.id)") in
+                0 until pin.indexOf("insertWidget"),
+        )
+        // A-14 feedback strings, never silent.
+        assertTrue(
+            activity.contains("frecency_app_menu_page_locked"),
+        )
+        assertTrue(activity.contains("frecency_app_menu_safe_mode"))
+    }
 }

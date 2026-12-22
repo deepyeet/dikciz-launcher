@@ -197,9 +197,10 @@ internal object AppActionMenuBuilder {
             AppQuickActionItem(
                 AppQuickAction.HOME_TOGGLE,
                 AppMenuSemanticIds.HOME_TOGGLE,
-                // Remove is page-editing (locked/safe blocks it);
-                // Add to Home is blocked only by safe mode.
-                enabled = if (isOnHome) !editingBlocked else !request.isSafeMode,
+                // Scope 1 layout mutation (E6 P2.2-F1): Remove and
+                // Add to Home both mutate the target page layout,
+                // so locked target page or safe mode blocks both.
+                enabled = !editingBlocked,
                 isRemove = isOnHome,
             ),
         )
@@ -298,4 +299,19 @@ internal object AppActionMenuBuilder {
             actions = actions,
         )
     }
+}
+
+/**
+ * P2.2-F1 target-page lock resolution: an explicit [pageId] wins,
+ * otherwise the selected page is the placement target. Missing
+ * page/config fails closed (locked) so Add to Home never mutates
+ * an unknown page.
+ */
+internal fun resolveTargetPageLocked(
+    pageId: String?,
+    pages: List<Pair<String, Boolean>>,
+    selectedPageId: String?,
+): Boolean {
+    val targetId = pageId ?: selectedPageId ?: return true
+    return pages.firstOrNull { it.first == targetId }?.second ?: true
 }

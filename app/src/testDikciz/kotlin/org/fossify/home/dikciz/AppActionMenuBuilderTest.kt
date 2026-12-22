@@ -92,11 +92,12 @@ class AppActionMenuBuilderTest {
                 .first { it.action == AppQuickAction.HOME_TOGGLE }.enabled,
         )
         assertFalse(lockedRemove.shortcutPinEnabled)
-        // Add to Home survives page lock, not safe mode.
+        // P2.2-F1: Add to Home is Scope 1; locked target page
+        // blocks it exactly like Remove and shortcut pin.
         val lockedAdd = AppActionMenuBuilder.buildPopup(
             request(AppSurface.DRAWER_ROW, isPageLocked = true),
         )
-        assertTrue(
+        assertFalse(
             lockedAdd.quickActions
                 .first { it.action == AppQuickAction.HOME_TOGGLE }.enabled,
         )
@@ -212,5 +213,96 @@ class AppActionMenuBuilderTest {
             AppMenuSemanticIds.ALL.size,
             AppMenuSemanticIds.ALL.toSet().size,
         )
+    }
+
+    @Test
+    fun addToHomeDisabledOnLockedTargetPageAllNonHomeSurfaces() {
+        // P2.2-F1 (N3): all 5 non-home surfaces disable Add to
+        // Home when the target page is locked, and the model
+        // carries the locked notice state (B8 renders it).
+        for (surface in listOf(
+            AppSurface.DRAWER_ROW,
+            AppSurface.FRECENT_DOCK,
+            AppSurface.SUGGESTIONS_OR_FREQUENT,
+            AppSurface.CATEGORIES_TILE,
+            AppSurface.HTML_WIDGET_CELL,
+        )) {
+            val popup = AppActionMenuBuilder.buildPopup(
+                request(surface, isPageLocked = true),
+            )
+            val toggle = popup.quickActions
+                .first { it.action == AppQuickAction.HOME_TOGGLE }
+            assertFalse(surface.name, toggle.isRemove)
+            assertFalse(surface.name, toggle.enabled)
+            assertTrue(surface.name, popup.isPageLocked)
+            assertFalse(surface.name, popup.shortcutPinEnabled)
+            // Scope 2 stays enabled on the same popup.
+            assertTrue(
+                surface.name,
+                popup.quickActions
+                    .first { it.action == AppQuickAction.APP_INFO }.enabled,
+            )
+            assertTrue(
+                surface.name,
+                popup.quickActions
+                    .first { it.action == AppQuickAction.MORE }.enabled,
+            )
+        }
+    }
+
+    @Test
+    fun scopeMatrixLockedAndSafeKeepFrecencyTogglesEnabled() {
+        // P2.2-F1 N2 pin: Scope 2 More-sheet frecency toggles
+        // stay enabled under locked/safe; only Edit (Scope 1)
+        // is disabled. Checked under both states.
+        for (locked in listOf(true, false)) {
+            val more = AppActionMenuBuilder.buildMore(
+                request(
+                    AppSurface.HOME_TILE,
+                    isPageLocked = locked,
+                    isSafeMode = !locked,
+                    flags = AppFrecencyFlags(canForceStop = true),
+                ),
+            )
+            for (action in listOf(
+                AppMoreAction.PIN,
+                AppMoreAction.DEMOTE,
+                AppMoreAction.DONT_LEARN,
+                AppMoreAction.PROJECT_TRAY,
+                AppMoreAction.HIDE,
+                AppMoreAction.ARCHIVE,
+                AppMoreAction.FORCE_STOP,
+            )) {
+                assertTrue(
+                    "$action locked=$locked",
+                    more.actions.first { it.action == action }.enabled,
+                )
+            }
+            assertFalse(
+                "EDIT locked=$locked",
+                more.actions
+                    .first { it.action == AppMoreAction.EDIT }.enabled,
+            )
+        }
+    }
+
+    @Test
+    fun targetPageLockResolutionExplicitSelectedAndMissing() {
+        val pages = listOf("home" to true, "work" to false)
+        // Explicit unlocked target wins over locked selected page.
+        assertFalse(
+            resolveTargetPageLocked("work", pages, "home"),
+        )
+        // Explicit locked target wins over unlocked selected page.
+        assertTrue(
+            resolveTargetPageLocked("home", pages, "work"),
+        )
+        // Null pageId resolves to the selected page.
+        assertTrue(resolveTargetPageLocked(null, pages, "home"))
+        assertFalse(resolveTargetPageLocked(null, pages, "work"))
+        // No pages / unknown page / no selection: fail closed.
+        assertTrue(resolveTargetPageLocked(null, emptyList(), null))
+        assertTrue(resolveTargetPageLocked("gone", pages, "work"))
+        assertTrue(resolveTargetPageLocked(null, pages, null))
     }
 }

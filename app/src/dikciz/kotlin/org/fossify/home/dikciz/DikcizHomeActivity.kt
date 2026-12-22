@@ -9289,6 +9289,31 @@ class DikcizHomeActivity : Activity() {
         return applications
     }
 
+
+    /**
+     * P2.2-F1 host fail-closed guard (Scope 1 layout mutation):
+     * adding/pinning a tile onto a locked target page or in safe
+     * mode mutates nothing and gives A-14 locked/safe feedback
+     * (toast + haptic), never a silent write or silent no-op.
+     * Returns true when the mutation is blocked.
+     */
+    internal fun layoutMutationBlocked(pageID: String?): Boolean {
+        if (!isSafeMode && !isTargetPageLocked(pageID)) return false
+        window.decorView.performHapticFeedback(
+            HapticFeedbackConstants.LONG_PRESS,
+        )
+        Toast.makeText(
+            this,
+            if (isSafeMode) {
+                R.string.frecency_app_menu_safe_mode
+            } else {
+                R.string.frecency_app_menu_page_locked
+            },
+            Toast.LENGTH_SHORT,
+        ).show()
+        return true
+    }
+
     internal fun addAppShortcut(pageID: String, application: DikcizLaunchableApp): Boolean {
         return addAppShortcut(
             target = WidgetInsertionTarget(pageID, pageWidgets(pageID).size),
@@ -9305,6 +9330,7 @@ class DikcizHomeActivity : Activity() {
         target: WidgetInsertionTarget,
         application: DikcizLaunchableApp,
     ): Boolean {
+        if (layoutMutationBlocked(target.pageID)) return false
         val configuration = homeConfiguration ?: return false
         val component = appShortcutComponent(application) ?: return false
         val title = application.label.take(configuration.limits.maxTitleCharacters).trim()
@@ -12192,6 +12218,7 @@ class DikcizHomeActivity : Activity() {
     ) {
         val configuration = homeConfiguration ?: return
         val page = configuration.selectedPage() ?: return
+        if (layoutMutationBlocked(page.id)) return
         // Android-pin first so the shortcut stays available;
         // failure to pin does not block the tile (tap falls
         // back honestly if the shortcut later disappears).
