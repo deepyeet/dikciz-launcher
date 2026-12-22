@@ -10,6 +10,7 @@ class AppActionMenuBuilderTest {
     private fun request(
         surface: AppSurface = AppSurface.DRAWER_ROW,
         isPageLocked: Boolean = false,
+        isWidgetLocked: Boolean = false,
         isSafeMode: Boolean = false,
         isSystemApp: Boolean = false,
         canUninstall: Boolean = true,
@@ -21,6 +22,7 @@ class AppActionMenuBuilderTest {
         label = "Example",
         surface = surface,
         isPageLocked = isPageLocked,
+        isWidgetLocked = isWidgetLocked,
         isSafeMode = isSafeMode,
         isSystemApp = isSystemApp,
         canUninstall = canUninstall,
@@ -284,6 +286,48 @@ class AppActionMenuBuilderTest {
                     .first { it.action == AppMoreAction.EDIT }.enabled,
             )
         }
+    }
+
+    @Test
+    fun widgetLockedPageUnlockedMatrix() {
+        // DR-1: widget locked, target page unlocked. Add to
+        // Home / Remove / shortcut-pin stay enabled and no
+        // page-locked notice is carried; Edit and the
+        // contextual chip (widget-editing axis) are disabled.
+        for (surface in listOf(
+            AppSurface.HOME_TILE,
+            AppSurface.GROUP_MEMBER,
+            AppSurface.SUGGESTIONS_OR_FREQUENT,
+            AppSurface.CATEGORIES_TILE,
+            AppSurface.HTML_WIDGET_CELL,
+        )) {
+            val request = request(surface, isWidgetLocked = true)
+            val popup = AppActionMenuBuilder.buildPopup(request)
+            val toggle = popup.quickActions
+                .first { it.action == AppQuickAction.HOME_TOGGLE }
+            assertTrue(surface.name, toggle.enabled)
+            assertTrue(surface.name, popup.shortcutPinEnabled)
+            assertFalse(surface.name, popup.isPageLocked)
+            popup.contextualChip?.let { chip ->
+                assertFalse(surface.name, chip.enabled)
+            }
+            val edit = AppActionMenuBuilder.buildMore(request)
+                .actions.firstOrNull { it.action == AppMoreAction.EDIT }
+            edit?.let { assertFalse(surface.name, it.enabled) }
+        }
+        // Chip/Edit surfaces really exercised above, not vacuous.
+        assertEquals(
+            AppQuickAction.CATEGORY_MOVE,
+            AppActionMenuBuilder.buildPopup(
+                request(AppSurface.CATEGORIES_TILE, isWidgetLocked = true),
+            ).contextualChip?.action,
+        )
+        assertEquals(
+            AppQuickAction.MOVE_TO_PAGE,
+            AppActionMenuBuilder.buildPopup(
+                request(AppSurface.GROUP_MEMBER, isWidgetLocked = true),
+            ).contextualChip?.action,
+        )
     }
 
     @Test

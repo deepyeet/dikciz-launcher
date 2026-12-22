@@ -4496,7 +4496,7 @@ class DikcizHomeActivity : Activity() {
                     return@setOnLongClickListener true
                 }
                 if (widget is AppHomeWidget) {
-                    showHomeTileAppMenu(widget, this, isPageLocked)
+                    showHomeTileAppMenu(widget, this)
                     return@setOnLongClickListener true
                 }
                 if (isEditingLocked) {
@@ -4715,7 +4715,7 @@ class DikcizHomeActivity : Activity() {
             background = getDrawable(R.drawable.dikciz_drawer_row)
             setOnLongClickListener {
                 if (widget is AppHomeWidget) {
-                    showHomeTileAppMenu(widget, widgetView, false)
+                    showHomeTileAppMenu(widget, widgetView)
                 } else {
                     showWidgetEditActions(widget, widgetView)
                 }
@@ -5180,7 +5180,7 @@ class DikcizHomeActivity : Activity() {
                     clearPendingWidgetMove(widgetView)
                     if (pendingTap.isMoveReady) {
                         if (widget is AppHomeWidget) {
-                            showHomeTileAppMenu(widget, widgetView, false)
+                            showHomeTileAppMenu(widget, widgetView)
                         } else {
                             showWidgetEditActions(widget, widgetView)
                         }
@@ -6397,7 +6397,7 @@ class DikcizHomeActivity : Activity() {
                     anchorView = memberView,
                     pageId = pageID,
                     widgetId = widget.id,
-                    isPageLocked = drag == null,
+                    isWidgetLocked = drag == null,
                     onEdit = { showEditAppGroupDialog(widget) },
                     onRemove = {
                         val stored = widget.components.firstOrNull {
@@ -6688,14 +6688,10 @@ class DikcizHomeActivity : Activity() {
         view.setOnClickListener { launchAppTile(widget, component) }
         // TalkBack parity with touch long-press on the tile
         // frame (P2.2 unified popup; widget edit is its
-        // More > Edit tile row). Page lock read at
-        // invocation; widget lock is OR-ed in the host.
+        // More > Edit tile row). The host resolves the
+        // tile's page lock and widget lock at invocation.
         DikcizAccessibilityActions.installAppActionsAction(view) {
-            showHomeTileAppMenu(
-                widget,
-                view,
-                homeConfiguration?.selectedPage()?.locked == true,
-            )
+            showHomeTileAppMenu(widget, view)
             true
         }
     }
@@ -9292,7 +9288,6 @@ class DikcizHomeActivity : Activity() {
         return applications
     }
 
-
     internal fun addAppShortcut(pageID: String, application: DikcizLaunchableApp): Boolean {
         return addAppShortcut(
             target = WidgetInsertionTarget(pageID, pageWidgets(pageID).size),
@@ -10210,7 +10205,7 @@ class DikcizHomeActivity : Activity() {
                     AppSurface.SUGGESTIONS_OR_FREQUENT,
                     anchorView = cell,
                     widgetId = widget.id,
-                    isPageLocked = selectedPageOrWidgetIsLocked(widget.id),
+                    isWidgetLocked = selectedPageOrWidgetIsLocked(widget.id),
                     onEdit = { showWidgetEditActions(widget, anchor) },
                 )
             },
@@ -10656,7 +10651,7 @@ class DikcizHomeActivity : Activity() {
                         anchorView = tile,
                         widgetId = widget.id,
                         categoryId = entry.sourceCategoryId,
-                        isPageLocked = isEditingLocked,
+                        isWidgetLocked = isEditingLocked,
                         onCategoryMove = {
                             showCategoryEntryMenu(entry)
                         },

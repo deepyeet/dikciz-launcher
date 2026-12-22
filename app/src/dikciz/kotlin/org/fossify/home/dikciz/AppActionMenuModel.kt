@@ -66,7 +66,13 @@ internal data class AppActionRequest(
     val pageId: String? = null,
     val widgetId: String? = null,
     val categoryId: String? = null,
+    // DR-1 two lock axes: isPageLocked is the target-page lock
+    // only (Add/Remove/shortcut-pin/B8 notice); isWidgetLocked
+    // is the source widget's editing lock (Edit/chips). The
+    // widget axis may be a caller superset (page/safe/fallback/
+    // quarantine already folded in); it never blocks Add.
     val isPageLocked: Boolean = false,
+    val isWidgetLocked: Boolean = false,
     val isSafeMode: Boolean = false,
     val isSystemApp: Boolean = false,
     val canUninstall: Boolean = true,
@@ -185,7 +191,11 @@ internal object AppActionMenuBuilder {
         .take(MAXIMUM_POPUP_SHORTCUTS)
 
     fun buildPopup(request: AppActionRequest): AppAnchoredPopupModel {
-        val editingBlocked = request.isSafeMode || request.isPageLocked
+        // Layout mutation (Add/Remove/pin) answers to the
+        // target page; widget editing (chips) also answers to
+        // the source widget's own lock (DR-1).
+        val layoutBlocked = request.isSafeMode || request.isPageLocked
+        val widgetEditingBlocked = layoutBlocked || request.isWidgetLocked
         val isOnHome = request.surface == AppSurface.HOME_TILE ||
             request.surface == AppSurface.GROUP_MEMBER
         val quick = mutableListOf(
@@ -200,7 +210,8 @@ internal object AppActionMenuBuilder {
                 // Scope 1 layout mutation (E6 P2.2-F1): Remove and
                 // Add to Home both mutate the target page layout,
                 // so locked target page or safe mode blocks both.
-                enabled = !editingBlocked,
+                // A locked source widget does not (DR-1).
+                enabled = !layoutBlocked,
                 isRemove = isOnHome,
             ),
         )
@@ -220,19 +231,19 @@ internal object AppActionMenuBuilder {
             AppSurface.CATEGORIES_TILE -> AppQuickActionItem(
                 AppQuickAction.CATEGORY_MOVE,
                 AppMenuSemanticIds.CATEGORY_MOVE,
-                enabled = !editingBlocked,
+                enabled = !widgetEditingBlocked,
             )
             AppSurface.GROUP_MEMBER -> AppQuickActionItem(
                 AppQuickAction.MOVE_TO_PAGE,
                 AppMenuSemanticIds.MOVE_TO_PAGE,
-                enabled = !editingBlocked,
+                enabled = !widgetEditingBlocked,
             )
             else -> null
         }
         return AppAnchoredPopupModel(
             label = request.label,
             shortcuts = normalizeShortcuts(request.shortcuts),
-            shortcutPinEnabled = !editingBlocked,
+            shortcutPinEnabled = !layoutBlocked,
             quickActions = quick,
             contextualChip = chip,
             isPageLocked = request.isPageLocked,
@@ -283,7 +294,8 @@ internal object AppActionMenuBuilder {
             actions += AppMoreActionItem(
                 AppMoreAction.EDIT,
                 AppMenuSemanticIds.more(AppMoreAction.EDIT),
-                enabled = !request.isSafeMode && !request.isPageLocked,
+                enabled = !request.isSafeMode &&
+                    !request.isPageLocked && !request.isWidgetLocked,
             )
         }
         if (flags.canForceStop) {

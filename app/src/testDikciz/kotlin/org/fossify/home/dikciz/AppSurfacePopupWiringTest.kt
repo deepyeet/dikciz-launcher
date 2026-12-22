@@ -122,16 +122,43 @@ class AppSurfacePopupWiringTest {
 
     @Test
     fun addToHomeHostGuardAndTargetLockWiring() {
-        // P2.2-F1: showAppMenu ORs caller widget-lock with the
-        // placement target page lock; host add/pin entrypoints
-        // fail closed before any config mutation.
+        // P2.2-F1/DR-1: showAppMenu keeps the axes separate —
+        // target-page lock alone reaches the model's page axis,
+        // caller widget-lock only the widget axis; host add/pin
+        // entrypoints fail closed before any config mutation.
         val host = source("AppMenuHost.kt")
         assertTrue(
             host.contains(
-                "isPageLocked || isTargetPageLocked(pageId)",
+                "val targetPageLocked = isTargetPageLocked(pageId)",
             ),
         )
-        assertTrue(host.contains("effectiveIsPageLocked"))
+        assertTrue(host.contains("isPageLocked = targetPageLocked"))
+        assertTrue(host.contains("isWidgetLocked = isWidgetLocked"))
+        assertFalse(host.contains("effectiveIsPageLocked"))
+        val activityForLocks = source("DikcizHomeActivity.kt")
+        assertTrue(
+            activityForLocks.contains(
+                "isWidgetLocked = selectedPageOrWidgetIsLocked(widget.id)",
+            ),
+        )
+        assertTrue(
+            activityForLocks.contains(
+                "isWidgetLocked = isEditingLocked",
+            ),
+        )
+        assertTrue(
+            activityForLocks.contains("isWidgetLocked = drag == null"),
+        )
+        assertTrue(
+            host.contains(
+                "isWidgetLocked = selectedPageOrWidgetIsLocked(widget.id)",
+            ),
+        )
+        assertTrue(host.contains("isWidgetLocked = widget.locked"))
+        assertTrue(
+            source("DikcizSettingsDialogs.kt")
+                .contains("isWidgetLocked = widget.locked"),
+        )
         val activity = source("DikcizHomeActivity.kt")
         assertTrue(host.contains("fun DikcizHomeActivity.layoutMutationBlocked"))
         val add = activity.substringAfter(

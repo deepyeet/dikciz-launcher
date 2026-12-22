@@ -150,8 +150,11 @@ internal object HtmlWidgetAppMenuBridge {
  * app-menu vs native widget-edit long-press race. The JS
  * long-press fires at 350ms, native at ~400ms; bridge + UI-post
  * latency routinely exceeds the 50ms headroom, so the claim is
- * taken synchronously on the bridge thread before posting to
- * the UI thread. Pure/atomics only: JVM-testable.
+ * taken synchronously when the bridge message is handled,
+ * before the popup work is posted: claim, native timer and
+ * posted popup serialize on the UI queue, and the
+ * supersede-dismiss path covers arrival after native fire.
+ * Pure/atomics only: JVM-testable.
  */
 internal class HtmlAppMenuGestureClaim {
     val activeTouchGestureSeq = AtomicLong(0L)
@@ -167,8 +170,8 @@ internal class HtmlAppMenuGestureClaim {
     fun activeGestureSeq(): Long = activeTouchGestureSeq.get()
 
     /**
-     * Bridge thread, before UI post: claim the current gesture
-     * for a structurally plausible openAppMenu call.
+     * On bridge-message handling, before the UI post: claim
+     * the current gesture for a plausible openAppMenu call.
      */
     fun claimCurrentGesture(): Long {
         val gestureSeq = activeTouchGestureSeq.get()

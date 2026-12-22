@@ -942,8 +942,8 @@ internal class DikcizHtmlWidgetView(
             webHeightPx = webView.height,
         )
         val downUptime = lastTouchDownUptimeMs
-        // P2.2-F3: claim synchronously on this (bridge) thread
-        // BEFORE posting to the UI thread, so a native
+        // P2.2-F3: claim synchronously on bridge-message
+        // handling, BEFORE posting the popup work, so a native
         // long-press firing during post latency is suppressed.
         val gestureSeq = appMenuGestureClaim.claimCurrentGesture()
         post {

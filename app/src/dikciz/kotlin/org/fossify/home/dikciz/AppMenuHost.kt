@@ -136,21 +136,23 @@ internal fun DikcizHomeActivity.showAppMenu(
     pageId: String? = null,
     widgetId: String? = null,
     categoryId: String? = null,
-    isPageLocked: Boolean = false,
+    isWidgetLocked: Boolean = false,
     onEdit: (() -> Unit)? = null,
     onRemove: (() -> Unit)? = null,
     onCategoryMove: (() -> Unit)? = null,
     onMoveToPage: (() -> Unit)? = null,
 ) {
-    // P2.2-F1: non-home surfaces place onto the target page
-    // (explicit pageId, else selected page); its lock state must
-    // reach the model or Add to Home stays enabled on a locked
-    // page. Callers may also pass widget-lock state; OR both.
-    val effectiveIsPageLocked = isPageLocked || isTargetPageLocked(pageId)
+    // P2.2-F1/DR-1: two lock axes. The target page (explicit
+    // pageId, else selected page) alone gates Add/Remove/
+    // shortcut-pin and the page-locked notice; the caller's
+    // widget-editing lock gates only Edit/chips. Never OR them:
+    // a locked widget on an unlocked page must not disable
+    // Add to Home or claim the page is locked.
+    val targetPageLocked = isTargetPageLocked(pageId)
     // A-14: locked/safe never silently swallows the press — the
-    // popup opens with editing actions disabled, plus a tactile
-    // pulse so the state is felt, not just seen.
-    if (effectiveIsPageLocked || isSafeMode) {
+    // popup opens with the blocked actions disabled, plus a
+    // tactile pulse so the state is felt, not just seen.
+    if (targetPageLocked || isWidgetLocked || isSafeMode) {
         anchorView?.performHapticFeedback(
             HapticFeedbackConstants.LONG_PRESS,
         )
@@ -179,7 +181,8 @@ internal fun DikcizHomeActivity.showAppMenu(
         pageId = pageId,
         widgetId = widgetId,
         categoryId = categoryId,
-        isPageLocked = effectiveIsPageLocked,
+        isPageLocked = targetPageLocked,
+        isWidgetLocked = isWidgetLocked,
         isSafeMode = isSafeMode,
         isSystemApp = isSystem,
         canUninstall = !isSystem,
@@ -410,7 +413,7 @@ internal fun DikcizHomeActivity.showHtmlAppMenu(
         anchorView = widgetFrame,
         anchorBounds = bounds,
         widgetId = widget.id,
-        isPageLocked = selectedPageOrWidgetIsLocked(widget.id),
+        isWidgetLocked = selectedPageOrWidgetIsLocked(widget.id),
         onEdit = { showWidgetEditActions(widget, widgetFrame) },
     )
     return true
@@ -425,20 +428,24 @@ private const val TRAY_DAYS = 7L
 internal fun DikcizHomeActivity.showHomeTileAppMenu(
     widget: AppHomeWidget,
     anchorView: View,
-    isPageLocked: Boolean,
 ) {
     val component = android.content.ComponentName
         .unflattenFromString(widget.component) ?: return
     val application = launchableApps().firstOrNull {
         it.component == component
     } ?: DikcizLaunchableApp(label = widget.title, component = component)
+    // Remove answers to the tile's own page (resolved from
+    // config, not assumed selected); Edit to the tile's lock.
+    val pageId = homeConfiguration?.pages
+        ?.firstOrNull { it.findWidget(widget.id) != null }?.id
     showAppMenu(
         application = application,
         surface = AppSurface.HOME_TILE,
         anchorView = anchorView,
         tileId = widget.id,
+        pageId = pageId,
         widgetId = widget.id,
-        isPageLocked = isPageLocked || widget.locked,
+        isWidgetLocked = widget.locked,
         onEdit = { showWidgetEditActions(widget, anchorView) },
         onRemove = { deleteTopLevelWidget(widget.id) },
     )
@@ -477,7 +484,6 @@ internal fun DikcizHomeActivity.layoutMutationBlocked(pageID: String?): Boolean 
     ).show()
     return true
 }
-
 
 /**
  * P2.2-F2 (N4): single work-profile UI launch path for

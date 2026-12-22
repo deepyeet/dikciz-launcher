@@ -2471,6 +2471,7 @@ internal fun DikcizHomeActivity.showAppGroupMemberMenu(
         AppSurface.GROUP_MEMBER,
         pageId = pageID,
         widgetId = widget.id,
+        isWidgetLocked = widget.locked,
         onRemove = {
             val storedComponent = widget.components.firstOrNull {
                 ComponentName.unflattenFromString(it) == application.component

@@ -374,10 +374,11 @@ class P21AccessibilityReviewTest {
         // P2.2: drag is null when locked/safe-mode, and touch
         // then opens the popup editing-disabled (A-14), so
         // TalkBack App actions is always installed and opens
-        // the same anchored popup; move/remove stay disabled
-        // inside it via isPageLocked = drag == null.
+        // the same anchored popup; the move chip/Edit stay
+        // disabled inside it via isWidgetLocked = drag == null
+        // (DR-1: Remove answers to the target page alone).
         val activity = source("DikcizHomeActivity.kt")
-        assertTrue(activity.contains("isPageLocked = drag == null"))
+        assertTrue(activity.contains("isWidgetLocked = drag == null"))
         assertTrue(activity.contains("openMemberMenu()"))
     }
 
