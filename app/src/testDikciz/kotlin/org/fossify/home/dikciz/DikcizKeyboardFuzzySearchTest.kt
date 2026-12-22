@@ -215,8 +215,10 @@ class DikcizKeyboardFuzzySearchTest {
                 "Rddt", "Reddit", "com.reddit.frontpage",
             ),
         )
+        // Window channel: RedR with 2 adjacent subs scores 63,
+        // still below Reddit 80 by more than the prior cap.
         assertEquals(
-            56,
+            63,
             DikcizFuzzySearch.appScore(
                 "Rddt", "RedReader", "org.quantumbadger.redreader",
             ),
@@ -300,6 +302,180 @@ class DikcizKeyboardFuzzySearchTest {
     }
 
     // ---- Section 8.2 regression corpus ------------------------
+
+    @Test
+    fun windowChannelCorpus() {
+        // P5b Add 5 contiguous-window channel: multi-edit
+        // fat-finger prefixes the 1-edit sequence budget
+        // cannot reach, at exact worked scores.
+        val gemini = "com.google.android.apps.bard"
+        assertEquals(
+            35, DikcizFuzzySearch.appScore("fen", "Gemini", gemini),
+        )
+        assertEquals(
+            63, DikcizFuzzySearch.appScore("feni", "Gemini", gemini),
+        )
+        assertEquals(
+            60, DikcizFuzzySearch.appScore("fenim", "Gemini", gemini),
+        )
+        assertEquals(
+            80,
+            DikcizFuzzySearch.appScore("fenimi", "Gemini", gemini),
+        )
+        // 1-sub relevance gap exceeds the prior cap at each
+        // step: gem 76 > fem 52 > fen 35.
+        assertEquals(
+            76, DikcizFuzzySearch.appScore("gem", "Gemini", gemini),
+        )
+        assertEquals(
+            52, DikcizFuzzySearch.appScore("fem", "Gemini", gemini),
+        )
+        assertNull(
+            DikcizFuzzySearch.appScore(
+                "fen", "Firefox", "org.mozilla.firefox",
+            ),
+        )
+        // Tail penalty prefers the better-covered word.
+        assertEquals(
+            36,
+            DikcizFuzzySearch.appScore("vsm", "Cam", "com.example.cam"),
+        )
+        assertEquals(
+            35,
+            DikcizFuzzySearch.appScore(
+                "vsm", "Camera", "com.google.android.GoogleCamera",
+            ),
+        )
+        assertEquals(
+            56,
+            DikcizFuzzySearch.appScore(
+                "twdd", "Reddit", "com.reddit.frontpage",
+            ),
+        )
+        // Anchor radius gate: exact-initial 3-char windows
+        // allow at most one substitution beyond 1.00, so the
+        // `lkj` keyboard walk (1.03 + 1.12) cannot match every
+        // Link app, while `fen` (exact middle) can.
+        assertNull(
+            DikcizFuzzySearch.appScore(
+                "lkj", "Link Atlas", "com.synth328.link.atlas",
+            ),
+        )
+        // Window never runs on package names and never in
+        // strict mode.
+        assertEquals(
+            21,
+            DikcizFuzzySearch.appScore(
+                "fen", "Files", "org.fossify.filemanager",
+            ),
+        )
+        assertFalse(DikcizFuzzySearch.matchesStrict("fen", "Gemini"))
+        // Transposition + substitution on the swapped pair.
+        assertTrue(
+            DikcizFuzzySearch.appScore(
+                "yseet", "Sheets", "com.google.android.apps.sheets",
+            ) != null,
+        )
+        // C3 hardening: gap-substitution, typo-fallback word
+        // length, insertion length, and package gate margin
+        // keep the camz/plok traps out entirely.
+        assertNull(
+            DikcizFuzzySearch.appScore(
+                "camz", "Camera", "com.google.android.GoogleCamera",
+            ),
+        )
+        assertNull(
+            DikcizFuzzySearch.appScore("camz", "Cam", "com.example.cam"),
+        )
+        assertNull(
+            DikcizFuzzySearch.appScore(
+                "camz", "Scam Shield", "com.tmobile.scamshield",
+            ),
+        )
+        assertNull(
+            DikcizFuzzySearch.appScore(
+                "plok", "Pushover", "net.superblock.pushover",
+            ),
+        )
+        assertNull(
+            DikcizFuzzySearch.appScore(
+                "plok", "Pocket Casts",
+                "au.com.shiftyjelly.pocketcasts",
+            ),
+        )
+        // Explain channel + conservation for a 3-sub window.
+        val fenim = DikcizFuzzySearch.explainApp(
+            "fenim", "Gemini", gemini,
+        )
+        assertEquals(DikcizMatchChannel.LABEL_WINDOW, fenim.channel)
+        assertEquals(3, fenim.text.editCount)
+        assertEquals(60, fenim.text.textScore)
+        assertEquals(2, fenim.ranking.tier)
+    }
+
+    @Test
+    fun fatFingerInsertionLengthGatePin() {
+        // R-B3 pin (E6-ADJUDICATION-P5B): the C3 hardening
+        // requires term length >= 5 and a QWERTY neighbour of
+        // the previous or next query char for a fat-finger
+        // insertion. Valid long insertions still match at
+        // exact scores (y brushed next to t in reddiyt, u
+        // brushed next to i in geminui)...
+        assertEquals(
+            124,
+            DikcizFuzzySearch.appScore(
+                "reddiyt", "Reddit", "com.reddit.frontpage",
+            ),
+        )
+        assertEquals(
+            124,
+            DikcizFuzzySearch.appScore(
+                "geminui", "Gemini",
+                "com.google.android.apps.bard",
+            ),
+        )
+        // ...while the 4-char camz trap stays rejected.
+        assertNull(
+            DikcizFuzzySearch.appScore("camz", "Cam", "com.example.cam"),
+        )
+        assertNull(
+            DikcizFuzzySearch.appScore(
+                "camz", "Camera", "com.google.android.GoogleCamera",
+            ),
+        )
+    }
+
+    @Test
+    fun packageGateMarginContiguousPin() {
+        // R-B3 pin (E6-ADJUDICATION-P5B): the package gate
+        // margin (+4 when some term has >= 4 chars) kills
+        // scattered package-subsequence leaks without
+        // breaking legitimate contiguous package queries,
+        // which clear the floor by a wide margin.
+        assertEquals(
+            122,
+            DikcizFuzzySearch.appScore(
+                "fossify", "Files", "org.fossify.filemanager",
+            ),
+        )
+        assertEquals(
+            122,
+            DikcizFuzzySearch.appScore(
+                "mozilla", "Firefox", "org.mozilla.firefox",
+            ),
+        )
+        assertEquals(
+            59,
+            DikcizFuzzySearch.appScore(
+                "bard", "Gemini", "com.google.android.apps.bard",
+            ),
+        )
+        assertNull(
+            DikcizFuzzySearch.appScore(
+                "plok", "Pushover", "net.superblock.pushover",
+            ),
+        )
+    }
 
     @Test
     fun exactPrefixSubstringPackageOrdering() {
@@ -577,6 +753,10 @@ class DikcizKeyboardFuzzySearchTest {
             BreakdownCase(
                 "AGV", "AdGuard VPN", "com.adguard.vpn", "", false,
                 DikcizMatchChannel.LABEL_INITIALISM,
+            ),
+            BreakdownCase(
+                "fen", "Gemini", "com.google.android.apps.bard",
+                "", false, DikcizMatchChannel.LABEL_WINDOW,
             ),
             BreakdownCase(
                 "cafe", "Café", "com.cafe", "", false,

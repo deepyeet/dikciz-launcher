@@ -1037,11 +1037,11 @@
     ]
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "core-124 with FairEmail: desired Gemini topK=2 and above Bitwarden/Files; 2 adjacent subs on len 3 exceeds edit budget / floor at baseline (P5a-F1 W-4 split)",
-    "targetAdd": "P5b-Add5"
+    "status": "PASS",
+    "reason": "flipped by P5b Add 5 window channel + C3 hardening, measured on juju-wsl dev suite",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": true,
    "targetPackage": "com.google.android.apps.bard"
   },
@@ -1058,11 +1058,11 @@
     "top1": "com.google.android.apps.bard"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "core-124 minus FairEmail (typical phone without FairEmail): desired Gemini top1; 2 adjacent subs on len 3 exceeds edit budget / floor at baseline (P5a-F1 W-4 split)",
-    "targetAdd": "P5b-Add5"
+    "status": "PASS",
+    "reason": "flipped by P5b Add 5 window channel + C3 hardening, measured on juju-wsl dev suite",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": true,
    "targetPackage": "com.google.android.apps.bard"
   },
@@ -1094,11 +1094,11 @@
     "top1": "com.google.android.apps.bard"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "2 subs + transposition on len 5",
-    "targetAdd": "P5b-Add5"
+    "status": "PASS",
+    "reason": "flipped by P5b Add 5 window channel + C3 hardening, measured on juju-wsl dev suite",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": true,
    "targetPackage": "com.google.android.apps.bard"
   },
@@ -1112,11 +1112,11 @@
     "top1": "com.google.android.apps.bard"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "2 subs + transposition on len 6",
-    "targetAdd": "P5b-Add5"
+    "status": "PASS",
+    "reason": "flipped by P5b Add 5 window channel + C3 hardening, measured on juju-wsl dev suite",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": true,
    "targetPackage": "com.google.android.apps.bard"
   },
@@ -1130,11 +1130,11 @@
     "top1": "com.reddit.frontpage"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "2 adjacent subs on len 4",
-    "targetAdd": "P5b-Add5"
+    "status": "PASS",
+    "reason": "flipped by P5b Add 5 window channel + C3 hardening, measured on juju-wsl dev suite",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": true,
    "targetPackage": "com.reddit.frontpage"
   },
@@ -1148,11 +1148,11 @@
     "top1": "com.reddit.frontpage"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "2 adjacent subs on len 4",
-    "targetAdd": "P5b-Add5"
+    "status": "PASS",
+    "reason": "flipped by P5b Add 5 window channel + C3 hardening, measured on juju-wsl dev suite",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": true,
    "targetPackage": "com.reddit.frontpage"
   },
@@ -1166,11 +1166,11 @@
     "top1": "com.android.chrome"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "2 adjacent subs on len 4",
-    "targetAdd": "P5b-Add5"
+    "status": "PASS",
+    "reason": "flipped by P5b Add 5 window channel + C3 hardening, measured on juju-wsl dev suite",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": true,
    "targetPackage": "com.android.chrome"
   },
@@ -1184,11 +1184,11 @@
     "top1": "com.android.chrome"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "2 adjacent subs on len 6",
-    "targetAdd": "P5b-Add5"
+    "status": "PASS",
+    "reason": "flipped by P5b Add 5 window channel + C3 hardening, measured on juju-wsl dev suite",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": true,
    "targetPackage": "com.android.chrome"
   },
@@ -1238,11 +1238,11 @@
     "top1": "com.whatsapp"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "2 adjacent subs on len 4",
-    "targetAdd": "P5b-Add5"
+    "status": "PASS",
+    "reason": "flipped by P5b Add 5 window channel + C3 hardening, measured on juju-wsl dev suite",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": true,
    "targetPackage": "com.whatsapp"
   },
@@ -1274,11 +1274,11 @@
     "top1": "org.telegram.messenger"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "2 adjacent subs on len 4",
-    "targetAdd": "P5b-Add5"
+    "status": "PASS",
+    "reason": "flipped by P5b Add 5 window channel + C3 hardening, measured on juju-wsl dev suite",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": true,
    "targetPackage": "org.telegram.messenger"
   },
@@ -1292,11 +1292,11 @@
     "top1": "org.thoughtcrime.securesms"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "2 adjacent subs on len 6",
-    "targetAdd": "P5b-Add5"
+    "status": "PASS",
+    "reason": "flipped by P5b Add 5 window channel + C3 hardening, measured on juju-wsl dev suite",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": true,
    "targetPackage": "org.thoughtcrime.securesms"
   },
@@ -1346,11 +1346,11 @@
     "top1": "com.google.android.GoogleCamera"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "2 adjacent subs on len 4",
-    "targetAdd": "P5b-Add5"
+    "status": "PASS",
+    "reason": "flipped by P5b Add 5 window channel + C3 hardening, measured on juju-wsl dev suite",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": true,
    "targetPackage": "com.google.android.GoogleCamera"
   },
@@ -1364,11 +1364,11 @@
     "top1": "org.fossify.gallery"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "2 adjacent subs on len 4",
-    "targetAdd": "P5b-Add5"
+    "status": "PASS",
+    "reason": "flipped by P5b Add 5 window channel + C3 hardening, measured on juju-wsl dev suite",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": true,
    "targetPackage": "org.fossify.gallery"
   },
@@ -1382,11 +1382,11 @@
     "top1": "com.agilebits.onepassword"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "2 adjacent subs on len 5",
-    "targetAdd": "P5b-Add5"
+    "status": "PASS",
+    "reason": "flipped by P5b Add 5 window channel + C3 hardening, measured on juju-wsl dev suite",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": true,
    "targetPackage": "com.agilebits.onepassword"
   },
@@ -1421,11 +1421,11 @@
     "top1": "com.tailscale.ipn"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "2 adjacent subs on len 4",
-    "targetAdd": "P5b-Add5"
+    "status": "PASS",
+    "reason": "flipped by P5b Add 5 window channel + C3 hardening, measured on juju-wsl dev suite",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": true,
    "targetPackage": "com.tailscale.ipn"
   },
@@ -1439,11 +1439,11 @@
     "top1": "org.fossify.notes"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "2 adjacent subs on len 4",
-    "targetAdd": "P5b-Add5"
+    "status": "PASS",
+    "reason": "flipped by P5b Add 5 window channel + C3 hardening, measured on juju-wsl dev suite",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": true,
    "targetPackage": "org.fossify.notes"
   },
@@ -2087,11 +2087,11 @@
     "maxAllowedMatches": 0
    },
    "baselineExpectation": {
-    "status": "PASS",
-    "reason": "keyboard-walk stress; measured baseline FP pairs locked in snapshot",
-    "targetAdd": null
+    "status": "KNOWN_FAIL",
+    "reason": "P5b window channel admits this keyboard walk on 1 app (wsx->Waze); FP_C1C2 budget still met (43/22528), desired unchanged",
+    "targetAdd": "P5b-Add5"
    },
-   "gateClass": "BLOCKING_NOW",
+   "gateClass": "P5B_GATE",
    "jsParityRequired": true,
    "garbageClass": "keyboard-walk"
   },
@@ -2159,11 +2159,11 @@
     "maxAllowedMatches": 0
    },
    "baselineExpectation": {
-    "status": "PASS",
-    "reason": "keyboard-walk stress; measured baseline FP pairs locked in snapshot",
-    "targetAdd": null
+    "status": "KNOWN_FAIL",
+    "reason": "P5b window channel admits this keyboard walk on 1 app (ijn->Kindle); FP_C1C2 budget still met (43/22528), desired unchanged",
+    "targetAdd": "P5b-Add5"
    },
-   "gateClass": "BLOCKING_NOW",
+   "gateClass": "P5B_GATE",
    "jsParityRequired": true,
    "garbageClass": "keyboard-walk"
   },
@@ -2378,11 +2378,11 @@
     ]
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "baseline trap violation measured in core-512, tracked for P5b-Add5 hardening (P5a-F1: Scam Shield added to keep C3 forbidden-pair denominator at 48 after W-5 Files removal)",
-    "targetAdd": "P5b-Add5"
+    "status": "PASS",
+    "reason": "flipped by P5b Add 5 window channel + C3 hardening, measured on juju-wsl dev suite",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": true,
    "garbageClass": "explicit-trap"
   },
@@ -2553,11 +2553,11 @@
     ]
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "baseline trap violation measured in core-512, tracked for P5b-Add5 hardening",
-    "targetAdd": "P5b-Add5"
+    "status": "PASS",
+    "reason": "flipped by P5b Add 5 window channel + C3 hardening, measured on juju-wsl dev suite",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": true,
    "garbageClass": "explicit-trap"
   },

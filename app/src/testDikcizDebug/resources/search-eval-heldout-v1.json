@@ -73,11 +73,11 @@
     "top1": "com.netflix.mediaclient"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "held-out window typo; baseline locked by hash in snapshot",
-    "targetAdd": "P5b-Add5"
+    "reason": "flipped by P5b Add 5 window channel, measured at gate time (aggregate only)",
+    "targetAdd": null,
+    "status": "PASS"
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": true,
    "targetPackage": "com.netflix.mediaclient"
   },
@@ -91,11 +91,11 @@
     "top1": "com.audible.application"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "held-out window typo; baseline locked by hash in snapshot",
-    "targetAdd": "P5b-Add5"
+    "reason": "flipped by P5b Add 5 window channel, measured at gate time (aggregate only)",
+    "targetAdd": null,
+    "status": "PASS"
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": true,
    "targetPackage": "com.audible.application"
   },
@@ -127,11 +127,11 @@
     "top1": "com.paypal.android.p2pmobile"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "held-out window typo; baseline locked by hash in snapshot",
-    "targetAdd": "P5b-Add5"
+    "reason": "flipped by P5b Add 5 window channel, measured at gate time (aggregate only)",
+    "targetAdd": null,
+    "status": "PASS"
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": true,
    "targetPackage": "com.paypal.android.p2pmobile"
   },
@@ -145,11 +145,11 @@
     "top1": "com.transferwise.android"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "held-out window typo; baseline locked by hash in snapshot",
-    "targetAdd": "P5b-Add5"
+    "reason": "flipped by P5b Add 5 window channel, measured at gate time (aggregate only)",
+    "targetAdd": null,
+    "status": "PASS"
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": true,
    "targetPackage": "com.transferwise.android"
   },
@@ -181,11 +181,11 @@
     "top1": "im.vector.app"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "held-out window typo; baseline locked by hash in snapshot",
-    "targetAdd": "P5b-Add5"
+    "reason": "flipped by P5b Add 5 window channel, measured at gate time (aggregate only)",
+    "targetAdd": null,
+    "status": "PASS"
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": true,
    "targetPackage": "im.vector.app"
   },
