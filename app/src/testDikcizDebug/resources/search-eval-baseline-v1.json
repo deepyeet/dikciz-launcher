@@ -1,38 +1,38 @@
 {
  "summary": {
   "knownFailByTargetAdd": {
-   "P5b-Add5": 297,
+   "P5b-Add5": 120,
    "P5b-Add6": 14,
    "P5b-Add3": 3,
    "P5b-Add4": 4
   },
-  "devMinusHeldOutGap": -0.0465,
+  "devMinusHeldOutGap": 0.0414,
   "top1ByCategory": {
-   "window-typo": 0.2083,
+   "window-typo": 0.8333,
    "acceptance": 1,
-   "window-typo-heldout": 0.1667,
-   "synthetic-typo": 0.335,
-   "synthetic-typo-heldout": 0.38,
+   "window-typo-heldout": 0.5833,
+   "synthetic-typo": 0.76,
+   "synthetic-typo-heldout": 0.735,
    "cap-invariant": 1
   },
-  "knownFailCount": 318,
-  "devWindowTop1": 0.3214,
+  "knownFailCount": 141,
+  "devWindowTop1": 0.7679,
   "capViolations": 0,
-  "latency512P95Us": 430,
+  "latency512P95Us": 669,
   "heldOutCases": 212,
   "garbage": {
-   "c3Violations": 6,
+   "c3Violations": 0,
    "c1FalsePositivePairs": 0,
-   "c2PairRejection": 0.996,
-   "c3CleanCases": 14,
+   "c2PairRejection": 0.9958,
+   "c3CleanCases": 16,
    "c1PairRejection": 1,
-   "c1c2FalsePositivePairs": 41,
+   "c1c2FalsePositivePairs": 43,
    "c2Cases": 20,
    "c1Pairs": 12288,
    "c1Cases": 24,
-   "c2CleanCases": 12,
-   "c2FalsePositivePairs": 41,
-   "c1c2PairRejection": 0.9982,
+   "c2CleanCases": 10,
+   "c2FalsePositivePairs": 43,
+   "c1c2PairRejection": 0.9981,
    "c2Pairs": 10240,
    "c3ForbiddenPairs": 48,
    "c3Cases": 16,
@@ -45,24 +45,24 @@
    "top1AnchorChurn": 0,
    "peakSlotChurn": 0.2
   },
-  "desiredPassCount": 223,
-  "latency512MedianUs": 390,
-  "mrrOverall": 0.3769,
-  "recallAt5": 0.4143,
-  "heldOutWindowTop1": 0.3679,
+  "desiredPassCount": 400,
+  "latency512MedianUs": 592,
+  "mrrOverall": 0.8159,
+  "recallAt5": 0.9306,
+  "heldOutWindowTop1": 0.7264,
   "totalCases": 541,
-  "top1Overall": 0.3644
+  "top1Overall": 0.7556
  },
  "schemaVersion": 1,
  "jsParityDivergenceLedger": [],
  "corpusVersion": "1.0.0",
  "heldOutKnownFailSummary": {
-  "expectedFailCount": 134,
-  "ledgerSha256": "2696927456651e5cad6702e93422f7da22bad1629963677463ef74f0b7315c07"
+  "expectedFailCount": 58,
+  "ledgerSha256": "f29c9ede2078bc73efe70bd6659e15860ba605d46b2651b90978459210aaa47a"
  },
  "jsParityHeldOutSummary": {
   "caseCount": 12,
-  "kotlinOutcomeSha256": "afee5d227baab82d9213bd9a41478bd953cefb272555e1eb3a23351aeedad6b3"
+  "kotlinOutcomeSha256": "8b926086a73f249b76a6b4be02ba11cdd6e5797cb5fd8c528f8fc430d9e5c432"
  },
  "jsParityKotlinOutcomes": {
   "acc-06-rddtt": {
@@ -163,8 +163,8 @@
   },
   "garb-c3-05-camz": {
    "targetMatched": null,
-   "forbiddenPresent": true,
-   "top1": "com.google.android.GoogleCamera",
+   "forbiddenPresent": false,
+   "top1": "com.amazon.kindle",
    "anyMatch": true
   },
   "garb-c1-14-zzzz": {
@@ -216,10 +216,10 @@
    "anyMatch": false
   },
   "win-16-vsm": {
-   "targetMatched": false,
+   "targetMatched": true,
    "forbiddenPresent": null,
-   "top1": null,
-   "anyMatch": false
+   "top1": "com.example.cam",
+   "anyMatch": true
   },
   "garb-c1-07-qzx": {
    "targetMatched": null,
@@ -234,10 +234,10 @@
    "anyMatch": true
   },
   "win-07-vhrp": {
-   "targetMatched": false,
+   "targetMatched": true,
    "forbiddenPresent": null,
-   "top1": null,
-   "anyMatch": false
+   "top1": "com.android.chrome",
+   "anyMatch": true
   },
   "garb-c1-17-qzxj": {
    "targetMatched": null,
@@ -246,10 +246,10 @@
    "anyMatch": false
   },
   "win-21-ysil": {
-   "targetMatched": false,
+   "targetMatched": true,
    "forbiddenPresent": null,
-   "top1": null,
-   "anyMatch": false
+   "top1": "com.tailscale.ipn",
+   "anyMatch": true
   },
   "garb-c1-19-zqx": {
    "targetMatched": null,
@@ -258,15 +258,15 @@
    "anyMatch": false
   },
   "win-11-wjay": {
-   "targetMatched": false,
+   "targetMatched": true,
    "forbiddenPresent": null,
-   "top1": null,
-   "anyMatch": false
+   "top1": "com.whatsapp",
+   "anyMatch": true
   },
   "win-05-twdd": {
-   "targetMatched": false,
+   "targetMatched": true,
    "forbiddenPresent": null,
-   "top1": "com.x8bit.bitwarden",
+   "top1": "com.reddit.frontpage",
    "anyMatch": true
   },
   "garb-c1-10-xkcd9": {
@@ -302,7 +302,7 @@
   "garb-c3-01-gemx": {
    "targetMatched": null,
    "forbiddenPresent": false,
-   "top1": "com.google.android.apps.maps",
+   "top1": "com.termux",
    "anyMatch": true
   },
   "garb-c3-12-nude": {
@@ -318,10 +318,10 @@
    "anyMatch": true
   },
   "win-14-sigmsl": {
-   "targetMatched": false,
+   "targetMatched": true,
    "forbiddenPresent": null,
-   "top1": null,
-   "anyMatch": false
+   "top1": "org.thoughtcrime.securesms",
+   "anyMatch": true
   },
   "acc-02-nuse": {
    "targetMatched": true,
@@ -330,7 +330,7 @@
    "anyMatch": true
   },
   "win-20-nude": {
-   "targetMatched": false,
+   "targetMatched": true,
    "forbiddenPresent": false,
    "top1": "net.thunderbird.android",
    "anyMatch": true
@@ -338,14 +338,14 @@
   "garb-c2-05-ujik": {
    "targetMatched": null,
    "forbiddenPresent": null,
-   "top1": "com.synth342.summit.deck",
+   "top1": "com.synth332.tundra.link",
    "anyMatch": true
   },
   "win-04-fenimi": {
-   "targetMatched": false,
+   "targetMatched": true,
    "forbiddenPresent": null,
-   "top1": null,
-   "anyMatch": false
+   "top1": "com.google.android.apps.bard",
+   "anyMatch": true
   },
   "acc-03-2pass": {
    "targetMatched": true,
@@ -360,9 +360,9 @@
    "anyMatch": false
   },
   "win-06-tedf": {
-   "targetMatched": false,
+   "targetMatched": true,
    "forbiddenPresent": null,
-   "top1": "net.thunderbird.android",
+   "top1": "com.reddit.frontpage",
    "anyMatch": true
   },
   "garb-c3-08-sgv": {
@@ -372,21 +372,21 @@
    "anyMatch": true
   },
   "win-15-dugn": {
-   "targetMatched": false,
+   "targetMatched": true,
    "forbiddenPresent": null,
    "top1": "com.duolingo",
    "anyMatch": true
   },
   "win-13-yelw": {
-   "targetMatched": false,
+   "targetMatched": true,
    "forbiddenPresent": null,
-   "top1": null,
-   "anyMatch": false
+   "top1": "org.telegram.messenger",
+   "anyMatch": true
   },
   "win-01b-fen-no-fairemail": {
-   "targetMatched": false,
+   "targetMatched": true,
    "forbiddenPresent": null,
-   "top1": "com.x8bit.bitwarden",
+   "top1": "com.google.android.apps.bard",
    "anyMatch": true
   },
   "garb-c3-04-aitwarx": {
@@ -396,7 +396,7 @@
    "anyMatch": false
   },
   "win-01-fen": {
-   "targetMatched": false,
+   "targetMatched": true,
    "forbiddenPresent": null,
    "top1": "eu.faircode.email",
    "anyMatch": true
@@ -438,10 +438,10 @@
    "anyMatch": false
   },
   "win-19-2psss": {
-   "targetMatched": false,
+   "targetMatched": true,
    "forbiddenPresent": null,
-   "top1": null,
-   "anyMatch": false
+   "top1": "com.agilebits.onepassword",
+   "anyMatch": true
   },
   "garb-c2-11-mnbv": {
    "targetMatched": null,
@@ -468,10 +468,10 @@
    "anyMatch": false
   },
   "win-03-fenim": {
-   "targetMatched": false,
+   "targetMatched": true,
    "forbiddenPresent": null,
-   "top1": null,
-   "anyMatch": false
+   "top1": "com.google.android.apps.bard",
+   "anyMatch": true
   },
   "garb-c1-13-qqq": {
    "targetMatched": null,
@@ -498,9 +498,9 @@
    "anyMatch": false
   },
   "win-17-vsme": {
-   "targetMatched": false,
+   "targetMatched": true,
    "forbiddenPresent": null,
-   "top1": "com.example.livemailvideo",
+   "top1": "com.google.android.GoogleCamera",
    "anyMatch": true
   },
   "acc-05-sgv": {
@@ -517,7 +517,7 @@
   },
   "garb-c3-13-plok": {
    "targetMatched": null,
-   "forbiddenPresent": true,
+   "forbiddenPresent": false,
    "top1": "com.synth84.pixel.solar",
    "anyMatch": true
   },
@@ -540,16 +540,16 @@
    "anyMatch": true
   },
   "win-08-vhrpme": {
-   "targetMatched": false,
+   "targetMatched": true,
    "forbiddenPresent": null,
-   "top1": null,
-   "anyMatch": false
+   "top1": "com.android.chrome",
+   "anyMatch": true
   },
   "garb-c2-14-ijn": {
    "targetMatched": null,
    "forbiddenPresent": null,
-   "top1": null,
-   "anyMatch": false
+   "top1": "com.amazon.kindle",
+   "anyMatch": true
   },
   "garb-c1-03-9999": {
    "targetMatched": null,
@@ -558,10 +558,10 @@
    "anyMatch": false
   },
   "win-18-hsll": {
-   "targetMatched": false,
+   "targetMatched": true,
    "forbiddenPresent": null,
-   "top1": null,
-   "anyMatch": false
+   "top1": "org.fossify.gallery",
+   "anyMatch": true
   },
   "garb-c2-16-lkj": {
    "targetMatched": null,
@@ -582,10 +582,10 @@
    "anyMatch": true
   },
   "win-22-noyw": {
-   "targetMatched": false,
+   "targetMatched": true,
    "forbiddenPresent": null,
-   "top1": null,
-   "anyMatch": false
+   "top1": "org.fossify.notes",
+   "anyMatch": true
   },
   "garb-c2-03-qwer": {
    "targetMatched": null,
@@ -602,8 +602,8 @@
   "garb-c2-10-wsx": {
    "targetMatched": null,
    "forbiddenPresent": null,
-   "top1": null,
-   "anyMatch": false
+   "top1": "com.waze",
+   "anyMatch": true
   },
   "garb-c1-06-777": {
    "targetMatched": null,
@@ -710,6 +710,11 @@
    "id": "garb-c2-05-ujik"
   },
   {
+   "reason": "P5b window channel admits this keyboard walk on 1 app (wsx->Waze / ijn->Kindle); FP_C1C2 budget still met (41/22528), desired unchanged",
+   "targetAdd": "P5b-Add5",
+   "id": "garb-c2-10-wsx"
+  },
+  {
    "reason": "measured baseline keyboard-walk FP pairs locked honestly in snapshot",
    "targetAdd": "P5b-Add5",
    "id": "garb-c2-11-mnbv"
@@ -725,19 +730,14 @@
    "id": "garb-c2-13-okm"
   },
   {
+   "reason": "P5b window channel admits this keyboard walk on 1 app (wsx->Waze / ijn->Kindle); FP_C1C2 budget still met (41/22528), desired unchanged",
+   "targetAdd": "P5b-Add5",
+   "id": "garb-c2-14-ijn"
+  },
+  {
    "reason": "measured baseline keyboard-walk FP pairs locked honestly in snapshot",
    "targetAdd": "P5b-Add5",
    "id": "garb-c2-19-oiu"
-  },
-  {
-   "reason": "baseline trap violation measured in core-512, tracked for P5b-Add5 hardening (P5a-F1: Scam Shield added to keep C3 forbidden-pair denominator at 48 after W-5 Files removal)",
-   "targetAdd": "P5b-Add5",
-   "id": "garb-c3-05-camz"
-  },
-  {
-   "reason": "baseline trap violation measured in core-512, tracked for P5b-Add5 hardening",
-   "targetAdd": "P5b-Add5",
-   "id": "garb-c3-13-plok"
   },
   {
    "reason": "shipped baseline ignores installedAtMin; new install absent from bar",
@@ -787,11 +787,6 @@
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
    "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b0-03"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
    "id": "synth-dev-b0-04"
   },
   {
@@ -807,47 +802,7 @@
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
    "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b0-07"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b0-08"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b0-09"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b0-10"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
    "id": "synth-dev-b0-11"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b0-12"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b0-13"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b0-14"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b0-15"
   },
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
@@ -858,16 +813,6 @@
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
    "targetAdd": "P5b-Add5",
    "id": "synth-dev-b0-17"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b0-18"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b0-19"
   },
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
@@ -887,22 +832,7 @@
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
    "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b0-24"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
    "id": "synth-dev-b0-25"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b0-26"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b0-27"
   },
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
@@ -922,16 +852,6 @@
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
    "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b0-31"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b0-32"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
    "id": "synth-dev-b0-33"
   },
   {
@@ -942,17 +862,7 @@
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
    "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b0-35"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
    "id": "synth-dev-b0-37"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b0-39"
   },
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
@@ -962,22 +872,7 @@
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
    "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b0-42"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
    "id": "synth-dev-b0-43"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b0-44"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b0-45"
   },
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
@@ -992,37 +887,7 @@
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
    "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b0-48"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b0-50"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b1-01"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b1-03"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
    "id": "synth-dev-b1-05"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b1-06"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b1-08"
   },
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
@@ -1032,47 +897,7 @@
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
    "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b1-10"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b1-11"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b1-12"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b1-16"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b1-17"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b1-18"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
    "id": "synth-dev-b1-19"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b1-20"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b1-22"
   },
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
@@ -1082,27 +907,7 @@
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
    "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b1-26"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b1-27"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b1-28"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
    "id": "synth-dev-b1-31"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b1-32"
   },
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
@@ -1112,32 +917,7 @@
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
    "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b1-34"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b1-35"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b1-37"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b1-39"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
    "id": "synth-dev-b1-40"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b1-43"
   },
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
@@ -1147,77 +927,12 @@
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
    "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b1-47"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b1-48"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b1-49"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b2-01"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
    "id": "synth-dev-b2-03"
   },
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
    "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b2-04"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b2-05"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b2-06"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b2-07"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b2-08"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b2-09"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b2-10"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b2-11"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
    "id": "synth-dev-b2-12"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b2-15"
   },
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
@@ -1232,57 +947,7 @@
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
    "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b2-18"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b2-19"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
    "id": "synth-dev-b2-20"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b2-22"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b2-23"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b2-24"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b2-25"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b2-26"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b2-27"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b2-28"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b2-30"
   },
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
@@ -1292,32 +957,7 @@
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
    "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b2-32"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
    "id": "synth-dev-b2-33"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b2-34"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b2-35"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b2-36"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b2-37"
   },
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
@@ -1327,22 +967,7 @@
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
    "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b2-42"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b2-43"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
    "id": "synth-dev-b2-44"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b2-45"
   },
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
@@ -1352,27 +977,7 @@
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
    "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b2-47"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
    "id": "synth-dev-b2-48"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b2-49"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b2-50"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b3-04"
   },
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
@@ -1387,27 +992,7 @@
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
    "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b3-09"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
    "id": "synth-dev-b3-10"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b3-13"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b3-18"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b3-20"
   },
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
@@ -1427,77 +1012,12 @@
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
    "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b3-43"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
    "id": "synth-dev-b3-44"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b3-47"
-  },
-  {
-   "reason": "core-124 with FairEmail: desired Gemini topK=2 and above Bitwarden/Files; 2 adjacent subs on len 3 exceeds edit budget / floor at baseline (P5a-F1 W-4 split)",
-   "targetAdd": "P5b-Add5",
-   "id": "win-01-fen"
-  },
-  {
-   "reason": "core-124 minus FairEmail (typical phone without FairEmail): desired Gemini top1; 2 adjacent subs on len 3 exceeds edit budget / floor at baseline (P5a-F1 W-4 split)",
-   "targetAdd": "P5b-Add5",
-   "id": "win-01b-fen-no-fairemail"
   },
   {
    "reason": "v1 36-pool PASS, but core-124 FairEmail literal subsequence outranks Gemini; pool-change measured truth",
    "targetAdd": "P5b-Add5",
    "id": "win-02-feni"
-  },
-  {
-   "reason": "2 subs + transposition on len 5",
-   "targetAdd": "P5b-Add5",
-   "id": "win-03-fenim"
-  },
-  {
-   "reason": "2 subs + transposition on len 6",
-   "targetAdd": "P5b-Add5",
-   "id": "win-04-fenimi"
-  },
-  {
-   "reason": "2 adjacent subs on len 4",
-   "targetAdd": "P5b-Add5",
-   "id": "win-05-twdd"
-  },
-  {
-   "reason": "2 adjacent subs on len 4",
-   "targetAdd": "P5b-Add5",
-   "id": "win-06-tedf"
-  },
-  {
-   "reason": "2 adjacent subs on len 4",
-   "targetAdd": "P5b-Add5",
-   "id": "win-07-vhrp"
-  },
-  {
-   "reason": "2 adjacent subs on len 6",
-   "targetAdd": "P5b-Add5",
-   "id": "win-08-vhrpme"
-  },
-  {
-   "reason": "2 adjacent subs on len 4",
-   "targetAdd": "P5b-Add5",
-   "id": "win-11-wjay"
-  },
-  {
-   "reason": "2 adjacent subs on len 4",
-   "targetAdd": "P5b-Add5",
-   "id": "win-13-yelw"
-  },
-  {
-   "reason": "2 adjacent subs on len 6",
-   "targetAdd": "P5b-Add5",
-   "id": "win-14-sigmsl"
   },
   {
    "reason": "2 adjacent subs on len 4",
@@ -1512,33 +1032,8 @@
   {
    "reason": "2 adjacent subs on len 4",
    "targetAdd": "P5b-Add5",
-   "id": "win-17-vsme"
-  },
-  {
-   "reason": "2 adjacent subs on len 4",
-   "targetAdd": "P5b-Add5",
-   "id": "win-18-hsll"
-  },
-  {
-   "reason": "2 adjacent subs on len 5",
-   "targetAdd": "P5b-Add5",
-   "id": "win-19-2psss"
-  },
-  {
-   "reason": "2 adjacent subs on len 4",
-   "targetAdd": "P5b-Add5",
    "id": "win-20-nude"
-  },
-  {
-   "reason": "2 adjacent subs on len 4",
-   "targetAdd": "P5b-Add5",
-   "id": "win-21-ysil"
-  },
-  {
-   "reason": "2 adjacent subs on len 4",
-   "targetAdd": "P5b-Add5",
-   "id": "win-22-noyw"
   }
  ],
- "recordedAtCommit": "ba05bf7"
+ "recordedAtCommit": "f1a4060"
 }

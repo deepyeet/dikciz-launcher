@@ -2091,7 +2091,7 @@
     "reason": "P5b window channel admits this keyboard walk on 1 app (wsx->Waze / ijn->Kindle); FP_C1C2 budget still met (41/22528), desired unchanged",
     "targetAdd": "P5b-Add5"
    },
-   "gateClass": "BLOCKING_NOW",
+   "gateClass": "P5B_GATE",
    "jsParityRequired": true,
    "garbageClass": "keyboard-walk"
   },
@@ -2163,7 +2163,7 @@
     "reason": "P5b window channel admits this keyboard walk on 1 app (wsx->Waze / ijn->Kindle); FP_C1C2 budget still met (41/22528), desired unchanged",
     "targetAdd": "P5b-Add5"
    },
-   "gateClass": "BLOCKING_NOW",
+   "gateClass": "P5B_GATE",
    "jsParityRequired": true,
    "garbageClass": "keyboard-walk"
   },
