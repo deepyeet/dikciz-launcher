@@ -1,0 +1,1184 @@
+{
+ "summary": {
+  "knownFailByTargetAdd": {
+   "P5b-Add5": 139,
+   "P5b-Add6": 14,
+   "P5b-Add3": 3,
+   "P5b-Add4": 4
+  },
+  "devMinusHeldOutGap": 0.1104,
+  "top1ByCategory": {
+   "window-typo": 0.2083,
+   "acceptance": 1,
+   "window-typo-heldout": 0.1667,
+   "synthetic-typo": 0.4625,
+   "synthetic-typo-heldout": 0.3125,
+   "cap-invariant": 1
+  },
+  "knownFailCount": 160,
+  "devWindowTop1": 0.4038,
+  "capViolations": 0,
+  "latency512P95Us": 466,
+  "heldOutCases": 92,
+  "garbage": {
+   "c3Violations": 6,
+   "c1FalsePositivePairs": 2,
+   "c2PairRejection": 0.996,
+   "c3CleanCases": 13,
+   "c1PairRejection": 0.9998,
+   "c1c2FalsePositivePairs": 43,
+   "c2Cases": 20,
+   "c1Pairs": 12288,
+   "c1Cases": 24,
+   "c2CleanCases": 12,
+   "c2FalsePositivePairs": 41,
+   "c1c2PairRejection": 0.9981,
+   "c2Pairs": 10240,
+   "c3ForbiddenPairs": 48,
+   "c3Cases": 16,
+   "c1CleanCases": 23
+  },
+  "devCases": 208,
+  "steadyStateChurn": {
+   "avgSlotChurn": 0.06,
+   "snapshots": 21,
+   "top1AnchorChurn": 0,
+   "peakSlotChurn": 0.2
+  },
+  "desiredPassCount": 140,
+  "latency512MedianUs": 396,
+  "mrrOverall": 0.3784,
+  "recallAt5": 0.4045,
+  "heldOutWindowTop1": 0.2935,
+  "totalCases": 300,
+  "top1Overall": 0.3952
+ },
+ "schemaVersion": 1,
+ "jsParityDivergenceLedger": [
+  {
+   "id": "win-23-gemqini",
+   "kotlin": {
+    "targetMatched": true,
+    "forbiddenPresent": null,
+    "top1": "com.google.android.apps.bard",
+    "anyMatch": true
+   },
+   "js": {
+    "top1": null,
+    "anyMatch": false,
+    "targetMatched": false,
+    "forbiddenPresent": null
+   },
+   "targetFixUnit": "P5b-Add5"
+  }
+ ],
+ "corpusVersion": "1.0.0",
+ "heldOutKnownFailSummary": {
+  "expectedFailCount": 65,
+  "ledgerSha256": "5fa547d257d513e686bb923f3bdb173c36635314fd3049bf15060a26cfa5f934"
+ },
+ "jsParityKotlinOutcomes": {
+  "garb-c3-15-2pass": {
+   "targetMatched": null,
+   "forbiddenPresent": false,
+   "top1": "com.agilebits.onepassword",
+   "anyMatch": true
+  },
+  "garb-c2-01-plok": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": "com.synth84.pixel.solar",
+   "anyMatch": true
+  },
+  "win-12-wjayapp": {
+   "targetMatched": true,
+   "forbiddenPresent": null,
+   "top1": "com.whatsapp",
+   "anyMatch": true
+  },
+  "garb-c3-10-fen": {
+   "targetMatched": null,
+   "forbiddenPresent": true,
+   "top1": "eu.faircode.email",
+   "anyMatch": true
+  },
+  "garb-c1-23-8888": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "garb-c3-05-camz": {
+   "targetMatched": null,
+   "forbiddenPresent": true,
+   "top1": "com.google.android.GoogleCamera",
+   "anyMatch": true
+  },
+  "garb-c1-14-zzzz": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "garb-c2-13-okm": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": "us.zoom.videomeetings",
+   "anyMatch": true
+  },
+  "acc-04-agv": {
+   "targetMatched": true,
+   "forbiddenPresent": null,
+   "top1": "com.adguard.vpn",
+   "anyMatch": true
+  },
+  "garb-c2-06-zxcv": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "garb-c2-15-ygv": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "garb-c1-09-p0o9": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "garb-c1-07-qzx": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "win-02-feni": {
+   "targetMatched": true,
+   "forbiddenPresent": null,
+   "top1": "eu.faircode.email",
+   "anyMatch": true
+  },
+  "garb-c1-17-qzxj": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "win-21-ysil": {
+   "targetMatched": false,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "win-11-wjay": {
+   "targetMatched": false,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "win-09-apoy": {
+   "targetMatched": true,
+   "forbiddenPresent": null,
+   "top1": "com.spotify.music",
+   "anyMatch": true
+  },
+  "garb-c1-24-z9z9": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "garb-c3-01-gemx": {
+   "targetMatched": null,
+   "forbiddenPresent": false,
+   "top1": "com.google.android.apps.maps",
+   "anyMatch": true
+  },
+  "win-14-sigmsl": {
+   "targetMatched": false,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "win-20-nude": {
+   "targetMatched": false,
+   "forbiddenPresent": false,
+   "top1": "net.thunderbird.android",
+   "anyMatch": true
+  },
+  "bho-03": {
+   "targetMatched": false,
+   "forbiddenPresent": null,
+   "top1": "com.reddit.frontpage",
+   "anyMatch": true
+  },
+  "garb-c2-05-ujik": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": "com.synth342.summit.deck",
+   "anyMatch": true
+  },
+  "bho-02": {
+   "targetMatched": false,
+   "forbiddenPresent": null,
+   "top1": "net.thunderbird.android",
+   "anyMatch": true
+  },
+  "bho-01": {
+   "targetMatched": false,
+   "forbiddenPresent": null,
+   "top1": "com.discord",
+   "anyMatch": true
+  },
+  "garb-c1-05-asdfjkl": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "win-06-tedf": {
+   "targetMatched": false,
+   "forbiddenPresent": null,
+   "top1": "net.thunderbird.android",
+   "anyMatch": true
+  },
+  "garb-c3-08-sgv": {
+   "targetMatched": null,
+   "forbiddenPresent": false,
+   "top1": "com.adguard.vpn",
+   "anyMatch": true
+  },
+  "win-13-yelw": {
+   "targetMatched": false,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "bho-09": {
+   "targetMatched": false,
+   "forbiddenPresent": null,
+   "top1": "com.amazon.kindle",
+   "anyMatch": true
+  },
+  "bho-08": {
+   "targetMatched": false,
+   "forbiddenPresent": null,
+   "top1": "com.google.android.apps.youtube.music",
+   "anyMatch": true
+  },
+  "garb-c3-04-aitwarx": {
+   "targetMatched": null,
+   "forbiddenPresent": false,
+   "top1": null,
+   "anyMatch": false
+  },
+  "bho-07": {
+   "targetMatched": false,
+   "forbiddenPresent": null,
+   "top1": "au.com.shiftyjelly.pocketcasts",
+   "anyMatch": true
+  },
+  "garb-c1-20-jjjj": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "win-24-gemmini": {
+   "targetMatched": true,
+   "forbiddenPresent": null,
+   "top1": "com.google.android.apps.bard",
+   "anyMatch": true
+  },
+  "bho-06": {
+   "targetMatched": false,
+   "forbiddenPresent": null,
+   "top1": "org.quantumbadger.redreader",
+   "anyMatch": true
+  },
+  "bho-05": {
+   "targetMatched": false,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "bho-04": {
+   "targetMatched": false,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "garb-c1-15-xxx": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "garb-c2-18-nbv": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "garb-c2-11-mnbv": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": "com.synth7.monitor.birch",
+   "anyMatch": true
+  },
+  "garb-c1-22-kkkk": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "garb-c3-09-cmr": {
+   "targetMatched": null,
+   "forbiddenPresent": false,
+   "top1": "com.synth100.cloud.manager",
+   "anyMatch": true
+  },
+  "win-10-apoyify": {
+   "targetMatched": true,
+   "forbiddenPresent": null,
+   "top1": "com.spotify.music",
+   "anyMatch": true
+  },
+  "win-17-vsme": {
+   "targetMatched": false,
+   "forbiddenPresent": null,
+   "top1": "com.example.livemailvideo",
+   "anyMatch": true
+  },
+  "acc-05-sgv": {
+   "targetMatched": true,
+   "forbiddenPresent": false,
+   "top1": "com.adguard.vpn",
+   "anyMatch": true
+  },
+  "garb-c3-13-plok": {
+   "targetMatched": null,
+   "forbiddenPresent": true,
+   "top1": "com.synth84.pixel.solar",
+   "anyMatch": true
+  },
+  "garb-c2-02-xsw": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": "com.synth314.xenon.pulse",
+   "anyMatch": true
+  },
+  "win-08-vhrpme": {
+   "targetMatched": false,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "garb-c2-14-ijn": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "win-18-hsll": {
+   "targetMatched": false,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "garb-c3-11-vsm": {
+   "targetMatched": null,
+   "forbiddenPresent": false,
+   "top1": "com.synth191.viewer.summit",
+   "anyMatch": true
+  },
+  "win-22-noyw": {
+   "targetMatched": false,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "garb-c2-03-qwer": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": "com.synth246.atlas.viewer",
+   "anyMatch": true
+  },
+  "garb-c1-06-777": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "acc-06-rddtt": {
+   "targetMatched": true,
+   "forbiddenPresent": null,
+   "top1": "com.reddit.frontpage",
+   "anyMatch": true
+  },
+  "garb-c2-07-hjkl": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "acc-07-nuse-lower": {
+   "targetMatched": true,
+   "forbiddenPresent": false,
+   "top1": "com.muse.app",
+   "anyMatch": true
+  },
+  "acc-08-agv-lower": {
+   "targetMatched": true,
+   "forbiddenPresent": null,
+   "top1": "com.adguard.vpn",
+   "anyMatch": true
+  },
+  "garb-c2-17-kjh": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "garb-c1-02-qqqq": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "garb-c2-08-ghjk": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "garb-c1-12-qwzx": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "garb-c3-06-zxcvb": {
+   "targetMatched": null,
+   "forbiddenPresent": false,
+   "top1": null,
+   "anyMatch": false
+  },
+  "garb-c1-16-0000": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "bho-12": {
+   "targetMatched": true,
+   "forbiddenPresent": null,
+   "top1": "com.android.chrome",
+   "anyMatch": true
+  },
+  "garb-c2-19-oiu": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": "com.synth384.orbit.pulse",
+   "anyMatch": true
+  },
+  "garb-c2-20-ewq": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "win-16-vsm": {
+   "targetMatched": false,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "bho-11": {
+   "targetMatched": true,
+   "forbiddenPresent": null,
+   "top1": "org.thoughtcrime.securesms",
+   "anyMatch": true
+  },
+  "bho-10": {
+   "targetMatched": false,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "win-07-vhrp": {
+   "targetMatched": false,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "garb-c1-19-zqx": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "win-05-twdd": {
+   "targetMatched": false,
+   "forbiddenPresent": null,
+   "top1": "com.x8bit.bitwarden",
+   "anyMatch": true
+  },
+  "garb-c1-10-xkcd9": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "garb-c3-03-qhonx": {
+   "targetMatched": null,
+   "forbiddenPresent": false,
+   "top1": null,
+   "anyMatch": false
+  },
+  "garb-c1-18-xqz": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "garb-c3-12-nude": {
+   "targetMatched": null,
+   "forbiddenPresent": false,
+   "top1": "com.synth125.tundra.ember",
+   "anyMatch": true
+  },
+  "garb-c3-16-feni": {
+   "targetMatched": null,
+   "forbiddenPresent": false,
+   "top1": "eu.faircode.email",
+   "anyMatch": true
+  },
+  "win-23-gemqini": {
+   "targetMatched": true,
+   "forbiddenPresent": null,
+   "top1": "com.google.android.apps.bard",
+   "anyMatch": true
+  },
+  "acc-02-nuse": {
+   "targetMatched": true,
+   "forbiddenPresent": false,
+   "top1": "com.muse.app",
+   "anyMatch": true
+  },
+  "win-04-fenimi": {
+   "targetMatched": false,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "acc-03-2pass": {
+   "targetMatched": true,
+   "forbiddenPresent": null,
+   "top1": "com.agilebits.onepassword",
+   "anyMatch": true
+  },
+  "win-15-dugn": {
+   "targetMatched": false,
+   "forbiddenPresent": null,
+   "top1": "com.duolingo",
+   "anyMatch": true
+  },
+  "win-01-fen": {
+   "targetMatched": false,
+   "forbiddenPresent": null,
+   "top1": "eu.faircode.email",
+   "anyMatch": true
+  },
+  "garb-c3-02-img": {
+   "targetMatched": null,
+   "forbiddenPresent": false,
+   "top1": "com.example.sigma",
+   "anyMatch": true
+  },
+  "acc-01-rddt": {
+   "targetMatched": true,
+   "forbiddenPresent": null,
+   "top1": "com.reddit.frontpage",
+   "anyMatch": true
+  },
+  "win-19-2psss": {
+   "targetMatched": false,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "garb-c3-07-nuse": {
+   "targetMatched": null,
+   "forbiddenPresent": false,
+   "top1": "com.muse.app",
+   "anyMatch": true
+  },
+  "garb-c1-11-jklm": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "win-03-fenim": {
+   "targetMatched": false,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "garb-c1-13-qqq": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "garb-c1-04-zzzzzz": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "garb-c1-01-xyz": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": "is.xyz.mpv",
+   "anyMatch": true
+  },
+  "garb-c1-21-vvvv": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "garb-c3-14-agv": {
+   "targetMatched": null,
+   "forbiddenPresent": false,
+   "top1": "com.adguard.vpn",
+   "anyMatch": true
+  },
+  "garb-c2-12-plm": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": "com.synth13.pixel.meadow",
+   "anyMatch": true
+  },
+  "garb-c1-03-9999": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "garb-c2-16-lkj": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "garb-c2-04-fghj": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "garb-c2-09-dfgh": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "garb-c2-10-wsx": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  },
+  "garb-c1-08-bbbb": {
+   "targetMatched": null,
+   "forbiddenPresent": null,
+   "top1": null,
+   "anyMatch": false
+  }
+ },
+ "devKnownFailLedger": [
+  {
+   "reason": "no catalog alias engine yet; literal prefix apps must stay above Tier 2.5",
+   "targetAdd": "P5b-Add6",
+   "id": "alias-01-ai"
+  },
+  {
+   "reason": "catalog chat targets absent at baseline",
+   "targetAdd": "P5b-Add6",
+   "id": "alias-03-chat"
+  },
+  {
+   "reason": "no literal competitor; catalog targets absent at baseline",
+   "targetAdd": "P5b-Add6",
+   "id": "alias-04-llm"
+  },
+  {
+   "reason": "literal VPN apps pass alone in v1; catalog targets required here",
+   "targetAdd": "P5b-Add6",
+   "id": "alias-05-vpn"
+  },
+  {
+   "reason": "catalog 2FA targets absent at baseline",
+   "targetAdd": "P5b-Add6",
+   "id": "alias-06-2fa"
+  },
+  {
+   "reason": "Thunderbird catalog mail target absent at baseline",
+   "targetAdd": "P5b-Add6",
+   "id": "alias-07-mail"
+  },
+  {
+   "reason": "catalog maps targets absent at baseline",
+   "targetAdd": "P5b-Add6",
+   "id": "alias-08-maps"
+  },
+  {
+   "reason": "catalog browser targets absent at baseline",
+   "targetAdd": "P5b-Add6",
+   "id": "alias-09-browser"
+  },
+  {
+   "reason": "catalog music targets absent at baseline",
+   "targetAdd": "P5b-Add6",
+   "id": "alias-10-music"
+  },
+  {
+   "reason": "fuzzy match over catalog alias chat does not exist yet",
+   "targetAdd": "P5b-Add6",
+   "id": "alias-11-cjat-typo"
+  },
+  {
+   "reason": "owner alias ai->Claude (Tier 1) must beat catalog Tier 2.5; catalog absent at baseline",
+   "targetAdd": "P5b-Add6",
+   "id": "alias-12-user-vs-cat"
+  },
+  {
+   "reason": "password-manager catalog alias; 1Password literal subsequence above Tier 2.5",
+   "targetAdd": "P5b-Add6",
+   "id": "alias-14-pw"
+  },
+  {
+   "reason": "typo'd alias vpm must fuzzy-match catalog vpn",
+   "targetAdd": "P5b-Add6",
+   "id": "alias-15-vpm"
+  },
+  {
+   "reason": "multi-word catalog alias absent at baseline",
+   "targetAdd": "P5b-Add6",
+   "id": "alias-16-text-msg"
+  },
+  {
+   "reason": "ESCALATION 7.2.1: C1 xyz matches real core-124 apps (mpv, Bluesky) via edit path at baseline; tracked KNOWN_FAIL pending E6 reclassify-vs-track adjudication",
+   "targetAdd": "P5b-Add5",
+   "id": "garb-c1-01-xyz"
+  },
+  {
+   "reason": "measured baseline keyboard-walk FP pairs locked honestly in snapshot",
+   "targetAdd": "P5b-Add5",
+   "id": "garb-c2-01-plok"
+  },
+  {
+   "reason": "measured baseline keyboard-walk FP pairs locked honestly in snapshot",
+   "targetAdd": "P5b-Add5",
+   "id": "garb-c2-02-xsw"
+  },
+  {
+   "reason": "measured baseline keyboard-walk FP pairs locked honestly in snapshot",
+   "targetAdd": "P5b-Add5",
+   "id": "garb-c2-03-qwer"
+  },
+  {
+   "reason": "measured baseline keyboard-walk FP pairs locked honestly in snapshot",
+   "targetAdd": "P5b-Add5",
+   "id": "garb-c2-05-ujik"
+  },
+  {
+   "reason": "measured baseline keyboard-walk FP pairs locked honestly in snapshot",
+   "targetAdd": "P5b-Add5",
+   "id": "garb-c2-11-mnbv"
+  },
+  {
+   "reason": "measured baseline keyboard-walk FP pairs locked honestly in snapshot",
+   "targetAdd": "P5b-Add5",
+   "id": "garb-c2-12-plm"
+  },
+  {
+   "reason": "measured baseline keyboard-walk FP pairs locked honestly in snapshot",
+   "targetAdd": "P5b-Add5",
+   "id": "garb-c2-13-okm"
+  },
+  {
+   "reason": "measured baseline keyboard-walk FP pairs locked honestly in snapshot",
+   "targetAdd": "P5b-Add5",
+   "id": "garb-c2-19-oiu"
+  },
+  {
+   "reason": "baseline trap violation measured in core-512, tracked for P5b-Add5 hardening",
+   "targetAdd": "P5b-Add5",
+   "id": "garb-c3-05-camz"
+  },
+  {
+   "reason": "baseline trap violation measured in core-512, tracked for P5b-Add5 hardening",
+   "targetAdd": "P5b-Add5",
+   "id": "garb-c3-10-fen"
+  },
+  {
+   "reason": "baseline trap violation measured in core-512, tracked for P5b-Add5 hardening",
+   "targetAdd": "P5b-Add5",
+   "id": "garb-c3-13-plok"
+  },
+  {
+   "reason": "shipped baseline ignores installedAtMin; new install absent from bar",
+   "targetAdd": "P5b-Add4",
+   "id": "rep-01-new-install-tail-slot"
+  },
+  {
+   "reason": "no new-install boost/decay engine at baseline",
+   "targetAdd": "P5b-Add4",
+   "id": "rep-02-new-install-time-decay"
+  },
+  {
+   "reason": "boost-through-3-launches then expiry does not exist at baseline",
+   "targetAdd": "P5b-Add4",
+   "id": "rep-03-new-install-launch-expiry"
+  },
+  {
+   "reason": "equal Tier-2 text score tie broken by label at baseline; new-install prior must flip it",
+   "targetAdd": "P5b-Add4",
+   "id": "rep-04-new-install-query-tie"
+  },
+  {
+   "reason": "baseline ignores transitions; KeePassDX frecency prior keeps it above 1Password",
+   "targetAdd": "P5b-Add3",
+   "id": "rep-06-graph-slack-1pass"
+  },
+  {
+   "reason": "baseline ignores transitions; Gallery frecency alone below bar cut",
+   "targetAdd": "P5b-Add3",
+   "id": "rep-07-graph-msg-gallery"
+  },
+  {
+   "reason": "baseline ignores transitions; Notion frecency prior keeps it above Spotify on oti (text 53 vs 52)",
+   "targetAdd": "P5b-Add3",
+   "id": "rep-08-graph-maps-spotify"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b0-01"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b0-02"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b0-03"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b0-04"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b0-05"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b0-06"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b0-07"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b0-08"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b0-09"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b0-10"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b0-11"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b0-12"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b0-13"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b0-14"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b0-15"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b0-16"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b0-17"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b0-18"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b0-19"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b0-20"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b1-07"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b1-09"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b1-11"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b1-12"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b1-14"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b1-16"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b1-17"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b2-01"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b2-03"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b2-04"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b2-05"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b2-08"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b2-09"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b2-10"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b2-11"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b2-12"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b2-13"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b2-14"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b2-15"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b2-16"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b2-18"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b2-19"
+  },
+  {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b2-20"
+  },
+  {
+   "reason": "2 adjacent subs on len 3 exceeds edit budget / floor",
+   "targetAdd": "P5b-Add5",
+   "id": "win-01-fen"
+  },
+  {
+   "reason": "v1 36-pool PASS, but core-124 FairEmail literal subsequence outranks Gemini; pool-change measured truth",
+   "targetAdd": "P5b-Add5",
+   "id": "win-02-feni"
+  },
+  {
+   "reason": "2 subs + transposition on len 5",
+   "targetAdd": "P5b-Add5",
+   "id": "win-03-fenim"
+  },
+  {
+   "reason": "2 subs + transposition on len 6",
+   "targetAdd": "P5b-Add5",
+   "id": "win-04-fenimi"
+  },
+  {
+   "reason": "2 adjacent subs on len 4",
+   "targetAdd": "P5b-Add5",
+   "id": "win-05-twdd"
+  },
+  {
+   "reason": "2 adjacent subs on len 4",
+   "targetAdd": "P5b-Add5",
+   "id": "win-06-tedf"
+  },
+  {
+   "reason": "2 adjacent subs on len 4",
+   "targetAdd": "P5b-Add5",
+   "id": "win-07-vhrp"
+  },
+  {
+   "reason": "2 adjacent subs on len 6",
+   "targetAdd": "P5b-Add5",
+   "id": "win-08-vhrpme"
+  },
+  {
+   "reason": "2 adjacent subs on len 4",
+   "targetAdd": "P5b-Add5",
+   "id": "win-11-wjay"
+  },
+  {
+   "reason": "2 adjacent subs on len 4",
+   "targetAdd": "P5b-Add5",
+   "id": "win-13-yelw"
+  },
+  {
+   "reason": "2 adjacent subs on len 6",
+   "targetAdd": "P5b-Add5",
+   "id": "win-14-sigmsl"
+  },
+  {
+   "reason": "2 adjacent subs on len 4",
+   "targetAdd": "P5b-Add5",
+   "id": "win-15-dugn"
+  },
+  {
+   "reason": "2 adjacent subs on len 3, mirror of fen",
+   "targetAdd": "P5b-Add5",
+   "id": "win-16-vsm"
+  },
+  {
+   "reason": "2 adjacent subs on len 4",
+   "targetAdd": "P5b-Add5",
+   "id": "win-17-vsme"
+  },
+  {
+   "reason": "2 adjacent subs on len 4",
+   "targetAdd": "P5b-Add5",
+   "id": "win-18-hsll"
+  },
+  {
+   "reason": "2 adjacent subs on len 5",
+   "targetAdd": "P5b-Add5",
+   "id": "win-19-2psss"
+  },
+  {
+   "reason": "2 adjacent subs on len 4",
+   "targetAdd": "P5b-Add5",
+   "id": "win-20-nude"
+  },
+  {
+   "reason": "2 adjacent subs on len 4",
+   "targetAdd": "P5b-Add5",
+   "id": "win-21-ysil"
+  },
+  {
+   "reason": "2 adjacent subs on len 4",
+   "targetAdd": "P5b-Add5",
+   "id": "win-22-noyw"
+  }
+ ],
+ "recordedAtCommit": "273140c"
+}
