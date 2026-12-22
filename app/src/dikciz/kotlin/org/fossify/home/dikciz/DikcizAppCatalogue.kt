@@ -1,8 +1,11 @@
 package org.fossify.home.dikciz
 
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
+import android.os.UserManager
 
 private const val MATCHING_LABEL_ORDER = 0
 
@@ -18,13 +21,70 @@ internal data class DikcizLaunchableApp(
     // on ComponentName (not mocked in unit tests).
     val packageName: String = component.packageName,
     val componentString: String = component.flattenToString(),
-)
+    /** Canonical profile serial: 0 = personal (bare key). */
+    val userSerialNumber: Long = AppTargetKey.PERSONAL_USER_SERIAL,
+) {
+    fun targetKey(): AppTargetKey =
+        AppTargetKey(componentString, packageName, userSerialNumber)
+}
 
 internal object DikcizAppCatalogue {
     fun load(
         packageManager: PackageManager,
         launcherPackageName: String,
     ): List<DikcizLaunchableApp> = load(packageManager, launcherPackageName, null, emptySet())
+
+    /**
+     * P2.2 work-profile catalogue: every profile's launchable
+     * activities via LauncherApps, personal serial canonicalized
+     * to 0 so personal keys stay bare. Falls back to the personal
+     * PackageManager load when LauncherApps is unavailable.
+     */
+    fun loadAllProfiles(
+        context: Context,
+        launcherPackageName: String,
+    ): List<DikcizLaunchableApp> {
+        val launcherApps = context.getSystemService(LauncherApps::class.java)
+        val userManager = context.getSystemService(UserManager::class.java)
+        if (launcherApps == null || userManager == null) {
+            return load(context.packageManager, launcherPackageName)
+        }
+        val profiles = runCatching { userManager.userProfiles }
+            .getOrDefault(emptyList())
+        if (profiles.isEmpty()) {
+            return load(context.packageManager, launcherPackageName)
+        }
+        val applications = profiles.flatMap { profile ->
+            val serial = AppShortcutFetcher.canonicalSerialFor(
+                context, profile,
+            )
+            runCatching {
+                launcherApps.getActivityList(null, profile)
+            }.getOrDefault(emptyList()).mapNotNull { info ->
+                val component = info.componentName ?: return@mapNotNull null
+                if (component.packageName == launcherPackageName) {
+                    return@mapNotNull null
+                }
+                val label = info.label?.toString()?.trim().orEmpty()
+                if (label.isEmpty()) return@mapNotNull null
+                DikcizLaunchableApp(
+                    label = label,
+                    component = component,
+                    userSerialNumber = serial,
+                )
+            }
+        }
+        if (applications.isEmpty()) {
+            return load(context.packageManager, launcherPackageName)
+        }
+        return applications
+            .distinctBy { it.targetKey().serializedKey() }
+            .sortedWith(
+                compareBy<DikcizLaunchableApp> { it.label.lowercase() }
+                    .thenBy { it.userSerialNumber }
+                    .thenBy { it.componentString },
+            )
+    }
 
     fun groupMembers(
         packageManager: PackageManager,

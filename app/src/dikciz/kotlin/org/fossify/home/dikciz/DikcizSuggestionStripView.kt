@@ -44,7 +44,7 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
         val icon: Drawable?,
         val semanticID: String,
         val onSelected: () -> Unit,
-        val onLongPressed: () -> Unit,
+        val onLongPressed: (View) -> Unit,
     )
 
     /** Cells parallel to the last [setEntries], for semantic registration. */
@@ -88,7 +88,7 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
             buttons.zip(newEntries).forEach { (cell, entry) ->
                 cell.setOnClickListener { entry.onSelected() }
                 cell.setOnLongClickListener {
-                    entry.onLongPressed()
+                    entry.onLongPressed(cell)
                     true
                 }
             }
@@ -123,7 +123,7 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
                 isLongClickable = true
                 setOnClickListener { entry.onSelected() }
                 setOnLongClickListener {
-                    entry.onLongPressed()
+                    entry.onLongPressed(this)
                     true
                 }
                 DikcizAccessibilityActions.installAppActionsAction(this)
@@ -410,7 +410,7 @@ internal fun suggestionCell(
         isLongClickable = true
         setOnClickListener { entry.onSelected() }
         setOnLongClickListener {
-            entry.onLongPressed()
+            entry.onLongPressed(this)
             true
         }
         DikcizAccessibilityActions.installAppActionsAction(this)

@@ -235,6 +235,8 @@ class DikcizHomeActivity : Activity() {
     private lateinit var homeGestureDetector: DikcizHomeGestureDetector
     internal val privilegedShell = DikcizPrivilegedShell()
     internal val automationViews = mutableMapOf<String, View>()
+    internal var appActionSheetController: AppActionSheetController? = null
+    internal var appMenuContextHolder: AppMenuContext? = null
     internal val cachedPageAutomationViews = mutableMapOf<String, Map<String, View>>()
     internal val cachedPageCanvases = mutableMapOf<String, DikcizPageGridLayout>()
     private val cachedPageModels = mutableMapOf<String, HomePage>()
@@ -2230,8 +2232,12 @@ class DikcizHomeActivity : Activity() {
         verticalPageIndicator = findViewById(R.id.dikciz_vertical_page_indicator)
         appDrawer = findViewById(R.id.dikciz_app_drawer)
         launcherControl = findViewById(R.id.dikciz_launcher_control)
-        appDrawer.iconProvider = { component, sizePixels ->
-            appIconCache.icon(component, sizePixels)
+        appDrawer.iconProvider = { application, sizePixels ->
+            AppShortcutFetcher.badgedIcon(
+                this,
+                application.targetKey(),
+                appIconCache.icon(application.component, sizePixels),
+            )
         }
         appDrawer.suggestionStrip.addOnLayoutChangeListener {
                 _, _, _, _, _, _, _, _, _ ->
@@ -4489,6 +4495,10 @@ class DikcizHomeActivity : Activity() {
                 if (widget is HtmlHomeWidget) {
                     return@setOnLongClickListener true
                 }
+                if (widget is AppHomeWidget) {
+                    showHomeTileAppMenu(widget, this, isPageLocked)
+                    return@setOnLongClickListener true
+                }
                 if (isEditingLocked) {
                     return@setOnLongClickListener false
                 }
@@ -4704,7 +4714,11 @@ class DikcizHomeActivity : Activity() {
             isLongClickable = true
             background = getDrawable(R.drawable.dikciz_drawer_row)
             setOnLongClickListener {
-                showWidgetEditActions(widget, widgetView)
+                if (widget is AppHomeWidget) {
+                    showHomeTileAppMenu(widget, widgetView, false)
+                } else {
+                    showWidgetEditActions(widget, widgetView)
+                }
                 true
             }
             if (onTap != null) {
@@ -5165,7 +5179,11 @@ class DikcizHomeActivity : Activity() {
                 if (pendingTap?.widgetView === widgetView) {
                     clearPendingWidgetMove(widgetView)
                     if (pendingTap.isMoveReady) {
-                        showWidgetEditActions(widget, widgetView)
+                        if (widget is AppHomeWidget) {
+                            showHomeTileAppMenu(widget, widgetView, false)
+                        } else {
+                            showWidgetEditActions(widget, widgetView)
+                        }
                     } else if (
                         DikcizTapGesture.resolvesAsTap(
                             isMoveReady = pendingTap.isMoveReady,
@@ -5750,6 +5768,9 @@ class DikcizHomeActivity : Activity() {
                 { recoverHtmlWidgetRenderer(widget.id, container, widgetFrame) },
                 { step, action ->
                     handleWidgetNextStep(step, action)
+                },
+                { payload, bounds ->
+                    showHtmlAppMenu(widget, widgetFrame, payload, bounds)
                 },
             ),
             LinearLayout.LayoutParams(
@@ -6365,10 +6386,44 @@ class DikcizHomeActivity : Activity() {
                 onSelected()
                 launchExplicitComponent(application.component)
             }
+            val memberView = this
+            fun openMemberMenu() {
+                showAppMenu(
+                    application,
+                    AppSurface.GROUP_MEMBER,
+                    anchorView = memberView,
+                    pageId = pageID,
+                    widgetId = widget.id,
+                    isPageLocked = drag == null,
+                    onEdit = { showEditAppGroupDialog(widget) },
+                    onRemove = {
+                        val stored = widget.components.firstOrNull {
+                            ComponentName.unflattenFromString(it) ==
+                                application.component
+                        }
+                        stored?.let {
+                            confirmAppGroupMemberRemoval(
+                                widget, application.label, it,
+                            )
+                        }
+                    },
+                    onMoveToPage = {
+                        moveAppGroupMemberToPage(
+                            pageID, widget.id, application, cell = null,
+                        )
+                    },
+                )
+            }
+            if (drag == null) {
+                setOnLongClickListener {
+                    openMemberMenu()
+                    true
+                }
+            }
             drag?.bind(
                 member = this,
                 icon = icon,
-                onMenu = { showAppGroupMemberMenu(pageID, widget, application) },
+                onMenu = { openMemberMenu() },
                 onDrop = { x, y ->
                     appGroupDropCell(pageID, x, y)?.let { cell ->
                         moveAppGroupMemberToPage(pageID, widget.id, application, cell)
@@ -9211,7 +9266,7 @@ class DikcizHomeActivity : Activity() {
             appCatalogueGeneration
         }
         val applications = try {
-            DikcizAppCatalogue.load(packageManager, packageName).also { loaded ->
+            DikcizAppCatalogue.loadAllProfiles(this, packageName).also { loaded ->
                 dikcizLogger.debug(
                     EVENT_APP_CATALOGUE_LOADED,
                     mapOf(FIELD_ENTRY_COUNT to loaded.size),
@@ -9395,7 +9450,16 @@ class DikcizHomeActivity : Activity() {
                 queryLength = query.trim().length,
                 rankShown = appDrawer.rankOf(application),
             )
-            runAppActionFromUI(application, DikcizAppActionType.Launch)
+            if (application.userSerialNumber !=
+                AppTargetKey.PERSONAL_USER_SERIAL
+            ) {
+                AppShortcutFetcher.launchApp(
+                    this, application.targetKey(), null,
+                )
+                closeAppDrawer()
+            } else {
+                runAppActionFromUI(application, DikcizAppActionType.Launch)
+            }
         }
         appDrawer.providerResultsProvider = { query ->
             val configuration = homeConfiguration
@@ -9473,7 +9537,11 @@ class DikcizHomeActivity : Activity() {
                 else -> executeProviderResult(result, query)
             }
         }
-        appDrawer.onActionsRequested = this@DikcizHomeActivity::showAppDrawerActions
+        appDrawer.onActionsRequested = { application, anchor ->
+            showAppMenu(
+                application, AppSurface.DRAWER_ROW, anchorView = anchor,
+            )
+        }
         appDrawer.onRowBound = { application, row, actionsButton ->
             registerAutomationView(drawerAppSemanticID(application), row)
             registerAutomationView(drawerAppActionsSemanticID(application), actionsButton)
@@ -10114,12 +10182,14 @@ class DikcizHomeActivity : Activity() {
         )
         return entry.copy(
             semanticID = dikcizSuggestionSemanticID(widget.id, index),
-            onLongPressed = {
-                showAppDrawerActions(
+            onLongPressed = { cell ->
+                showAppMenu(
                     application,
-                    onEditWidget = {
-                        showWidgetEditActions(widget, anchor)
-                    },
+                    AppSurface.SUGGESTIONS_OR_FREQUENT,
+                    anchorView = cell,
+                    widgetId = widget.id,
+                    isPageLocked = selectedPageOrWidgetIsLocked(widget.id),
+                    onEdit = { showWidgetEditActions(widget, anchor) },
                 )
             },
         )
@@ -10433,6 +10503,7 @@ class DikcizHomeActivity : Activity() {
                 ),
                 sourceCategoryId = sourceCategoryId,
                 ungrouped = ungrouped,
+                userSerialNumber = app.userSerialNumber,
             )
         }
         val categories = DikcizCategories.effective(configuration)
@@ -10527,7 +10598,28 @@ class DikcizHomeActivity : Activity() {
                 ComponentName.unflattenFromString(entry.component)
                     ?.let { launchExplicitComponent(it) }
             }
-            onTileMenu = { entry -> showCategoryEntryMenu(entry) }
+            onTileMenu = { entry, tile ->
+                val component = ComponentName.unflattenFromString(
+                    entry.component,
+                )
+                if (component != null) {
+                    showAppMenu(
+                        DikcizLaunchableApp(
+                            label = entry.label,
+                            component = component,
+                            userSerialNumber = entry.userSerialNumber,
+                        ),
+                        AppSurface.CATEGORIES_TILE,
+                        anchorView = tile,
+                        widgetId = widget.id,
+                        categoryId = entry.sourceCategoryId,
+                        isPageLocked = isEditingLocked,
+                        onCategoryMove = {
+                            showCategoryEntryMenu(entry)
+                        },
+                    )
+                }
+            }
             onMove = { entry, toCategoryId ->
                 moveCategoryEntry(entry, toCategoryId)
             }
@@ -10644,7 +10736,13 @@ class DikcizHomeActivity : Activity() {
                     rankShown = index,
                 )
             },
-            onLongPressed = { showAppDrawerActions(application) },
+            onLongPressed = { cell ->
+                showAppMenu(
+                    application,
+                    AppSurface.SUGGESTIONS_OR_FREQUENT,
+                    anchorView = cell,
+                )
+            },
         )
     }
 
@@ -11417,7 +11515,13 @@ class DikcizHomeActivity : Activity() {
                     component, DikcizLaunchSource.Dock,
                 )
             },
-            onLongPressed = { showAppDrawerActions(application) },
+            onLongPressed = { cell ->
+                showAppMenu(
+                    application,
+                    AppSurface.FRECENT_DOCK,
+                    anchorView = cell,
+                )
+            },
         )
     }
 
@@ -12086,14 +12190,17 @@ class DikcizHomeActivity : Activity() {
                         android.content.pm.LauncherApps
                             .ShortcutQuery.FLAG_MATCH_PINNED,
                     )
+                val handle = AppShortcutFetcher.userHandleFor(
+                    this, application.targetKey(),
+                ) ?: return@runCatching
                 val pinned = launcherApps.getShortcuts(
-                    query, android.os.Process.myUserHandle(),
+                    query, handle,
                 ).orEmpty().map { it.id }.toMutableSet()
                 pinned += shortcutId
                 launcherApps.pinShortcuts(
                     application.component.packageName,
                     pinned.toList(),
-                    android.os.Process.myUserHandle(),
+                    handle,
                 )
             }
         }
@@ -12124,6 +12231,10 @@ class DikcizHomeActivity : Activity() {
             ).show()
         }
     }
+
+    internal fun isForceStopAvailable(): Boolean =
+        ::appActionRunner.isInitialized &&
+            appActionRunner.isForceStopAvailable()
 
     internal fun beginAppAction(
         application: DikcizLaunchableApp,
@@ -13527,7 +13638,7 @@ class DikcizHomeActivity : Activity() {
         }
     }
 
-    private fun deleteTopLevelWidget(widgetID: String) {
+    internal fun deleteTopLevelWidget(widgetID: String) {
         val selectedPage = homeConfiguration?.selectedPage() ?: return
         if (selectedPage.locked || selectedPage.findWidget(widgetID)?.locked == true) {
             return

@@ -46,6 +46,7 @@ internal data class DikcizCategoryTileEntry(
     val sourceCategoryId: String?,
     /** True when rendered in the Ungrouped section. */
     val ungrouped: Boolean = false,
+    val userSerialNumber: Long = AppTargetKey.PERSONAL_USER_SERIAL,
 )
 
 /**
@@ -112,7 +113,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
     FrameLayout(context) {
 
     var onLaunch: (DikcizCategoryTileEntry) -> Unit = {}
-    var onTileMenu: (DikcizCategoryTileEntry) -> Unit = {}
+    var onTileMenu: (DikcizCategoryTileEntry, View) -> Unit = { _, _ -> }
     var onMove: (
         entry: DikcizCategoryTileEntry,
         toCategoryId: String?,
@@ -959,10 +960,9 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         }
 
         tile.setOnLongClickListener {
-            if (!editingEnabled) {
-                onWidgetLongPressed()
-                return@setOnLongClickListener true
-            }
+            // Locked/safe: still arm so release-still opens the
+            // app popup (editing disabled there); drag-move
+            // below stays gated on editingEnabled.
             armed = true
             tile.alpha = 0.85f
             tile.performHapticFeedback(
@@ -980,7 +980,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                     false
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    if (armed && !dragging &&
+                    if (editingEnabled && armed && !dragging &&
                         (abs(event.rawX - downX) > touchSlop ||
                             abs(event.rawY - downY) > touchSlop)
                     ) {
@@ -1041,7 +1041,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                         }
                         wasDragging -> true
                         wasArmed -> {
-                            onTileMenu(entry)
+                            onTileMenu(entry, tile)
                             true
                         }
                         event.actionMasked == MotionEvent.ACTION_UP -> {

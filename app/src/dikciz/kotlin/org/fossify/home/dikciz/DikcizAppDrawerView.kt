@@ -39,7 +39,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     defaultStyleAttribute: Int = 0,
 ) : FrameLayout(context, attributes, defaultStyleAttribute) {
     var onLaunchRequested: ((DikcizLaunchableApp) -> Unit)? = null
-    var onActionsRequested: ((DikcizLaunchableApp) -> Unit)? = null
+    var onActionsRequested: ((DikcizLaunchableApp, View) -> Unit)? = null
     var onCloseRequested: (() -> Unit)? = null
     var onRowBound: ((DikcizLaunchableApp, View, View) -> Unit)? = null
     var onResultsRendered: ((Int) -> Unit)? = null
@@ -70,7 +70,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     private var providerQuery: String? = null
 
     /** Resolves a row icon at the requested pixel size; backed by the icon cache. */
-    var iconProvider: ((ComponentName, Int) -> Drawable?)? = null
+    var iconProvider: ((DikcizLaunchableApp, Int) -> Drawable?)? = null
 
     val searchInput: EditText
     val closeButton: ImageButton
@@ -794,7 +794,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             val label = labels.getChildAt(LABEL_TITLE_INDEX) as TextView
             val packageLabel = labels.getChildAt(LABEL_PACKAGE_INDEX) as TextView
             icon.setImageDrawable(
-                iconProvider?.invoke(application.component, densityPixels(ROW_ICON_SIZE_DP)),
+                iconProvider?.invoke(application, densityPixels(ROW_ICON_SIZE_DP)),
             )
             label.text = application.label
             packageLabel.text = application.component.packageName
@@ -808,7 +808,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             // renders on the row itself.
             row.setOnClickListener { onLaunchRequested?.invoke(application) }
             row.setOnLongClickListener {
-                onActionsRequested?.invoke(application)
+                onActionsRequested?.invoke(application, row)
                 true
             }
             overflow.visibility = View.VISIBLE
@@ -818,7 +818,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 R.string.dikciz_app_drawer_entry_actions_description,
                 application.label,
             )
-            overflow.setOnClickListener { onActionsRequested?.invoke(application) }
+            overflow.setOnClickListener { onActionsRequested?.invoke(application, overflow) }
             onRowBound?.invoke(application, row, overflow)
             return row
         }
