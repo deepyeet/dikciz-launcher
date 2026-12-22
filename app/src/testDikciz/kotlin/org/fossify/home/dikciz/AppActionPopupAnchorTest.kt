@@ -53,8 +53,8 @@ class AppActionPopupAnchorTest {
             height = 2200,
         )
         assertTrue(placement.topPx >= 32)
-        assertTrue(placement.topPx + 2200 <= 2400 - 32 + 2200)
-        assertEquals(32, placement.topPx)
+        // Bottom edge lands exactly on the safe inset.
+        assertEquals(2400 - 32, placement.topPx + 2200)
     }
 
     @Test
