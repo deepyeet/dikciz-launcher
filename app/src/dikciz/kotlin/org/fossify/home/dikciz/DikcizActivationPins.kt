@@ -129,6 +129,9 @@ internal object DikcizActivationPins {
             "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
         ),
         "frecency-apps" to setOf(
+            // P2.2: app-cell long-press opens native app menu
+            // via window.frecency.openAppMenu. Fields unchanged.
+            "2f2a7c64e0f136a98da706f3a6f1e0b5cb9cad6199002ede32bc0faf28783714",
             // Search ranking: unified keyboard-aware scorer
             // (pure-JS port of the launcher ranking, with
             // neighbor-mask pre-filter and per-item cache).

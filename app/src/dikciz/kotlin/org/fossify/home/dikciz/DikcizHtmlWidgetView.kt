@@ -44,7 +44,29 @@ internal class DikcizHtmlWidgetView(
         DikcizDataConsentPrompt.NextStep,
         DikcizDataConsentPrompt.NextStepAction,
     ) -> Unit = { _, _ -> },
+    // P2.2: validated app-cell menu request from widget JS.
+    // Host returns true when it opened the popup (installed +
+    // not hidden), which suppresses widget-edit for this touch.
+    private val onAppMenuRequested: (
+        HtmlWidgetAppMenuBridge.Payload,
+        AppAnchorBounds,
+    ) -> Boolean = { _, _ -> false },
 ) : FrameLayout(context) {
+    @Volatile
+    private var lastUserTouchUptimeMs: Long = 0L
+    @Volatile
+    private var lastTouchDownUptimeMs: Long = 0L
+    @Volatile
+    private var appMenuHandledDownUptimeMs: Long = 0L
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        lastUserTouchUptimeMs = SystemClock.uptimeMillis()
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            lastTouchDownUptimeMs = event.eventTime
+        }
+        return super.dispatchTouchEvent(event)
+    }
+
     private val webView = WebView(context)
 
     // One origin per placed instance, so IndexedDB, Cache Storage and
@@ -155,7 +177,13 @@ internal class DikcizHtmlWidgetView(
                     ?.suppressesLongPress(
                         event.x / scale, event.y / scale,
                     ) == true
-                if (!suppressed) onLongClick()
+                // P2.2: an app-cell menu already handled this
+                // exact touch; widget-edit must not also fire.
+                // Empty-background holds still open widget-edit.
+                val appMenuHandled =
+                    appMenuHandledDownUptimeMs != 0L &&
+                        appMenuHandledDownUptimeMs == event.eventTime
+                if (!suppressed && !appMenuHandled) onLongClick()
             }
         },
     )
@@ -415,6 +443,9 @@ internal class DikcizHtmlWidgetView(
                 }
                 message.data?.let { payload ->
                     if (consumeContentHeight(payload)) {
+                        return
+                    }
+                    if (consumeAppMenu(payload)) {
                         return
                     }
                     commandBridge?.receive(payload)
@@ -860,6 +891,55 @@ internal class DikcizHtmlWidgetView(
 
     fun documentByteCount(): Int = loadedDocumentBytes
 
+    /**
+     * P2.2 `window.frecency.openAppMenu` host side: 1000ms
+     * user-gesture gate, rect clamped inside the WebView's
+     * on-screen bounds, malformed payload is a silent no-op
+     * (debug log only). Never reaches the command registry.
+     */
+    private fun consumeAppMenu(payload: String): Boolean {
+        val document = runCatching { JSONObject(payload) }.getOrNull()
+            ?: return false
+        if (document.optString(TYPE_KEY) != APP_MENU_MESSAGE_TYPE) {
+            return false
+        }
+        val parsed = HtmlWidgetAppMenuBridge.parse(
+            document.optJSONObject(APP_MENU_PAYLOAD_KEY),
+        )
+        val now = SystemClock.uptimeMillis()
+        if (parsed == null ||
+            !HtmlWidgetAppMenuBridge.gestureGateOpen(
+                now, lastUserTouchUptimeMs,
+            )
+        ) {
+            logger.debug(
+                EVENT_APP_MENU_REJECTED,
+                htmlDiagnosticFields(REASON_APP_MENU_REJECTED),
+            )
+            return true
+        }
+        val location = IntArray(2)
+        webView.getLocationOnScreen(location)
+        val scale = pageScale.takeIf { it > 0f }
+            ?: context.resources.displayMetrics.density
+        val bounds = HtmlWidgetAppMenuBridge.clampToWebView(
+            rect = parsed.rect,
+            scale = scale,
+            webLeftPx = location[0],
+            webTopPx = location[1],
+            webWidthPx = webView.width,
+            webHeightPx = webView.height,
+        )
+        val downUptime = lastTouchDownUptimeMs
+        post {
+            if (isReleased) return@post
+            if (onAppMenuRequested(parsed, bounds)) {
+                appMenuHandledDownUptimeMs = downUptime
+            }
+        }
+        return true
+    }
+
     private fun consumeContentHeight(payload: String): Boolean {
         val message = try {
             JSONObject(payload)
@@ -970,6 +1050,10 @@ internal class DikcizHtmlWidgetView(
         const val CHARSET = "UTF-8"
         const val CONSENT_OVERLAY_MARGIN_DP = 12
         const val CONTENT_HEIGHT_MESSAGE_TYPE = "htmlContentHeight"
+        const val APP_MENU_MESSAGE_TYPE = "openAppMenu"
+        const val APP_MENU_PAYLOAD_KEY = "payload"
+        const val EVENT_APP_MENU_REJECTED = "html_app_menu_rejected"
+        const val REASON_APP_MENU_REJECTED = "app_menu_rejected"
         const val COMMAND_SCROLL_REGION = "scrollRegion"
         const val COMMAND_GESTURE_REGION = "gestureRegion"
         const val CONTENT_HEIGHT_REQUEST_JAVASCRIPT = "window.dikciz?.fitContent?.()"

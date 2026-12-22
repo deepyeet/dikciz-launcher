@@ -1035,7 +1035,53 @@
             button.append(initial);
         }
         if (item.component) {
+            button.dataset.frecencyPackage = item.packageName || item.package ||
+                String(item.component).split("/")[0];
+            button.dataset.frecencyComponent = item.component;
+            // P2.2: 350ms long-press opens the native app menu
+            // (window.frecency.openAppMenu; native side gates on
+            // the real touch, clamps the rect, validates the app).
+            // Movement past slop cancels; the trailing click is
+            // suppressed so the menu press never also launches.
+            let menuTimer = null;
+            let menuFiredAt = 0;
+            let pressX = 0;
+            let pressY = 0;
+            const cancelMenuPress = () => {
+                if (menuTimer !== null) clearTimeout(menuTimer);
+                menuTimer = null;
+            };
+            button.addEventListener("pointerdown", event => {
+                pressX = event.clientX || 0;
+                pressY = event.clientY || 0;
+                cancelMenuPress();
+                menuTimer = setTimeout(() => {
+                    menuTimer = null;
+                    const rect = button.getBoundingClientRect();
+                    const opened = globalThis.frecency?.openAppMenu?.({
+                        packageName: button.dataset.frecencyPackage,
+                        componentName: item.component,
+                        rect: {
+                            left: rect.left, top: rect.top,
+                            right: rect.right, bottom: rect.bottom,
+                        },
+                    });
+                    if (opened) menuFiredAt = Date.now();
+                }, 350);
+            });
+            button.addEventListener("pointermove", event => {
+                if (Math.abs((event.clientX || 0) - pressX) > 10 ||
+                    Math.abs((event.clientY || 0) - pressY) > 10) {
+                    cancelMenuPress();
+                }
+            });
+            button.addEventListener("pointerup", cancelMenuPress);
+            button.addEventListener("pointercancel", cancelMenuPress);
+            button.addEventListener("contextmenu", event => {
+                event.preventDefault();
+            });
             button.addEventListener("click", async () => {
+                if (Date.now() - menuFiredAt < 700) return;
                 button.disabled = true;
                 try {
                     await hostCommand("appAction",
