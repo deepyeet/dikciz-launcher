@@ -56,6 +56,25 @@ class DikcizAliasCatalogTest {
     }
 
     @Test
+    fun rebrandTermsAreFormerNamesOnly() {
+        // AN-F1 N2: kind=rebrand holds true former names
+        // only; current brand names are redundant exact-label
+        // matches and must not bypass controlled vocabulary.
+        val result = DikcizAliasCatalog.parse(
+            catalogFile().readText(),
+        )
+        assertNull(result.rejection)
+        val rebrands = result.byPackage.values.flatten()
+            .filter { it.kind == "rebrand" }
+            .map { it.term }
+            .toSet()
+        assertEquals(
+            setOf("bard", "google mail", "hbo max", "twitter"),
+            rebrands,
+        )
+    }
+
+    @Test
     fun corruptAndFutureSchemaDisableCleanly() {
         assertTrue(
             DikcizAliasCatalog.parse("{not json").rejection != null,

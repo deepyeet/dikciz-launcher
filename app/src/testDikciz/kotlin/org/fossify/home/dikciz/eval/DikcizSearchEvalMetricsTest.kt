@@ -201,4 +201,49 @@ class DikcizSearchEvalMetricsTest {
         )
         assertTrue(!json.toString().contains("bho-01"))
     }
+
+    @Test
+    fun catalogExclusionEvidenceRoundTrips() {
+        // AN-F1 B3: exclusion evidence survives the baseline
+        // JSON round-trip and the divergence ledger stays [].
+        val evidence = CatalogExclusionEvidence(
+            id = "garb-c3-09-cmr",
+            exclusionClass = "CATALOG_ALIAS_KOTLIN_ONLY",
+            kotlinTop1 = "com.google.android.GoogleCamera",
+            kotlinTop1Channel = "CATALOG_ALIAS",
+            kotlinTop1Tier = 3,
+            kotlinCatalogDisabledTop1 =
+                "com.synth100.cloud.manager",
+            kotlinDesiredMet = true,
+        )
+        val dev = listOf(
+            outcome(
+                "garb-c3-09-cmr", "garbage-c3", true,
+                mustNotAppear = listOf("com.android.browser"),
+            ).copy(catalogExclusion = evidence),
+        )
+        val summary = DikcizSearchEvalMetrics.summarize(
+            dev, emptyList(),
+            latency512MedianUs = 700, latency512P95Us = 900,
+        )
+        val snapshot = DikcizSearchEvalMetrics.buildSnapshot(
+            corpusVersion = "1.0.0",
+            recordedAtCommit = "test",
+            summary = summary,
+            devOutcomes = dev,
+            heldOutOutcomes = emptyList(),
+            jsDivergences = emptyList(),
+        )
+        val parsed = DikcizSearchEvalMetrics.snapshotFromJson(
+            JSONObject(
+                DikcizSearchEvalMetrics
+                    .snapshotToJson(snapshot).toString(),
+            ),
+        )
+        assertEquals(
+            listOf(evidence),
+            parsed.jsParityCatalogExclusions,
+        )
+        assertTrue(parsed.jsParityDivergenceLedger.isEmpty())
+    }
 }
