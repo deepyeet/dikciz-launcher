@@ -200,8 +200,7 @@ internal fun DikcizHomeActivity.showAppMenu(
         ),
     )
     val anchor = anchorView
-        ?: automationViews[widgetSemanticID(widgetId ?: "")]
-        ?: if (::appDrawer.isInitialized) appDrawer else null
+        ?: widgetId?.let { automationViews[widgetSemanticID(it)] }
         ?: window.decorView
     appMenuController().show(request, anchor)
 }
