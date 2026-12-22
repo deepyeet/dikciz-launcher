@@ -1,0 +1,230 @@
+package org.fossify.home.dikciz.eval
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * P5a-E4 full gate suite (300 cases: 208 dev + 92 held-out).
+ * Held-out firewall: aggregate metrics only; individual held-out
+ * failures print only with -Ddikciz.eval.verboseHeldOut=true
+ * (E6-only; opening them forces seed/case rotation per spec).
+ *
+ * Baseline protocol (spec 3.2): run once with
+ * -Ddikciz.eval.writeSnapshot=true to measure and lock
+ * search-eval-baseline-v1.json, triage, then locked runs compare
+ * bidirectionally. Latency is recorded, not equality-locked
+ * (guard: median < 15000us; P5b budget <= 2x recorded median).
+ */
+class DikcizSearchEvalGateTest {
+
+    companion object {
+        val dev: EvalCorpus by lazy {
+            DikcizSearchEvalCorpusLoader.loadDev()
+        }
+        val heldOut: EvalCorpus by lazy {
+            DikcizSearchEvalCorpusLoader.loadHeldOut(dev)
+        }
+        val harness = DikcizSearchEvalHarness()
+        val devOutcomes: List<CaseOutcome> by lazy {
+            harness.evaluateDev(dev)
+        }
+        val heldOutOutcomes: List<CaseOutcome> by lazy {
+            harness.evaluateHeldOut(dev, heldOut)
+        }
+        val latency: Pair<Long, Long> by lazy {
+            harness.measureLatency512(dev)
+        }
+        val summary: EvalSummary by lazy {
+            DikcizSearchEvalMetrics.summarize(
+                devOutcomes,
+                heldOutOutcomes,
+                latency.first,
+                latency.second,
+            )
+        }
+    }
+
+    private fun writeSnapshotMode(): Boolean =
+        System.getProperty("dikciz.eval.writeSnapshot") == "true"
+
+    @Test
+    fun fullCorpusIs300CasesWithLockedBaseline() {
+        assertEquals(208, devOutcomes.size)
+        assertEquals(92, heldOutOutcomes.size)
+        assertEquals(300, summary.totalCases)
+        assertEquals(0, summary.capViolations)
+        println(DikcizSearchEvalMetrics.summaryMarkdown(summary))
+        println(
+            "knownFailByTargetAdd=${summary.knownFailByTargetAdd}",
+        )
+        if (System.getProperty("dikciz.eval.verboseHeldOut") ==
+            "true"
+        ) {
+            for (outcome in heldOutOutcomes.filter { !it.desiredMet }) {
+                println(
+                    "HELDOUT FAIL ${outcome.case.id} " +
+                        outcome.failures,
+                )
+            }
+        }
+        if (writeSnapshotMode()) {
+            val existingLedger = runCatching {
+                DikcizSearchEvalHarness.loadSnapshot()
+                    .jsParityDivergenceLedger
+            }.getOrDefault(emptyList())
+            val snapshot = DikcizSearchEvalMetrics.buildSnapshot(
+                corpusVersion = dev.corpusVersion,
+                recordedAtCommit = System.getProperty(
+                    "dikciz.eval.recordedAtCommit",
+                ) ?: "unrecorded",
+                summary = summary,
+                devOutcomes = devOutcomes,
+                heldOutOutcomes = heldOutOutcomes,
+                jsDivergences = existingLedger,
+            )
+            DikcizSearchEvalHarness.writeSnapshot(snapshot)
+            println(
+                "P5A_SNAPSHOT_WRITTEN devFail=" +
+                    "${snapshot.devKnownFailLedger.size} " +
+                    "heldOutFail=" +
+                    "${snapshot.heldOutExpectedFailCount} " +
+                    "heldOutSha=${snapshot.heldOutLedgerSha256}",
+            )
+            val curated = DikcizSearchEvalHarness
+                .curatedLedgerFailures(devOutcomes + heldOutOutcomes)
+            println(
+                "P5A_CURATED_LEDGER_MISMATCHES=" + curated.size,
+            )
+            curated.forEach { println("P5A_MISMATCH $it") }
+            return
+        }
+        val snapshot = DikcizSearchEvalHarness.loadSnapshot()
+        val diffs = summaryDiffs(snapshot.summary, summary)
+        assertTrue(
+            "baseline summary drift:\n" + diffs.joinToString("\n"),
+            diffs.isEmpty(),
+        )
+        val measuredDevFailing = devOutcomes
+            .filter { !it.desiredMet }
+            .map { it.case.id to it.case.targetAdd }
+            .sortedBy { it.first }
+        assertEquals(
+            "devKnownFailLedger drift",
+            snapshot.devKnownFailLedger
+                .map { it.id to it.targetAdd }
+                .sortedBy { it.first },
+            measuredDevFailing,
+        )
+        val heldFailing = heldOutOutcomes.filter { !it.desiredMet }
+        assertEquals(
+            "heldOut expectedFailCount drift",
+            snapshot.heldOutExpectedFailCount,
+            heldFailing.size,
+        )
+        assertEquals(
+            "heldOut ledger hash drift (aggregate only; " +
+                "do not inspect individual held-out failures)",
+            snapshot.heldOutLedgerSha256,
+            DikcizSearchEvalMetrics.heldOutLedgerSha256(
+                heldFailing.map { it.case.id },
+            ),
+        )
+        val curated = DikcizSearchEvalHarness
+            .curatedLedgerFailures(devOutcomes + heldOutOutcomes)
+        assertTrue(
+            "curated ledger drift:\n" + curated.joinToString("\n"),
+            curated.isEmpty(),
+        )
+        // JS divergence ledger Kotlin side must match measured
+        // Kotlin outcomes; JS side is verified by
+        // scripts/check-eval-js-parity.mjs.
+        for (divergence in snapshot.jsParityDivergenceLedger) {
+            assertEquals(
+                "js ledger kotlin outcome drift ${divergence.id}",
+                snapshot.jsParityKotlinOutcomes[divergence.id],
+                divergence.kotlin,
+            )
+        }
+    }
+
+    @Test
+    fun latencyGuard() {
+        println(
+            "P5A_LATENCY medianUs=${latency.first} " +
+                "p95Us=${latency.second}",
+        )
+        assertTrue(
+            "latency512MedianUs=${latency.first} >= 15000",
+            latency.first < 15000,
+        )
+        assertTrue(latency.first > 0)
+    }
+
+    private fun summaryDiffs(
+        locked: EvalSummary,
+        measured: EvalSummary,
+    ): List<String> {
+        val diffs = mutableListOf<String>()
+        fun check(name: String, a: Any?, b: Any?) {
+            if (a != b) diffs.add("$name locked=$a measured=$b")
+        }
+        check("totalCases", locked.totalCases, measured.totalCases)
+        check("devCases", locked.devCases, measured.devCases)
+        check(
+            "heldOutCases",
+            locked.heldOutCases,
+            measured.heldOutCases,
+        )
+        check(
+            "desiredPassCount",
+            locked.desiredPassCount,
+            measured.desiredPassCount,
+        )
+        check(
+            "knownFailCount",
+            locked.knownFailCount,
+            measured.knownFailCount,
+        )
+        check(
+            "knownFailByTargetAdd",
+            locked.knownFailByTargetAdd,
+            measured.knownFailByTargetAdd,
+        )
+        check("top1Overall", locked.top1Overall, measured.top1Overall)
+        check(
+            "top1ByCategory",
+            locked.top1ByCategory,
+            measured.top1ByCategory,
+        )
+        check(
+            "devWindowTop1",
+            locked.devWindowTop1,
+            measured.devWindowTop1,
+        )
+        check(
+            "heldOutWindowTop1",
+            locked.heldOutWindowTop1,
+            measured.heldOutWindowTop1,
+        )
+        check(
+            "devMinusHeldOutGap",
+            locked.devMinusHeldOutGap,
+            measured.devMinusHeldOutGap,
+        )
+        check("mrrOverall", locked.mrrOverall, measured.mrrOverall)
+        check("recallAt5", locked.recallAt5, measured.recallAt5)
+        check("garbage", locked.garbage, measured.garbage)
+        check(
+            "capViolations",
+            locked.capViolations,
+            measured.capViolations,
+        )
+        check(
+            "steadyStateChurn",
+            locked.steadyStateChurn,
+            measured.steadyStateChurn,
+        )
+        return diffs
+    }
+}
