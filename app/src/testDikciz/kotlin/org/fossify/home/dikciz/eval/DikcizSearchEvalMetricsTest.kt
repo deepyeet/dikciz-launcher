@@ -109,7 +109,7 @@ class DikcizSearchEvalMetricsTest {
             listOf("b", "a", "c", "d", "f"),
         )
         val churn = DikcizSearchEvalMetrics.churnStats(frames)
-        assertEquals(0.2, churn.peakSlotChurn, 1e-9)
+        assertEquals(0.4, churn.peakSlotChurn, 1e-9)
         assertEquals(0.3, churn.avgSlotChurn, 1e-9)
         assertEquals(0.5, churn.top1AnchorChurn, 1e-9)
         assertEquals(3, churn.snapshots)

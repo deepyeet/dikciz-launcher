@@ -19,23 +19,23 @@ import org.junit.Test
 class DikcizSearchEvalGateTest {
 
     companion object {
-        val dev: EvalCorpus by lazy {
+        internal val dev: EvalCorpus by lazy {
             DikcizSearchEvalCorpusLoader.loadDev()
         }
-        val heldOut: EvalCorpus by lazy {
+        internal val heldOut: EvalCorpus by lazy {
             DikcizSearchEvalCorpusLoader.loadHeldOut(dev)
         }
-        val harness = DikcizSearchEvalHarness()
-        val devOutcomes: List<CaseOutcome> by lazy {
+        internal val harness = DikcizSearchEvalHarness()
+        internal val devOutcomes: List<CaseOutcome> by lazy {
             harness.evaluateDev(dev)
         }
-        val heldOutOutcomes: List<CaseOutcome> by lazy {
+        internal val heldOutOutcomes: List<CaseOutcome> by lazy {
             harness.evaluateHeldOut(dev, heldOut)
         }
-        val latency: Pair<Long, Long> by lazy {
+        internal val latency: Pair<Long, Long> by lazy {
             harness.measureLatency512(dev)
         }
-        val summary: EvalSummary by lazy {
+        internal val summary: EvalSummary by lazy {
             DikcizSearchEvalMetrics.summarize(
                 devOutcomes,
                 heldOutOutcomes,

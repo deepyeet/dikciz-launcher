@@ -13,10 +13,10 @@ import org.junit.Test
 class DikcizSearchEvalDevTest {
 
     companion object {
-        val dev: EvalCorpus by lazy {
+        internal val dev: EvalCorpus by lazy {
             DikcizSearchEvalCorpusLoader.loadDev()
         }
-        val outcomes: List<CaseOutcome> by lazy {
+        internal val outcomes: List<CaseOutcome> by lazy {
             DikcizSearchEvalHarness().evaluateDev(dev)
         }
     }

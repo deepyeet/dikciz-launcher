@@ -248,4 +248,16 @@ tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     System.getProperty("dikciz.docsDiscoveryDir")?.let { dir ->
         systemProperty("dikciz.docsDiscoveryDir", dir)
     }
+    // P5a eval baseline protocol: forward snapshot/verbose flags
+    // to the test JVM only when explicitly passed. Test
+    // infrastructure only; zero app behavior change.
+    for (name in listOf(
+        "dikciz.eval.writeSnapshot",
+        "dikciz.eval.verboseHeldOut",
+        "dikciz.eval.recordedAtCommit",
+    )) {
+        System.getProperty(name)?.let { value ->
+            systemProperty(name, value)
+        }
+    }
 }
