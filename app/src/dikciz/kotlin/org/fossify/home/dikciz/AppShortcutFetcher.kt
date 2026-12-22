@@ -1,0 +1,137 @@
+package org.fossify.home.dikciz
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.pm.LauncherApps
+import android.graphics.Rect
+import android.graphics.drawable.Drawable
+import android.os.Process
+import android.os.UserHandle
+import android.os.UserManager
+
+/**
+ * P2.2 per-profile shortcut fetch/launch. Every call resolves the
+ * exact [UserHandle] for the target's serial — the old hardcoded
+ * `Process.myUserHandle()` silently fetched/launched the personal
+ * copy of a work app. Non-default-launcher (no shortcut-host
+ * permission) and stale-profile failures return empty/false: the
+ * popup simply hides its shortcuts section, never crashes/toasts.
+ */
+internal object AppShortcutFetcher {
+
+    /** Exact handle for [target]; personal serial = this process. */
+    fun userHandleFor(context: Context, target: AppTargetKey): UserHandle? {
+        if (!target.isWorkProfile) return Process.myUserHandle()
+        val userManager = context.getSystemService(UserManager::class.java)
+            ?: return null
+        return runCatching {
+            userManager.getUserForSerialNumber(target.userSerialNumber)
+        }.getOrNull()
+    }
+
+    /** Canonical serial for a real profile handle (personal = 0). */
+    fun canonicalSerialFor(context: Context, handle: UserHandle): Long {
+        val userManager = context.getSystemService(UserManager::class.java)
+            ?: return AppTargetKey.PERSONAL_USER_SERIAL
+        val personal = runCatching {
+            userManager.getSerialNumberForUser(Process.myUserHandle())
+        }.getOrDefault(AppTargetKey.PERSONAL_USER_SERIAL)
+        val actual = runCatching {
+            userManager.getSerialNumberForUser(handle)
+        }.getOrDefault(personal)
+        return AppTargetKey.canonicalSerial(actual, personal)
+    }
+
+    fun fetch(context: Context, target: AppTargetKey): List<AppShortcutItem> {
+        val launcherApps = context.getSystemService(LauncherApps::class.java)
+            ?: return emptyList()
+        if (!runCatching { launcherApps.hasShortcutHostPermission() }
+                .getOrDefault(false)
+        ) {
+            return emptyList()
+        }
+        val handle = userHandleFor(context, target) ?: return emptyList()
+        val query = LauncherApps.ShortcutQuery()
+            .setPackage(target.packageName)
+            .setQueryFlags(
+                LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or
+                    LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
+                    LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED,
+            )
+        // SecurityException (not default launcher) / IllegalState
+        // (profile gone) both mean "no shortcuts section".
+        val shortcuts = runCatching {
+            launcherApps.getShortcuts(query, handle).orEmpty()
+        }.getOrDefault(emptyList())
+        return AppActionMenuBuilder.normalizeShortcuts(
+            shortcuts.filter { it.isEnabled }.map { shortcut ->
+                AppShortcutItem(
+                    id = shortcut.id,
+                    shortLabel = shortcut.shortLabel?.toString()
+                        ?.take(MAX_LABEL).orEmpty(),
+                    longLabel = shortcut.longLabel?.toString()
+                        ?.take(MAX_LABEL),
+                    packageName = shortcut.`package`,
+                    userSerialNumber = target.userSerialNumber,
+                    rank = shortcut.rank,
+                    isManifest = shortcut.isDeclaredInManifest,
+                    isPinned = shortcut.isPinned,
+                )
+            },
+        )
+    }
+
+    fun launchShortcut(
+        context: Context,
+        item: AppShortcutItem,
+        sourceBounds: Rect?,
+    ): Boolean {
+        val launcherApps = context.getSystemService(LauncherApps::class.java)
+            ?: return false
+        val target = AppTargetKey.of(
+            "${item.packageName}/.Main",
+            item.userSerialNumber,
+        ) ?: return false
+        val handle = userHandleFor(context, target) ?: return false
+        return runCatching {
+            launcherApps.startShortcut(
+                item.packageName, item.id, sourceBounds, null, handle,
+            )
+            true
+        }.getOrDefault(false)
+    }
+
+    fun launchApp(
+        context: Context,
+        target: AppTargetKey,
+        sourceBounds: Rect?,
+    ): Boolean {
+        val launcherApps = context.getSystemService(LauncherApps::class.java)
+            ?: return false
+        val component = ComponentName.unflattenFromString(
+            target.componentName,
+        ) ?: return false
+        val handle = userHandleFor(context, target) ?: return false
+        return runCatching {
+            launcherApps.startMainActivity(
+                component, handle, sourceBounds, null,
+            )
+            true
+        }.getOrDefault(false)
+    }
+
+    /** Work-profile badged icon; personal icon passes through. */
+    fun badgedIcon(
+        context: Context,
+        target: AppTargetKey,
+        icon: Drawable?,
+    ): Drawable? {
+        if (icon == null || !target.isWorkProfile) return icon
+        val handle = userHandleFor(context, target) ?: return icon
+        return runCatching {
+            context.packageManager.getUserBadgedIcon(icon, handle)
+        }.getOrDefault(icon)
+    }
+
+    private const val MAX_LABEL = 80
+}
