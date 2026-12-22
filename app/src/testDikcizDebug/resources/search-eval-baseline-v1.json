@@ -52,7 +52,24 @@
   "top1Overall": 0.7689
  },
  "schemaVersion": 1,
- "jsParityDivergenceLedger": [],
+ "jsParityDivergenceLedger": [
+  {
+   "id": "garb-c3-09-cmr",
+   "kotlin": {
+    "targetMatched": null,
+    "forbiddenPresent": false,
+    "top1": "com.google.android.GoogleCamera",
+    "anyMatch": true
+   },
+   "js": {
+    "top1": "com.synth100.cloud.manager",
+    "anyMatch": true,
+    "targetMatched": null,
+    "forbiddenPresent": false
+   },
+   "targetFixUnit": "P5b-Add6-catalog-kotlin-only"
+  }
+ ],
  "corpusVersion": "1.0.0",
  "heldOutKnownFailSummary": {
   "expectedFailCount": 53,

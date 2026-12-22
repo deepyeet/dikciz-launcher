@@ -125,7 +125,7 @@ function candidatesFor(testCase, pools) {
     return pool;
 }
 
-// Kotlin order at zero priors/pins: tier, text score desc,
+// Kotlin order at zero priors/pins: order class, text score desc,
 // label case-insensitive, component.
 function rankJs(scorer, candidates, query) {
     const prepared = scorer.prepareQuery(query);
@@ -140,7 +140,8 @@ function rankJs(scorer, candidates, query) {
             labelLower: app.label.toLowerCase(),
             component: app.component,
             score,
-            tier: scorer.tierFor(prepared, app.label),
+            tier: scorer.orderClassFor(
+                prepared, app.label, app.packageName),
         });
     }
     rows.sort((a, b) =>
@@ -238,7 +239,7 @@ for (const testCase of dev.cases) {
             id: testCase.id,
             kotlin,
             js,
-            targetFixUnit: "P5b-Add5",
+            targetFixUnit: "P5b-Add6-catalog-kotlin-only",
         });
     }
 }

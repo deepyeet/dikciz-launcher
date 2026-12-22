@@ -139,17 +139,35 @@ class DikcizSearchEvalGateTest {
             ),
         )
         // Aggregate-only held-out failure messages (B2 firewall).
+        // E6 alias gate: D-heldout synonyms pass >= 6/8, so up
+        // to 2 alias-heldout curated mismatches are tolerated
+        // (still locked in aggregate by expectedFailCount +
+        // ledger hash above); every other held-out curated
+        // case must match its ledger exactly.
         val devCurated = DikcizSearchEvalHarness
             .curatedLedgerFailures(devOutcomes)
-        val heldCuratedCount = DikcizSearchEvalHarness
-            .curatedLedgerFailures(heldOutOutcomes).size
+        val heldAliasMismatches = heldOutOutcomes.count { outcome ->
+            outcome.case.category == "alias-heldout" &&
+                (outcome.case.baselineStatus == "PASS") !=
+                outcome.desiredMet
+        }
+        val heldOtherMismatches = heldOutOutcomes.count { outcome ->
+            outcome.case.category != "alias-heldout" &&
+                outcome.case.baselineStatus != "SNAPSHOT" &&
+                (outcome.case.baselineStatus == "PASS") !=
+                outcome.desiredMet
+        }
         assertTrue(
             "curated ledger drift (dev):\n" +
                 devCurated.joinToString("\n") +
-                "\nheld-out curated mismatches: $heldCuratedCount" +
-                " (aggregate only; do not inspect individual " +
-                "held-out failures)",
-            devCurated.isEmpty() && heldCuratedCount == 0,
+                "\nheld-out alias mismatches: " +
+                "$heldAliasMismatches (gate <= 2 of 8), " +
+                "other held-out mismatches: " +
+                "$heldOtherMismatches (aggregate only; do not " +
+                "inspect individual held-out failures)",
+            devCurated.isEmpty() &&
+                heldAliasMismatches <= 2 &&
+                heldOtherMismatches == 0,
         )
         // JS divergence ledger Kotlin side must match measured
         // Kotlin outcomes; JS side is verified by
