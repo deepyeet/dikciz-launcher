@@ -125,7 +125,8 @@ internal class DikcizCategoriesWidgetView(context: Context) :
     var editingEnabled: Boolean = true
 
     private val density = resources.displayMetrics.density
-    private fun dp(value: Int): Int = (value * density).toInt()
+    private fun dp(value: Int): Int =
+        LauncherDesignTokens.dpToPx(value, density)
 
     private val searchField: EditText
     private val clearSearchButton: ImageView
@@ -870,6 +871,14 @@ internal class DikcizCategoriesWidgetView(context: Context) :
             context,
             dp(ICON_LABEL_GAP_DP),
             dp(iconSizeDp),
+            standardLabelHeightPixels =
+                LauncherDesignTokens.labelReservePx(
+                    labelSp = LauncherDesignTokens.metrics(
+                        LauncherSurface.CategoriesTile,
+                    ).labelSp,
+                    density = density,
+                    fontScale = resources.configuration.fontScale,
+                ),
         ).apply {
             foreground = context.getDrawable(R.drawable.dikciz_drawer_row)
             contentDescription = entry.label
@@ -883,15 +892,33 @@ internal class DikcizCategoriesWidgetView(context: Context) :
             addView(TextView(context).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
                 visibility = if (showLabels) VISIBLE else GONE
-                maxLines = 2
+                maxLines = LauncherDesignTokens.metrics(
+                    LauncherSurface.CategoriesTile,
+                ).labelLines
                 ellipsize = TextUtils.TruncateAt.END
                 text = entry.label
-                textSize = 12f
+                textSize = LauncherDesignTokens.metrics(
+                    LauncherSurface.CategoriesTile,
+                ).labelSp
                 setTextColor(context.getColor(R.color.dikciz_foreground))
             })
         }
         tileViews += entry to tile
         attachTileTouch(tile, entry)
+        // Explicit menu action: touch long-press arms drag,
+        // accessibility must not (P2.1). Route exactly like
+        // touch long-press: locked/safe-mode/disabled
+        // (editingEnabled false, read at invocation because
+        // it is assigned externally) goes to the widget
+        // actions, never the tile edit menu.
+        DikcizAccessibilityActions.installAppActionsAction(tile) {
+            if (editingEnabled) {
+                onTileMenu(entry)
+            } else {
+                onWidgetLongPressed()
+            }
+            true
+        }
         return tile
     }
 
@@ -1031,11 +1058,15 @@ internal class DikcizCategoriesWidgetView(context: Context) :
 
     companion object {
         const val DEFAULT_COLUMNS = 4
-        const val DEFAULT_ICON_DP = 48
+        val DEFAULT_ICON_DP: Int = LauncherDesignTokens.metrics(
+            LauncherSurface.CategoriesTile,
+        ).iconDp
         const val ICON_LABEL_GAP_DP = 4
         // Same geometry as the original appGroup bubble.
         const val BUBBLE_PREVIEW_DP = 50
-        const val BUBBLE_MINI_ICON_DP = 18
+        val BUBBLE_MINI_ICON_DP: Int = LauncherDesignTokens.metrics(
+            LauncherSurface.GroupMini,
+        ).iconDp
         const val PREVIEW_COUNT = 4
         const val PREVIEW_COLUMNS = 2
     }

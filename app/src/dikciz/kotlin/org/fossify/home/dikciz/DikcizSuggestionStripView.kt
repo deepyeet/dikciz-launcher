@@ -126,6 +126,7 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
                     entry.onLongPressed()
                     true
                 }
+                DikcizAccessibilityActions.installAppActionsAction(this)
                 setPadding(
                     densityPixels(CELL_HORIZONTAL_PADDING_DP),
                     densityPixels(CELL_VERTICAL_PADDING_DP),
@@ -208,15 +209,23 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
     )
 
     private fun densityPixels(valueDP: Int): Int =
-        (valueDP * resources.displayMetrics.density).toInt()
+        LauncherDesignTokens.dpToPx(
+            valueDP, resources.displayMetrics.density,
+        )
 
     private companion object {
-        const val ICON_SIZE_DP = 40
+        val ICON_SIZE_DP: Int = LauncherDesignTokens.metrics(
+            LauncherSurface.FrequentWidget,
+        ).iconDp
         const val CELL_WIDTH_DP = 84
         const val CELL_HORIZONTAL_PADDING_DP = 6
         const val CELL_VERTICAL_PADDING_DP = 4
-        const val LABEL_TEXT_SP = 11f
-        const val WHY_TEXT_SP = 9f
+        val LABEL_TEXT_SP: Float = LauncherDesignTokens.metrics(
+            LauncherSurface.FrequentWidget,
+        ).labelSp
+        val WHY_TEXT_SP: Float = LauncherDesignTokens.metrics(
+            LauncherSurface.FrequentWidget,
+        ).metadataSp
         const val WHY_ALPHA = 0.85f
     }
 }
@@ -371,8 +380,9 @@ internal fun suggestionCell(
     iconSizeDp: Int? = null,
 ): View {
     fun densityPixels(valueDP: Int): Int =
-        (valueDP * context.resources.displayMetrics.density)
-            .toInt()
+        LauncherDesignTokens.dpToPx(
+            valueDP, context.resources.displayMetrics.density,
+        )
     return LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
@@ -403,11 +413,16 @@ internal fun suggestionCell(
             entry.onLongPressed()
             true
         }
+        DikcizAccessibilityActions.installAppActionsAction(this)
         setPadding(
             densityPixels(6), densityPixels(4),
             densityPixels(6), densityPixels(4),
         )
-        val iconSize = densityPixels(iconSizeDp ?: 40)
+        val iconSize = densityPixels(
+            iconSizeDp ?: LauncherDesignTokens.metrics(
+                LauncherSurface.FrequentWidget,
+            ).iconDp,
+        )
         addView(
             ImageView(context).apply {
                 scaleType = ImageView.ScaleType.CENTER
@@ -421,7 +436,9 @@ internal fun suggestionCell(
         if (showLabels) addView(
             TextView(context).apply {
                 text = entry.label
-                textSize = 11f
+                textSize = LauncherDesignTokens.metrics(
+                        LauncherSurface.FrequentWidget,
+                    ).labelSp
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
                 maxLines = 1
@@ -443,7 +460,9 @@ internal fun suggestionCell(
             addView(
                 TextView(context).apply {
                     text = entry.why
-                    textSize = 9f
+                    textSize = LauncherDesignTokens.metrics(
+                        LauncherSurface.FrequentWidget,
+                    ).metadataSp
                     setTextColor(Color.WHITE)
                     alpha = 0.85f
                     gravity = Gravity.CENTER

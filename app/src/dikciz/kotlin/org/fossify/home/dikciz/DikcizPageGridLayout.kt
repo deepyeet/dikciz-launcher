@@ -233,7 +233,9 @@ internal class DikcizPageGridLayout @JvmOverloads constructor(
     // credit is taken and the engine's symmetric outer padding centres the
     // grid in the full extent instead of leaving it flush to one edge.
     private fun pagerOuterPaddingPixels(): Int =
-        (grid.outerPaddingDP * resources.displayMetrics.density).toInt()
+        LauncherDesignTokens.dpToPx(
+            grid.outerPaddingDP, resources.displayMetrics.density,
+        )
 
     private inline fun forEachVisibleChild(action: (View, LayoutParams) -> Unit) {
         for (index in 0 until childCount) {

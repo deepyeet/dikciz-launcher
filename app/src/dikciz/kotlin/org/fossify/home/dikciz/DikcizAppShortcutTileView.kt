@@ -34,6 +34,12 @@ internal class DikcizAppShortcutTileView(
     // in a narrower cell; fixed-size dialog tiles must not
     // overflow their box.
     private val slotGeometry: Boolean = false,
+    // Standard one-line label reserve: when positive, the
+    // icon top-anchors against this reserve instead of the
+    // actual label height, so 1-line, 2-line, and no-label
+    // neighbours share one icon baseline (P2.1, A-24).
+    // Zero keeps the legacy centred pair (dialog tiles).
+    private val standardLabelHeightPixels: Int = 0,
 ) : ViewGroup(context) {
 
     init {
@@ -141,8 +147,25 @@ internal class DikcizAppShortcutTileView(
         val label = labelView
         val iconSide = icon?.measuredHeight ?: NO_SIZE
         val labelHeight = label?.measuredHeight ?: NO_SIZE
-        val gap = gapFor(icon, label)
-        var childTop = ((height - iconSide - gap - labelHeight) / HALF).coerceAtLeast(NO_SIZE)
+        val gap = if (standardLabelHeightPixels > NO_SIZE && icon != null) {
+            iconLabelGapPixels
+        } else {
+            gapFor(icon, label)
+        }
+        // Top-anchor only anchors an icon; a label-only tile
+        // (no icon drawable) keeps the legacy centred label.
+        var childTop = if (standardLabelHeightPixels > NO_SIZE && icon != null) {
+            paddingTop + LauncherDesignTokens.topAnchoredIconTopPx(
+                contentHeightPx = height - paddingTop - paddingBottom,
+                iconPx = iconSide,
+                gapPx = gap,
+                standardLabelPx = standardLabelHeightPixels,
+                actualLabelPx = labelHeight,
+            )
+        } else {
+            ((height - iconSide - gap - labelHeight) / HALF)
+                .coerceAtLeast(NO_SIZE)
+        }
         if (icon != null) {
             // No coerceAtLeast: an overflowing icon centres
             // on the cell instead of hugging its left edge.

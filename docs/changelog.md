@@ -9,6 +9,27 @@ nav_order: 10
 
 ## [Unreleased]
 
+## [0.108.0] - 2026-12-22
+
+### Added
+
+- **Design tokens, interaction controller and TalkBack actions
+  (P2.1)**: home, dock, category and group tiles now share one set
+  of tile metrics with a top-anchored icon baseline, so icons line
+  up across labelled, no-label and group tiles instead of drifting
+  with label length; the page-rail margin is invariant, so
+  single-page Auto/Compact layouts no longer shift content when a
+  rail appears or disappears. TalkBack gains "App actions" and
+  "Widget actions" custom actions that route through the same
+  locked-page and safe-mode guards as touch long-press, and
+  accessibility delegates chain onto existing ones instead of
+  overwriting state descriptions. Frequent-widget labels bump to
+  12sp (10sp for the why line). No new Android permissions,
+  components or tools (195 tools, 21 merged permissions
+  unchanged). Physical-device acceptance is still owed for
+  0.93-0.108.0, including the P2.1 tile-baseline, rail-strip and
+  TalkBack checks in the device gate runbook.
+
 ## [0.107.0] - 2026-12-21
 
 ### Added

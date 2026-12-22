@@ -266,6 +266,30 @@ release-apk: ensure-dev-image ## Build the signed Dikciz release APK into dist/ 
 # condition recorded when it was moved out.
 test-tooling: audit-compose dikciz-command-docs-test dikciz-search-docs-test dikciz-search-docs-check dikciz-search-parity dikciz-widget-js dikciz-unit-test ## Check lab contracts, command docs, Dikciz unit tests and reversible upstream refresh
 	@$(DEV_RUN) bash scripts/test-upstream-refresh.sh
+# 5A.1 (P2.1): native vs docker split. test-tooling above
+# keeps its exact docker-based behavior for CI until CI is
+# re-pointed deliberately (5A.4/P6a). The native targets run
+# the same checks with host tools and zero docker: host
+# prerequisites are JDK 17, Android SDK (ANDROID_HOME or
+# local.properties), node, and python3 with pytest. The
+# docker target holds only the genuinely docker-bound
+# constituents (compose isolation, upstream refresh).
+PYTHON ?= python3
+NODE ?= node
+GRADLE ?= ./gradlew
+.PHONY: test-tooling-native test-tooling-native-python test-tooling-native-node test-tooling-native-gradle test-tooling-docker
+test-tooling-native: test-tooling-native-python test-tooling-native-node test-tooling-native-gradle ## Run tooling checks with host tools, no docker (5A.1)
+test-tooling-native-python: ## Native: pytest suites, search corpus, detekt discipline
+	@$(PYTHON) -m pytest -q tests/search tests/command_reference
+	@$(PYTHON) scripts/generate-frecency-search.py --check
+	@$(PYTHON) scripts/check-detekt-discipline.py
+test-tooling-native-node: ## Native: search-ranking parity and widget-js (blocking since OD-M11 resolved: flat rank order during text search)
+	@$(NODE) scripts/check-search-ranking-parity.mjs
+	@$(NODE) --test tests/widget-js/frecency-apps.test.mjs
+test-tooling-native-gradle: ## Native: JVM unit tests and detekt via host Gradle
+	@$(GRADLE) :app:testDikcizDebugUnitTest :app:detekt -Dkotlin.incremental=false --max-workers=2 --no-daemon
+test-tooling-docker: audit-compose ## Docker-only constituents: compose isolation and upstream refresh
+	@$(DEV_RUN) bash scripts/test-upstream-refresh.sh
 check-images: emulator-ready ## Check both local lab images, installing the pinned release once the SDK license is accepted
 build: GRADLE_TASK := :app:assembleDikcizDebug
 build: gradle ## Build the Dikciz debug APK using the local lab image
