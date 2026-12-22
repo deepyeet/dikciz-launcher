@@ -142,7 +142,14 @@ internal data class BaselineSnapshot(
     val heldOutExpectedFailCount: Int,
     val heldOutLedgerSha256: String,
     val jsParityDivergenceLedger: List<JsDivergence>,
+    /**
+     * Dev cases only (B2 firewall): held-out per-case outcomes
+     * never enter this file. Held-out JS parity is locked by
+     * [jsParityHeldOutKotlinOutcomeSha256] instead.
+     */
     val jsParityKotlinOutcomes: Map<String, JsOutcome>,
+    val jsParityHeldOutCaseCount: Int,
+    val jsParityHeldOutKotlinOutcomeSha256: String,
 )
 
 internal fun rate(numerator: Int, denominator: Int): Double =
@@ -295,6 +302,31 @@ internal object DikcizSearchEvalMetrics {
     fun heldOutLedgerSha256(failingIds: List<String>): String =
         sha256Hex(failingIds.sorted().joinToString("\n"))
 
+    /**
+     * Canonical JS-parity outcome tuple, byte-identical in
+     * scripts/check-eval-js-parity.mjs. Hashing the sorted
+     * held-out tuples locks held-out Kotlin outcomes (and lets
+     * the JS script prove parity by hashing its own tuples)
+     * without printing any held-out id/top1/targetMatched.
+     */
+    fun jsOutcomeCanonical(id: String, outcome: JsOutcome): String =
+        listOf(
+            id,
+            outcome.top1Package ?: "",
+            outcome.anyMatch.toString(),
+            outcome.targetMatched?.toString() ?: "",
+            outcome.forbiddenPresent?.toString() ?: "",
+        ).joinToString("|")
+
+    fun jsOutcomesSha256(
+        outcomes: Map<String, JsOutcome>,
+    ): String = sha256Hex(
+        outcomes.entries.sortedBy { it.key }
+            .joinToString("\n") { (id, outcome) ->
+                jsOutcomeCanonical(id, outcome)
+            },
+    )
+
     fun buildSnapshot(
         corpusVersion: String,
         recordedAtCommit: String,
@@ -305,7 +337,13 @@ internal object DikcizSearchEvalMetrics {
     ): BaselineSnapshot {
         val devFailing = devOutcomes.filter { !it.desiredMet }
         val heldFailing = heldOutOutcomes.filter { !it.desiredMet }
-        val jsOutcomes = (devOutcomes + heldOutOutcomes)
+        // B2 firewall: dev outcomes in plaintext, held-out
+        // outcomes only as a tuple hash (zero held-out ids,
+        // queries, top1s or targetMatched in the baseline file).
+        val jsOutcomes = devOutcomes
+            .filter { it.case.jsParityRequired && it.jsOutcome != null }
+            .associate { it.case.id to it.jsOutcome!! }
+        val heldJsOutcomes = heldOutOutcomes
             .filter { it.case.jsParityRequired && it.jsOutcome != null }
             .associate { it.case.id to it.jsOutcome!! }
         return BaselineSnapshot(
@@ -327,6 +365,9 @@ internal object DikcizSearchEvalMetrics {
             ),
             jsParityDivergenceLedger = jsDivergences.sortedBy { it.id },
             jsParityKotlinOutcomes = jsOutcomes.toSortedMap(),
+            jsParityHeldOutCaseCount = heldJsOutcomes.size,
+            jsParityHeldOutKotlinOutcomeSha256 =
+                jsOutcomesSha256(heldJsOutcomes),
         )
     }
 
@@ -429,6 +470,18 @@ internal object DikcizSearchEvalMetrics {
             )
             .put("jsParityDivergenceLedger", divergences)
             .put("jsParityKotlinOutcomes", outcomes)
+            .put(
+                "jsParityHeldOutSummary",
+                JSONObject()
+                    .put(
+                        "caseCount",
+                        snapshot.jsParityHeldOutCaseCount,
+                    )
+                    .put(
+                        "kotlinOutcomeSha256",
+                        snapshot.jsParityHeldOutKotlinOutcomeSha256,
+                    ),
+            )
     }
 
     fun snapshotFromJson(root: JSONObject): BaselineSnapshot {
@@ -509,6 +562,12 @@ internal object DikcizSearchEvalMetrics {
         val outcomes = outcomesObj.keys().asSequence().associateWith {
             JsOutcome.fromJson(outcomesObj.getJSONObject(it))
         }
+        // Additive-schema tolerance: a pre-B2 baseline has no
+        // held-out JS summary; parse it (count 0 / empty hash,
+        // which locked mode then rejects) instead of throwing,
+        // so writeSnapshot never silently drops the preserved
+        // divergence ledger on upgrade.
+        val heldJs = root.optJSONObject("jsParityHeldOutSummary")
         return BaselineSnapshot(
             corpusVersion = root.getString("corpusVersion"),
             recordedAtCommit = root.optString("recordedAtCommit"),
@@ -518,6 +577,10 @@ internal object DikcizSearchEvalMetrics {
             heldOutLedgerSha256 = held.getString("ledgerSha256"),
             jsParityDivergenceLedger = divergences,
             jsParityKotlinOutcomes = outcomes,
+            jsParityHeldOutCaseCount =
+                heldJs?.optInt("caseCount", 0) ?: 0,
+            jsParityHeldOutKotlinOutcomeSha256 =
+                heldJs?.optString("kotlinOutcomeSha256") ?: "",
         )
     }
 

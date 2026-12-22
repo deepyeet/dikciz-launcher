@@ -50,7 +50,12 @@ class DikcizSearchEvalCorpusHygieneTest {
     }
 
     @Test
-    fun c1QueriesAreNonSubsequenceOfEveryCore512Label() {
+    fun c1QueriesAreNonSubsequenceOfEveryCore512LabelAndPackage() {
+        // P5a-F1 widening (E6 adjudication): xyz matched mpv /
+        // Bluesky via the literal .xyz package segment, which the
+        // label-only check missed. Every C1 query must be a
+        // non-subsequence of BOTH label and packageName across
+        // all 512 apps (real core-124 + synthetic 388).
         val core512 = dev.pool("core-512")
         val c1 = dev.cases.filter { it.category == "garbage-c1" }
         assertEquals(24, c1.size)
@@ -64,6 +69,14 @@ class DikcizSearchEvalCorpusHygieneTest {
                         app.label.lowercase(Locale.ROOT),
                     ),
                 )
+                assertTrue(
+                    "C1 $query is a package subsequence of " +
+                        app.packageName,
+                    !DikcizSearchEvalCorpusLoader.isSubsequence(
+                        query,
+                        app.packageName.lowercase(Locale.ROOT),
+                    ),
+                )
             }
         }
     }
@@ -73,7 +86,7 @@ class DikcizSearchEvalCorpusHygieneTest {
         val byCategory = dev.cases.groupingBy { it.category }
             .eachCount()
         assertEquals(8, byCategory["acceptance"])
-        assertEquals(24, byCategory["window-typo"])
+        assertEquals(25, byCategory["window-typo"])
         assertEquals(24, byCategory["garbage-c1"])
         assertEquals(20, byCategory["garbage-c2"])
         assertEquals(16, byCategory["garbage-c3"])
@@ -82,7 +95,7 @@ class DikcizSearchEvalCorpusHygieneTest {
         assertEquals(1, byCategory["centerpiece-churn"])
         assertEquals(5, byCategory["app-graph"])
         assertEquals(10, byCategory["cap-invariant"])
-        assertEquals(128, dev.cases.size)
+        assertEquals(129, dev.cases.size)
         assertEquals(12, heldOut.cases.size)
         assertTrue(
             heldOut.cases.all {
@@ -122,7 +135,9 @@ class DikcizSearchEvalCorpusHygieneTest {
         // jsParityRequired: Cats A + B + C only.
         val jsCases = (dev.cases + heldOut.cases)
             .filter { it.jsParityRequired }
-        assertEquals(8 + 24 + 60 + 12, jsCases.size)
+        // Cats A+B+C minus win-23-gemqini (W-3 whole-word fallback,
+        // jsParityRequired=false) = 104.
+        assertEquals(8 + 25 + 60 + 12 - 1, jsCases.size)
         assertTrue(
             jsCases.all {
                 it.category in setOf(
@@ -134,6 +149,54 @@ class DikcizSearchEvalCorpusHygieneTest {
                     "garbage-c3",
                 )
             },
+        )
+        // corpusVersion agrees across splits (baseline asserted
+        // against it in Dev/Gate tests).
+        assertEquals(dev.corpusVersion, heldOut.corpusVersion)
+        // B3: expectedCatalogTierLabel is parsed (not dropped)
+        // and every alias case carries it; enforcement is P5b
+        // Add6 adapter wiring, acknowledged inert until then.
+        val alias = dev.cases.filter { it.category == "alias-tier" }
+        assertEquals(16, alias.size)
+        assertTrue(
+            alias.all {
+                it.desired.expectedCatalogTierLabel == "TIER_2_5" &&
+                    "expectedCatalogTierLabel" in
+                    it.acknowledgedInertInputs
+            },
+        )
+        // B3: exactly cap-07/09/10 set inert prior/alias inputs,
+        // each explicitly acknowledged; no other case may.
+        val inertCases = dev.cases.filter { case ->
+            case.poolOverrides.any { override ->
+                override.graphPrior != null ||
+                    override.newInstallPrior != null ||
+                    override.queryLearningPrior != null ||
+                    override.catalogAliases.isNotEmpty()
+            }
+        }
+        assertEquals(
+            setOf(
+                "cap-07-overflow",
+                "cap-09-saturation",
+                "cap-10-alias-vs-literal",
+            ),
+            inertCases.map { it.id }.toSet(),
+        )
+        assertTrue(
+            inertCases.all { it.acknowledgedInertInputs.isNotEmpty() },
+        )
+        // W-4 pool exclusion is exactly the FairEmail split case.
+        val excluding = dev.cases.filter {
+            it.poolExcludePackages.isNotEmpty()
+        }
+        assertEquals(
+            listOf("win-01b-fen-no-fairemail"),
+            excluding.map { it.id },
+        )
+        assertEquals(
+            listOf("eu.faircode.email"),
+            excluding.single().poolExcludePackages,
         )
     }
 
@@ -151,18 +214,31 @@ class DikcizSearchEvalCorpusHygieneTest {
         )
         assertEquals(71001L, dev.syntheticSeed)
         assertEquals(72002L, heldOut.syntheticSeed)
-        assertEquals(80, hDev.size)
-        assertEquals(80, hHeld.size)
+        assertEquals(200, hDev.size)
+        assertEquals(200, hHeld.size)
+        assertEquals(200, dev.syntheticCount)
+        assertEquals(200, heldOut.syntheticCount)
         for (bucket in 0 until 4) {
             assertEquals(
-                20,
+                50,
                 hDev.count { it.id.contains("-b$bucket-") },
             )
             assertEquals(
-                20,
+                50,
                 hHeld.count { it.id.contains("-b$bucket-") },
             )
         }
+        // Query uniqueness within and across splits (effective N;
+        // a dev query reused held-out would leak tuning signal).
+        val devQueries = hDev.map { it.query }
+        val heldQueries = hHeld.map { it.query }
+        assertEquals(devQueries.size, devQueries.toSet().size)
+        assertEquals(heldQueries.size, heldQueries.toSet().size)
+        assertTrue(
+            "synth query reuse across splits",
+            devQueries.toSet().intersect(heldQueries.toSet())
+                .isEmpty(),
+        )
         // Disjoint target partitions.
         val devTargets = hDev.map { it.targetPackage }.toSet()
         val heldTargets = hHeld.map { it.targetPackage }.toSet()

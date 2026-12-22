@@ -130,17 +130,31 @@ class DikcizSearchEvalMetricsTest {
 
     @Test
     fun snapshotJsonRoundTrips() {
+        val js = JsOutcome(
+            top1Package = "p2",
+            anyMatch = true,
+            targetMatched = false,
+            forbiddenPresent = null,
+        )
+        fun withJs(o: CaseOutcome): CaseOutcome = o.copy(
+            case = o.case.copy(jsParityRequired = true),
+            jsOutcome = js,
+        )
         val dev = listOf(
-            outcome(
-                "win-01-fen", "window-typo", false,
-                ranked = listOf("p2"), target = "p1", top1 = "p1",
+            withJs(
+                outcome(
+                    "win-01-fen", "window-typo", false,
+                    ranked = listOf("p2"), target = "p1", top1 = "p1",
+                ),
             ),
-            outcome("garb-c1-01-xyz", "garbage-c1", false, matchCount = 2),
+            outcome("garb-c1-01-qxzj", "garbage-c1", true),
         )
         val held = listOf(
-            outcome(
-                "bho-01", "window-typo-heldout", false,
-                target = "p1", top1 = "p1",
+            withJs(
+                outcome(
+                    "bho-01", "window-typo-heldout", false,
+                    target = "p1", top1 = "p1",
+                ),
             ),
         )
         val summary = DikcizSearchEvalMetrics.summarize(
@@ -172,5 +186,19 @@ class DikcizSearchEvalMetricsTest {
             summary.garbage.c1FalsePositivePairs,
             parsed.summary.garbage.c1FalsePositivePairs,
         )
+        // B2 firewall: dev JS outcomes in the map, held-out only
+        // as count + tuple hash; no held-out id in the JSON.
+        assertEquals(
+            setOf("win-01-fen"),
+            parsed.jsParityKotlinOutcomes.keys,
+        )
+        assertEquals(1, parsed.jsParityHeldOutCaseCount)
+        assertEquals(
+            DikcizSearchEvalMetrics.jsOutcomesSha256(
+                mapOf("bho-01" to js),
+            ),
+            parsed.jsParityHeldOutKotlinOutcomeSha256,
+        )
+        assertTrue(!json.toString().contains("bho-01"))
     }
 }

@@ -809,7 +809,7 @@
  },
  "synthetic": {
   "seed": 71001,
-  "count": 80,
+  "count": 200,
   "split": "dev"
  },
  "cases": [
@@ -1019,11 +1019,47 @@
    "query": "fen",
    "poolRef": "core-124",
    "desired": {
+    "topK": {
+     "packages": [
+      "com.google.android.apps.bard"
+     ],
+     "k": 2
+    },
+    "mustRankAbove": [
+     [
+      "com.google.android.apps.bard",
+      "com.x8bit.bitwarden"
+     ],
+     [
+      "com.google.android.apps.bard",
+      "org.fossify.filemanager"
+     ]
+    ]
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "core-124 with FairEmail: desired Gemini topK=2 and above Bitwarden/Files; 2 adjacent subs on len 3 exceeds edit budget / floor at baseline (P5a-F1 W-4 split)",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "targetPackage": "com.google.android.apps.bard"
+  },
+  {
+   "id": "win-01b-fen-no-fairemail",
+   "kind": "ranking",
+   "category": "window-typo",
+   "query": "fen",
+   "poolRef": "core-124",
+   "poolExcludePackages": [
+    "eu.faircode.email"
+   ],
+   "desired": {
     "top1": "com.google.android.apps.bard"
    },
    "baselineExpectation": {
     "status": "KNOWN_FAIL",
-    "reason": "2 adjacent subs on len 3 exceeds edit budget / floor",
+    "reason": "core-124 minus FairEmail (typical phone without FairEmail): desired Gemini top1; 2 adjacent subs on len 3 exceeds edit budget / floor at baseline (P5a-F1 W-4 split)",
     "targetAdd": "P5b-Add5"
    },
    "gateClass": "P5B_GATE",
@@ -1422,11 +1458,11 @@
    },
    "baselineExpectation": {
     "status": "PASS",
-    "reason": "Kotlin typo-fallback insertion match; JS divergent, tracked in jsParityDivergenceLedger for P5b-Add5",
+    "reason": "Kotlin LABEL_WHOLE_WORD_FALLBACK flat score 12 (measured P5a-F1 explainApp); JS has no whole-word fallback channel, so per E6 W-3 this is not a pure-text sequence-parity case: jsParityRequired=false, divergence ledger empty; do NOT port DikcizTextMatcher to script.js",
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
-   "jsParityRequired": true,
+   "jsParityRequired": false,
    "targetPackage": "com.google.android.apps.bard"
   },
   {
@@ -1448,20 +1484,20 @@
    "targetPackage": "com.google.android.apps.bard"
   },
   {
-   "id": "garb-c1-01-xyz",
+   "id": "garb-c1-01-qxzj",
    "kind": "garbage",
    "category": "garbage-c1",
-   "query": "xyz",
+   "query": "qxzj",
    "poolRef": "core-512",
    "desired": {
     "maxAllowedMatches": 0
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "ESCALATION 7.2.1: C1 xyz matches real core-124 apps (mpv, Bluesky) via edit path at baseline; tracked KNOWN_FAIL pending E6 reclassify-vs-track adjudication",
-    "targetAdd": "P5b-Add5"
+    "status": "PASS",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label and packageName (P5a-F1: xyz removed, literal .xyz package segment in is.xyz.mpv / xyz.blueskyweb.app is intended package matching, not garbage)",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": true,
    "garbageClass": "pure-nonsense"
   },
@@ -1476,7 +1512,7 @@
    },
    "baselineExpectation": {
     "status": "PASS",
-    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label and packageName",
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
@@ -1494,7 +1530,7 @@
    },
    "baselineExpectation": {
     "status": "PASS",
-    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label and packageName",
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
@@ -1512,7 +1548,7 @@
    },
    "baselineExpectation": {
     "status": "PASS",
-    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label and packageName",
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
@@ -1530,7 +1566,7 @@
    },
    "baselineExpectation": {
     "status": "PASS",
-    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label and packageName",
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
@@ -1548,7 +1584,7 @@
    },
    "baselineExpectation": {
     "status": "PASS",
-    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label and packageName",
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
@@ -1566,7 +1602,7 @@
    },
    "baselineExpectation": {
     "status": "PASS",
-    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label and packageName",
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
@@ -1584,7 +1620,7 @@
    },
    "baselineExpectation": {
     "status": "PASS",
-    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label and packageName",
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
@@ -1602,7 +1638,7 @@
    },
    "baselineExpectation": {
     "status": "PASS",
-    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label and packageName",
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
@@ -1620,7 +1656,7 @@
    },
    "baselineExpectation": {
     "status": "PASS",
-    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label and packageName",
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
@@ -1638,7 +1674,7 @@
    },
    "baselineExpectation": {
     "status": "PASS",
-    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label and packageName",
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
@@ -1656,7 +1692,7 @@
    },
    "baselineExpectation": {
     "status": "PASS",
-    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label and packageName",
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
@@ -1674,7 +1710,7 @@
    },
    "baselineExpectation": {
     "status": "PASS",
-    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label and packageName",
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
@@ -1692,7 +1728,7 @@
    },
    "baselineExpectation": {
     "status": "PASS",
-    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label and packageName",
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
@@ -1710,7 +1746,7 @@
    },
    "baselineExpectation": {
     "status": "PASS",
-    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label and packageName",
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
@@ -1728,7 +1764,7 @@
    },
    "baselineExpectation": {
     "status": "PASS",
-    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label and packageName",
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
@@ -1746,7 +1782,7 @@
    },
    "baselineExpectation": {
     "status": "PASS",
-    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label and packageName",
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
@@ -1764,7 +1800,7 @@
    },
    "baselineExpectation": {
     "status": "PASS",
-    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label and packageName",
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
@@ -1782,7 +1818,7 @@
    },
    "baselineExpectation": {
     "status": "PASS",
-    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label and packageName",
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
@@ -1800,7 +1836,7 @@
    },
    "baselineExpectation": {
     "status": "PASS",
-    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label and packageName",
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
@@ -1818,7 +1854,7 @@
    },
    "baselineExpectation": {
     "status": "PASS",
-    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label and packageName",
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
@@ -1836,7 +1872,7 @@
    },
    "baselineExpectation": {
     "status": "PASS",
-    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label and packageName",
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
@@ -1854,7 +1890,7 @@
    },
    "baselineExpectation": {
     "status": "PASS",
-    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label and packageName",
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
@@ -1872,7 +1908,7 @@
    },
    "baselineExpectation": {
     "status": "PASS",
-    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label and packageName",
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
@@ -2337,12 +2373,13 @@
     "mustNotAppear": [
      "com.google.android.GoogleCamera",
      "com.example.cam",
-     "com.example.camcorder"
+     "com.example.camcorder",
+     "com.tmobile.scamshield"
     ]
    },
    "baselineExpectation": {
     "status": "KNOWN_FAIL",
-    "reason": "baseline trap violation measured in core-512, tracked for P5b-Add5 hardening",
+    "reason": "baseline trap violation measured in core-512, tracked for P5b-Add5 hardening (P5a-F1: Scam Shield added to keep C3 forbidden-pair denominator at 48 after W-5 Files removal)",
     "targetAdd": "P5b-Add5"
    },
    "gateClass": "P5B_GATE",
@@ -2446,16 +2483,15 @@
    "desired": {
     "mustNotAppear": [
      "org.mozilla.firefox",
-     "org.fossify.filemanager",
      "net.superblock.pushover"
     ]
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "baseline trap violation measured in core-512, tracked for P5b-Add5 hardening",
-    "targetAdd": "P5b-Add5"
+    "status": "PASS",
+    "reason": "explicit mustNotAppear trap (P5a-F1 W-5: org.fossify.filemanager removed, Files package-subsequence match on fen is legitimate and governed by win-01 mustRankAbove, not absence)",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": true,
    "garbageClass": "explicit-trap"
   },
@@ -2617,7 +2653,10 @@
    },
    "gateClass": "P5B_GATE",
    "jsParityRequired": false,
-   "targetPackage": "com.google.android.apps.bard"
+   "targetPackage": "com.google.android.apps.bard",
+   "acknowledgedInertInputs": [
+    "expectedCatalogTierLabel"
+   ]
   },
   {
    "id": "alias-02-ail",
@@ -2645,7 +2684,10 @@
    },
    "gateClass": "BLOCKING_NOW",
    "jsParityRequired": false,
-   "targetPackage": "com.airmail.android"
+   "targetPackage": "com.airmail.android",
+   "acknowledgedInertInputs": [
+    "expectedCatalogTierLabel"
+   ]
   },
   {
    "id": "alias-03-chat",
@@ -2674,7 +2716,10 @@
    },
    "gateClass": "P5B_GATE",
    "jsParityRequired": false,
-   "targetPackage": "com.google.android.apps.bard"
+   "targetPackage": "com.google.android.apps.bard",
+   "acknowledgedInertInputs": [
+    "expectedCatalogTierLabel"
+   ]
   },
   {
    "id": "alias-04-llm",
@@ -2699,7 +2744,10 @@
    },
    "gateClass": "P5B_GATE",
    "jsParityRequired": false,
-   "targetPackage": "com.google.android.apps.bard"
+   "targetPackage": "com.google.android.apps.bard",
+   "acknowledgedInertInputs": [
+    "expectedCatalogTierLabel"
+   ]
   },
   {
    "id": "alias-05-vpn",
@@ -2728,7 +2776,10 @@
    },
    "gateClass": "P5B_GATE",
    "jsParityRequired": false,
-   "targetPackage": "com.wireguard.android"
+   "targetPackage": "com.wireguard.android",
+   "acknowledgedInertInputs": [
+    "expectedCatalogTierLabel"
+   ]
   },
   {
    "id": "alias-06-2fa",
@@ -2755,7 +2806,10 @@
    },
    "gateClass": "P5B_GATE",
    "jsParityRequired": false,
-   "targetPackage": "com.beemdevelopment.aegis"
+   "targetPackage": "com.beemdevelopment.aegis",
+   "acknowledgedInertInputs": [
+    "expectedCatalogTierLabel"
+   ]
   },
   {
    "id": "alias-07-mail",
@@ -2784,7 +2838,10 @@
    },
    "gateClass": "P5B_GATE",
    "jsParityRequired": false,
-   "targetPackage": "net.thunderbird.android"
+   "targetPackage": "net.thunderbird.android",
+   "acknowledgedInertInputs": [
+    "expectedCatalogTierLabel"
+   ]
   },
   {
    "id": "alias-08-maps",
@@ -2811,7 +2868,10 @@
    },
    "gateClass": "P5B_GATE",
    "jsParityRequired": false,
-   "targetPackage": "com.waze"
+   "targetPackage": "com.waze",
+   "acknowledgedInertInputs": [
+    "expectedCatalogTierLabel"
+   ]
   },
   {
    "id": "alias-09-browser",
@@ -2839,7 +2899,10 @@
    },
    "gateClass": "P5B_GATE",
    "jsParityRequired": false,
-   "targetPackage": "org.mozilla.firefox"
+   "targetPackage": "org.mozilla.firefox",
+   "acknowledgedInertInputs": [
+    "expectedCatalogTierLabel"
+   ]
   },
   {
    "id": "alias-10-music",
@@ -2866,7 +2929,10 @@
    },
    "gateClass": "P5B_GATE",
    "jsParityRequired": false,
-   "targetPackage": "com.spotify.music"
+   "targetPackage": "com.spotify.music",
+   "acknowledgedInertInputs": [
+    "expectedCatalogTierLabel"
+   ]
   },
   {
    "id": "alias-11-cjat-typo",
@@ -2893,7 +2959,10 @@
    },
    "gateClass": "P5B_GATE",
    "jsParityRequired": false,
-   "targetPackage": "com.google.android.apps.bard"
+   "targetPackage": "com.google.android.apps.bard",
+   "acknowledgedInertInputs": [
+    "expectedCatalogTierLabel"
+   ]
   },
   {
    "id": "alias-12-user-vs-cat",
@@ -2925,6 +2994,9 @@
      "packageName": "com.anthropic.claude",
      "userAlias": true
     }
+   ],
+   "acknowledgedInertInputs": [
+    "expectedCatalogTierLabel"
    ]
   },
   {
@@ -2952,7 +3024,10 @@
    },
    "gateClass": "BLOCKING_NOW",
    "jsParityRequired": false,
-   "targetPackage": "com.aol.mobile.aolapp"
+   "targetPackage": "com.aol.mobile.aolapp",
+   "acknowledgedInertInputs": [
+    "expectedCatalogTierLabel"
+   ]
   },
   {
    "id": "alias-14-pw",
@@ -2978,7 +3053,10 @@
    },
    "gateClass": "P5B_GATE",
    "jsParityRequired": false,
-   "targetPackage": "com.x8bit.bitwarden"
+   "targetPackage": "com.x8bit.bitwarden",
+   "acknowledgedInertInputs": [
+    "expectedCatalogTierLabel"
+   ]
   },
   {
    "id": "alias-15-vpm",
@@ -3006,7 +3084,10 @@
    },
    "gateClass": "P5B_GATE",
    "jsParityRequired": false,
-   "targetPackage": "com.wireguard.android"
+   "targetPackage": "com.wireguard.android",
+   "acknowledgedInertInputs": [
+    "expectedCatalogTierLabel"
+   ]
   },
   {
    "id": "alias-16-text-msg",
@@ -3031,7 +3112,10 @@
    },
    "gateClass": "P5B_GATE",
    "jsParityRequired": false,
-   "targetPackage": "com.google.android.apps.messaging"
+   "targetPackage": "com.google.android.apps.messaging",
+   "acknowledgedInertInputs": [
+    "expectedCatalogTierLabel"
+   ]
   },
   {
    "id": "rep-01-new-install-tail-slot",
@@ -4444,7 +4528,7 @@
    },
    "baselineExpectation": {
     "status": "PASS",
-    "reason": "hard clamp: priorBonus <=12 under absurd frecency/context/graph/new-install inputs",
+    "reason": "INERT-INPUT ACKNOWLEDGED (B3): hard clamp: priorBonus <=12 under absurd frecency/context/graph/new-install inputs -- graph/newInstall/queryLearning/catalogAliases are NOT consumed by the shipped adapter; PASS is frecency+context clamp evidence only, not unified-prior-cap evidence. P5b adapter wiring + re-baseline required (see P5A-BASELINE-REPORT.md checklist).",
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
@@ -4459,6 +4543,10 @@
      "graphPrior": 10.0,
      "newInstallPrior": 10.0
     }
+   ],
+   "acknowledgedInertInputs": [
+    "graphPrior",
+    "newInstallPrior"
    ]
   },
   {
@@ -4514,7 +4602,7 @@
    },
    "baselineExpectation": {
     "status": "PASS",
-    "reason": "all priors maxed simultaneously still clamp to exactly 12 and cannot beat Tier1",
+    "reason": "INERT-INPUT ACKNOWLEDGED (B3): all priors maxed simultaneously still clamp to exactly 12 and cannot beat Tier1 -- graph/newInstall/queryLearning/catalogAliases are NOT consumed by the shipped adapter; PASS is frecency+context clamp evidence only, not unified-prior-cap evidence. P5b adapter wiring + re-baseline required (see P5A-BASELINE-REPORT.md checklist).",
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
@@ -4531,6 +4619,12 @@
       "gem"
      ]
     }
+   ],
+   "acknowledgedInertInputs": [
+    "graphPrior",
+    "newInstallPrior",
+    "queryLearningPrior",
+    "catalogAliases"
    ]
   },
   {
@@ -4555,7 +4649,7 @@
    },
    "baselineExpectation": {
     "status": "PASS",
-    "reason": "Tier 2.5 catalog alias + maxed priors never beats Tier2 literal 0-sub match",
+    "reason": "INERT-INPUT ACKNOWLEDGED (B3): Tier 2.5 catalog alias + maxed priors never beats Tier2 literal 0-sub match -- graph/newInstall/queryLearning/catalogAliases are NOT consumed by the shipped adapter; PASS is frecency+context clamp evidence only, not unified-prior-cap evidence. P5b adapter wiring + re-baseline required (see P5A-BASELINE-REPORT.md checklist).",
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
@@ -4572,6 +4666,12 @@
       "mail"
      ]
     }
+   ],
+   "acknowledgedInertInputs": [
+    "graphPrior",
+    "newInstallPrior",
+    "queryLearningPrior",
+    "catalogAliases"
    ]
   }
  ]

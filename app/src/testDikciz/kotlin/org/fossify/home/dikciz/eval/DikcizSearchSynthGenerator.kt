@@ -5,8 +5,9 @@ import kotlin.math.abs
 
 /**
  * Cat H deterministic synthetic typo generalization (expansion
- * spec section 1): 80 H-dev (seed 71001) + 80 H-heldout (seed
- * 72002), 20 per pattern bucket per split, sampled from disjoint
+ * spec section 1, P5a-F1 W-6 upgrade): 200 H-dev (seed 71001) +
+ * 200 H-heldout (seed 72002), 50 per pattern bucket per split
+ * (+/-4.9% CI at 200 held-out), sampled from disjoint
  * even/odd target partitions of eligible core-124 apps so tuning
  * on H-dev spellings cannot memorize H-heldout spellings.
  * Collision hygiene: no non-target app has an exact or 0-edit
@@ -16,7 +17,7 @@ import kotlin.math.abs
 internal object DikcizSearchSynthGenerator {
 
     const val BUCKETS = 4
-    const val PER_BUCKET = 20
+    const val PER_BUCKET = 50
 
     private val ROWS = listOf(
         "1234567890" to 0.0,
@@ -78,6 +79,7 @@ internal object DikcizSearchSynthGenerator {
         val prng = EvalPrng(seed)
         val splitName = if (heldOut) "heldout" else "dev"
         val cases = mutableListOf<EvalCase>()
+        val seenQueries = mutableSetOf<String>()
         for (bucket in 0 until BUCKETS) {
             var made = 0
             var guard = 0
@@ -93,6 +95,9 @@ internal object DikcizSearchSynthGenerator {
                     prng,
                 ) ?: continue
                 if (!collisionFree(query, target, core124)) continue
+                // Effective-N guard: no duplicate query in a split
+                // (no-op at seeds 71001/72002 x 200, verified).
+                if (!seenQueries.add(query)) continue
                 made++
                 cases.add(
                     EvalCase(

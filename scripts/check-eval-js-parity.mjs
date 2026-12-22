@@ -14,12 +14,19 @@
 //
 // Privacy: pure ASCII label/package strings only; no frecency,
 // aliases, install times or graph data cross to JS. Held-out
-// firewall: held-out queries/ids are never printed (aggregate
-// counts only); ledger ids for held-out cases are opaque.
+// firewall (B2): the baseline file carries dev Kotlin outcomes
+// in plaintext and held-out Kotlin outcomes ONLY as a SHA-256
+// of canonical outcome tuples (jsParityHeldOutSummary). This
+// script proves held-out parity by hashing its own JS tuples:
+// hash equality means zero held-out divergences. A held-out
+// divergence can never be ledgered (that would leak the id);
+// it fails aggregate-only and must be fixed or E6-rotated.
+// Held-out queries/ids/top1s are never printed.
 //
 // Usage:
 //   node scripts/check-eval-js-parity.mjs
 //   node scripts/check-eval-js-parity.mjs --update-ledger
+import {createHash} from "node:crypto";
 import {readFileSync, writeFileSync} from "node:fs";
 import {dirname, join} from "node:path";
 import {fileURLToPath} from "node:url";
@@ -84,12 +91,15 @@ function generateCore512(dev) {
         const lower = label.toLowerCase();
         if (seen.has(lower)) continue;
         if (c1.some(q => isSubsequence(q, lower))) continue;
-        const initials = (noun1[0] + noun2[0]).toUpperCase();
-        if (spec.bannedInitialisms.includes(initials)) continue;
-        seen.add(lower);
         const index = out.length - core.length;
         const pkg = `com.synth${index}.${noun1.toLowerCase()}.` +
             noun2.toLowerCase();
+        // P5a-F1 widened hygiene: C1 non-subsequence of package
+        // name too (xyz/.xyz TLD leak), mirroring Kotlin.
+        if (c1.some(q => isSubsequence(q, pkg))) continue;
+        const initials = (noun1[0] + noun2[0]).toUpperCase();
+        if (spec.bannedInitialisms.includes(initials)) continue;
+        seen.add(lower);
         out.push({
             label,
             packageName: pkg,
@@ -101,7 +111,10 @@ function generateCore512(dev) {
 }
 
 function candidatesFor(testCase, pools) {
-    const pool = pools[testCase.poolRef].map(a => ({...a}));
+    const excluded = new Set(testCase.poolExcludePackages || []);
+    const pool = pools[testCase.poolRef]
+        .filter(a => !excluded.has(a.packageName))
+        .map(a => ({...a}));
     for (const override of testCase.poolOverrides || []) {
         const existing = pool.find(
             a => a.packageName === override.packageName,
@@ -182,34 +195,94 @@ if (pools["core-512"].length !== 512) {
     throw new Error("core-512 replica size != 512");
 }
 
+// Canonical outcome tuple, byte-identical to
+// DikcizSearchEvalMetrics.jsOutcomeCanonical in Kotlin.
+function jsOutcomeCanonical(id, outcome) {
+    return [
+        id,
+        outcome.top1 ?? "",
+        String(outcome.anyMatch),
+        outcome.targetMatched === null
+            ? "" : String(outcome.targetMatched),
+        outcome.forbiddenPresent === null
+            ? "" : String(outcome.forbiddenPresent),
+    ].join("|");
+}
+
+function jsOutcomesSha256(outcomes) {
+    const lines = [...outcomes.entries()]
+        .sort((a, b) => a[0] < b[0] ? -1 : 1)
+        .map(([id, outcome]) => jsOutcomeCanonical(id, outcome));
+    return createHash("sha256").update(lines.join("\n"), "utf8")
+        .digest("hex");
+}
+
 const divergences = [];
 let checked = 0;
-let heldOutDivergences = 0;
-for (const [split, corpus] of [["dev", dev], ["heldout", held]]) {
-    for (const testCase of corpus.cases) {
-        if (!testCase.jsParityRequired) continue;
-        checked++;
-        const kotlin = baseline.jsParityKotlinOutcomes[testCase.id];
-        if (!kotlin) {
-            throw new Error(
-                `baseline missing Kotlin outcome for ${split} case`,
-            );
-        }
-        const js = jsOutcome(scorer, testCase, pools);
-        if (!outcomesEqual(kotlin, js)) {
-            divergences.push({
-                id: testCase.id,
-                kotlin,
-                js,
-                targetFixUnit: "P5b-Add5",
-            });
-            if (split === "heldout") heldOutDivergences++;
-        }
+let devChecked = 0;
+const heldJsOutcomes = new Map();
+for (const testCase of dev.cases) {
+    if (!testCase.jsParityRequired) continue;
+    checked++;
+    devChecked++;
+    const kotlin = baseline.jsParityKotlinOutcomes[testCase.id];
+    if (!kotlin) {
+        throw new Error(
+            `baseline missing Kotlin outcome for dev case ` +
+            testCase.id,
+        );
+    }
+    const js = jsOutcome(scorer, testCase, pools);
+    if (!outcomesEqual(kotlin, js)) {
+        divergences.push({
+            id: testCase.id,
+            kotlin,
+            js,
+            targetFixUnit: "P5b-Add5",
+        });
     }
 }
+// Stale-map guard: baseline dev outcome keys exactly the dev
+// jsParityRequired ids (no held-out ids, no leftovers).
+const devJsIds = new Set(dev.cases
+    .filter(c => c.jsParityRequired).map(c => c.id));
+const mapIds = Object.keys(baseline.jsParityKotlinOutcomes);
+if (mapIds.length !== devJsIds.size ||
+        mapIds.some(id => !devJsIds.has(id))) {
+    console.error(
+        "eval JS parity FAILED: jsParityKotlinOutcomes keys are " +
+        "not exactly the dev jsParityRequired ids " +
+        `(map=${mapIds.length} dev=${devJsIds.size}; ` +
+        "held-out ids must never enter the baseline file)",
+    );
+    process.exit(1);
+}
+for (const testCase of held.cases) {
+    if (!testCase.jsParityRequired) continue;
+    checked++;
+    heldJsOutcomes.set(
+        testCase.id, jsOutcome(scorer, testCase, pools),
+    );
+}
 divergences.sort((a, b) => a.id < b.id ? -1 : 1);
+const heldSummary = baseline.jsParityHeldOutSummary;
+const heldHashMatches = heldSummary &&
+    heldSummary.caseCount === heldJsOutcomes.size &&
+    heldSummary.kotlinOutcomeSha256 ===
+        jsOutcomesSha256(heldJsOutcomes);
 
 if (process.argv.includes("--update-ledger")) {
+    if (!heldHashMatches) {
+        console.error(
+            "eval JS parity ledger NOT updated: held-out JS " +
+            "outcome hash does not match the locked Kotlin " +
+            `hash (${heldJsOutcomes.size} held-out cases, ` +
+            "details withheld by firewall). A held-out " +
+            "divergence cannot be ledgered; fix parity or " +
+            "re-lock via writeSnapshot + E6 adjudication.",
+        );
+        process.exit(1);
+    }
     baseline.jsParityDivergenceLedger = divergences;
     writeFileSync(
         baselinePath,
@@ -217,8 +290,9 @@ if (process.argv.includes("--update-ledger")) {
     );
     console.log(
         `eval JS parity ledger updated: ${divergences.length} ` +
-        `divergence(s) over ${checked} jsParityRequired cases ` +
-        `(${heldOutDivergences} held-out, details withheld)`,
+        `dev divergence(s) over ${checked} jsParityRequired ` +
+        `cases (${devChecked} dev + ${heldJsOutcomes.size} ` +
+        "held-out, held-out hash matches)",
     );
     process.exit(0);
 }
@@ -231,42 +305,39 @@ const ledgerMatches = ledger.length === divergences.length &&
         outcomesEqual(entry.kotlin, divergences[i].kotlin) &&
         entry.js !== null &&
         outcomesEqual(entry.js, divergences[i].js));
-if (!ledgerMatches) {
+if (!ledgerMatches || !heldHashMatches) {
     console.error(
-        "eval JS parity FAILED: measured divergences do not " +
-        "equal jsParityDivergenceLedger. Dev divergences:",
+        "eval JS parity FAILED: measured dev divergences do " +
+        "not equal jsParityDivergenceLedger, or held-out " +
+        "outcome hash mismatch. Dev divergences:",
     );
-    const heldIds = new Set(held.cases.map(c => c.id));
     for (const div of divergences) {
-        if (!heldIds.has(div.id)) {
-            console.error(
-                `  ${div.id} kotlin=${JSON.stringify(div.kotlin)} ` +
-                `js=${JSON.stringify(div.js)}`,
-            );
-        }
+        console.error(
+            `  ${div.id} kotlin=${JSON.stringify(div.kotlin)} ` +
+            `js=${JSON.stringify(div.js)}`,
+        );
     }
     console.error(
-        `  held-out divergences: ${heldOutDivergences} ` +
-        "(details withheld by firewall)",
+        "  held-out parity: " +
+        (heldHashMatches
+            ? "hash matches (0 divergences)"
+            : "HASH MISMATCH (details withheld by firewall)"),
     );
     console.error(
-        "  ledger ids: " +
-        ledger.filter(e => !heldIds.has(e.id))
-            .map(e => e.id).join(", "),
+        "  ledger ids: " + ledger.map(e => e.id).join(", "),
     );
     process.exit(1);
 }
 console.log(
-    `eval JS parity OK: ${checked} jsParityRequired cases, ` +
-    `${divergences.length} ledgered divergence(s) ` +
-    `(${heldOutDivergences} held-out), 0 un-ledgered`,
+    `eval JS parity OK: ${checked} jsParityRequired cases ` +
+    `(${devChecked} dev + ${heldJsOutcomes.size} held-out), ` +
+    `${divergences.length} ledgered dev divergence(s), ` +
+    "held-out outcome hash matches (0 held-out divergences), " +
+    "0 un-ledgered",
 );
 for (const div of divergences) {
-    const heldIds = new Set(held.cases.map(c => c.id));
-    if (!heldIds.has(div.id)) {
-        console.log(
-            `  ledgered ${div.id} kotlin top1=${div.kotlin.top1} ` +
-            `js top1=${div.js.top1} targetFix=${div.targetFixUnit}`,
-        );
-    }
+    console.log(
+        `  ledgered ${div.id} kotlin top1=${div.kotlin.top1} ` +
+        `js top1=${div.js.top1} targetFix=${div.targetFixUnit}`,
+    );
 }

@@ -209,7 +209,9 @@ internal class DikcizSearchEvalHarness(
         case: EvalCase,
         corpus: EvalCorpus,
     ): List<EvalCandidate> {
-        val pool = corpus.pool(case.poolRef).toMutableList()
+        val pool = corpus.pool(case.poolRef)
+            .filter { it.packageName !in case.poolExcludePackages }
+            .toMutableList()
         for (override in case.poolOverrides) {
             val index = pool.indexOfFirst {
                 it.packageName == override.packageName
@@ -375,6 +377,7 @@ internal class DikcizSearchEvalHarness(
         val packages = ranked.map { it.first.packageName }
         fun rankOf(pkg: String): Int = packages.indexOf(pkg)
         val failures = mutableListOf<String>()
+        failures.addAll(unacknowledgedInertInputs(case))
         if (desired.top1 != null && packages.firstOrNull() != desired.top1) {
             failures.add(
                 "top1=${packages.firstOrNull()} want ${desired.top1}",
@@ -460,6 +463,42 @@ internal class DikcizSearchEvalHarness(
             }
         }
         return failures
+    }
+
+    /**
+     * B3 loud failure: fields the shipped adapter does not
+     * consume (graph/newInstall/queryLearning priors,
+     * catalogAliases, expectedCatalogTierLabel) must be listed
+     * in the case's acknowledgedInertInputs. An unacknowledged
+     * inert field fails the case instead of letting its PASS be
+     * read as evidence about a mechanism that never ran. P5b
+     * adapter wiring (Add3/Add4/Add6) removes the acknowledgment
+     * and re-baselines in the same PR.
+     */
+    internal fun unacknowledgedInertInputs(
+        case: EvalCase,
+    ): List<String> {
+        val inert = mutableSetOf<String>()
+        for (override in case.poolOverrides) {
+            if (override.graphPrior != null) inert.add("graphPrior")
+            if (override.newInstallPrior != null) {
+                inert.add("newInstallPrior")
+            }
+            if (override.queryLearningPrior != null) {
+                inert.add("queryLearningPrior")
+            }
+            if (override.catalogAliases.isNotEmpty()) {
+                inert.add("catalogAliases")
+            }
+        }
+        if (case.desired.expectedCatalogTierLabel != null) {
+            inert.add("expectedCatalogTierLabel")
+        }
+        return (inert - case.acknowledgedInertInputs.toSet()).map {
+            "unacknowledged inert input $it: shipped adapter " +
+                "does not consume it; acknowledge explicitly in " +
+                "acknowledgedInertInputs or wire the P5b adapter"
+        }
     }
 
     fun evaluateDev(corpus: EvalCorpus): List<CaseOutcome> {

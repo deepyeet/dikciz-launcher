@@ -5,7 +5,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * P5a-E4 full gate suite (300 cases: 208 dev + 92 held-out).
+ * P5a-E4 full gate suite (541 cases: 329 dev + 212 held-out,
+ * P5a-F1 counts).
  * Held-out firewall: aggregate metrics only; individual held-out
  * failures print only with -Ddikciz.eval.verboseHeldOut=true
  * (E6-only; opening them forces seed/case rotation per spec).
@@ -49,10 +50,10 @@ class DikcizSearchEvalGateTest {
         System.getProperty("dikciz.eval.writeSnapshot") == "true"
 
     @Test
-    fun fullCorpusIs300CasesWithLockedBaseline() {
-        assertEquals(208, devOutcomes.size)
-        assertEquals(92, heldOutOutcomes.size)
-        assertEquals(300, summary.totalCases)
+    fun fullCorpusIs541CasesWithLockedBaseline() {
+        assertEquals(329, devOutcomes.size)
+        assertEquals(212, heldOutOutcomes.size)
+        assertEquals(541, summary.totalCases)
         assertEquals(0, summary.capViolations)
         println(DikcizSearchEvalMetrics.summaryMarkdown(summary))
         println(
@@ -91,15 +92,22 @@ class DikcizSearchEvalGateTest {
                     "${snapshot.heldOutExpectedFailCount} " +
                     "heldOutSha=${snapshot.heldOutLedgerSha256}",
             )
-            val curated = DikcizSearchEvalHarness
-                .curatedLedgerFailures(devOutcomes + heldOutOutcomes)
+            // Aggregate-only held-out (B2): dev mismatches print,
+            // held-out mismatches are a count, never ids/failures.
+            val devCurated = DikcizSearchEvalHarness
+                .curatedLedgerFailures(devOutcomes)
+            val heldCuratedCount = DikcizSearchEvalHarness
+                .curatedLedgerFailures(heldOutOutcomes).size
             println(
-                "P5A_CURATED_LEDGER_MISMATCHES=" + curated.size,
+                "P5A_CURATED_LEDGER_MISMATCHES dev=" +
+                    "${devCurated.size} heldOut=$heldCuratedCount",
             )
-            curated.forEach { println("P5A_MISMATCH $it") }
+            devCurated.forEach { println("P5A_MISMATCH $it") }
             return
         }
         val snapshot = DikcizSearchEvalHarness.loadSnapshot()
+        assertEquals(dev.corpusVersion, snapshot.corpusVersion)
+        assertEquals(dev.corpusVersion, heldOut.corpusVersion)
         val diffs = summaryDiffs(snapshot.summary, summary)
         assertTrue(
             "baseline summary drift:\n" + diffs.joinToString("\n"),
@@ -130,22 +138,65 @@ class DikcizSearchEvalGateTest {
                 heldFailing.map { it.case.id },
             ),
         )
-        val curated = DikcizSearchEvalHarness
-            .curatedLedgerFailures(devOutcomes + heldOutOutcomes)
+        // Aggregate-only held-out failure messages (B2 firewall).
+        val devCurated = DikcizSearchEvalHarness
+            .curatedLedgerFailures(devOutcomes)
+        val heldCuratedCount = DikcizSearchEvalHarness
+            .curatedLedgerFailures(heldOutOutcomes).size
         assertTrue(
-            "curated ledger drift:\n" + curated.joinToString("\n"),
-            curated.isEmpty(),
+            "curated ledger drift (dev):\n" +
+                devCurated.joinToString("\n") +
+                "\nheld-out curated mismatches: $heldCuratedCount" +
+                " (aggregate only; do not inspect individual " +
+                "held-out failures)",
+            devCurated.isEmpty() && heldCuratedCount == 0,
         )
         // JS divergence ledger Kotlin side must match measured
         // Kotlin outcomes; JS side is verified by
-        // scripts/check-eval-js-parity.mjs.
+        // scripts/check-eval-js-parity.mjs. Ledger entries are
+        // dev-only (B2: no held-out ids in the baseline file);
+        // held-out parity is locked by outcome-tuple hash.
+        val devIds = devOutcomes.map { it.case.id }.toSet()
         for (divergence in snapshot.jsParityDivergenceLedger) {
+            assertTrue(
+                "js ledger entry is not a dev case (firewall)",
+                divergence.id in devIds,
+            )
             assertEquals(
                 "js ledger kotlin outcome drift ${divergence.id}",
                 snapshot.jsParityKotlinOutcomes[divergence.id],
                 divergence.kotlin,
             )
         }
+        // Measured-vs-map stale guard, dev exactly; held-out by
+        // count + tuple hash only.
+        val measuredDevJs = devOutcomes
+            .filter { it.case.jsParityRequired }
+            .associate { it.case.id to it.jsOutcome }
+        assertEquals(
+            measuredDevJs.keys,
+            snapshot.jsParityKotlinOutcomes.keys,
+        )
+        for ((id, outcome) in measuredDevJs) {
+            assertEquals(
+                "stale jsParityKotlinOutcomes entry $id",
+                outcome,
+                snapshot.jsParityKotlinOutcomes[id],
+            )
+        }
+        val measuredHeldJs = heldOutOutcomes
+            .filter { it.case.jsParityRequired && it.jsOutcome != null }
+            .associate { it.case.id to it.jsOutcome!! }
+        assertEquals(
+            snapshot.jsParityHeldOutCaseCount,
+            measuredHeldJs.size,
+        )
+        assertEquals(
+            "held-out JS-parity outcome hash drift " +
+                "(aggregate only)",
+            snapshot.jsParityHeldOutKotlinOutcomeSha256,
+            DikcizSearchEvalMetrics.jsOutcomesSha256(measuredHeldJs),
+        )
     }
 
     @Test

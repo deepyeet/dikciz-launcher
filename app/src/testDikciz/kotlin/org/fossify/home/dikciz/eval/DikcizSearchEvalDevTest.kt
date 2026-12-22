@@ -5,7 +5,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * P5a-E4 dev-only suite (208 cases: 128 curated + 80 H-dev).
+ * P5a-E4 dev-only suite (329 cases: 129 curated + 200 H-dev,
+ * P5a-F1 counts).
  * This is Carbon's iteration command during P5b constant tuning;
  * it never touches the held-out split. Locked mode compares
  * against search-eval-baseline-v1.json bidirectionally.
@@ -22,10 +23,10 @@ class DikcizSearchEvalDevTest {
     }
 
     @Test
-    fun devCorpusIs208Cases() {
-        assertEquals(208, outcomes.size)
+    fun devCorpusIs329Cases() {
+        assertEquals(329, outcomes.size)
         assertEquals(
-            80,
+            200,
             outcomes.count { it.case.category == "synthetic-typo" },
         )
     }
@@ -55,7 +56,74 @@ class DikcizSearchEvalDevTest {
             locked,
             measured,
         )
-        assertEquals(208, snapshot.summary.devCases)
+        assertEquals(329, snapshot.summary.devCases)
+        assertEquals(dev.corpusVersion, snapshot.corpusVersion)
+        // Measured-vs-map (stale-map guard): the baseline Kotlin
+        // outcomes the JS script compares against must equal the
+        // outcomes measured right now, dev cases exactly.
+        val measuredJs = outcomes
+            .filter { it.case.jsParityRequired }
+            .associate { it.case.id to it.jsOutcome }
+        assertEquals(
+            "jsParityKotlinOutcomes must be exactly the dev " +
+                "jsParityRequired cases (held-out firewall)",
+            measuredJs.keys,
+            snapshot.jsParityKotlinOutcomes.keys,
+        )
+        for ((id, outcome) in measuredJs) {
+            assertEquals(
+                "stale jsParityKotlinOutcomes entry $id",
+                outcome,
+                snapshot.jsParityKotlinOutcomes[id],
+            )
+        }
+    }
+
+    /**
+     * P5a-F1 diagnostics (E6 adjudication): explainApp channel +
+     * score for the xyz package mechanism, the feni FairEmail vs
+     * Gemini breakdown, and the gemqini channel (W-3). Printed
+     * values are transcribed into P5A-BASELINE-REPORT.md; the xyz
+     * PACKAGE_SEQUENCE assertion encodes E6's stop condition.
+     */
+    @Test
+    fun explainAppDiagnosticsXyzFeniGemqini() {
+        val adapter = ShippedProductionEvalAdapter
+        fun log(query: String, label: String, pkg: String) =
+            adapter.explainApp(query, label, pkg).also { b ->
+                println(
+                    "P5A_EXPLAIN query=$query label=$label pkg=$pkg " +
+                        "matched=${b.matched} channel=${b.channel} " +
+                        "textScore=${b.text.textScore} " +
+                        "base=${b.text.baseMatchScore} " +
+                        "edits=${b.text.editCount} " +
+                        "editPenalty=${b.text.editPenalty} " +
+                        "caseAdj=${b.text.caseAdjustment} " +
+                        "exactBonus=${b.text.exactBonus} " +
+                        "sourcePenalty=${b.text.sourcePenalty} " +
+                        "tier=${b.ranking.tier} " +
+                        "effective=${b.effectiveSearchScore}",
+                )
+            }
+        val mpv = log("xyz", "mpv", "is.xyz.mpv")
+        val bluesky = log("xyz", "Bluesky", "xyz.blueskyweb.app")
+        assertEquals(
+            "xyz->mpv must be literal package matching",
+            "PACKAGE_SEQUENCE",
+            mpv.channel.name,
+        )
+        assertEquals(
+            "xyz->Bluesky must be literal package matching",
+            "PACKAGE_SEQUENCE",
+            bluesky.channel.name,
+        )
+        log("feni", "FairEmail", "eu.faircode.email")
+        log("feni", "Gemini", "com.google.android.apps.bard")
+        log("fen", "FairEmail", "eu.faircode.email")
+        log("fen", "Gemini", "com.google.android.apps.bard")
+        log("gemqini", "Gemini", "com.google.android.apps.bard")
+        log("qxzj", "mpv", "is.xyz.mpv")
+        log("qxzj", "Bluesky", "xyz.blueskyweb.app")
     }
 
     @Test

@@ -5,7 +5,7 @@
  "semantics": "HELD-OUT firewall: P5b tuning must not read this file or inspect individual failures. Gate runner only; aggregate metrics only unless E6 sets -Ddikciz.eval.verboseHeldOut=true, which forces seed/case rotation.",
  "synthetic": {
   "seed": 72002,
-  "count": 80,
+  "count": 200,
   "split": "heldout"
  },
  "cases": [

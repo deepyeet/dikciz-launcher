@@ -58,6 +58,7 @@ internal data class EvalDesired(
     val maxPriorBonus: Int? = null,
     val tier01PriorBonusMustBeZero: Boolean = false,
     val exactPriorBonus: Map<String, Int> = emptyMap(),
+    val expectedCatalogTierLabel: String? = null,
     val maxAvgSlotChurn: Double? = null,
     val maxPeakSlotChurn: Double? = null,
     val maxTop1AnchorChurn: Double? = null,
@@ -107,6 +108,16 @@ internal data class EvalCase(
     val gateClass: String,
     val jsParityRequired: Boolean,
     val garbageClass: String? = null,
+    val poolExcludePackages: List<String> = emptyList(),
+    /**
+     * B3 explicitness: input/desired fields this case sets that
+     * the shipped adapter does NOT consume yet (graph/newInstall/
+     * queryLearning priors, catalogAliases, expectedCatalogTier
+     * Label). The harness fails loudly on any inert field not
+     * listed here, so a PASS can never silently be vacuous
+     * evidence. P5b wiring removes entries + re-baselines.
+     */
+    val acknowledgedInertInputs: List<String> = emptyList(),
     val poolOverrides: List<CandidateOverride> = emptyList(),
     val replay: ReplaySpec? = null,
 )
@@ -208,7 +219,9 @@ internal object DikcizSearchEvalCorpusLoader {
     /**
      * core-512 = core-124 + seeded two-noun synthetic apps.
      * Hygiene by construction: unique labels, no C1 query as a
-     * label subsequence, no banned segment initialism. The JS
+     * label OR packageName subsequence (P5a-F1 widening: the
+     * xyz/.xyz TLD package leak), no banned segment initialism.
+     * The JS
      * replica in check-eval-js-parity.mjs implements this exact
      * draw/check sequence.
      */
@@ -233,14 +246,15 @@ internal object DikcizSearchEvalCorpusLoader {
             val lower = label.lowercase(Locale.ROOT)
             if (lower in seen) continue
             if (c1Queries.any { isSubsequence(it, lower) }) continue
-            val initials = "${noun1[0]}${noun2[0]}"
-                .uppercase(Locale.ROOT)
-            if (initials in spec.bannedInitialisms) continue
-            seen.add(lower)
             val index = out.size - core124.size
             val pkg = "com.synth$index." +
                 "${noun1.lowercase(Locale.ROOT)}." +
                 noun2.lowercase(Locale.ROOT)
+            if (c1Queries.any { isSubsequence(it, pkg) }) continue
+            val initials = "${noun1[0]}${noun2[0]}"
+                .uppercase(Locale.ROOT)
+            if (initials in spec.bannedInitialisms) continue
+            seen.add(lower)
             out.add(
                 EvalCandidate(
                     label = label,
@@ -317,6 +331,12 @@ internal object DikcizSearchEvalCorpusLoader {
             gateClass = obj.getString("gateClass"),
             jsParityRequired = obj.getBoolean("jsParityRequired"),
             garbageClass = obj.optStringOrNull("garbageClass"),
+            poolExcludePackages = stringList(
+                obj.optJSONArray("poolExcludePackages"),
+            ),
+            acknowledgedInertInputs = stringList(
+                obj.optJSONArray("acknowledgedInertInputs"),
+            ),
             poolOverrides = parseOverrides(
                 obj.optJSONArray("poolOverrides"),
             ),
@@ -354,6 +374,8 @@ internal object DikcizSearchEvalCorpusLoader {
             tier01PriorBonusMustBeZero =
                 obj.optBoolean("tier01PriorBonusMustBeZero", false),
             exactPriorBonus = exactPrior,
+            expectedCatalogTierLabel =
+                obj.optStringOrNull("expectedCatalogTierLabel"),
             maxAvgSlotChurn = obj.optDoubleOrNull("maxAvgSlotChurn"),
             maxPeakSlotChurn = obj.optDoubleOrNull("maxPeakSlotChurn"),
             maxTop1AnchorChurn = obj.optDoubleOrNull("maxTop1AnchorChurn"),
