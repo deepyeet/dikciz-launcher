@@ -39,7 +39,7 @@ of enablement; renaming resets it), accessibility view IDs,
 `data-dikciz-*` attributes and theme IDs. Everything user-visible
 says Frecency.
 
-## 0.100.0-0.107.0
+## 0.100.0-0.108.0
 
 - 0.100.0: Tasker config writes (`taskerPut`/`taskerDelete`/
   `taskerImport`, 190 -> 193 tools) behind a separate phone-only
@@ -219,6 +219,17 @@ says Frecency.
   unchanged, no grant-bundle widening. Built and unit-tested
   off-device; physical-device acceptance is still owed for
   0.93-0.107.0.
+
+- 0.108.0: design tokens / interaction controller / TalkBack
+  actions (P2.1). Shared tile metrics with a top-anchored icon
+  baseline and invariant rail margin; TalkBack "App actions" /
+  "Widget actions" route through the same locked/safe-mode guards
+  as touch long-press; accessibility delegates chain instead of
+  overwriting. No new Android permissions, components or tools
+  (merged manifest unchanged at 21 permissions / 20 components;
+  195 tools unchanged, no grant-bundle widening). Built and
+  unit-tested off-device; physical-device acceptance is still
+  owed for 0.93-0.108.0.
 
 ## Auth and listeners
 - Remote auth fails closed: no password configured, or auth disabled, means
