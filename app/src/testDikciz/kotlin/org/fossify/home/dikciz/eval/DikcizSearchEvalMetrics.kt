@@ -61,6 +61,7 @@ internal data class CaseOutcome(
     val forbiddenPresentCount: Int = 0,
     val churn: ChurnStats? = null,
     val jsOutcome: JsOutcome? = null,
+    val catalogExclusion: CatalogExclusionEvidence? = null,
 ) {
     val top1Package: String? get() = rankedPackages.firstOrNull()
 
@@ -134,6 +135,26 @@ internal data class JsDivergence(
     val targetFixUnit: String,
 )
 
+/**
+ * AN-F1 B3 evidence for one CATALOG_ALIAS_KOTLIN_ONLY
+ * exclusion, exported in the baseline so
+ * scripts/check-eval-js-parity.mjs can verify all 4
+ * conditions mechanically: (1) Kotlin top-1 channel is
+ * CATALOG_ALIAS at tier 3, (2) catalog-disabled Kotlin
+ * top-1 equals the JS top-1 the script measures itself,
+ * (3) desired passes on Kotlin (here) and JS (script),
+ * (4) total exclusions <= 3. Dev cases only (firewall).
+ */
+internal data class CatalogExclusionEvidence(
+    val id: String,
+    val exclusionClass: String,
+    val kotlinTop1: String?,
+    val kotlinTop1Channel: String?,
+    val kotlinTop1Tier: Int?,
+    val kotlinCatalogDisabledTop1: String?,
+    val kotlinDesiredMet: Boolean,
+)
+
 internal data class BaselineSnapshot(
     val corpusVersion: String,
     val recordedAtCommit: String,
@@ -150,6 +171,8 @@ internal data class BaselineSnapshot(
     val jsParityKotlinOutcomes: Map<String, JsOutcome>,
     val jsParityHeldOutCaseCount: Int,
     val jsParityHeldOutKotlinOutcomeSha256: String,
+    val jsParityCatalogExclusions:
+        List<CatalogExclusionEvidence> = emptyList(),
 )
 
 internal fun rate(numerator: Int, denominator: Int): Double =
@@ -368,6 +391,9 @@ internal object DikcizSearchEvalMetrics {
             jsParityHeldOutCaseCount = heldJsOutcomes.size,
             jsParityHeldOutKotlinOutcomeSha256 =
                 jsOutcomesSha256(heldJsOutcomes),
+            jsParityCatalogExclusions = devOutcomes
+                .mapNotNull { it.catalogExclusion }
+                .sortedBy { it.id },
         )
     }
 
@@ -449,6 +475,40 @@ internal object DikcizSearchEvalMetrics {
                     .put("targetFixUnit", div.targetFixUnit),
             )
         }
+        val exclusions = JSONArray()
+        for (exclusion in snapshot.jsParityCatalogExclusions) {
+            exclusions.put(
+                JSONObject()
+                    .put("id", exclusion.id)
+                    .put(
+                        "exclusionClass",
+                        exclusion.exclusionClass,
+                    )
+                    .put(
+                        "kotlinTop1",
+                        exclusion.kotlinTop1 ?: JSONObject.NULL,
+                    )
+                    .put(
+                        "kotlinTop1Channel",
+                        exclusion.kotlinTop1Channel
+                            ?: JSONObject.NULL,
+                    )
+                    .put(
+                        "kotlinTop1Tier",
+                        exclusion.kotlinTop1Tier
+                            ?: JSONObject.NULL,
+                    )
+                    .put(
+                        "kotlinCatalogDisabledTop1",
+                        exclusion.kotlinCatalogDisabledTop1
+                            ?: JSONObject.NULL,
+                    )
+                    .put(
+                        "kotlinDesiredMet",
+                        exclusion.kotlinDesiredMet,
+                    ),
+            )
+        }
         val outcomes = JSONObject()
         for ((id, outcome) in snapshot.jsParityKotlinOutcomes) {
             outcomes.put(id, outcome.toJson())
@@ -469,6 +529,7 @@ internal object DikcizSearchEvalMetrics {
                     .put("ledgerSha256", snapshot.heldOutLedgerSha256),
             )
             .put("jsParityDivergenceLedger", divergences)
+            .put("jsParityCatalogExclusions", exclusions)
             .put("jsParityKotlinOutcomes", outcomes)
             .put(
                 "jsParityHeldOutSummary",
@@ -558,6 +619,42 @@ internal object DikcizSearchEvalMetrics {
                 targetFixUnit = div.getString("targetFixUnit"),
             )
         }
+        val exclusionArray = root.optJSONArray(
+            "jsParityCatalogExclusions",
+        )
+        val exclusions = if (exclusionArray == null) {
+            emptyList()
+        } else {
+            (0 until exclusionArray.length()).map { i ->
+                val entry = exclusionArray.getJSONObject(i)
+                CatalogExclusionEvidence(
+                    id = entry.getString("id"),
+                    exclusionClass = entry.getString(
+                        "exclusionClass",
+                    ),
+                    kotlinTop1 = entry.optStringOrNull(
+                        "kotlinTop1",
+                    ),
+                    kotlinTop1Channel = entry.optStringOrNull(
+                        "kotlinTop1Channel",
+                    ),
+                    kotlinTop1Tier = if (
+                        entry.isNull("kotlinTop1Tier")
+                    ) {
+                        null
+                    } else {
+                        entry.getInt("kotlinTop1Tier")
+                    },
+                    kotlinCatalogDisabledTop1 =
+                        entry.optStringOrNull(
+                            "kotlinCatalogDisabledTop1",
+                        ),
+                    kotlinDesiredMet = entry.getBoolean(
+                        "kotlinDesiredMet",
+                    ),
+                )
+            }
+        }
         val outcomesObj = root.getJSONObject("jsParityKotlinOutcomes")
         val outcomes = outcomesObj.keys().asSequence().associateWith {
             JsOutcome.fromJson(outcomesObj.getJSONObject(it))
@@ -581,6 +678,7 @@ internal object DikcizSearchEvalMetrics {
                 heldJs?.optInt("caseCount", 0) ?: 0,
             jsParityHeldOutKotlinOutcomeSha256 =
                 heldJs?.optString("kotlinOutcomeSha256") ?: "",
+            jsParityCatalogExclusions = exclusions,
         )
     }
 

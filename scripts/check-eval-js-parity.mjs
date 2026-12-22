@@ -8,9 +8,12 @@
 // top-1, target-matched and forbidden-present outcomes against
 // the Kotlin outcomes locked in search-eval-baseline-v1.json.
 // Divergences must exactly equal the committed
-// jsParityDivergenceLedger (gemqini tracked for P5b-Add5, whose
-// merge gate requires the ledger to become empty). Any un-ledgered
-// divergence fails immediately.
+// jsParityDivergenceLedger, which is strictly [] (AN-F1 B3):
+// the one by-design catalog-only divergence
+// (garb-c3-09-cmr, cmr -> camera) is a
+// CATALOG_ALIAS_KOTLIN_ONLY exclusion verified mechanically
+// below, never a permanent ledger entry. Any divergence
+// fails immediately.
 //
 // Privacy: pure ASCII label/package strings only; no frecency,
 // aliases, install times or graph data cross to JS. Held-out
@@ -243,6 +246,85 @@ for (const testCase of dev.cases) {
         });
     }
 }
+// AN-F1 B3 CATALOG_ALIAS_KOTLIN_ONLY verifier. A dev case
+// may set jsParityRequired=false with this exclusion class
+// only if ALL 4 hold: (1) Kotlin top-1 matched via
+// CATALOG_ALIAS at tier 3 (locked evidence exported by the
+// Kotlin harness in jsParityCatalogExclusions); (2) with
+// catalogAliasesEnabled=false, Kotlin top-1 equals the JS
+// top-1 measured here (anti-hiding: no pure-text scorer bug
+// can hide behind a catalog exclusion); (3) the desired
+// assertion passes on Kotlin (evidence) and on JS (here);
+// (4) total exclusions <= 3 (more requires E6 sign-off).
+const exclusionCases = dev.cases.filter(
+    c => c.jsParityExclusionClass);
+const exclusionEvidence = new Map(
+    (baseline.jsParityCatalogExclusions || [])
+        .map(e => [e.id, e]));
+const exclusionFailures = [];
+if (exclusionCases.length > 3) {
+    exclusionFailures.push(
+        `${exclusionCases.length} CATALOG_ALIAS_KOTLIN_ONLY ` +
+        "exclusions > 3 (E6 sign-off required)");
+}
+if (exclusionEvidence.size !== exclusionCases.length ||
+        exclusionCases.some(c => !exclusionEvidence.has(c.id))) {
+    exclusionFailures.push(
+        "jsParityCatalogExclusions evidence ids do not match " +
+        "the corpus exclusion cases");
+}
+for (const testCase of exclusionCases) {
+    const evidence = exclusionEvidence.get(testCase.id);
+    if (testCase.jsParityRequired ||
+            testCase.jsParityExclusionClass !==
+                "CATALOG_ALIAS_KOTLIN_ONLY" ||
+            !testCase.jsParityExclusionReason) {
+        exclusionFailures.push(
+            `${testCase.id}: malformed exclusion ` +
+            "(jsParityRequired must be false, class " +
+            "CATALOG_ALIAS_KOTLIN_ONLY, reason required)");
+        continue;
+    }
+    if (!evidence) continue;
+    if (evidence.exclusionClass !==
+            "CATALOG_ALIAS_KOTLIN_ONLY" ||
+            evidence.kotlinTop1Channel !== "CATALOG_ALIAS" ||
+            evidence.kotlinTop1Tier !== 3) {
+        exclusionFailures.push(
+            `${testCase.id}: condition (1) failed, Kotlin ` +
+            `top1=${evidence.kotlinTop1} channel=` +
+            `${evidence.kotlinTop1Channel} tier=` +
+            `${evidence.kotlinTop1Tier}`);
+    }
+    const js = jsOutcome(scorer, testCase, pools);
+    if (evidence.kotlinCatalogDisabledTop1 !== js.top1) {
+        exclusionFailures.push(
+            `${testCase.id}: condition (2) failed, ` +
+            "catalog-disabled Kotlin top1=" +
+            `${evidence.kotlinCatalogDisabledTop1} != JS ` +
+            `top1=${js.top1}`);
+    }
+    const jsDesiredMet =
+        (testCase.desired.mustNotAppear || []).every(
+            pkg => js.forbiddenPresent === false) &&
+        (testCase.desired.top1 === undefined ||
+            js.top1 === testCase.desired.top1);
+    if (!evidence.kotlinDesiredMet || !jsDesiredMet) {
+        exclusionFailures.push(
+            `${testCase.id}: condition (3) failed, Kotlin ` +
+            `desired=${evidence.kotlinDesiredMet} JS ` +
+            `desired=${jsDesiredMet} js=${JSON.stringify(js)}`);
+    }
+}
+if (exclusionFailures.length > 0) {
+    console.error(
+        "eval JS parity FAILED: CATALOG_ALIAS_KOTLIN_ONLY " +
+        "verifier:");
+    for (const failure of exclusionFailures) {
+        console.error(`  ${failure}`);
+    }
+    process.exit(1);
+}
 // Stale-map guard: baseline dev outcome keys exactly the dev
 // jsParityRequired ids (no held-out ids, no leftovers).
 const devJsIds = new Set(dev.cases
@@ -300,7 +382,9 @@ if (process.argv.includes("--update-ledger")) {
 
 const ledger = [...baseline.jsParityDivergenceLedger]
     .sort((a, b) => a.id < b.id ? -1 : 1);
-const ledgerMatches = ledger.length === divergences.length &&
+const ledgerMatches = ledger.length === 0 &&
+    divergences.length === 0 &&
+    ledger.length === divergences.length &&
     ledger.every((entry, i) =>
         entry.id === divergences[i].id &&
         outcomesEqual(entry.kotlin, divergences[i].kotlin) &&
@@ -333,6 +417,8 @@ console.log(
     `eval JS parity OK: ${checked} jsParityRequired cases ` +
     `(${devChecked} dev + ${heldJsOutcomes.size} held-out), ` +
     `${divergences.length} ledgered dev divergence(s), ` +
+    `${exclusionCases.length} CATALOG_ALIAS_KOTLIN_ONLY ` +
+    "exclusion(s) verified (4-condition), " +
     "held-out outcome hash matches (0 held-out divergences), " +
     "0 un-ledgered",
 );

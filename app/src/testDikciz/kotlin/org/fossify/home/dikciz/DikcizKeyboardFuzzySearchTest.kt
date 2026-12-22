@@ -1197,6 +1197,7 @@ class DikcizKeyboardFuzzySearchTest {
                 val label: String,
                 val score: Int,
                 val tier: Int,
+                val orderClass: Int,
                 val frecencyIndex: Int,
             )
             val rows = mutableListOf<Row>()
@@ -1217,16 +1218,46 @@ class DikcizKeyboardFuzzySearchTest {
                     score,
                 )
                 if (score != null) {
+                    // AN-F1 N5: order class from the production
+                    // winning channel (strong literal 2 vs weak
+                    // literal 4), mirroring JS rankEntries and
+                    // Kotlin decoratedSort.
+                    val prepared =
+                        DikcizFuzzySearch.PreparedQuery(query)
+                    val breakdown = prepared.explainApp(
+                        label,
+                        item.getString("packageName"),
+                        "",
+                        false,
+                    )
+                    val tier = parityTier(query, label)
+                    val orderClass = when {
+                        tier <= 1 -> tier
+                        prepared.isStrongLiteral(
+                            breakdown.channel,
+                            breakdown.text.textScore,
+                        ) -> 2
+                        else -> 4
+                    }
+                    if (item.has("expectedOrderClass")) {
+                        assertEquals(
+                            "${ranking.getString("id")} $label " +
+                                "orderClass",
+                            item.getInt("expectedOrderClass"),
+                            orderClass,
+                        )
+                    }
                     rows += Row(
                         label = label,
                         score = score,
-                        tier = parityTier(query, label),
+                        tier = tier,
+                        orderClass = orderClass,
                         frecencyIndex = item.getInt("frecencyIndex"),
                     )
                 }
             }
             val order = rows.sortedWith(
-                compareBy<Row> { it.tier }
+                compareBy<Row> { it.orderClass }
                     .thenByDescending { it.score }
                     .thenBy { it.frecencyIndex }
                     .thenBy(String.CASE_INSENSITIVE_ORDER) { it.label },

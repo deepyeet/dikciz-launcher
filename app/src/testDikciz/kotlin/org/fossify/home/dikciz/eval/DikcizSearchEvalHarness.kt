@@ -36,6 +36,19 @@ internal interface DikcizSearchEvalAdapter {
     ): List<Pair<EvalCandidate, DikcizSearchScoreBreakdown>>
 
     /**
+     * AN-F1 B3 anti-hiding ranking: catalogAliasesEnabled
+     * = false (empty catalog for every candidate, including
+     * pool-override aliases). A CATALOG_ALIAS_KOTLIN_ONLY
+     * exclusion is valid only if this top-1 equals the JS
+     * top-1, proving no pure-text divergence hides behind
+     * the catalog.
+     */
+    fun rankAppsWithoutCatalog(
+        candidates: List<EvalCandidate>,
+        query: String,
+    ): List<Pair<EvalCandidate, DikcizSearchScoreBreakdown>>
+
+    /**
      * Replay query hook. P5a baseline delegates to [rankApps]
      * with frecency/pins from context state, ignoring
      * installedAtMin, foreground and transitions (the exact
@@ -83,6 +96,19 @@ internal object ShippedProductionEvalAdapter : DikcizSearchEvalAdapter {
         candidates: List<EvalCandidate>,
         query: String,
     ): List<Pair<EvalCandidate, DikcizSearchScoreBreakdown>> =
+        rankApps(candidates, query, catalogEnabled = true)
+
+    override fun rankAppsWithoutCatalog(
+        candidates: List<EvalCandidate>,
+        query: String,
+    ): List<Pair<EvalCandidate, DikcizSearchScoreBreakdown>> =
+        rankApps(candidates, query, catalogEnabled = false)
+
+    private fun rankApps(
+        candidates: List<EvalCandidate>,
+        query: String,
+        catalogEnabled: Boolean,
+    ): List<Pair<EvalCandidate, DikcizSearchScoreBreakdown>> =
         DikcizFrecencyScoring.explainSearchMatchingBy(
             candidates,
             query,
@@ -95,7 +121,9 @@ internal object ShippedProductionEvalAdapter : DikcizSearchEvalAdapter {
             aliasMatch = { it.userAlias },
             extraText = { it.extraText },
             catalogAliases = { candidate ->
-                if (candidate.catalogAliases.isNotEmpty()) {
+                if (!catalogEnabled) {
+                    emptyList()
+                } else if (candidate.catalogAliases.isNotEmpty()) {
                     candidate.catalogAliases.map { term ->
                         DikcizCatalogAliasEntry(term)
                     }
@@ -379,6 +407,26 @@ internal class DikcizSearchEvalHarness(
             } else {
                 null
             },
+            catalogExclusion = case.jsParityExclusionClass
+                ?.let { exclusionClass ->
+                    val top = ranked.firstOrNull()
+                    CatalogExclusionEvidence(
+                        id = case.id,
+                        exclusionClass = exclusionClass,
+                        kotlinTop1 = top?.first?.packageName,
+                        kotlinTop1Channel =
+                            top?.second?.channel?.name,
+                        kotlinTop1Tier =
+                            top?.second?.ranking?.tier,
+                        kotlinCatalogDisabledTop1 = adapter
+                            .rankAppsWithoutCatalog(
+                                candidates,
+                                query,
+                            )
+                            .firstOrNull()?.first?.packageName,
+                        kotlinDesiredMet = failures.isEmpty(),
+                    )
+                },
         )
     }
 

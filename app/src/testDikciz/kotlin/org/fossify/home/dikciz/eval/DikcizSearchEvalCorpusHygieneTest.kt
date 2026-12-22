@@ -91,18 +91,19 @@ class DikcizSearchEvalCorpusHygieneTest {
         assertEquals(20, byCategory["garbage-c2"])
         assertEquals(16, byCategory["garbage-c3"])
         assertEquals(24, byCategory["alias-tier"])
+        // AN-F1 B2: Cat D-ext Dev synonyms, never held-out.
+        assertEquals(8, byCategory["alias-dev-ext"])
         assertEquals(4, byCategory["new-install"])
         assertEquals(1, byCategory["centerpiece-churn"])
         assertEquals(5, byCategory["app-graph"])
         assertEquals(10, byCategory["cap-invariant"])
-        assertEquals(137, dev.cases.size)
-        assertEquals(20, heldOut.cases.size)
+        assertEquals(145, dev.cases.size)
+        // Pure 212 window held-out: 12 curated B cases here
+        // plus 200 generated H cases (AN-F1 B2).
+        assertEquals(12, heldOut.cases.size)
         assertTrue(
             heldOut.cases.all {
-                it.category in setOf(
-                    "window-typo-heldout",
-                    "alias-heldout",
-                )
+                it.category == "window-typo-heldout"
             },
         )
         val allIds = dev.cases.map { it.id } +
@@ -138,9 +139,25 @@ class DikcizSearchEvalCorpusHygieneTest {
         // jsParityRequired: Cats A + B + C only.
         val jsCases = (dev.cases + heldOut.cases)
             .filter { it.jsParityRequired }
-        // Cats A+B+C minus win-23-gemqini (W-3 whole-word fallback,
-        // jsParityRequired=false) = 104.
-        assertEquals(8 + 25 + 60 + 12 - 1, jsCases.size)
+        // Cats A+B+C minus win-23-gemqini (W-3 whole-word
+        // fallback) minus garb-c3-09-cmr (AN-F1 B3
+        // CATALOG_ALIAS_KOTLIN_ONLY exclusion) = 103.
+        assertEquals(8 + 25 + 60 + 12 - 2, jsCases.size)
+        val exclusions = (dev.cases + heldOut.cases)
+            .filter { it.jsParityExclusionClass != null }
+        assertTrue(
+            "CATALOG_ALIAS_KOTLIN_ONLY exclusions " +
+                "${exclusions.size} > 3 (E6 sign-off)",
+            exclusions.size <= 3,
+        )
+        assertTrue(
+            exclusions.all {
+                it.jsParityExclusionClass ==
+                    "CATALOG_ALIAS_KOTLIN_ONLY" &&
+                    !it.jsParityRequired &&
+                    !it.jsParityExclusionReason.isNullOrBlank()
+            },
+        )
         assertTrue(
             jsCases.all {
                 it.category in setOf(

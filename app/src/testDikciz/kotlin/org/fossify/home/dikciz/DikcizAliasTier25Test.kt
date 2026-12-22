@@ -249,6 +249,82 @@ class DikcizAliasTier25Test {
             listOf("com.aimp.player"),
             off.map { it.first.packageName },
         )
+        // AN-F1 B1 toggle contract: catalogAliasesEnabled =
+        // false admits zero Order Class 3 catalog matches
+        // (alias-only Gemini disappears, weak literal Zebra
+        // with a catalog entry reverts to weak Order Class 4)
+        // while base literal ordering 0 < 1 < 2 < 4 and the
+        // 2-slope prior bound (<= 12 < 14) stay intact. The
+        // toggle must not revert strong-before-weak literal
+        // ordering to the pre-alias ranker.
+        val toggleApps = listOf(
+            FakeApp("Chat", "com.example.chat"),
+            FakeApp("ChatGPT", "com.openai.chatgpt"),
+            FakeApp("WeChat", "com.tencent.mm"),
+            FakeApp("Zebra", "com.example.chatty"),
+            FakeApp("Gemini", "com.google.android.apps.bard"),
+        )
+        val catalog = mapOf(
+            "com.example.chatty" to entries("chat"),
+            "com.google.android.apps.bard" to entries("chat"),
+        )
+        val maxed = DikcizAppSearchInputs(
+            scoresByPackage = mapOf(
+                "com.example.chatty" to 1000.0,
+            ),
+            contextByPackage = mapOf(
+                "com.example.chatty" to 2.0,
+            ),
+            catalogAliasesByPackage = catalog,
+            newInstallDecayByPackage = mapOf(
+                "com.example.chatty" to 1.0,
+            ),
+            graphAffinityByPackage = mapOf(
+                "com.example.chatty" to 1.0,
+            ),
+            queryAffinityByPackage = mapOf(
+                "com.example.chatty" to 1.0,
+            ),
+        )
+        val on = rank(toggleApps, "chat", maxed)
+        assertEquals(
+            listOf(
+                "com.example.chat",
+                "com.openai.chatgpt",
+                "com.tencent.mm",
+                "com.example.chatty",
+                "com.google.android.apps.bard",
+            ),
+            on.map { it.first.packageName },
+        )
+        // Catalog off: same maxed priors, empty catalog map.
+        val offRanked = rank(
+            toggleApps,
+            "chat",
+            maxed.copy(catalogAliasesByPackage = emptyMap()),
+        )
+        assertEquals(
+            listOf(
+                "com.example.chat",
+                "com.openai.chatgpt",
+                "com.tencent.mm",
+                "com.example.chatty",
+            ),
+            offRanked.map { it.first.packageName },
+        )
+        assertTrue(
+            offRanked.none {
+                it.second.channel ==
+                    DikcizMatchChannel.CATALOG_ALIAS ||
+                    it.second.ranking.tier == 3
+            },
+        )
+        val zebraOff = offRanked.first {
+            it.first.packageName == "com.example.chatty"
+        }.second
+        assertEquals(2, zebraOff.ranking.tier)
+        assertTrue(zebraOff.ranking.priorBonus <= 12)
+        assertTrue(zebraOff.ranking.priorBonus < 14)
         // Corrupt asset: parser rejects, provider stays empty,
         // literal tiers unaffected.
         val corrupt = DikcizAliasCatalog.parse("{broken")

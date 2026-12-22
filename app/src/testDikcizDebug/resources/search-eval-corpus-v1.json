@@ -2471,7 +2471,9 @@
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
-   "jsParityRequired": true,
+   "jsParityRequired": false,
+   "jsParityExclusionClass": "CATALOG_ALIAS_KOTLIN_ONLY",
+   "jsParityExclusionReason": "cmr -> camera (Google Camera) via Kotlin-only Tier 2.5 catalog alias; JS has no catalog by design and mustNotAppear(com.android.browser) passes independently on both Kotlin and JS",
    "garbageClass": "explicit-trap"
   },
   {
@@ -4480,7 +4482,7 @@
    },
    "baselineExpectation": {
     "status": "PASS",
-    "reason": "unified 2-slope prior + Tier 2.5 catalog wired in shipped adapter; cap invariant measured directly",
+    "reason": "unified 2-slope prior + Tier 2.5 catalog enforced in shared DikcizFrecencyScoring prior combiner and verified in harness adapter (HomeActivity/drawer input wiring deferred to P5b Surface Integration AN-W1); cap invariant measured directly",
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
@@ -4550,7 +4552,7 @@
    },
    "baselineExpectation": {
     "status": "PASS",
-    "reason": "unified 2-slope prior + Tier 2.5 catalog wired in shipped adapter; cap invariant measured directly",
+    "reason": "unified 2-slope prior + Tier 2.5 catalog enforced in shared DikcizFrecencyScoring prior combiner and verified in harness adapter (HomeActivity/drawer input wiring deferred to P5b Surface Integration AN-W1); cap invariant measured directly",
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
@@ -4591,7 +4593,7 @@
    },
    "baselineExpectation": {
     "status": "PASS",
-    "reason": "unified 2-slope prior + Tier 2.5 catalog wired in shipped adapter; cap invariant measured directly",
+    "reason": "unified 2-slope prior + Tier 2.5 catalog enforced in shared DikcizFrecencyScoring prior combiner and verified in harness adapter (HomeActivity/drawer input wiring deferred to P5b Surface Integration AN-W1); cap invariant measured directly",
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
@@ -4860,6 +4862,202 @@
    "gateClass": "BLOCKING_NOW",
    "jsParityRequired": false,
    "garbageClass": "keyboard-walk"
+  },
+  {
+   "id": "alias-dev-ext-01",
+   "kind": "alias-tier",
+   "category": "alias-dev-ext",
+   "query": "authenticator",
+   "poolRef": "core-124",
+   "desired": {
+    "literals": [
+     "com.google.android.apps.authenticator2"
+    ],
+    "catalogTargets": [
+     "com.beemdevelopment.aegis",
+     "com.authy.authy"
+    ],
+    "catalogTopK": 5,
+    "expectedCatalogTierLabel": "TIER_2_5"
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "P5b Add 6 Cat D-ext Dev synonym case (non-independent, ex-D-heldout relabel AN-F1 B2); desired met",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": false,
+   "targetPackage": "com.beemdevelopment.aegis"
+  },
+  {
+   "id": "alias-dev-ext-02",
+   "kind": "alias-tier",
+   "category": "alias-dev-ext",
+   "query": "directions",
+   "poolRef": "core-124",
+   "desired": {
+    "literals": [],
+    "catalogTargets": [
+     "com.google.android.apps.maps",
+     "com.waze",
+     "net.osmand.plus"
+    ],
+    "catalogTopK": 6,
+    "expectedCatalogTierLabel": "TIER_2_5"
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "P5b Add 6 Cat D-ext Dev synonym case (non-independent, ex-D-heldout relabel AN-F1 B2); desired met",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": false,
+   "targetPackage": "com.google.android.apps.maps"
+  },
+  {
+   "id": "alias-dev-ext-03",
+   "kind": "alias-tier",
+   "category": "alias-dev-ext",
+   "query": "inbox",
+   "poolRef": "core-124",
+   "desired": {
+    "literals": [],
+    "catalogTargets": [
+     "com.google.android.gm",
+     "net.thunderbird.android"
+    ],
+    "catalogTopK": 9,
+    "expectedCatalogTierLabel": "TIER_2_5"
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "P5b Add 6 Cat D-ext Dev synonym case (non-independent, ex-D-heldout relabel AN-F1 B2); desired met",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": false,
+   "targetPackage": "com.google.android.gm"
+  },
+  {
+   "id": "alias-dev-ext-04",
+   "kind": "alias-tier",
+   "category": "alias-dev-ext",
+   "query": "podcasts",
+   "poolRef": "core-124",
+   "desired": {
+    "literals": [
+     "com.google.android.apps.podcasts"
+    ],
+    "catalogTargets": [
+     "au.com.shiftyjelly.pocketcasts"
+    ],
+    "catalogTopK": 5,
+    "expectedCatalogTierLabel": "TIER_2_5"
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "P5b Add 6 Cat D-ext Dev synonym case (non-independent, ex-D-heldout relabel AN-F1 B2); desired met",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": false,
+   "targetPackage": "au.com.shiftyjelly.pocketcasts"
+  },
+  {
+   "id": "alias-dev-ext-05",
+   "kind": "alias-tier",
+   "category": "alias-dev-ext",
+   "query": "passkey",
+   "poolRef": "core-124",
+   "desired": {
+    "literals": [],
+    "catalogTargets": [
+     "com.agilebits.onepassword",
+     "com.x8bit.bitwarden"
+    ],
+    "catalogTopK": 5,
+    "expectedCatalogTierLabel": "TIER_2_5"
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "P5b Add 6 Cat D-ext Dev synonym case (non-independent, ex-D-heldout relabel AN-F1 B2); desired met",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": false,
+   "targetPackage": "com.agilebits.onepassword"
+  },
+  {
+   "id": "alias-dev-ext-06",
+   "kind": "alias-tier",
+   "category": "alias-dev-ext",
+   "query": "gps",
+   "poolRef": "core-124",
+   "desired": {
+    "literals": [],
+    "catalogTargets": [
+     "com.waze",
+     "net.osmand.plus"
+    ],
+    "catalogTopK": 7,
+    "expectedCatalogTierLabel": "TIER_2_5"
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "P5b Add 6 Cat D-ext Dev synonym case (non-independent, ex-D-heldout relabel AN-F1 B2); desired met",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": false,
+   "targetPackage": "com.waze"
+  },
+  {
+   "id": "alias-dev-ext-07",
+   "kind": "alias-tier",
+   "category": "alias-dev-ext",
+   "query": "finance",
+   "poolRef": "core-124",
+   "desired": {
+    "literals": [],
+    "catalogTargets": [
+     "com.revolut.revolut",
+     "com.transferwise.android"
+    ],
+    "catalogTopK": 7,
+    "expectedCatalogTierLabel": "TIER_2_5"
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "P5b Add 6 Cat D-ext Dev synonym case (non-independent, ex-D-heldout relabel AN-F1 B2); desired met",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": false,
+   "targetPackage": "com.revolut.revolut"
+  },
+  {
+   "id": "alias-dev-ext-08",
+   "kind": "alias-tier",
+   "category": "alias-dev-ext",
+   "query": "ebook",
+   "poolRef": "core-124",
+   "desired": {
+    "literals": [],
+    "catalogTargets": [
+     "com.amazon.kindle",
+     "com.google.android.apps.books"
+    ],
+    "catalogTopK": 6,
+    "expectedCatalogTierLabel": "TIER_2_5"
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "P5b Add 6 Cat D-ext Dev synonym case (non-independent, ex-D-heldout relabel AN-F1 B2); desired met",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": false,
+   "targetPackage": "com.amazon.kindle"
   }
  ]
 }

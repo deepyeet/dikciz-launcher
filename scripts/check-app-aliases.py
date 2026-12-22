@@ -6,7 +6,10 @@ Enforces the catalog contract: schema version, size budget
 packages, no duplicate packages, <= 8 aliases and <= 2
 rebrands per package, 2-char aliases only from the binding
 shortAliasAllowlist (<= 8 entries), domain terms only from
-the checked-in controlled vocabulary (anti-circularity:
+the checked-in controlled vocabulary, rebrand terms only
+true former names from the FORMER_NAMES allowlist below
+(current brand names are redundant exact-label matches and
+must not bypass the vocabulary; AN-F1 N2), (anti-circularity:
 catalog terms come from the domain taxonomy or official
 former names, never from eval queries), weights in (0, 1].
 Garbage-collision measurement itself lives in the JVM eval
@@ -20,6 +23,12 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CATALOG = ROOT / "app/src/dikciz/assets/search/app-aliases.json"
 PACKAGE_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_-]*(\.[a-zA-Z][a-zA-Z0-9_-]*)+$")
+# True former names only (AN-F1 N2). Adding a rebrand term
+# requires adding it here with its former-name justification
+# in the same change; current names (wechat, wise, element,
+# signal, play store, google news, google meet) were
+# removed 2026-12-22.
+FORMER_NAMES = {"bard", "google mail", "hbo max", "twitter"}
 MAX_RAW_BYTES = 256 * 1024
 TARGET_RAW_BYTES = 150 * 1024
 
@@ -72,6 +81,11 @@ def main() -> int:
                 errors.append(f"{pkg}: domain term outside vocabulary {term!r}")
             if kind == "rebrand":
                 rebrands += 1
+                if term not in FORMER_NAMES:
+                    errors.append(
+                        f"{pkg}: rebrand term {term!r} is not a "
+                        "known former name (FORMER_NAMES)"
+                    )
             elif kind != "domain":
                 errors.append(f"{pkg}: unknown kind {kind!r}")
             if not 0.0 < weight <= 1.0:

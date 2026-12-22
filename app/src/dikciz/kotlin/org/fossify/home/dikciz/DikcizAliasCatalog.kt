@@ -15,8 +15,13 @@ import org.json.JSONObject
  * (`chat`, `vpn`, `2fa`, ...) and official former/brand names
  * (`bard`, `twitter`). Catalog aliases are public APK
  * constants, never personal data: they stay Kotlin-only (never
- * shipped to the HTML widget), are never backed up, and rank
- * strictly below every literal match (integer tier 3).
+ * shipped to the HTML widget), are never backed up.
+ * Catalog aliases occupy Order Class 3: strictly below
+ * Exact (0), Prefix/User-Alias (1), and Strong Literal
+ * Fuzzy (2: score >= 64 or anchored window >= 52), and
+ * above Weak Literal Fuzzy (4: non-window < 64). Maxed
+ * priors (<= 12 < 14) never let a catalog match outrank
+ * Classes 0–2.
  *
  * The [DikcizCatalogAliasEntry.weight] field is the v1.1
  * distilled-pipeline seam: v1.0 static entries all carry

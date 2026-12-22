@@ -1062,6 +1062,15 @@
             let anyWindow = false;
             let anyInitialism = false;
             for (const prepared of terms) {
+                // Per-term winning-channel flags mirroring
+                // Kotlin scoreTerm: initialism wins only over
+                // sequence, window wins only over the current
+                // best and resets the initialism flag, so a
+                // window that beats an initialism on the same
+                // term classifies as LABEL_WINDOW (strong in
+                // the 52..63 band), not initialism.
+                let termInitialism = false;
+                let termWindow = false;
                 let termScore = scoreSequence(
                     prepared, cached.labelTarget, false);
                 if (termScore === null ||
@@ -1072,7 +1081,7 @@
                             (termScore === null ||
                                 initialism > termScore)) {
                         termScore = initialism;
-                        anyInitialism = true;
+                        termInitialism = true;
                     }
                 }
                 if (termScore === null ||
@@ -1083,9 +1092,13 @@
                             (termScore === null ||
                                 windowScore > termScore)) {
                         termScore = windowScore;
-                        anyWindow = true;
+                        termInitialism = false;
+                        termWindow = true;
                     }
                 }
+                anyInitialism = anyInitialism ||
+                    termInitialism;
+                anyWindow = anyWindow || termWindow;
                 if (termScore === null ||
                         termScore < minTermScore(
                             prepared.term.length)) {
