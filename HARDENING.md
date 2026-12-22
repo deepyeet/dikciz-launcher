@@ -39,7 +39,7 @@ of enablement; renaming resets it), accessibility view IDs,
 `data-dikciz-*` attributes and theme IDs. Everything user-visible
 says Frecency.
 
-## 0.100.0-0.108.0
+## 0.100.0-0.109.0
 
 - 0.100.0: Tasker config writes (`taskerPut`/`taskerDelete`/
   `taskerImport`, 190 -> 193 tools) behind a separate phone-only
@@ -230,6 +230,22 @@ says Frecency.
   195 tools unchanged, no grant-bundle widening). Built and
   unit-tested off-device; physical-device acceptance is still
   owed for 0.93-0.108.0.
+
+- 0.109.0: unified anchored app popup / shortcuts / work-profile
+  targets (P2.2). One popup + Frecency & More sheet on all app
+  surfaces incl. HTML `openAppMenu`; work-profile targets keyed
+  `pkg/cls#u<serial>` with exact-user launch/shortcut fetch and
+  fail-closed serial handling; target-page lock and widget-edit
+  lock are separate axes. Bridge schema gains optional
+  `userSerial` (x3 shortcut commands) in code and hand-written
+  docs; the generated command reference still awaits a fresh
+  on-device discovery capture from a 0.109.0 install — owed,
+  recorded in backlog/release/runbook, not faked. No new
+  Android permissions, components or tools (merged manifest
+  unchanged at 21 permissions / 20 components; 195 tools
+  unchanged, no grant-bundle widening). Built and unit-tested
+  off-device; physical-device acceptance is still owed for
+  0.93-0.109.0.
 
 ## Auth and listeners
 - Remote auth fails closed: no password configured, or auth disabled, means

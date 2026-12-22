@@ -9,6 +9,37 @@ nav_order: 10
 
 ## [Unreleased]
 
+## [0.109.0] - 2026-12-22
+
+### Added
+
+- **Unified anchored app popup, app shortcuts and work-profile
+  targets (P2.2)**: long-pressing an app on every surface (drawer,
+  frecent dock, suggestions/frequent, categories, home tiles,
+  group members, command sheet and HTML widget cells via
+  `window.frecency.openAppMenu`) now opens one anchored popup
+  with the app's published shortcuts (max 4) plus Open, Add to
+  Home, App info, Uninstall and a Frecency & More sheet (why
+  ranked, hide/archive, category/move, force-stop), replacing
+  the old dialogs. Work-profile apps are distinct targets
+  (`pkg/cls#u<serial>` keys, badged icons, exact-user launch and
+  shortcut fetch); personal keys are unchanged. Locked-page,
+  widget-lock, safe-mode and quarantine guards apply per axis,
+  and TalkBack focus is announced and restored. The bridge
+  schema gains an optional `userSerial` on
+  `frecency_app_shortcuts` / `shortcut_launch` / `shortcut_pin`.
+  No new Android permissions, components or tools (195 tools,
+  21 merged permissions unchanged). **Discovery snapshot owed:**
+  the generated command reference does not yet carry the
+  `userSerial` field — it needs a fresh discovery capture from
+  a phone running this build, then regeneration; merged ahead
+  of that capture on the owner's instruction (2026-12-22) with
+  the reminder recorded in the backlog, release record and
+  device gate runbook. Physical-device acceptance is still
+  owed for 0.93-0.109.0, including the P2.2 popup anchoring,
+  shortcut, TalkBack and work-profile checks in the device
+  gate runbook.
+
 ## [0.108.0] - 2026-12-22
 
 ### Added
