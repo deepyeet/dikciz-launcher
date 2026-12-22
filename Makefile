@@ -283,8 +283,9 @@ test-tooling-native-python: ## Native: pytest suites, search corpus, detekt disc
 	@$(PYTHON) -m pytest -q tests/search tests/command_reference
 	@$(PYTHON) scripts/generate-frecency-search.py --check
 	@$(PYTHON) scripts/check-detekt-discipline.py
-test-tooling-native-node: ## Native: search-ranking parity (widget-js stays non-blocking, OD-M11)
+test-tooling-native-node: ## Native: search-ranking parity and widget-js (blocking since OD-M11 resolved: flat rank order during text search)
 	@$(NODE) scripts/check-search-ranking-parity.mjs
+	@$(NODE) --test tests/widget-js/frecency-apps.test.mjs
 test-tooling-native-gradle: ## Native: JVM unit tests and detekt via host Gradle
 	@$(GRADLE) :app:testDikcizDebugUnitTest :app:detekt -Dkotlin.incremental=false --max-workers=2 --no-daemon
 test-tooling-docker: audit-compose ## Docker-only constituents: compose isolation and upstream refresh

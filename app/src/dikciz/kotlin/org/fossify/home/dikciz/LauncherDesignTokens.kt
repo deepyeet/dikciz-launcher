@@ -165,7 +165,11 @@ internal object LauncherDesignTokens {
         return min(standardTop, fitTop)
     }
 
-    /** WCAG 2.x contrast ratio between two ARGB colors. */
+    /**
+     * WCAG 2.x contrast ratio between two ARGB colors.
+     * Alpha is ignored: composite translucent colors over
+     * their background first, or the ratio overstates.
+     */
     fun contrastRatio(foregroundArgb: Int, backgroundArgb: Int): Double {
         val foreground = relativeLuminance(foregroundArgb)
         val background = relativeLuminance(backgroundArgb)
@@ -196,6 +200,9 @@ internal object LauncherDesignTokens {
      * scale 0 (reduced motion) means no animation.
      */
     fun animationDurationMs(baseMs: Long, animatorScale: Float): Long {
+        // NaN/infinite scale is not a setting; fall back to
+        // the base duration instead of throwing in roundToInt.
+        if (!animatorScale.isFinite()) return baseMs.coerceAtLeast(0L)
         if (animatorScale <= 0f) return 0L
         return (baseMs * animatorScale).roundToInt().toLong()
             .coerceAtLeast(0L)

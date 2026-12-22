@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz
 
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -128,6 +129,17 @@ class LauncherDesignTokensTest {
         assertEquals(0L, LauncherDesignTokens.animationDurationMs(200, 0f))
         assertEquals(200L, LauncherDesignTokens.animationDurationMs(200, 1f))
         assertEquals(100L, LauncherDesignTokens.animationDurationMs(200, 0.5f))
+        // Non-finite scale falls back, never throws.
+        assertEquals(
+            200L,
+            LauncherDesignTokens.animationDurationMs(200, Float.NaN),
+        )
+        assertEquals(
+            200L,
+            LauncherDesignTokens.animationDurationMs(
+                200, Float.POSITIVE_INFINITY,
+            ),
+        )
     }
 
     @Test
@@ -300,8 +312,93 @@ class HomeInteractionControllerTest {
     }
 
     @Test
+    fun emptyHomeHoldMoveIsNotDragPickup() {
+        // Nothing to pick up on empty space; the move is a
+        // page swipe/scroll, not a drag (review 2026-12-22).
+        assertEquals(
+            HoldOutcome.Cancelled,
+            HomeInteractionController.classify(
+                gesture(
+                    surface = InteractionSurface.EmptyHome,
+                    movementPx = 40f,
+                ),
+            ),
+        )
+        // NaN movement/slop counts as still, never drag.
+        assertEquals(
+            HoldOutcome.AppPopup,
+            HomeInteractionController.classify(
+                gesture(movementPx = Float.NaN),
+            ),
+        )
+    }
+
+    @Test
     fun liftScaleRespectsReducedMotion() {
         assertEquals(1.06f, HomeInteractionController.liftScale(false))
         assertEquals(1.0f, HomeInteractionController.liftScale(true))
+    }
+}
+
+/**
+ * Independent-review regressions (2026-12-22) for the
+ * Android-view guards that pure JVM tests cannot reach
+ * (no Robolectric in this suite; source pins follow the
+ * DikcizCategoriesWidgetLayoutTest precedent).
+ */
+class P21AccessibilityReviewTest {
+
+    private fun source(name: String): String {
+        val candidates = listOf(
+            File("app/src/dikciz/kotlin/org/fossify/home/dikciz/$name"),
+            File("src/dikciz/kotlin/org/fossify/home/dikciz/$name"),
+            File("../app/src/dikciz/kotlin/org/fossify/home/dikciz/$name"),
+        )
+        val file = candidates.firstOrNull { it.isFile }
+            ?: error("source not found: $name")
+        return file.readText()
+    }
+
+    @Test
+    fun categoriesAppActionsRespectEditingEnabled() {
+        // Locked/safe-mode/disabled must route to widget
+        // actions like touch long-press, not the tile menu.
+        val view = source("DikcizCategoriesWidgetView.kt")
+        assertTrue(view.contains("if (editingEnabled) {"))
+        assertTrue(view.contains("onWidgetLongPressed()"))
+    }
+
+    @Test
+    fun groupMemberAppActionsRequireDrag() {
+        // Drag is null when locked/safe-mode; no member
+        // move/remove menu may be offered then.
+        val activity = source("DikcizHomeActivity.kt")
+        val guard = activity.indexOf("if (drag != null) {")
+        val install = activity.indexOf(
+            "installAppActionsAction(this)",
+            guard.coerceAtLeast(0),
+        )
+        assertTrue(guard >= 0 && install > guard)
+    }
+
+    @Test
+    fun appActionsDelegateChainsExistingDelegate() {
+        // ViewCompat state descriptions (API < 30) live in a
+        // delegate this install must not overwrite.
+        val actions = source("DikcizAccessibilityActions.kt")
+        assertTrue(actions.contains("view.accessibilityDelegate"))
+        assertTrue(actions.contains("chained.onInitializeAccessibilityNodeInfo"))
+        assertTrue(actions.contains("chained?.performAccessibilityAction"))
+    }
+
+    @Test
+    fun labelOnlyTileKeepsCentredLabel() {
+        // Top-anchor is for icons; no-icon tiles centre.
+        val tile = source("DikcizAppShortcutTileView.kt")
+        assertTrue(
+            tile.contains(
+                "standardLabelHeightPixels > NO_SIZE && icon != null",
+            ),
+        )
     }
 }

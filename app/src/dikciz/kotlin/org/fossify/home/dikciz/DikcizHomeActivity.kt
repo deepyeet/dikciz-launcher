@@ -6376,10 +6376,16 @@ class DikcizHomeActivity : Activity() {
                 },
             )
             // Explicit menu action: touch long-press arms
-            // drag, accessibility must not (P2.1).
-            DikcizAccessibilityActions.installAppActionsAction(this) {
-                showAppGroupMemberMenu(pageID, widget, application)
-                true
+            // drag, accessibility must not (P2.1). Only when
+            // drag exists: drag is null on a locked
+            // page/widget or in safe mode, where touch has
+            // no member menu and accessibility must not
+            // offer move/remove either.
+            if (drag != null) {
+                DikcizAccessibilityActions.installAppActionsAction(this) {
+                    showAppGroupMemberMenu(pageID, widget, application)
+                    true
+                }
             }
             registerAutomationView(appGroupMemberSemanticID(widget.id, component), this)
         }

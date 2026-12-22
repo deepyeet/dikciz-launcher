@@ -47,6 +47,12 @@ internal enum class HoldOutcome {
 
     /** Hold + release on empty home: empty-space menu strip. */
     EmptySpaceMenu,
+
+    /**
+     * Hold + move on empty home: nothing to pick up, and the
+     * move belongs to page swipe/scroll. Never DragPickup.
+     */
+    Cancelled,
 }
 
 internal data class HoldGesture(
@@ -74,8 +80,17 @@ internal object HomeInteractionController {
         }
         if (gesture.safeMode) return HoldOutcome.BlockedSafeMode
         if (gesture.locked) return HoldOutcome.BlockedLocked
-        if (gesture.movementPx > gesture.touchSlopPx) {
-            return HoldOutcome.DragPickup
+        // NaN movement/slop (synthetic events) counts as
+        // still, never as a drag.
+        val movement = gesture.movementPx.takeIf { it.isFinite() } ?: 0f
+        val slop = gesture.touchSlopPx.takeIf { it.isFinite() }
+            ?.coerceAtLeast(0f) ?: 0f
+        if (movement > slop) {
+            return if (gesture.surface == InteractionSurface.EmptyHome) {
+                HoldOutcome.Cancelled
+            } else {
+                HoldOutcome.DragPickup
+            }
         }
         return when (gesture.surface) {
             InteractionSurface.ResizableWidget -> HoldOutcome.ResizeFrame

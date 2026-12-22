@@ -152,7 +152,9 @@ internal class DikcizAppShortcutTileView(
         } else {
             gapFor(icon, label)
         }
-        var childTop = if (standardLabelHeightPixels > NO_SIZE) {
+        // Top-anchor only anchors an icon; a label-only tile
+        // (no icon drawable) keeps the legacy centred label.
+        var childTop = if (standardLabelHeightPixels > NO_SIZE && icon != null) {
             paddingTop + LauncherDesignTokens.topAnchoredIconTopPx(
                 contentHeightPx = height - paddingTop - paddingBottom,
                 iconPx = iconSide,

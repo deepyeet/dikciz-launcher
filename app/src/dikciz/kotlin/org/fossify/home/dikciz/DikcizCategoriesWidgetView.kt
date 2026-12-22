@@ -906,9 +906,17 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         tileViews += entry to tile
         attachTileTouch(tile, entry)
         // Explicit menu action: touch long-press arms drag,
-        // accessibility must not (P2.1).
+        // accessibility must not (P2.1). Route exactly like
+        // touch long-press: locked/safe-mode/disabled
+        // (editingEnabled false, read at invocation because
+        // it is assigned externally) goes to the widget
+        // actions, never the tile edit menu.
         DikcizAccessibilityActions.installAppActionsAction(tile) {
-            onTileMenu(entry)
+            if (editingEnabled) {
+                onTileMenu(entry)
+            } else {
+                onWidgetLongPressed()
+            }
             true
         }
         return tile
