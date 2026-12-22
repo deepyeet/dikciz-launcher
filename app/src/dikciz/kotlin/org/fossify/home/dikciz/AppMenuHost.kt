@@ -447,3 +447,63 @@ internal fun DikcizHomeActivity.isTargetPageLocked(pageId: String?): Boolean {
         selectedPageId = configuration.selectedPageID,
     )
 }
+
+/**
+ * P2.2-F1 host fail-closed guard (Scope 1 layout mutation):
+ * adding/pinning a tile onto a locked target page or in safe
+ * mode mutates nothing and gives A-14 locked/safe feedback
+ * (toast + haptic), never a silent write or silent no-op.
+ * Returns true when the mutation is blocked.
+ */
+internal fun DikcizHomeActivity.layoutMutationBlocked(pageID: String?): Boolean {
+    if (!isSafeMode && !isTargetPageLocked(pageID)) return false
+    window.decorView.performHapticFeedback(
+        HapticFeedbackConstants.LONG_PRESS,
+    )
+    Toast.makeText(
+        this,
+        if (isSafeMode) {
+            R.string.frecency_app_menu_safe_mode
+        } else {
+            R.string.frecency_app_menu_page_locked
+        },
+        Toast.LENGTH_SHORT,
+    ).show()
+    return true
+}
+
+
+/**
+ * P2.2-F2 (N4): single work-profile UI launch path for
+ * Drawer, Command Sheet and Categories. Records frecency
+ * activation only on success; failure (paused/quiet work
+ * profile, uninstalled) shows standard launch-failure
+ * feedback and records nothing — never a silent swallow.
+ */
+internal fun DikcizHomeActivity.launchWorkAppFromUI(
+    target: AppTargetKey,
+    label: String,
+    source: DikcizLaunchSource,
+    queryLength: Int = 0,
+    rankShown: Int = -1,
+): Boolean {
+    val launched = AppShortcutFetcher.launchApp(this, target, null)
+    if (launched) {
+        recordLaunchEvent(
+            target.packageName, source,
+            queryLength = queryLength,
+            rankShown = rankShown,
+        )
+    } else {
+        Toast.makeText(
+            this,
+            getString(
+                R.string.dikciz_app_action_outcome_target_unavailable,
+                label,
+            ),
+            Toast.LENGTH_LONG,
+        ).show()
+    }
+    return launched
+}
+

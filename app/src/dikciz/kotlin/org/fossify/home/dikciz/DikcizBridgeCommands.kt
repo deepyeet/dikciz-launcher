@@ -14,7 +14,6 @@ import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
-import android.os.Process
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import java.io.File
@@ -2631,16 +2630,9 @@ internal object DikcizBridgeCommands {
     private fun shortcutUserHandle(
         context: Context,
         request: JSONObject,
-        packageName: String?,
     ): android.os.UserHandle? {
         val serial = request.optLong("userSerial", 0L)
-        if (serial == AppTargetKey.PERSONAL_USER_SERIAL) {
-            return Process.myUserHandle()
-        }
-        val target = AppTargetKey.of(
-            "${packageName ?: "unknown.pkg"}/.Main", serial,
-        ) ?: return null
-        return AppShortcutFetcher.userHandleFor(context, target)
+        return AppShortcutFetcher.resolveUserHandle(context, serial)
     }
 
     private fun appShortcuts(
@@ -2673,7 +2665,7 @@ internal object DikcizBridgeCommands {
                     LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED,
             )
         packageName?.let { query.setPackage(it) }
-        val handle = shortcutUserHandle(context, request, packageName)
+        val handle = shortcutUserHandle(context, request)
             ?: return JSONObject()
                 .put("available", false)
                 .put("reason", "unknown_user_profile")
@@ -2718,7 +2710,7 @@ internal object DikcizBridgeCommands {
             )
         }
         try {
-            val handle = shortcutUserHandle(context, request, packageName)
+            val handle = shortcutUserHandle(context, request)
                 ?: throw DikcizAutomationRequestException(
                     "bridge_target_unavailable", "Unknown user profile",
                 )
@@ -2763,7 +2755,7 @@ internal object DikcizBridgeCommands {
                     LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
                     LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED,
             )
-        val handle = shortcutUserHandle(context, request, packageName)
+        val handle = shortcutUserHandle(context, request)
             ?: throw DikcizAutomationRequestException(
                 "bridge_target_unavailable", "Unknown user profile",
             )

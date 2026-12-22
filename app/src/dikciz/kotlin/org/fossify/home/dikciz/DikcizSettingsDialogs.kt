@@ -2829,10 +2829,11 @@ internal fun DikcizHomeActivity.showCommandSheet(page: HomePage) {
                 if (entry.application.userSerialNumber !=
                     AppTargetKey.PERSONAL_USER_SERIAL
                 ) {
-                    AppShortcutFetcher.launchApp(
-                        this@showCommandSheet,
+                    // N4: result-checked + frecency recording.
+                    launchWorkAppFromUI(
                         entry.application.targetKey(),
-                        null,
+                        entry.application.label,
+                        DikcizLaunchSource.Home,
                     )
                 } else {
                     launchExplicitComponent(entry.application.component)

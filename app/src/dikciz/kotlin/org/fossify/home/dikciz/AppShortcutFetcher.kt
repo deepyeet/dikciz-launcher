@@ -20,26 +20,48 @@ import android.os.UserManager
 internal object AppShortcutFetcher {
 
     /** Exact handle for [target]; personal serial = this process. */
-    fun userHandleFor(context: Context, target: AppTargetKey): UserHandle? {
-        if (!target.isWorkProfile) return Process.myUserHandle()
+    fun userHandleFor(context: Context, target: AppTargetKey): UserHandle? =
+        resolveUserHandle(context, target.userSerialNumber)
+
+    /**
+     * N7 serial-only handle resolution (no fabricated component):
+     * personal serial = this process, negative = unresolved.
+     */
+    fun resolveUserHandle(
+        context: Context,
+        userSerialNumber: Long,
+    ): UserHandle? {
+        if (userSerialNumber == AppTargetKey.PERSONAL_USER_SERIAL) {
+            return Process.myUserHandle()
+        }
+        if (userSerialNumber < AppTargetKey.PERSONAL_USER_SERIAL) {
+            return null
+        }
         val userManager = context.getSystemService(UserManager::class.java)
             ?: return null
         return runCatching {
-            userManager.getUserForSerialNumber(target.userSerialNumber)
+            userManager.getUserForSerialNumber(userSerialNumber)
         }.getOrNull()
     }
 
-    /** Canonical serial for a real profile handle (personal = 0). */
-    fun canonicalSerialFor(context: Context, handle: UserHandle): Long {
+    /**
+     * Canonical serial for a real profile handle (personal = 0).
+     * N6 fail-closed: a non-personal handle whose serial cannot
+     * be resolved returns null, never the personal serial.
+     */
+    fun canonicalSerialFor(context: Context, handle: UserHandle): Long? {
+        if (handle == Process.myUserHandle()) {
+            return AppTargetKey.PERSONAL_USER_SERIAL
+        }
         val userManager = context.getSystemService(UserManager::class.java)
-            ?: return AppTargetKey.PERSONAL_USER_SERIAL
+            ?: return null
         val personal = runCatching {
             userManager.getSerialNumberForUser(Process.myUserHandle())
-        }.getOrDefault(AppTargetKey.PERSONAL_USER_SERIAL)
+        }.getOrNull()
         val actual = runCatching {
             userManager.getSerialNumberForUser(handle)
-        }.getOrDefault(personal)
-        return AppTargetKey.canonicalSerial(actual, personal)
+        }.getOrNull()
+        return AppTargetKey.canonicalSerialOrNull(actual, personal)
     }
 
     fun fetch(context: Context, target: AppTargetKey): List<AppShortcutItem> {
@@ -88,11 +110,9 @@ internal object AppShortcutFetcher {
     ): Boolean {
         val launcherApps = context.getSystemService(LauncherApps::class.java)
             ?: return false
-        val target = AppTargetKey.of(
-            "${item.packageName}/.Main",
-            item.userSerialNumber,
+        val handle = resolveUserHandle(
+            context, item.userSerialNumber,
         ) ?: return false
-        val handle = userHandleFor(context, target) ?: return false
         return runCatching {
             launcherApps.startShortcut(
                 item.packageName, item.id, sourceBounds, null, handle,

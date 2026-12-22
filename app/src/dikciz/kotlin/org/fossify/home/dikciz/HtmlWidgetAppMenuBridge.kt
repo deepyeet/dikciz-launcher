@@ -36,6 +36,9 @@ internal object HtmlWidgetAppMenuBridge {
         val componentName = document.optString("componentName")
             .takeIf { it.isNotBlank() }
         if (componentName != null) {
+            // Serial travels in userSerial only; a serialized
+            // #u<serial> component would flip profiles (N8c).
+            if (componentName.contains("#u")) return null
             val parsed = AppTargetKey.parse(componentName) ?: return null
             if (parsed.packageName != packageName) return null
         } else if (AppTargetKey.parse("$packageName/.Main") == null) {

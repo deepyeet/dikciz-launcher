@@ -55,9 +55,11 @@ internal object DikcizAppCatalogue {
             return load(context.packageManager, launcherPackageName)
         }
         val applications = profiles.flatMap { profile ->
+            // N6: unresolved profile is skipped, never aliased
+            // to the personal copy.
             val serial = AppShortcutFetcher.canonicalSerialFor(
                 context, profile,
-            )
+            ) ?: return@flatMap emptyList()
             runCatching {
                 launcherApps.getActivityList(null, profile)
             }.getOrDefault(emptyList()).mapNotNull { info ->

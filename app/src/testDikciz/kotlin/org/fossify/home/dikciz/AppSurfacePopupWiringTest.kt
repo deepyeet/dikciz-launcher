@@ -96,7 +96,7 @@ class AppSurfacePopupWiringTest {
         val launch = activity.substringAfter("onLaunch = { entry ->")
             .substringBefore("onTileMenu = { entry, tile ->")
         assertTrue(launch.contains("entry.userSerialNumber"))
-        assertTrue(launch.contains("AppShortcutFetcher.launchApp"))
+        assertTrue(launch.contains("launchWorkAppFromUI"))
     }
 
     @Test
@@ -133,7 +133,7 @@ class AppSurfacePopupWiringTest {
         )
         assertTrue(host.contains("effectiveIsPageLocked"))
         val activity = source("DikcizHomeActivity.kt")
-        assertTrue(activity.contains("fun layoutMutationBlocked"))
+        assertTrue(host.contains("fun DikcizHomeActivity.layoutMutationBlocked"))
         val add = activity.substringAfter(
             "internal fun addAppShortcut(\n        target:",
         ).substringBefore("internal fun appShortcutComponent")
@@ -150,8 +150,55 @@ class AppSurfacePopupWiringTest {
         )
         // A-14 feedback strings, never silent.
         assertTrue(
-            activity.contains("frecency_app_menu_page_locked"),
+            host.contains("frecency_app_menu_page_locked"),
         )
-        assertTrue(activity.contains("frecency_app_menu_safe_mode"))
+        assertTrue(host.contains("frecency_app_menu_safe_mode"))
+    }
+
+    @Test
+    fun workLaunchLearningAndFailClosedSerialWiring() {
+        // P2.2-F2 (N4/N6/N7): Drawer, Command Sheet and
+        // Categories all route work launches through the shared
+        // result-checked helper; the helper records frecency
+        // only on success and toasts on failure.
+        val activity = source("DikcizHomeActivity.kt")
+        val helper = source("AppMenuHost.kt").substringAfter(
+            "internal fun DikcizHomeActivity.launchWorkAppFromUI(",
+        )
+        assertTrue(helper.contains("AppShortcutFetcher.launchApp"))
+        assertTrue(
+            helper.indexOf("if (launched)") <
+                helper.indexOf("recordLaunchEvent"),
+        )
+        assertTrue(
+            helper.contains(
+                "dikciz_app_action_outcome_target_unavailable",
+            ),
+        )
+        // Drawer + Categories call sites in activity, Command
+        // Sheet in dialogs; no direct launchApp bypass remains.
+        assertTrue(
+            activity.split("launchWorkAppFromUI(").size >= 3,
+        )
+        val dialogs = source("DikcizSettingsDialogs.kt")
+        assertTrue(dialogs.contains("launchWorkAppFromUI("))
+        assertFalse(dialogs.contains("AppShortcutFetcher.launchApp"))
+        val fetcher = source("AppShortcutFetcher.kt")
+        // N6 fail-closed + fast path, N7 serial-only helper,
+        // no fabricated pkg/.Main anywhere in the fetcher.
+        assertTrue(fetcher.contains("fun canonicalSerialFor"))
+        assertTrue(fetcher.contains("): Long?"))
+        assertTrue(
+            fetcher.contains("handle == Process.myUserHandle()"),
+        )
+        assertTrue(fetcher.contains("canonicalSerialOrNull"))
+        assertTrue(fetcher.contains("fun resolveUserHandle("))
+        assertFalse(fetcher.contains("/.Main"))
+        val catalogue = source("DikcizAppCatalogue.kt")
+        assertTrue(
+            catalogue.contains("?: return@flatMap emptyList()"),
+        )
+        val bridge = source("HtmlWidgetAppMenuBridge.kt")
+        assertTrue(bridge.contains("componentName.contains(\"#u\")"))
     }
 }

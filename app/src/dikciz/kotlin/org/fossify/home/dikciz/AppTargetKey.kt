@@ -33,11 +33,21 @@ internal data class AppTargetKey(
      * profile's copy. [hidden] entries may be bare packages, bare
      * components, or serialized keys.
      */
-    fun isHiddenBy(hidden: Set<String>): Boolean =
-        packageName in hidden ||
-            componentName in hidden ||
-            serializedKey() in hidden ||
-            "$packageName#u$userSerialNumber" in hidden
+    fun isHiddenBy(hidden: Set<String>): Boolean {
+        // N8d: canonicalize leading-zero serials in entries
+        // (pkg#u010 -> pkg#u10, pkg#u00 -> pkg#u0) before matching.
+        // Bare pkg still hides all profiles; pkg#u<serial> hides
+        // only that profile (pkg#u0 = personal only, never widened
+        // to bare).
+        val canonical = hidden.mapTo(mutableSetOf()) {
+            canonicalizeHiddenEntry(it)
+        }
+        return packageName in canonical ||
+            componentName in canonical ||
+            serializedKey() in canonical ||
+            "$packageName#u$userSerialNumber" in canonical ||
+            "$componentName#u$userSerialNumber" in canonical
+    }
 
     companion object {
         const val PERSONAL_USER_SERIAL: Long = 0L
@@ -61,12 +71,59 @@ internal data class AppTargetKey(
                 actualSerial
             }
 
+        /**
+         * N6 fail-closed variant: an unresolved/negative actual
+         * serial for a non-personal handle is null, never aliased
+         * to the personal serial.
+         */
+        fun canonicalSerialOrNull(
+            actualSerial: Long?,
+            personalActualSerial: Long?,
+        ): Long? {
+            if (actualSerial == null ||
+                actualSerial < PERSONAL_USER_SERIAL
+            ) {
+                return null
+            }
+            return if (actualSerial == personalActualSerial) {
+                PERSONAL_USER_SERIAL
+            } else {
+                actualSerial
+            }
+        }
+
+        /**
+         * N8d: canonicalize a hidden-set entry's serial suffix.
+         * Bare entries and malformed suffixes pass through
+         * unchanged (never crash, never widen scope).
+         */
+        fun canonicalizeHiddenEntry(raw: String): String {
+            val hashIndex = raw.lastIndexOf("#u")
+            if (hashIndex < 0) return raw
+            val serialPart = raw.substring(hashIndex + 2)
+            if (serialPart.isEmpty() ||
+                !serialPart.all { it.isDigit() }
+            ) {
+                return raw
+            }
+            val serial = serialPart.toLongOrNull() ?: return raw
+            return raw.substring(0, hashIndex) + "#u" + serial
+        }
+
         fun of(
             componentName: String,
             userSerialNumber: Long = PERSONAL_USER_SERIAL,
         ): AppTargetKey? {
+            // N8c: a serialized key passed here would silently
+            // flip profiles; callers holding one must parse().
+            require(!componentName.contains("#u")) {
+                "Pass bare componentName to AppTargetKey.of(); " +
+                    "use AppTargetKey.parse() for serialized keys"
+            }
+            require(userSerialNumber >= PERSONAL_USER_SERIAL) {
+                "userSerialNumber must be >= 0"
+            }
             val parsed = parse(componentName) ?: return null
-            if (userSerialNumber < PERSONAL_USER_SERIAL) return null
             return parsed.copy(userSerialNumber = userSerialNumber)
         }
 

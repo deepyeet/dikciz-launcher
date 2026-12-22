@@ -9290,30 +9290,6 @@ class DikcizHomeActivity : Activity() {
     }
 
 
-    /**
-     * P2.2-F1 host fail-closed guard (Scope 1 layout mutation):
-     * adding/pinning a tile onto a locked target page or in safe
-     * mode mutates nothing and gives A-14 locked/safe feedback
-     * (toast + haptic), never a silent write or silent no-op.
-     * Returns true when the mutation is blocked.
-     */
-    internal fun layoutMutationBlocked(pageID: String?): Boolean {
-        if (!isSafeMode && !isTargetPageLocked(pageID)) return false
-        window.decorView.performHapticFeedback(
-            HapticFeedbackConstants.LONG_PRESS,
-        )
-        Toast.makeText(
-            this,
-            if (isSafeMode) {
-                R.string.frecency_app_menu_safe_mode
-            } else {
-                R.string.frecency_app_menu_page_locked
-            },
-            Toast.LENGTH_SHORT,
-        ).show()
-        return true
-    }
-
     internal fun addAppShortcut(pageID: String, application: DikcizLaunchableApp): Boolean {
         return addAppShortcut(
             target = WidgetInsertionTarget(pageID, pageWidgets(pageID).size),
@@ -9459,31 +9435,48 @@ class DikcizHomeActivity : Activity() {
         appDrawer.onCloseRequested = ::closeAppDrawer
         appDrawer.onLaunchRequested = { application ->
             val query = appDrawer.currentQuery
-            if (query.isNotBlank()) {
-                // Search-selection signal: package + day only, never
-                // the query text.
-                DikcizFrecencySignals.recordSearchSelection(
-                    applicationContext, application.component.packageName,
-                )
+            val source = if (query.isNotBlank()) {
+                DikcizLaunchSource.Search
+            } else {
+                DikcizLaunchSource.Drawer
             }
-            recordLaunchEvent(
-                application.component.packageName,
-                if (query.isNotBlank()) {
-                    DikcizLaunchSource.Search
-                } else {
-                    DikcizLaunchSource.Drawer
-                },
-                queryLength = query.trim().length,
-                rankShown = appDrawer.rankOf(application),
-            )
             if (application.userSerialNumber !=
                 AppTargetKey.PERSONAL_USER_SERIAL
             ) {
-                AppShortcutFetcher.launchApp(
-                    this, application.targetKey(), null,
+                // N4: learn + close only when the work launch
+                // actually started; failure toasts, records
+                // nothing, and leaves the drawer open.
+                val launched = launchWorkAppFromUI(
+                    application.targetKey(),
+                    application.label,
+                    source,
+                    queryLength = query.trim().length,
+                    rankShown = appDrawer.rankOf(application),
                 )
-                closeAppDrawer()
+                if (launched) {
+                    if (query.isNotBlank()) {
+                        DikcizFrecencySignals.recordSearchSelection(
+                            applicationContext,
+                            application.component.packageName,
+                        )
+                    }
+                    closeAppDrawer()
+                }
             } else {
+                if (query.isNotBlank()) {
+                    // Search-selection signal: package + day only,
+                    // never the query text.
+                    DikcizFrecencySignals.recordSearchSelection(
+                        applicationContext,
+                        application.component.packageName,
+                    )
+                }
+                recordLaunchEvent(
+                    application.component.packageName,
+                    source,
+                    queryLength = query.trim().length,
+                    rankShown = appDrawer.rankOf(application),
+                )
                 runAppActionFromUI(application, DikcizAppActionType.Launch)
             }
         }
@@ -10629,14 +10622,16 @@ class DikcizHomeActivity : Activity() {
                     if (entry.userSerialNumber !=
                         AppTargetKey.PERSONAL_USER_SERIAL
                     ) {
-                        AppShortcutFetcher.launchApp(
-                            this@DikcizHomeActivity,
+                        // N4/B4: result-checked + frecency
+                        // recording, same as Drawer/Command Sheet.
+                        launchWorkAppFromUI(
                             AppTargetKey(
                                 entry.component,
                                 component.packageName,
                                 entry.userSerialNumber,
                             ),
-                            null,
+                            entry.label,
+                            DikcizLaunchSource.Home,
                         )
                     } else {
                         launchExplicitComponent(component)
@@ -14606,7 +14601,7 @@ class DikcizHomeActivity : Activity() {
      * only owner UI launches count, and dont-learn packages
      * are refused by the store. Best-effort, never blocks.
      */
-    private fun recordLaunchEvent(
+    internal fun recordLaunchEvent(
         packageName: String,
         source: DikcizLaunchSource,
         queryLength: Int = 0,
