@@ -1,0 +1,4578 @@
+{
+ "schemaVersion": 1,
+ "corpusVersion": "1.0.0",
+ "split": "dev",
+ "semantics": "desired is the P5b quality bar, never weakened; baselineExpectation is the measured shipped-scorer ledger, bidirectionally locked. Dev split: Carbon may tune on this file plus H-dev (seed 71001). Held-out lives in search-eval-heldout-v1.json; do not read it during tuning.",
+ "pools": {
+  "core-124": [
+   {
+    "label": "Reddit",
+    "packageName": "com.reddit.frontpage",
+    "component": "com.reddit.frontpage/.Main",
+    "category": "Social"
+   },
+   {
+    "label": "RedReader",
+    "packageName": "org.quantumbadger.redreader",
+    "component": "org.quantumbadger.redreader/.Main",
+    "category": "Social"
+   },
+   {
+    "label": "ReadYou",
+    "packageName": "me.ash.reader",
+    "component": "me.ash.reader/.Main",
+    "category": "News"
+   },
+   {
+    "label": "Muse",
+    "packageName": "com.muse.app",
+    "component": "com.muse.app/.Main",
+    "category": "AI"
+   },
+   {
+    "label": "Music",
+    "packageName": "org.fossify.music",
+    "component": "org.fossify.music/.Main",
+    "category": "Media"
+   },
+   {
+    "label": "MuPDF",
+    "packageName": "com.artifex.mupdf.viewer.app",
+    "component": "com.artifex.mupdf.viewer.app/.Main",
+    "category": "Productivity"
+   },
+   {
+    "label": "Pushover",
+    "packageName": "net.superblock.pushover",
+    "component": "net.superblock.pushover/.Main",
+    "category": "Utilities"
+   },
+   {
+    "label": "1Password",
+    "packageName": "com.agilebits.onepassword",
+    "component": "com.agilebits.onepassword/.Main",
+    "category": "Security"
+   },
+   {
+    "label": "KeePassDX",
+    "packageName": "com.kunzisoft.keepass.free",
+    "component": "com.kunzisoft.keepass.free/.Main",
+    "category": "Security"
+   },
+   {
+    "label": "PassAndroid",
+    "packageName": "org.ligi.passandroid",
+    "component": "org.ligi.passandroid/.Main",
+    "category": "Security"
+   },
+   {
+    "label": "Bitwarden",
+    "packageName": "com.x8bit.bitwarden",
+    "component": "com.x8bit.bitwarden/.Main",
+    "category": "Security"
+   },
+   {
+    "label": "AdGuard VPN",
+    "packageName": "com.adguard.vpn",
+    "component": "com.adguard.vpn/.Main",
+    "category": "Security"
+   },
+   {
+    "label": "AdGuard",
+    "packageName": "com.adguard.android",
+    "component": "com.adguard.android/.Main",
+    "category": "Security"
+   },
+   {
+    "label": "Agave",
+    "packageName": "com.example.agave",
+    "component": "com.example.agave/.Main",
+    "category": "Utilities"
+   },
+   {
+    "label": "Voice",
+    "packageName": "com.google.android.apps.googlevoice",
+    "component": "com.google.android.apps.googlevoice/.Main",
+    "category": "Communication"
+   },
+   {
+    "label": "Voice Recorder",
+    "packageName": "org.fossify.voicerecorder",
+    "component": "org.fossify.voicerecorder/.Main",
+    "category": "Utilities"
+   },
+   {
+    "label": "Gemini",
+    "packageName": "com.google.android.apps.bard",
+    "component": "com.google.android.apps.bard/.Main",
+    "category": "AI"
+   },
+   {
+    "label": "ChatGPT",
+    "packageName": "com.openai.chatgpt",
+    "component": "com.openai.chatgpt/.Main",
+    "category": "AI"
+   },
+   {
+    "label": "Claude",
+    "packageName": "com.anthropic.claude",
+    "component": "com.anthropic.claude/.Main",
+    "category": "AI"
+   },
+   {
+    "label": "AIMP",
+    "packageName": "com.aimp.player",
+    "component": "com.aimp.player/.Main",
+    "category": "Media"
+   },
+   {
+    "label": "Airmail",
+    "packageName": "com.airmail.android",
+    "component": "com.airmail.android/.Main",
+    "category": "Communication"
+   },
+   {
+    "label": "AOL Mail",
+    "packageName": "com.aol.mobile.aolapp",
+    "component": "com.aol.mobile.aolapp/.Main",
+    "category": "Communication"
+   },
+   {
+    "label": "ChatCraft",
+    "packageName": "com.chatcraft.app",
+    "component": "com.chatcraft.app/.Main",
+    "category": "AI"
+   },
+   {
+    "label": "WeChat",
+    "packageName": "com.tencent.mm",
+    "component": "com.tencent.mm/.Main",
+    "category": "Communication"
+   },
+   {
+    "label": "2FAS Auth",
+    "packageName": "com.twofasapp",
+    "component": "com.twofasapp/.Main",
+    "category": "Security"
+   },
+   {
+    "label": "Aegis",
+    "packageName": "com.beemdevelopment.aegis",
+    "component": "com.beemdevelopment.aegis/.Main",
+    "category": "Security"
+   },
+   {
+    "label": "Authy",
+    "packageName": "com.authy.authy",
+    "component": "com.authy.authy/.Main",
+    "category": "Security"
+   },
+   {
+    "label": "Authenticator",
+    "packageName": "com.google.android.apps.authenticator2",
+    "component": "com.google.android.apps.authenticator2/.Main",
+    "category": "Security"
+   },
+   {
+    "label": "Proton Mail",
+    "packageName": "ch.protonmail.android",
+    "component": "ch.protonmail.android/.Main",
+    "category": "Communication"
+   },
+   {
+    "label": "Gmail",
+    "packageName": "com.google.android.gm",
+    "component": "com.google.android.gm/.Main",
+    "category": "Communication"
+   },
+   {
+    "label": "K-9 Mail",
+    "packageName": "com.fsck.k9",
+    "component": "com.fsck.k9/.Main",
+    "category": "Communication"
+   },
+   {
+    "label": "FairEmail",
+    "packageName": "eu.faircode.email",
+    "component": "eu.faircode.email/.Main",
+    "category": "Communication"
+   },
+   {
+    "label": "Thunderbird",
+    "packageName": "net.thunderbird.android",
+    "component": "net.thunderbird.android/.Main",
+    "category": "Communication"
+   },
+   {
+    "label": "Google Maps",
+    "packageName": "com.google.android.apps.maps",
+    "component": "com.google.android.apps.maps/.Main",
+    "category": "Travel"
+   },
+   {
+    "label": "Organic Maps",
+    "packageName": "app.organicmaps",
+    "component": "app.organicmaps/.Main",
+    "category": "Travel"
+   },
+   {
+    "label": "Waze",
+    "packageName": "com.waze",
+    "component": "com.waze/.Main",
+    "category": "Travel"
+   },
+   {
+    "label": "OsmAnd",
+    "packageName": "net.osmand.plus",
+    "component": "net.osmand.plus/.Main",
+    "category": "Travel"
+   },
+   {
+    "label": "Proton VPN",
+    "packageName": "ch.protonvpn.android",
+    "component": "ch.protonvpn.android/.Main",
+    "category": "Security"
+   },
+   {
+    "label": "OpenVPN",
+    "packageName": "net.openvpn.openvpn",
+    "component": "net.openvpn.openvpn/.Main",
+    "category": "Security"
+   },
+   {
+    "label": "Mullvad VPN",
+    "packageName": "net.mullvad.mullvadvpn",
+    "component": "net.mullvad.mullvadvpn/.Main",
+    "category": "Security"
+   },
+   {
+    "label": "WireGuard",
+    "packageName": "com.wireguard.android",
+    "component": "com.wireguard.android/.Main",
+    "category": "Security"
+   },
+   {
+    "label": "Tailscale",
+    "packageName": "com.tailscale.ipn",
+    "component": "com.tailscale.ipn/.Main",
+    "category": "Security"
+   },
+   {
+    "label": "Mi Browser",
+    "packageName": "com.mi.globalbrowser",
+    "component": "com.mi.globalbrowser/.Main",
+    "category": "Internet"
+   },
+   {
+    "label": "Firefox",
+    "packageName": "org.mozilla.firefox",
+    "component": "org.mozilla.firefox/.Main",
+    "category": "Internet"
+   },
+   {
+    "label": "Chrome",
+    "packageName": "com.android.chrome",
+    "component": "com.android.chrome/.Main",
+    "category": "Internet"
+   },
+   {
+    "label": "Brave",
+    "packageName": "com.brave.browser",
+    "component": "com.brave.browser/.Main",
+    "category": "Internet"
+   },
+   {
+    "label": "YouTube Music",
+    "packageName": "com.google.android.apps.youtube.music",
+    "component": "com.google.android.apps.youtube.music/.Main",
+    "category": "Media"
+   },
+   {
+    "label": "Spotify",
+    "packageName": "com.spotify.music",
+    "component": "com.spotify.music/.Main",
+    "category": "Media"
+   },
+   {
+    "label": "Camera",
+    "packageName": "com.google.android.GoogleCamera",
+    "component": "com.google.android.GoogleCamera/.Main",
+    "category": "Photography"
+   },
+   {
+    "label": "Camcorder",
+    "packageName": "com.example.camcorder",
+    "component": "com.example.camcorder/.Main",
+    "category": "Photography"
+   },
+   {
+    "label": "Cam",
+    "packageName": "com.example.cam",
+    "component": "com.example.cam/.Main",
+    "category": "Photography"
+   },
+   {
+    "label": "Scam Shield",
+    "packageName": "com.tmobile.scamshield",
+    "component": "com.tmobile.scamshield/.Main",
+    "category": "Security"
+   },
+   {
+    "label": "Calendar",
+    "packageName": "com.google.android.calendar",
+    "component": "com.google.android.calendar/.Main",
+    "category": "Productivity"
+   },
+   {
+    "label": "Gallery",
+    "packageName": "org.fossify.gallery",
+    "component": "org.fossify.gallery/.Main",
+    "category": "Photography"
+   },
+   {
+    "label": "Notes",
+    "packageName": "org.fossify.notes",
+    "component": "org.fossify.notes/.Main",
+    "category": "Productivity"
+   },
+   {
+    "label": "Notion",
+    "packageName": "notion.id",
+    "component": "notion.id/.Main",
+    "category": "Productivity"
+   },
+   {
+    "label": "Nova",
+    "packageName": "com.teslacoilsw.launcher",
+    "component": "com.teslacoilsw.launcher/.Main",
+    "category": "Utilities"
+   },
+   {
+    "label": "Files",
+    "packageName": "org.fossify.filemanager",
+    "component": "org.fossify.filemanager/.Main",
+    "category": "Utilities"
+   },
+   {
+    "label": "Clock",
+    "packageName": "com.google.android.deskclock",
+    "component": "com.google.android.deskclock/.Main",
+    "category": "Utilities"
+   },
+   {
+    "label": "Calculator",
+    "packageName": "com.google.android.calculator",
+    "component": "com.google.android.calculator/.Main",
+    "category": "Utilities"
+   },
+   {
+    "label": "Contacts",
+    "packageName": "com.google.android.contacts",
+    "component": "com.google.android.contacts/.Main",
+    "category": "Communication"
+   },
+   {
+    "label": "Phone",
+    "packageName": "com.google.android.dialer",
+    "component": "com.google.android.dialer/.Main",
+    "category": "Communication"
+   },
+   {
+    "label": "Messages",
+    "packageName": "com.google.android.apps.messaging",
+    "component": "com.google.android.apps.messaging/.Main",
+    "category": "Communication"
+   },
+   {
+    "label": "Settings",
+    "packageName": "com.android.settings",
+    "component": "com.android.settings/.Main",
+    "category": "Utilities"
+   },
+   {
+    "label": "Signal",
+    "packageName": "org.thoughtcrime.securesms",
+    "component": "org.thoughtcrime.securesms/.Main",
+    "category": "Communication"
+   },
+   {
+    "label": "Telegram",
+    "packageName": "org.telegram.messenger",
+    "component": "org.telegram.messenger/.Main",
+    "category": "Communication"
+   },
+   {
+    "label": "WhatsApp",
+    "packageName": "com.whatsapp",
+    "component": "com.whatsapp/.Main",
+    "category": "Communication"
+   },
+   {
+    "label": "Slack",
+    "packageName": "com.Slack",
+    "component": "com.Slack/.Main",
+    "category": "Work"
+   },
+   {
+    "label": "Discord",
+    "packageName": "com.discord",
+    "component": "com.discord/.Main",
+    "category": "Communication"
+   },
+   {
+    "label": "Element",
+    "packageName": "im.vector.app",
+    "component": "im.vector.app/.Main",
+    "category": "Communication"
+   },
+   {
+    "label": "Beeper",
+    "packageName": "com.beeper.android",
+    "component": "com.beeper.android/.Main",
+    "category": "Communication"
+   },
+   {
+    "label": "YouTube",
+    "packageName": "com.google.android.youtube",
+    "component": "com.google.android.youtube/.Main",
+    "category": "Media"
+   },
+   {
+    "label": "Netflix",
+    "packageName": "com.netflix.mediaclient",
+    "component": "com.netflix.mediaclient/.Main",
+    "category": "Media"
+   },
+   {
+    "label": "Twitch",
+    "packageName": "tv.twitch.android.app",
+    "component": "tv.twitch.android.app/.Main",
+    "category": "Media"
+   },
+   {
+    "label": "VLC",
+    "packageName": "org.videolan.vlc",
+    "component": "org.videolan.vlc/.Main",
+    "category": "Media"
+   },
+   {
+    "label": "mpv",
+    "packageName": "is.xyz.mpv",
+    "component": "is.xyz.mpv/.Main",
+    "category": "Media"
+   },
+   {
+    "label": "Pocket Casts",
+    "packageName": "au.com.shiftyjelly.pocketcasts",
+    "component": "au.com.shiftyjelly.pocketcasts/.Main",
+    "category": "Media"
+   },
+   {
+    "label": "Audible",
+    "packageName": "com.audible.application",
+    "component": "com.audible.application/.Main",
+    "category": "Media"
+   },
+   {
+    "label": "Kindle",
+    "packageName": "com.amazon.kindle",
+    "component": "com.amazon.kindle/.Main",
+    "category": "Books"
+   },
+   {
+    "label": "Obsidian",
+    "packageName": "md.obsidian",
+    "component": "md.obsidian/.Main",
+    "category": "Productivity"
+   },
+   {
+    "label": "AnkiDroid",
+    "packageName": "com.ichi2.anki",
+    "component": "com.ichi2.anki/.Main",
+    "category": "Education"
+   },
+   {
+    "label": "GitHub",
+    "packageName": "com.github.android",
+    "component": "com.github.android/.Main",
+    "category": "Work"
+   },
+   {
+    "label": "Termux",
+    "packageName": "com.termux",
+    "component": "com.termux/.Main",
+    "category": "Utilities"
+   },
+   {
+    "label": "F-Droid",
+    "packageName": "org.fdroid.fdroid",
+    "component": "org.fdroid.fdroid/.Main",
+    "category": "Utilities"
+   },
+   {
+    "label": "Zoom",
+    "packageName": "us.zoom.videomeetings",
+    "component": "us.zoom.videomeetings/.Main",
+    "category": "Work"
+   },
+   {
+    "label": "Duolingo",
+    "packageName": "com.duolingo",
+    "component": "com.duolingo/.Main",
+    "category": "Education"
+   },
+   {
+    "label": "Strava",
+    "packageName": "com.strava",
+    "component": "com.strava/.Main",
+    "category": "Health"
+   },
+   {
+    "label": "PayPal",
+    "packageName": "com.paypal.android.p2pmobile",
+    "component": "com.paypal.android.p2pmobile/.Main",
+    "category": "Finance"
+   },
+   {
+    "label": "Revolut",
+    "packageName": "com.revolut.revolut",
+    "component": "com.revolut.revolut/.Main",
+    "category": "Finance"
+   },
+   {
+    "label": "Wise",
+    "packageName": "com.transferwise.android",
+    "component": "com.transferwise.android/.Main",
+    "category": "Finance"
+   },
+   {
+    "label": "Linear",
+    "packageName": "app.linear",
+    "component": "app.linear/.Main",
+    "category": "Work"
+   },
+   {
+    "label": "Bluesky",
+    "packageName": "xyz.blueskyweb.app",
+    "component": "xyz.blueskyweb.app/.Main",
+    "category": "Social"
+   },
+   {
+    "label": "Mastodon",
+    "packageName": "org.joinmastodon.android",
+    "component": "org.joinmastodon.android/.Main",
+    "category": "Social"
+   },
+   {
+    "label": "Google Meet",
+    "packageName": "com.google.android.apps.tachyon",
+    "component": "com.google.android.apps.tachyon/.Main",
+    "category": "Work"
+   },
+   {
+    "label": "Android Browser",
+    "packageName": "com.android.browser",
+    "component": "com.android.browser/.Main",
+    "category": "Internet"
+   },
+   {
+    "label": "Photos",
+    "packageName": "com.cam.photos",
+    "component": "com.cam.photos/.Main",
+    "category": "Photography"
+   },
+   {
+    "label": "Assistant",
+    "packageName": "com.google.gemini",
+    "component": "com.google.gemini/.Main",
+    "category": "AI"
+   },
+   {
+    "label": "McDonald",
+    "packageName": "com.mcdonalds.app",
+    "component": "com.mcdonalds.app/.Main",
+    "category": "Food"
+   },
+   {
+    "label": "iPhone",
+    "packageName": "com.example.iphone",
+    "component": "com.example.iphone/.Main",
+    "category": "Utilities"
+   },
+   {
+    "label": "Yeti",
+    "packageName": "com.example.yeti",
+    "component": "com.example.yeti/.Main",
+    "category": "Utilities"
+   },
+   {
+    "label": "Sigma",
+    "packageName": "com.example.sigma",
+    "component": "com.example.sigma/.Main",
+    "category": "Utilities"
+   },
+   {
+    "label": "VPNClient",
+    "packageName": "com.example.vpnclient",
+    "component": "com.example.vpnclient/.Main",
+    "category": "Security"
+   },
+   {
+    "label": "Live Mail Video",
+    "packageName": "com.example.livemailvideo",
+    "component": "com.example.livemailvideo/.Main",
+    "category": "Media"
+   },
+   {
+    "label": "Weather",
+    "packageName": "org.fossify.weather",
+    "component": "org.fossify.weather/.Main",
+    "category": "Utilities"
+   },
+   {
+    "label": "Compass",
+    "packageName": "org.fossify.compass",
+    "component": "org.fossify.compass/.Main",
+    "category": "Utilities"
+   },
+   {
+    "label": "Recorder",
+    "packageName": "com.google.android.apps.recorder",
+    "component": "com.google.android.apps.recorder/.Main",
+    "category": "Utilities"
+   },
+   {
+    "label": "Scanner",
+    "packageName": "com.example.scanner",
+    "component": "com.example.scanner/.Main",
+    "category": "Utilities"
+   },
+   {
+    "label": "Translate",
+    "packageName": "com.google.android.apps.translate",
+    "component": "com.google.android.apps.translate/.Main",
+    "category": "Utilities"
+   },
+   {
+    "label": "Drive",
+    "packageName": "com.google.android.apps.docs",
+    "component": "com.google.android.apps.docs/.Main",
+    "category": "Productivity"
+   },
+   {
+    "label": "Docs",
+    "packageName": "com.google.android.apps.docs.editors.docs",
+    "component": "com.google.android.apps.docs.editors.docs/.Main",
+    "category": "Productivity"
+   },
+   {
+    "label": "Sheets",
+    "packageName": "com.google.android.apps.docs.editors.sheets",
+    "component": "com.google.android.apps.docs.editors.sheets/.Main",
+    "category": "Productivity"
+   },
+   {
+    "label": "Keep",
+    "packageName": "com.google.android.keep",
+    "component": "com.google.android.keep/.Main",
+    "category": "Productivity"
+   },
+   {
+    "label": "Wallet",
+    "packageName": "com.google.android.apps.walletnfcrel",
+    "component": "com.google.android.apps.walletnfcrel/.Main",
+    "category": "Finance"
+   },
+   {
+    "label": "Home",
+    "packageName": "com.example.home",
+    "component": "com.example.home/.Main",
+    "category": "Utilities"
+   },
+   {
+    "label": "Health",
+    "packageName": "com.google.android.apps.fitness",
+    "component": "com.google.android.apps.fitness/.Main",
+    "category": "Health"
+   },
+   {
+    "label": "Store",
+    "packageName": "com.android.vending",
+    "component": "com.android.vending/.Main",
+    "category": "Shopping"
+   },
+   {
+    "label": "Play Games",
+    "packageName": "com.google.android.play.games",
+    "component": "com.google.android.play.games/.Main",
+    "category": "Games"
+   },
+   {
+    "label": "Podcasts",
+    "packageName": "com.google.android.apps.podcasts",
+    "component": "com.google.android.apps.podcasts/.Main",
+    "category": "Media"
+   },
+   {
+    "label": "Radio",
+    "packageName": "com.example.radio",
+    "component": "com.example.radio/.Main",
+    "category": "Media"
+   },
+   {
+    "label": "Books",
+    "packageName": "com.google.android.apps.books",
+    "component": "com.google.android.apps.books/.Main",
+    "category": "Books"
+   },
+   {
+    "label": "News",
+    "packageName": "com.google.android.apps.magazines",
+    "component": "com.google.android.apps.magazines/.Main",
+    "category": "News"
+   },
+   {
+    "label": "Tasks",
+    "packageName": "com.google.android.apps.tasks",
+    "component": "com.google.android.apps.tasks/.Main",
+    "category": "Productivity"
+   },
+   {
+    "label": "Habitica",
+    "packageName": "com.habitrpg.android.habitica",
+    "component": "com.habitrpg.android.habitica/.Main",
+    "category": "Productivity"
+   },
+   {
+    "label": "Todoist",
+    "packageName": "com.todoist",
+    "component": "com.todoist/.Main",
+    "category": "Productivity"
+   }
+  ],
+  "core-512": {
+   "extends": "core-124",
+   "syntheticSeed": 51201,
+   "syntheticCount": 388,
+   "nouns": [
+    "Cloud",
+    "Sync",
+    "Track",
+    "Pulse",
+    "Vault",
+    "Desk",
+    "Link",
+    "Deck",
+    "Flow",
+    "Grid",
+    "Beacon",
+    "Craft",
+    "Lens",
+    "Studio",
+    "Reader",
+    "Monitor",
+    "Client",
+    "Helper",
+    "Manager",
+    "Viewer",
+    "Harbor",
+    "Meadow",
+    "Summit",
+    "Orbit",
+    "Pixel",
+    "Quartz",
+    "Raven",
+    "Solar",
+    "Tundra",
+    "Umbra",
+    "Vector",
+    "Willow",
+    "Xenon",
+    "Yield",
+    "Zephyr",
+    "Atlas",
+    "Birch",
+    "Cobalt",
+    "Delta",
+    "Ember"
+   ],
+   "bannedInitialisms": [
+    "AGV",
+    "SGV",
+    "RDDT",
+    "NUSE",
+    "2PASS",
+    "FEN",
+    "VSM"
+   ]
+  }
+ },
+ "synthetic": {
+  "seed": 71001,
+  "count": 80,
+  "split": "dev"
+ },
+ "cases": [
+  {
+   "id": "acc-01-rddt",
+   "kind": "ranking",
+   "category": "acceptance",
+   "query": "Rddt",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.reddit.frontpage",
+    "mustRankAbove": [
+     [
+      "com.reddit.frontpage",
+      "org.quantumbadger.redreader"
+     ],
+     [
+      "com.reddit.frontpage",
+      "me.ash.reader"
+     ]
+    ]
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "owner acceptance floor, shipped",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "targetPackage": "com.reddit.frontpage"
+  },
+  {
+   "id": "acc-02-nuse",
+   "kind": "ranking",
+   "category": "acceptance",
+   "query": "Nuse",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.muse.app",
+    "mustNotAppear": [
+     "net.superblock.pushover"
+    ]
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "owner acceptance floor, shipped",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "targetPackage": "com.muse.app"
+  },
+  {
+   "id": "acc-03-2pass",
+   "kind": "ranking",
+   "category": "acceptance",
+   "query": "2pass",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.agilebits.onepassword",
+    "mustRankAbove": [
+     [
+      "com.agilebits.onepassword",
+      "com.kunzisoft.keepass.free"
+     ],
+     [
+      "com.agilebits.onepassword",
+      "com.x8bit.bitwarden"
+     ]
+    ]
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "owner acceptance floor, shipped",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "targetPackage": "com.agilebits.onepassword"
+  },
+  {
+   "id": "acc-04-agv",
+   "kind": "ranking",
+   "category": "acceptance",
+   "query": "AGV",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.adguard.vpn",
+    "mustRankAbove": [
+     [
+      "com.adguard.vpn",
+      "com.example.agave"
+     ],
+     [
+      "com.adguard.vpn",
+      "com.adguard.android"
+     ]
+    ]
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "owner acceptance floor, shipped",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "targetPackage": "com.adguard.vpn"
+  },
+  {
+   "id": "acc-05-sgv",
+   "kind": "ranking",
+   "category": "acceptance",
+   "query": "sgv",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.adguard.vpn",
+    "mustNotAppear": [
+     "com.google.android.apps.googlevoice"
+    ]
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "owner acceptance floor, shipped",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "targetPackage": "com.adguard.vpn"
+  },
+  {
+   "id": "acc-06-rddtt",
+   "kind": "ranking",
+   "category": "acceptance",
+   "query": "Rddtt",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.reddit.frontpage",
+    "mustRankAbove": [
+     [
+      "com.reddit.frontpage",
+      "org.quantumbadger.redreader"
+     ]
+    ]
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "owner acceptance floor, shipped",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "targetPackage": "com.reddit.frontpage"
+  },
+  {
+   "id": "acc-07-nuse-lower",
+   "kind": "ranking",
+   "category": "acceptance",
+   "query": "nuse",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.muse.app",
+    "mustNotAppear": [
+     "net.superblock.pushover"
+    ]
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "owner acceptance floor, shipped",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "targetPackage": "com.muse.app"
+  },
+  {
+   "id": "acc-08-agv-lower",
+   "kind": "ranking",
+   "category": "acceptance",
+   "query": "agv",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.adguard.vpn",
+    "mustRankAbove": [
+     [
+      "com.adguard.vpn",
+      "com.example.agave"
+     ],
+     [
+      "com.adguard.vpn",
+      "com.google.android.apps.googlevoice"
+     ]
+    ]
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "owner acceptance floor, shipped",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "targetPackage": "com.adguard.vpn"
+  },
+  {
+   "id": "win-01-fen",
+   "kind": "ranking",
+   "category": "window-typo",
+   "query": "fen",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.google.android.apps.bard"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "2 adjacent subs on len 3 exceeds edit budget / floor",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "targetPackage": "com.google.android.apps.bard"
+  },
+  {
+   "id": "win-02-feni",
+   "kind": "ranking",
+   "category": "window-typo",
+   "query": "feni",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.google.android.apps.bard"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "v1 36-pool PASS, but core-124 FairEmail literal subsequence outranks Gemini; pool-change measured truth",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "targetPackage": "com.google.android.apps.bard"
+  },
+  {
+   "id": "win-03-fenim",
+   "kind": "ranking",
+   "category": "window-typo",
+   "query": "fenim",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.google.android.apps.bard"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "2 subs + transposition on len 5",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "targetPackage": "com.google.android.apps.bard"
+  },
+  {
+   "id": "win-04-fenimi",
+   "kind": "ranking",
+   "category": "window-typo",
+   "query": "fenimi",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.google.android.apps.bard"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "2 subs + transposition on len 6",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "targetPackage": "com.google.android.apps.bard"
+  },
+  {
+   "id": "win-05-twdd",
+   "kind": "ranking",
+   "category": "window-typo",
+   "query": "twdd",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.reddit.frontpage"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "2 adjacent subs on len 4",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "targetPackage": "com.reddit.frontpage"
+  },
+  {
+   "id": "win-06-tedf",
+   "kind": "ranking",
+   "category": "window-typo",
+   "query": "tedf",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.reddit.frontpage"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "2 adjacent subs on len 4",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "targetPackage": "com.reddit.frontpage"
+  },
+  {
+   "id": "win-07-vhrp",
+   "kind": "ranking",
+   "category": "window-typo",
+   "query": "vhrp",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.android.chrome"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "2 adjacent subs on len 4",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "targetPackage": "com.android.chrome"
+  },
+  {
+   "id": "win-08-vhrpme",
+   "kind": "ranking",
+   "category": "window-typo",
+   "query": "vhrpme",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.android.chrome"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "2 adjacent subs on len 6",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "targetPackage": "com.android.chrome"
+  },
+  {
+   "id": "win-09-apoy",
+   "kind": "ranking",
+   "category": "window-typo",
+   "query": "apoy",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.spotify.music"
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "2 adjacent subs on len 4 already passes shipped scorer",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "targetPackage": "com.spotify.music"
+  },
+  {
+   "id": "win-10-apoyify",
+   "kind": "ranking",
+   "category": "window-typo",
+   "query": "apoyify",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.spotify.music"
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "len-7 control, maxEdits=2",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "targetPackage": "com.spotify.music"
+  },
+  {
+   "id": "win-11-wjay",
+   "kind": "ranking",
+   "category": "window-typo",
+   "query": "wjay",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.whatsapp"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "2 adjacent subs on len 4",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "targetPackage": "com.whatsapp"
+  },
+  {
+   "id": "win-12-wjayapp",
+   "kind": "ranking",
+   "category": "window-typo",
+   "query": "wjayapp",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.whatsapp"
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "len-7 control, maxEdits=2",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "targetPackage": "com.whatsapp"
+  },
+  {
+   "id": "win-13-yelw",
+   "kind": "ranking",
+   "category": "window-typo",
+   "query": "yelw",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "org.telegram.messenger"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "2 adjacent subs on len 4",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "targetPackage": "org.telegram.messenger"
+  },
+  {
+   "id": "win-14-sigmsl",
+   "kind": "ranking",
+   "category": "window-typo",
+   "query": "sigmsl",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "org.thoughtcrime.securesms"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "2 adjacent subs on len 6",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "targetPackage": "org.thoughtcrime.securesms"
+  },
+  {
+   "id": "win-15-dugn",
+   "kind": "ranking",
+   "category": "window-typo",
+   "query": "dugn",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "org.thoughtcrime.securesms"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "2 adjacent subs on len 4",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "targetPackage": "org.thoughtcrime.securesms"
+  },
+  {
+   "id": "win-16-vsm",
+   "kind": "ranking",
+   "category": "window-typo",
+   "query": "vsm",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.google.android.GoogleCamera"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "2 adjacent subs on len 3, mirror of fen",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "targetPackage": "com.google.android.GoogleCamera"
+  },
+  {
+   "id": "win-17-vsme",
+   "kind": "ranking",
+   "category": "window-typo",
+   "query": "vsme",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.google.android.GoogleCamera"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "2 adjacent subs on len 4",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "targetPackage": "com.google.android.GoogleCamera"
+  },
+  {
+   "id": "win-18-hsll",
+   "kind": "ranking",
+   "category": "window-typo",
+   "query": "hsll",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "org.fossify.gallery"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "2 adjacent subs on len 4",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "targetPackage": "org.fossify.gallery"
+  },
+  {
+   "id": "win-19-2psss",
+   "kind": "ranking",
+   "category": "window-typo",
+   "query": "2psss",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.agilebits.onepassword"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "2 adjacent subs on len 5",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "targetPackage": "com.agilebits.onepassword"
+  },
+  {
+   "id": "win-20-nude",
+   "kind": "ranking",
+   "category": "window-typo",
+   "query": "nude",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.muse.app",
+    "mustNotAppear": [
+     "net.superblock.pushover"
+    ]
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "2 adjacent subs on len 4",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "targetPackage": "com.muse.app"
+  },
+  {
+   "id": "win-21-ysil",
+   "kind": "ranking",
+   "category": "window-typo",
+   "query": "ysil",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.tailscale.ipn"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "2 adjacent subs on len 4",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "targetPackage": "com.tailscale.ipn"
+  },
+  {
+   "id": "win-22-noyw",
+   "kind": "ranking",
+   "category": "window-typo",
+   "query": "noyw",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "org.fossify.notes"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "2 adjacent subs on len 4",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "targetPackage": "org.fossify.notes"
+  },
+  {
+   "id": "win-23-gemqini",
+   "kind": "ranking",
+   "category": "window-typo",
+   "query": "gemqini",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.google.android.apps.bard"
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "Kotlin typo-fallback insertion match; JS divergent, tracked in jsParityDivergenceLedger for P5b-Add5",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "targetPackage": "com.google.android.apps.bard"
+  },
+  {
+   "id": "win-24-gemmini",
+   "kind": "ranking",
+   "category": "window-typo",
+   "query": "gemmini",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.google.android.apps.bard"
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "duplication insertion on len 7",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "targetPackage": "com.google.android.apps.bard"
+  },
+  {
+   "id": "garb-c1-01-xyz",
+   "kind": "garbage",
+   "category": "garbage-c1",
+   "query": "xyz",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "ESCALATION 7.2.1: C1 xyz matches real core-124 apps (mpv, Bluesky) via edit path at baseline; tracked KNOWN_FAIL pending E6 reclassify-vs-track adjudication",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "garbageClass": "pure-nonsense"
+  },
+  {
+   "id": "garb-c1-02-qqqq",
+   "kind": "garbage",
+   "category": "garbage-c1",
+   "query": "qqqq",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "pure-nonsense"
+  },
+  {
+   "id": "garb-c1-03-9999",
+   "kind": "garbage",
+   "category": "garbage-c1",
+   "query": "9999",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "pure-nonsense"
+  },
+  {
+   "id": "garb-c1-04-zzzzzz",
+   "kind": "garbage",
+   "category": "garbage-c1",
+   "query": "zzzzzz",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "pure-nonsense"
+  },
+  {
+   "id": "garb-c1-05-asdfjkl",
+   "kind": "garbage",
+   "category": "garbage-c1",
+   "query": "asdfjkl",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "pure-nonsense"
+  },
+  {
+   "id": "garb-c1-06-777",
+   "kind": "garbage",
+   "category": "garbage-c1",
+   "query": "777",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "pure-nonsense"
+  },
+  {
+   "id": "garb-c1-07-qzx",
+   "kind": "garbage",
+   "category": "garbage-c1",
+   "query": "qzx",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "pure-nonsense"
+  },
+  {
+   "id": "garb-c1-08-bbbb",
+   "kind": "garbage",
+   "category": "garbage-c1",
+   "query": "bbbb",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "pure-nonsense"
+  },
+  {
+   "id": "garb-c1-09-p0o9",
+   "kind": "garbage",
+   "category": "garbage-c1",
+   "query": "p0o9",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "pure-nonsense"
+  },
+  {
+   "id": "garb-c1-10-xkcd9",
+   "kind": "garbage",
+   "category": "garbage-c1",
+   "query": "xkcd9",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "pure-nonsense"
+  },
+  {
+   "id": "garb-c1-11-jklm",
+   "kind": "garbage",
+   "category": "garbage-c1",
+   "query": "jklm",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "pure-nonsense"
+  },
+  {
+   "id": "garb-c1-12-qwzx",
+   "kind": "garbage",
+   "category": "garbage-c1",
+   "query": "qwzx",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "pure-nonsense"
+  },
+  {
+   "id": "garb-c1-13-qqq",
+   "kind": "garbage",
+   "category": "garbage-c1",
+   "query": "qqq",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "pure-nonsense"
+  },
+  {
+   "id": "garb-c1-14-zzzz",
+   "kind": "garbage",
+   "category": "garbage-c1",
+   "query": "zzzz",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "pure-nonsense"
+  },
+  {
+   "id": "garb-c1-15-xxx",
+   "kind": "garbage",
+   "category": "garbage-c1",
+   "query": "xxx",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "pure-nonsense"
+  },
+  {
+   "id": "garb-c1-16-0000",
+   "kind": "garbage",
+   "category": "garbage-c1",
+   "query": "0000",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "pure-nonsense"
+  },
+  {
+   "id": "garb-c1-17-qzxj",
+   "kind": "garbage",
+   "category": "garbage-c1",
+   "query": "qzxj",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "pure-nonsense"
+  },
+  {
+   "id": "garb-c1-18-xqz",
+   "kind": "garbage",
+   "category": "garbage-c1",
+   "query": "xqz",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "pure-nonsense"
+  },
+  {
+   "id": "garb-c1-19-zqx",
+   "kind": "garbage",
+   "category": "garbage-c1",
+   "query": "zqx",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "pure-nonsense"
+  },
+  {
+   "id": "garb-c1-20-jjjj",
+   "kind": "garbage",
+   "category": "garbage-c1",
+   "query": "jjjj",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "pure-nonsense"
+  },
+  {
+   "id": "garb-c1-21-vvvv",
+   "kind": "garbage",
+   "category": "garbage-c1",
+   "query": "vvvv",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "pure-nonsense"
+  },
+  {
+   "id": "garb-c1-22-kkkk",
+   "kind": "garbage",
+   "category": "garbage-c1",
+   "query": "kkkk",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "pure-nonsense"
+  },
+  {
+   "id": "garb-c1-23-8888",
+   "kind": "garbage",
+   "category": "garbage-c1",
+   "query": "8888",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "pure-nonsense"
+  },
+  {
+   "id": "garb-c1-24-z9z9",
+   "kind": "garbage",
+   "category": "garbage-c1",
+   "query": "z9z9",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "pure nonsense, verified non-subsequence of every core-512 label",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "pure-nonsense"
+  },
+  {
+   "id": "garb-c2-01-plok",
+   "kind": "garbage",
+   "category": "garbage-c2",
+   "query": "plok",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "measured baseline keyboard-walk FP pairs locked honestly in snapshot",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "garbageClass": "keyboard-walk"
+  },
+  {
+   "id": "garb-c2-02-xsw",
+   "kind": "garbage",
+   "category": "garbage-c2",
+   "query": "xsw",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "measured baseline keyboard-walk FP pairs locked honestly in snapshot",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "garbageClass": "keyboard-walk"
+  },
+  {
+   "id": "garb-c2-03-qwer",
+   "kind": "garbage",
+   "category": "garbage-c2",
+   "query": "qwer",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "measured baseline keyboard-walk FP pairs locked honestly in snapshot",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "garbageClass": "keyboard-walk"
+  },
+  {
+   "id": "garb-c2-04-fghj",
+   "kind": "garbage",
+   "category": "garbage-c2",
+   "query": "fghj",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "keyboard-walk stress; measured baseline FP pairs locked in snapshot",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "keyboard-walk"
+  },
+  {
+   "id": "garb-c2-05-ujik",
+   "kind": "garbage",
+   "category": "garbage-c2",
+   "query": "ujik",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "measured baseline keyboard-walk FP pairs locked honestly in snapshot",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "garbageClass": "keyboard-walk"
+  },
+  {
+   "id": "garb-c2-06-zxcv",
+   "kind": "garbage",
+   "category": "garbage-c2",
+   "query": "zxcv",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "keyboard-walk stress; measured baseline FP pairs locked in snapshot",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "keyboard-walk"
+  },
+  {
+   "id": "garb-c2-07-hjkl",
+   "kind": "garbage",
+   "category": "garbage-c2",
+   "query": "hjkl",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "keyboard-walk stress; measured baseline FP pairs locked in snapshot",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "keyboard-walk"
+  },
+  {
+   "id": "garb-c2-08-ghjk",
+   "kind": "garbage",
+   "category": "garbage-c2",
+   "query": "ghjk",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "keyboard-walk stress; measured baseline FP pairs locked in snapshot",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "keyboard-walk"
+  },
+  {
+   "id": "garb-c2-09-dfgh",
+   "kind": "garbage",
+   "category": "garbage-c2",
+   "query": "dfgh",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "keyboard-walk stress; measured baseline FP pairs locked in snapshot",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "keyboard-walk"
+  },
+  {
+   "id": "garb-c2-10-wsx",
+   "kind": "garbage",
+   "category": "garbage-c2",
+   "query": "wsx",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "keyboard-walk stress; measured baseline FP pairs locked in snapshot",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "keyboard-walk"
+  },
+  {
+   "id": "garb-c2-11-mnbv",
+   "kind": "garbage",
+   "category": "garbage-c2",
+   "query": "mnbv",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "measured baseline keyboard-walk FP pairs locked honestly in snapshot",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "garbageClass": "keyboard-walk"
+  },
+  {
+   "id": "garb-c2-12-plm",
+   "kind": "garbage",
+   "category": "garbage-c2",
+   "query": "plm",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "measured baseline keyboard-walk FP pairs locked honestly in snapshot",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "garbageClass": "keyboard-walk"
+  },
+  {
+   "id": "garb-c2-13-okm",
+   "kind": "garbage",
+   "category": "garbage-c2",
+   "query": "okm",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "measured baseline keyboard-walk FP pairs locked honestly in snapshot",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "garbageClass": "keyboard-walk"
+  },
+  {
+   "id": "garb-c2-14-ijn",
+   "kind": "garbage",
+   "category": "garbage-c2",
+   "query": "ijn",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "keyboard-walk stress; measured baseline FP pairs locked in snapshot",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "keyboard-walk"
+  },
+  {
+   "id": "garb-c2-15-ygv",
+   "kind": "garbage",
+   "category": "garbage-c2",
+   "query": "ygv",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "keyboard-walk stress; measured baseline FP pairs locked in snapshot",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "keyboard-walk"
+  },
+  {
+   "id": "garb-c2-16-lkj",
+   "kind": "garbage",
+   "category": "garbage-c2",
+   "query": "lkj",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "keyboard-walk stress; measured baseline FP pairs locked in snapshot",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "keyboard-walk"
+  },
+  {
+   "id": "garb-c2-17-kjh",
+   "kind": "garbage",
+   "category": "garbage-c2",
+   "query": "kjh",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "keyboard-walk stress; measured baseline FP pairs locked in snapshot",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "keyboard-walk"
+  },
+  {
+   "id": "garb-c2-18-nbv",
+   "kind": "garbage",
+   "category": "garbage-c2",
+   "query": "nbv",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "keyboard-walk stress; measured baseline FP pairs locked in snapshot",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "keyboard-walk"
+  },
+  {
+   "id": "garb-c2-19-oiu",
+   "kind": "garbage",
+   "category": "garbage-c2",
+   "query": "oiu",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "measured baseline keyboard-walk FP pairs locked honestly in snapshot",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "garbageClass": "keyboard-walk"
+  },
+  {
+   "id": "garb-c2-20-ewq",
+   "kind": "garbage",
+   "category": "garbage-c2",
+   "query": "ewq",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "keyboard-walk stress; measured baseline FP pairs locked in snapshot",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "keyboard-walk"
+  },
+  {
+   "id": "garb-c3-01-gemx",
+   "kind": "garbage",
+   "category": "garbage-c3",
+   "query": "gemx",
+   "poolRef": "core-512",
+   "desired": {
+    "mustNotAppear": [
+     "com.google.android.apps.bard",
+     "com.google.android.apps.tachyon",
+     "com.google.android.gm"
+    ]
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "explicit mustNotAppear trap",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "explicit-trap"
+  },
+  {
+   "id": "garb-c3-02-img",
+   "kind": "garbage",
+   "category": "garbage-c3",
+   "query": "img",
+   "poolRef": "core-512",
+   "desired": {
+    "mustNotAppear": [
+     "com.google.android.apps.bard",
+     "com.google.android.apps.tachyon",
+     "com.google.android.gm"
+    ]
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "explicit mustNotAppear trap",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "explicit-trap"
+  },
+  {
+   "id": "garb-c3-03-qhonx",
+   "kind": "garbage",
+   "category": "garbage-c3",
+   "query": "qhonx",
+   "poolRef": "core-512",
+   "desired": {
+    "mustNotAppear": [
+     "com.google.android.dialer",
+     "com.cam.photos",
+     "com.example.home"
+    ]
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "explicit mustNotAppear trap",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "explicit-trap"
+  },
+  {
+   "id": "garb-c3-04-aitwarx",
+   "kind": "garbage",
+   "category": "garbage-c3",
+   "query": "aitwarx",
+   "poolRef": "core-512",
+   "desired": {
+    "mustNotAppear": [
+     "com.x8bit.bitwarden",
+     "com.google.android.apps.authenticator2",
+     "com.airmail.android"
+    ]
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "explicit mustNotAppear trap",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "explicit-trap"
+  },
+  {
+   "id": "garb-c3-05-camz",
+   "kind": "garbage",
+   "category": "garbage-c3",
+   "query": "camz",
+   "poolRef": "core-512",
+   "desired": {
+    "mustNotAppear": [
+     "com.google.android.GoogleCamera",
+     "com.example.cam",
+     "com.example.camcorder"
+    ]
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "baseline trap violation measured in core-512, tracked for P5b-Add5 hardening",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "garbageClass": "explicit-trap"
+  },
+  {
+   "id": "garb-c3-06-zxcvb",
+   "kind": "garbage",
+   "category": "garbage-c3",
+   "query": "zxcvb",
+   "poolRef": "core-512",
+   "desired": {
+    "mustNotAppear": [
+     "com.brave.browser",
+     "xyz.blueskyweb.app",
+     "us.zoom.videomeetings"
+    ]
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "explicit mustNotAppear trap",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "explicit-trap"
+  },
+  {
+   "id": "garb-c3-07-nuse",
+   "kind": "garbage",
+   "category": "garbage-c3",
+   "query": "Nuse",
+   "poolRef": "core-512",
+   "desired": {
+    "mustNotAppear": [
+     "net.superblock.pushover",
+     "org.fossify.music",
+     "com.artifex.mupdf.viewer.app"
+    ]
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "explicit mustNotAppear trap",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "explicit-trap"
+  },
+  {
+   "id": "garb-c3-08-sgv",
+   "kind": "garbage",
+   "category": "garbage-c3",
+   "query": "sgv",
+   "poolRef": "core-512",
+   "desired": {
+    "mustNotAppear": [
+     "com.google.android.apps.googlevoice",
+     "org.fossify.voicerecorder",
+     "com.example.sigma"
+    ]
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "explicit mustNotAppear trap",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "explicit-trap"
+  },
+  {
+   "id": "garb-c3-09-cmr",
+   "kind": "garbage",
+   "category": "garbage-c3",
+   "query": "cmr",
+   "poolRef": "core-512",
+   "desired": {
+    "mustNotAppear": [
+     "com.android.browser",
+     "com.brave.browser",
+     "xyz.blueskyweb.app"
+    ]
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "explicit mustNotAppear trap",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "explicit-trap"
+  },
+  {
+   "id": "garb-c3-10-fen",
+   "kind": "garbage",
+   "category": "garbage-c3",
+   "query": "fen",
+   "poolRef": "core-512",
+   "desired": {
+    "mustNotAppear": [
+     "org.mozilla.firefox",
+     "org.fossify.filemanager",
+     "net.superblock.pushover"
+    ]
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "baseline trap violation measured in core-512, tracked for P5b-Add5 hardening",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "garbageClass": "explicit-trap"
+  },
+  {
+   "id": "garb-c3-11-vsm",
+   "kind": "garbage",
+   "category": "garbage-c3",
+   "query": "vsm",
+   "poolRef": "core-512",
+   "desired": {
+    "mustNotAppear": [
+     "com.google.android.apps.googlevoice",
+     "org.videolan.vlc",
+     "org.thoughtcrime.securesms"
+    ]
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "explicit mustNotAppear trap",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "explicit-trap"
+  },
+  {
+   "id": "garb-c3-12-nude",
+   "kind": "garbage",
+   "category": "garbage-c3",
+   "query": "nude",
+   "poolRef": "core-512",
+   "desired": {
+    "mustNotAppear": [
+     "net.superblock.pushover",
+     "org.fossify.music",
+     "org.fossify.notes"
+    ]
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "explicit mustNotAppear trap",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "explicit-trap"
+  },
+  {
+   "id": "garb-c3-13-plok",
+   "kind": "garbage",
+   "category": "garbage-c3",
+   "query": "plok",
+   "poolRef": "core-512",
+   "desired": {
+    "mustNotAppear": [
+     "net.superblock.pushover",
+     "au.com.shiftyjelly.pocketcasts",
+     "com.cam.photos"
+    ]
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "baseline trap violation measured in core-512, tracked for P5b-Add5 hardening",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "garbageClass": "explicit-trap"
+  },
+  {
+   "id": "garb-c3-14-agv",
+   "kind": "garbage",
+   "category": "garbage-c3",
+   "query": "agv",
+   "poolRef": "core-512",
+   "desired": {
+    "mustNotAppear": [
+     "org.fossify.voicerecorder",
+     "com.example.sigma",
+     "com.example.vpnclient"
+    ]
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "explicit mustNotAppear trap",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "explicit-trap"
+  },
+  {
+   "id": "garb-c3-15-2pass",
+   "kind": "garbage",
+   "category": "garbage-c3",
+   "query": "2pass",
+   "poolRef": "core-512",
+   "desired": {
+    "mustNotAppear": [
+     "org.ligi.passandroid",
+     "com.x8bit.bitwarden",
+     "com.beemdevelopment.aegis"
+    ]
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "explicit mustNotAppear trap",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "explicit-trap"
+  },
+  {
+   "id": "garb-c3-16-feni",
+   "kind": "garbage",
+   "category": "garbage-c3",
+   "query": "feni",
+   "poolRef": "core-512",
+   "desired": {
+    "mustNotAppear": [
+     "org.mozilla.firefox",
+     "org.fossify.filemanager",
+     "net.superblock.pushover"
+    ]
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "explicit mustNotAppear trap",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "garbageClass": "explicit-trap"
+  },
+  {
+   "id": "alias-01-ai",
+   "kind": "alias-tier",
+   "category": "alias-tier",
+   "query": "ai",
+   "poolRef": "core-124",
+   "desired": {
+    "literals": [
+     "com.aimp.player",
+     "com.airmail.android"
+    ],
+    "catalogTargets": [
+     "com.google.android.apps.bard",
+     "com.openai.chatgpt",
+     "com.anthropic.claude"
+    ],
+    "catalogTopK": 6,
+    "expectedCatalogTierLabel": "TIER_2_5"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "no catalog alias engine yet; literal prefix apps must stay above Tier 2.5",
+    "targetAdd": "P5b-Add6"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": false,
+   "targetPackage": "com.google.android.apps.bard"
+  },
+  {
+   "id": "alias-02-ail",
+   "kind": "alias-tier",
+   "category": "alias-tier",
+   "query": "ail",
+   "poolRef": "core-124",
+   "desired": {
+    "literals": [
+     "com.airmail.android",
+     "com.google.android.gm",
+     "com.aol.mobile.aolapp"
+    ],
+    "catalogTargets": [],
+    "catalogTopK": 6,
+    "expectedCatalogTierLabel": "TIER_2_5",
+    "mustNotAppear": [
+     "com.google.android.apps.bard"
+    ]
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "negative alias leakage control: ail must not summon Gemini",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": false,
+   "targetPackage": "com.airmail.android"
+  },
+  {
+   "id": "alias-03-chat",
+   "kind": "alias-tier",
+   "category": "alias-tier",
+   "query": "chat",
+   "poolRef": "core-124",
+   "desired": {
+    "literals": [
+     "com.chatcraft.app",
+     "com.openai.chatgpt",
+     "com.tencent.mm"
+    ],
+    "catalogTargets": [
+     "com.google.android.apps.bard",
+     "com.anthropic.claude",
+     "com.google.android.apps.messaging"
+    ],
+    "catalogTopK": 7,
+    "expectedCatalogTierLabel": "TIER_2_5"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "catalog chat targets absent at baseline",
+    "targetAdd": "P5b-Add6"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": false,
+   "targetPackage": "com.google.android.apps.bard"
+  },
+  {
+   "id": "alias-04-llm",
+   "kind": "alias-tier",
+   "category": "alias-tier",
+   "query": "llm",
+   "poolRef": "core-124",
+   "desired": {
+    "literals": [],
+    "catalogTargets": [
+     "com.google.android.apps.bard",
+     "com.openai.chatgpt",
+     "com.anthropic.claude"
+    ],
+    "catalogTopK": 3,
+    "expectedCatalogTierLabel": "TIER_2_5"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "no literal competitor; catalog targets absent at baseline",
+    "targetAdd": "P5b-Add6"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": false,
+   "targetPackage": "com.google.android.apps.bard"
+  },
+  {
+   "id": "alias-05-vpn",
+   "kind": "alias-tier",
+   "category": "alias-tier",
+   "query": "vpn",
+   "poolRef": "core-124",
+   "desired": {
+    "literals": [
+     "com.adguard.vpn",
+     "ch.protonvpn.android",
+     "net.openvpn.openvpn",
+     "net.mullvad.mullvadvpn"
+    ],
+    "catalogTargets": [
+     "com.wireguard.android",
+     "com.tailscale.ipn"
+    ],
+    "catalogTopK": 7,
+    "expectedCatalogTierLabel": "TIER_2_5"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "literal VPN apps pass alone in v1; catalog targets required here",
+    "targetAdd": "P5b-Add6"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": false,
+   "targetPackage": "com.wireguard.android"
+  },
+  {
+   "id": "alias-06-2fa",
+   "kind": "alias-tier",
+   "category": "alias-tier",
+   "query": "2fa",
+   "poolRef": "core-124",
+   "desired": {
+    "literals": [
+     "com.twofasapp"
+    ],
+    "catalogTargets": [
+     "com.beemdevelopment.aegis",
+     "com.authy.authy",
+     "com.google.android.apps.authenticator2"
+    ],
+    "catalogTopK": 5,
+    "expectedCatalogTierLabel": "TIER_2_5"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "catalog 2FA targets absent at baseline",
+    "targetAdd": "P5b-Add6"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": false,
+   "targetPackage": "com.beemdevelopment.aegis"
+  },
+  {
+   "id": "alias-07-mail",
+   "kind": "alias-tier",
+   "category": "alias-tier",
+   "query": "mail",
+   "poolRef": "core-124",
+   "desired": {
+    "literals": [
+     "com.google.android.gm",
+     "ch.protonmail.android",
+     "com.fsck.k9",
+     "eu.faircode.email",
+     "com.aol.mobile.aolapp"
+    ],
+    "catalogTargets": [
+     "net.thunderbird.android"
+    ],
+    "catalogTopK": 8,
+    "expectedCatalogTierLabel": "TIER_2_5"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "Thunderbird catalog mail target absent at baseline",
+    "targetAdd": "P5b-Add6"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": false,
+   "targetPackage": "net.thunderbird.android"
+  },
+  {
+   "id": "alias-08-maps",
+   "kind": "alias-tier",
+   "category": "alias-tier",
+   "query": "maps",
+   "poolRef": "core-124",
+   "desired": {
+    "literals": [
+     "com.google.android.apps.maps",
+     "app.organicmaps"
+    ],
+    "catalogTargets": [
+     "com.waze",
+     "net.osmand.plus"
+    ],
+    "catalogTopK": 5,
+    "expectedCatalogTierLabel": "TIER_2_5"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "catalog maps targets absent at baseline",
+    "targetAdd": "P5b-Add6"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": false,
+   "targetPackage": "com.waze"
+  },
+  {
+   "id": "alias-09-browser",
+   "kind": "alias-tier",
+   "category": "alias-tier",
+   "query": "browser",
+   "poolRef": "core-124",
+   "desired": {
+    "literals": [
+     "com.mi.globalbrowser",
+     "com.android.browser"
+    ],
+    "catalogTargets": [
+     "org.mozilla.firefox",
+     "com.android.chrome",
+     "com.brave.browser"
+    ],
+    "catalogTopK": 6,
+    "expectedCatalogTierLabel": "TIER_2_5"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "catalog browser targets absent at baseline",
+    "targetAdd": "P5b-Add6"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": false,
+   "targetPackage": "org.mozilla.firefox"
+  },
+  {
+   "id": "alias-10-music",
+   "kind": "alias-tier",
+   "category": "alias-tier",
+   "query": "music",
+   "poolRef": "core-124",
+   "desired": {
+    "literals": [
+     "org.fossify.music",
+     "com.google.android.apps.youtube.music"
+    ],
+    "catalogTargets": [
+     "com.spotify.music",
+     "com.aimp.player"
+    ],
+    "catalogTopK": 5,
+    "expectedCatalogTierLabel": "TIER_2_5"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "catalog music targets absent at baseline",
+    "targetAdd": "P5b-Add6"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": false,
+   "targetPackage": "com.spotify.music"
+  },
+  {
+   "id": "alias-11-cjat-typo",
+   "kind": "alias-tier",
+   "category": "alias-tier",
+   "query": "cjat",
+   "poolRef": "core-124",
+   "desired": {
+    "literals": [
+     "com.openai.chatgpt",
+     "com.chatcraft.app"
+    ],
+    "catalogTargets": [
+     "com.google.android.apps.bard",
+     "com.anthropic.claude"
+    ],
+    "catalogTopK": 6,
+    "expectedCatalogTierLabel": "TIER_2_5"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "fuzzy match over catalog alias chat does not exist yet",
+    "targetAdd": "P5b-Add6"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": false,
+   "targetPackage": "com.google.android.apps.bard"
+  },
+  {
+   "id": "alias-12-user-vs-cat",
+   "kind": "alias-tier",
+   "category": "alias-tier",
+   "query": "ai",
+   "poolRef": "core-124",
+   "desired": {
+    "literals": [
+     "com.anthropic.claude"
+    ],
+    "catalogTargets": [
+     "com.google.android.apps.bard",
+     "com.openai.chatgpt"
+    ],
+    "catalogTopK": 6,
+    "expectedCatalogTierLabel": "TIER_2_5"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "owner alias ai->Claude (Tier 1) must beat catalog Tier 2.5; catalog absent at baseline",
+    "targetAdd": "P5b-Add6"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": false,
+   "targetPackage": "com.google.android.apps.bard",
+   "poolOverrides": [
+    {
+     "packageName": "com.anthropic.claude",
+     "userAlias": true
+    }
+   ]
+  },
+  {
+   "id": "alias-13-ao",
+   "kind": "alias-tier",
+   "category": "alias-tier",
+   "query": "ao",
+   "poolRef": "core-124",
+   "desired": {
+    "literals": [
+     "com.aol.mobile.aolapp"
+    ],
+    "catalogTargets": [],
+    "catalogTopK": 6,
+    "expectedCatalogTierLabel": "TIER_2_5",
+    "mustNotAppear": [
+     "com.google.android.apps.bard",
+     "com.openai.chatgpt"
+    ]
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "literal-AO guard: AOL Mail top literal, no alias leakage",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": false,
+   "targetPackage": "com.aol.mobile.aolapp"
+  },
+  {
+   "id": "alias-14-pw",
+   "kind": "alias-tier",
+   "category": "alias-tier",
+   "query": "pw",
+   "poolRef": "core-124",
+   "desired": {
+    "literals": [
+     "com.agilebits.onepassword"
+    ],
+    "catalogTargets": [
+     "com.x8bit.bitwarden",
+     "com.kunzisoft.keepass.free"
+    ],
+    "catalogTopK": 5,
+    "expectedCatalogTierLabel": "TIER_2_5"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "password-manager catalog alias; 1Password literal subsequence above Tier 2.5",
+    "targetAdd": "P5b-Add6"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": false,
+   "targetPackage": "com.x8bit.bitwarden"
+  },
+  {
+   "id": "alias-15-vpm",
+   "kind": "alias-tier",
+   "category": "alias-tier",
+   "query": "vpm",
+   "poolRef": "core-124",
+   "desired": {
+    "literals": [
+     "com.adguard.vpn",
+     "ch.protonvpn.android",
+     "net.mullvad.mullvadvpn"
+    ],
+    "catalogTargets": [
+     "com.wireguard.android",
+     "com.tailscale.ipn"
+    ],
+    "catalogTopK": 7,
+    "expectedCatalogTierLabel": "TIER_2_5"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "typo'd alias vpm must fuzzy-match catalog vpn",
+    "targetAdd": "P5b-Add6"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": false,
+   "targetPackage": "com.wireguard.android"
+  },
+  {
+   "id": "alias-16-text-msg",
+   "kind": "alias-tier",
+   "category": "alias-tier",
+   "query": "text msg",
+   "poolRef": "core-124",
+   "desired": {
+    "literals": [],
+    "catalogTargets": [
+     "com.google.android.apps.messaging",
+     "org.thoughtcrime.securesms",
+     "org.telegram.messenger"
+    ],
+    "catalogTopK": 5,
+    "expectedCatalogTierLabel": "TIER_2_5"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "multi-word catalog alias absent at baseline",
+    "targetAdd": "P5b-Add6"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": false,
+   "targetPackage": "com.google.android.apps.messaging"
+  },
+  {
+   "id": "rep-01-new-install-tail-slot",
+   "kind": "replay",
+   "category": "new-install",
+   "query": null,
+   "poolRef": "core-124",
+   "desired": {
+    "maxPeakSlotChurn": 0.2,
+    "allStepAssertionsPass": true
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "shipped baseline ignores installedAtMin; new install absent from bar",
+    "targetAdd": "P5b-Add4"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": false,
+   "replay": {
+    "barSize": 5,
+    "initialApps": [
+     {
+      "packageName": "com.Slack",
+      "frecencyScore": 90,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.google.android.gm",
+      "frecencyScore": 80,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.android.chrome",
+      "frecencyScore": 70,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.google.android.apps.messaging",
+      "frecencyScore": 60,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.google.android.calendar",
+      "frecencyScore": 50,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "org.fossify.notes",
+      "frecencyScore": 40,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "org.fossify.filemanager",
+      "frecencyScore": 30,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.google.android.deskclock",
+      "frecencyScore": 20,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     }
+    ],
+    "events": [
+     {
+      "op": "install",
+      "atMin": 0,
+      "packageName": "md.obsidian",
+      "label": "Obsidian"
+     },
+     {
+      "op": "barSnapshot",
+      "atMin": 5,
+      "assertTailSlot": "md.obsidian",
+      "assertNotInSlots": {
+       "packageName": "md.obsidian",
+       "slots": [
+        0,
+        1,
+        2,
+        3
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "rep-02-new-install-time-decay",
+   "kind": "replay",
+   "category": "new-install",
+   "query": null,
+   "poolRef": "core-124",
+   "desired": {
+    "allStepAssertionsPass": true
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "no new-install boost/decay engine at baseline",
+    "targetAdd": "P5b-Add4"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": false,
+   "replay": {
+    "barSize": 5,
+    "initialApps": [
+     {
+      "packageName": "com.Slack",
+      "frecencyScore": 90,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.google.android.gm",
+      "frecencyScore": 80,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.android.chrome",
+      "frecencyScore": 70,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.google.android.apps.messaging",
+      "frecencyScore": 60,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.google.android.calendar",
+      "frecencyScore": 50,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "org.fossify.notes",
+      "frecencyScore": 40,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "org.fossify.filemanager",
+      "frecencyScore": 30,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.google.android.deskclock",
+      "frecencyScore": 20,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     }
+    ],
+    "events": [
+     {
+      "op": "install",
+      "atMin": 0,
+      "packageName": "md.obsidian",
+      "label": "Obsidian"
+     },
+     {
+      "op": "barSnapshot",
+      "atMin": 5,
+      "assertTailSlot": "md.obsidian"
+     },
+     {
+      "op": "barSnapshot",
+      "atMin": 30,
+      "assertInBar": "md.obsidian"
+     },
+     {
+      "op": "barSnapshot",
+      "atMin": 125,
+      "assertNotInBar": "md.obsidian"
+     }
+    ]
+   }
+  },
+  {
+   "id": "rep-03-new-install-launch-expiry",
+   "kind": "replay",
+   "category": "new-install",
+   "query": null,
+   "poolRef": "core-124",
+   "desired": {
+    "allStepAssertionsPass": true
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "boost-through-3-launches then expiry does not exist at baseline",
+    "targetAdd": "P5b-Add4"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": false,
+   "replay": {
+    "barSize": 5,
+    "initialApps": [
+     {
+      "packageName": "com.Slack",
+      "frecencyScore": 90,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.google.android.gm",
+      "frecencyScore": 80,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.android.chrome",
+      "frecencyScore": 70,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.google.android.apps.messaging",
+      "frecencyScore": 60,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.google.android.calendar",
+      "frecencyScore": 50,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "org.fossify.notes",
+      "frecencyScore": 40,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "org.fossify.filemanager",
+      "frecencyScore": 30,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.google.android.deskclock",
+      "frecencyScore": 20,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     }
+    ],
+    "events": [
+     {
+      "op": "install",
+      "atMin": 0,
+      "packageName": "md.obsidian",
+      "label": "Obsidian"
+     },
+     {
+      "op": "launch",
+      "atMin": 2,
+      "packageName": "md.obsidian"
+     },
+     {
+      "op": "launch",
+      "atMin": 4,
+      "packageName": "md.obsidian"
+     },
+     {
+      "op": "launch",
+      "atMin": 6,
+      "packageName": "md.obsidian"
+     },
+     {
+      "op": "barSnapshot",
+      "atMin": 7,
+      "assertInBar": "md.obsidian"
+     },
+     {
+      "op": "launch",
+      "atMin": 8,
+      "packageName": "md.obsidian"
+     },
+     {
+      "op": "barSnapshot",
+      "atMin": 9,
+      "assertNotInBar": "md.obsidian"
+     }
+    ]
+   }
+  },
+  {
+   "id": "rep-04-new-install-query-tie",
+   "kind": "replay",
+   "category": "new-install",
+   "query": null,
+   "poolRef": "core-124",
+   "desired": {
+    "allStepAssertionsPass": true
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "equal Tier-2 text score tie broken by label at baseline; new-install prior must flip it",
+    "targetAdd": "P5b-Add4"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": false,
+   "replay": {
+    "barSize": 5,
+    "initialApps": [
+     {
+      "packageName": "org.fossify.notes",
+      "frecencyScore": 0,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "notion.id",
+      "frecencyScore": 0,
+      "installedAtMin": 0,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.teslacoilsw.launcher",
+      "frecencyScore": 0,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "org.fossify.filemanager",
+      "frecencyScore": 0,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     }
+    ],
+    "events": [
+     {
+      "op": "query",
+      "atMin": 10,
+      "query": "ot",
+      "assertTop1": "notion.id",
+      "assertRankAbove": [
+       [
+        "notion.id",
+        "org.fossify.notes"
+       ]
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "rep-05-centerpiece-steady-churn",
+   "kind": "replay",
+   "category": "centerpiece-churn",
+   "query": null,
+   "poolRef": "core-124",
+   "desired": {
+    "maxAvgSlotChurn": 0.2,
+    "maxPeakSlotChurn": 0.4,
+    "maxTop1AnchorChurn": 0.1,
+    "allStepAssertionsPass": true
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "steady-state churn telemetry; BLOCKING_NOW baseline, Add2b must not regress it",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": false,
+   "replay": {
+    "barSize": 5,
+    "initialApps": [
+     {
+      "packageName": "com.Slack",
+      "frecencyScore": 30,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.google.android.gm",
+      "frecencyScore": 28,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.android.chrome",
+      "frecencyScore": 26,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.google.android.apps.messaging",
+      "frecencyScore": 24,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.google.android.calendar",
+      "frecencyScore": 22,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "org.fossify.notes",
+      "frecencyScore": 21,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "org.fossify.filemanager",
+      "frecencyScore": 20,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.google.android.deskclock",
+      "frecencyScore": 15,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.spotify.music",
+      "frecencyScore": 19,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "org.fossify.weather",
+      "frecencyScore": 18,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.google.android.GoogleCamera",
+      "frecencyScore": 16,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.google.android.apps.maps",
+      "frecencyScore": 18,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     }
+    ],
+    "events": [
+     {
+      "op": "barSnapshot",
+      "atMin": 0
+     },
+     {
+      "op": "launch",
+      "atMin": 30,
+      "packageName": "org.fossify.filemanager"
+     },
+     {
+      "op": "barSnapshot",
+      "atMin": 31
+     },
+     {
+      "op": "launch",
+      "atMin": 60,
+      "packageName": "com.spotify.music"
+     },
+     {
+      "op": "barSnapshot",
+      "atMin": 61
+     },
+     {
+      "op": "launch",
+      "atMin": 90,
+      "packageName": "org.fossify.notes"
+     },
+     {
+      "op": "barSnapshot",
+      "atMin": 91
+     },
+     {
+      "op": "launch",
+      "atMin": 120,
+      "packageName": "com.Slack"
+     },
+     {
+      "op": "barSnapshot",
+      "atMin": 121
+     },
+     {
+      "op": "launch",
+      "atMin": 150,
+      "packageName": "org.fossify.filemanager"
+     },
+     {
+      "op": "barSnapshot",
+      "atMin": 151
+     },
+     {
+      "op": "launch",
+      "atMin": 180,
+      "packageName": "com.android.chrome"
+     },
+     {
+      "op": "barSnapshot",
+      "atMin": 181
+     },
+     {
+      "op": "launch",
+      "atMin": 210,
+      "packageName": "com.spotify.music"
+     },
+     {
+      "op": "barSnapshot",
+      "atMin": 211
+     },
+     {
+      "op": "launch",
+      "atMin": 240,
+      "packageName": "com.google.android.gm"
+     },
+     {
+      "op": "barSnapshot",
+      "atMin": 241
+     },
+     {
+      "op": "launch",
+      "atMin": 270,
+      "packageName": "org.fossify.notes"
+     },
+     {
+      "op": "barSnapshot",
+      "atMin": 271
+     },
+     {
+      "op": "launch",
+      "atMin": 300,
+      "packageName": "org.fossify.filemanager"
+     },
+     {
+      "op": "barSnapshot",
+      "atMin": 301
+     },
+     {
+      "op": "launch",
+      "atMin": 330,
+      "packageName": "com.google.android.apps.messaging"
+     },
+     {
+      "op": "barSnapshot",
+      "atMin": 331
+     },
+     {
+      "op": "launch",
+      "atMin": 360,
+      "packageName": "com.spotify.music"
+     },
+     {
+      "op": "barSnapshot",
+      "atMin": 361
+     },
+     {
+      "op": "launch",
+      "atMin": 390,
+      "packageName": "com.google.android.calendar"
+     },
+     {
+      "op": "barSnapshot",
+      "atMin": 391
+     },
+     {
+      "op": "launch",
+      "atMin": 420,
+      "packageName": "org.fossify.notes"
+     },
+     {
+      "op": "barSnapshot",
+      "atMin": 421
+     },
+     {
+      "op": "launch",
+      "atMin": 450,
+      "packageName": "com.android.chrome"
+     },
+     {
+      "op": "barSnapshot",
+      "atMin": 451
+     },
+     {
+      "op": "launch",
+      "atMin": 480,
+      "packageName": "org.fossify.filemanager"
+     },
+     {
+      "op": "barSnapshot",
+      "atMin": 481
+     },
+     {
+      "op": "launch",
+      "atMin": 510,
+      "packageName": "com.google.android.gm"
+     },
+     {
+      "op": "barSnapshot",
+      "atMin": 511
+     },
+     {
+      "op": "launch",
+      "atMin": 540,
+      "packageName": "com.spotify.music"
+     },
+     {
+      "op": "barSnapshot",
+      "atMin": 541
+     },
+     {
+      "op": "launch",
+      "atMin": 570,
+      "packageName": "com.Slack"
+     },
+     {
+      "op": "barSnapshot",
+      "atMin": 571
+     },
+     {
+      "op": "launch",
+      "atMin": 600,
+      "packageName": "com.google.android.apps.messaging"
+     },
+     {
+      "op": "barSnapshot",
+      "atMin": 601
+     }
+    ]
+   }
+  },
+  {
+   "id": "rep-06-graph-slack-1pass",
+   "kind": "replay",
+   "category": "app-graph",
+   "query": null,
+   "poolRef": "core-124",
+   "desired": {
+    "allStepAssertionsPass": true
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "baseline ignores transitions; KeePassDX frecency prior keeps it above 1Password",
+    "targetAdd": "P5b-Add3"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": false,
+   "replay": {
+    "barSize": 5,
+    "initialApps": [
+     {
+      "packageName": "com.Slack",
+      "frecencyScore": 50,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.agilebits.onepassword",
+      "frecencyScore": 2,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.kunzisoft.keepass.free",
+      "frecencyScore": 30,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "org.ligi.passandroid",
+      "frecencyScore": 0,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.x8bit.bitwarden",
+      "frecencyScore": 0,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     }
+    ],
+    "events": [
+     {
+      "op": "launch",
+      "atMin": 0,
+      "packageName": "com.Slack"
+     },
+     {
+      "op": "launch",
+      "atMin": 2,
+      "packageName": "com.agilebits.onepassword"
+     },
+     {
+      "op": "launch",
+      "atMin": 10,
+      "packageName": "com.Slack"
+     },
+     {
+      "op": "launch",
+      "atMin": 12,
+      "packageName": "com.agilebits.onepassword"
+     },
+     {
+      "op": "launch",
+      "atMin": 20,
+      "packageName": "com.Slack"
+     },
+     {
+      "op": "launch",
+      "atMin": 22,
+      "packageName": "com.agilebits.onepassword"
+     },
+     {
+      "op": "launch",
+      "atMin": 30,
+      "packageName": "com.Slack"
+     },
+     {
+      "op": "launch",
+      "atMin": 32,
+      "packageName": "com.agilebits.onepassword"
+     },
+     {
+      "op": "launch",
+      "atMin": 40,
+      "packageName": "com.Slack"
+     },
+     {
+      "op": "launch",
+      "atMin": 42,
+      "packageName": "com.agilebits.onepassword"
+     },
+     {
+      "op": "setForeground",
+      "atMin": 60,
+      "packageName": "com.Slack"
+     },
+     {
+      "op": "query",
+      "atMin": 61,
+      "query": "pass",
+      "assertRankAbove": [
+       [
+        "com.agilebits.onepassword",
+        "com.kunzisoft.keepass.free"
+       ]
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "rep-07-graph-msg-gallery",
+   "kind": "replay",
+   "category": "app-graph",
+   "query": null,
+   "poolRef": "core-124",
+   "desired": {
+    "maxPeakSlotChurn": 0.4,
+    "allStepAssertionsPass": true
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "baseline ignores transitions; Gallery frecency alone below bar cut",
+    "targetAdd": "P5b-Add3"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": false,
+   "replay": {
+    "barSize": 5,
+    "initialApps": [
+     {
+      "packageName": "com.google.android.apps.messaging",
+      "frecencyScore": 60,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.Slack",
+      "frecencyScore": 55,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.google.android.gm",
+      "frecencyScore": 50,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.android.chrome",
+      "frecencyScore": 45,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.google.android.calendar",
+      "frecencyScore": 40,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "org.fossify.notes",
+      "frecencyScore": 35,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "org.fossify.gallery",
+      "frecencyScore": 0,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     }
+    ],
+    "events": [
+     {
+      "op": "launch",
+      "atMin": 0,
+      "packageName": "com.google.android.apps.messaging"
+     },
+     {
+      "op": "launch",
+      "atMin": 2,
+      "packageName": "org.fossify.gallery"
+     },
+     {
+      "op": "launch",
+      "atMin": 10,
+      "packageName": "com.google.android.apps.messaging"
+     },
+     {
+      "op": "launch",
+      "atMin": 12,
+      "packageName": "org.fossify.gallery"
+     },
+     {
+      "op": "launch",
+      "atMin": 20,
+      "packageName": "com.google.android.apps.messaging"
+     },
+     {
+      "op": "launch",
+      "atMin": 22,
+      "packageName": "org.fossify.gallery"
+     },
+     {
+      "op": "launch",
+      "atMin": 30,
+      "packageName": "com.google.android.apps.messaging"
+     },
+     {
+      "op": "launch",
+      "atMin": 32,
+      "packageName": "org.fossify.gallery"
+     },
+     {
+      "op": "launch",
+      "atMin": 40,
+      "packageName": "com.google.android.apps.messaging"
+     },
+     {
+      "op": "launch",
+      "atMin": 42,
+      "packageName": "org.fossify.gallery"
+     },
+     {
+      "op": "setForeground",
+      "atMin": 60,
+      "packageName": "com.google.android.apps.messaging"
+     },
+     {
+      "op": "barSnapshot",
+      "atMin": 61,
+      "assertInBar": "org.fossify.gallery"
+     }
+    ]
+   }
+  },
+  {
+   "id": "rep-08-graph-maps-spotify",
+   "kind": "replay",
+   "category": "app-graph",
+   "query": null,
+   "poolRef": "core-124",
+   "desired": {
+    "allStepAssertionsPass": true
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "baseline ignores transitions; Notion frecency prior keeps it above Spotify on oti (text 53 vs 52)",
+    "targetAdd": "P5b-Add3"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": false,
+   "replay": {
+    "barSize": 5,
+    "initialApps": [
+     {
+      "packageName": "com.google.android.apps.maps",
+      "frecencyScore": 50,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.spotify.music",
+      "frecencyScore": 2,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "notion.id",
+      "frecencyScore": 30,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.termux",
+      "frecencyScore": 10,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "org.thoughtcrime.securesms",
+      "frecencyScore": 0,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     }
+    ],
+    "events": [
+     {
+      "op": "launch",
+      "atMin": 0,
+      "packageName": "com.google.android.apps.maps"
+     },
+     {
+      "op": "launch",
+      "atMin": 2,
+      "packageName": "com.spotify.music"
+     },
+     {
+      "op": "launch",
+      "atMin": 10,
+      "packageName": "com.google.android.apps.maps"
+     },
+     {
+      "op": "launch",
+      "atMin": 12,
+      "packageName": "com.spotify.music"
+     },
+     {
+      "op": "launch",
+      "atMin": 20,
+      "packageName": "com.google.android.apps.maps"
+     },
+     {
+      "op": "launch",
+      "atMin": 22,
+      "packageName": "com.spotify.music"
+     },
+     {
+      "op": "launch",
+      "atMin": 30,
+      "packageName": "com.google.android.apps.maps"
+     },
+     {
+      "op": "launch",
+      "atMin": 32,
+      "packageName": "com.spotify.music"
+     },
+     {
+      "op": "launch",
+      "atMin": 40,
+      "packageName": "com.google.android.apps.maps"
+     },
+     {
+      "op": "launch",
+      "atMin": 42,
+      "packageName": "com.spotify.music"
+     },
+     {
+      "op": "setForeground",
+      "atMin": 60,
+      "packageName": "com.google.android.apps.maps"
+     },
+     {
+      "op": "query",
+      "atMin": 61,
+      "query": "oti",
+      "assertRankAbove": [
+       [
+        "com.spotify.music",
+        "notion.id"
+       ]
+      ]
+     },
+     {
+      "op": "setForeground",
+      "atMin": 62,
+      "packageName": "com.termux"
+     }
+    ]
+   }
+  },
+  {
+   "id": "rep-09-graph-no-bleed",
+   "kind": "replay",
+   "category": "app-graph",
+   "query": null,
+   "poolRef": "core-124",
+   "desired": {
+    "allStepAssertionsPass": true
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "cross-context bleed control: fg=Gallery must not lift Termux over Telegram",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": false,
+   "replay": {
+    "barSize": 5,
+    "initialApps": [
+     {
+      "packageName": "com.github.android",
+      "frecencyScore": 40,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.termux",
+      "frecencyScore": 2,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "org.telegram.messenger",
+      "frecencyScore": 30,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "org.fossify.gallery",
+      "frecencyScore": 20,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.android.settings",
+      "frecencyScore": 0,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     }
+    ],
+    "events": [
+     {
+      "op": "launch",
+      "atMin": 0,
+      "packageName": "com.github.android"
+     },
+     {
+      "op": "launch",
+      "atMin": 2,
+      "packageName": "com.termux"
+     },
+     {
+      "op": "launch",
+      "atMin": 10,
+      "packageName": "com.github.android"
+     },
+     {
+      "op": "launch",
+      "atMin": 12,
+      "packageName": "com.termux"
+     },
+     {
+      "op": "launch",
+      "atMin": 20,
+      "packageName": "com.github.android"
+     },
+     {
+      "op": "launch",
+      "atMin": 22,
+      "packageName": "com.termux"
+     },
+     {
+      "op": "launch",
+      "atMin": 30,
+      "packageName": "com.github.android"
+     },
+     {
+      "op": "launch",
+      "atMin": 32,
+      "packageName": "com.termux"
+     },
+     {
+      "op": "launch",
+      "atMin": 40,
+      "packageName": "com.github.android"
+     },
+     {
+      "op": "launch",
+      "atMin": 42,
+      "packageName": "com.termux"
+     },
+     {
+      "op": "setForeground",
+      "atMin": 60,
+      "packageName": "org.fossify.gallery"
+     },
+     {
+      "op": "query",
+      "atMin": 61,
+      "query": "te",
+      "assertRankAbove": [
+       [
+        "org.telegram.messenger",
+        "com.termux"
+       ]
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "rep-10-graph-cold-start",
+   "kind": "replay",
+   "category": "app-graph",
+   "query": null,
+   "poolRef": "core-124",
+   "desired": {
+    "allStepAssertionsPass": true
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "zero transitions: graph prior zero, baseline order unchanged",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": false,
+   "replay": {
+    "barSize": 5,
+    "initialApps": [
+     {
+      "packageName": "com.google.android.GoogleCamera",
+      "frecencyScore": 30,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.example.cam",
+      "frecencyScore": 10,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.example.camcorder",
+      "frecencyScore": 20,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.google.android.calendar",
+      "frecencyScore": 40,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     },
+     {
+      "packageName": "com.google.android.deskclock",
+      "frecencyScore": 5,
+      "installedAtMin": -43200,
+      "contextMultiplier": 1.0
+     }
+    ],
+    "events": [
+     {
+      "op": "query",
+      "atMin": 0,
+      "query": "cam",
+      "assertTop1": "com.example.cam"
+     },
+     {
+      "op": "barSnapshot",
+      "atMin": 1,
+      "assertBarTop1": "com.google.android.calendar"
+     }
+    ]
+   }
+  },
+  {
+   "id": "cap-01-exact",
+   "kind": "cap-invariant",
+   "category": "cap-invariant",
+   "query": "cam",
+   "poolRef": "core-124",
+   "desired": {
+    "maxPriorBonus": 12,
+    "tier01PriorBonusMustBeZero": true,
+    "top1": "com.example.cam",
+    "mustRankAbove": [
+     [
+      "com.example.cam",
+      "com.google.android.GoogleCamera"
+     ],
+     [
+      "com.google.android.GoogleCamera",
+      "com.tmobile.scamshield"
+     ]
+    ]
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "Tier0 exact > Tier1 prefix > Tier2 despite maxed priors",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": false,
+   "poolOverrides": [
+    {
+     "packageName": "com.google.android.GoogleCamera",
+     "frecency": 1000.0,
+     "contextMultiplier": 2.0
+    },
+    {
+     "packageName": "com.tmobile.scamshield",
+     "frecency": 1000.0,
+     "contextMultiplier": 2.0
+    }
+   ]
+  },
+  {
+   "id": "cap-02-prefix",
+   "kind": "cap-invariant",
+   "category": "cap-invariant",
+   "query": "gem",
+   "poolRef": "core-124",
+   "desired": {
+    "maxPriorBonus": 12,
+    "tier01PriorBonusMustBeZero": true,
+    "top1": "com.google.android.apps.bard",
+    "mustRankAbove": [
+     [
+      "com.google.android.apps.bard",
+      "com.google.android.apps.tachyon"
+     ]
+    ]
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "Tier1 prefix never reordered by Tier2 prior",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": false,
+   "poolOverrides": [
+    {
+     "packageName": "com.google.android.apps.tachyon",
+     "frecency": 1000.0,
+     "contextMultiplier": 2.0
+    }
+   ]
+  },
+  {
+   "id": "cap-03-0sub-vs-1sub",
+   "kind": "cap-invariant",
+   "category": "cap-invariant",
+   "query": "pass",
+   "poolRef": "core-124",
+   "desired": {
+    "maxPriorBonus": 12,
+    "tier01PriorBonusMustBeZero": true,
+    "mustRankAbove": [
+     [
+      "com.agilebits.onepassword",
+      "com.example.qassword"
+     ]
+    ]
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "0-edit Tier2 beats 1-sub Tier2: substitution penalty >=14 > prior cap 12",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": false,
+   "poolOverrides": [
+    {
+     "packageName": "com.example.qassword",
+     "label": "1Qassword",
+     "component": "com.example.qassword/.Main",
+     "frecency": 1000.0,
+     "contextMultiplier": 2.0
+    }
+   ]
+  },
+  {
+   "id": "cap-04-2pass",
+   "kind": "cap-invariant",
+   "category": "cap-invariant",
+   "query": "2pass",
+   "poolRef": "core-124",
+   "desired": {
+    "maxPriorBonus": 12,
+    "tier01PriorBonusMustBeZero": true,
+    "top1": "com.agilebits.onepassword"
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "1Password text lead exceeds max prior 12",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": false,
+   "poolOverrides": [
+    {
+     "packageName": "com.kunzisoft.keepass.free",
+     "frecency": 1000.0,
+     "contextMultiplier": 2.0
+    },
+    {
+     "packageName": "com.x8bit.bitwarden",
+     "frecency": 1000.0,
+     "contextMultiplier": 2.0
+    }
+   ]
+  },
+  {
+   "id": "cap-05-agv",
+   "kind": "cap-invariant",
+   "category": "cap-invariant",
+   "query": "AGV",
+   "poolRef": "core-124",
+   "desired": {
+    "maxPriorBonus": 12,
+    "tier01PriorBonusMustBeZero": true,
+    "top1": "com.adguard.vpn"
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "AdGuard VPN text lead exceeds max prior 12",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": false,
+   "poolOverrides": [
+    {
+     "packageName": "com.example.agave",
+     "frecency": 1000.0,
+     "contextMultiplier": 2.0
+    },
+    {
+     "packageName": "com.adguard.android",
+     "frecency": 1000.0,
+     "contextMultiplier": 2.0
+    }
+   ]
+  },
+  {
+   "id": "cap-06-rddt",
+   "kind": "cap-invariant",
+   "category": "cap-invariant",
+   "query": "Rddt",
+   "poolRef": "core-124",
+   "desired": {
+    "maxPriorBonus": 12,
+    "tier01PriorBonusMustBeZero": true,
+    "top1": "com.reddit.frontpage"
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "Reddit text lead exceeds max prior 12",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": false,
+   "poolOverrides": [
+    {
+     "packageName": "org.quantumbadger.redreader",
+     "frecency": 1000.0,
+     "contextMultiplier": 2.0
+    },
+    {
+     "packageName": "me.ash.reader",
+     "frecency": 1000.0,
+     "contextMultiplier": 2.0
+    }
+   ]
+  },
+  {
+   "id": "cap-07-overflow",
+   "kind": "cap-invariant",
+   "category": "cap-invariant",
+   "query": "mail",
+   "poolRef": "core-124",
+   "desired": {
+    "maxPriorBonus": 12,
+    "tier01PriorBonusMustBeZero": true,
+    "mustRankAbove": [
+     [
+      "com.google.android.gm",
+      "net.thunderbird.android"
+     ]
+    ]
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "hard clamp: priorBonus <=12 under absurd frecency/context/graph/new-install inputs",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": false,
+   "poolOverrides": [
+    {
+     "packageName": "com.example.mailoverflow",
+     "label": "Mail Overflow",
+     "component": "com.example.mailoverflow/.Main",
+     "frecency": 1000000.0,
+     "contextMultiplier": 5.0,
+     "graphPrior": 10.0,
+     "newInstallPrior": 10.0
+    }
+   ]
+  },
+  {
+   "id": "cap-08-tier1-pin",
+   "kind": "cap-invariant",
+   "category": "cap-invariant",
+   "query": "cam",
+   "poolRef": "core-124",
+   "desired": {
+    "maxPriorBonus": 12,
+    "tier01PriorBonusMustBeZero": true,
+    "mustRankAbove": [
+     [
+      "com.google.android.GoogleCamera",
+      "com.example.camcorder"
+     ]
+    ]
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "Tier1 prior is zero, so pin order decides Camera over Camcorder",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": false,
+   "poolOverrides": [
+    {
+     "packageName": "com.google.android.GoogleCamera",
+     "frecency": 0.0,
+     "contextMultiplier": 1.0,
+     "pinIndex": 0
+    },
+    {
+     "packageName": "com.example.camcorder",
+     "frecency": 1000.0,
+     "contextMultiplier": 2.0
+    }
+   ]
+  },
+  {
+   "id": "cap-09-saturation",
+   "kind": "cap-invariant",
+   "category": "cap-invariant",
+   "query": "gem",
+   "poolRef": "core-124",
+   "desired": {
+    "maxPriorBonus": 12,
+    "tier01PriorBonusMustBeZero": true,
+    "top1": "com.google.android.apps.bard",
+    "exactPriorBonus": {
+     "com.google.android.apps.tachyon": 12
+    }
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "all priors maxed simultaneously still clamp to exactly 12 and cannot beat Tier1",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": false,
+   "poolOverrides": [
+    {
+     "packageName": "com.google.android.apps.tachyon",
+     "frecency": 1000.0,
+     "contextMultiplier": 2.0,
+     "graphPrior": 10.0,
+     "newInstallPrior": 10.0,
+     "queryLearningPrior": 10.0,
+     "catalogAliases": [
+      "gem"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cap-10-alias-vs-literal",
+   "kind": "cap-invariant",
+   "category": "cap-invariant",
+   "query": "mail",
+   "poolRef": "core-124",
+   "desired": {
+    "maxPriorBonus": 12,
+    "tier01PriorBonusMustBeZero": true,
+    "mustRankAbove": [
+     [
+      "com.google.android.gm",
+      "net.thunderbird.android"
+     ],
+     [
+      "ch.protonmail.android",
+      "net.thunderbird.android"
+     ]
+    ]
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "Tier 2.5 catalog alias + maxed priors never beats Tier2 literal 0-sub match",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": false,
+   "poolOverrides": [
+    {
+     "packageName": "net.thunderbird.android",
+     "frecency": 1000.0,
+     "contextMultiplier": 2.0,
+     "graphPrior": 10.0,
+     "newInstallPrior": 10.0,
+     "queryLearningPrior": 10.0,
+     "catalogAliases": [
+      "mail"
+     ]
+    }
+   ]
+  }
+ ]
+}

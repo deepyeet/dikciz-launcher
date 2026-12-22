@@ -1,0 +1,229 @@
+{
+ "schemaVersion": 1,
+ "corpusVersion": "1.0.0",
+ "split": "heldout",
+ "semantics": "HELD-OUT firewall: P5b tuning must not read this file or inspect individual failures. Gate runner only; aggregate metrics only unless E6 sets -Ddikciz.eval.verboseHeldOut=true, which forces seed/case rotation.",
+ "synthetic": {
+  "seed": 72002,
+  "count": 80,
+  "split": "heldout"
+ },
+ "cases": [
+  {
+   "id": "bho-01",
+   "kind": "ranking",
+   "category": "window-typo-heldout",
+   "query": "dlsc",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.Slack"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "held-out window typo; baseline locked by hash in snapshot",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "targetPackage": "com.Slack"
+  },
+  {
+   "id": "bho-02",
+   "kind": "ranking",
+   "category": "window-typo-heldout",
+   "query": "jund",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.amazon.kindle"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "held-out window typo; baseline locked by hash in snapshot",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "targetPackage": "com.amazon.kindle"
+  },
+  {
+   "id": "bho-03",
+   "kind": "ranking",
+   "category": "window-typo-heldout",
+   "query": "reit",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "tv.twitch.android.app"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "held-out window typo; baseline locked by hash in snapshot",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "targetPackage": "tv.twitch.android.app"
+  },
+  {
+   "id": "bho-04",
+   "kind": "ranking",
+   "category": "window-typo-heldout",
+   "query": "mwtf",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.netflix.mediaclient"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "held-out window typo; baseline locked by hash in snapshot",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "targetPackage": "com.netflix.mediaclient"
+  },
+  {
+   "id": "bho-05",
+   "kind": "ranking",
+   "category": "window-typo-heldout",
+   "query": "sydi",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.audible.application"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "held-out window typo; baseline locked by hash in snapshot",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "targetPackage": "com.audible.application"
+  },
+  {
+   "id": "bho-06",
+   "kind": "ranking",
+   "category": "window-typo-heldout",
+   "query": "drra",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.strava"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "held-out window typo; baseline locked by hash in snapshot",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "targetPackage": "com.strava"
+  },
+  {
+   "id": "bho-07",
+   "kind": "ranking",
+   "category": "window-typo-heldout",
+   "query": "osyp",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.paypal.android.p2pmobile"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "held-out window typo; baseline locked by hash in snapshot",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "targetPackage": "com.paypal.android.p2pmobile"
+  },
+  {
+   "id": "bho-08",
+   "kind": "ranking",
+   "category": "window-typo-heldout",
+   "query": "euse",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.transferwise.android"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "held-out window typo; baseline locked by hash in snapshot",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "targetPackage": "com.transferwise.android"
+  },
+  {
+   "id": "bho-09",
+   "kind": "ranking",
+   "category": "window-typo-heldout",
+   "query": "kune",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "app.linear"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "held-out window typo; baseline locked by hash in snapshot",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "targetPackage": "app.linear"
+  },
+  {
+   "id": "bho-10",
+   "kind": "ranking",
+   "category": "window-typo-heldout",
+   "query": "rkem",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "im.vector.app"
+   },
+   "baselineExpectation": {
+    "status": "KNOWN_FAIL",
+    "reason": "held-out window typo; baseline locked by hash in snapshot",
+    "targetAdd": "P5b-Add5"
+   },
+   "gateClass": "P5B_GATE",
+   "jsParityRequired": true,
+   "targetPackage": "im.vector.app"
+  },
+  {
+   "id": "bho-11",
+   "kind": "ranking",
+   "category": "window-typo-heldout",
+   "query": "sginal",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "org.thoughtcrime.securesms"
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "held-out window typo; baseline locked by hash in snapshot",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "targetPackage": "org.thoughtcrime.securesms"
+  },
+  {
+   "id": "bho-12",
+   "kind": "ranking",
+   "category": "window-typo-heldout",
+   "query": "chromme",
+   "poolRef": "core-124",
+   "desired": {
+    "top1": "com.android.chrome"
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "held-out window typo; baseline locked by hash in snapshot",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": true,
+   "targetPackage": "com.android.chrome"
+  }
+ ]
+}
