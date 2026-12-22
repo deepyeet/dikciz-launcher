@@ -1,25 +1,23 @@
 {
  "summary": {
   "knownFailByTargetAdd": {
-   "P5b-Add5": 120,
-   "P5b-Add6": 14,
-   "P5b-Add3": 3,
-   "P5b-Add4": 4
+   "P5b-Add5": 114,
+   "P5b-Add3": 3
   },
-  "devMinusHeldOutGap": 0.0414,
+  "devMinusHeldOutGap": 0.0223,
   "top1ByCategory": {
-   "window-typo": 0.8333,
+   "window-typo": 0.875,
    "acceptance": 1,
-   "window-typo-heldout": 0.5833,
+   "window-typo-heldout": 0.75,
    "synthetic-typo": 0.76,
-   "synthetic-typo-heldout": 0.735,
+   "synthetic-typo-heldout": 0.75,
    "cap-invariant": 1
   },
-  "knownFailCount": 141,
-  "devWindowTop1": 0.7679,
+  "knownFailCount": 117,
+  "devWindowTop1": 0.7723,
   "capViolations": 0,
-  "latency512P95Us": 669,
-  "heldOutCases": 212,
+  "latency512P95Us": 720,
+  "heldOutCases": 220,
   "garbage": {
    "c3Violations": 0,
    "c1FalsePositivePairs": 0,
@@ -38,31 +36,31 @@
    "c3Cases": 16,
    "c1CleanCases": 24
   },
-  "devCases": 329,
+  "devCases": 337,
   "steadyStateChurn": {
    "avgSlotChurn": 0.06,
    "snapshots": 21,
    "top1AnchorChurn": 0,
    "peakSlotChurn": 0.2
   },
-  "desiredPassCount": 400,
-  "latency512MedianUs": 592,
-  "mrrOverall": 0.8159,
-  "recallAt5": 0.9306,
-  "heldOutWindowTop1": 0.7264,
-  "totalCases": 541,
-  "top1Overall": 0.7556
+  "desiredPassCount": 440,
+  "latency512MedianUs": 695,
+  "mrrOverall": 0.8146,
+  "recallAt5": 0.937,
+  "heldOutWindowTop1": 0.75,
+  "totalCases": 557,
+  "top1Overall": 0.7689
  },
  "schemaVersion": 1,
  "jsParityDivergenceLedger": [],
  "corpusVersion": "1.0.0",
  "heldOutKnownFailSummary": {
-  "expectedFailCount": 58,
-  "ledgerSha256": "f29c9ede2078bc73efe70bd6659e15860ba605d46b2651b90978459210aaa47a"
+  "expectedFailCount": 53,
+  "ledgerSha256": "0b8d289005ce0c36817645a299cbcfcd09a51d686327a76bb036d5f76b97c45a"
  },
  "jsParityHeldOutSummary": {
   "caseCount": 12,
-  "kotlinOutcomeSha256": "8b926086a73f249b76a6b4be02ba11cdd6e5797cb5fd8c528f8fc430d9e5c432"
+  "kotlinOutcomeSha256": "930b95ab21ed91c0776b1371f0a4d82ff351c0aae3f439659563c179caaba9c3"
  },
  "jsParityKotlinOutcomes": {
   "acc-06-rddtt": {
@@ -308,7 +306,7 @@
   "garb-c3-12-nude": {
    "targetMatched": null,
    "forbiddenPresent": false,
-   "top1": "com.synth125.tundra.ember",
+   "top1": "com.muse.app",
    "anyMatch": true
   },
   "garb-c3-16-feni": {
@@ -332,7 +330,7 @@
   "win-20-nude": {
    "targetMatched": true,
    "forbiddenPresent": false,
-   "top1": "net.thunderbird.android",
+   "top1": "com.muse.app",
    "anyMatch": true
   },
   "garb-c2-05-ujik": {
@@ -482,7 +480,7 @@
   "garb-c3-09-cmr": {
    "targetMatched": null,
    "forbiddenPresent": false,
-   "top1": "com.synth100.cloud.manager",
+   "top1": "com.google.android.GoogleCamera",
    "anyMatch": true
   },
   "win-10-apoyify": {
@@ -620,76 +618,6 @@
  },
  "devKnownFailLedger": [
   {
-   "reason": "no catalog alias engine yet; literal prefix apps must stay above Tier 2.5",
-   "targetAdd": "P5b-Add6",
-   "id": "alias-01-ai"
-  },
-  {
-   "reason": "catalog chat targets absent at baseline",
-   "targetAdd": "P5b-Add6",
-   "id": "alias-03-chat"
-  },
-  {
-   "reason": "no literal competitor; catalog targets absent at baseline",
-   "targetAdd": "P5b-Add6",
-   "id": "alias-04-llm"
-  },
-  {
-   "reason": "literal VPN apps pass alone in v1; catalog targets required here",
-   "targetAdd": "P5b-Add6",
-   "id": "alias-05-vpn"
-  },
-  {
-   "reason": "catalog 2FA targets absent at baseline",
-   "targetAdd": "P5b-Add6",
-   "id": "alias-06-2fa"
-  },
-  {
-   "reason": "Thunderbird catalog mail target absent at baseline",
-   "targetAdd": "P5b-Add6",
-   "id": "alias-07-mail"
-  },
-  {
-   "reason": "catalog maps targets absent at baseline",
-   "targetAdd": "P5b-Add6",
-   "id": "alias-08-maps"
-  },
-  {
-   "reason": "catalog browser targets absent at baseline",
-   "targetAdd": "P5b-Add6",
-   "id": "alias-09-browser"
-  },
-  {
-   "reason": "catalog music targets absent at baseline",
-   "targetAdd": "P5b-Add6",
-   "id": "alias-10-music"
-  },
-  {
-   "reason": "fuzzy match over catalog alias chat does not exist yet",
-   "targetAdd": "P5b-Add6",
-   "id": "alias-11-cjat-typo"
-  },
-  {
-   "reason": "owner alias ai->Claude (Tier 1) must beat catalog Tier 2.5; catalog absent at baseline",
-   "targetAdd": "P5b-Add6",
-   "id": "alias-12-user-vs-cat"
-  },
-  {
-   "reason": "password-manager catalog alias; 1Password literal subsequence above Tier 2.5",
-   "targetAdd": "P5b-Add6",
-   "id": "alias-14-pw"
-  },
-  {
-   "reason": "typo'd alias vpm must fuzzy-match catalog vpn",
-   "targetAdd": "P5b-Add6",
-   "id": "alias-15-vpm"
-  },
-  {
-   "reason": "multi-word catalog alias absent at baseline",
-   "targetAdd": "P5b-Add6",
-   "id": "alias-16-text-msg"
-  },
-  {
    "reason": "measured baseline keyboard-walk FP pairs locked honestly in snapshot",
    "targetAdd": "P5b-Add5",
    "id": "garb-c2-01-plok"
@@ -740,26 +668,6 @@
    "id": "garb-c2-19-oiu"
   },
   {
-   "reason": "shipped baseline ignores installedAtMin; new install absent from bar",
-   "targetAdd": "P5b-Add4",
-   "id": "rep-01-new-install-tail-slot"
-  },
-  {
-   "reason": "no new-install boost/decay engine at baseline",
-   "targetAdd": "P5b-Add4",
-   "id": "rep-02-new-install-time-decay"
-  },
-  {
-   "reason": "boost-through-3-launches then expiry does not exist at baseline",
-   "targetAdd": "P5b-Add4",
-   "id": "rep-03-new-install-launch-expiry"
-  },
-  {
-   "reason": "equal Tier-2 text score tie broken by label at baseline; new-install prior must flip it",
-   "targetAdd": "P5b-Add4",
-   "id": "rep-04-new-install-query-tie"
-  },
-  {
    "reason": "baseline ignores transitions; KeePassDX frecency prior keeps it above 1Password",
    "targetAdd": "P5b-Add3",
    "id": "rep-06-graph-slack-1pass"
@@ -778,11 +686,6 @@
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
    "targetAdd": "P5b-Add5",
    "id": "synth-dev-b0-01"
-  },
-  {
-   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
-   "targetAdd": "P5b-Add5",
-   "id": "synth-dev-b0-02"
   },
   {
    "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
@@ -1015,6 +918,11 @@
    "id": "synth-dev-b3-44"
   },
   {
+   "reason": "generated Cat H; baseline locked in search-eval-baseline-v1.json",
+   "targetAdd": "P5b-Add5",
+   "id": "synth-dev-b3-50"
+  },
+  {
    "reason": "v1 36-pool PASS, but core-124 FairEmail literal subsequence outranks Gemini; pool-change measured truth",
    "targetAdd": "P5b-Add5",
    "id": "win-02-feni"
@@ -1028,12 +936,7 @@
    "reason": "2 adjacent subs on len 3, mirror of fen",
    "targetAdd": "P5b-Add5",
    "id": "win-16-vsm"
-  },
-  {
-   "reason": "2 adjacent subs on len 4",
-   "targetAdd": "P5b-Add5",
-   "id": "win-20-nude"
   }
  ],
- "recordedAtCommit": "f1a4060"
+ "recordedAtCommit": "d5df655"
 }
