@@ -88,9 +88,9 @@ class DikcizSearchEvalReplayTest {
                 ),
             )
             fail("non-monotonic clock must throw")
-        } catch (expected: IllegalStateException) {
+        } catch (failure: IllegalStateException) {
             assertTrue(
-                expected.message!!.contains("not monotonic"),
+                failure.message!!.contains("not monotonic"),
             )
         }
     }
@@ -181,8 +181,8 @@ class DikcizSearchEvalReplayTest {
                 ),
             )
             fail("duplicate install must throw")
-        } catch (expected: IllegalStateException) {
-            assertTrue(expected.message!!.contains("install"))
+        } catch (failure: IllegalStateException) {
+            assertTrue(failure.message!!.contains("install"))
         }
         val result = engine.run(
             replayCase(
