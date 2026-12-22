@@ -2869,11 +2869,24 @@ internal fun DikcizHomeActivity.showCommandSheet(page: HomePage) {
                     setOnClickListener { selectEntry(entry) }
                     if (entry is LaunchableAppCommand) {
                         setOnLongClickListener {
+                            // Capture row bounds, then dismiss:
+                            // anchoring the popup to a view in
+                            // the dismissed dialog would use a
+                            // dead window token. No anchorView
+                            // falls back to the decor view.
+                            val location = IntArray(2)
+                            getLocationOnScreen(location)
+                            val bounds = AppAnchorBounds(
+                                left = location[0].toFloat(),
+                                top = location[1].toFloat(),
+                                right = (location[0] + width).toFloat(),
+                                bottom = (location[1] + height).toFloat(),
+                            )
                             dialog.dismiss()
                             showAppMenu(
                                 entry.application,
                                 AppSurface.DRAWER_ROW,
-                                anchorView = this,
+                                anchorBounds = bounds,
                                 pageId = page.id,
                             )
                             true

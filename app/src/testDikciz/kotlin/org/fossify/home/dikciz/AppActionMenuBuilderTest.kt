@@ -180,6 +180,27 @@ class AppActionMenuBuilderTest {
     }
 
     @Test
+    fun popupModelCarriesLockedSafeWorkNotice() {
+        // A-14: the view renders/announces why editing is
+        // disabled; the model must carry the state.
+        val locked = AppActionMenuBuilder.buildPopup(
+            request(isPageLocked = true),
+        )
+        assertTrue(locked.isPageLocked)
+        assertFalse(locked.isSafeMode)
+        assertFalse(locked.isWorkProfile)
+        val workSafe = AppActionMenuBuilder.buildPopup(
+            request(isSafeMode = true).copy(
+                target = AppTargetKey.parse(
+                    "com.example.app/.Main#u10",
+                )!!,
+            ),
+        )
+        assertTrue(workSafe.isSafeMode)
+        assertTrue(workSafe.isWorkProfile)
+    }
+
+    @Test
     fun semanticIdsAreStableAndComplete() {
         assertEquals("app_menu:popup", AppMenuSemanticIds.POPUP)
         assertEquals("app_menu:shortcut:3:pin", AppMenuSemanticIds.shortcutPin(3))

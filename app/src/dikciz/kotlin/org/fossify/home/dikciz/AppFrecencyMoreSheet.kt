@@ -9,7 +9,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import org.fossify.home.R
-import kotlin.math.roundToInt
 
 /**
  * P2.2-T2 Layer 2 "Frecency & More" sheet: why-here (async-filled),
@@ -75,6 +74,9 @@ internal class AppFrecencyMoreSheet(
                 )
                 background = context.getDrawable(R.drawable.dikciz_drawer_row)
                 setOnClickListener {
+                    // performClick/a11y-click bypass isEnabled;
+                    // disabled rows must stay inert (locked/safe).
+                    if (!item.enabled) return@setOnClickListener
                     dismiss()
                     onAction(item)
                 }
@@ -173,8 +175,9 @@ internal class AppFrecencyMoreSheet(
         )
 
     private fun dp(value: Int): Int =
-        (value * context.resources.displayMetrics.density).roundToInt()
-            .coerceAtLeast(1)
+        LauncherDesignTokens.dpToPx(
+            value, context.resources.displayMetrics.density,
+        ).coerceAtLeast(1)
 
     private companion object {
         const val PAD_DP = 12

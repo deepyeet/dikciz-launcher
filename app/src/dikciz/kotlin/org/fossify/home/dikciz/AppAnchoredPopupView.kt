@@ -18,10 +18,10 @@ import kotlin.math.roundToInt
 /**
  * P2.2-T2 Layer 1 anchored popup. Geometry is a pure helper
  * ([AppActionPopupAnchorCalculator]); this view only renders the
- * [AppAnchoredPopupModel] it is handed. Token note: P2.1
- * `LauncherDesignTokens` is not on this base (main 53e6ac5), so sizes
- * are named constants here mirroring the spec (48dp targets, 32dp
- * header icon, 14sp title) for a mechanical swap after P2.1 merges.
+ * [AppAnchoredPopupModel] it is handed. Touch targets and dp
+ * conversion come from P2.1 `LauncherDesignTokens`; header
+ * icon/title (32dp/14sp) have no token surface yet and stay
+ * named constants here.
  */
 internal object AppActionPopupAnchorCalculator {
     data class Placement(
@@ -96,6 +96,18 @@ internal class AppAnchoredPopupView(
         }
         headerView = buildHeader()
         column.addView(headerView)
+        noticeText()?.let { notice ->
+            column.addView(
+                TextView(context).apply {
+                    text = notice
+                    textSize = QUICK_TEXT_SP
+                    setTextColor(DikcizUiStyle.MUTED)
+                    setPadding(0, 0, 0, dp(HEADER_BOTTOM_DP))
+                    importantForAccessibility =
+                        IMPORTANT_FOR_ACCESSIBILITY_NO
+                },
+            )
+        }
         model.shortcuts.forEachIndexed { index, shortcut ->
             column.addView(shortcutRow(index, shortcut))
         }
@@ -121,9 +133,12 @@ internal class AppAnchoredPopupView(
         val header = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            contentDescription = context.getString(
-                R.string.frecency_app_menu_title, model.label,
-            )
+            contentDescription = listOfNotNull(
+                context.getString(
+                    R.string.frecency_app_menu_title, model.label,
+                ),
+                noticeText(),
+            ).joinToString(". ")
             isFocusable = true
             setPadding(0, 0, 0, dp(HEADER_BOTTOM_DP))
         }
@@ -274,12 +289,34 @@ internal class AppAnchoredPopupView(
             },
         )
 
+    /** Locked/safe/work notice (A-14: never silent). */
+    private fun noticeText(): String? {
+        val parts = mutableListOf<String>()
+        if (model.isWorkProfile) {
+            parts += context.getString(
+                R.string.frecency_app_menu_work_profile,
+            )
+        }
+        if (model.isSafeMode) {
+            parts += context.getString(
+                R.string.frecency_app_menu_safe_mode,
+            )
+        } else if (model.isPageLocked) {
+            parts += context.getString(
+                R.string.frecency_app_menu_page_locked,
+            )
+        }
+        return parts.takeIf { it.isNotEmpty() }
+            ?.joinToString(" · ")
+    }
+
     private fun dp(value: Int): Int =
-        (value * resources.displayMetrics.density).roundToInt()
-            .coerceAtLeast(1)
+        LauncherDesignTokens.dpToPx(
+            value, resources.displayMetrics.density,
+        ).coerceAtLeast(1)
 
     companion object {
-        const val TARGET_DP = 48
+        val TARGET_DP: Int = LauncherDesignTokens.MINIMUM_TOUCH_DP
         const val HEADER_ICON_DP = 32
         const val HEADER_TEXT_SP = 14f
         const val POPUP_WIDTH_DP = 320

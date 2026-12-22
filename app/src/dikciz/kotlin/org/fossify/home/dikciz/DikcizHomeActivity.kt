@@ -6431,16 +6431,13 @@ class DikcizHomeActivity : Activity() {
                 },
             )
             // Explicit menu action: touch long-press arms
-            // drag, accessibility must not (P2.1). Only when
-            // drag exists: drag is null on a locked
-            // page/widget or in safe mode, where touch has
-            // no member menu and accessibility must not
-            // offer move/remove either.
-            if (drag != null) {
-                DikcizAccessibilityActions.installAppActionsAction(this) {
-                    showAppGroupMemberMenu(pageID, widget, application)
-                    true
-                }
+            // drag, accessibility must not (P2.1). Always
+            // installed (P2.2): locked/safe (drag == null)
+            // touch opens the popup editing-disabled, so
+            // TalkBack gets the same popup, anchored here.
+            DikcizAccessibilityActions.installAppActionsAction(this) {
+                openMemberMenu()
+                true
             }
             registerAutomationView(appGroupMemberSemanticID(widget.id, component), this)
         }
@@ -6687,12 +6684,15 @@ class DikcizHomeActivity : Activity() {
         }
         view.setOnClickListener { launchAppTile(widget, component) }
         // TalkBack parity with touch long-press on the tile
-        // frame (widget edit actions), labeled (P2.1).
-        DikcizAccessibilityActions.installAppActionsAction(
-            view,
-            label = "Widget actions",
-        ) {
-            showWidgetEditActions(widget, view)
+        // frame (P2.2 unified popup; widget edit is its
+        // More > Edit tile row). Page lock read at
+        // invocation; widget lock is OR-ed in the host.
+        DikcizAccessibilityActions.installAppActionsAction(view) {
+            showHomeTileAppMenu(
+                widget,
+                view,
+                homeConfiguration?.selectedPage()?.locked == true,
+            )
             true
         }
     }
@@ -10595,8 +10595,27 @@ class DikcizHomeActivity : Activity() {
             editingEnabled = isEnabled && !isEditingLocked &&
                 !isSafeMode
             onLaunch = { entry ->
-                ComponentName.unflattenFromString(entry.component)
-                    ?.let { launchExplicitComponent(it) }
+                // Work-profile tile must launch the work copy,
+                // not the personal component (P2.2).
+                val component = ComponentName
+                    .unflattenFromString(entry.component)
+                if (component != null) {
+                    if (entry.userSerialNumber !=
+                        AppTargetKey.PERSONAL_USER_SERIAL
+                    ) {
+                        AppShortcutFetcher.launchApp(
+                            this@DikcizHomeActivity,
+                            AppTargetKey(
+                                entry.component,
+                                component.packageName,
+                                entry.userSerialNumber,
+                            ),
+                            null,
+                        )
+                    } else {
+                        launchExplicitComponent(component)
+                    }
+                }
             }
             onTileMenu = { entry, tile ->
                 val component = ComponentName.unflattenFromString(

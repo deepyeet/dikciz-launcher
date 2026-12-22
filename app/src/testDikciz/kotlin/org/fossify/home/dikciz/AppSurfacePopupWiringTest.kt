@@ -65,6 +65,52 @@ class AppSurfacePopupWiringTest {
     }
 
     @Test
+    fun talkBackActionsMatchTouchPopupRouting() {
+        // P2.1 a11y actions composed with P2.2 popup: every
+        // surface's App actions opens the same popup touch
+        // long-press opens, locked/safe included (A-14).
+        val categories = source("DikcizCategoriesWidgetView.kt")
+        assertTrue(categories.contains("onTileMenu(entry, tile)"))
+        assertFalse(categories.contains("onTileMenu(entry)"))
+        val activity = source("DikcizHomeActivity.kt")
+        assertTrue(activity.contains("openMemberMenu()"))
+        assertFalse(
+            activity.contains(
+                "showAppGroupMemberMenu(pageID, widget, application)",
+            ),
+        )
+        assertTrue(activity.contains("showHomeTileAppMenu("))
+        assertFalse(activity.contains("label = \"Widget actions\""))
+    }
+
+    @Test
+    fun commandSheetPopupAnchorsToCapturedBoundsNotDeadDialog() {
+        val dialogs = source("DikcizSettingsDialogs.kt")
+        assertTrue(dialogs.contains("anchorBounds = bounds"))
+        assertFalse(dialogs.contains("anchorView = this,"))
+    }
+
+    @Test
+    fun categoriesWorkTileLaunchesWorkCopy() {
+        val activity = source("DikcizHomeActivity.kt")
+        val launch = activity.substringAfter("onLaunch = { entry ->")
+            .substringBefore("onTileMenu = { entry, tile ->")
+        assertTrue(launch.contains("entry.userSerialNumber"))
+        assertTrue(launch.contains("AppShortcutFetcher.launchApp"))
+    }
+
+    @Test
+    fun disabledRowsAndDismissFocusAreGuarded() {
+        val controller = source("AppActionSheetController.kt")
+        assertTrue(controller.contains("if (!item.enabled)"))
+        assertTrue(controller.contains("model.shortcutPinEnabled"))
+        assertTrue(controller.contains("suppressFocusRestore"))
+        assertTrue(controller.contains("currentRequest === request"))
+        val sheet = source("AppFrecencyMoreSheet.kt")
+        assertTrue(sheet.contains("if (!item.enabled)"))
+    }
+
+    @Test
     fun workProfileKeysAndBridgeContractPresent() {
         val bridge = source("DikcizBridgeCommands.kt")
         assertTrue(bridge.contains("\"userSerial\""))

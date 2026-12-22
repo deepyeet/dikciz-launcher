@@ -38,6 +38,7 @@ internal class AppActionSheetController(
     private var moreSheet: AppFrecencyMoreSheet? = null
     private var anchorView: View? = null
     private var currentRequest: AppActionRequest? = null
+    private var suppressFocusRestore: Boolean = false
 
     val isShowing: Boolean
         get() = popup?.isShowing == true || moreSheet != null
@@ -48,6 +49,9 @@ internal class AppActionSheetController(
      * Any prior popup/sheet is dismissed first.
      */
     fun show(request: AppActionRequest, anchorView: View?) {
+        // No live anchor = no window to attach to; bail before
+        // building/registering a detached popup view.
+        val host = anchorView ?: return
         dismissAll(restoreFocus = false)
         currentRequest = request
         this.anchorView = anchorView
@@ -62,11 +66,18 @@ internal class AppActionSheetController(
                 callbacks.onShortcut(request, shortcut)
             },
             onShortcutPin = { shortcut ->
-                dismissAll(restoreFocus = false)
-                callbacks.onShortcutPin(request, shortcut)
+                // performClick/a11y-click bypass isEnabled;
+                // locked/safe pin must stay inert.
+                if (model.shortcutPinEnabled) {
+                    dismissAll(restoreFocus = false)
+                    callbacks.onShortcutPin(request, shortcut)
+                }
             },
             onQuickAction = { item ->
-                if (item.action == AppQuickAction.MORE) {
+                if (!item.enabled) {
+                    // Disabled (locked/safe) rows stay inert
+                    // even via performClick/a11y-click.
+                } else if (item.action == AppQuickAction.MORE) {
                     showMore(request)
                 } else {
                     dismissAll(restoreFocus = false)
@@ -75,7 +86,6 @@ internal class AppActionSheetController(
             },
         )
         popupView = view
-        val host = anchorView ?: return
         val metrics = context.resources.displayMetrics
         val widthPx = minOf(
             dp(AppAnchoredPopupView.POPUP_WIDTH_DP),
@@ -116,6 +126,13 @@ internal class AppActionSheetController(
                 if (popup === this) {
                     popup = null
                     popupView = null
+                    // Back/outside-tap dismissals restore
+                    // TalkBack focus to the anchor too, not
+                    // only programmatic dismissAll. When a
+                    // replacement popup/sheet follows, its
+                    // header focus post is queued after this
+                    // restore post and wins.
+                    if (!suppressFocusRestore) restoreAnchorFocus()
                 }
                 onVisibilityChanged()
             }
@@ -152,7 +169,9 @@ internal class AppActionSheetController(
     }
 
     private fun showMore(request: AppActionRequest) {
+        suppressFocusRestore = true
         popup?.dismiss()
+        suppressFocusRestore = false
         popup = null
         popupView = null
         val sheet = AppFrecencyMoreSheet(
@@ -176,19 +195,23 @@ internal class AppActionSheetController(
     }
 
     fun updateWhy(request: AppActionRequest, whyText: String?) {
-        if (currentRequest?.target == request.target) {
+        // Identity, not just target: a stale why from a prior
+        // opening of the same app must not fill a new sheet.
+        if (currentRequest === request) {
             moreSheet?.updateWhy(whyText)
         }
     }
 
     fun dismissAll(restoreFocus: Boolean = true) {
-        val hadPopup = popup?.isShowing == true
+        // The popup dismiss listener restores focus unless
+        // suppressed here (replacement/action routing).
+        suppressFocusRestore = !restoreFocus
         popup?.dismiss()
+        suppressFocusRestore = false
         popup = null
         popupView = null
         moreSheet?.dismiss()
         moreSheet = null
-        if (restoreFocus && hadPopup) restoreAnchorFocus()
     }
 
     private fun restoreAnchorFocus() {
@@ -222,8 +245,9 @@ internal class AppActionSheetController(
     }
 
     private fun dp(value: Int): Int =
-        (value * context.resources.displayMetrics.density).roundToInt()
-            .coerceAtLeast(1)
+        LauncherDesignTokens.dpToPx(
+            value, context.resources.displayMetrics.density,
+        ).coerceAtLeast(1)
 
     private companion object {
         const val MIN_WIDTH_DP = 240

@@ -118,6 +118,10 @@ internal data class AppAnchoredPopupModel(
     val shortcutPinEnabled: Boolean,
     val quickActions: List<AppQuickActionItem>,
     val contextualChip: AppQuickActionItem?,
+    /** A-14 notice: why editing is disabled, if it is. */
+    val isPageLocked: Boolean = false,
+    val isSafeMode: Boolean = false,
+    val isWorkProfile: Boolean = false,
 )
 
 internal data class AppFrecencyMoreModel(
@@ -230,6 +234,9 @@ internal object AppActionMenuBuilder {
             shortcutPinEnabled = !editingBlocked,
             quickActions = quick,
             contextualChip = chip,
+            isPageLocked = request.isPageLocked,
+            isSafeMode = request.isSafeMode,
+            isWorkProfile = request.target.isWorkProfile,
         )
     }
 

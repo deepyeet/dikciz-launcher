@@ -109,6 +109,27 @@ class HtmlWidgetAppMenuBridgeTest {
     }
 
     @Test
+    fun workSerialNeedsSerializedCatalogueKey() {
+        // Bare component in the catalogue proves only the
+        // personal copy; a work serial must match #u<serial>.
+        val work = HtmlWidgetAppMenuBridge.parse(
+            payload(userSerial = 10),
+        )!!
+        assertFalse(
+            HtmlWidgetAppMenuBridge.matchesCatalogue(
+                work, setOf("com.example.app/.Main"), emptySet(),
+            ),
+        )
+        assertTrue(
+            HtmlWidgetAppMenuBridge.matchesCatalogue(
+                work,
+                setOf("com.example.app/.Main#u10"),
+                emptySet(),
+            ),
+        )
+    }
+
+    @Test
     fun frecencyAndDikcizAliasesShareOpenAppMenu() {
         // page-api.js assigns one frozen object to both names;
         // pin the contract in source so the alias cannot drift.

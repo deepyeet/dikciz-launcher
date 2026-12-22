@@ -120,8 +120,11 @@ internal object HtmlWidgetAppMenuBridge {
     ): Boolean {
         val target = payload.targetKey()
         val known = if (target != null) {
+            // Bare component only proves the personal copy; a
+            // work serial must match its serialized key.
             target.serializedKey() in catalogueKeys ||
-                target.componentName in catalogueKeys
+                (!target.isWorkProfile &&
+                    target.componentName in catalogueKeys)
         } else {
             catalogueKeys.any { entry ->
                 AppTargetKey.parse(entry)?.let { key ->
