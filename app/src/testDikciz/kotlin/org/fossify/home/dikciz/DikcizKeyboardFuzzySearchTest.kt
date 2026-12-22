@@ -414,6 +414,70 @@ class DikcizKeyboardFuzzySearchTest {
     }
 
     @Test
+    fun fatFingerInsertionLengthGatePin() {
+        // R-B3 pin (E6-ADJUDICATION-P5B): the C3 hardening
+        // requires term length >= 5 and a QWERTY neighbour of
+        // the previous or next query char for a fat-finger
+        // insertion. Valid long insertions still match at
+        // exact scores (y brushed next to t in reddiyt, u
+        // brushed next to i in geminui)...
+        assertEquals(
+            124,
+            DikcizFuzzySearch.appScore(
+                "reddiyt", "Reddit", "com.reddit.frontpage",
+            ),
+        )
+        assertEquals(
+            124,
+            DikcizFuzzySearch.appScore(
+                "geminui", "Gemini",
+                "com.google.android.apps.bard",
+            ),
+        )
+        // ...while the 4-char camz trap stays rejected.
+        assertNull(
+            DikcizFuzzySearch.appScore("camz", "Cam", "com.example.cam"),
+        )
+        assertNull(
+            DikcizFuzzySearch.appScore(
+                "camz", "Camera", "com.google.android.GoogleCamera",
+            ),
+        )
+    }
+
+    @Test
+    fun packageGateMarginContiguousPin() {
+        // R-B3 pin (E6-ADJUDICATION-P5B): the package gate
+        // margin (+4 when some term has >= 4 chars) kills
+        // scattered package-subsequence leaks without
+        // breaking legitimate contiguous package queries,
+        // which clear the floor by a wide margin.
+        assertEquals(
+            122,
+            DikcizFuzzySearch.appScore(
+                "fossify", "Files", "org.fossify.filemanager",
+            ),
+        )
+        assertEquals(
+            122,
+            DikcizFuzzySearch.appScore(
+                "mozilla", "Firefox", "org.mozilla.firefox",
+            ),
+        )
+        assertEquals(
+            59,
+            DikcizFuzzySearch.appScore(
+                "bard", "Gemini", "com.google.android.apps.bard",
+            ),
+        )
+        assertNull(
+            DikcizFuzzySearch.appScore(
+                "plok", "Pushover", "net.superblock.pushover",
+            ),
+        )
+    }
+
+    @Test
     fun exactPrefixSubstringPackageOrdering() {
         val apps = listOf(
             app("Photos", "com.cam.photos"),

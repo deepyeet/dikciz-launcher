@@ -710,7 +710,7 @@
    "id": "garb-c2-05-ujik"
   },
   {
-   "reason": "P5b window channel admits this keyboard walk on 1 app (wsx->Waze / ijn->Kindle); FP_C1C2 budget still met (41/22528), desired unchanged",
+   "reason": "P5b window channel admits this keyboard walk on 1 app (wsx->Waze); FP_C1C2 budget still met (43/22528), desired unchanged",
    "targetAdd": "P5b-Add5",
    "id": "garb-c2-10-wsx"
   },
@@ -730,7 +730,7 @@
    "id": "garb-c2-13-okm"
   },
   {
-   "reason": "P5b window channel admits this keyboard walk on 1 app (wsx->Waze / ijn->Kindle); FP_C1C2 budget still met (41/22528), desired unchanged",
+   "reason": "P5b window channel admits this keyboard walk on 1 app (ijn->Kindle); FP_C1C2 budget still met (43/22528), desired unchanged",
    "targetAdd": "P5b-Add5",
    "id": "garb-c2-14-ijn"
   },

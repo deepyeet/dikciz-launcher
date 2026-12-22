@@ -728,8 +728,11 @@ internal object DikcizFuzzySearch {
         // states (subCount 0..4 x transpCount 0..1 x radius
         // class 0..2). The radius class is load-bearing:
         // 3-substitution 5-6 char windows require every
-        // substitution inside the tight 1.15 radius even though
-        // 2-substitution windows may use the wide 1.45 radius,
+        // substitution inside the tight 1.25 radius
+        // (WINDOW_TIGHT, the QWERTY row stagger; the
+        // gap-substitution radius stays decoupled at 1.15)
+        // even though 2-substitution windows may use the
+        // wide 1.45 radius,
         // and exact-initial 3-char windows allow at most one
         // substitution beyond 1.00 (see scoreWindow).
         val windowDp: IntArray =

@@ -2088,7 +2088,7 @@
    },
    "baselineExpectation": {
     "status": "KNOWN_FAIL",
-    "reason": "P5b window channel admits this keyboard walk on 1 app (wsx->Waze / ijn->Kindle); FP_C1C2 budget still met (41/22528), desired unchanged",
+    "reason": "P5b window channel admits this keyboard walk on 1 app (wsx->Waze); FP_C1C2 budget still met (43/22528), desired unchanged",
     "targetAdd": "P5b-Add5"
    },
    "gateClass": "P5B_GATE",
@@ -2160,7 +2160,7 @@
    },
    "baselineExpectation": {
     "status": "KNOWN_FAIL",
-    "reason": "P5b window channel admits this keyboard walk on 1 app (wsx->Waze / ijn->Kindle); FP_C1C2 budget still met (41/22528), desired unchanged",
+    "reason": "P5b window channel admits this keyboard walk on 1 app (ijn->Kindle); FP_C1C2 budget still met (43/22528), desired unchanged",
     "targetAdd": "P5b-Add5"
    },
    "gateClass": "P5B_GATE",
