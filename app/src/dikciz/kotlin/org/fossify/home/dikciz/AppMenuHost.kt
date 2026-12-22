@@ -19,7 +19,7 @@ import org.fossify.home.R
  * funnels through [showAppMenu]; the old 13-row dialog and the
  * 2-button command-sheet dialog are retired.
  */
-internal class AppMenuContext(
+internal class AppMenuHost(
     val application: DikcizLaunchableApp,
     val onEdit: (() -> Unit)? = null,
     val onRemove: (() -> Unit)? = null,
@@ -27,7 +27,7 @@ internal class AppMenuContext(
     val onMoveToPage: (() -> Unit)? = null,
 )
 
-internal var DikcizHomeActivity.appMenuContext: AppMenuContext?
+internal var DikcizHomeActivity.appMenuContext: AppMenuHost?
     get() = appMenuContextHolder
     set(value) {
         appMenuContextHolder = value
@@ -150,7 +150,7 @@ internal fun DikcizHomeActivity.showAppMenu(
             HapticFeedbackConstants.LONG_PRESS,
         )
     }
-    appMenuContext = AppMenuContext(
+    appMenuContext = AppMenuHost(
         application, onEdit, onRemove, onCategoryMove, onMoveToPage,
     )
     val target = application.targetKey()

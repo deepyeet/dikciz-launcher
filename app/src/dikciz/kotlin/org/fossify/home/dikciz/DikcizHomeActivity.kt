@@ -236,7 +236,7 @@ class DikcizHomeActivity : Activity() {
     internal val privilegedShell = DikcizPrivilegedShell()
     internal val automationViews = mutableMapOf<String, View>()
     internal var appActionSheetController: AppActionSheetController? = null
-    internal var appMenuContextHolder: AppMenuContext? = null
+    internal var appMenuContextHolder: AppMenuHost? = null
     internal val cachedPageAutomationViews = mutableMapOf<String, Map<String, View>>()
     internal val cachedPageCanvases = mutableMapOf<String, DikcizPageGridLayout>()
     private val cachedPageModels = mutableMapOf<String, HomePage>()
