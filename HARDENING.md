@@ -39,7 +39,7 @@ of enablement; renaming resets it), accessibility view IDs,
 `data-dikciz-*` attributes and theme IDs. Everything user-visible
 says Frecency.
 
-## 0.100.0-0.109.0
+## 0.100.0-0.110.0
 
 - 0.100.0: Tasker config writes (`taskerPut`/`taskerDelete`/
   `taskerImport`, 190 -> 193 tools) behind a separate phone-only
@@ -246,6 +246,26 @@ says Frecency.
   unchanged, no grant-bundle widening). Built and unit-tested
   off-device; physical-device acceptance is still owed for
   0.93-0.109.0.
+- 0.110.0: contiguous-window typo search channel (P5b Add 5)
+  in native search and the HTML frecency-apps scorer
+  (parity 100/100, eval JS 104/104 ledger empty), plus C3
+  hardening (gap-substitution 1.15/no word-initial, typo
+  fallback word length >= 4, fat-finger insertion >= 5
+  neighbour-gated, package margin +4). Locked-corpus
+  results: desired 400/541, held-out window top-1 0.7264
+  vs 0.75 target NOT met (re-locked floor >= 0.7200, E6
+  adjudication 2026-12-22), feni permanent KNOWN_FAIL with
+  FairEmail installed (69 > Gemini 63), FP_C1 0,
+  FP_C1C2 43/22528, C3 0/48, cap violations 0. Starter
+  config embedded script re-synced verbatim; activation
+  pin recomputed (script 102,674 B, under the 262,144 B
+  loader cap). Discovery snapshot (bridge userSerial)
+  still owed from a 0.109.0/0.110.0 install, not faked.
+  No new Android permissions, components or tools (merged
+  manifest unchanged at 21 permissions / 20 components;
+  195 tools unchanged, no grant-bundle widening). Built
+  and unit-tested off-device; physical-device acceptance
+  is still owed for 0.93-0.110.0.
 
 ## Auth and listeners
 - Remote auth fails closed: no password configured, or auth disabled, means

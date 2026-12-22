@@ -9,6 +9,44 @@ nav_order: 10
 
 ## [Unreleased]
 
+## [0.110.0] - 2026-12-22
+
+### Added
+
+- **Contiguous-window typo search channel (P5b Add 5)**: short
+  mistyped queries now align to a contiguous window inside a
+  label word with QWERTY-geometry substitution costs
+  (tight radius 1.25, wide 1.45), competing with the existing
+  sequence/initialism channels in both native search and the
+  HTML `frecency-apps` widget scorer (Kotlin/JS parity
+  100/100, eval JS parity 104/104, divergence ledger empty).
+  Measured on the locked 541-case eval corpus: desired PASS
+  223 -> 400/541, dev window top-1 0.7679, garbage
+  FP_C1 0/12288, FP_C1C2 43/22528, C3 trap violations 0/48
+  (camz/plok/Nuse class), cap violations 0, latency median
+  592us. C3 hardening rides along: gap-substitution radius
+  1.15 with no word-initial landing, typo fallback word
+  length >= 4, fat-finger insertion term length >= 5 with
+  neighbour gate, package gate margin +4 for 4+ char terms.
+  **Honest shortfalls, re-locked by E6 adjudication
+  (2026-12-22), desired assertions unchanged:** held-out
+  window top-1 measured **0.7264 (154/212) vs the 0.75
+  target — NOT met** (short 5 cases; dev/held-out gap
+  0.0414); re-locked as snapshot-exact 0.7264 plus a
+  regression floor of >= 0.7200 rather than tuning against
+  the known held-out set. `feni` is a permanent known fail
+  when FairEmail is installed (FairEmail 69 > Gemini 63;
+  Gemini is #2 on fen/feni, #1 from fenim/fenimi; without
+  FairEmail the fen family is 5/5 Gemini). No new Android
+  permissions, components or tools (195 tools, 21 merged
+  permissions unchanged). **Discovery snapshot still owed:**
+  the generated command reference does not yet carry the
+  bridge `userSerial` field from 0.109.0 — it needs a fresh
+  discovery capture from a phone running 0.109.0/0.110.0,
+  then regeneration; reminder stays at the top of the
+  backlog. Physical-device acceptance is still owed for
+  0.93-0.110.0.
+
 ## [0.109.0] - 2026-12-22
 
 ### Added
