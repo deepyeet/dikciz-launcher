@@ -508,10 +508,12 @@
    "desiredTop1": "Gemini",
    "desiredInTop3": null,
    "mustNotAppear": [],
-   "baseline": "known-fail",
-   "baselineTop3": [],
-   "gate": "p5b-gate",
-   "note": ""
+   "baseline": "pass",
+   "baselineTop3": [
+    "Gemini"
+   ],
+   "gate": "blocking-now",
+   "note": "Kotlin passes via whole-word typo fallback; JS parity scorer returns no match (parity scope excludes fallback) - recorded divergence"
   },
   {
    "id": "eval-027",
