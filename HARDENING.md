@@ -39,7 +39,7 @@ of enablement; renaming resets it), accessibility view IDs,
 `data-dikciz-*` attributes and theme IDs. Everything user-visible
 says Frecency.
 
-## 0.100.0-0.110.0
+## 0.100.0-0.111.0
 
 - 0.100.0: Tasker config writes (`taskerPut`/`taskerDelete`/
   `taskerImport`, 190 -> 193 tools) behind a separate phone-only
@@ -266,6 +266,26 @@ says Frecency.
   195 tools unchanged, no grant-bundle widening). Built
   and unit-tested off-device; physical-device acceptance
   is still owed for 0.93-0.110.0.
+- 0.111.0: P5b Add 6/Add 4 groundwork merged after AN-F1
+  (gate 1060/1060, ranking parity 102/102, pure-212
+  held-out window top-1 0.7500, FP_C1 0, FP_C1C2 43,
+  C3 0/48). Live on shipped rankers: 5-class ordering
+  (exact 0 < prefix/user-alias 1 < strong literal 2 <
+  catalog 3 < weak literal 4) and 2-slope prior
+  compression (R=9..15 -> 8+(R-8)/3, cap <= 12).
+  Catalog-alias (852-package curated-seed asset) and
+  new-install inputs are inert in shipped surfaces until
+  AN-W1 Surface Integration wiring (hard pre-release
+  gate); AN-PR1 (F-Droid/Wikidata provenance cross-check
+  + independent D-heldout-v2) is also a hard pre-release
+  gate — no D-heldout 8/8 claim, the 8 synonym cases are
+  Dev cases. Discovery snapshot (bridge userSerial)
+  still owed from a 0.109.0-0.111.0 install, not faked.
+  No new Android permissions, components or tools (merged
+  manifest unchanged at 21 permissions / 20 components;
+  195 tools unchanged, no grant-bundle widening). Built
+  and unit-tested off-device; physical-device acceptance
+  is still owed for 0.93-0.111.0.
 
 ## Auth and listeners
 - Remote auth fails closed: no password configured, or auth disabled, means

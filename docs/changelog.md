@@ -9,6 +9,45 @@ nav_order: 10
 
 ## [Unreleased]
 
+## [0.111.0] - 2026-12-22
+
+### Changed
+
+- **5-class search ordering + 2-slope prior compression
+  live (P5b Add 6/Add 4 groundwork, AN-F1)**: shipped
+  rankers (native search and the HTML `frecency-apps`
+  scorer, parity 102/102) now order exact (0) < prefix /
+  user-alias (1) < strong literal fuzzy (2: score >= 64 or
+  anchored window >= 52) < catalog alias (3) < weak literal
+  fuzzy (4), and prior bonuses compress above R=8
+  (`8 + (R-8)/3`, capped <= 12). Measured on the locked
+  corpus: desired 440/557, pure-212 held-out window top-1
+  **0.7500 (159/212)**, FP_C1 0, FP_C1C2 43/22528, C3
+  0/48, cap violations 0, Recall@5 0.9306 -> 0.9370,
+  MRR 0.8159 -> 0.8146, latency median 694us.
+- **Catalog aliases and new-install boost are NOT live in
+  shipped surfaces yet**: the Tier 2.5 catalog asset
+  (852 packages, curated-seed provenance only) and the
+  new-install tracker are merged and unit/eval-tested
+  (Cat D 24/24 plus 8 Dev synonym cases, new-install
+  replay 4/4 in harness), but HomeActivity/drawer do not
+  consume them until P5b Surface Integration wiring
+  (**AN-W1**, hard pre-release gate). No "D-heldout 8/8"
+  claim: those 8 synonym cases are Dev cases; an
+  independent D-heldout-v2 plus F-Droid/Wikidata
+  provenance cross-check is **AN-PR1**, also a hard
+  pre-release gate. Eval JS parity 103 cases, divergence
+  ledger empty, with 1 verified
+  `CATALOG_ALIAS_KOTLIN_ONLY` exclusion. No new Android
+  permissions, components or tools (195 tools, 21 merged
+  permissions unchanged). **Discovery snapshot still
+  owed:** the generated command reference does not yet
+  carry the bridge `userSerial` field from 0.109.0 — it
+  needs a fresh discovery capture from a phone running
+  0.109.0-0.111.0, then regeneration; reminder stays at
+  the top of the backlog. Physical-device acceptance is
+  still owed for 0.93-0.111.0.
+
 ## [0.110.0] - 2026-12-22
 
 ### Added
