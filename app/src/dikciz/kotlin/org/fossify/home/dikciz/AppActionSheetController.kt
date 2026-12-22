@@ -125,8 +125,10 @@ internal class AppActionSheetController(
         // screen by the host window's own screen offset.
         val hostScreen = IntArray(2)
         host.getLocationOnScreen(hostScreen)
-        val windowOffsetX = hostScreen[0] - host.left
-        val windowOffsetY = hostScreen[1] - host.top
+        val hostInWindow = IntArray(2)
+        host.getLocationInWindow(hostInWindow)
+        val windowOffsetX = hostScreen[0] - hostInWindow[0]
+        val windowOffsetY = hostScreen[1] - hostInWindow[1]
         window.showAtLocation(
             host,
             android.view.Gravity.NO_GRAVITY,
