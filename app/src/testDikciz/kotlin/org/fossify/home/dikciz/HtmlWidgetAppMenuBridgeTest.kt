@@ -143,4 +143,65 @@ class HtmlWidgetAppMenuBridgeTest {
         assertTrue(api.contains("openAppMenu"))
         assertTrue(api.contains("\"openAppMenu\""))
     }
+
+    @Test
+    fun bridgeClaimBeforeNativeLongPressSuppressesWidgetEdit() {
+        // P2.2-F3 (1): claim taken synchronously on bridge
+        // thread, before any UI post runs, suppresses native.
+        val claim = HtmlAppMenuGestureClaim()
+        val gesture = claim.onTouchDown()
+        val claimed = claim.claimCurrentGesture()
+        assertEquals(gesture, claimed)
+        assertTrue(claim.isClaimed(gesture))
+        assertTrue(claim.suppressNativeLongPress(gesture))
+        assertFalse(claim.nativeFiredFor(gesture))
+    }
+
+    @Test
+    fun delayedValidClaimAfterNativeFireSupersedesWidgetEdit() {
+        // P2.2-F3 (2): native fired first (extreme lag), valid
+        // bridge call for same gesture must dismiss widget-edit
+        // before app popup (single-overlay; host order pinned
+        // in AppSurfacePopupWiringTest).
+        val claim = HtmlAppMenuGestureClaim()
+        val gesture = claim.onTouchDown()
+        assertFalse(claim.suppressNativeLongPress(gesture))
+        claim.recordNativeLongPress(gesture)
+        val claimed = claim.claimCurrentGesture()
+        assertEquals(gesture, claimed)
+        assertTrue(claim.nativeFiredFor(claimed))
+    }
+
+    @Test
+    fun invalidClaimReleasesAndDoesNotSupersede() {
+        // P2.2-F3 (3): validation failure clears the claim;
+        // host returns false before any dismissal (wiring pin).
+        val claim = HtmlAppMenuGestureClaim()
+        val gesture = claim.onTouchDown()
+        claim.recordNativeLongPress(gesture)
+        claim.claimCurrentGesture()
+        claim.clearClaimIf(gesture)
+        assertFalse(claim.isClaimed(gesture))
+        assertFalse(claim.suppressNativeLongPress(gesture))
+        // Clearing a stale seq never clears a newer claim.
+        val next = claim.onTouchDown()
+        claim.claimCurrentGesture()
+        claim.clearClaimIf(gesture)
+        assertTrue(claim.isClaimed(next))
+    }
+
+    @Test
+    fun nextTouchDownResetsClaimForEmptyBackgroundHold() {
+        // P2.2-F3 (4): subsequent ACTION_DOWN increments seq;
+        // empty-background hold (no openAppMenu) opens
+        // widget-edit cleanly.
+        val claim = HtmlAppMenuGestureClaim()
+        val first = claim.onTouchDown()
+        claim.claimCurrentGesture()
+        val second = claim.onTouchDown()
+        assertTrue(second > first)
+        assertFalse(claim.isClaimed(second))
+        assertFalse(claim.suppressNativeLongPress(second))
+        assertFalse(claim.nativeFiredFor(second))
+    }
 }

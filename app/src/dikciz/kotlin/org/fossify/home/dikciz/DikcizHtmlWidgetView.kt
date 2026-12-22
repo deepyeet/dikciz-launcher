@@ -50,7 +50,8 @@ internal class DikcizHtmlWidgetView(
     private val onAppMenuRequested: (
         HtmlWidgetAppMenuBridge.Payload,
         AppAnchorBounds,
-    ) -> Boolean = { _, _ -> false },
+        Boolean,
+    ) -> Boolean = { _, _, _ -> false },
 ) : FrameLayout(context) {
     @Volatile
     private var lastUserTouchUptimeMs: Long = 0L
@@ -59,10 +60,14 @@ internal class DikcizHtmlWidgetView(
     @Volatile
     private var appMenuHandledDownUptimeMs: Long = 0L
 
+    // P2.2-F3: synchronous bridge-thread gesture claim (N5).
+    private val appMenuGestureClaim = HtmlAppMenuGestureClaim()
+
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         lastUserTouchUptimeMs = SystemClock.uptimeMillis()
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             lastTouchDownUptimeMs = event.eventTime
+            appMenuGestureClaim.onTouchDown()
         }
         return super.dispatchTouchEvent(event)
     }
@@ -180,10 +185,16 @@ internal class DikcizHtmlWidgetView(
                 // P2.2: an app-cell menu already handled this
                 // exact touch; widget-edit must not also fire.
                 // Empty-background holds still open widget-edit.
+                val gestureSeq = appMenuGestureClaim.activeGestureSeq()
                 val appMenuHandled =
-                    appMenuHandledDownUptimeMs != 0L &&
-                        appMenuHandledDownUptimeMs == event.eventTime
-                if (!suppressed && !appMenuHandled) onLongClick()
+                    appMenuGestureClaim
+                        .suppressNativeLongPress(gestureSeq) ||
+                        (appMenuHandledDownUptimeMs != 0L &&
+                            appMenuHandledDownUptimeMs == event.eventTime)
+                if (!suppressed && !appMenuHandled) {
+                    appMenuGestureClaim.recordNativeLongPress(gestureSeq)
+                    onLongClick()
+                }
             }
         },
     )
@@ -931,10 +942,26 @@ internal class DikcizHtmlWidgetView(
             webHeightPx = webView.height,
         )
         val downUptime = lastTouchDownUptimeMs
+        // P2.2-F3: claim synchronously on this (bridge) thread
+        // BEFORE posting to the UI thread, so a native
+        // long-press firing during post latency is suppressed.
+        val gestureSeq = appMenuGestureClaim.claimCurrentGesture()
         post {
             if (isReleased) return@post
-            if (onAppMenuRequested(parsed, bounds)) {
+            // Single-overlay: if native widget-edit already
+            // fired for this same gesture (extreme lag), host
+            // dismisses it after validation, before showing the
+            // app popup. Invalid payload dismisses nothing and
+            // releases the claim.
+            val supersedesWidgetEdit =
+                appMenuGestureClaim.nativeFiredFor(gestureSeq)
+            if (onAppMenuRequested(
+                    parsed, bounds, supersedesWidgetEdit,
+                )
+            ) {
                 appMenuHandledDownUptimeMs = downUptime
+            } else {
+                appMenuGestureClaim.clearClaimIf(gestureSeq)
             }
         }
         return true

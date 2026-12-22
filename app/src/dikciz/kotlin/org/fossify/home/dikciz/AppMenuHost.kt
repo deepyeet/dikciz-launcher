@@ -382,6 +382,7 @@ internal fun DikcizHomeActivity.showHtmlAppMenu(
     widgetFrame: View,
     payload: HtmlWidgetAppMenuBridge.Payload,
     bounds: AppAnchorBounds,
+    supersedesWidgetEdit: Boolean = false,
 ): Boolean {
     val catalogue = launchableApps()
     val keys = catalogue.map { it.targetKey().serializedKey() }.toSet() +
@@ -398,6 +399,11 @@ internal fun DikcizHomeActivity.showHtmlAppMenu(
             (payload.componentName == null ||
                 candidate.componentString == payload.componentName)
     } ?: return false
+    // P2.2-F3 single-overlay invariant: validation succeeded
+    // and native widget-edit already fired for this gesture;
+    // dismiss it before the app popup opens (never both).
+    // Invalid payloads returned above without dismissing.
+    if (supersedesWidgetEdit) dismissWidgetEditActions()
     showAppMenu(
         application = application,
         surface = AppSurface.HTML_WIDGET_CELL,

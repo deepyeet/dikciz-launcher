@@ -1,6 +1,7 @@
 package org.fossify.home.dikciz
 
 import org.json.JSONObject
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * P2.2 pure bridge rules for `window.frecency.openAppMenu`
@@ -141,5 +142,56 @@ internal object HtmlWidgetAppMenuBridge {
             "${payload.packageName}/.Main", payload.userSerial,
         ) ?: return false
         return !probe.isHiddenBy(hidden)
+    }
+}
+
+/**
+ * P2.2-F3 (N5) gesture-sequence claim eliminating the HTML
+ * app-menu vs native widget-edit long-press race. The JS
+ * long-press fires at 350ms, native at ~400ms; bridge + UI-post
+ * latency routinely exceeds the 50ms headroom, so the claim is
+ * taken synchronously on the bridge thread before posting to
+ * the UI thread. Pure/atomics only: JVM-testable.
+ */
+internal class HtmlAppMenuGestureClaim {
+    val activeTouchGestureSeq = AtomicLong(0L)
+    val bridgeClaimedGestureSeq = AtomicLong(-1L)
+
+    @Volatile
+    var nativeLongPressGestureSeq: Long = -1L
+        private set
+
+    /** ACTION_DOWN: a new gesture supersedes any prior claim. */
+    fun onTouchDown(): Long = activeTouchGestureSeq.incrementAndGet()
+
+    fun activeGestureSeq(): Long = activeTouchGestureSeq.get()
+
+    /**
+     * Bridge thread, before UI post: claim the current gesture
+     * for a structurally plausible openAppMenu call.
+     */
+    fun claimCurrentGesture(): Long {
+        val gestureSeq = activeTouchGestureSeq.get()
+        bridgeClaimedGestureSeq.set(gestureSeq)
+        return gestureSeq
+    }
+
+    fun isClaimed(gestureSeq: Long): Boolean =
+        bridgeClaimedGestureSeq.get() == gestureSeq
+
+    /** Native long-press must not open widget-edit if claimed. */
+    fun suppressNativeLongPress(gestureSeq: Long): Boolean =
+        isClaimed(gestureSeq)
+
+    fun recordNativeLongPress(gestureSeq: Long) {
+        nativeLongPressGestureSeq = gestureSeq
+    }
+
+    fun nativeFiredFor(gestureSeq: Long): Boolean =
+        nativeLongPressGestureSeq == gestureSeq
+
+    /** Validation failed: release the claim, dismiss nothing. */
+    fun clearClaimIf(gestureSeq: Long) {
+        bridgeClaimedGestureSeq.compareAndSet(gestureSeq, -1L)
     }
 }

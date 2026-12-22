@@ -201,4 +201,36 @@ class AppSurfacePopupWiringTest {
         val bridge = source("HtmlWidgetAppMenuBridge.kt")
         assertTrue(bridge.contains("componentName.contains(\"#u\")"))
     }
+
+    @Test
+    fun htmlAppMenuClaimAndSingleOverlayWiring() {
+        // P2.2-F3 (N5): claim synchronously before UI post;
+        // native long-press checks claim; host dismisses
+        // widget-edit only after validation, before popup.
+        val view = source("DikcizHtmlWidgetView.kt")
+        val consume = view.substringAfter(
+            "private fun consumeAppMenu(",
+        ).substringBefore("private fun consumeContentHeight(")
+        assertTrue(
+            consume.indexOf("claimCurrentGesture()") in
+                0 until consume.indexOf("post {"),
+        )
+        assertTrue(view.contains("suppressNativeLongPress"))
+        assertTrue(view.contains("recordNativeLongPress"))
+        assertTrue(view.contains("appMenuGestureClaim.onTouchDown()"))
+        assertTrue(consume.contains("clearClaimIf(gestureSeq)"))
+        val host = source("AppMenuHost.kt")
+        val show = host.substringAfter(
+            "internal fun DikcizHomeActivity.showHtmlAppMenu(",
+        ).substringBefore("private const val HEADER_ICON_DP")
+        assertTrue(
+            show.indexOf("matchesCatalogue") <
+                show.indexOf("dismissWidgetEditActions()"),
+        )
+        assertTrue(
+            show.indexOf("dismissWidgetEditActions()") <
+                show.indexOf("showAppMenu("),
+        )
+        assertTrue(show.contains("if (supersedesWidgetEdit)"))
+    }
 }

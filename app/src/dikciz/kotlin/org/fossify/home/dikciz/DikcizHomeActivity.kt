@@ -5769,8 +5769,11 @@ class DikcizHomeActivity : Activity() {
                 { step, action ->
                     handleWidgetNextStep(step, action)
                 },
-                { payload, bounds ->
-                    showHtmlAppMenu(widget, widgetFrame, payload, bounds)
+                { payload, bounds, supersedesWidgetEdit ->
+                    showHtmlAppMenu(
+                        widget, widgetFrame, payload, bounds,
+                        supersedesWidgetEdit,
+                    )
                 },
             ),
             LinearLayout.LayoutParams(
