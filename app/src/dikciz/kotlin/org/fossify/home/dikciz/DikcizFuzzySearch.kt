@@ -15,6 +15,9 @@ internal enum class DikcizMatchChannel {
     PACKAGE_SEQUENCE,
     EXTRA_TEXT,
     OWNER_ALIAS,
+
+    /** Static catalog alias (Tier 2.5, integer tier 3). */
+    CATALOG_ALIAS,
 }
 
 /**
@@ -46,16 +49,36 @@ internal data class DikcizTextScoreComponents(
 /** Ranking-side components of a breakdown (tier + bounded priors). */
 internal data class DikcizRankingComponents(
     val tier: Int,
-    /** 0..8, Tier 2 only, computed on raw frecency. */
+    /** 0..8, Tier 2/2.5 only, computed on raw frecency. */
     val frecencyBonus: Int,
-    /** 0..7, Tier 2 only, computed on clamped context. */
+    /** 0..7, Tier 2/2.5 only, computed on clamped context. */
     val contextBonus: Int,
-    /** min(12, frecencyBonus + contextBonus). */
+    /** 2-slope saturated prior, always `<= 12 < 14`. */
     val priorBonus: Int,
     val pinIndex: Int?,
     /** Raw frecency * clamped context multiplier. */
     val effectiveFrecency: Double,
-)
+    /** 0..6 app-graph sub-score (Add 3 input, default 0). */
+    val graphBonus: Int = 0,
+    /** 0..5 per-query learning sub-score (default 0). */
+    val queryBonus: Int = 0,
+    /** 0..4 new-install sub-score (Add 4). */
+    val newInstallBonus: Int = 0,
+    /** Unsaturated sum of the five sub-scores, 0..30. */
+    val rawPriorSum: Int = frecencyBonus + contextBonus,
+) {
+    /** Diagnostic tier label (`TIER_2_5` for catalog aliases). */
+    val tierLabel: String
+        get() = if (tier == TIER_CATALOG_ALIAS) {
+            "TIER_2_5"
+        } else {
+            "TIER_$tier"
+        }
+
+    companion object {
+        const val TIER_CATALOG_ALIAS = 3
+    }
+}
 
 /**
  * Diagnostic score breakdown. Invariant:
@@ -69,7 +92,18 @@ internal data class DikcizSearchScoreBreakdown(
     val text: DikcizTextScoreComponents,
     val ranking: DikcizRankingComponents,
     val effectiveSearchScore: Int,
-)
+    /**
+     * The static catalog term that matched, when
+     * [channel] is [DikcizMatchChannel.CATALOG_ALIAS].
+     * Catalog terms are public constants; the raw user
+     * query is never recorded here.
+     */
+    val matchedAliasTerm: String? = null,
+) {
+    /** Human explainability line, or null when not an alias hit. */
+    fun aliasWhyLabel(): String? =
+        matchedAliasTerm?.let { "Matched alias '$it'" }
+}
 
 /**
  * Unified keyboard-aware app search scoring (drawer, categorized
@@ -170,6 +204,22 @@ internal object DikcizFuzzySearch {
     /** Gap-substitution radius cap (see scoreSequence). */
     const val GAP_SUB_MAX_DIST_X100 = 115
 
+    /** Catalog alias exact-phrase bonus (inside Tier 2.5). */
+    const val ALIAS_EXACT_BONUS = 32
+
+    /** Catalog alias prefix-phrase bonus (inside Tier 2.5). */
+    const val ALIAS_PREFIX_BONUS = 12
+
+    /**
+     * Strong/weak Tier 2 split against Tier 2.5: literal
+     * fuzzy at or above this score always outranks catalog
+     * aliases; below it, catalog aliases rank first. Window
+     * (anchored near-substring) matches are strong from the
+     * lower bound. See PreparedQuery.isStrongLiteral.
+     */
+    const val STRONG_LITERAL_MIN_SCORE = 64
+    const val WINDOW_STRONG_MIN_SCORE = 52
+
     const val TRANSPOSITION_PENALTY = 10
     const val DUPLICATION_PENALTY = 6
     const val ADJACENT_INSERTION_PENALTY = 12
@@ -263,9 +313,10 @@ internal object DikcizFuzzySearch {
         packageName: String,
         extraText: String = "",
         aliasMatch: Boolean = false,
+        catalogAliases: List<DikcizCatalogAliasEntry> = emptyList(),
     ): DikcizSearchScoreBreakdown =
         PreparedQuery(query).explainApp(
-            label, packageName, extraText, aliasMatch,
+            label, packageName, extraText, aliasMatch, catalogAliases,
         )
 
     /**
@@ -373,6 +424,132 @@ internal object DikcizFuzzySearch {
             return if (adjusted >= minimumScore) adjusted else null
         }
 
+        /** One catalog-alias hit: score plus the matched term. */
+        internal data class CatalogAliasMatch(
+            val score: Int,
+            val term: String,
+        )
+
+        /**
+         * Tier 2.5 catalog-alias score over [aliases], or null.
+         * Callers admit this only when Tiers 0..1 and strong
+         * Tier 2 missed (see [isStrongLiteral]).
+         *
+         * Anti-garbage rules (Carbon Add 6, E6-amended):
+         * single-char queries never match; 2-char queries match
+         * only an exact allowlisted short alias (`ai`, `pw`,
+         * `tv`, `qr`) at 88; longer terms must anchor at a word
+         * start of the alias term (first char exact or within
+         * QWERTY distance 1.25 of a word-start char) and clear
+         * per-length floors (52 at length 3..4, 60 at 5+),
+         * which also excludes the >= 2-edit window channel at
+         * length 3 and the whole-word typo fallback entirely
+         * (direct channels only). A trailing 1..2-char token
+         * in a multi-term query may match an exact word-start
+         * prefix so progressive typing (`text m`) does not
+         * vanish mid-phrase. Exact phrase +32, prefix +12,
+         * weight discount `round(4 * (w - 1))` in `[-4, 0]`.
+         */
+        fun catalogAliasScore(
+            aliases: List<DikcizCatalogAliasEntry>,
+        ): CatalogAliasMatch? {
+            if (isEmpty || aliases.isEmpty()) return null
+            var best: CatalogAliasMatch? = null
+            for (alias in aliases) {
+                val score = catalogTermScore(alias) ?: continue
+                if (best == null || score > best.score) {
+                    best = CatalogAliasMatch(score, alias.term)
+                }
+            }
+            return best
+        }
+
+        private fun catalogTermScore(
+            alias: DikcizCatalogAliasEntry,
+        ): Int? {
+            val term = alias.term
+            if (queryTerms.size == 1 && queryTerms[0].length == 1) {
+                return null
+            }
+            if (term.length == 2) {
+                return if (
+                    trimmedQuery.equals(term, ignoreCase = true)
+                ) {
+                    56 + ALIAS_EXACT_BONUS + weightBonus(alias.weight)
+                } else {
+                    null
+                }
+            }
+            var total = 0
+            for ((index, queryTerm) in queryTerms.withIndex()) {
+                val trailing = index == queryTerms.lastIndex &&
+                    queryTerms.size >= 2 &&
+                    trimmedQuery.length >= 4
+                total += catalogQueryTermScore(
+                    queryTerm, term, trailing,
+                ) ?: return null
+            }
+            val phraseBonus = when {
+                trimmedQuery.equals(term, ignoreCase = true) ->
+                    ALIAS_EXACT_BONUS
+                trimmedQuery.length >= 3 &&
+                    term.startsWith(trimmedQuery, ignoreCase = true) ->
+                    ALIAS_PREFIX_BONUS
+                else -> 0
+            }
+            return total + phraseBonus + weightBonus(alias.weight)
+        }
+
+        private fun catalogQueryTermScore(
+            queryTerm: String,
+            aliasTerm: String,
+            trailing: Boolean,
+        ): Int? {
+            if (queryTerm.length <= 2) {
+                // Only the multi-term trailing exact word-start
+                // prefix is admitted below 3 chars.
+                if (!trailing) return null
+                val words = aliasTerm.split(' ')
+                if (words.none {
+                        it.startsWith(queryTerm, ignoreCase = true)
+                    }
+                ) {
+                    return null
+                }
+                return scoreTerms(listOf(queryTerm), aliasTerm, scratch)
+            }
+            if (!wordStartAnchored(queryTerm, aliasTerm)) return null
+            val score = scoreTerms(
+                listOf(queryTerm), aliasTerm, scratch,
+            ) ?: return null
+            val floor = if (queryTerm.length >= 5) 60 else 52
+            return if (score >= floor) score else null
+        }
+
+        private fun wordStartAnchored(
+            queryTerm: String,
+            aliasTerm: String,
+        ): Boolean {
+            val first = queryTerm[0].lowercaseChar()
+            var atWordStart = true
+            for (char in aliasTerm) {
+                if (atWordStart && char.isLetterOrDigit()) {
+                    val start = char.lowercaseChar()
+                    if (start == first) return true
+                    val distance =
+                        DikcizKeyboardDistance.distanceX100(first, start)
+                    if (distance in 1..125) return true
+                }
+                atWordStart = char == ' ' || char == '-'
+            }
+            return false
+        }
+
+        private fun weightBonus(weight: Double): Int =
+            kotlin.math.round(4.0 * (weight.coerceIn(0.0, 1.0) - 1.0))
+                .toInt()
+                .coerceIn(-4, 0)
+
         /** [DikcizFuzzySearch.appScore] for one app. */
         fun appScore(label: String, packageName: String): Int? {
             val labelScore = score(label)?.let { value ->
@@ -385,11 +562,66 @@ internal object DikcizFuzzySearch {
             return maxOfNullable(labelScore, packageScore(packageName))
         }
 
+        /**
+         * Strong literal fuzzy: a Tier 2 match that always
+         * outranks Tier 2.5 catalog aliases. Weak Tier 2
+         * matches (bare subsequence/package hits scoring
+         * under [STRONG_LITERAL_MIN_SCORE], e.g. `ai` inside
+         * Aegis at 47) rank below catalog aliases instead:
+         * strict tier-first ordering buried every catalog
+         * target under weak subsequence crowding on the
+         * core-124 pool and made the locked Cat D topK
+         * desired unreachable (measured 2026-12-22, see
+         * P5B-ALIAS-NI-GATE.md). A contiguous window match
+         * is strong from [WINDOW_STRONG_MIN_SCORE] because
+         * it is an anchored near-substring, not a scattered
+         * subsequence (`vhst` on ChatGPT at 55).
+         */
+        internal fun isStrongLiteral(
+            channel: DikcizMatchChannel,
+            score: Int,
+        ): Boolean = score >= STRONG_LITERAL_MIN_SCORE ||
+            (channel == DikcizMatchChannel.LABEL_WINDOW &&
+                score >= WINDOW_STRONG_MIN_SCORE)
+
+        /**
+         * Hot-path strength check for a score already known
+         * to be in the ambiguous band; recomputes the
+         * winning channel detail. Callers gate on the band
+         * so the common path stays score-only.
+         */
+        internal fun isStrongLiteral(
+            label: String,
+            packageName: String,
+            extraText: String,
+        ): Boolean {
+            var winner = labelDetail(label)
+            val pkg = packageDetail(packageName)
+            if (pkg != null &&
+                (winner == null || pkg.score > winner.score)
+            ) {
+                winner = pkg
+            }
+            val extra = if (extraText.isBlank()) {
+                null
+            } else {
+                extraTextDetail(extraText)
+            }
+            if (extra != null &&
+                (winner == null || extra.score > winner.score)
+            ) {
+                winner = extra
+            }
+            return winner != null &&
+                isStrongLiteral(winner.channel, winner.score)
+        }
+
         internal fun explainApp(
             label: String,
             packageName: String,
             extraText: String,
             aliasMatch: Boolean,
+            catalogAliases: List<DikcizCatalogAliasEntry> = emptyList(),
         ): DikcizSearchScoreBreakdown {
             val tier = explainTier(label, aliasMatch)
             if (isEmpty) {
@@ -450,6 +682,34 @@ internal object DikcizFuzzySearch {
                     tier = tier,
                 )
             }
+            if (!aliasMatch &&
+                (winner == null ||
+                    !isStrongLiteral(winner.channel, winner.score))
+            ) {
+                // Tier 2.5 admission: catalog aliases are
+                // consulted when no strong literal channel
+                // (label, package, extraText) matched and no
+                // owner alias applies. A weak literal with a
+                // catalog hit is admitted via the catalog
+                // (e.g. OsmAnd on `maps`, 1Password on `pw`).
+                catalogAliasScore(catalogAliases)?.let { catalog ->
+                    return breakdown(
+                        matched = true,
+                        channel = DikcizMatchChannel.CATALOG_ALIAS,
+                        text = DikcizTextScoreComponents(
+                            baseMatchScore = catalog.score,
+                            editCount = 0,
+                            editPenalty = 0,
+                            caseAdjustment = 0,
+                            exactBonus = 0,
+                            sourcePenalty = 0,
+                        ),
+                        tier = DikcizRankingComponents
+                            .TIER_CATALOG_ALIAS,
+                        matchedAliasTerm = catalog.term,
+                    )
+                }
+            }
             val matched = winner ?: return breakdown(
                 matched = false,
                 channel = DikcizMatchChannel.NONE,
@@ -487,6 +747,7 @@ internal object DikcizFuzzySearch {
             channel: DikcizMatchChannel,
             text: DikcizTextScoreComponents,
             tier: Int,
+            matchedAliasTerm: String? = null,
         ): DikcizSearchScoreBreakdown = DikcizSearchScoreBreakdown(
             matched = matched,
             channel = channel,
@@ -500,6 +761,7 @@ internal object DikcizFuzzySearch {
                 effectiveFrecency = 0.0,
             ),
             effectiveSearchScore = text.textScore,
+            matchedAliasTerm = matchedAliasTerm,
         )
 
         private fun zeroComponents(): DikcizTextScoreComponents =

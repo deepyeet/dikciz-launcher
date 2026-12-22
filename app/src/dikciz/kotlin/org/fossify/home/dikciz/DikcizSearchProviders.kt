@@ -317,7 +317,9 @@ internal object DikcizSearchRanking {
      * Ranking contract (documented, unit-tested): text-match tier
      * first — 0 exact title, 1 title prefix, 2 alias exact/prefix,
      * 3 title substring, 4 subtitle/package/path substring,
-     * 5 fuzzy-only app match (subsequence, no substring) — then
+     * 5 fuzzy-only app match (subsequence, no substring),
+     * 6 catalog-alias-only app match (Tier 2.5; strictly
+     * below every literal fuzzy match) — then
      * fuzzy score, frecency score (apps), provider order, then
      * title. An exact match in a later provider beats a substring
      * match in an earlier one; provider order only breaks ties.
@@ -454,6 +456,14 @@ internal object DikcizSearchProviders {
     /** Tier for an app that fuzzy-matches without a substring. */
     const val FUZZY_ONLY_TIER = 5
 
+    /**
+     * Cross-provider tier for a catalog-alias-only app match
+     * (P5b Add 6): strictly below Tier 5 literal fuzzy, so a
+     * catalog alias never outranks a literal App/Settings hit
+     * in universal search either.
+     */
+    const val CATALOG_ALIAS_TIER = 6
+
     data class AppCandidate(
         val label: String,
         val component: String,
@@ -491,6 +501,8 @@ internal object DikcizSearchProviders {
         // Tranche D: conditional ranking + owner tags/notes,
         // smart groups and saved searches from frecency config.
         conditionalRanking: Boolean = false,
+        catalogAliasesByPackage:
+            Map<String, List<DikcizCatalogAliasEntry>> = emptyMap(),
         tagsByPackage: Map<String, List<String>> = emptyMap(),
         notesByPackage: Map<String, String> = emptyMap(),
         smartGroups: List<DikcizSmartGroup> = emptyList(),
@@ -604,18 +616,38 @@ internal object DikcizSearchProviders {
                                     .trim(),
                             )
                         }
-                        val fuzzyScore = when {
+                        val literalScore = when {
                             appScore == null -> extraScore
                             extraScore == null -> appScore
                             else -> maxOf(appScore, extraScore)
-                        } ?: continue
+                        }
+                        // Catalog aliases admit only when every
+                        // literal channel missed (Tier 6 below).
+                        val catalogScore = if (literalScore == null) {
+                            prepared.catalogAliasScore(
+                                catalogAliasesByPackage[
+                                    DikcizAliasCatalog
+                                        .basePackageName(
+                                            app.packageName,
+                                        )
+                                ].orEmpty(),
+                            )?.score
+                        } else {
+                            null
+                        }
+                        val fuzzyScore = literalScore
+                            ?: catalogScore ?: continue
                         // Package name is display-only here: a
                         // package substring must not claim tier 4
                         // and leapfrog tier-5 label matches (e.g.
                         // "AGV" -> AdGuard VPN vs com.agv.foo).
-                        val tier = DikcizSearchRanking.tier(
-                            text, app.label, subtitle = null,
-                        ) ?: FUZZY_ONLY_TIER
+                        val tier = if (literalScore == null) {
+                            CATALOG_ALIAS_TIER
+                        } else {
+                            DikcizSearchRanking.tier(
+                                text, app.label, subtitle = null,
+                            ) ?: FUZZY_ONLY_TIER
+                        }
                         results += DikcizSearchResult(
                             providerId = provider.id,
                             kind = provider.kind,
