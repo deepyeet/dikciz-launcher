@@ -46,6 +46,7 @@ internal data class DikcizCategoryTileEntry(
     val sourceCategoryId: String?,
     /** True when rendered in the Ungrouped section. */
     val ungrouped: Boolean = false,
+    val userSerialNumber: Long = AppTargetKey.PERSONAL_USER_SERIAL,
 )
 
 /**
@@ -112,7 +113,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
     FrameLayout(context) {
 
     var onLaunch: (DikcizCategoryTileEntry) -> Unit = {}
-    var onTileMenu: (DikcizCategoryTileEntry) -> Unit = {}
+    var onTileMenu: (DikcizCategoryTileEntry, View) -> Unit = { _, _ -> }
     var onMove: (
         entry: DikcizCategoryTileEntry,
         toCategoryId: String?,
@@ -907,16 +908,11 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         attachTileTouch(tile, entry)
         // Explicit menu action: touch long-press arms drag,
         // accessibility must not (P2.1). Route exactly like
-        // touch long-press: locked/safe-mode/disabled
-        // (editingEnabled false, read at invocation because
-        // it is assigned externally) goes to the widget
-        // actions, never the tile edit menu.
+        // touch release-still (P2.2): the unified popup, which
+        // opens editing-disabled in locked/safe mode (A-14),
+        // never the widget actions and never silent.
         DikcizAccessibilityActions.installAppActionsAction(tile) {
-            if (editingEnabled) {
-                onTileMenu(entry)
-            } else {
-                onWidgetLongPressed()
-            }
+            onTileMenu(entry, tile)
             true
         }
         return tile
@@ -959,10 +955,9 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         }
 
         tile.setOnLongClickListener {
-            if (!editingEnabled) {
-                onWidgetLongPressed()
-                return@setOnLongClickListener true
-            }
+            // Locked/safe: still arm so release-still opens the
+            // app popup (editing disabled there); drag-move
+            // below stays gated on editingEnabled.
             armed = true
             tile.alpha = 0.85f
             tile.performHapticFeedback(
@@ -980,7 +975,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                     false
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    if (armed && !dragging &&
+                    if (editingEnabled && armed && !dragging &&
                         (abs(event.rawX - downX) > touchSlop ||
                             abs(event.rawY - downY) > touchSlop)
                     ) {
@@ -1041,7 +1036,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                         }
                         wasDragging -> true
                         wasArmed -> {
-                            onTileMenu(entry)
+                            onTileMenu(entry, tile)
                             true
                         }
                         event.actionMasked == MotionEvent.ACTION_UP -> {

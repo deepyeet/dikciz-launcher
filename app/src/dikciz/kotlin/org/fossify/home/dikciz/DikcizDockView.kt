@@ -48,7 +48,7 @@ internal class DikcizDockView @JvmOverloads constructor(
         val icon: Drawable?,
         val semanticID: String,
         val onSelected: () -> Unit,
-        val onLongPressed: () -> Unit,
+        val onLongPressed: (View) -> Unit,
         /**
          * The one variable prediction slot (0.55.0): marked
          * "Suggested" so its identity is never mistaken for a
@@ -125,7 +125,7 @@ internal class DikcizDockView @JvmOverloads constructor(
             buttons.zip(newEntries).forEach { (cell, entry) ->
                 cell.setOnClickListener { entry.onSelected() }
                 cell.setOnLongClickListener {
-                    entry.onLongPressed()
+                    entry.onLongPressed(cell)
                     true
                 }
             }
@@ -160,7 +160,7 @@ internal class DikcizDockView @JvmOverloads constructor(
                 isLongClickable = true
                 setOnClickListener { entry.onSelected() }
                 setOnLongClickListener {
-                    entry.onLongPressed()
+                    entry.onLongPressed(this)
                     true
                 }
                 DikcizAccessibilityActions.installAppActionsAction(this)

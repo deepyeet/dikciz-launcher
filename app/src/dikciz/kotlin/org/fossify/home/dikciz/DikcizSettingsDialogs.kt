@@ -2465,21 +2465,24 @@ internal fun DikcizHomeActivity.showAppGroupMemberMenu(
     widget: AppGroupHomeWidget,
     application: DikcizLaunchableApp,
 ) {
-    showActiveDialog(
-        panelDialogBuilder()
-            .setTitle(application.label)
-            .setPositiveButton(R.string.dikciz_app_group_move_to_page) { _, _ ->
-                moveAppGroupMemberToPage(pageID, widget.id, application, cell = null)
+    // P2.2: unified popup (Move to page chip + Remove toggle).
+    showAppMenu(
+        application,
+        AppSurface.GROUP_MEMBER,
+        pageId = pageID,
+        widgetId = widget.id,
+        isWidgetLocked = widget.locked,
+        onRemove = {
+            val storedComponent = widget.components.firstOrNull {
+                ComponentName.unflattenFromString(it) == application.component
             }
-            .setNeutralButton(R.string.dikciz_dialog_remove) { _, _ ->
-                val storedComponent = widget.components.firstOrNull {
-                    ComponentName.unflattenFromString(it) == application.component
-                }
-                storedComponent?.let { confirmAppGroupMemberRemoval(widget, application.label, it) }
+            storedComponent?.let {
+                confirmAppGroupMemberRemoval(widget, application.label, it)
             }
-            .setNegativeButton(R.string.dikciz_dialog_cancel, null)
-            .create(),
-        neutralRole = DikcizButtonRole.Destructive,
+        },
+        onMoveToPage = {
+            moveAppGroupMemberToPage(pageID, widget.id, application, cell = null)
+        },
     )
 }
 
@@ -2821,7 +2824,22 @@ internal fun DikcizHomeActivity.showCommandSheet(page: HomePage) {
             is ManagePageCommand -> showPageMenu(entry.page)
             SettingsCommand -> showSettingsDialog()
             is SelectPageCommand -> selectPage(entry.page.id)
-            is LaunchableAppCommand -> showLaunchableAppActions(page, entry.application)
+            is LaunchableAppCommand -> {
+                // P2.2: tap launches directly; long-press (below)
+                // opens the anchored app popup.
+                if (entry.application.userSerialNumber !=
+                    AppTargetKey.PERSONAL_USER_SERIAL
+                ) {
+                    // N4: result-checked + frecency recording.
+                    launchWorkAppFromUI(
+                        entry.application.targetKey(),
+                        entry.application.label,
+                        DikcizLaunchSource.Home,
+                    )
+                } else {
+                    launchExplicitComponent(entry.application.component)
+                }
+            }
         }
     }
     fun renderEntries(query: String) {
@@ -2851,6 +2869,31 @@ internal fun DikcizHomeActivity.showCommandSheet(page: HomePage) {
                         compoundDrawablePadding = densityPixels(COMMAND_SHEET_APP_ICON_GAP_DP)
                     }
                     setOnClickListener { selectEntry(entry) }
+                    if (entry is LaunchableAppCommand) {
+                        setOnLongClickListener {
+                            // Capture row bounds, then dismiss:
+                            // anchoring the popup to a view in
+                            // the dismissed dialog would use a
+                            // dead window token. No anchorView
+                            // falls back to the decor view.
+                            val location = IntArray(2)
+                            getLocationOnScreen(location)
+                            val bounds = AppAnchorBounds(
+                                left = location[0].toFloat(),
+                                top = location[1].toFloat(),
+                                right = (location[0] + width).toFloat(),
+                                bottom = (location[1] + height).toFloat(),
+                            )
+                            dialog.dismiss()
+                            showAppMenu(
+                                entry.application,
+                                AppSurface.DRAWER_ROW,
+                                anchorBounds = bounds,
+                                pageId = page.id,
+                            )
+                            true
+                        }
+                    }
                     registerAutomationView(commandSheetEntrySemanticID(entry), this)
                 })
             }
@@ -2881,38 +2924,6 @@ internal fun DikcizHomeActivity.showCommandSheet(page: HomePage) {
         mapOf(FIELD_ENTRY_COUNT to entries.size),
     )
     showActiveDialog(dialog) {
-        clearCommandSheetAutomationViews()
-        publishAutomationUIRendered()
-    }
-}
-
-internal fun DikcizHomeActivity.showLaunchableAppActions(
-    page: HomePage,
-    application: DikcizLaunchableApp,
-) {
-    val dialog = DikcizDialogs.builder(this)
-        .setTitle(application.label)
-        .setNegativeButton(R.string.dikciz_dialog_cancel, null)
-        .setNeutralButton(R.string.dikciz_app_action_launch) { _, _ ->
-            launchExplicitComponent(application.component)
-        }
-        .setPositiveButton(R.string.dikciz_app_action_add_shortcut) { _, _ ->
-            addAppShortcut(page.id, application)
-        }
-        .create()
-    dialog.setOnShowListener {
-        dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.let { launchButton ->
-            registerAutomationView(commandAppLaunchSemanticID(application), launchButton)
-        }
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.let { addButton ->
-            registerAutomationView(commandAppAddShortcutSemanticID(application), addButton)
-        }
-        publishAutomationUIRendered()
-    }
-    showActiveDialog(
-        dialog,
-        hiddenPackage = application.component.packageName,
-    ) {
         clearCommandSheetAutomationViews()
         publishAutomationUIRendered()
     }
@@ -3244,253 +3255,23 @@ internal fun DikcizHomeActivity.showPageSearchSheet() {
     )
 }
 
+/**
+ * Retired 13-row dialog (P2.2): delegator kept so MCP command
+ * handlers and existing callers route through the unified
+ * anchored popup with zero command breakage.
+ */
 internal fun DikcizHomeActivity.showAppDrawerActions(
     application: DikcizLaunchableApp,
     onEditWidget: (() -> Unit)? = null,
 ) {
-    lateinit var dialog: AlertDialog
-    val actionButtons = mutableMapOf<DikcizAppActionType, Button>()
-    val actionList = createPanelColumn().apply {
-        addView(
-            createPanelSubtitle(
-                getString(
-                    R.string.dikciz_app_action_subtitle,
-                    application.component.packageName,
-                ),
-            ),
-        )
-        DikcizAppActionType.entries.forEach { action ->
-            val button = createPanelRouteButton(
-                label = getString(action.labelResourceID),
-                iconResourceID = NO_DRAWABLE,
-                isDestructive = action.isDestructive,
-            ) {
-                dialog.dismiss()
-                beginAppAction(application, action)
-            }
-            actionButtons[action] = button
-            addView(button, panelRouteLayoutParameters())
-        }
-        // Explain + correct (item 5): why-labels load
-        // async (usage scan off main), corrections write
-        // config immediately and refresh the dock.
-        val whyView = createPanelSubtitle(
-            getString(R.string.dikciz_why_loading),
-        )
-        addView(whyView)
-        dockExecutor.execute {
-            val breakdown = runCatching {
-                val configuration = homeConfiguration?.frecency
-                    ?: DikcizFrecencyConfiguration()
-                frecencyBreakdowns(
-                    configuration, listOf(application),
-                ).first.firstOrNull()
-            }.getOrNull()
-            mainHandler.post {
-                if (breakdown != null) {
-                    whyView.text = getString(
-                        R.string.dikciz_why_here,
-                        breakdown.whyLabels(
-                            System.currentTimeMillis(),
-                        ).joinToString(" · "),
-                    )
-                }
-            }
-        }
-        val frecencyConfig = homeConfiguration?.frecency
-        val packageName = application.component.packageName
-        val component = application.component.flattenToString()
-        fun correctionButton(
-            label: String,
-            action: (DikcizFrecencyConfiguration) ->
-                DikcizFrecencyConfiguration,
-        ) {
-            addView(
-                createPanelRouteButton(
-                    label = label,
-                    iconResourceID = NO_DRAWABLE,
-                    isDestructive = false,
-                ) {
-                    dialog.dismiss()
-                    updateFrecencyCorrection(action)
-                },
-                panelRouteLayoutParameters(),
-            )
-        }
-        val isPinned = frecencyConfig?.pins?.any {
-            it == component || it == packageName
-        } == true
-        correctionButton(
-            getString(
-                if (isPinned) R.string.dikciz_unpin_app
-                else R.string.dikciz_pin_app
-            )
-        ) { config ->
-            config.copy(
-                pins = if (isPinned) {
-                    config.pins.filter {
-                        it != component && it != packageName
-                    }
-                } else {
-                    (config.pins + component).distinct()
-                },
-            )
-        }
-        val activeTempPin = (frecencyConfig
-            ?.activeTempPins(System.currentTimeMillis())
-            ?.any { it.pin == component || it.pin == packageName }
-            ) == true
-        correctionButton(
-            getString(
-                if (activeTempPin) {
-                    R.string.dikciz_project_tray_remove
-                } else {
-                    R.string.dikciz_project_tray_add
-                }
-            )
-        ) { config ->
-            config.copy(
-                tempPins = if (activeTempPin) {
-                    config.tempPins.filter {
-                        it.pin != component && it.pin != packageName
-                    }
-                } else {
-                    config.tempPins.filter {
-                        it.pin != component && it.pin != packageName
-                    } + DikcizTempPin(
-                        pin = component,
-                        expiresAtEpochMilliseconds =
-                            System.currentTimeMillis() +
-                                7 * DikcizFrecencyScoring
-                                    .DAY_MILLISECONDS,
-                        tray = "project",
-                    )
-                },
-            )
-        }
-        val isDemoted =
-            (frecencyConfig?.demotions?.get(packageName) ?: 1.0) < 1.0
-        correctionButton(
-            getString(
-                if (isDemoted) R.string.dikciz_undemote_app
-                else R.string.dikciz_demote_app
-            )
-        ) { config ->
-            config.copy(
-                demotions = if (isDemoted) {
-                    config.demotions - packageName
-                } else {
-                    config.demotions + (packageName to 0.25)
-                },
-            )
-        }
-        val isDontLearn = packageName in
-            (frecencyConfig?.dontLearnPackages ?: emptySet())
-        correctionButton(
-            getString(
-                if (isDontLearn) R.string.dikciz_learn_app
-                else R.string.dikciz_dont_learn_app
-            )
-        ) { config ->
-            config.copy(
-                dontLearn = if (isDontLearn) {
-                    config.dontLearn - packageName
-                } else {
-                    (config.dontLearn + packageName).distinct()
-                },
-            )
-        }
-        // Explicit hide list only: archived apps also join
-        // hiddenPackages, but unhide must not pretend to
-        // unarchive (separate button below).
-        val isHidden = application.component.packageName in
-            (homeConfiguration?.frecency
-                ?.explicitHiddenPackages ?: emptySet())
-        addView(
-            createPanelRouteButton(
-                label = getString(
-                    if (isHidden) R.string.dikciz_unhide_app
-                    else R.string.dikciz_hide_app,
-                ),
-                iconResourceID = NO_DRAWABLE,
-                isDestructive = false,
-            ) {
-                dialog.dismiss()
-                setAppHidden(application, !isHidden)
-            }.also { button ->
-                registerAutomationView(SEMANTIC_APP_HIDE_TOGGLE, button)
-            },
-            panelRouteLayoutParameters(),
-        )
-        val isArchived = packageName in
-            (frecencyConfig?.archivedPackages ?: emptySet())
-        addView(
-            createPanelRouteButton(
-                label = getString(
-                    if (isArchived) {
-                        R.string.dikciz_unarchive_app
-                    } else {
-                        R.string.dikciz_archive_app
-                    },
-                ),
-                iconResourceID = NO_DRAWABLE,
-                isDestructive = false,
-            ) {
-                dialog.dismiss()
-                setAppArchived(application, !isArchived)
-            },
-            panelRouteLayoutParameters(),
-        )
-        addView(
-            createPanelRouteButton(
-                label = getString(
-                    R.string.dikciz_add_shortcut_tile,
-                ),
-                iconResourceID = NO_DRAWABLE,
-                isDestructive = false,
-            ) {
-                dialog.dismiss()
-                showShortcutTilePicker(application)
-            },
-            panelRouteLayoutParameters(),
-        )
-        // Placed suggestions widget only: the cell sheet
-        // is where a long-press lands, so the route to
-        // widget edit/resize/move/delete lives here too.
+    showAppMenu(
+        application,
         if (onEditWidget != null) {
-            addView(
-                createPanelRouteButton(
-                    label = getString(
-                        R.string.dikciz_edit_widget,
-                    ),
-                    iconResourceID = NO_DRAWABLE,
-                    isDestructive = false,
-                ) {
-                    dialog.dismiss()
-                    onEditWidget()
-                },
-                panelRouteLayoutParameters(),
-            )
-        }
-    }
-    dialog = panelDialogBuilder()
-        .setTitle(getString(R.string.dikciz_app_action_title, application.label))
-        .setView(ScrollView(this).apply { addView(actionList) })
-        .setNegativeButton(R.string.dikciz_dialog_cancel, null)
-        .create()
-    showActiveDialog(
-        dialog,
-        hiddenPackage = application.component.packageName,
-        onShown = {
-            actionButtons.forEach { (action, button) ->
-                registerAutomationView(appActionSemanticID(action), button)
-            }
-            publishAutomationUIRendered()
+            AppSurface.SUGGESTIONS_OR_FREQUENT
+        } else {
+            AppSurface.DRAWER_ROW
         },
-        onDismiss = {
-            clearAppActionAutomationViews()
-            publishAutomationUIRendered()
-        },
+        onEdit = onEditWidget,
     )
 }
 
@@ -3517,11 +3298,16 @@ internal fun DikcizHomeActivity.showShortcutTilePicker(
                     android.content.pm.LauncherApps
                         .ShortcutQuery.FLAG_MATCH_PINNED,
             )
-        runCatching {
-            launcherApps.getShortcuts(
-                query, android.os.Process.myUserHandle(),
-            ).orEmpty()
-        }.getOrDefault(emptyList())
+        val handle = AppShortcutFetcher.userHandleFor(
+            this, application.targetKey(),
+        )
+        if (handle == null) {
+            emptyList()
+        } else {
+            runCatching {
+                launcherApps.getShortcuts(query, handle).orEmpty()
+            }.getOrDefault(emptyList())
+        }
             .filter { it.isEnabled }
             .sortedBy { it.rank }
     }

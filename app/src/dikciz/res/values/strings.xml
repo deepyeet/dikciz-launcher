@@ -567,4 +567,20 @@
     <string name="frecency_quarantine_restore_confirm">Restoring will clear %1$d broken item(s) currently set aside. A copy of their saved files is kept in the app-private quarantine archive first.</string>
     <string name="frecency_quarantine_widget_details">Details</string>
     <string name="frecency_quarantine_undo_paused">Undo is paused while broken items are set aside.</string>
+    <!-- P2.2 anchored app popup + Frecency &amp; More sheet (all keys pre-declared in T1) -->
+    <string name="frecency_app_menu_title">%1$s actions</string>
+    <string name="frecency_app_menu_app_info">App info</string>
+    <string name="frecency_app_menu_add_to_home">Add to Home</string>
+    <string name="frecency_app_menu_remove">Remove</string>
+    <string name="frecency_app_menu_uninstall">Uninstall</string>
+    <string name="frecency_app_menu_more">More</string>
+    <string name="frecency_app_menu_move_category">Move category…</string>
+    <string name="frecency_app_menu_move_to_page">Move to page</string>
+    <string name="frecency_app_menu_pin_shortcut">Add shortcut to Home: %1$s</string>
+    <string name="frecency_app_menu_shortcut">%1$s</string>
+    <string name="frecency_app_menu_more_title">%1$s — Frecency &amp; more</string>
+    <string name="frecency_app_menu_edit_tile">Edit tile</string>
+    <string name="frecency_app_menu_page_locked">Page locked — Unlock</string>
+    <string name="frecency_app_menu_safe_mode">Safe mode — editing paused</string>
+    <string name="frecency_app_menu_work_profile">Work profile</string>
 </resources>

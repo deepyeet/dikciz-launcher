@@ -361,24 +361,25 @@ class P21AccessibilityReviewTest {
 
     @Test
     fun categoriesAppActionsRespectEditingEnabled() {
-        // Locked/safe-mode/disabled must route to widget
-        // actions like touch long-press, not the tile menu.
+        // P2.2: touch release-still opens the unified popup
+        // editing-disabled when locked/safe (A-14); TalkBack
+        // App actions routes to the same popup, anchored.
         val view = source("DikcizCategoriesWidgetView.kt")
-        assertTrue(view.contains("if (editingEnabled) {"))
-        assertTrue(view.contains("onWidgetLongPressed()"))
+        assertTrue(view.contains("onTileMenu(entry, tile)"))
+        assertFalse(view.contains("onTileMenu(entry)"))
     }
 
     @Test
     fun groupMemberAppActionsRequireDrag() {
-        // Drag is null when locked/safe-mode; no member
-        // move/remove menu may be offered then.
+        // P2.2: drag is null when locked/safe-mode, and touch
+        // then opens the popup editing-disabled (A-14), so
+        // TalkBack App actions is always installed and opens
+        // the same anchored popup; the move chip/Edit stay
+        // disabled inside it via isWidgetLocked = drag == null
+        // (DR-1: Remove answers to the target page alone).
         val activity = source("DikcizHomeActivity.kt")
-        val guard = activity.indexOf("if (drag != null) {")
-        val install = activity.indexOf(
-            "installAppActionsAction(this)",
-            guard.coerceAtLeast(0),
-        )
-        assertTrue(guard >= 0 && install > guard)
+        assertTrue(activity.contains("isWidgetLocked = drag == null"))
+        assertTrue(activity.contains("openMemberMenu()"))
     }
 
     @Test

@@ -14,7 +14,6 @@ import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
-import android.os.Process
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import java.io.File
@@ -332,9 +331,11 @@ internal object DikcizBridgeCommands {
             "Launcher shortcut catalogue via LauncherApps. Requires Frecency to be the default launcher " +
                 "(shortcut-host permission); when not held the blocker is reported and no partial data returns. " +
                 "Hidden apps are excluded without hidden authority. Labels are app-supplied text, bounded, never markup. " +
+                "Optional userSerial selects a work profile (0/absent = personal; app keys serialize bare pkg/cls, work as pkg/cls#u<serial>). " +
                 "Explicit command.appShortcuts grant or apps.read.v4.",
             mapOf(
                 "packageName" to text(255),
+                "userSerial" to integer(0, 1000000, 0),
                 "query" to text(128),
                 "limit" to integer(
                     1, DikcizNativeCommands.MAXIMUM_LIMIT,
@@ -351,6 +352,7 @@ internal object DikcizBridgeCommands {
             mapOf(
                 "packageName" to text(255),
                 "shortcutId" to text(256),
+                "userSerial" to integer(0, 1000000, 0),
             ),
             setOf("packageName", "shortcutId"), readOnly = false, mainThread = true,
         ),
@@ -363,6 +365,7 @@ internal object DikcizBridgeCommands {
             mapOf(
                 "packageName" to text(255),
                 "shortcutId" to text(256),
+                "userSerial" to integer(0, 1000000, 0),
                 "pinned" to bool(true),
                 "placeTile" to bool(false),
             ),
@@ -2623,6 +2626,15 @@ internal object DikcizBridgeCommands {
                 ?: JSONObject.NULL,
         )
 
+    /** Exact profile handle for optional userSerial (P2.2). */
+    private fun shortcutUserHandle(
+        context: Context,
+        request: JSONObject,
+    ): android.os.UserHandle? {
+        val serial = request.optLong("userSerial", 0L)
+        return AppShortcutFetcher.resolveUserHandle(context, serial)
+    }
+
     private fun appShortcuts(
         context: Context,
         request: JSONObject,
@@ -2653,8 +2665,14 @@ internal object DikcizBridgeCommands {
                     LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED,
             )
         packageName?.let { query.setPackage(it) }
+        val handle = shortcutUserHandle(context, request)
+            ?: return JSONObject()
+                .put("available", false)
+                .put("reason", "unknown_user_profile")
+                .put("items", org.json.JSONArray())
+                .put("hasMore", false)
         val shortcuts = runCatching {
-            launcherApps.getShortcuts(query, Process.myUserHandle()).orEmpty()
+            launcherApps.getShortcuts(query, handle).orEmpty()
         }.getOrDefault(emptyList())
             .filter { it.`package` !in hidden }
         val needle = request.optString("query").lowercase()
@@ -2692,9 +2710,12 @@ internal object DikcizBridgeCommands {
             )
         }
         try {
+            val handle = shortcutUserHandle(context, request)
+                ?: throw DikcizAutomationRequestException(
+                    "bridge_target_unavailable", "Unknown user profile",
+                )
             launcherApps.startShortcut(
-                packageName, shortcutId, null, null,
-                Process.myUserHandle(),
+                packageName, shortcutId, null, null, handle,
             )
         } catch (exception: RuntimeException) {
             throw DikcizAutomationRequestException(
@@ -2734,8 +2755,12 @@ internal object DikcizBridgeCommands {
                     LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
                     LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED,
             )
+        val handle = shortcutUserHandle(context, request)
+            ?: throw DikcizAutomationRequestException(
+                "bridge_target_unavailable", "Unknown user profile",
+            )
         val existing = runCatching {
-            launcherApps.getShortcuts(query, Process.myUserHandle()).orEmpty()
+            launcherApps.getShortcuts(query, handle).orEmpty()
         }.getOrDefault(emptyList())
         val target = existing.firstOrNull { it.id == shortcutId }
             ?: throw DikcizAutomationRequestException(
@@ -2747,7 +2772,7 @@ internal object DikcizBridgeCommands {
         if (pinned) pinnedIds += shortcutId else pinnedIds -= shortcutId
         try {
             launcherApps.pinShortcuts(
-                packageName, pinnedIds.toList(), Process.myUserHandle(),
+                packageName, pinnedIds.toList(), handle,
             )
         } catch (exception: RuntimeException) {
             throw DikcizAutomationRequestException(

@@ -235,6 +235,8 @@ class DikcizHomeActivity : Activity() {
     private lateinit var homeGestureDetector: DikcizHomeGestureDetector
     internal val privilegedShell = DikcizPrivilegedShell()
     internal val automationViews = mutableMapOf<String, View>()
+    internal var appActionSheetController: AppActionSheetController? = null
+    internal var appMenuContextHolder: AppMenuHost? = null
     internal val cachedPageAutomationViews = mutableMapOf<String, Map<String, View>>()
     internal val cachedPageCanvases = mutableMapOf<String, DikcizPageGridLayout>()
     private val cachedPageModels = mutableMapOf<String, HomePage>()
@@ -2230,8 +2232,12 @@ class DikcizHomeActivity : Activity() {
         verticalPageIndicator = findViewById(R.id.dikciz_vertical_page_indicator)
         appDrawer = findViewById(R.id.dikciz_app_drawer)
         launcherControl = findViewById(R.id.dikciz_launcher_control)
-        appDrawer.iconProvider = { component, sizePixels ->
-            appIconCache.icon(component, sizePixels)
+        appDrawer.iconProvider = { application, sizePixels ->
+            AppShortcutFetcher.badgedIcon(
+                this,
+                application.targetKey(),
+                appIconCache.icon(application.component, sizePixels),
+            )
         }
         appDrawer.suggestionStrip.addOnLayoutChangeListener {
                 _, _, _, _, _, _, _, _, _ ->
@@ -4489,6 +4495,10 @@ class DikcizHomeActivity : Activity() {
                 if (widget is HtmlHomeWidget) {
                     return@setOnLongClickListener true
                 }
+                if (widget is AppHomeWidget) {
+                    showHomeTileAppMenu(widget, this)
+                    return@setOnLongClickListener true
+                }
                 if (isEditingLocked) {
                     return@setOnLongClickListener false
                 }
@@ -4704,7 +4714,11 @@ class DikcizHomeActivity : Activity() {
             isLongClickable = true
             background = getDrawable(R.drawable.dikciz_drawer_row)
             setOnLongClickListener {
-                showWidgetEditActions(widget, widgetView)
+                if (widget is AppHomeWidget) {
+                    showHomeTileAppMenu(widget, widgetView)
+                } else {
+                    showWidgetEditActions(widget, widgetView)
+                }
                 true
             }
             if (onTap != null) {
@@ -5165,7 +5179,11 @@ class DikcizHomeActivity : Activity() {
                 if (pendingTap?.widgetView === widgetView) {
                     clearPendingWidgetMove(widgetView)
                     if (pendingTap.isMoveReady) {
-                        showWidgetEditActions(widget, widgetView)
+                        if (widget is AppHomeWidget) {
+                            showHomeTileAppMenu(widget, widgetView)
+                        } else {
+                            showWidgetEditActions(widget, widgetView)
+                        }
                     } else if (
                         DikcizTapGesture.resolvesAsTap(
                             isMoveReady = pendingTap.isMoveReady,
@@ -5750,6 +5768,12 @@ class DikcizHomeActivity : Activity() {
                 { recoverHtmlWidgetRenderer(widget.id, container, widgetFrame) },
                 { step, action ->
                     handleWidgetNextStep(step, action)
+                },
+                { payload, bounds, supersedesWidgetEdit ->
+                    showHtmlAppMenu(
+                        widget, widgetFrame, payload, bounds,
+                        supersedesWidgetEdit,
+                    )
                 },
             ),
             LinearLayout.LayoutParams(
@@ -6365,10 +6389,44 @@ class DikcizHomeActivity : Activity() {
                 onSelected()
                 launchExplicitComponent(application.component)
             }
+            val memberView = this
+            fun openMemberMenu() {
+                showAppMenu(
+                    application,
+                    AppSurface.GROUP_MEMBER,
+                    anchorView = memberView,
+                    pageId = pageID,
+                    widgetId = widget.id,
+                    isWidgetLocked = drag == null,
+                    onEdit = { showEditAppGroupDialog(widget) },
+                    onRemove = {
+                        val stored = widget.components.firstOrNull {
+                            ComponentName.unflattenFromString(it) ==
+                                application.component
+                        }
+                        stored?.let {
+                            confirmAppGroupMemberRemoval(
+                                widget, application.label, it,
+                            )
+                        }
+                    },
+                    onMoveToPage = {
+                        moveAppGroupMemberToPage(
+                            pageID, widget.id, application, cell = null,
+                        )
+                    },
+                )
+            }
+            if (drag == null) {
+                setOnLongClickListener {
+                    openMemberMenu()
+                    true
+                }
+            }
             drag?.bind(
                 member = this,
                 icon = icon,
-                onMenu = { showAppGroupMemberMenu(pageID, widget, application) },
+                onMenu = { openMemberMenu() },
                 onDrop = { x, y ->
                     appGroupDropCell(pageID, x, y)?.let { cell ->
                         moveAppGroupMemberToPage(pageID, widget.id, application, cell)
@@ -6376,16 +6434,13 @@ class DikcizHomeActivity : Activity() {
                 },
             )
             // Explicit menu action: touch long-press arms
-            // drag, accessibility must not (P2.1). Only when
-            // drag exists: drag is null on a locked
-            // page/widget or in safe mode, where touch has
-            // no member menu and accessibility must not
-            // offer move/remove either.
-            if (drag != null) {
-                DikcizAccessibilityActions.installAppActionsAction(this) {
-                    showAppGroupMemberMenu(pageID, widget, application)
-                    true
-                }
+            // drag, accessibility must not (P2.1). Always
+            // installed (P2.2): locked/safe (drag == null)
+            // touch opens the popup editing-disabled, so
+            // TalkBack gets the same popup, anchored here.
+            DikcizAccessibilityActions.installAppActionsAction(this) {
+                openMemberMenu()
+                true
             }
             registerAutomationView(appGroupMemberSemanticID(widget.id, component), this)
         }
@@ -6632,12 +6687,11 @@ class DikcizHomeActivity : Activity() {
         }
         view.setOnClickListener { launchAppTile(widget, component) }
         // TalkBack parity with touch long-press on the tile
-        // frame (widget edit actions), labeled (P2.1).
-        DikcizAccessibilityActions.installAppActionsAction(
-            view,
-            label = "Widget actions",
-        ) {
-            showWidgetEditActions(widget, view)
+        // frame (P2.2 unified popup; widget edit is its
+        // More > Edit tile row). The host resolves the
+        // tile's page lock and widget lock at invocation.
+        DikcizAccessibilityActions.installAppActionsAction(view) {
+            showHomeTileAppMenu(widget, view)
             true
         }
     }
@@ -9211,7 +9265,7 @@ class DikcizHomeActivity : Activity() {
             appCatalogueGeneration
         }
         val applications = try {
-            DikcizAppCatalogue.load(packageManager, packageName).also { loaded ->
+            DikcizAppCatalogue.loadAllProfiles(this, packageName).also { loaded ->
                 dikcizLogger.debug(
                     EVENT_APP_CATALOGUE_LOADED,
                     mapOf(FIELD_ENTRY_COUNT to loaded.size),
@@ -9250,6 +9304,7 @@ class DikcizHomeActivity : Activity() {
         target: WidgetInsertionTarget,
         application: DikcizLaunchableApp,
     ): Boolean {
+        if (layoutMutationBlocked(target.pageID)) return false
         val configuration = homeConfiguration ?: return false
         val component = appShortcutComponent(application) ?: return false
         val title = application.label.take(configuration.limits.maxTitleCharacters).trim()
@@ -9378,24 +9433,50 @@ class DikcizHomeActivity : Activity() {
         appDrawer.onCloseRequested = ::closeAppDrawer
         appDrawer.onLaunchRequested = { application ->
             val query = appDrawer.currentQuery
-            if (query.isNotBlank()) {
-                // Search-selection signal: package + day only, never
-                // the query text.
-                DikcizFrecencySignals.recordSearchSelection(
-                    applicationContext, application.component.packageName,
-                )
+            val source = if (query.isNotBlank()) {
+                DikcizLaunchSource.Search
+            } else {
+                DikcizLaunchSource.Drawer
             }
-            recordLaunchEvent(
-                application.component.packageName,
+            if (application.userSerialNumber !=
+                AppTargetKey.PERSONAL_USER_SERIAL
+            ) {
+                // N4: learn + close only when the work launch
+                // actually started; failure toasts, records
+                // nothing, and leaves the drawer open.
+                val launched = launchWorkAppFromUI(
+                    application.targetKey(),
+                    application.label,
+                    source,
+                    queryLength = query.trim().length,
+                    rankShown = appDrawer.rankOf(application),
+                )
+                if (launched) {
+                    if (query.isNotBlank()) {
+                        DikcizFrecencySignals.recordSearchSelection(
+                            applicationContext,
+                            application.component.packageName,
+                        )
+                    }
+                    closeAppDrawer()
+                }
+            } else {
                 if (query.isNotBlank()) {
-                    DikcizLaunchSource.Search
-                } else {
-                    DikcizLaunchSource.Drawer
-                },
-                queryLength = query.trim().length,
-                rankShown = appDrawer.rankOf(application),
-            )
-            runAppActionFromUI(application, DikcizAppActionType.Launch)
+                    // Search-selection signal: package + day only,
+                    // never the query text.
+                    DikcizFrecencySignals.recordSearchSelection(
+                        applicationContext,
+                        application.component.packageName,
+                    )
+                }
+                recordLaunchEvent(
+                    application.component.packageName,
+                    source,
+                    queryLength = query.trim().length,
+                    rankShown = appDrawer.rankOf(application),
+                )
+                runAppActionFromUI(application, DikcizAppActionType.Launch)
+            }
         }
         appDrawer.providerResultsProvider = { query ->
             val configuration = homeConfiguration
@@ -9473,7 +9554,11 @@ class DikcizHomeActivity : Activity() {
                 else -> executeProviderResult(result, query)
             }
         }
-        appDrawer.onActionsRequested = this@DikcizHomeActivity::showAppDrawerActions
+        appDrawer.onActionsRequested = { application, anchor ->
+            showAppMenu(
+                application, AppSurface.DRAWER_ROW, anchorView = anchor,
+            )
+        }
         appDrawer.onRowBound = { application, row, actionsButton ->
             registerAutomationView(drawerAppSemanticID(application), row)
             registerAutomationView(drawerAppActionsSemanticID(application), actionsButton)
@@ -10114,12 +10199,14 @@ class DikcizHomeActivity : Activity() {
         )
         return entry.copy(
             semanticID = dikcizSuggestionSemanticID(widget.id, index),
-            onLongPressed = {
-                showAppDrawerActions(
+            onLongPressed = { cell ->
+                showAppMenu(
                     application,
-                    onEditWidget = {
-                        showWidgetEditActions(widget, anchor)
-                    },
+                    AppSurface.SUGGESTIONS_OR_FREQUENT,
+                    anchorView = cell,
+                    widgetId = widget.id,
+                    isWidgetLocked = selectedPageOrWidgetIsLocked(widget.id),
+                    onEdit = { showWidgetEditActions(widget, anchor) },
                 )
             },
         )
@@ -10433,6 +10520,7 @@ class DikcizHomeActivity : Activity() {
                 ),
                 sourceCategoryId = sourceCategoryId,
                 ungrouped = ungrouped,
+                userSerialNumber = app.userSerialNumber,
             )
         }
         val categories = DikcizCategories.effective(configuration)
@@ -10524,10 +10612,52 @@ class DikcizHomeActivity : Activity() {
             editingEnabled = isEnabled && !isEditingLocked &&
                 !isSafeMode
             onLaunch = { entry ->
-                ComponentName.unflattenFromString(entry.component)
-                    ?.let { launchExplicitComponent(it) }
+                // Work-profile tile must launch the work copy,
+                // not the personal component (P2.2).
+                val component = ComponentName
+                    .unflattenFromString(entry.component)
+                if (component != null) {
+                    if (entry.userSerialNumber !=
+                        AppTargetKey.PERSONAL_USER_SERIAL
+                    ) {
+                        // N4/B4: result-checked + frecency
+                        // recording, same as Drawer/Command Sheet.
+                        launchWorkAppFromUI(
+                            AppTargetKey(
+                                entry.component,
+                                component.packageName,
+                                entry.userSerialNumber,
+                            ),
+                            entry.label,
+                            DikcizLaunchSource.Home,
+                        )
+                    } else {
+                        launchExplicitComponent(component)
+                    }
+                }
             }
-            onTileMenu = { entry -> showCategoryEntryMenu(entry) }
+            onTileMenu = { entry, tile ->
+                val component = ComponentName.unflattenFromString(
+                    entry.component,
+                )
+                if (component != null) {
+                    showAppMenu(
+                        DikcizLaunchableApp(
+                            label = entry.label,
+                            component = component,
+                            userSerialNumber = entry.userSerialNumber,
+                        ),
+                        AppSurface.CATEGORIES_TILE,
+                        anchorView = tile,
+                        widgetId = widget.id,
+                        categoryId = entry.sourceCategoryId,
+                        isWidgetLocked = isEditingLocked,
+                        onCategoryMove = {
+                            showCategoryEntryMenu(entry)
+                        },
+                    )
+                }
+            }
             onMove = { entry, toCategoryId ->
                 moveCategoryEntry(entry, toCategoryId)
             }
@@ -10644,7 +10774,13 @@ class DikcizHomeActivity : Activity() {
                     rankShown = index,
                 )
             },
-            onLongPressed = { showAppDrawerActions(application) },
+            onLongPressed = { cell ->
+                showAppMenu(
+                    application,
+                    AppSurface.SUGGESTIONS_OR_FREQUENT,
+                    anchorView = cell,
+                )
+            },
         )
     }
 
@@ -11417,7 +11553,13 @@ class DikcizHomeActivity : Activity() {
                     component, DikcizLaunchSource.Dock,
                 )
             },
-            onLongPressed = { showAppDrawerActions(application) },
+            onLongPressed = { cell ->
+                showAppMenu(
+                    application,
+                    AppSurface.FRECENT_DOCK,
+                    anchorView = cell,
+                )
+            },
         )
     }
 
@@ -12069,6 +12211,7 @@ class DikcizHomeActivity : Activity() {
     ) {
         val configuration = homeConfiguration ?: return
         val page = configuration.selectedPage() ?: return
+        if (layoutMutationBlocked(page.id)) return
         // Android-pin first so the shortcut stays available;
         // failure to pin does not block the tile (tap falls
         // back honestly if the shortcut later disappears).
@@ -12086,14 +12229,17 @@ class DikcizHomeActivity : Activity() {
                         android.content.pm.LauncherApps
                             .ShortcutQuery.FLAG_MATCH_PINNED,
                     )
+                val handle = AppShortcutFetcher.userHandleFor(
+                    this, application.targetKey(),
+                ) ?: return@runCatching
                 val pinned = launcherApps.getShortcuts(
-                    query, android.os.Process.myUserHandle(),
+                    query, handle,
                 ).orEmpty().map { it.id }.toMutableSet()
                 pinned += shortcutId
                 launcherApps.pinShortcuts(
                     application.component.packageName,
                     pinned.toList(),
-                    android.os.Process.myUserHandle(),
+                    handle,
                 )
             }
         }
@@ -12124,6 +12270,10 @@ class DikcizHomeActivity : Activity() {
             ).show()
         }
     }
+
+    internal fun isForceStopAvailable(): Boolean =
+        ::appActionRunner.isInitialized &&
+            appActionRunner.isForceStopAvailable()
 
     internal fun beginAppAction(
         application: DikcizLaunchableApp,
@@ -13527,7 +13677,7 @@ class DikcizHomeActivity : Activity() {
         }
     }
 
-    private fun deleteTopLevelWidget(widgetID: String) {
+    internal fun deleteTopLevelWidget(widgetID: String) {
         val selectedPage = homeConfiguration?.selectedPage() ?: return
         if (selectedPage.locked || selectedPage.findWidget(widgetID)?.locked == true) {
             return
@@ -14449,7 +14599,7 @@ class DikcizHomeActivity : Activity() {
      * only owner UI launches count, and dont-learn packages
      * are refused by the store. Best-effort, never blocks.
      */
-    private fun recordLaunchEvent(
+    internal fun recordLaunchEvent(
         packageName: String,
         source: DikcizLaunchSource,
         queryLength: Int = 0,

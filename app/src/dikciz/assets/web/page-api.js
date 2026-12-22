@@ -210,6 +210,23 @@
         itemStates: { enumerable: true, get: () => currentItemStates },
     }));
 
+    // P2.2: app-cell menu. Fire-and-forget host message (not a
+    // command: no grant, no reply); the native side enforces the
+    // 1000ms user-gesture gate, rect clamping and catalogue
+    // validation. Accepts an object or a JSON string.
+    const openAppMenu = payload => {
+        if (!port) return false;
+        let parsed = payload;
+        if (typeof payload === "string") {
+            try { parsed = JSON.parse(payload); } catch { return false; }
+        }
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return false;
+        try {
+            port.postMessage(JSON.stringify({type: "openAppMenu", payload: parsed}));
+            return true;
+        } catch { return false; }
+    };
+
     window.selfWidget = selfWidgetApi;
     window.frecency = window.dikciz = Object.freeze({
         version: 4,
@@ -222,6 +239,7 @@
             reportContentHeight();
         },
         home,
+        openAppMenu,
         onEvent,
         patchWidget,
         patchWidgetState,

@@ -929,4 +929,47 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
     assert.equal(labels(w).length, 3, "full grid back after Enter");
 }
 
+
+// --- P2.2: app-cell long-press (350ms) calls
+//     window.frecency.openAppMenu with the cell rect;
+//     movement past slop cancels; trailing click suppressed.
+{
+    const w = await loadedWidget();
+    const menuCalls = [];
+    w.sandbox.frecency.openAppMenu = payload => {
+        menuCalls.push(payload);
+        return true;
+    };
+    const tile = w.byId.apps.children[0];
+    tile.rect = {left: 10, top: 20, right: 110, bottom: 120, width: 100, height: 100};
+    assert.equal(tile.dataset.frecencyPackage, "com.google.maps");
+    tile.dispatch("pointerdown", {clientX: 50, clientY: 60});
+    w.advance(349);
+    assert.equal(menuCalls.length, 0, "no menu before 350ms");
+    w.advance(1);
+    assert.equal(menuCalls.length, 1, "menu fires at 350ms");
+    assert.equal(menuCalls[0].packageName, "com.google.maps");
+    assert.equal(menuCalls[0].componentName, "com.google.maps/.Main");
+    assert.equal(JSON.stringify(menuCalls[0].rect),
+        JSON.stringify({left: 10, top: 20, right: 110, bottom: 120}));
+    const launchesBefore = w.sandbox.frecency.calls
+        .filter(c => c.type === "appAction").length;
+    tile.dispatch("click");
+    await flush();
+    assert.equal(
+        w.sandbox.frecency.calls.filter(c => c.type === "appAction").length,
+        launchesBefore, "trailing click after menu press does not launch");
+    // Movement cancels the pending menu press.
+    tile.dispatch("pointerdown", {clientX: 50, clientY: 60});
+    tile.dispatch("pointermove", {clientX: 90, clientY: 60});
+    w.advance(400);
+    assert.equal(menuCalls.length, 1, "movement past slop cancels menu");
+    // Early release cancels too.
+    tile.dispatch("pointerdown", {clientX: 50, clientY: 60});
+    w.advance(100);
+    tile.dispatch("pointerup", {clientX: 50, clientY: 60});
+    w.advance(400);
+    assert.equal(menuCalls.length, 1, "early release cancels menu");
+}
+
 console.log("frecency-apps widget tests passed");
