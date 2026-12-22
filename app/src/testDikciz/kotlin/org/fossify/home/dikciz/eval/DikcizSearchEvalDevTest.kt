@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * P5a-E4 dev-only suite (329 cases: 129 curated + 200 H-dev,
+ * P5a-E4 dev-only suite (337 cases: 137 curated + 200 H-dev,
  * P5a-F1 counts).
  * This is Carbon's iteration command during P5b constant tuning;
  * it never touches the held-out split. Locked mode compares
@@ -23,8 +23,8 @@ class DikcizSearchEvalDevTest {
     }
 
     @Test
-    fun devCorpusIs329Cases() {
-        assertEquals(329, outcomes.size)
+    fun devCorpusIs337Cases() {
+        assertEquals(337, outcomes.size)
         assertEquals(
             200,
             outcomes.count { it.case.category == "synthetic-typo" },
@@ -56,7 +56,7 @@ class DikcizSearchEvalDevTest {
             locked,
             measured,
         )
-        assertEquals(329, snapshot.summary.devCases)
+        assertEquals(337, snapshot.summary.devCases)
         assertEquals(dev.corpusVersion, snapshot.corpusVersion)
         // Measured-vs-map (stale-map guard): the baseline Kotlin
         // outcomes the JS script compares against must equal the

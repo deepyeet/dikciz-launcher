@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * P5a-E4 full gate suite (541 cases: 329 dev + 212 held-out,
+ * P5a-E4 full gate suite (557 cases: 337 dev + 220 held-out,
  * P5a-F1 counts).
  * Held-out firewall: aggregate metrics only; individual held-out
  * failures print only with -Ddikciz.eval.verboseHeldOut=true
@@ -50,10 +50,10 @@ class DikcizSearchEvalGateTest {
         System.getProperty("dikciz.eval.writeSnapshot") == "true"
 
     @Test
-    fun fullCorpusIs541CasesWithLockedBaseline() {
-        assertEquals(329, devOutcomes.size)
-        assertEquals(212, heldOutOutcomes.size)
-        assertEquals(541, summary.totalCases)
+    fun fullCorpusIs557CasesWithLockedBaseline() {
+        assertEquals(337, devOutcomes.size)
+        assertEquals(220, heldOutOutcomes.size)
+        assertEquals(557, summary.totalCases)
         assertEquals(0, summary.capViolations)
         println(DikcizSearchEvalMetrics.summaryMarkdown(summary))
         println(

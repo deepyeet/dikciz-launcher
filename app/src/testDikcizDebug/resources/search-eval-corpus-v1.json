@@ -1403,11 +1403,11 @@
     ]
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "2 adjacent subs on len 4",
-    "targetAdd": "P5b-Add5"
+    "status": "PASS",
+    "reason": "strong/weak Tier 2 ordering (P5b Add 6) ranks anchored window match on Muse above weak subsequence crowding; desired met",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": true,
    "targetPackage": "com.muse.app"
   },
@@ -2647,16 +2647,13 @@
     "expectedCatalogTierLabel": "TIER_2_5"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "no catalog alias engine yet; literal prefix apps must stay above Tier 2.5",
-    "targetAdd": "P5b-Add6"
+    "status": "PASS",
+    "reason": "P5b Add 6 Tier 2.5 catalog alias engine landed; desired met",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": false,
-   "targetPackage": "com.google.android.apps.bard",
-   "acknowledgedInertInputs": [
-    "expectedCatalogTierLabel"
-   ]
+   "targetPackage": "com.google.android.apps.bard"
   },
   {
    "id": "alias-02-ail",
@@ -2684,10 +2681,7 @@
    },
    "gateClass": "BLOCKING_NOW",
    "jsParityRequired": false,
-   "targetPackage": "com.airmail.android",
-   "acknowledgedInertInputs": [
-    "expectedCatalogTierLabel"
-   ]
+   "targetPackage": "com.airmail.android"
   },
   {
    "id": "alias-03-chat",
@@ -2710,16 +2704,13 @@
     "expectedCatalogTierLabel": "TIER_2_5"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "catalog chat targets absent at baseline",
-    "targetAdd": "P5b-Add6"
+    "status": "PASS",
+    "reason": "P5b Add 6 Tier 2.5 catalog alias engine landed; desired met",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": false,
-   "targetPackage": "com.google.android.apps.bard",
-   "acknowledgedInertInputs": [
-    "expectedCatalogTierLabel"
-   ]
+   "targetPackage": "com.google.android.apps.bard"
   },
   {
    "id": "alias-04-llm",
@@ -2738,16 +2729,13 @@
     "expectedCatalogTierLabel": "TIER_2_5"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "no literal competitor; catalog targets absent at baseline",
-    "targetAdd": "P5b-Add6"
+    "status": "PASS",
+    "reason": "P5b Add 6 Tier 2.5 catalog alias engine landed; desired met",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": false,
-   "targetPackage": "com.google.android.apps.bard",
-   "acknowledgedInertInputs": [
-    "expectedCatalogTierLabel"
-   ]
+   "targetPackage": "com.google.android.apps.bard"
   },
   {
    "id": "alias-05-vpn",
@@ -2770,16 +2758,13 @@
     "expectedCatalogTierLabel": "TIER_2_5"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "literal VPN apps pass alone in v1; catalog targets required here",
-    "targetAdd": "P5b-Add6"
+    "status": "PASS",
+    "reason": "P5b Add 6 Tier 2.5 catalog alias engine landed; desired met",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": false,
-   "targetPackage": "com.wireguard.android",
-   "acknowledgedInertInputs": [
-    "expectedCatalogTierLabel"
-   ]
+   "targetPackage": "com.wireguard.android"
   },
   {
    "id": "alias-06-2fa",
@@ -2800,16 +2785,13 @@
     "expectedCatalogTierLabel": "TIER_2_5"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "catalog 2FA targets absent at baseline",
-    "targetAdd": "P5b-Add6"
+    "status": "PASS",
+    "reason": "P5b Add 6 Tier 2.5 catalog alias engine landed; desired met",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": false,
-   "targetPackage": "com.beemdevelopment.aegis",
-   "acknowledgedInertInputs": [
-    "expectedCatalogTierLabel"
-   ]
+   "targetPackage": "com.beemdevelopment.aegis"
   },
   {
    "id": "alias-07-mail",
@@ -2832,16 +2814,13 @@
     "expectedCatalogTierLabel": "TIER_2_5"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "Thunderbird catalog mail target absent at baseline",
-    "targetAdd": "P5b-Add6"
+    "status": "PASS",
+    "reason": "P5b Add 6 Tier 2.5 catalog alias engine landed; desired met",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": false,
-   "targetPackage": "net.thunderbird.android",
-   "acknowledgedInertInputs": [
-    "expectedCatalogTierLabel"
-   ]
+   "targetPackage": "net.thunderbird.android"
   },
   {
    "id": "alias-08-maps",
@@ -2862,16 +2841,13 @@
     "expectedCatalogTierLabel": "TIER_2_5"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "catalog maps targets absent at baseline",
-    "targetAdd": "P5b-Add6"
+    "status": "PASS",
+    "reason": "P5b Add 6 Tier 2.5 catalog alias engine landed; desired met",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": false,
-   "targetPackage": "com.waze",
-   "acknowledgedInertInputs": [
-    "expectedCatalogTierLabel"
-   ]
+   "targetPackage": "com.waze"
   },
   {
    "id": "alias-09-browser",
@@ -2893,16 +2869,13 @@
     "expectedCatalogTierLabel": "TIER_2_5"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "catalog browser targets absent at baseline",
-    "targetAdd": "P5b-Add6"
+    "status": "PASS",
+    "reason": "P5b Add 6 Tier 2.5 catalog alias engine landed; desired met",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": false,
-   "targetPackage": "org.mozilla.firefox",
-   "acknowledgedInertInputs": [
-    "expectedCatalogTierLabel"
-   ]
+   "targetPackage": "org.mozilla.firefox"
   },
   {
    "id": "alias-10-music",
@@ -2923,16 +2896,13 @@
     "expectedCatalogTierLabel": "TIER_2_5"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "catalog music targets absent at baseline",
-    "targetAdd": "P5b-Add6"
+    "status": "PASS",
+    "reason": "P5b Add 6 Tier 2.5 catalog alias engine landed; desired met",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": false,
-   "targetPackage": "com.spotify.music",
-   "acknowledgedInertInputs": [
-    "expectedCatalogTierLabel"
-   ]
+   "targetPackage": "com.spotify.music"
   },
   {
    "id": "alias-11-cjat-typo",
@@ -2953,16 +2923,13 @@
     "expectedCatalogTierLabel": "TIER_2_5"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "fuzzy match over catalog alias chat does not exist yet",
-    "targetAdd": "P5b-Add6"
+    "status": "PASS",
+    "reason": "P5b Add 6 Tier 2.5 catalog alias engine landed; desired met",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": false,
-   "targetPackage": "com.google.android.apps.bard",
-   "acknowledgedInertInputs": [
-    "expectedCatalogTierLabel"
-   ]
+   "targetPackage": "com.google.android.apps.bard"
   },
   {
    "id": "alias-12-user-vs-cat",
@@ -2982,11 +2949,11 @@
     "expectedCatalogTierLabel": "TIER_2_5"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "owner alias ai->Claude (Tier 1) must beat catalog Tier 2.5; catalog absent at baseline",
-    "targetAdd": "P5b-Add6"
+    "status": "PASS",
+    "reason": "P5b Add 6 Tier 2.5 catalog alias engine landed; desired met",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": false,
    "targetPackage": "com.google.android.apps.bard",
    "poolOverrides": [
@@ -2994,9 +2961,6 @@
      "packageName": "com.anthropic.claude",
      "userAlias": true
     }
-   ],
-   "acknowledgedInertInputs": [
-    "expectedCatalogTierLabel"
    ]
   },
   {
@@ -3024,10 +2988,7 @@
    },
    "gateClass": "BLOCKING_NOW",
    "jsParityRequired": false,
-   "targetPackage": "com.aol.mobile.aolapp",
-   "acknowledgedInertInputs": [
-    "expectedCatalogTierLabel"
-   ]
+   "targetPackage": "com.aol.mobile.aolapp"
   },
   {
    "id": "alias-14-pw",
@@ -3047,16 +3008,13 @@
     "expectedCatalogTierLabel": "TIER_2_5"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "password-manager catalog alias; 1Password literal subsequence above Tier 2.5",
-    "targetAdd": "P5b-Add6"
+    "status": "PASS",
+    "reason": "P5b Add 6 Tier 2.5 catalog alias engine landed; desired met",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": false,
-   "targetPackage": "com.x8bit.bitwarden",
-   "acknowledgedInertInputs": [
-    "expectedCatalogTierLabel"
-   ]
+   "targetPackage": "com.x8bit.bitwarden"
   },
   {
    "id": "alias-15-vpm",
@@ -3078,16 +3036,13 @@
     "expectedCatalogTierLabel": "TIER_2_5"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "typo'd alias vpm must fuzzy-match catalog vpn",
-    "targetAdd": "P5b-Add6"
+    "status": "PASS",
+    "reason": "P5b Add 6 Tier 2.5 catalog alias engine landed; desired met",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": false,
-   "targetPackage": "com.wireguard.android",
-   "acknowledgedInertInputs": [
-    "expectedCatalogTierLabel"
-   ]
+   "targetPackage": "com.wireguard.android"
   },
   {
    "id": "alias-16-text-msg",
@@ -3106,16 +3061,13 @@
     "expectedCatalogTierLabel": "TIER_2_5"
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "multi-word catalog alias absent at baseline",
-    "targetAdd": "P5b-Add6"
+    "status": "PASS",
+    "reason": "P5b Add 6 Tier 2.5 catalog alias engine landed; desired met",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": false,
-   "targetPackage": "com.google.android.apps.messaging",
-   "acknowledgedInertInputs": [
-    "expectedCatalogTierLabel"
-   ]
+   "targetPackage": "com.google.android.apps.messaging"
   },
   {
    "id": "rep-01-new-install-tail-slot",
@@ -3128,11 +3080,11 @@
     "allStepAssertionsPass": true
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "shipped baseline ignores installedAtMin; new install absent from bar",
-    "targetAdd": "P5b-Add4"
+    "status": "PASS",
+    "reason": "P5b Add 4 new-install boost landed; desired met",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": false,
    "replay": {
     "barSize": 5,
@@ -3220,11 +3172,11 @@
     "allStepAssertionsPass": true
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "no new-install boost/decay engine at baseline",
-    "targetAdd": "P5b-Add4"
+    "status": "PASS",
+    "reason": "P5b Add 4 new-install boost landed; desired met",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": false,
    "replay": {
     "barSize": 5,
@@ -3313,11 +3265,11 @@
     "allStepAssertionsPass": true
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "boost-through-3-launches then expiry does not exist at baseline",
-    "targetAdd": "P5b-Add4"
+    "status": "PASS",
+    "reason": "P5b Add 4 new-install boost landed; desired met",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": false,
    "replay": {
     "barSize": 5,
@@ -3421,11 +3373,11 @@
     "allStepAssertionsPass": true
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "equal Tier-2 text score tie broken by label at baseline; new-install prior must flip it",
-    "targetAdd": "P5b-Add4"
+    "status": "PASS",
+    "reason": "P5b Add 4 new-install boost landed; desired met",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": false,
    "replay": {
     "barSize": 5,
@@ -4528,7 +4480,7 @@
    },
    "baselineExpectation": {
     "status": "PASS",
-    "reason": "INERT-INPUT ACKNOWLEDGED (B3): hard clamp: priorBonus <=12 under absurd frecency/context/graph/new-install inputs -- graph/newInstall/queryLearning/catalogAliases are NOT consumed by the shipped adapter; PASS is frecency+context clamp evidence only, not unified-prior-cap evidence. P5b adapter wiring + re-baseline required (see P5A-BASELINE-REPORT.md checklist).",
+    "reason": "unified 2-slope prior + Tier 2.5 catalog wired in shipped adapter; cap invariant measured directly",
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
@@ -4543,10 +4495,6 @@
      "graphPrior": 10.0,
      "newInstallPrior": 10.0
     }
-   ],
-   "acknowledgedInertInputs": [
-    "graphPrior",
-    "newInstallPrior"
    ]
   },
   {
@@ -4602,7 +4550,7 @@
    },
    "baselineExpectation": {
     "status": "PASS",
-    "reason": "INERT-INPUT ACKNOWLEDGED (B3): all priors maxed simultaneously still clamp to exactly 12 and cannot beat Tier1 -- graph/newInstall/queryLearning/catalogAliases are NOT consumed by the shipped adapter; PASS is frecency+context clamp evidence only, not unified-prior-cap evidence. P5b adapter wiring + re-baseline required (see P5A-BASELINE-REPORT.md checklist).",
+    "reason": "unified 2-slope prior + Tier 2.5 catalog wired in shipped adapter; cap invariant measured directly",
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
@@ -4619,12 +4567,6 @@
       "gem"
      ]
     }
-   ],
-   "acknowledgedInertInputs": [
-    "graphPrior",
-    "newInstallPrior",
-    "queryLearningPrior",
-    "catalogAliases"
    ]
   },
   {
@@ -4649,7 +4591,7 @@
    },
    "baselineExpectation": {
     "status": "PASS",
-    "reason": "INERT-INPUT ACKNOWLEDGED (B3): Tier 2.5 catalog alias + maxed priors never beats Tier2 literal 0-sub match -- graph/newInstall/queryLearning/catalogAliases are NOT consumed by the shipped adapter; PASS is frecency+context clamp evidence only, not unified-prior-cap evidence. P5b adapter wiring + re-baseline required (see P5A-BASELINE-REPORT.md checklist).",
+    "reason": "unified 2-slope prior + Tier 2.5 catalog wired in shipped adapter; cap invariant measured directly",
     "targetAdd": null
    },
    "gateClass": "BLOCKING_NOW",
@@ -4666,13 +4608,258 @@
       "mail"
      ]
     }
-   ],
-   "acknowledgedInertInputs": [
-    "graphPrior",
-    "newInstallPrior",
-    "queryLearningPrior",
-    "catalogAliases"
    ]
+  },
+  {
+   "id": "alias-17-2fs-typo",
+   "kind": "alias-tier",
+   "category": "alias-tier",
+   "query": "2fs",
+   "poolRef": "core-124",
+   "desired": {
+    "literals": [
+     "com.twofasapp"
+    ],
+    "catalogTargets": [
+     "com.beemdevelopment.aegis",
+     "com.authy.authy"
+    ],
+    "catalogTopK": 5,
+    "expectedCatalogTierLabel": "TIER_2_5"
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "P5b Add 6 verification case; desired met",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": false,
+   "targetPackage": "com.beemdevelopment.aegis"
+  },
+  {
+   "id": "alias-18-vhst-window",
+   "kind": "alias-tier",
+   "category": "alias-tier",
+   "query": "vhst",
+   "poolRef": "core-124",
+   "desired": {
+    "literals": [
+     "com.openai.chatgpt",
+     "com.chatcraft.app"
+    ],
+    "catalogTargets": [
+     "com.google.android.apps.bard",
+     "com.anthropic.claude"
+    ],
+    "catalogTopK": 7,
+    "expectedCatalogTierLabel": "TIER_2_5"
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "P5b Add 6 verification case; desired met",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": false,
+   "targetPackage": "com.google.android.apps.bard"
+  },
+  {
+   "id": "alias-19-multi-ai-frecency",
+   "kind": "alias-tier",
+   "category": "alias-tier",
+   "query": "ai",
+   "poolRef": "core-124",
+   "desired": {
+    "literals": [
+     "com.aimp.player"
+    ],
+    "catalogTargets": [
+     "com.google.android.apps.bard",
+     "com.openai.chatgpt",
+     "com.anthropic.claude"
+    ],
+    "catalogTopK": 6,
+    "expectedCatalogTierLabel": "TIER_2_5",
+    "mustRankAbove": [
+     [
+      "com.aimp.player",
+      "com.google.android.apps.bard"
+     ],
+     [
+      "com.google.android.apps.bard",
+      "com.openai.chatgpt"
+     ],
+     [
+      "com.openai.chatgpt",
+      "com.anthropic.claude"
+     ]
+    ]
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "P5b Add 6 verification case; desired met",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": false,
+   "targetPackage": "com.google.android.apps.bard",
+   "poolOverrides": [
+    {
+     "packageName": "com.google.android.apps.bard",
+     "frecency": 25.0
+    },
+    {
+     "packageName": "com.openai.chatgpt",
+     "frecency": 5.0
+    },
+    {
+     "packageName": "com.anthropic.claude",
+     "frecency": 0.0
+    }
+   ]
+  },
+  {
+   "id": "alias-20-multi-ai-cold",
+   "kind": "alias-tier",
+   "category": "alias-tier",
+   "query": "ai",
+   "poolRef": "core-124",
+   "desired": {
+    "literals": [
+     "com.aimp.player",
+     "com.airmail.android"
+    ],
+    "catalogTargets": [
+     "com.openai.chatgpt",
+     "com.anthropic.claude",
+     "com.google.android.apps.bard"
+    ],
+    "catalogTopK": 6,
+    "expectedCatalogTierLabel": "TIER_2_5",
+    "mustRankAbove": [
+     [
+      "com.openai.chatgpt",
+      "com.anthropic.claude"
+     ],
+     [
+      "com.anthropic.claude",
+      "com.google.android.apps.bard"
+     ]
+    ]
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "P5b Add 6 verification case; desired met",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": false,
+   "targetPackage": "com.openai.chatgpt"
+  },
+  {
+   "id": "alias-21-rebrand-twitter",
+   "kind": "alias-tier",
+   "category": "alias-tier",
+   "query": "twitter",
+   "poolRef": "core-124",
+   "desired": {
+    "literals": [],
+    "catalogTargets": [
+     "com.twitter.android"
+    ],
+    "catalogTopK": 3,
+    "expectedCatalogTierLabel": "TIER_2_5"
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "P5b Add 6 verification case; desired met",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": false,
+   "targetPackage": "com.twitter.android",
+   "poolOverrides": [
+    {
+     "packageName": "com.twitter.android",
+     "label": "X",
+     "component": "com.twitter.android/.Main"
+    }
+   ]
+  },
+  {
+   "id": "alias-22-work-profile",
+   "kind": "alias-tier",
+   "category": "alias-tier",
+   "query": "ai",
+   "poolRef": "core-124",
+   "desired": {
+    "literals": [
+     "com.aimp.player"
+    ],
+    "catalogTargets": [
+     "com.openai.chatgpt#u10"
+    ],
+    "catalogTopK": 7,
+    "expectedCatalogTierLabel": "TIER_2_5"
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "P5b Add 6 verification case; desired met",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": false,
+   "targetPackage": "com.openai.chatgpt#u10",
+   "poolOverrides": [
+    {
+     "packageName": "com.openai.chatgpt#u10",
+     "label": "ChatGPT Work",
+     "component": "com.openai.chatgpt#u10/.Main"
+    }
+   ]
+  },
+  {
+   "id": "alias-23-msil-typo-mail",
+   "kind": "alias-tier",
+   "category": "alias-tier",
+   "query": "msil",
+   "poolRef": "core-124",
+   "desired": {
+    "literals": [
+     "com.google.android.gm"
+    ],
+    "catalogTargets": [
+     "net.thunderbird.android"
+    ],
+    "catalogTopK": 9,
+    "expectedCatalogTierLabel": "TIER_2_5"
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "P5b Add 6 verification case; desired met",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": false,
+   "targetPackage": "net.thunderbird.android"
+  },
+  {
+   "id": "alias-24-catalog-garbage",
+   "kind": "garbage",
+   "category": "alias-tier",
+   "query": "qxzj",
+   "poolRef": "core-512",
+   "desired": {
+    "maxAllowedMatches": 0
+   },
+   "baselineExpectation": {
+    "status": "PASS",
+    "reason": "full catalog loaded; garbage query admits zero Tier 2.5 (and zero literal) matches on core-512",
+    "targetAdd": null
+   },
+   "gateClass": "BLOCKING_NOW",
+   "jsParityRequired": false,
+   "garbageClass": "keyboard-walk"
   }
  ]
 }

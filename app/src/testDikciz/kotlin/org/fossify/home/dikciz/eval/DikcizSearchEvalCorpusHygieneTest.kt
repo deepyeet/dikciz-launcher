@@ -90,16 +90,19 @@ class DikcizSearchEvalCorpusHygieneTest {
         assertEquals(24, byCategory["garbage-c1"])
         assertEquals(20, byCategory["garbage-c2"])
         assertEquals(16, byCategory["garbage-c3"])
-        assertEquals(16, byCategory["alias-tier"])
+        assertEquals(24, byCategory["alias-tier"])
         assertEquals(4, byCategory["new-install"])
         assertEquals(1, byCategory["centerpiece-churn"])
         assertEquals(5, byCategory["app-graph"])
         assertEquals(10, byCategory["cap-invariant"])
-        assertEquals(129, dev.cases.size)
-        assertEquals(12, heldOut.cases.size)
+        assertEquals(137, dev.cases.size)
+        assertEquals(20, heldOut.cases.size)
         assertTrue(
             heldOut.cases.all {
-                it.category == "window-typo-heldout"
+                it.category in setOf(
+                    "window-typo-heldout",
+                    "alias-heldout",
+                )
             },
         )
         val allIds = dev.cases.map { it.id } +
@@ -153,20 +156,24 @@ class DikcizSearchEvalCorpusHygieneTest {
         // corpusVersion agrees across splits (baseline asserted
         // against it in Dev/Gate tests).
         assertEquals(dev.corpusVersion, heldOut.corpusVersion)
-        // B3: expectedCatalogTierLabel is parsed (not dropped)
-        // and every alias case carries it; enforcement is P5b
-        // Add6 adapter wiring, acknowledged inert until then.
+        // B3 wired (Add 6): expectedCatalogTierLabel is
+        // enforced by the harness against production tiers;
+        // no inert-input acknowledgments remain anywhere.
         val alias = dev.cases.filter { it.category == "alias-tier" }
-        assertEquals(16, alias.size)
+        assertEquals(24, alias.size)
         assertTrue(
-            alias.all {
-                it.desired.expectedCatalogTierLabel == "TIER_2_5" &&
-                    "expectedCatalogTierLabel" in
-                    it.acknowledgedInertInputs
+            alias.filter { it.desired.catalogTargets.isNotEmpty() }
+                .all {
+                    it.desired.expectedCatalogTierLabel == "TIER_2_5"
+                },
+        )
+        assertTrue(
+            (dev.cases + heldOut.cases).all {
+                it.acknowledgedInertInputs.isEmpty()
             },
         )
-        // B3: exactly cap-07/09/10 set inert prior/alias inputs,
-        // each explicitly acknowledged; no other case may.
+        // B3: exactly cap-07/09/10 set prior/alias override
+        // inputs, now consumed by the shipped adapter.
         val inertCases = dev.cases.filter { case ->
             case.poolOverrides.any { override ->
                 override.graphPrior != null ||
@@ -184,7 +191,7 @@ class DikcizSearchEvalCorpusHygieneTest {
             inertCases.map { it.id }.toSet(),
         )
         assertTrue(
-            inertCases.all { it.acknowledgedInertInputs.isNotEmpty() },
+            inertCases.all { it.acknowledgedInertInputs.isEmpty() },
         )
         // W-4 pool exclusion is exactly the FairEmail split case.
         val excluding = dev.cases.filter {
