@@ -129,9 +129,17 @@ internal object DikcizActivationPins {
             "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
         ),
         "frecency-apps" to setOf(
+            // P5b Add 5 on P2.2 (0.110.0): contiguous-window
+            // search channel + C3 hardening in the pure-JS
+            // scorer, merged with the P2.2 app-cell long-press
+            // (window.frecency.openAppMenu). Fields unchanged.
+            "10340cc7a91fd1aab3309830cebf930ff24c6521c635bc1e7c9b319e10f2e5fa",
             // P2.2: app-cell long-press opens native app menu
             // via window.frecency.openAppMenu. Fields unchanged.
             "2f2a7c64e0f136a98da706f3a6f1e0b5cb9cad6199002ede32bc0faf28783714",
+            // P5b Add 5 pre-rebase (never shipped): window
+            // channel without P2.2. Fields unchanged.
+            "5aede0928ce5cb259163d717afb0006e6bb62559cb956bed31e41261a4089532",
             // Search ranking: unified keyboard-aware scorer
             // (pure-JS port of the launcher ranking, with
             // neighbor-mask pre-filter and per-item cache).

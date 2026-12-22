@@ -9,6 +9,7 @@ internal enum class DikcizMatchChannel {
     LABEL_EXACT,
     LABEL_SEQUENCE,
     LABEL_INITIALISM,
+    LABEL_WINDOW,
     LABEL_TRANSLITERATED,
     LABEL_WHOLE_WORD_FALLBACK,
     PACKAGE_SEQUENCE,
@@ -83,6 +84,14 @@ internal data class DikcizSearchScoreBreakdown(
  *   keystrokes. Package names get no edit budget.
  * - B. Contiguous segment-initialism matching (`AGV` ->
  *   AdGuard VPN), same edit budget shape at initial granularity.
+ * - B2. Contiguous-window alignment (`fen`/`fenim` -> Gemini):
+ *   a strictly contiguous intra-word window of exactly term
+ *   length, zero gaps/insertions/deletions, firing only on
+ *   >= 2 tight-radius keyboard substitutions (plus at most
+ *   one adjacent transposition). Collapsing the subsequence
+ *   search space to n-m+1 windows is what makes a multi-edit
+ *   budget safe here where raising the sequence budget is
+ *   not. Label/text targets only, never package names.
  * - C. Diacritic folding / CJK pinyin transliteration at a
  *   handicap, then an unweighted whole-word typo fallback at a
  *   flat low score ([DikcizTextMatcher]).
@@ -126,6 +135,16 @@ internal object DikcizFuzzySearch {
      */
     const val PACKAGE_PENALTY = 24
 
+    /**
+     * Package matches for terms of 4+ chars must clear the
+     * minimum score by this margin: a scattered reverse-DNS
+     * subsequence (`plok` in `net.superblock.pushover`, 26 vs
+     * floor 24) is not evidence the user meant that app.
+     * Short terms keep the plain floor (`gmn` still reaches
+     * the `gemini` package segment at 23 vs floor 20).
+     */
+    const val PACKAGE_GATE_MARGIN = 4
+
     /** Handicap for owner tags/notes (extraText) matches. */
     const val EXTRA_TEXT_PENALTY = 16
 
@@ -141,6 +160,15 @@ internal object DikcizFuzzySearch {
 
     /** Floor on the leading-gap penalty (deep prefixes). */
     const val LEADING_GAP_CAP = -9
+
+    /** Window channel: mid-word window start handicap. */
+    const val WINDOW_MIDWORD_PENALTY = 2
+
+    /** Window channel: bounded word-coverage tail penalty. */
+    const val WINDOW_MAX_TAIL_PENALTY = 2
+
+    /** Gap-substitution radius cap (see scoreSequence). */
+    const val GAP_SUB_MAX_DIST_X100 = 115
 
     const val TRANSPOSITION_PENALTY = 10
     const val DUPLICATION_PENALTY = 6
@@ -273,6 +301,14 @@ internal object DikcizFuzzySearch {
         val minimumScore: Int =
             queryTerms.sumOf { minTermScore(it.length) }
 
+        /** Package gate margin; see [PACKAGE_GATE_MARGIN]. */
+        private val packageGateMargin: Int =
+            if (queryTerms.any { it.length >= 4 }) {
+                PACKAGE_GATE_MARGIN
+            } else {
+                0
+            }
+
         private val foldedMinimumScore: Int
             get() = foldedTerms?.sumOf { minTermScore(it.length) }
                 ?: 0
@@ -312,7 +348,11 @@ internal object DikcizFuzzySearch {
                 queryTerms, packageName, scratch, isPackage = true,
             ) ?: return null
             val adjusted = raw - PACKAGE_PENALTY
-            return if (adjusted >= minimumScore) adjusted else null
+            return if (adjusted >= minimumScore + packageGateMargin) {
+                adjusted
+            } else {
+                null
+            }
         }
 
         /**
@@ -526,10 +566,12 @@ internal object DikcizFuzzySearch {
                     editPenalty = detail.editPenalty,
                     caseAdjustment = detail.caseAdjustment,
                     editCount = detail.editCount,
-                    channel = if (detail.anyInitialism) {
-                        DikcizMatchChannel.LABEL_INITIALISM
-                    } else {
-                        DikcizMatchChannel.LABEL_SEQUENCE
+                    channel = when {
+                        detail.anyWindow && !detail.anyInitialism ->
+                            DikcizMatchChannel.LABEL_WINDOW
+                        detail.anyInitialism ->
+                            DikcizMatchChannel.LABEL_INITIALISM
+                        else -> DikcizMatchChannel.LABEL_SEQUENCE
                     },
                     exactBonus = 0,
                     sourcePenalty = 0,
@@ -594,7 +636,9 @@ internal object DikcizFuzzySearch {
                 queryTerms, packageName, scratch, isPackage = true,
             ) ?: return null
             val adjusted = detail.score - PACKAGE_PENALTY
-            if (adjusted < minimumScore) return null
+            if (adjusted < minimumScore + packageGateMargin) {
+                return null
+            }
             return ChannelDetail(
                 score = adjusted,
                 editPenalty = detail.editPenalty,
@@ -647,6 +691,7 @@ internal object DikcizFuzzySearch {
         var caseAdjustment: Int = 0,
         var editCount: Int = 0,
         var anyInitialism: Boolean = false,
+        var anyWindow: Boolean = false,
     )
 
     /**
@@ -677,6 +722,19 @@ internal object DikcizFuzzySearch {
         var detailCaseAdjustment: Int = 0
         var detailEditCount: Int = 0
         var detailInitialism: Boolean = false
+        var detailWindow: Boolean = false
+
+        // Window-channel DP: (termLength + 1) layers of 30
+        // states (subCount 0..4 x transpCount 0..1 x radius
+        // class 0..2). The radius class is load-bearing:
+        // 3-substitution 5-6 char windows require every
+        // substitution inside the tight 1.15 radius even though
+        // 2-substitution windows may use the wide 1.45 radius,
+        // and exact-initial 3-char windows allow at most one
+        // substitution beyond 1.00 (see scoreWindow).
+        val windowDp: IntArray =
+            IntArray((MAX_QUERY_TERM_LENGTH + 1) * 30)
+        var windowDetail: IntArray? = null
 
         fun ensureStride(targetLength: Int) {
             if (targetLength <= stride) return
@@ -698,6 +756,10 @@ internal object DikcizFuzzySearch {
             if (initialismDetail == null) {
                 initialismDetail =
                     IntArray((MAX_QUERY_TERM_LENGTH + 1) * 2)
+            }
+            if (windowDetail == null) {
+                windowDetail =
+                    IntArray((MAX_QUERY_TERM_LENGTH + 1) * 30)
             }
         }
 
@@ -762,6 +824,8 @@ internal object DikcizFuzzySearch {
             total.editCount += scratch.detailEditCount
             total.anyInitialism = total.anyInitialism ||
                 scratch.detailInitialism
+            total.anyWindow = total.anyWindow ||
+                scratch.detailWindow
         }
         return total
     }
@@ -784,9 +848,10 @@ internal object DikcizFuzzySearch {
     }
 
     /**
-     * Best direct term score: max(sequence, initialism), gated
-     * by [minTermScore]. Initialism wins ties only when strictly
-     * higher (explain channel rule).
+     * Best direct term score: max(sequence, initialism, window),
+     * gated by [minTermScore]. Later channels win ties only when
+     * strictly higher (explain channel rule), so existing
+     * sequence/initialism pins stay bit-identical.
      */
     private fun scoreTerm(
         term: String,
@@ -815,20 +880,45 @@ internal object DikcizFuzzySearch {
                 scratch, detailed,
             )
         }
-        val best: Int
+        var best = sequence
+        var bestPenalty = sequencePenalty
+        var bestCase = sequenceCase
+        var bestEdits = sequenceEdits
+        var bestInitialism = false
+        var bestWindow = false
         if (initialism != NO_MATCH &&
-            (sequence == NO_MATCH || initialism > sequence)
+            (best == NO_MATCH || initialism > best)
         ) {
             best = initialism
-            if (detailed) scratch.detailInitialism = true
-        } else {
-            best = sequence
-            if (detailed) {
-                scratch.detailEditPenalty = sequencePenalty
-                scratch.detailCaseAdjustment = sequenceCase
-                scratch.detailEditCount = sequenceEdits
-                scratch.detailInitialism = false
+            bestPenalty = scratch.detailEditPenalty
+            bestCase = scratch.detailCaseAdjustment
+            bestEdits = scratch.detailEditCount
+            bestInitialism = true
+        }
+        // Window channel: label/text only (never package), and
+        // never in strict mode (it is a >= 2-edit channel).
+        if (!isPackage && !strict && term.length >= 3) {
+            val window = scoreWindow(
+                term, target, multiUpper, activeCase, scratch,
+                detailed,
+            )
+            if (window != NO_MATCH &&
+                (best == NO_MATCH || window > best)
+            ) {
+                best = window
+                bestPenalty = scratch.detailEditPenalty
+                bestCase = scratch.detailCaseAdjustment
+                bestEdits = scratch.detailEditCount
+                bestInitialism = false
+                bestWindow = true
             }
+        }
+        if (detailed) {
+            scratch.detailEditPenalty = bestPenalty
+            scratch.detailCaseAdjustment = bestCase
+            scratch.detailEditCount = bestEdits
+            scratch.detailInitialism = bestInitialism
+            scratch.detailWindow = bestWindow
         }
         if (best == NO_MATCH || best < minTermScore(term.length)) {
             return null
@@ -851,16 +941,16 @@ internal object DikcizFuzzySearch {
         }
     }
 
-    // Packed per-cell detail: edits (bits 0-1), editPenalty
-    // (bits 2-9), caseAdjustment + 128 (bits 10-17). Ranges:
-    // edits <= 2, penalty <= 56, case in [-96, 96] for capped
-    // terms, so packing is lossless.
+    // Packed per-cell detail: edits (bits 0-2), editPenalty
+    // (bits 3-10), caseAdjustment + 128 (bits 11-18). Ranges:
+    // edits <= 5 (window channel), penalty <= 128, case in
+    // [-96, 96] for capped terms, so packing is lossless.
     private fun packDetail(
         editCount: Int,
         editPenalty: Int,
         caseAdjustment: Int,
-    ): Int = editCount or (editPenalty shl 2) or
-        ((caseAdjustment + 128) shl 10)
+    ): Int = editCount or (editPenalty shl 3) or
+        ((caseAdjustment + 128) shl 11)
 
     private fun adjustDetail(
         source: Int,
@@ -868,16 +958,16 @@ internal object DikcizFuzzySearch {
         deltaCase: Int,
         deltaEdits: Int,
     ): Int = packDetail(
-        (source and 3) + deltaEdits,
-        ((source shr 2) and 0xFF) + deltaPenalty,
-        ((source shr 10) and 0xFF) - 128 + deltaCase,
+        (source and 7) + deltaEdits,
+        ((source shr 3) and 0xFF) + deltaPenalty,
+        ((source shr 11) and 0xFF) - 128 + deltaCase,
     )
 
     private fun unpackDetail(scratch: DpScratch, packed: Int) {
-        scratch.detailEditCount = packed and 3
-        scratch.detailEditPenalty = (packed shr 2) and 0xFF
+        scratch.detailEditCount = packed and 7
+        scratch.detailEditPenalty = (packed shr 3) and 0xFF
         scratch.detailCaseAdjustment =
-            ((packed shr 10) and 0xFF) - 128
+            ((packed shr 11) and 0xFF) - 128
     }
 
     /**
@@ -1069,7 +1159,23 @@ internal object DikcizFuzzySearch {
                                         }
                                     }
                                 }
-                                if (termLength > 3) {
+                                // Substitution after a gap is
+                                // weak evidence: it must stay
+                                // inside a 1.15 radius
+                                // and may not land on a word
+                                // initial (an initial the user
+                                // skipped to should match
+                                // exactly). This is what keeps
+                                // `camz` off Camera/Camcorder/
+                                // Scam Shield while consecutive
+                                // substitutions stay wide.
+                                if (termLength > 3 &&
+                                    bonuses[j] < BONUS_CAMEL_CASE &&
+                                    DikcizKeyboardDistance
+                                        .distanceX100(
+                                            queryLower, targetLower,
+                                        ) <= GAP_SUB_MAX_DIST_X100
+                                ) {
                                     val priorBest = prevBest[
                                         prevEditBase + j - 1,
                                     ]
@@ -1192,11 +1298,18 @@ internal object DikcizFuzzySearch {
                             val slipPenalty = when {
                                 queryLower == previousLower ->
                                     DUPLICATION_PENALTY
-                                termLength >= 4 &&
-                                    DikcizKeyboardDistance
+                                termLength >= 5 &&
+                                    (DikcizKeyboardDistance
                                         .isTightNeighbor(
                                             queryLower, previousLower,
-                                        ) &&
+                                        ) ||
+                                        (i < termLength &&
+                                            DikcizKeyboardDistance
+                                                .isTightNeighbor(
+                                                    queryLower,
+                                                    term[i]
+                                                        .lowercaseChar(),
+                                                ))) &&
                                     (i == termLength ||
                                         (j + 1 < targetLength &&
                                             term[i]
@@ -1487,6 +1600,468 @@ internal object DikcizFuzzySearch {
             unpackDetail(scratch, bestDetail)
         }
         return best
+    }
+
+    /**
+     * Channel B2: contiguous-window alignment. Slides a
+     * length-m window over each non-whitespace word segment;
+     * inside a window only exact matches, tight-radius
+     * keyboard substitutions, and at most one adjacent
+     * transposition (optionally with one substitution on the
+     * swapped pair) are allowed (zero gaps, insertions, or
+     * deletions), and the alignment must consume >= 2 edits
+     * (0/1-edit alignments belong to the sequence channel).
+     * Per-length substitution caps, minimum exact counts, the
+     * 3-char word-anchor gate with its exact-initial anchor
+     * radius, and the tight-radius requirement for
+     * 3-substitution windows keep keyboard-walk garbage out;
+     * a bounded tail penalty prefers shorter, better-covered
+     * words. Returns the best score or [NO_MATCH]; caller
+     * applies the floor.
+     */
+    private fun scoreWindow(
+        term: String,
+        target: String,
+        multiUpper: Boolean,
+        activeCase: Boolean,
+        scratch: DpScratch,
+        detailed: Boolean,
+    ): Int {
+        val m = term.length
+        val n = target.length
+        if (m < 3 || m > n) return NO_MATCH
+        val tight = m == 3
+        // Pre-filter: every query char needs an exact or
+        // in-radius neighbor somewhere in the target, else no
+        // contiguous window can align it.
+        var targetMask = 0L
+        for (targetChar in target) {
+            targetMask = targetMask or
+                DikcizKeyboardDistance.charBit(targetChar)
+        }
+        for (queryChar in term) {
+            val neighbors = DikcizKeyboardDistance
+                .windowNeighborMask(queryChar, tight)
+            if (neighbors and targetMask == 0L &&
+                !target.contains(queryChar, ignoreCase = true)
+            ) {
+                return NO_MATCH
+            }
+        }
+        scratch.ensureStride(n)
+        val bonuses = scratch.bonuses
+        for (j in 0 until n) {
+            bonuses[j] = boundaryBonus(target, j, isPackage = false)
+        }
+        val maxSubs = when (m) {
+            3, 4 -> 2
+            5, 6 -> 3
+            else -> minOf(4, m / 2)
+        }
+        val maxTransps = if (m == 3) 0 else 1
+        val minExact = when (m) {
+            3 -> 1
+            4, 5, 6 -> 2
+            else -> (m + 1) / 2
+        }
+        val dp = scratch.windowDp
+        val dpDetail = scratch.windowDetail
+        var best = NO_MATCH
+        var bestDetail = 0
+        for (start in 0..n - m) {
+            if (m == 3 && bonuses[start] < BONUS_CAMEL_CASE) {
+                continue
+            }
+            var hasWhitespace = false
+            for (k in 0 until m) {
+                if (target[start + k].isWhitespace()) {
+                    hasWhitespace = true
+                    break
+                }
+            }
+            if (hasWhitespace) continue
+            var wordStart = start
+            while (wordStart > 0 &&
+                !target[wordStart - 1].isWhitespace()
+            ) {
+                wordStart--
+            }
+            var wordEnd = start + m
+            while (wordEnd < n && !target[wordEnd].isWhitespace()) {
+                wordEnd++
+            }
+            val tailPenalty = -minOf(
+                WINDOW_MAX_TAIL_PENALTY,
+                (wordEnd - wordStart - m) / 3,
+            )
+            val startBase = leadingGapPenalty(start) -
+                if (bonuses[start] < BONUS_CAMEL_CASE) {
+                    WINDOW_MIDWORD_PENALTY
+                } else {
+                    0
+                }
+            dp.fill(NO_MATCH, 0, (m + 1) * 30)
+            dp[0] = startBase
+            if (detailed) {
+                dpDetail!!.fill(packDetail(0, 0, 0), 0, (m + 1) * 30)
+            }
+            for (k in 0 until m) {
+                val queryChar = term[k]
+                val queryLower = queryChar.lowercaseChar()
+                val targetChar = target[start + k]
+                val targetLower = targetChar.lowercaseChar()
+                val deltaCase = caseDelta(
+                    queryChar, targetChar, multiUpper, activeCase,
+                )
+                val consecutiveBonus = maxOf(
+                    bonuses[start + k], BONUS_CONSECUTIVE,
+                )
+                val exactGain = if (k == 0) {
+                    SCORE_MATCH + bonuses[start] *
+                        BONUS_FIRST_CHAR_MULTIPLIER
+                } else {
+                    SCORE_MATCH + consecutiveBonus
+                }
+                for (subs in 0..maxSubs) {
+                    for (transps in 0..maxTransps) {
+                        for (wide in 0..2) {
+                            val index = windowIndex(
+                                k, subs, transps, wide,
+                            )
+                            val current = dp[index]
+                            if (current <= NO_MATCH / 2) continue
+                            val currentDetail = if (detailed) {
+                                dpDetail!![index]
+                            } else {
+                                0
+                            }
+                            if (queryLower == targetLower) {
+                                relaxWindow(
+                                    dp, dpDetail, detailed,
+                                    windowIndex(
+                                        k + 1, subs, transps, wide,
+                                    ),
+                                    current + exactGain + deltaCase,
+                                    adjustDetail(
+                                        currentDetail, 0, deltaCase, 0,
+                                    ),
+                                )
+                            } else if (subs < maxSubs) {
+                                val penalty = windowPenalty(
+                                    tight, queryLower, targetLower,
+                                )
+                                if (penalty > 0) {
+                                    val gain = windowSubGain(
+                                        k, penalty, bonuses, start,
+                                    )
+                                    val editPenalty =
+                                        windowSubEditPenalty(
+                                            k, penalty, bonuses, start,
+                                        )
+                                    val nextWide = windowWide(
+                                        m, wide, queryLower,
+                                        targetLower,
+                                    )
+                                    relaxWindow(
+                                        dp, dpDetail, detailed,
+                                        windowIndex(
+                                            k + 1, subs + 1, transps,
+                                            nextWide,
+                                        ),
+                                        current + gain + deltaCase,
+                                        adjustDetail(
+                                            currentDetail, editPenalty,
+                                            deltaCase, 1,
+                                        ),
+                                    )
+                                }
+                            }
+                            if (transps < maxTransps && k + 1 < m &&
+                                queryLower ==
+                                target[start + k + 1].lowercaseChar() &&
+                                term[k + 1].lowercaseChar() ==
+                                targetLower &&
+                                queryLower !=
+                                term[k + 1].lowercaseChar()
+                            ) {
+                                val caseTotal = caseDelta(
+                                    queryChar, target[start + k + 1],
+                                    multiUpper, activeCase,
+                                ) + caseDelta(
+                                    term[k + 1], targetChar,
+                                    multiUpper, activeCase,
+                                )
+                                val secondGain = SCORE_MATCH + maxOf(
+                                    bonuses[start + k + 1],
+                                    BONUS_CONSECUTIVE,
+                                )
+                                relaxWindow(
+                                    dp, dpDetail, detailed,
+                                    windowIndex(
+                                        k + 2, subs, transps + 1, wide,
+                                    ),
+                                    current + exactGain + secondGain -
+                                        TRANSPOSITION_PENALTY +
+                                        caseTotal,
+                                    adjustDetail(
+                                        currentDetail,
+                                        TRANSPOSITION_PENALTY,
+                                        caseTotal, 1,
+                                    ),
+                                )
+                            }
+                            // Transposition with one substitution
+                            // on the swapped pair (`yseet` ->
+                            // Sheets: h/e swapped, h slipped to
+                            // y): one side exact, the other a
+                            // tight-radius substitution. Counts
+                            // as one transposition + one sub.
+                            if (transps < maxTransps &&
+                                subs < maxSubs && k + 1 < m
+                            ) {
+                                val nextTargetChar =
+                                    target[start + k + 1]
+                                val nextTargetLower =
+                                    nextTargetChar.lowercaseChar()
+                                val nextQueryChar = term[k + 1]
+                                val nextQueryLower =
+                                    nextQueryChar.lowercaseChar()
+                                val nextExactGain = SCORE_MATCH +
+                                    maxOf(
+                                        bonuses[start + k + 1],
+                                        BONUS_CONSECUTIVE,
+                                    )
+                                // query[k] slips from
+                                // target[k+1], query[k+1] exact
+                                // on target[k].
+                                if (nextQueryLower == targetLower &&
+                                    queryLower != nextTargetLower
+                                ) {
+                                    val pen = windowPenalty(
+                                        tight, queryLower, nextTargetLower,
+                                    )
+                                    if (pen > 0) {
+                                        val caseTotal = caseDelta(
+                                            queryChar, nextTargetChar,
+                                            multiUpper, activeCase,
+                                        ) + caseDelta(
+                                            nextQueryChar, targetChar,
+                                            multiUpper, activeCase,
+                                        )
+                                        relaxWindow(
+                                            dp, dpDetail, detailed,
+                                            windowIndex(
+                                                k + 2, subs + 1,
+                                                transps + 1,
+                                                windowWide(
+                                                    m, wide, queryLower,
+                                                    nextTargetLower,
+                                                ),
+                                            ),
+                                            current +
+                                                windowSubGain(
+                                                    k, pen, bonuses,
+                                                    start,
+                                                ) + nextExactGain -
+                                                TRANSPOSITION_PENALTY +
+                                                caseTotal,
+                                            adjustDetail(
+                                                currentDetail,
+                                                windowSubEditPenalty(
+                                                    k, pen, bonuses,
+                                                    start,
+                                                ) +
+                                                    TRANSPOSITION_PENALTY,
+                                                caseTotal, 2,
+                                            ),
+                                        )
+                                    }
+                                }
+                                // query[k] exact on target[k+1],
+                                // query[k+1] slips from
+                                // target[k].
+                                if (queryLower == nextTargetLower &&
+                                    nextQueryLower != targetLower
+                                ) {
+                                    val pen = windowPenalty(
+                                        tight, nextQueryLower, targetLower,
+                                    )
+                                    if (pen > 0) {
+                                        val caseTotal = caseDelta(
+                                            queryChar, nextTargetChar,
+                                            multiUpper, activeCase,
+                                        ) + caseDelta(
+                                            nextQueryChar, targetChar,
+                                            multiUpper, activeCase,
+                                        )
+                                        relaxWindow(
+                                            dp, dpDetail, detailed,
+                                            windowIndex(
+                                                k + 2, subs + 1,
+                                                transps + 1,
+                                                windowWide(
+                                                    m, wide,
+                                                    nextQueryLower,
+                                                    targetLower,
+                                                ),
+                                            ),
+                                            current + exactGain +
+                                                windowSubGain(
+                                                    k + 1, pen, bonuses,
+                                                    start,
+                                                ) -
+                                                TRANSPOSITION_PENALTY +
+                                                caseTotal,
+                                            adjustDetail(
+                                                currentDetail,
+                                                windowSubEditPenalty(
+                                                    k + 1, pen, bonuses,
+                                                    start,
+                                                ) +
+                                                    TRANSPOSITION_PENALTY,
+                                                caseTotal, 2,
+                                            ),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            for (subs in 0..maxSubs) {
+                for (transps in 0..maxTransps) {
+                    if (subs + transps < 2) continue
+                    if (m - subs < minExact) continue
+                    for (wide in 0..2) {
+                        if (m in 5..6 && subs == 3 &&
+                            (bonuses[start] < BONUS_CAMEL_CASE ||
+                                wide > 0 || transps > 0)
+                        ) {
+                            continue
+                        }
+                        // Exact-initial 3-char windows allow at
+                        // most one substitution beyond 1.00:
+                        // the keyboard-walk shape (`lkj` ->
+                        // Lin, radii 1.03 + 1.12) stays out
+                        // while `ood` -> OpenVPN (1.00 + 1.12)
+                        // and `fen`/`vsm` (1.00 + 1.00) pass.
+                        if (m == 3 && wide >= 2 &&
+                            term[0].lowercaseChar() ==
+                            target[start].lowercaseChar()
+                        ) {
+                            continue
+                        }
+                        val index = windowIndex(m, subs, transps, wide)
+                        val value = dp[index]
+                        if (value <= NO_MATCH / 2) continue
+                        val candidate = value + tailPenalty
+                        if (candidate > best) {
+                            best = candidate
+                            if (detailed) {
+                                bestDetail = dpDetail!![index]
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (detailed && best != NO_MATCH) {
+            unpackDetail(scratch, bestDetail)
+        }
+        return best
+    }
+
+    /** Window DP state index: 30 states per consumed length. */
+    private fun windowIndex(
+        k: Int,
+        subs: Int,
+        transps: Int,
+        wide: Int,
+    ): Int = ((k * 5) + subs) * 6 + transps * 3 + wide
+
+    /** Window substitution penalty for one pair. */
+    private fun windowPenalty(
+        tight: Boolean,
+        queryLower: Char,
+        targetLower: Char,
+    ): Int = DikcizKeyboardDistance.windowSubstitutionPenalty(
+        queryLower, targetLower, tight,
+    )
+
+    /** Gain of a substitution at window position [k]. */
+    private fun windowSubGain(
+        k: Int,
+        penalty: Int,
+        bonuses: IntArray,
+        start: Int,
+    ): Int = if (k == 0) {
+        SCORE_MATCH - penalty + bonuses[start]
+    } else {
+        SCORE_MATCH - penalty +
+            maxOf(bonuses[start + k], BONUS_CONSECUTIVE) / 2
+    }
+
+    /**
+     * Edit penalty of a substitution at window position [k]:
+     * exact-equivalent gain minus actual gain, so the explain
+     * conservation identity holds.
+     */
+    private fun windowSubEditPenalty(
+        k: Int,
+        penalty: Int,
+        bonuses: IntArray,
+        start: Int,
+    ): Int = if (k == 0) {
+        penalty + bonuses[start]
+    } else {
+        val consecutiveBonus = maxOf(
+            bonuses[start + k], BONUS_CONSECUTIVE,
+        )
+        penalty + consecutiveBonus - consecutiveBonus / 2
+    }
+
+    /**
+     * Radius class after one substitution. For 3-char terms
+     * it counts substitutions beyond 1.00 (capped at 2, the
+     * exact-initial anchor gate); for longer terms it is the
+     * wide-used flag (any substitution beyond the tight
+     * window radius), which the 3-substitution gate reads.
+     */
+    private fun windowWide(
+        termLength: Int,
+        wide: Int,
+        queryLower: Char,
+        targetLower: Char,
+    ): Int {
+        val distance = DikcizKeyboardDistance.distanceX100(
+            queryLower, targetLower,
+        )
+        return if (termLength == 3) {
+            minOf(2, wide + if (distance > 100) 1 else 0)
+        } else if (
+            wide > 0 ||
+            distance >
+            DikcizKeyboardDistance.WINDOW_TIGHT_MAX_DIST_X100
+        ) {
+            1
+        } else {
+            0
+        }
+    }
+
+    private fun relaxWindow(
+        dp: IntArray,
+        dpDetail: IntArray?,
+        detailed: Boolean,
+        index: Int,
+        candidate: Int,
+        candidateDetail: Int,
+    ) {
+        if (candidate > dp[index]) {
+            dp[index] = candidate
+            if (detailed) dpDetail!![index] = candidateDetail
+        }
     }
 
     private fun leadingGapPenalty(skipped: Int): Int =

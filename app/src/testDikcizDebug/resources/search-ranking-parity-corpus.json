@@ -2,7 +2,7 @@
   "version": 1,
   "plan": "SEARCH-RANKING-PLAN.md v1.1 sections 3-4.6, 5.1 tiers, 8.1-8.2, unit U5b",
   "scope": "ASCII label/package parity between the Kotlin scorer and the pure-JS port in assets/widget-library/frecency-apps/script.js. Excludes section 4.7 (diacritic folding, CJK pinyin, whole-word TYPO_SCORE=12 fallback), owner aliases, extraText notes, and frecency/context priors, which the widget projection withholds; non-keyboard-rejection cases therefore expect null here even though Kotlin score() falls back to 12.",
-  "scoreSemantics": "expectedScore is appScore(query, label, packageName): per-term max(scoreSequence, scoreInitialism) on the label, each term gated by minTermScore, summed, +32 when the label equals the trimmed query ignoring case; against the package channel (exact-subsequence scoreSequence with maxEdits=0, per-term minTermScore gate, sum minus PACKAGE_PENALTY=24, gated at >= sum of minTermScore). Null means no match. Where plan section 8.2 quotes score() for an exact-label case (Mpv/mpv 76), this corpus records the appScore value (108).",
+  "scoreSemantics": "expectedScore is appScore(query, label, packageName): per-term max(scoreSequence, scoreInitialism, scoreWindow) on the label, each term gated by minTermScore, summed, +32 when the label equals the trimmed query ignoring case; against the package channel (exact-subsequence scoreSequence with maxEdits=0, per-term minTermScore gate, sum minus PACKAGE_PENALTY=24, gated at >= sum of minTermScore). Null means no match. Where plan section 8.2 quotes score() for an exact-label case (Mpv/mpv 76), this corpus records the appScore value (108).",
   "tierSemantics": "expectedTier per section 5.1: 0 exact label, 1 literal label prefix (case-insensitive, whole trimmed query), 2 otherwise; empty query is tier 2. Null when expectedScore is null.",
   "rankingSemantics": "Sort matched items by tier ascending, expectedScore descending, frecencyIndex ascending (projected list position, the widget tiebreak in place of raw frecency), then label ascending. Competitors are given better (lower) frecencyIndex values so relevance must beat list position. expectedOrder lists matched labels only.",
   "jsScorerExtraction": "The JS scorer is the self-contained block between the 'search-ranking scorer begin/end' marker comments in script.js; a node parity runner extracts it and calls SearchScorer.appScore(SearchScorer.prepareQuery(query), label, packageName), SearchScorer.tierFor(...), and SearchScorer.rankEntries(entries, preparedQuery).",
@@ -22,9 +22,9 @@
       "query": "Rddt",
       "label": "RedReader",
       "packageName": "org.quantumbadger.redreader",
-      "expectedScore": 56,
+      "expectedScore": 63,
       "expectedTier": 2,
-      "note": "nearest competitor; loses even at max frecency prior"
+      "note": "nearest competitor; window channel RedR 63 (P5b Add 5), still loses to Reddit 80 even at max frecency prior"
     },
     {
       "id": "case-003",
@@ -779,6 +779,86 @@
       "expectedScore": null,
       "expectedTier": null,
       "note": "m<=2 allows no substitutions"
+    },
+    {
+      "id": "case-082",
+      "category": "window-fen",
+      "query": "fen",
+      "label": "Gemini",
+      "packageName": "com.google.android.apps.bard",
+      "expectedScore": 35,
+      "expectedTier": 2,
+      "note": "P5b window: 2 adjacent subs on Gem, tail -1"
+    },
+    {
+      "id": "case-083",
+      "category": "window-fen",
+      "query": "feni",
+      "label": "Gemini",
+      "packageName": "com.google.android.apps.bard",
+      "expectedScore": 63,
+      "expectedTier": 2,
+      "note": "sequence 63 preserved over window 56"
+    },
+    {
+      "id": "case-084",
+      "category": "window-fen",
+      "query": "fenim",
+      "label": "Gemini",
+      "packageName": "com.google.android.apps.bard",
+      "expectedScore": 60,
+      "expectedTier": 2,
+      "note": "P5b window: 3 tight subs on Gemin"
+    },
+    {
+      "id": "case-085",
+      "category": "window-fen",
+      "query": "fenimi",
+      "label": "Gemini",
+      "packageName": "com.google.android.apps.bard",
+      "expectedScore": 80,
+      "expectedTier": 2,
+      "note": "P5b window: 3 tight subs on Gemini"
+    },
+    {
+      "id": "case-086",
+      "category": "window-vsm",
+      "query": "vsm",
+      "label": "Camera",
+      "packageName": "com.google.android.GoogleCamera",
+      "expectedScore": 35,
+      "expectedTier": 2,
+      "note": "window Cam 36 minus tail -1"
+    },
+    {
+      "id": "case-087",
+      "category": "window-vsm",
+      "query": "vsm",
+      "label": "Cam",
+      "packageName": "com.example.cam",
+      "expectedScore": 36,
+      "expectedTier": 2,
+      "note": "window Cam full coverage, no tail penalty"
+    },
+    {
+      "id": "case-088",
+      "category": "window-twdd",
+      "query": "twdd",
+      "label": "Reddit",
+      "packageName": "com.reddit.frontpage",
+      "expectedScore": 56,
+      "expectedTier": 2,
+      "note": "P5b window: 2 adjacent subs on Redd"
+    },
+    {
+      "id": "case-089",
+      "category": "window-fen",
+      "query": "fen",
+      "label": "Firefox",
+      "packageName": "org.mozilla.firefox",
+      "expectedScore": null,
+      "expectedTier": null,
+      "note": "window must not match Firefox"
     }
   ],
   "rankingCases": [
@@ -790,7 +870,7 @@
           "label": "RedReader",
           "packageName": "org.quantumbadger.redreader",
           "frecencyIndex": 0,
-          "expectedScore": 56,
+          "expectedScore": 63,
           "expectedTier": 2
         },
         {
@@ -1048,6 +1128,44 @@
       "expectedOrder": [
         "AdGuard VPN",
         "AdGuard"
+      ]
+    },
+    {
+      "id": "rank-fen",
+      "query": "fen",
+      "items": [
+        {
+          "label": "Files",
+          "packageName": "org.fossify.filemanager",
+          "frecencyIndex": 0,
+          "expectedScore": 21,
+          "expectedTier": 2
+        },
+        {
+          "label": "Firefox",
+          "packageName": "org.mozilla.firefox",
+          "frecencyIndex": 1,
+          "expectedScore": null,
+          "expectedTier": null
+        },
+        {
+          "label": "Pushover",
+          "packageName": "net.superblock.pushover",
+          "frecencyIndex": 2,
+          "expectedScore": null,
+          "expectedTier": null
+        },
+        {
+          "label": "Gemini",
+          "packageName": "com.google.android.apps.bard",
+          "frecencyIndex": 5,
+          "expectedScore": 35,
+          "expectedTier": 2
+        }
+      ],
+      "expectedOrder": [
+        "Gemini",
+        "Files"
       ]
     }
   ]

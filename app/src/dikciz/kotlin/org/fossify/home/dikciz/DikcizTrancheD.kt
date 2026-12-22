@@ -269,8 +269,11 @@ internal object DikcizTextMatcher {
                 term.length >= 4 -> 1
                 else -> 0
             }
+            // Words under 4 chars are too ambiguous for
+            // unweighted typo tolerance (`camz` -> Cam).
             allowed > 0 && words.any { word ->
-                editDistance(term, word, allowed) <= allowed
+                word.length >= 4 &&
+                    editDistance(term, word, allowed) <= allowed
             }
         }
     }

@@ -129,6 +129,15 @@
         // a-z at 10-35) for the label pre-filter.
         const SUB_TIGHT = new Int8Array(128 * 128).fill(-1);
         const SUB_WIDE = new Int8Array(128 * 128).fill(-1);
+        // Window channel (P5b Add 5) tables at the tighter
+        // 1.25 / 1.45 caps, mirroring DikcizKeyboardDistance
+        // WINDOW_TIGHT/WIDE_MAX_DIST_X100.
+        const WIN_SUB_TIGHT = new Int8Array(128 * 128).fill(-1);
+        const WIN_SUB_WIDE = new Int8Array(128 * 128).fill(-1);
+        const WIN_NEIGHBOR_TIGHT_LO = new Int32Array(128);
+        const WIN_NEIGHBOR_TIGHT_HI = new Int32Array(128);
+        const WIN_NEIGHBOR_WIDE_LO = new Int32Array(128);
+        const WIN_NEIGHBOR_WIDE_HI = new Int32Array(128);
         const NEIGHBOR_TIGHT_LO = new Int32Array(128);
         const NEIGHBOR_TIGHT_HI = new Int32Array(128);
         const NEIGHBOR_WIDE_LO = new Int32Array(128);
@@ -149,6 +158,10 @@
             let tightHi = charBitHi(firstCode);
             let wideLo = tightLo;
             let wideHi = tightHi;
+            let winTightLo = tightLo;
+            let winTightHi = tightHi;
+            let winWideLo = tightLo;
+            let winWideHi = tightHi;
             for (const second of Object.keys(KEY_POS)) {
                 const secondCode = second.charCodeAt(0);
                 const distance = keyDistance(first, second);
@@ -166,11 +179,27 @@
                     wideLo |= charBitLo(secondCode);
                     wideHi |= charBitHi(secondCode);
                 }
+                if (distance <= 1.25) {
+                    WIN_SUB_TIGHT[firstCode * 128 + secondCode] =
+                        penalty;
+                    winTightLo |= charBitLo(secondCode);
+                    winTightHi |= charBitHi(secondCode);
+                }
+                if (distance <= 1.45) {
+                    WIN_SUB_WIDE[firstCode * 128 + secondCode] =
+                        penalty;
+                    winWideLo |= charBitLo(secondCode);
+                    winWideHi |= charBitHi(secondCode);
+                }
             }
             NEIGHBOR_TIGHT_LO[firstCode] = tightLo;
             NEIGHBOR_TIGHT_HI[firstCode] = tightHi;
             NEIGHBOR_WIDE_LO[firstCode] = wideLo;
             NEIGHBOR_WIDE_HI[firstCode] = wideHi;
+            WIN_NEIGHBOR_TIGHT_LO[firstCode] = winTightLo;
+            WIN_NEIGHBOR_TIGHT_HI[firstCode] = winTightHi;
+            WIN_NEIGHBOR_WIDE_LO[firstCode] = winWideLo;
+            WIN_NEIGHBOR_WIDE_HI[firstCode] = winWideHi;
         }
         function boundaryBonus(target, index, isPackage) {
             if (index === 0) return isPackage ? 0 : 10;
@@ -209,12 +238,18 @@
             const lower = [...term].map(lowerChar).join("");
             const m = term.length;
             const fatFingerOk = new Uint8Array(m);
-            if (m >= 4) {
+            if (m >= 5) {
                 for (let i = 2; i <= m; i += 1) {
-                    const distance = keyDistance(
+                    const prevDistance = keyDistance(
                         lower[i - 1], lower[i - 2]);
+                    const nextDistance = i < m
+                        ? keyDistance(lower[i - 1], lower[i])
+                        : Infinity;
                     fatFingerOk[i - 1] =
-                        distance > 0 && distance <= 1.65 ? 1 : 0;
+                        (prevDistance > 0 &&
+                            prevDistance <= 1.65) ||
+                        (nextDistance > 0 &&
+                            nextDistance <= 1.65) ? 1 : 0;
                 }
             }
             return {
@@ -235,6 +270,9 @@
                 // most +3 case/char; a 0-edit package term is
                 // 16 + 2*10 + 3 first, then 16 + 10 + 3.
                 initialismMax: 36 + 19 * (m - 1) + 3 * m,
+                // Window gains cap at 36 then 26/char plus
+                // +3 case/char; start/tail terms are <= 0.
+                windowMax: 36 + 26 * (m - 1) + 3 * m,
                 packageTermMax: 39 + 29 * (m - 1),
             };
         }
@@ -468,7 +506,16 @@
                                             best = value;
                                         }
                                     }
-                                    if (m > 3) {
+                                    // Substitution after a gap:
+                                    // 1.15 radius only, and never
+                                    // onto a word initial
+                                    // (mirrors Kotlin; keeps
+                                    // `camz` off Camera et al).
+                                    if (m > 3 && bonuses[j] < 7 &&
+                                            keyDistance(
+                                                queryLower,
+                                                targetLowerChar) <=
+                                                1.15) {
                                         const afterGap =
                                             prevBest[prevRow + j - 1];
                                         if (afterGap > NO_MATCH / 2) {
@@ -667,6 +714,313 @@
             }
             return result;
         }
+        // Channel B2: contiguous-window alignment, mirroring
+        // DikcizFuzzySearch.scoreWindow exactly. Slides a
+        // length-m window over each non-whitespace word
+        // segment; inside a window only exact matches,
+        // tight-radius (1.25 for m=3, 1.45 for m>=4) keyboard
+        // substitutions, and at most one adjacent
+        // transposition, consuming >= 2 edits in total.
+        // Per-length substitution caps, minimum exact counts,
+        // the 3-char word-anchor gate with exact-initial
+        // anchor radius, tight-radius requirement for
+        // 3-substitution windows,
+        // a mid-word start handicap of 2, and a bounded
+        // word-coverage tail penalty keep keyboard-walk
+        // garbage out. Label targets only, never packages.
+        const windowDp = new Int32Array(
+            (MAX_QUERY_TERM_LENGTH + 1) * 30);
+        function scoreWindow(prepared, target) {
+            const {term, lower} = prepared;
+            const m = term.length;
+            const text = target.text;
+            const n = text.length;
+            if (m < 3 || m > n) return null;
+            const tight = m === 3;
+            const neighborLo = tight
+                ? WIN_NEIGHBOR_TIGHT_LO : WIN_NEIGHBOR_WIDE_LO;
+            const neighborHi = tight
+                ? WIN_NEIGHBOR_TIGHT_HI : WIN_NEIGHBOR_WIDE_HI;
+            const targetLower = target.lower;
+            for (let i = 0; i < m; i += 1) {
+                const code = lower.charCodeAt(i);
+                const nearLo = code < 128 ? neighborLo[code] : 0;
+                const nearHi = code < 128 ? neighborHi[code] : 0;
+                if (((nearLo & target.maskLo) |
+                        (nearHi & target.maskHi)) === 0 &&
+                        !targetLower.includes(lower[i])) {
+                    return null;
+                }
+            }
+            const bonuses = target.bonuses;
+            const subTable = tight ? WIN_SUB_TIGHT : WIN_SUB_WIDE;
+            const maxSubs = m <= 4 ? 2
+                : m <= 6 ? 3 : Math.min(4, Math.floor(m / 2));
+            const maxTransps = m === 3 ? 0 : 1;
+            const minExact = m === 3 ? 1
+                : m <= 6 ? 2 : Math.floor((m + 1) / 2);
+            const dp = windowDp;
+            const index = (k, subs, transps, wide) =>
+                ((k * 5) + subs) * 6 + transps * 3 + wide;
+            const winPenalty = (queryCode, targetCode) =>
+                queryCode < 128 && targetCode < 128
+                    ? subTable[queryCode * 128 + targetCode]
+                    : -1;
+            const subGain = (k, penalty, start) => k === 0
+                ? SCORE_MATCH - penalty + bonuses[start]
+                : SCORE_MATCH - penalty + Math.floor(
+                    Math.max(bonuses[start + k], 4) / 2);
+            // Radius class: m=3 counts substitutions beyond
+            // 1.00 (capped 2, exact-initial anchor gate);
+            // longer terms flag any substitution beyond
+            // the tight window radius.
+            const wideAfter = (wide, queryChar, targetChar) => {
+                if (m === 3) {
+                    return Math.min(2, wide +
+                        (keyDistance(queryChar, targetChar) > 1
+                            ? 1 : 0));
+                }
+                const queryCode = queryChar.charCodeAt(0);
+                const targetCode = targetChar.charCodeAt(0);
+                return wide > 0 || WIN_SUB_TIGHT[
+                    queryCode * 128 + targetCode] < 0 ? 1 : 0;
+            };
+            let result = null;
+            for (let start = 0; start + m <= n; start += 1) {
+                if (m === 3 && bonuses[start] < 7) continue;
+                let hasWhitespace = false;
+                for (let k = 0; k < m; k += 1) {
+                    if (WHITESPACE.test(text[start + k])) {
+                        hasWhitespace = true;
+                        break;
+                    }
+                }
+                if (hasWhitespace) continue;
+                let wordStart = start;
+                while (wordStart > 0 &&
+                        !WHITESPACE.test(text[wordStart - 1])) {
+                    wordStart -= 1;
+                }
+                let wordEnd = start + m;
+                while (wordEnd < n &&
+                        !WHITESPACE.test(text[wordEnd])) {
+                    wordEnd += 1;
+                }
+                const tailPenalty = -Math.min(
+                    2, Math.floor((wordEnd - wordStart - m) / 3));
+                const startBase = leadingGapPenalty(start) -
+                    (bonuses[start] < 7 ? 2 : 0);
+                dp.fill(NO_MATCH, 0, (m + 1) * 30);
+                dp[0] = startBase;
+                for (let k = 0; k < m; k += 1) {
+                    const queryLower = lower[k];
+                    const targetLowerChar = targetLower[start + k];
+                    const [deltaUpper, deltaLower] =
+                        caseDeltas(prepared, k);
+                    const delta = target.upper[start + k]
+                        ? deltaUpper
+                        : target.lowerFlag[start + k]
+                            ? deltaLower : 0;
+                    const consecutiveBonus = Math.max(
+                        bonuses[start + k], 4);
+                    const exactGain = k === 0
+                        ? SCORE_MATCH + bonuses[start] * 2
+                        : SCORE_MATCH + consecutiveBonus;
+                    for (let subs = 0; subs <= maxSubs; subs += 1) {
+                        for (let transps = 0;
+                                transps <= maxTransps;
+                                transps += 1) {
+                            for (let wide = 0; wide <= 2;
+                                    wide += 1) {
+                                const current = dp[index(
+                                    k, subs, transps, wide)];
+                                if (current <= NO_MATCH / 2) {
+                                    continue;
+                                }
+                                if (queryLower ===
+                                        targetLowerChar) {
+                                    const slot = index(
+                                        k + 1, subs, transps, wide);
+                                    dp[slot] = Math.max(
+                                        dp[slot],
+                                        current + exactGain + delta);
+                                } else if (subs < maxSubs) {
+                                    const queryCode =
+                                        lower.charCodeAt(k);
+                                    const targetCode = targetLower
+                                        .charCodeAt(start + k);
+                                    const penalty = winPenalty(
+                                        queryCode, targetCode);
+                                    if (penalty > 0) {
+                                        const gain = subGain(
+                                            k, penalty, start);
+                                        const nextWide = wideAfter(
+                                            wide, queryLower,
+                                            targetLowerChar);
+                                        const slot = index(
+                                            k + 1, subs + 1, transps,
+                                            nextWide);
+                                        dp[slot] = Math.max(
+                                            dp[slot],
+                                            current + gain + delta);
+                                    }
+                                }
+                                if (transps < maxTransps &&
+                                        k + 1 < m &&
+                                        queryLower ===
+                                            targetLower[start + k + 1] &&
+                                        lower[k + 1] ===
+                                            targetLowerChar &&
+                                        queryLower !== lower[k + 1]) {
+                                    const [nextUpper, nextLower] =
+                                        caseDeltas(prepared, k + 1);
+                                    const caseTotal = (target
+                                            .upper[start + k + 1]
+                                            ? deltaUpper
+                                            : target.lowerFlag[
+                                                start + k + 1]
+                                                ? deltaLower : 0) +
+                                        (target.upper[start + k]
+                                            ? nextUpper
+                                            : target.lowerFlag[
+                                                start + k]
+                                                ? nextLower : 0);
+                                    const secondGain = SCORE_MATCH +
+                                        Math.max(
+                                            bonuses[start + k + 1],
+                                            4);
+                                    const slot = index(
+                                        k + 2, subs, transps + 1,
+                                        wide);
+                                    dp[slot] = Math.max(
+                                        dp[slot],
+                                        current + exactGain +
+                                            secondGain - 10 +
+                                            caseTotal);
+                                }
+                                // Transposition with one
+                                // substitution on the swapped
+                                // pair (mirrors Kotlin).
+                                if (transps < maxTransps &&
+                                        subs < maxSubs &&
+                                        k + 1 < m) {
+                                    const nextTargetLower =
+                                        targetLower[start + k + 1];
+                                    const nextQueryLower =
+                                        lower[k + 1];
+                                    const nextExactGain =
+                                        SCORE_MATCH + Math.max(
+                                            bonuses[start + k + 1],
+                                            4);
+                                    const [nextUpper, nextLower] =
+                                        caseDeltas(prepared, k + 1);
+                                    const caseTotal = (target
+                                            .upper[start + k + 1]
+                                            ? deltaUpper
+                                            : target.lowerFlag[
+                                                start + k + 1]
+                                                ? deltaLower : 0) +
+                                        (target.upper[start + k]
+                                            ? nextUpper
+                                            : target.lowerFlag[
+                                                start + k]
+                                                ? nextLower : 0);
+                                    if (nextQueryLower ===
+                                            targetLowerChar &&
+                                            queryLower !==
+                                                nextTargetLower) {
+                                        const queryCode = lower
+                                            .charCodeAt(k);
+                                        const targetCode =
+                                            targetLower.charCodeAt(
+                                                start + k + 1);
+                                        const penalty = winPenalty(
+                                            queryCode, targetCode);
+                                        if (penalty > 0) {
+                                            const slot = index(
+                                                k + 2, subs + 1,
+                                                transps + 1,
+                                                wideAfter(
+                                                    wide, queryLower,
+                                                    nextTargetLower));
+                                            dp[slot] = Math.max(
+                                                dp[slot],
+                                                current + subGain(
+                                                    k, penalty,
+                                                    start) +
+                                                    nextExactGain -
+                                                    10 + caseTotal);
+                                        }
+                                    }
+                                    if (queryLower ===
+                                            nextTargetLower &&
+                                            nextQueryLower !==
+                                                targetLowerChar) {
+                                        const queryCode = lower
+                                            .charCodeAt(k + 1);
+                                        const targetCode =
+                                            targetLower.charCodeAt(
+                                                start + k);
+                                        const penalty = winPenalty(
+                                            queryCode, targetCode);
+                                        if (penalty > 0) {
+                                            const slot = index(
+                                                k + 2, subs + 1,
+                                                transps + 1,
+                                                wideAfter(
+                                                    wide, nextQueryLower,
+                                                    targetLowerChar));
+                                            dp[slot] = Math.max(
+                                                dp[slot],
+                                                current + exactGain +
+                                                    subGain(
+                                                        k + 1,
+                                                        penalty,
+                                                        start) - 10 +
+                                                    caseTotal);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                for (let subs = 0; subs <= maxSubs; subs += 1) {
+                    for (let transps = 0; transps <= maxTransps;
+                            transps += 1) {
+                        if (subs + transps < 2) continue;
+                        if (m - subs < minExact) {
+                            continue;
+                        }
+                        for (let wide = 0; wide <= 2; wide += 1) {
+                            if (m >= 5 && m <= 6 && subs === 3 &&
+                                    (bonuses[start] < 7 ||
+                                        wide > 0 ||
+                                        transps > 0)) {
+                                continue;
+                            }
+                            // Exact-initial 3-char windows:
+                            // at most one substitution beyond
+                            // 1.00 (keyboard-walk shape).
+                            if (m === 3 && wide >= 2 &&
+                                    lower[0] ===
+                                        targetLower[start]) {
+                                continue;
+                            }
+                            const value = dp[index(
+                                m, subs, transps, wide)];
+                            if (value <= NO_MATCH / 2) continue;
+                            const candidate = value + tailPenalty;
+                            if (result === null ||
+                                    candidate > result) {
+                                result = candidate;
+                            }
+                        }
+                    }
+                }
+            }
+            return result;
+        }
         function prepareQuery(query) {
             const trimmed = String(query || "").trim();
             const terms = trimmed.split(/\s+/).filter(Boolean)
@@ -685,8 +1039,9 @@
             };
         }
         // App text score over prepared targets: label channel
-        // (per-term max of sequence/initialism, each gated by
-        // minTermScore, +32 for an exact full-label match)
+        // (per-term max of sequence/initialism/window, each
+        // gated by minTermScore, +32 for an exact full-label
+        // match)
         // against the handicapped package channel; null when
         // neither clears its floor. Empty query scores 0. A
         // channel is skipped only when its theoretical maximum
@@ -707,6 +1062,16 @@
                             (termScore === null ||
                                 initialism > termScore)) {
                         termScore = initialism;
+                    }
+                }
+                if (termScore === null ||
+                        termScore < prepared.windowMax) {
+                    const windowScore = scoreWindow(
+                        prepared, cached.labelTarget);
+                    if (windowScore !== null &&
+                            (termScore === null ||
+                                windowScore > termScore)) {
+                        termScore = windowScore;
                     }
                 }
                 if (termScore === null ||
@@ -739,7 +1104,17 @@
             }
             if (packageScore !== null) {
                 packageScore -= PACKAGE_PENALTY;
-                if (packageScore < minimumScore) packageScore = null;
+                // Package matches for 4+ char terms must
+                // clear the floor by 4: a scattered
+                // reverse-DNS subsequence is not evidence of
+                // intent (mirrors Kotlin PACKAGE_GATE_MARGIN).
+                if (packageScore < minimumScore +
+                        (terms.some(
+                            prepared =>
+                                prepared.term.length >= 4)
+                            ? 4 : 0)) {
+                    packageScore = null;
+                }
             }
             if (labelScore === null) return packageScore;
             if (packageScore === null) return labelScore;
