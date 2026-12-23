@@ -334,8 +334,9 @@ internal class DikcizDockView @JvmOverloads constructor(
 
     internal companion object {
         private const val NO_SIZE = 0
-        private val DIVIDER_COLOR: Int =
-            Color.argb(102, 255, 255, 255)
+        // Literal ARGB: Color.argb in a companion initializer
+        // breaks JVM unit tests on the Android stub.
+        private const val DIVIDER_COLOR: Int = 0x66FFFFFF
         private const val MINIMUM_BUTTON_WIDTH_DP = 52
         private val VARIABLE_TEXT_SP: Float =
             LauncherDesignTokens.metrics(

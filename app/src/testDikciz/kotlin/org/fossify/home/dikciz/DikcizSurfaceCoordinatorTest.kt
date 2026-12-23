@@ -221,6 +221,11 @@ class DikcizSurfaceCoordinatorTest {
                 lastUsedMs = (1..5).associate {
                     "com.p$it" to now - it * minute
                 },
+                // The overflow pin has no utility, so it
+                // cannot take the smart slot instead.
+                components = eligible.associateWith {
+                    components(if (it == "com.p10") 0.0 else 1.0)
+                },
                 overflowOrder = listOf("com.p8", "com.p7"),
             ),
         )
