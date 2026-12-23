@@ -116,6 +116,26 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     var extraTextByPackage: Map<String, String> = emptyMap()
 
     /**
+     * Catalog aliases by base package (AN-W1a), already
+     * gated by `catalogAliasesEnabled` at the host.
+     * Setting re-applies an open query, like scores.
+     */
+    var catalogAliasesByPackage:
+        Map<String, List<DikcizCatalogAliasEntry>> = emptyMap()
+        set(value) {
+            field = value
+            if (isOpen) applyQuery(currentQuery)
+        }
+
+    /** New-install decay by package (AN-W1a). */
+    var newInstallDecayByPackage: Map<String, Double> =
+        emptyMap()
+        set(value) {
+            field = value
+            if (isOpen) applyQuery(currentQuery)
+        }
+
+    /**
      * Zero-query predictive row (0.55.0): frecency/transition
      * suggestions above the alphabetical list, visible only
      * while the query is blank. The list itself never
@@ -530,6 +550,10 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         suggestionEntries = suggestionEntries.withoutPackage(
             packageName,
         ) { dikcizComponentKeyPackage(it.key) }
+        catalogAliasesByPackage =
+            catalogAliasesByPackage - packageName
+        newInstallDecayByPackage =
+            newInstallDecayByPackage - packageName
         // The scores setter re-applies the current query
         // while open, re-ranking the remaining rows.
         frecencyScores = frecencyScores - packageName
@@ -554,6 +578,8 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         providerQuery = null
         frecencyScores = emptyMap()
         frecencyPins = emptyMap()
+        catalogAliasesByPackage = emptyMap()
+        newInstallDecayByPackage = emptyMap()
         suggestionEntries = emptyList()
         adapter.notifyDataSetChanged()
     }
@@ -695,7 +721,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 // Scoped away from apps: no app rows.
                 emptyList()
             } else {
-                DikcizFrecencyScoring.rankSearchMatching(
+                DikcizFrecencyScoring.rankSearchMatchingBy(
                     applications.filter { application ->
                         parsed.matchesGroup(
                             application.component.packageName,
@@ -708,10 +734,43 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                             application.component.packageName,
                         )
                     },
-                    parsed.text, frecencyScores, frecencyPins,
-                    contextByPackage = contextByPackage,
-                    aliasPackages = aliasPackages,
-                    extraTextByPackage = extraTextByPackage,
+                    parsed.text,
+                    label = { it.label },
+                    packageName = { it.component.packageName },
+                    component = {
+                        it.component.flattenToString()
+                    },
+                    score = {
+                        frecencyScores[it.component.packageName]
+                            ?: 0.0
+                    },
+                    pinIndex = {
+                        frecencyPins[it.component.packageName]
+                    },
+                    contextMultiplier = {
+                        contextByPackage[it.component.packageName]
+                            ?: 1.0
+                    },
+                    aliasMatch = {
+                        it.component.packageName in aliasPackages
+                    },
+                    extraText = {
+                        extraTextByPackage[
+                            it.component.packageName
+                        ].orEmpty()
+                    },
+                    catalogAliases = {
+                        catalogAliasesByPackage[
+                            DikcizAliasCatalog.basePackageName(
+                                it.component.packageName,
+                            )
+                        ].orEmpty()
+                    },
+                    newInstallDecay = {
+                        newInstallDecayByPackage[
+                            it.component.packageName
+                        ] ?: 0.0
+                    },
                 )
             }
         }

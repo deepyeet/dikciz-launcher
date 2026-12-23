@@ -589,6 +589,14 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                 searchInputs.extraTextByPackage[it.packageName]
                     .orEmpty()
             },
+            catalogAliases = {
+                searchInputs.catalogAliasesFor(it.packageName)
+            },
+            newInstallDecay = {
+                searchInputs.newInstallDecayByPackage[
+                    it.packageName
+                ] ?: 0.0
+            },
         )
         if (results.isEmpty()) {
             content.addView(mutedText(
