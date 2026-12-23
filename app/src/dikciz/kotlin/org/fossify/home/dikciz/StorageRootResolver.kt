@@ -135,6 +135,14 @@ internal data class StorageFacts(
     val sharedTree: SharedTreeState,
     val privateTree: PrivateTreeState,
     val ownerLock: OwnerLockState,
+    /**
+     * Opaque fingerprint of the observed lock (package/pid/
+     * timestamp, or a hash of a corrupt file). Carried into
+     * the resolution so a takeover offer can bind its
+     * confirmation to this exact lock; null when no lock or
+     * the caller cannot fingerprint it.
+     */
+    val ownerLockIdentity: String? = null,
 )
 
 internal enum class StorageResolutionKind {
@@ -193,6 +201,8 @@ internal data class StorageResolution(
      * because the tree cannot be seen, not because it is gone.
      */
     val sharedTreeAlsoPresent: Boolean = false,
+    /** Fingerprint of the lock behind blocked/takeover. */
+    val ownerLockIdentity: String? = null,
 )
 
 internal object StorageRootResolver {
@@ -214,6 +224,16 @@ internal object StorageRootResolver {
     private fun privatePresent(facts: StorageFacts): Boolean =
         facts.privateTree == PrivateTreeState.Present
 
+    /**
+     * A shared tree beside the verdict: a present tree, or an
+     * empty tree carrying a lock (someone's ownership claim
+     * exists even though no config does). Grant-backed only.
+     */
+    private fun sharedAlsoPresent(facts: StorageFacts): Boolean =
+        sharedPresent(facts) || (facts.hasAllFilesAccess &&
+            facts.sharedTree == SharedTreeState.Empty &&
+            facts.ownerLock != OwnerLockState.Absent)
+
     private fun resolveRecordedPrivate(
         facts: StorageFacts,
     ): StorageResolution =
@@ -222,7 +242,7 @@ internal object StorageRootResolver {
                 kind = StorageResolutionKind.UsePrivate,
                 mode = StorageMode.Private,
                 mayWrite = true,
-                sharedTreeAlsoPresent = sharedPresent(facts),
+                sharedTreeAlsoPresent = sharedAlsoPresent(facts),
                 sharedTreeConflict = facts.hasAllFilesAccess &&
                     facts.sharedTree ==
                     SharedTreeState.BothPresent,
@@ -239,7 +259,7 @@ internal object StorageRootResolver {
                 mode = StorageMode.Private,
                 maySeedStarter = true,
                 mayWrite = true,
-                sharedTreeAlsoPresent = sharedPresent(facts),
+                sharedTreeAlsoPresent = sharedAlsoPresent(facts),
                 sharedTreeConflict = facts.hasAllFilesAccess &&
                     facts.sharedTree ==
                     SharedTreeState.BothPresent,
@@ -296,6 +316,7 @@ internal object StorageRootResolver {
                     .CorruptLockChoiceRequired,
                 mode = null,
                 privateTreeAlsoPresent = privateAlso,
+                ownerLockIdentity = facts.ownerLockIdentity,
             )
         }
         return when (facts.ownerLock) {
@@ -303,6 +324,7 @@ internal object StorageRootResolver {
                 kind = StorageResolutionKind.BlockedByLiveOwner,
                 mode = null,
                 privateTreeAlsoPresent = privateAlso,
+                ownerLockIdentity = facts.ownerLockIdentity,
             )
             OwnerLockState.OtherStale,
             OwnerLockState.OtherUninstalled,
@@ -310,12 +332,14 @@ internal object StorageRootResolver {
                 kind = StorageResolutionKind.TakeoverAvailable,
                 mode = null,
                 privateTreeAlsoPresent = privateAlso,
+                ownerLockIdentity = facts.ownerLockIdentity,
             )
             OwnerLockState.Corrupt -> StorageResolution(
                 kind = StorageResolutionKind
                     .CorruptLockChoiceRequired,
                 mode = null,
                 privateTreeAlsoPresent = privateAlso,
+                ownerLockIdentity = facts.ownerLockIdentity,
             )
             OwnerLockState.Mine, OwnerLockState.Absent ->
                 StorageResolution(
@@ -338,7 +362,7 @@ internal object StorageRootResolver {
                 kind = StorageResolutionKind.UsePrivate,
                 mode = StorageMode.Private,
                 mayWrite = true,
-                sharedTreeAlsoPresent = sharedPresent(facts),
+                sharedTreeAlsoPresent = sharedAlsoPresent(facts),
                 sharedTreeConflict = facts.hasAllFilesAccess &&
                     facts.sharedTree ==
                     SharedTreeState.BothPresent,
@@ -371,7 +395,7 @@ internal object StorageRootResolver {
                     facts.hasAllFilesAccess,
             legacyRoot = facts.hasAllFilesAccess &&
                 facts.sharedTree == SharedTreeState.LegacyOnly,
-            sharedTreeAlsoPresent = sharedUsable,
+            sharedTreeAlsoPresent = sharedAlsoPresent(facts),
         )
     }
 
@@ -401,6 +425,7 @@ internal object StorageRootResolver {
                 sharedTreeConflict = conflict,
                 privateTreeAlsoPresent = privatePresent(facts),
                 sharedTreeAlsoPresent = true,
+                ownerLockIdentity = facts.ownerLockIdentity,
             )
             OwnerLockState.OtherStale,
             OwnerLockState.OtherUninstalled,
@@ -414,6 +439,7 @@ internal object StorageRootResolver {
                 sharedTreeConflict = conflict,
                 privateTreeAlsoPresent = privatePresent(facts),
                 sharedTreeAlsoPresent = true,
+                ownerLockIdentity = facts.ownerLockIdentity,
             )
             OwnerLockState.Corrupt -> StorageResolution(
                 kind = StorageResolutionKind
@@ -423,6 +449,7 @@ internal object StorageRootResolver {
                 sharedTreeConflict = conflict,
                 privateTreeAlsoPresent = privatePresent(facts),
                 sharedTreeAlsoPresent = true,
+                ownerLockIdentity = facts.ownerLockIdentity,
             )
         }
     }

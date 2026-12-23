@@ -20,11 +20,19 @@ fates (``filesDir/logs`` vs ``configTree/logs``; the private
 ``configTree/control/remote-auth.json`` OUT row), and the same
 store named by two path spellings (``audit-keys.json`` under a
 ``control`` directory vs ``control/audit-keys.json`` under
-``filesDir``) is one row, not two. A collected store whose
-location is known must match a row at that location (or under
-it); a name-only sighting (a bare ``.json`` literal) matches any
-row with that name, but cannot by itself keep two same-name
-rows alive -- distinct rows each need a located sighting.
+``filesDir``) is one row, not two. Evidence is exact: a located
+sighting covers only the row at that exact location (a sighting
+at ``filesDir/x`` does not keep ``filesDir/control/x`` alive,
+nor the reverse); a relative sighting (``control/x`` under an
+unknown root) covers a row only when exactly one row matches
+that tail, so an ambiguous tail forces a located sighting in
+code; a name-only sighting (a bare ``.json`` literal) matches
+any row with that name for coverage, but keeps a row alive
+only when it is the sole row with that name. NAME manifest IDs
+must be unique. ``future``/``legacy`` rows must carry a note
+and a ``reviewBy`` date that has not passed, and a future row
+that now appears in sources fails until the flag is removed:
+neither flag is a permanent stale-row exemption.
 
 Collection is whole-file and multiline-aware, and follows the
 idioms a new store could hide behind:
@@ -42,13 +50,33 @@ idioms a new store could hide behind:
   * ``getDir(name, ...)`` (creates ``app_<name>``),
     ``getExternalFilesDir`` / ``getExternalCacheDir`` names;
   * ``getSharedPreferences`` / ``deleteSharedPreferences``
-    names (literal or constant, multiline);
+    names (literal or constant, multiline),
+    ``EncryptedSharedPreferences.create`` names and
+    ``getDefaultSharedPreferences`` (the package-prefixed
+    default file, registered as ``default_preferences``);
+  * ``openFileInput`` / ``openFileOutput`` / ``deleteFile``
+    names (``filesDir`` stores);
+  * DataStore delegates (``preferencesDataStore(name=...)``
+    -> ``filesDir/datastore/<name>.preferences_pb``,
+    ``dataStore(fileName=...)`` -> ``filesDir/datastore/``);
   * database names (``SQLiteOpenHelper`` constructor,
     ``getDatabasePath``, ``openOrCreateDatabase``,
-    ``deleteDatabase``);
+    ``deleteDatabase``, ``Room.databaseBuilder``);
   * Android Keystore aliases (``KeyGenParameterSpec.Builder``,
     ``getKey`` / ``containsAlias`` / ``deleteEntry`` /
-    ``setKeyAlias`` arguments);
+    ``setKeyAlias`` / ``getEntry`` / ``setEntry`` /
+    ``setKeyEntry`` / ``setCertificateEntry`` /
+    ``getCertificate`` arguments, ``MasterKey.Builder`` /
+    ``MasterKeys.getOrCreate``);
+  * absolute paths (``/sdcard/Frecency/...`` and
+    ``/data/data/<pkg>/files/...`` spellings map to their
+    logical locations; an unknown absolute path collects
+    under ``absolute/...`` and fails until registered);
+  * templates and ``+`` concatenation over a dynamic root
+    (``"${dir}/x.json"``, ``filesDir.path + "/x.json"``),
+    raw triple-quoted strings, escaped literals
+    (``"x\u002ejson"``), and getter/function-returned names
+    (``val x get() = "x.json"``, ``fun name() = "x.json"``);
   * ``*_DIRECTORY*`` / ``*_DIR`` / ``*_FILE*`` / ``*_MARKER`` /
     ``*PREFERENCES`` string constants.
 
@@ -63,6 +91,7 @@ name it with a constant.
 """
 
 import argparse
+import datetime
 import json
 import re
 import sys
@@ -119,7 +148,13 @@ IDENT = r"[A-Za-z_][A-Za-z0-9_]*"
 STRING_LITERAL = re.compile(r'"([^"\\]*(?:\\.[^"\\]*)*)"')
 CONSTANT_DECL = re.compile(
     r"\b(?:const\s+)?val\s+(" + IDENT + r")\s*"
-    r"(?::\s*String\s*)?=\s*"
+    r"(?::\s*String\s*)?"
+    r"(?:get\s*\(\s*\)\s*(?::\s*String\s*)?"
+    r"(?:=|\{\s*return\s+)|=\s*)"
+)
+# fun name(...) = "x.json" / fun name(): String { return ... }
+FUNCTION_DECL = re.compile(
+    r"\bfun\s+(?:<[^>]*>\s*)?(" + IDENT + r")\s*\("
 )
 TEMPLATE_REF = re.compile(
     r"\$\{?\s*(?:(" + IDENT + r")\.)?(" + IDENT + r")\s*\}?"
@@ -145,6 +180,17 @@ def strip_comments(text):
         token = match.group(0)
         if token.startswith('"') and not token.startswith('"""'):
             return token
+        if token.startswith('"""'):
+            inner = token[3:-3] if token.endswith('"""') else ""
+            # A raw string that is exactly a path/template is
+            # a store name ("""x.json"""); SQL/JS payloads are
+            # not. Keep it as a normal literal, offset-padded.
+            if inner and "\n" not in inner and len(inner) <= 200 \
+                    and re.fullmatch(
+                        r"[A-Za-z0-9_.\-/${}]+", inner
+                    ):
+                kept = '"' + inner + '"'
+                return kept + " " * (len(token) - len(kept))
         return "".join(
             "\n" if char == "\n" else " " for char in token
         )
@@ -201,6 +247,44 @@ def split_args(text):
     return [arg.strip() for arg in args]
 
 
+_ESCAPES = {
+    "n": "\n", "t": "\t", "r": "\r", "b": "\b",
+    '"': '"', "'": "'", "\\": "\\", "/": "/",
+}
+
+
+def unescape_literal(literal):
+    """Kotlin string escapes; \\$ stays a sentinel, not a ref."""
+    if "\\" not in literal:
+        return literal
+    out = []
+    i = 0
+    while i < len(literal):
+        char = literal[i]
+        if char == "\\" and i + 1 < len(literal):
+            nxt = literal[i + 1]
+            if nxt == "$":
+                out.append("\x00")
+                i += 2
+                continue
+            if nxt == "u" and i + 5 < len(literal) + 1 \
+                    and len(literal) >= i + 6:
+                try:
+                    out.append(
+                        chr(int(literal[i + 2:i + 6], 16))
+                    )
+                    i += 6
+                    continue
+                except ValueError:
+                    pass
+            out.append(_ESCAPES.get(nxt, nxt))
+            i += 2
+            continue
+        out.append(char)
+        i += 1
+    return "".join(out)
+
+
 class Sources:
     """Parsed source tree: constants, variables, locations."""
 
@@ -219,6 +303,36 @@ class Sources:
                 name = match.group(1)
                 expr = self._initializer(text, match.end())
                 if expr is None:
+                    continue
+                self.decls[(path, name)] = expr
+                self.decl_files.setdefault(name, set()).add(path)
+        # Function-returned names: fun name() = "x.json".
+        for path, text in self.files.items():
+            for match in FUNCTION_DECL.finditer(text):
+                name = match.group(1)
+                if (path, name) in self.decls:
+                    continue
+                end = balanced(text, match.end() - 1)
+                rest = text[end:end + 200]
+                ret = re.match(
+                    r"\s*(?::\s*[\w<>?,. ]+?)?"
+                    r"(?:=|\{\s*return)\s*",
+                    rest,
+                )
+                if not ret:
+                    continue
+                expr = self._initializer(
+                    text, end + ret.end(),
+                )
+                # Only string-returning functions name stores;
+                # a fun file() = ... returning a File must not
+                # pollute constant resolution for "file".
+                if expr is None or not (
+                    expr.startswith('"')
+                    or re.match(
+                        r"[A-Z][A-Z0-9_]*(\s*\+|$)", expr
+                    )
+                ):
                     continue
                 self.decls[(path, name)] = expr
                 self.decl_files.setdefault(name, set()).add(path)
@@ -256,6 +370,8 @@ class Sources:
                 expr = expr + " " + following
             else:
                 break
+        # Block getter/function return: "x.json" }
+        expr = expr.rstrip().rstrip("};").rstrip()
         if not expr or not (
             expr[0] == '"' or re.match(IDENT, expr)
         ):
@@ -288,8 +404,16 @@ class Sources:
         candidates = []
         if key in self.decls:
             candidates = [path]
-        else:
+        elif name == name.upper() and any(
+            char.isalpha() for char in name
+        ) or (qualifier and qualifier[:1].isupper()):
+            # Cross-file: constants (UPPER_CASE) and qualified
+            # Obj.member only. A lowercase val root/file/name
+            # in another file is a different variable, and
+            # resolving $root through it invents sightings.
             candidates = sorted(self.decl_files.get(name, ()))
+        else:
+            candidates = []
         values = set()
         self._resolving.add(key)
         for candidate in candidates:
@@ -362,37 +486,164 @@ class Sources:
                 )
                 if not match:
                     return None
-                value = self.resolve_constant(
-                    path, match.group(2), match.group(1)
-                )
+                # Dotted/call chain: filesDir.path,
+                # context.filesDir.absolutePath, name(),
+                # getFilesDir().path. A chain naming a known
+                # location resolves to that location token, so
+                # filesDir.path + "/x.json" collects located;
+                # a call to a name-returning function resolves
+                # through its declaration; anything else is a
+                # dynamic "*" root segment.
+                chain_end = i + match.end()
+                is_call = False
+                while True:
+                    tail = expr[chain_end:]
+                    call = re.match(r"\s*\(", tail)
+                    if call:
+                        is_call = True
+                        chain_end += call.end() - 1
+                        chain_end = balanced(expr, chain_end)
+                        continue
+                    dot = re.match(
+                        r"\s*\.\s*(" + IDENT + r")", tail
+                    )
+                    if dot:
+                        chain_end += dot.end()
+                        continue
+                    break
+                chain = expr[i:chain_end]
+                if chain_end == i + match.end():
+                    value = self.resolve_constant(
+                        path, match.group(2), match.group(1)
+                    )
+                elif is_call and "(" in chain:
+                    value = self.resolve_constant(
+                        path, match.group(2), match.group(1)
+                    )
+                    if value is None:
+                        value = self._chain_location(path, chain)
+                else:
+                    value = self._chain_location(path, chain)
+                    if value is None:
+                        value = self.resolve_constant(
+                            path, match.group(2), match.group(1)
+                        )
                 if value is None:
                     parts.append("*")
                 else:
                     parts.append(value)
                     saw_static = True
-                i += match.end()
+                i = chain_end
             expect_operand = False
         if expect_operand or not saw_static:
             return None
         return "".join(parts)
 
+    def _chain_location(self, path, chain):
+        """Location token a path-valued chain denotes, or None.
+
+        ``context.filesDir``, ``filesDir.path`` and a located
+        variable are path-valued; ``file.name`` is a basename
+        and ``root.canonicalFile`` a File, neither is a
+        location string.
+        """
+        segments = re.findall(IDENT, chain)
+        if not segments:
+            return None
+        path_props = {
+            "path", "absolutePath", "canonicalPath",
+            "parent", "parentFile",
+        }
+        getters = {
+            "getFilesDir": "filesDir",
+            "getCacheDir": "cacheDir",
+            "getCodeCacheDir": "codeCacheDir",
+            "getNoBackupFilesDir": "noBackupFilesDir",
+            "getDataDir": "appData",
+        }
+        for segment in segments:
+            if segment in getters and (
+                segments[-1] == segment
+                or segments[-1] in path_props
+            ):
+                return getters[segment]
+        best = None
+        best_at = -1
+        for token, location in LOCATION_TOKENS:
+            if token in segments and (
+                segments[-1] == token
+                or segments[-1] in path_props
+            ):
+                at = len(segments) - 1 - segments[::-1].index(
+                    token
+                )
+                if at > best_at:
+                    best_at = at
+                    best = location
+        if best:
+            return best
+        if len(segments) == 1 or segments[-1] in path_props:
+            return self.var_locations.get(
+                (path, segments[0])
+            )
+        return None
+
     def _expand_template(self, path, literal):
-        """Expand $CONST refs; None if any part is dynamic."""
+        """Expand $CONST refs; dynamic parts become "*".
+
+        ``${context.filesDir}/x.json`` expands to the location
+        token; ``${dir}/x.json`` to ``*/x.json`` (normalize
+        keeps the static tail); an escaped ``\\$`` is a
+        literal dollar, never a reference.
+        """
+        literal = unescape_literal(literal)
         if "$" not in literal:
-            return literal
+            return literal.replace("\x00", "$")
         out = []
         i = 0
-        for match in TEMPLATE_REF.finditer(literal):
-            out.append(literal[i:match.start()])
-            value = self.resolve_constant(
-                path, match.group(2), match.group(1)
+        while i < len(literal):
+            if literal[i] != "$":
+                nxt = literal.find("$", i)
+                if nxt < 0:
+                    nxt = len(literal)
+                out.append(literal[i:nxt])
+                i = nxt
+                continue
+            braced = re.match(r"\$\{([^}]*)\}", literal[i:])
+            if braced:
+                inner = braced.group(1).strip()
+                value = None
+                ref = re.fullmatch(
+                    r"(?:(" + IDENT + r")\.)?(" + IDENT + r")",
+                    inner,
+                )
+                if ref:
+                    value = self.resolve_constant(
+                        path, ref.group(2), ref.group(1)
+                    )
+                if value is None:
+                    value = self._chain_location(path, inner)
+                out.append(value if value is not None else "*")
+                i += braced.end()
+                continue
+            # Unbraced $ident only: $NAME.xml is NAME + ".xml",
+            # never a qualified reference.
+            ref = re.match(
+                r"\$(" + IDENT + r")",
+                literal[i:],
             )
+            if not ref:
+                out.append("$")
+                i += 1
+                continue
+            value = self.resolve_constant(path, ref.group(1))
             if value is None:
-                return None
-            out.append(value)
-            i = match.end()
-        out.append(literal[i:])
-        return "".join(out)
+                value = self.var_locations.get(
+                    (path, ref.group(1))
+                )
+            out.append(value if value is not None else "*")
+            i += ref.end()
+        return "".join(out).replace("\x00", "$")
 
     # -- location inference -------------------------------------
 
@@ -405,14 +656,32 @@ class Sources:
         Iterates to a fixed point for chained assignments.
         """
         pattern = re.compile(
-            r"\bval\s+(" + IDENT + r")\s*(?::[^=]+)?=\s*"
+            r"\bval\s+(" + IDENT + r")\s*"
+            r"(?:(?::[^=\n]+)?\s*"
+            r"(?:get\s*\(\s*\)\s*(?::[^=\n]+)?)?=\s*"
+            r"|get\s*\(\s*\)\s*\{\s*return\s+)"
         )
+        # A name also used as a parameter/lambda argument in
+        # the file shadows the val in some scopes; located
+        # evidence through it would be inexact, so drop it.
+        param_names = {}
+        for path, text in self.files.items():
+            names = set(re.findall(
+                r"\{\s*(" + IDENT + r")\s*->", text
+            ))
+            names.update(re.findall(
+                r"[(,]\s*(" + IDENT + r")\s*:", text
+            ))
+            param_names[path] = names
+        ambiguous = set()
         for _ in range(4):
             changed = False
             for path, text in self.files.items():
                 for match in pattern.finditer(text):
                     name = match.group(1)
-                    if (path, name) in self.var_locations:
+                    if name in param_names.get(path, ()):
+                        continue
+                    if (path, name) in ambiguous:
                         continue
                     rest = text[match.end():match.end() + 400]
                     head = rest.lstrip()
@@ -433,8 +702,21 @@ class Sources:
                         continue
                     location = self._assigned_location(path, rest)
                     if location:
-                        self.var_locations[(path, name)] = location
-                        changed = True
+                        existing = self.var_locations.get(
+                            (path, name)
+                        )
+                        if existing and existing != location:
+                            # Same name, different directories
+                            # in one file: located evidence
+                            # through it would be inexact.
+                            del self.var_locations[(path, name)]
+                            ambiguous.add((path, name))
+                            changed = True
+                        elif not existing:
+                            self.var_locations[
+                                (path, name)
+                            ] = location
+                            changed = True
             if not changed:
                 break
 
@@ -523,6 +805,10 @@ class Sources:
                 return join_location(location, child)
             if parent and child and "*" not in child:
                 return join_location(parent, child)
+            if parent:
+                # Dynamic intermediate segment: the nested
+                # location is parent/<dynamic>, not parent.
+                return parent + "/*"
             return location or parent
         if len(args) == 1:
             child = self.resolve_expr(path, args[0])
@@ -547,6 +833,104 @@ def join_location(parent, child):
     return parent + "/" + child
 
 
+_APPDATA_SUBDIRS = {
+    "files": "filesDir",
+    "cache": "cacheDir",
+    "code_cache": "codeCacheDir",
+    "no_backup": "noBackupFilesDir",
+    "shared_prefs": "shared_prefs",
+    "databases": "databases",
+}
+
+
+def canonical_location(location):
+    """appData/shared_prefs is shared_prefs, and so on."""
+    if not location:
+        return location
+    parts = location.split("/")
+    if parts[0] == "appData" and len(parts) >= 2 \
+            and parts[1] in _APPDATA_SUBDIRS:
+        return "/".join(
+            [_APPDATA_SUBDIRS[parts[1]]] + parts[2:]
+        )
+    return location
+
+
+# Own package IDs (dikciz flavor + debug suffix + upstream).
+_OWN_PACKAGES = {
+    "eu.psyb0t.dikciz.launcher",
+    "eu.psyb0t.dikciz.launcher.debug",
+    "org.fossify.home",
+}
+# System trees are read, never private stores.
+_SYSTEM_ROOTS = {
+    "proc", "sys", "dev", "system", "vendor", "apex",
+    "odm", "product", "etc", "usr", "bin", "sbin",
+}
+
+
+def absolute_store(raw):
+    """(location, raw) for an absolute path, or None.
+
+    Own private spellings map to logical locations
+    (``/sdcard/Frecency/x`` -> configTree, ``/data/data/<own
+    pkg>/files/x`` -> filesDir, user/user_de variants
+    likewise, case-insensitive tree names canonicalised).
+    Other apps' data, shared-storage exports outside the
+    config tree and system trees are not private stores and
+    collect nothing. Any other absolute path collects under
+    ``absolute/...`` so it fails until registered instead of
+    slipping past.
+    """
+    segments = [seg for seg in raw.split("/") if seg]
+    if not segments or segments[0] in _SYSTEM_ROOTS:
+        return None
+    shared_roots = (
+        ["sdcard"], ["mnt", "sdcard"],
+        ["storage", "emulated", "0"],
+        ["storage", "self", "primary"],
+    )
+    for root in shared_roots:
+        if segments[:len(root)] == root:
+            rest = segments[len(root):]
+            if rest and rest[0].lower() in (
+                "frecency", "dikciz",
+            ):
+                canonical = (
+                    "Frecency"
+                    if rest[0].lower() == "frecency"
+                    else "Dikciz"
+                )
+                if len(rest) == 1:
+                    return ("sharedRoot", canonical)
+                return ("configTree", "/".join(rest[1:]))
+            return None
+    # /data/data/<pkg>/..., /data/user/<n>/<pkg>/...,
+    # /data/user_de/<n>/<pkg>/...
+    rest = None
+    package = None
+    if segments[:2] == ["data", "data"] and len(segments) >= 3:
+        package, rest = segments[2], segments[3:]
+    elif segments[:2] in (["data", "user"], ["data", "user_de"]) \
+            and len(segments) >= 4:
+        package, rest = segments[3], segments[4:]
+    if rest is not None:
+        if package not in _OWN_PACKAGES:
+            return None
+        if not rest:
+            return ("appData", "appData")
+        if rest[0] in _APPDATA_SUBDIRS:
+            if len(rest) == 1:
+                return ("appData", rest[0])
+            return (
+                _APPDATA_SUBDIRS[rest[0]], "/".join(rest[1:]),
+            )
+        return ("appData", "/".join(rest))
+    if segments[0] == "data":
+        return ("absolute", "/".join(segments))
+    return ("absolute", "/".join(segments))
+
+
 def normalize_store(location, raw):
     """(location, name) for a collected path, or None.
 
@@ -555,19 +939,32 @@ def normalize_store(location, raw):
     sibling suffixes fold back to their store. A dynamic ``*``
     segment truncates: ``rollback/*`` registers ``rollback``,
     ``*.json`` registers nothing (the holding directory is the
-    store).
+    store); a dynamic root (``*/control/x.json``) keeps the
+    static tail as a relative location.
     """
     raw = raw.strip()
-    if not raw or raw.startswith("/") or raw in (".", ".."):
+    if not raw or raw in (".", ".."):
         return None
+    if raw.startswith("/"):
+        mapped = absolute_store(raw)
+        if mapped is None:
+            return None
+        location, raw = mapped
+        if raw in ("Frecency", "Dikciz") \
+                and location == "sharedRoot":
+            return (location, raw)
     if not PATH_LIKE.fullmatch(raw.replace("*", "x")):
         return None
     segments = [s for s in raw.split("/") if s not in ("", ".")]
     if not segments or ".." in segments:
         return None
-    # A template for the config-tree root name.
+    # Dynamic root: keep the static tail (relative location,
+    # exact-unique matching decides coverage).
     if segments[0] == "*":
-        return None
+        segments = segments[1:]
+        location = None
+        if not segments:
+            return None
     kept = []
     for segment in segments:
         if "*" in segment:
@@ -589,6 +986,9 @@ def normalize_store(location, raw):
     if name in ("Frecency", "Dikciz"):
         # The config-tree root name, wherever it is staged.
         return ("sharedRoot", name)
+    if location and "*" in location.split("/"):
+        tail = location.split("/*", 1)[-1].strip("/")
+        location = tail or None
     if location and kept[:-1]:
         location = join_location(location, "/".join(kept[:-1]))
     elif kept[:-1]:
@@ -596,7 +996,7 @@ def normalize_store(location, raw):
         # as a relative location so control/x and x stay
         # distinguishable until a located sighting pins them.
         location = "/".join(kept[:-1])
-    return (location, name)
+    return (canonical_location(location), name)
 
 
 def collect(root=SOURCES):
@@ -634,16 +1034,51 @@ def collect(root=SOURCES):
     }
 
 
+def named_arg(sources, path, args, *names):
+    """Resolved value of a named argument, or None."""
+    for arg in args:
+        match = re.match(
+            r"(" + "|".join(names) + r")\s*=\s*(.+)$",
+            arg, re.DOTALL,
+        )
+        if match:
+            return sources.resolve_expr(path, match.group(2))
+    return None
+
+
 def collect_file(sources, path, text, add):
     # 1. Bare store literals anywhere (templates expanded).
     for match in STRING_LITERAL.finditer(text):
-        literal = match.group(1)
-        if "$" in literal:
-            expanded = sources._expand_template(path, literal)
-            if expanded is None:
+        literal = sources._expand_template(path, match.group(1))
+        if literal is None:
+            continue
+        # A dynamic segment in the file name itself
+        # ("namespaces/${id}.json") names no store; a dynamic
+        # root ("${dir}/x.json") keeps its static tail.
+        if "*" in literal.rsplit("/", 1)[-1]:
+            continue
+        if literal.startswith("/"):
+            # A literal adjacent to + is a concatenation
+            # fragment (dir.path + "/control/x.json"), already
+            # collected through the whole expression.
+            before = text[:match.start()].rstrip()
+            after = text[match.end():].lstrip()
+            if before.endswith("+") or after.startswith("+"):
                 continue
-            literal = expanded
-        if literal.endswith(STORE_SUFFIXES):
+            # A one-segment "/x.json" is a concatenation
+            # fragment, not an absolute store. Mapped private/
+            # config-tree absolutes collect even without a
+            # store suffix (directory stores); unknown
+            # absolutes collect only with a store suffix.
+            mapped = absolute_store(literal)
+            if mapped is not None and (
+                mapped[0] != "absolute"
+                or literal.endswith(STORE_SUFFIXES)
+            ) and len(
+                [seg for seg in literal.split("/") if seg]
+            ) >= 2:
+                add(None, literal, path, match.start())
+        elif literal.endswith(STORE_SUFFIXES):
             add(None, literal, path, match.start())
 
     # 2. Store-naming constants.
@@ -691,7 +1126,7 @@ def collect_file(sources, path, text, add):
             child = child_path(sources, path, args[0])
             if child is not None:
                 location, raw = child
-                if raw and not raw.startswith("/"):
+                if raw:
                     add(location, raw, path, match.start())
 
     # 4. resolve / resolveSibling / Path.of / Paths.get.
@@ -765,7 +1200,7 @@ def collect_file(sources, path, text, add):
                 if value and "*" not in value:
                     add(location, value, path, match.start())
 
-    # 6. SharedPreferences names.
+    # 6. SharedPreferences names, encrypted and default.
     for match in re.finditer(
         r"\b(?:getSharedPreferences|deleteSharedPreferences)"
         r"\s*\(",
@@ -777,11 +1212,31 @@ def collect_file(sources, path, text, add):
             value = sources.resolve_expr(path, args[0])
             if value and "*" not in value:
                 add("shared_prefs", value, path, match.start())
-
-    # 7. Database names.
     for match in re.finditer(
-        r"\b(?:getDatabasePath|openOrCreateDatabase|"
-        r"deleteDatabase)\s*\(",
+        r"\bEncryptedSharedPreferences\.create\s*\(", text
+    ):
+        end = balanced(text, match.end() - 1)
+        args = split_args(text[match.end():end - 1])
+        # create(context, name, ...) or create(name, alias, ...)
+        for arg in args[:2]:
+            value = sources.resolve_expr(path, arg)
+            if value and "*" not in value:
+                add("shared_prefs", value, path, match.start())
+                break
+    for match in re.finditer(
+        r"\bgetDefaultSharedPreferences\s*\(", text
+    ):
+        # The file is <package>_preferences.xml; the registry
+        # names it default_preferences.
+        add(
+            "shared_prefs", "default_preferences",
+            path, match.start(),
+        )
+
+    # 6b. openFileInput/Output/deleteFile: filesDir stores.
+    for match in re.finditer(
+        r"\b(?:openFileInput|openFileOutput|deleteFile)"
+        r"\s*\(",
         text,
     ):
         end = balanced(text, match.end() - 1)
@@ -789,7 +1244,50 @@ def collect_file(sources, path, text, add):
         if args:
             value = sources.resolve_expr(path, args[0])
             if value and "*" not in value:
-                add("databases", value, path, match.start())
+                add("filesDir", value, path, match.start())
+
+    # 6c. DataStore delegates.
+    for match in re.finditer(
+        r"\bpreferencesDataStore\s*\(", text
+    ):
+        end = balanced(text, match.end() - 1)
+        args = split_args(text[match.end():end - 1])
+        value = named_arg(sources, path, args, "name")
+        if value is None and args:
+            value = sources.resolve_expr(path, args[0])
+        if value and "*" not in value:
+            name = value
+            if not name.endswith(".preferences_pb"):
+                name += ".preferences_pb"
+            add(
+                "filesDir/datastore", name, path, match.start()
+            )
+    for match in re.finditer(r"\bdataStore\s*\(", text):
+        end = balanced(text, match.end() - 1)
+        args = split_args(text[match.end():end - 1])
+        value = named_arg(
+            sources, path, args, "fileName", "name"
+        )
+        if value and "*" not in value:
+            add(
+                "filesDir/datastore", value, path, match.start()
+            )
+
+    # 7. Database names, including Room.
+    for match in re.finditer(
+        r"\b(?:getDatabasePath|openOrCreateDatabase|"
+        r"deleteDatabase|openDatabase)\s*\(",
+        text,
+    ):
+        end = balanced(text, match.end() - 1)
+        args = split_args(text[match.end():end - 1])
+        if args:
+            value = sources.resolve_expr(path, args[0])
+            if value and "*" not in value:
+                if value.startswith("/"):
+                    add(None, value, path, match.start())
+                else:
+                    add("databases", value, path, match.start())
     for match in re.finditer(r"\bSQLiteOpenHelper\s*\(", text):
         end = balanced(text, match.end() - 1)
         args = split_args(text[match.end():end - 1])
@@ -797,12 +1295,27 @@ def collect_file(sources, path, text, add):
             value = sources.resolve_expr(path, args[1])
             if value and "*" not in value:
                 add("databases", value, path, match.start())
+    for match in re.finditer(
+        r"\bRoom\.databaseBuilder\s*(?:<[^>]*>)?\s*\(", text
+    ):
+        end = balanced(text, match.end() - 1)
+        args = split_args(text[match.end():end - 1])
+        # databaseBuilder(context, Klass::class.java, name) or
+        # databaseBuilder<Klass>(context, name)
+        for arg in reversed(args):
+            value = sources.resolve_expr(path, arg)
+            if value and "*" not in value:
+                add("databases", value, path, match.start())
+                break
 
-    # 8. Android Keystore aliases.
+    # 8. Android Keystore aliases, including entry accessors
+    # and the androidx MasterKey/MasterKeys helpers.
     for pattern in (
         r"\bKeyGenParameterSpec\.Builder\s*\(",
-        r"\.(?:getKey|containsAlias|deleteEntry|setKeyAlias)"
-        r"\s*\(",
+        r"\.(?:getKey|containsAlias|deleteEntry|setKeyAlias|"
+        r"getEntry|setEntry|setKeyEntry|setCertificateEntry|"
+        r"getCertificate|getCertificateChain|isKeyEntry|"
+        r"isCertificateEntry)\s*\(",
     ):
         for match in re.finditer(pattern, text):
             end = balanced(text, match.end() - 1)
@@ -811,6 +1324,29 @@ def collect_file(sources, path, text, add):
                 value = sources.resolve_expr(path, args[0])
                 if value and "*" not in value:
                     add("keystore", value, path, match.start())
+    for match in re.finditer(
+        r"\bMasterKey\.Builder\s*\(", text
+    ):
+        end = balanced(text, match.end() - 1)
+        args = split_args(text[match.end():end - 1])
+        value = None
+        if len(args) >= 2:
+            value = sources.resolve_expr(path, args[1])
+        if not value or "*" in value:
+            # Default androidx master key alias.
+            value = "_androidx_security_master_key_"
+        add("keystore", value, path, match.start())
+    for match in re.finditer(
+        r"\bMasterKeys\.getOrCreate\s*\(", text
+    ):
+        end = balanced(text, match.end() - 1)
+        args = split_args(text[match.end():end - 1])
+        value = None
+        if args:
+            value = sources.resolve_expr(path, args[0])
+        if not value or "*" in value:
+            value = "_androidx_security_master_key_"
+        add("keystore", value, path, match.start())
 
 
 def child_path(sources, path, expr):
@@ -839,27 +1375,82 @@ def child_path(sources, path, expr):
     return (None, value)
 
 
-def location_matches(found_location, row_location):
-    """A located sighting covers its row or a row under it."""
+# First segments that make a sighting location exact rather
+# than a relative tail.
+KNOWN_ROOTS = {
+    "filesDir", "noBackupFilesDir", "cacheDir", "codeCacheDir",
+    "externalCacheDir", "externalFiles", "externalCache",
+    "externalMedia", "appData", "configTree", "sharedRoot",
+    "shared_prefs", "databases", "keystore", "absolute",
+    "assets",
+}
+
+
+def matched_rows(found_location, name, keys):
+    """Registry keys a sighting is exact evidence for.
+
+    Located sighting (known root): only the exact location.
+    Relative sighting (``control/x``): rows whose location
+    ends with that tail -- returned all, so callers can
+    require uniqueness. Name-only: every row with the name.
+    """
+    same_name = [key for key in keys if key[1] == name]
     if found_location is None:
-        return True
-    if row_location is None:
-        return False
-    # A relative sighting (control/x from a bare literal) pins
-    # the tail of the location; a located sighting covers rows
-    # at or under it.
-    return row_location == found_location or \
-        row_location.startswith(found_location + "/") or \
-        row_location.endswith("/" + found_location)
+        return same_name
+    if found_location.split("/")[0] in KNOWN_ROOTS:
+        return [
+            key for key in same_name
+            if key[0] == found_location
+        ]
+    return [
+        key for key in same_name
+        if key[0] == found_location
+        or (key[0] or "").endswith("/" + found_location)
+    ]
 
 
-def check(registry, found):
+def _review_problems(entry, key, today):
+    """future/legacy rows need a note and a live reviewBy."""
+    problems = []
+    if entry.get("future") and entry.get("legacy"):
+        problems.append(
+            f"{key[0]}/{key[1]}: future and legacy are "
+            "mutually exclusive"
+        )
+    if not (entry.get("future") or entry.get("legacy")):
+        return problems
+    if not entry.get("note") and not entry.get("reason"):
+        problems.append(
+            f"{key[0]}/{key[1]}: future/legacy row needs a "
+            "note saying why"
+        )
+    review_by = entry.get("reviewBy")
+    try:
+        review_date = datetime.date.fromisoformat(review_by)
+    except (TypeError, ValueError):
+        problems.append(
+            f"{key[0]}/{key[1]}: future/legacy row needs a "
+            f"reviewBy ISO date, got {review_by!r}"
+        )
+        return problems
+    if review_date < today:
+        problems.append(
+            f"{key[0]}/{key[1]}: future/legacy reviewBy "
+            f"{review_by} has passed; re-rule or remove"
+        )
+    return problems
+
+
+def check(registry, found, today=None):
     """Problem list for a registry dict and collected stores."""
+    if today is None:
+        today = datetime.date.today()
     stores = registry.get("stores", [])
     not_stores = registry.get("notStores", [])
     problems = []
 
     registered = {}
+    manifest_ids = {}
     for entry in stores:
         key = (entry.get("location"), entry.get("name"))
         if key in registered:
@@ -881,16 +1472,27 @@ def check(registry, found):
             problems.append(
                 f"{key[0]}/{key[1]}: unknown fate class {fate!r}"
             )
-        if fate == "NAME" and entry.get("id") not in MANIFEST_IDS:
-            problems.append(
-                f"{key[0]}/{key[1]}: NAME store needs a fixed "
-                f"manifest id, got {entry.get('id')!r}"
-            )
+        if fate == "NAME":
+            if entry.get("id") not in MANIFEST_IDS:
+                problems.append(
+                    f"{key[0]}/{key[1]}: NAME store needs a "
+                    f"fixed manifest id, got {entry.get('id')!r}"
+                )
+            elif entry["id"] in manifest_ids:
+                other = manifest_ids[entry["id"]]
+                problems.append(
+                    f"duplicate manifest id {entry['id']!r}: "
+                    f"{other[0]}/{other[1]} and "
+                    f"{key[0]}/{key[1]}"
+                )
+            else:
+                manifest_ids[entry["id"]] = key
         if fate != "NAME" and "id" in entry:
             problems.append(
                 f"{key[0]}/{key[1]}: only NAME stores carry an id"
             )
-    not_store_keys = set()
+        problems.extend(_review_problems(entry, key, today))
+    not_store_keys = {}
     for entry in not_stores:
         key = (entry.get("location"), entry.get("name"))
         if key in registered or key in not_store_keys:
@@ -903,13 +1505,23 @@ def check(registry, found):
             problems.append(
                 f"{key[0]}/{key[1]}: notStores entry needs a reason"
             )
-        not_store_keys.add(key)
+        if "id" in entry:
+            problems.append(
+                f"{key[0]}/{key[1]}: notStores carry no id"
+            )
+        problems.extend(_review_problems(entry, key, today))
+        not_store_keys[key] = entry
+
+    all_keys = list(registered) + list(not_store_keys)
 
     def covered(location, name):
-        for key in list(registered) + list(not_store_keys):
-            if key[1] == name and location_matches(location, key[0]):
-                return True
-        return False
+        matches = matched_rows(location, name, all_keys)
+        if location is None:
+            return bool(matches)
+        if location.split("/")[0] in KNOWN_ROOTS:
+            return bool(matches)
+        # Relative tail: exact evidence only when unique.
+        return len(matches) == 1
 
     for (location, name), (path, line) in sorted(
         found.items(), key=lambda item: (item[0][1], item[0][0] or "")
@@ -920,34 +1532,63 @@ def check(registry, found):
             except ValueError:
                 relative = path
             where = f"{location}/{name}" if location else name
+            ambiguous = (
+                location is not None
+                and location.split("/")[0] not in KNOWN_ROOTS
+                and len(matched_rows(location, name, all_keys)) > 1
+            )
             problems.append(
-                f"{relative}:{line}: store {where!r} has no fate "
-                "in the registry"
+                f"{relative}:{line}: store {where!r} has no "
+                "exact fate in the registry"
+                + (
+                    " (relative sighting matches multiple "
+                    "rows; locate it in code)"
+                    if ambiguous else ""
+                )
             )
 
-    # Stale rows: a located sighting covers rows at/under it;
-    # a name-only sighting covers a row only when it is the
-    # sole row with that name, so same-name distinct stores
-    # each need located evidence.
+    # Stale rows: exact evidence only. A located sighting
+    # keeps alive only its exact row; a relative sighting
+    # only a uniquely-matched row; a name-only sighting only
+    # the sole row with that name. Future rows with evidence
+    # have arrived: the flag itself is stale. Legacy rows
+    # may keep evidence (preservation code) but their
+    # reviewBy still expires above.
     name_counts = {}
-    for _, name in registered:
+    for _, name in all_keys:
         name_counts[name] = name_counts.get(name, 0) + 1
-    for (location, name), entry in sorted(registered.items()):
-        if entry.get("future") or entry.get("legacy"):
-            continue
-        alive = False
+
+    def alive(key):
         for found_location, found_name in found:
-            if found_name != name:
+            if found_name != key[1]:
                 continue
             if found_location is None:
-                if name_counts[name] == 1:
-                    alive = True
-            elif location_matches(found_location, location):
-                alive = True
-        if not alive:
+                if name_counts[key[1]] == 1:
+                    return True
+            elif matched_rows(
+                found_location, found_name, all_keys
+            ) == [key]:
+                return True
+        return False
+
+    for key, entry in sorted(
+        list(registered.items()) + list(not_store_keys.items())
+    ):
+        location, name = key
+        if entry.get("future"):
+            if alive(key):
+                problems.append(
+                    f"{location}/{name}: marked future but "
+                    "found in sources; remove future"
+                )
+            continue
+        if entry.get("legacy"):
+            continue
+        if not alive(key):
             problems.append(
                 f"{location}/{name}: registered but not found "
-                "in sources (stale entry, or mark future: true)"
+                "in sources (stale entry, or mark future: true "
+                "with a reviewBy date)"
             )
     return problems
 

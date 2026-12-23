@@ -140,6 +140,7 @@
       "name": "app-graph-v1.json",
       "class": "HISTORY",
       "future": true,
+      "reviewBy": "2027-06-30",
       "note": "arrives with AG-W"
     },
     {
@@ -489,6 +490,7 @@
       "name": "surface-state-v1.json",
       "class": "OUT",
       "future": true,
+      "reviewBy": "2027-06-30",
       "note": "arrives with B3; rebuilt within days"
     },
     {
@@ -520,6 +522,7 @@
       "name": "query-memory (AG-W, name TBD)",
       "class": "OUT",
       "future": true,
+      "reviewBy": "2027-06-30",
       "note": "query prior buckets; pre-ruled OUT, rename this row when AG-W names the file"
     },
     {
@@ -527,6 +530,7 @@
       "name": "query-memory-salt (AG-W, name TBD)",
       "class": "OUT",
       "future": true,
+      "reviewBy": "2027-06-30",
       "note": "query prior device salt; never leaves device, rename this row when AG-W names the store"
     },
     {
@@ -546,28 +550,32 @@
       "name": "scripts",
       "class": "OUT",
       "note": "legacy removed-runtime directory; never staged/exported, left in place",
-      "legacy": true
+      "legacy": true,
+      "reviewBy": "2027-06-30"
     },
     {
       "location": "configTree",
       "name": "automation",
       "class": "OUT",
       "note": "legacy removed-runtime directory; never staged/exported, left in place",
-      "legacy": true
+      "legacy": true,
+      "reviewBy": "2027-06-30"
     },
     {
       "location": "configTree",
       "name": "apps",
       "class": "OUT",
       "note": "legacy removed-runtime directory; never staged/exported, left in place",
-      "legacy": true
+      "legacy": true,
+      "reviewBy": "2027-06-30"
     },
     {
       "location": "configTree",
       "name": "assistant",
       "class": "OUT",
       "note": "legacy removed-runtime directory; never staged/exported, left in place",
-      "legacy": true
+      "legacy": true,
+      "reviewBy": "2027-06-30"
     },
     {
       "location": "filesDir/backup-work",

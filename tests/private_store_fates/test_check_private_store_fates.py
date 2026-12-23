@@ -175,7 +175,8 @@ def test_duplicate_and_future_rows(tmp_path):
         registry(
             row("filesDir", "a.json"),
             row("filesDir", "a.json"),
-            row("filesDir", "later.json", future=True),
+            row("filesDir", "later.json", future=True,
+                note="later", reviewBy="2999-01-01"),
             row("keystore", "wrap", fate="NAME"),
         ),
         {("filesDir", "a.json"): (tmp_path / "A.kt", 1)},
@@ -201,3 +202,236 @@ def test_real_registry_is_location_keyed_and_deduped():
     # Keystore and query-memory fates are recorded.
     assert any(loc == "keystore" for loc, _ in keys)
     assert any("query-memory" in name for _, name in keys)
+
+
+# -- Delta review: idioms, exact evidence, staleness ----------
+
+def test_openfile_datastore_room_encrypted_default(tmp_path):
+    found = collect(tmp_path, {
+        "A.kt": """
+            fun f(context: Context) {
+                context.openFileOutput("opened.json", 0)
+                context.openFileInput("read.json")
+                context.deleteFile("gone.json")
+                val prefs = context.preferencesDataStore(
+                    name = "settings"
+                )
+                val proto = context.dataStore(
+                    fileName = "proto.pb",
+                    serializer = ProtoSerializer,
+                )
+                val db = Room.databaseBuilder(
+                    context, AppDb::class.java, "room.db"
+                ).build()
+                val db2 = Room.databaseBuilder<AppDb>(
+                    context, "room2.db"
+                ).build()
+                EncryptedSharedPreferences.create(
+                    context, "secret_prefs", masterKey,
+                    EncryptedSharedPreferences
+                        .PrefKeyEncryptionScheme.AES256_SIV,
+                    EncryptedSharedPreferences
+                        .PrefValueEncryptionScheme.AES256_GCM,
+                )
+                EncryptedSharedPreferences.create(
+                    "legacy_secret", "alias", context,
+                    EncryptedSharedPreferences
+                        .PrefKeyEncryptionScheme.AES256_SIV,
+                    EncryptedSharedPreferences
+                        .PrefValueEncryptionScheme.AES256_GCM,
+                )
+                PreferenceManager
+                    .getDefaultSharedPreferences(context)
+            }
+        """,
+    })
+    assert ("filesDir", "opened.json") in found
+    assert ("filesDir", "read.json") in found
+    assert ("filesDir", "gone.json") in found
+    assert ("filesDir/datastore",
+            "settings.preferences_pb") in found
+    assert ("filesDir/datastore", "proto.pb") in found
+    assert ("databases", "room.db") in found
+    assert ("databases", "room2.db") in found
+    assert ("shared_prefs", "secret_prefs") in found
+    assert ("shared_prefs", "legacy_secret") in found
+    assert ("shared_prefs", "default_preferences") in found
+
+
+def test_absolute_template_plus_raw_escaped_getter(tmp_path):
+    found = collect(tmp_path, {
+        "A.kt": r'''
+            object A {
+                val getterName get() = "getter.json"
+                val blockGetter: String
+                    get() { return "block.json" }
+                fun functionName() = "function.json"
+                fun blockFunction(): String {
+                    return "blockfn.json"
+                }
+                fun f(context: Context, dir: File) {
+                    File("/sdcard/Frecency/abs-shared.json")
+                    File("/storage/emulated/0/Dikciz/legacy.json")
+                    File(
+                        "/data/data/eu.psyb0t.dikciz.launcher" +
+                            "/files/abs-private.json"
+                    )
+                    File(
+                        "/data/user/10/eu.psyb0t.dikciz" +
+                            ".launcher.debug/shared_prefs/" +
+                            "abs_prefs.xml"
+                    )
+                    File("/data/local/tmp/unknown.json")
+                    File("${context.filesDir}/templated.json")
+                    File("${dir}/control/dynamic-root.json")
+                    File(context.filesDir.path + "/plus.json")
+                    File(dir.path + "/control/plus-tail.json")
+                    File(context.filesDir, "raw.json")
+                    File(context.filesDir, """triple.json""")
+                    File(context.filesDir, "escaped\u002ejson")
+                    File(context.filesDir, getterName)
+                    File(context.filesDir, blockGetter)
+                    File(context.filesDir, functionName())
+                    File(context.filesDir, blockFunction())
+                    File(context.filesDir, "concat" + ".json")
+                }
+            }
+        ''',
+    })
+    assert ("configTree", "abs-shared.json") in found
+    assert ("configTree", "legacy.json") in found
+    assert ("filesDir", "abs-private.json") in found
+    assert ("shared_prefs", "abs_prefs") in found
+    assert ("absolute/data/local/tmp", "unknown.json") in found
+    assert ("filesDir", "templated.json") in found
+    assert ("control", "dynamic-root.json") in found
+    assert ("filesDir", "plus.json") in found
+    assert ("control", "plus-tail.json") in found
+    assert ("filesDir", "triple.json") in found
+    assert ("filesDir", "escaped.json") in found
+    assert ("filesDir", "getter.json") in found
+    assert ("filesDir", "block.json") in found
+    assert ("filesDir", "function.json") in found
+    assert ("filesDir", "blockfn.json") in found
+    assert ("filesDir", "concat.json") in found
+
+
+def test_keystore_entry_and_masterkey(tmp_path):
+    found = collect(tmp_path, {
+        "A.kt": """
+            fun f(context: Context, keyStore: KeyStore) {
+                keyStore.getEntry("entry-key", null)
+                keyStore.setKeyEntry("set-key", key, null, null)
+                keyStore.setCertificateEntry("cert-key", cert)
+                keyStore.getCertificate("read-cert")
+                keyStore.isKeyEntry("check-key")
+                MasterKey.Builder(context, "master-alias")
+                MasterKey.Builder(context)
+                MasterKeys.getOrCreate("legacy-master")
+            }
+        """,
+    })
+    for alias in (
+        "entry-key", "set-key", "cert-key", "read-cert",
+        "check-key", "master-alias", "legacy-master",
+        "_androidx_security_master_key_",
+    ):
+        assert ("keystore", alias) in found
+
+
+def test_exact_location_evidence(tmp_path):
+    # A sighting at filesDir/x does not cover or keep alive
+    # filesDir/control/x, and the reverse does not either.
+    problems = checker.check(
+        registry(row("filesDir/control", "x.json")),
+        {("filesDir", "x.json"): (tmp_path / "A.kt", 1)},
+    )
+    assert any("filesDir/x.json" in p for p in problems)
+    assert any("filesDir/control/x.json" in p for p in problems)
+    problems = checker.check(
+        registry(row("filesDir", "x.json")),
+        {("filesDir/control", "x.json"):
+         (tmp_path / "A.kt", 1)},
+    )
+    assert any("filesDir/control/x.json" in p for p in problems)
+    assert any("filesDir/x.json" in p for p in problems)
+    # Relative tail matching two rows is ambiguous evidence.
+    problems = checker.check(
+        registry(
+            row("filesDir/control", "x.json"),
+            row("configTree/control", "x.json"),
+        ),
+        {("control", "x.json"): (tmp_path / "A.kt", 1)},
+    )
+    assert any("multiple" in p for p in problems)
+    # Unique relative tail is exact enough.
+    problems = checker.check(
+        registry(row("filesDir/control", "x.json")),
+        {("control", "x.json"): (tmp_path / "A.kt", 1)},
+    )
+    assert problems == []
+
+
+def test_duplicate_manifest_ids(tmp_path):
+    problems = checker.check(
+        registry(
+            row("filesDir", "a.json", fate="NAME", id="bridges"),
+            row("configTree", "b.json", fate="NAME",
+                id="bridges"),
+        ),
+        {
+            ("filesDir", "a.json"): (tmp_path / "A.kt", 1),
+            ("configTree", "b.json"): (tmp_path / "A.kt", 2),
+        },
+    )
+    assert any("duplicate manifest id" in p for p in problems)
+
+
+def test_future_legacy_staleness(tmp_path):
+    import datetime
+    today = datetime.date(2026, 12, 24)
+    found = {("filesDir", "a.json"): (tmp_path / "A.kt", 1)}
+    # Future row that arrived, expired review, missing
+    # reviewBy/note, and future+legacy all fail.
+    problems = checker.check(
+        registry(row(
+            "filesDir", "a.json", future=True,
+            note="arrives later", reviewBy="2027-06-30",
+        )),
+        found, today=today,
+    )
+    assert any("marked future but found" in p for p in problems)
+    problems = checker.check(
+        registry(row(
+            "filesDir", "later.json", future=True,
+            note="arrives later", reviewBy="2026-01-01",
+        )),
+        {}, today=today,
+    )
+    assert any("has passed" in p for p in problems)
+    problems = checker.check(
+        registry(row("filesDir", "later.json", future=True)),
+        {}, today=today,
+    )
+    assert any("reviewBy" in p for p in problems)
+    assert any("needs a note" in p for p in problems)
+    problems = checker.check(
+        registry(row(
+            "filesDir", "later.json", future=True, legacy=True,
+            note="both", reviewBy="2027-06-30",
+        )),
+        {}, today=today,
+    )
+    assert any("mutually exclusive" in p for p in problems)
+    # Legacy with evidence and a live review date is fine;
+    # future without evidence and a live date is fine.
+    problems = checker.check(
+        registry(
+            row("filesDir", "a.json", legacy=True,
+                note="preserved", reviewBy="2027-06-30"),
+            row("filesDir", "later.json", future=True,
+                note="arrives later", reviewBy="2027-06-30"),
+        ),
+        found, today=today,
+    )
+    assert problems == []

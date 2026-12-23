@@ -23,7 +23,11 @@ class StorageRootResolverTest {
         shared: SharedTreeState = SharedTreeState.NotChecked,
         private: PrivateTreeState = PrivateTreeState.Absent,
         lock: OwnerLockState = OwnerLockState.Absent,
-    ) = StorageFacts(recorded, samePackage, grant, shared, private, lock)
+        identity: String? = null,
+    ) = StorageFacts(
+        recorded, samePackage, grant, shared, private, lock,
+        identity,
+    )
 
     private fun resolve(facts: StorageFacts) =
         StorageRootResolver.resolve(facts)
@@ -779,5 +783,68 @@ class StorageRootResolverTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun lockIdentityAndEmptyTreeLockFlagRideAlong() {
+        // Takeover/blocked/corrupt verdicts carry the lock
+        // fingerprint so confirmation can bind to it, in the
+        // present-tree and empty-tree arms alike.
+        for (shared in listOf(
+            SharedTreeState.Present,
+            SharedTreeState.Empty,
+        )) {
+            for (lock in listOf(
+                OwnerLockState.OtherLive,
+                OwnerLockState.OtherStale,
+                OwnerLockState.Corrupt,
+            )) {
+                val result = resolve(
+                    facts(
+                        recorded = RecordedStorageMode.Power,
+                        grant = true,
+                        shared = shared,
+                        lock = lock,
+                        identity = "lock-a",
+                    ),
+                )
+                assertEquals(
+                    "shared=$shared lock=$lock",
+                    "lock-a", result.ownerLockIdentity,
+                )
+            }
+        }
+        // An empty tree carrying a lock is flagged beside a
+        // private verdict; an empty tree without one is not,
+        // and neither is a claimed lock without the grant.
+        val flagged = resolve(
+            facts(
+                recorded = RecordedStorageMode.Private,
+                grant = true,
+                shared = SharedTreeState.Empty,
+                private = PrivateTreeState.Present,
+                lock = OwnerLockState.OtherStale,
+            ),
+        )
+        assertTrue(flagged.sharedTreeAlsoPresent)
+        val unflagged = resolve(
+            facts(
+                recorded = RecordedStorageMode.Private,
+                grant = true,
+                shared = SharedTreeState.Empty,
+                private = PrivateTreeState.Present,
+            ),
+        )
+        assertFalse(unflagged.sharedTreeAlsoPresent)
+        val blind = resolve(
+            facts(
+                recorded = RecordedStorageMode.Private,
+                grant = false,
+                shared = SharedTreeState.Empty,
+                private = PrivateTreeState.Present,
+                lock = OwnerLockState.OtherStale,
+            ),
+        )
+        assertFalse(blind.sharedTreeAlsoPresent)
     }
 }
