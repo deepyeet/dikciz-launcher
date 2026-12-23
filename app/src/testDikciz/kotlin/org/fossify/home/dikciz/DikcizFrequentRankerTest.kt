@@ -73,12 +73,33 @@ class DikcizFrequentRankerTest {
 
     @Test
     fun invariantsHoldOverSeededRandomCommits() {
-        val rng = Random(20261223)
+        // FB1 as built: N = 1 to 8, seed and sequence
+        // unchanged so this stays the original evidence.
+        assertEquals(2_000, runSeededCommits(maxCells = 8, seed = 20261223))
+    }
+
+    /**
+     * P4-T1a (NEXT-QUEUE-V3 §9.3): the same four mixes and
+     * invariants with N = 1 to 12, for the 4 × 3 Shape A
+     * grid. Initial cell counts cover every N in 1..12
+     * across the sequences; resizes land anywhere in
+     * 1..12, including across the old 8-cell ceiling.
+     */
+    @Test
+    fun invariantsHoldOverSeededRandomCommitsUpToTwelveCells() {
+        assertEquals(
+            2_000,
+            runSeededCommits(maxCells = 12, seed = 20261224),
+        )
+    }
+
+    private fun runSeededCommits(maxCells: Int, seed: Int): Int {
+        val rng = Random(seed)
         var commits = 0
         // Four mixes (§11.3 test 2), 500 commits each.
         for (mix in 0 until 4) {
             for (sequence in 0 until 20) {
-                var cellCount = 1 + (sequence + mix) % 8
+                var cellCount = 1 + (sequence + mix) % maxCells
                 var pins = pool.take((sequence + mix) % 4)
                 var eligible = pool.take(22).toSet()
                 val lastUsed = mutableMapOf<String, Long>()
@@ -116,7 +137,7 @@ class DikcizFrequentRankerTest {
                         else -> Unit
                     }
                     if (rng.nextDouble() < 0.08) {
-                        cellCount = 1 + rng.nextInt(8)
+                        cellCount = 1 + rng.nextInt(maxCells)
                     }
                     val taskbar = pool.shuffled(rng)
                         .take(rng.nextInt(0, 9))
@@ -170,7 +191,7 @@ class DikcizFrequentRankerTest {
                 }
             }
         }
-        assertEquals(2_000, commits)
+        return commits
     }
 
     @Test
