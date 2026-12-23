@@ -312,18 +312,16 @@ internal class DikcizDockView @JvmOverloads constructor(
     }
 
     private fun renderIdentity(entry: Entry): DikcizDockRenderIdentity =
-        DikcizDockRenderIdentity(
-            key = entry.key,
-            label = entry.label +
-                (if (entry.isVariable) "\u0000variable" else "") +
-                "\u0000" + (reasonText(entry) ?: "") +
-                if (entry.dividerBefore) "\u0000divider" else "",
-            semanticID = entry.semanticID,
-            // Icon drawables are fresh wrappers around the cached
-            // bitmap; the bitmap instance is the render identity.
-            // A non-bitmap icon has no provable identity, so it
-            // compares by wrapper and always rebuilds.
-            iconToken = (entry.icon as? BitmapDrawable)?.bitmap ?: entry.icon,
+        dikcizDockRenderIdentity(
+            entry = entry,
+            reasonText = reasonText(entry),
+            // Spoken description is part of identity: an
+            // anchor or usage-access change under identical
+            // visible copy must rebuild, not keep stale
+            // TalkBack text.
+            contentDescription = entryContentDescription(entry),
+            iconToken = (entry.icon as? BitmapDrawable)?.bitmap
+                ?: entry.icon,
         )
 
     private fun densityPixels(valueDP: Int): Int {
@@ -382,3 +380,26 @@ internal class DikcizDockView @JvmOverloads constructor(
         }
     }
 }
+
+/**
+ * Render identity for one dock entry, spoken description
+ * included. Icon drawables are fresh wrappers around the
+ * cached bitmap; the bitmap instance is the identity. A
+ * non-bitmap icon has no provable identity, so it compares
+ * by wrapper and always rebuilds.
+ */
+internal fun dikcizDockRenderIdentity(
+    entry: DikcizDockView.Entry,
+    reasonText: String?,
+    contentDescription: String,
+    iconToken: Any?,
+): DikcizDockRenderIdentity = DikcizDockRenderIdentity(
+    key = entry.key,
+    label = entry.label +
+        (if (entry.isVariable) "\u0000variable" else "") +
+        "\u0000" + (reasonText ?: "") +
+        "\u0000" + contentDescription +
+        (if (entry.dividerBefore) "\u0000divider" else ""),
+    semanticID = entry.semanticID,
+    iconToken = iconToken,
+)

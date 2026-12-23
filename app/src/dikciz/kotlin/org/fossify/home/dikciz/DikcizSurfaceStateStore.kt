@@ -34,7 +34,9 @@ internal object DikcizSurfaceStateStore {
     /** Taskbar state is kept for the two most recent V (§2.2 G-3). */
     const val MAXIMUM_TASKBAR_VARIANTS = 2
     private const val MAXIMUM_SLOTS = 16
-    private const val MAXIMUM_SLOT_HOMES = 256
+
+    /** Decoder bound for every index map; writes cap here. */
+    internal const val MAXIMUM_SLOT_HOMES = 256
     private const val MAXIMUM_FREQUENT_WIDGETS = 32
 
     /**
@@ -100,6 +102,71 @@ internal object DikcizSurfaceStateStore {
         /** Drop a removed widget's Frequent entry (§8). */
         fun withoutWidget(widgetId: String): State =
             copy(frequent = frequent - widgetId)
+
+        /**
+         * Persistable form (§3.4): only [eligible] packages
+         * anywhere — slots, homes, Frequent cells/maps —
+         * and every index map capped at the decoder bound,
+         * most recent occupants first (current slots, then
+         * [lastUsedMs] descending, then package order), so
+         * a written document can never reject itself.
+         */
+        fun sanitized(
+            eligible: Set<String>,
+            lastUsedMs: Map<String, Long>,
+        ): State {
+            fun <T> capped(
+                map: Map<String, T>,
+                occupants: List<String>,
+            ): Map<String, T> {
+                val kept = map.filterKeys { it in eligible }
+                if (kept.size <= MAXIMUM_SLOT_HOMES) return kept
+                val rank = occupants.distinct()
+                    .mapIndexed { index, pkg -> pkg to index }
+                    .toMap()
+                return kept.entries
+                    .sortedWith(
+                        compareBy<Map.Entry<String, T>> {
+                            rank[it.key] ?: Int.MAX_VALUE
+                        }.thenByDescending {
+                            lastUsedMs[it.key] ?: Long.MIN_VALUE
+                        }.thenBy { it.key },
+                    )
+                    .take(MAXIMUM_SLOT_HOMES)
+                    .associate { it.key to it.value }
+            }
+            fun slots(
+                values: List<String?>,
+            ): List<String?> = values.map {
+                it?.takeIf { pkg -> pkg in eligible }
+            }
+            return copy(
+                taskbar = taskbar.mapValues { (_, state) ->
+                    TaskbarState(
+                        recency = slots(state.recency),
+                        smart = slots(state.smart),
+                        slotHome = capped(
+                            state.slotHome,
+                            state.recency.filterNotNull() +
+                                state.smart.filterNotNull(),
+                        ),
+                    )
+                },
+                frequent = frequent.mapValues { (_, state) ->
+                    val occupants = state.cells.filterNotNull()
+                    FrequentState(
+                        cells = slots(state.cells),
+                        homeCell = capped(
+                            state.homeCell, occupants,
+                        ),
+                        tenure = capped(state.tenure, occupants),
+                        enteredAtMs = capped(
+                            state.enteredAtMs, occupants,
+                        ),
+                    )
+                },
+            )
+        }
     }
 
     private val lock = Any()
@@ -151,7 +218,23 @@ internal object DikcizSurfaceStateStore {
      * than losing the bar.
      */
     internal fun trimmed(state: State): State {
-        var current = state
+        // Decoder bound first, even under the byte cap: a
+        // document with >256 homes would reject itself on
+        // the next process start.
+        val allPackages = buildSet {
+            state.taskbar.values.forEach { taskbar ->
+                addAll(taskbar.recency.filterNotNull())
+                addAll(taskbar.smart.filterNotNull())
+                addAll(taskbar.slotHome.keys)
+            }
+            state.frequent.values.forEach { frequent ->
+                addAll(frequent.cells.filterNotNull())
+                addAll(frequent.homeCell.keys)
+                addAll(frequent.tenure.keys)
+                addAll(frequent.enteredAtMs.keys)
+            }
+        }
+        var current = state.sanitized(allPackages, emptyMap())
         while (encode(current).toByteArray(Charsets.UTF_8).size >
             MAXIMUM_BYTES
         ) {

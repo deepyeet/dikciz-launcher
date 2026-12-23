@@ -407,6 +407,315 @@ class DikcizSurfaceCoordinatorTest {
         )
     }
 
+
+    @Test
+    fun landingDefaultConfigurationSplitsAdoption() {
+        // Default settings (suggestions on): decayed scores
+        // differ on essentially every scan, so side effects
+        // changed is the common CT-2 landing. Untouched, the
+        // taskbar still applies now (split adoption); the
+        // score/suggestion side effects hold pending.
+        assertEquals(
+            DikcizSurfaceCoordinator.Landing.ApplyTaskbarOnly,
+            DikcizSurfaceCoordinator.landingDecision(
+                touchDownSinceStart = false,
+                sideEffectsChanged = true,
+            ),
+        )
+        // No side-effect change: whole result applies.
+        assertEquals(
+            DikcizSurfaceCoordinator.Landing.ApplyNow,
+            DikcizSurfaceCoordinator.landingDecision(
+                touchDownSinceStart = false,
+                sideEffectsChanged = false,
+            ),
+        )
+        // After ACTION_DOWN the whole result holds (L-2),
+        // split or not.
+        assertEquals(
+            DikcizSurfaceCoordinator.Landing.HoldPending,
+            DikcizSurfaceCoordinator.landingDecision(
+                touchDownSinceStart = true,
+                sideEffectsChanged = true,
+            ),
+        )
+        assertEquals(
+            DikcizSurfaceCoordinator.Landing.HoldPending,
+            DikcizSurfaceCoordinator.landingDecision(
+                touchDownSinceStart = true,
+                sideEffectsChanged = false,
+            ),
+        )
+    }
+
+    @Test
+    fun planHideThenPersistDropsHiddenEverywhere() {
+        val eligible = setOf("com.a", "com.b", "com.c")
+        val previous = DikcizSurfaceStateStore.State(
+            savedAtMs = now - minute,
+            taskbar = mapOf(
+                8 to TaskbarState(
+                    recency = listOf("com.hidden", "com.a"),
+                    smart = listOf("com.hidden2"),
+                    slotHome = mapOf(
+                        "com.hidden" to 0, "com.a" to 1,
+                    ),
+                ),
+                7 to TaskbarState(
+                    recency = listOf("com.hidden"),
+                    smart = emptyList(),
+                    slotHome = mapOf("com.hidden" to 0),
+                ),
+            ),
+            frequent = mapOf(
+                "widget-1" to FrequentState(
+                    cells = listOf("com.hidden", "com.b"),
+                    homeCell = mapOf("com.hidden" to 0),
+                    tenure = mapOf("com.hidden" to 3),
+                    enteredAtMs = mapOf(
+                        "com.hidden" to now - minute,
+                    ),
+                ),
+            ),
+        )
+        val plan = DikcizSurfaceCoordinator.plan(
+            input(
+                eligible = eligible,
+                lastUsedMs = mapOf("com.a" to now - minute),
+                previousState = previous,
+            ),
+        )
+        val encoded = DikcizSurfaceStateStore.encode(plan.state)
+        assertFalse(encoded.contains("com.hidden"))
+        assertTrue(
+            plan.state.taskbar.values.all { state ->
+                state.slotHome.keys.all { it in eligible }
+            },
+        )
+    }
+
+    @Test
+    fun freshNotConsumedUntilAdoption() {
+        val tracker = DikcizSurfaceFreshTracker()
+        val eligible = setOf("com.a", "com.b")
+        val planInput = input(
+            eligible = eligible,
+            lastUsedMs = mapOf("com.a" to now - minute),
+            previousState = DikcizSurfaceStateStore.State(
+                savedAtMs = now - 2 * minute,
+            ),
+        )
+        // Plan computed, then held/dropped: fresh survives
+        // for the next adopted commit.
+        val held = DikcizSurfaceCoordinator.planWithFresh(
+            planInput, 0L, tracker,
+        )
+        assertTrue(held.freshCommit != null)
+        assertTrue(
+            tracker.isFresh(
+                now - minute, 0L, eligible, now - 2 * minute,
+            ),
+        )
+        val adopted = DikcizSurfaceCoordinator.planWithFresh(
+            planInput, 0L, tracker,
+        )
+        tracker.recordAdopted(adopted.freshCommit!!)
+        // Adoption consumes it: same inputs no longer fresh.
+        assertFalse(
+            tracker.isFresh(
+                now - minute, 0L, eligible, now - 2 * minute,
+            ),
+        )
+    }
+
+    @Test
+    fun planSparseBarOverflowCappedAtScrolledSlots() {
+        // V=7, dockCount=8: one scrolled slot. Few used
+        // apps leave the managed bar sparse; overflow must
+        // not fill the visible slots up to dockCount.
+        val eligible = (1..12).map { "com.p$it" }.toSet()
+        val plan = DikcizSurfaceCoordinator.plan(
+            input(
+                visibleSlots = 7,
+                dockCount = 8,
+                eligible = eligible,
+                lastUsedMs = mapOf(
+                    "com.p1" to now - minute,
+                    "com.p2" to now - 2 * minute,
+                ),
+            ),
+        )
+        // Managed: 2 recency + 2 smart; overflow capped
+        // at dockCount - V = 1, total 5 (not 8).
+        assertEquals(5, plan.entries.size)
+        val shown = plan.entries.map { it.packageName }
+        assertEquals(shown.size, shown.distinct().size)
+    }
+
+    @Test
+    fun pendingPruneReachesSurfaceStateAndFresh() {
+        fun dockEntry(pkg: String) = DikcizDockView.Entry(
+            key = "$pkg/.Main",
+            label = pkg,
+            icon = null,
+            semanticID = "dock-0",
+            onSelected = {},
+            onLongPressed = {},
+        )
+        val pending = DikcizHomeActivity.DockRefreshResult(
+            entries = listOf(
+                dockEntry("com.gone"), dockEntry("com.a"),
+            ),
+            usageAvailable = true,
+            suggestionEntries = listOf(
+                DikcizSuggestionStripView.Entry(
+                    key = "com.gone/.Main",
+                    label = "Gone",
+                    why = "Often",
+                    icon = null,
+                    semanticID = "suggestion-0",
+                    onSelected = {},
+                    onLongPressed = {},
+                ),
+            ),
+            variablePackage = null,
+            scores = mapOf("com.gone" to 1.0, "com.a" to 0.5),
+            pins = mapOf("com.gone" to 0),
+            dockMode = DikcizDockMode.Recents,
+            surfaceState = DikcizSurfaceStateStore.State(
+                savedAtMs = now,
+                taskbar = mapOf(
+                    8 to TaskbarState(
+                        recency = listOf("com.gone", "com.a"),
+                        smart = listOf("com.gone2"),
+                        slotHome = mapOf("com.gone" to 0),
+                    ),
+                ),
+                frequent = mapOf(
+                    "widget-1" to FrequentState(
+                        cells = listOf("com.gone"),
+                        homeCell = mapOf("com.gone" to 0),
+                        tenure = mapOf("com.gone" to 1),
+                        enteredAtMs = mapOf("com.gone" to now),
+                    ),
+                ),
+            ),
+            surfaceFreshCommit = DikcizSurfaceFreshCommit(
+                maxLastUsedMs = now,
+                maxInstallMs = 0L,
+                eligible = setOf("com.gone", "com.a"),
+                nowMs = now,
+            ),
+        )
+        val pruned = pending.withoutPackage("com.gone")
+        assertEquals(
+            listOf("com.a"),
+            pruned.entries.map {
+                it.key.substringBefore('/')
+            },
+        )
+        assertTrue(pruned.suggestionEntries.isEmpty())
+        assertFalse("com.gone" in pruned.scores)
+        assertTrue(pruned.pins.isEmpty())
+        assertFalse(
+            DikcizSurfaceStateStore.encode(pruned.surfaceState!!)
+                .contains("\"com.gone\""),
+        )
+        assertEquals(
+            setOf("com.a"),
+            pruned.surfaceFreshCommit!!.eligible,
+        )
+    }
+
+    @Test
+    fun pruneBeforeFirstLoadAppliesToLoadedStateOnce() {
+        val prunes = DikcizSurfacePendingPrunes()
+        prunes.record("com.gone")
+        val loaded = DikcizSurfaceStateStore.State(
+            savedAtMs = now,
+            taskbar = mapOf(
+                8 to TaskbarState(
+                    recency = listOf("com.gone", "com.a"),
+                    smart = emptyList(),
+                    slotHome = mapOf("com.gone" to 0),
+                ),
+            ),
+        )
+        val applied = prunes.applyTo(loaded)
+        assertEquals(
+            listOf(null, "com.a"),
+            applied.taskbar.getValue(8).recency,
+        )
+        assertTrue(
+            applied.taskbar.getValue(8).slotHome.isEmpty(),
+        )
+        // Cleared: a later reinstall is not pruned again.
+        assertEquals(loaded, prunes.applyTo(loaded))
+    }
+
+    @Test
+    fun renderIdentityIncludesSpokenDescription() {
+        fun entry(anchor: String, usageAccess: Boolean) =
+            DikcizDockView.Entry(
+                key = "com.a/.Main",
+                label = "A",
+                icon = null,
+                semanticID = "dock-0",
+                onSelected = {},
+                onLongPressed = {},
+                reason = DikcizDockReason(
+                    reason = WhyReason.AFTER_APP,
+                    lastUsedMs = now - minute,
+                    anchorLabel = anchor,
+                    usageAccess = usageAccess,
+                ),
+            )
+        // Same visible copy ("Next"), different anchor:
+        // identities must differ or TalkBack goes stale.
+        val first = dikcizDockRenderIdentity(
+            entry("Mail", true), "Next",
+            "A, often opened after Mail", null,
+        )
+        val second = dikcizDockRenderIdentity(
+            entry("Chat", true), "Next",
+            "A, often opened after Chat", null,
+        )
+        assertFalse(first == second)
+        // Usage-access flip under identical visible copy.
+        val third = dikcizDockRenderIdentity(
+            entry("Mail", false), "Next",
+            "A, opened from here after Mail", null,
+        )
+        assertFalse(first == third)
+        assertEquals(
+            first,
+            dikcizDockRenderIdentity(
+                entry("Mail", true), "Next",
+                "A, often opened after Mail", null,
+            ),
+        )
+    }
+
+    @Test
+    fun usageSessionEndsGateOnDetailedAvailability() {
+        var read = false
+        val gated = DikcizSurfaceCoordinator
+            .usageSessionEndsForScan(detailedAvailable = false) {
+                read = true
+                mapOf("com.a" to now - minute)
+            }
+        // Detailed query failed: no session-derived ages,
+        // so "opened from here" copy stays true, and the
+        // session reader is not even consulted.
+        assertTrue(gated.isEmpty())
+        assertFalse(read)
+        val available = DikcizSurfaceCoordinator
+            .usageSessionEndsForScan(detailedAvailable = true) {
+                mapOf("com.a" to now - minute)
+            }
+        assertEquals(mapOf("com.a" to now - minute), available)
+    }
+
     /**
      * Rollback modes on recorded inputs (§11.5 work 5):
      * static, frecency and predictive plans are the shipped

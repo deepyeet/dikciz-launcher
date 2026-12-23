@@ -45,6 +45,11 @@ internal object DikcizSurfaceCoordinator {
         val state: DikcizSurfaceStateStore.State,
         val protectedApps: List<String>,
         val visibleSlots: Int,
+        /**
+         * Fresh watermark to record only when this plan is
+         * adopted (held/dropped plans never consume fresh).
+         */
+        val freshCommit: DikcizSurfaceFreshCommit? = null,
     )
 
     /**
@@ -271,6 +276,19 @@ internal object DikcizSurfaceCoordinator {
     private const val MAXIMUM_USAGE_EVENTS = 200_000
 
     /**
+     * Usage-session ends for one scan, gated on the
+     * detailed query's availability — the same flag the
+     * reason labels carry as `usageAccess`. Unavailable
+     * detailed usage means no session-derived ages, so
+     * "opened from here" copy stays true (§6.1/§6.2).
+     */
+    fun usageSessionEndsForScan(
+        detailedAvailable: Boolean,
+        read: () -> Map<String, Long>,
+    ): Map<String, Long> =
+        if (detailedAvailable) read() else emptyMap()
+
+    /**
      * Signals without usage access (RP1 gap 2): day counts
      * from the launcher's own launch log, so smart slots
      * still rank instead of reading an empty breakdown.
@@ -353,8 +371,15 @@ internal object DikcizSurfaceCoordinator {
             )
             .mapIndexed { index, pkg -> pkg to index }
             .toMap()
+        // Hidden/excluded/dontLearn/uninstalled packages
+        // never persist (§3.4): sanitize carried state
+        // before the ranker and the committed state after
+        // it, capping homes at the decoder bound.
+        val previous = input.previousState.sanitized(
+            input.eligible, input.lastUsedMs,
+        )
         val commit = DikcizTaskbarRanker.commit(
-            prev = input.previousState.taskbarFor(input.visibleSlots),
+            prev = previous.taskbarFor(input.visibleSlots),
             input = TaskbarInput(
                 visibleSlots = input.visibleSlots,
                 pins = input.pins,
@@ -376,7 +401,9 @@ internal object DikcizSurfaceCoordinator {
             managed += it to WhyPlace.SMART
         }
         // Overflow (G-4): pins that did not fit, then stable
-        // frecency order, up to dockCount entries in total.
+        // frecency order, capped at the scrolled slots
+        // dockCount - V. A sparse managed bar does not pull
+        // extra overflow into the visible slots.
         val onBar = managed.map { it.first }.toSet()
         val overflowPins = input.pins
             .filter { it in input.eligible && it !in onBar }
@@ -387,7 +414,8 @@ internal object DikcizSurfaceCoordinator {
             })
             .distinct()
             .take(
-                (input.dockCount - managed.size).coerceAtLeast(0),
+                (input.dockCount - input.visibleSlots)
+                    .coerceAtLeast(0),
             )
         val placed = managed + overflow.map { pkg ->
             pkg to if (pkg in overflowPins) {
@@ -441,9 +469,9 @@ internal object DikcizSurfaceCoordinator {
         }
         return Plan(
             entries = entries,
-            state = input.previousState.withTaskbar(
+            state = previous.withTaskbar(
                 input.visibleSlots, commit.state, input.nowMs,
-            ),
+            ).sanitized(input.eligible, input.lastUsedMs),
             protectedApps = commit.protectedApps,
             visibleSlots = input.visibleSlots,
         )
@@ -484,7 +512,13 @@ internal object DikcizSurfaceCoordinator {
         val events = runCatching {
             DikcizLaunchEventLog.read(context)
         }.getOrElse { emptyList() }
-        val usageEnds = readUsageSessionEndsMs(context, scan.nowMs)
+        // Session ends gate on the same availability the
+        // labels report (§6.1): if the detailed query
+        // failed, ages are launcher-only and copy says
+        // "opened from here", never usage-derived "used".
+        val usageEnds = usageSessionEndsForScan(
+            scan.detailed.available,
+        ) { readUsageSessionEndsMs(context, scan.nowMs) }
         val lastUsed = lastUsedMs(
             eligible, events, usageEnds, scan.nowMs,
         )
@@ -536,8 +570,11 @@ internal object DikcizSurfaceCoordinator {
     /**
      * [plan] with `fresh` decided by [tracker] from the
      * built input (the activity passes `fresh = false` as a
-     * placeholder). The commit is recorded either way, so a
-     * following no-new-use commit cannot swap smart slots.
+     * placeholder). Planning does not consume `fresh`: the
+     * watermark record rides the plan and is recorded only
+     * on adoption, so a held, dropped or superseded plan
+     * leaves the one allowed smart swap for the next
+     * adopted commit (§4.3 step 7).
      */
     fun planWithFresh(
         input: Input,
@@ -549,11 +586,50 @@ internal object DikcizSurfaceCoordinator {
             maxLastUsed, maxInstallMs, input.eligible,
             input.previousState.savedAtMs,
         )
-        val result = plan(input.copy(fresh = fresh))
-        tracker.recordCommit(
-            maxLastUsed, maxInstallMs, input.eligible, input.nowMs,
+        return plan(input.copy(fresh = fresh)).copy(
+            freshCommit = DikcizSurfaceFreshCommit(
+                maxLastUsedMs = maxLastUsed,
+                maxInstallMs = maxInstallMs,
+                eligible = input.eligible,
+                nowMs = input.nowMs,
+            ),
         )
-        return result
+    }
+
+    /** How one dock result lands (§8 CT-2/L-2). */
+    enum class Landing {
+        /** Adopt everything now. */
+        ApplyNow,
+
+        /**
+         * Adopt the taskbar entries/state now; hold the
+         * score/suggestion/category side effects in
+         * `pendingDockRefresh` for the next return/idle
+         * boundary, so Frequent still commits once per
+         * return while the bar itself updates on landing.
+         */
+        ApplyTaskbarOnly,
+
+        /** Hold the whole result pending. */
+        HoldPending,
+    }
+
+    /**
+     * §8 L-2 landing for a changed taskbar result while
+     * Home is visible: after an ACTION_DOWN since onStart
+     * the whole result holds; untouched, the taskbar
+     * applies now — split from its score/suggestion side
+     * effects when those changed (the default
+     * configuration, where decayed scores differ on
+     * essentially every scan), whole when they did not.
+     */
+    fun landingDecision(
+        touchDownSinceStart: Boolean,
+        sideEffectsChanged: Boolean,
+    ): Landing = when {
+        touchDownSinceStart -> Landing.HoldPending
+        sideEffectsChanged -> Landing.ApplyTaskbarOnly
+        else -> Landing.ApplyNow
     }
 
     /**
@@ -561,10 +637,7 @@ internal object DikcizSurfaceCoordinator {
      * visible, a CT-2 result applies only if no ACTION_DOWN
      * happened since onStart; otherwise it is held through
      * `pendingDockRefresh` for the next return. Off-screen
-     * (CT-0) and user-initiated (CT-3) results apply. The
-     * activity additionally requires the suggestion/score
-     * side effects to be unchanged before using this fast
-     * path, so Frequent still commits once per return.
+     * (CT-0) and user-initiated (CT-3) results apply.
      */
     fun landingAppliesNow(
         homeVisible: Boolean,
@@ -604,6 +677,24 @@ internal object DikcizSurfaceCoordinator {
  * does not manufacture freshness. Without fresh, the smart
  * section cannot swap (TB-I5).
  */
+/**
+ * One plan's fresh-watermark record, carried on the plan
+ * and the dock result like the surface state and recorded
+ * only when that result is adopted.
+ */
+internal data class DikcizSurfaceFreshCommit(
+    val maxLastUsedMs: Long,
+    val maxInstallMs: Long,
+    val eligible: Set<String>,
+    val nowMs: Long,
+) {
+    /** CT-4: a removed package leaves the eligible set too. */
+    fun withoutPackage(
+        packageName: String,
+    ): DikcizSurfaceFreshCommit =
+        copy(eligible = eligible - packageName)
+}
+
 internal class DikcizSurfaceFreshTracker {
     private var watermarkMs: Long = Long.MIN_VALUE
     private var previousEligible: Set<String>? = null
@@ -638,6 +729,14 @@ internal class DikcizSurfaceFreshTracker {
         )
         previousEligible = eligible
     }
+
+    /** Record an adopted plan's fresh commit. */
+    fun recordAdopted(commit: DikcizSurfaceFreshCommit) {
+        recordCommit(
+            commit.maxLastUsedMs, commit.maxInstallMs,
+            commit.eligible, commit.nowMs,
+        )
+    }
 }
 
 /**
@@ -648,9 +747,39 @@ internal class DikcizSurfaceFreshTracker {
  * Unit A's package prune (CT-4), and written debounced
  * 2 s after the last change (§8).
  */
+/**
+ * CT-4 prunes that arrive before the first state load:
+ * remembered and applied to the loaded state once, so a
+ * removal before the first scan cannot resurrect the
+ * package from the state file. Cleared on application —
+ * a later reinstall in the same process is legitimate.
+ */
+internal class DikcizSurfacePendingPrunes {
+    private val packages = mutableSetOf<String>()
+
+    @Synchronized
+    fun record(packageName: String) {
+        packages += packageName
+    }
+
+    @Synchronized
+    fun applyTo(
+        state: DikcizSurfaceStateStore.State,
+    ): DikcizSurfaceStateStore.State {
+        var result = state
+        for (packageName in packages) {
+            result = result.withoutPackage(packageName)
+        }
+        packages.clear()
+        return result
+    }
+}
+
 internal object DikcizSurfaceStateHolder {
     @Volatile
     private var adopted: DikcizSurfaceStateStore.State? = null
+
+    private val pendingPrunes = DikcizSurfacePendingPrunes()
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var debouncer: DikcizSurfaceWriteDebouncer? = null
@@ -663,7 +792,9 @@ internal object DikcizSurfaceStateHolder {
         adopted?.let { return it }
         val loaded = DikcizSurfaceStateStore.read(context, nowMs)
         synchronized(this) {
-            if (adopted == null) adopted = loaded
+            if (adopted == null) {
+                adopted = pendingPrunes.applyTo(loaded)
+            }
             return adopted!!
         }
     }
@@ -707,7 +838,14 @@ internal object DikcizSurfaceStateHolder {
         packageName: String,
         executor: Executor,
     ) {
-        val current = adopted ?: return
+        // Atomic against the first load's assignment: a
+        // prune before it is remembered for the loaded
+        // state, never dropped.
+        val current = synchronized(this) {
+            adopted.also {
+                if (it == null) pendingPrunes.record(packageName)
+            }
+        } ?: return
         val pruned = current.withoutPackage(packageName)
         if (pruned != current) adopt(context, pruned, executor)
     }
@@ -730,6 +868,11 @@ internal fun DikcizHomeActivity.adoptSurfaceResult(
             applicationContext, state, dockExecutor,
         )
     }
+    // Fresh is consumed at adoption, never at plan time.
+    result.surfaceFreshCommit?.let { commit ->
+        DikcizSurfaceStateHolder.freshTracker
+            .recordAdopted(commit)
+    }
     if (!isActivityStarted ||
         result.dockMode != DikcizDockMode.Recents
     ) {
@@ -744,18 +887,19 @@ internal fun DikcizHomeActivity.adoptSurfaceResult(
 
 /**
  * Taskbar landing (§8 L-2), or null to fall through to the
- * shipped order-stability decision: a CT-2 result applies
- * while visible only with no ACTION_DOWN since onStart,
- * and only when its score/suggestion side effects are
- * unchanged (Frequent commits once per return); after a
- * touch it holds through `pendingDockRefresh` for the
- * next return. User-initiated (CT-3) and off-screen (CT-0)
- * results keep the shipped decision.
+ * shipped order-stability decision: a CT-2 result's
+ * taskbar applies while visible only with no ACTION_DOWN
+ * since onStart; when its score/suggestion side effects
+ * changed (the default configuration) adoption splits —
+ * taskbar now, side effects held pending so Frequent
+ * commits once per return. After a touch the whole
+ * result holds. User-initiated (CT-3) and off-screen
+ * (CT-0) results keep the shipped decision.
  */
 internal fun DikcizHomeActivity.taskbarLandingDecision(
     result: DikcizHomeActivity.DockRefreshResult,
     userInitiated: Boolean,
-): DikcizHomeOrderStability.Decision? {
+): DikcizSurfaceCoordinator.Landing? {
     if (result.dockMode != DikcizDockMode.Recents ||
         !isActivityStarted || userInitiated ||
         dockView.entries.map { it.key } ==
@@ -763,24 +907,78 @@ internal fun DikcizHomeActivity.taskbarLandingDecision(
     ) {
         return null
     }
-    if (!DikcizSurfaceCoordinator.landingAppliesNow(
-            homeVisible = true,
-            touchDownSinceStart = touchDownSinceStart,
-            userInitiated = false,
-            entriesChanged = true,
-        )
-    ) {
-        return DikcizHomeOrderStability.Decision.HoldPending
-    }
-    return if (result.scores == lastFrecencyScores &&
-        result.suggestionEntries.map { it.key } ==
-        lastSuggestionEntries.map { it.key }
-    ) {
-        DikcizHomeOrderStability.Decision.ApplyNow
-    } else {
-        null
-    }
+    return DikcizSurfaceCoordinator.landingDecision(
+        touchDownSinceStart = touchDownSinceStart,
+        sideEffectsChanged =
+            result.scores != lastFrecencyScores ||
+                result.suggestionEntries.map { it.key } !=
+                lastSuggestionEntries.map { it.key },
+    )
 }
+
+/**
+ * Split CT-2 adoption: render and adopt only the taskbar
+ * (entries, surface state, fresh record, cooldown, dock
+ * row seed). Scores/pins, suggestions, categories and
+ * group previews stay on the previous commit; the caller
+ * holds the full result pending for the next return/idle
+ * boundary, where applying it again is idempotent for
+ * the taskbar (same entries, no cooldown re-arm).
+ */
+internal fun DikcizHomeActivity.applyTaskbarOnlyResult(
+    result: DikcizHomeActivity.DockRefreshResult,
+) {
+    // Same decorative-dock boundary as the full apply:
+    // a render failure keeps the row and the held result.
+    runCatching { applyTaskbarOnlyResultOrThrow(result) }
+}
+
+private fun DikcizHomeActivity.applyTaskbarOnlyResultOrThrow(
+    result: DikcizHomeActivity.DockRefreshResult,
+) {
+    adoptSurfaceResult(result)
+    result.dockMode?.let { mode ->
+        DikcizDockRowState.publish(
+            mode,
+            result.entries.map { it.key.substringBefore('/') },
+        )
+        DikcizDockRowState.publishDisplayed(
+            mode, result.entries.map { it.key },
+        )
+        runCatching {
+            dockExecutor.execute {
+                DikcizDockRowState.persist(applicationContext)
+            }
+        }
+    }
+    dockView.setEntries(result.entries)
+    registerDockAutomationViews()
+    publishAutomationUIRendered()
+}
+
+/**
+ * CT-4 prune of a held pending result: entries,
+ * suggestions, scores and pins, and — so a later pending
+ * apply cannot resurrect it — its surface state and
+ * fresh-commit eligible set.
+ */
+internal fun DikcizHomeActivity.DockRefreshResult
+    .withoutPackage(
+        packageName: String,
+    ): DikcizHomeActivity.DockRefreshResult = copy(
+    entries = entries.withoutPackage(packageName) {
+        dikcizComponentKeyPackage(it.key)
+    },
+    suggestionEntries = suggestionEntries
+        .withoutPackage(packageName) {
+            dikcizComponentKeyPackage(it.key)
+        },
+    scores = scores - packageName,
+    pins = pins - packageName,
+    surfaceState = surfaceState?.withoutPackage(packageName),
+    surfaceFreshCommit = surfaceFreshCommit
+        ?.withoutPackage(packageName),
+)
 
 
 /** Dock viewport width in dp for V (G-3), captured on main. */

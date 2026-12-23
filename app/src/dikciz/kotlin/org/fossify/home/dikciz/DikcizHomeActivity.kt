@@ -10897,6 +10897,7 @@ class DikcizHomeActivity : Activity() {
         val dockMode: DikcizDockMode? = null,
         val stabilityState: DikcizDockStabilityState.State? = null,
         val surfaceState: DikcizSurfaceStateStore.State? = null,
+        val surfaceFreshCommit: DikcizSurfaceFreshCommit? = null,
     )
 
     private fun markHomeVisible() {
@@ -11066,13 +11067,13 @@ class DikcizHomeActivity : Activity() {
     private fun dockRefreshDecision(
         result: DockRefreshResult,
         userInitiated: Boolean,
-    ): DikcizHomeOrderStability.Decision {
+    ): DikcizSurfaceCoordinator.Landing {
         // First fill of an empty dock always applies: the
         // categories-only guard below held the recovery scan
         // for 45s after a blank row was adopted, so the dock
         // stayed gone after Back/a fresh launch (0.91.0).
         if (dockView.entries.isEmpty() && result.entries.isNotEmpty()) {
-            return DikcizHomeOrderStability.Decision.ApplyNow
+            return DikcizSurfaceCoordinator.Landing.ApplyNow
         }
         taskbarLandingDecision(result, userInitiated)
             ?.let { return it }
@@ -11096,7 +11097,7 @@ class DikcizHomeActivity : Activity() {
                     userInitiated = userInitiated,
                 ) == DikcizHomeOrderStability.Decision.HoldPending
             ) {
-                return DikcizHomeOrderStability.Decision.HoldPending
+                return DikcizSurfaceCoordinator.Landing.HoldPending
             }
         }
         // Categories-only change: fresh scores would reorder
@@ -11112,9 +11113,9 @@ class DikcizHomeActivity : Activity() {
                 homeLastTouchMilliseconds,
             )
         ) {
-            return DikcizHomeOrderStability.Decision.HoldPending
+            return DikcizSurfaceCoordinator.Landing.HoldPending
         }
-        return DikcizHomeOrderStability.Decision.ApplyNow
+        return DikcizSurfaceCoordinator.Landing.ApplyNow
     }
 
     /**
@@ -11273,14 +11274,20 @@ class DikcizHomeActivity : Activity() {
                     // pending for the next return/off-screen/
                     // idle boundary; the cached order stays.
                     when (dockRefreshDecision(result, userInitiated)) {
-                        DikcizHomeOrderStability.Decision.ApplyNow -> {
+                        DikcizSurfaceCoordinator.Landing.ApplyNow -> {
                             pendingDockRefresh = null
                             mainHandler.removeCallbacks(
                                 pendingOrderIdleRunnable,
                             )
                             applyDockRefreshResult(result)
                         }
-                        DikcizHomeOrderStability.Decision.HoldPending -> {
+                        DikcizSurfaceCoordinator.Landing.ApplyTaskbarOnly -> {
+                            // CT-2 split: taskbar now, side effects held.
+                            applyTaskbarOnlyResult(result)
+                            pendingDockRefresh = result
+                            schedulePendingOrderIdleApply()
+                        }
+                        DikcizSurfaceCoordinator.Landing.HoldPending -> {
                             pendingDockRefresh = result
                             schedulePendingOrderIdleApply()
                         }
@@ -11414,6 +11421,7 @@ class DikcizHomeActivity : Activity() {
         var taskbarEntries =
             emptyMap<String, DikcizSurfaceCoordinator.PlanEntry>()
         var pendingSurfaceState: DikcizSurfaceStateStore.State? = null
+        var pendingSurfaceFresh: DikcizSurfaceFreshCommit? = null
         if (chrome.dockMode == DikcizDockMode.Frecency) {
             // Pins render without usage; non-pins need a positive
             // score (score floor). See dockPackages.
@@ -11567,6 +11575,7 @@ class DikcizHomeActivity : Activity() {
                 it.packageName
             }
             pendingSurfaceState = plan.state
+            pendingSurfaceFresh = plan.freshCommit
         }
         val entries = rankedPackages.asSequence()
             .mapNotNull { packageName ->
@@ -11625,6 +11634,7 @@ class DikcizHomeActivity : Activity() {
             dockMode = chrome.dockMode,
             stabilityState = pendingStabilityState,
             surfaceState = pendingSurfaceState,
+            surfaceFreshCommit = pendingSurfaceFresh,
         )
     }
 

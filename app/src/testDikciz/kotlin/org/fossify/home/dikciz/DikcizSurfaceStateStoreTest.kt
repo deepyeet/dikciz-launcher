@@ -1,6 +1,7 @@
 package org.fossify.home.dikciz
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -204,6 +205,106 @@ class DikcizSurfaceStateStoreTest {
         assertEquals(
             listOf("com.c"),
             trimmed.taskbar.values.first().smart,
+        )
+    }
+
+
+    @Test
+    fun over256HomesRoundTripThroughTrimAndDecode() {
+        // 300 homes is ~7 KB, under the byte trim, but over
+        // the decoder bound: the written document must cap
+        // homes instead of rejecting itself next start.
+        val homes = (0 until 300).associate {
+            "com.p$it" to (it % 16)
+        }
+        val big = DikcizSurfaceStateStore.State(
+            savedAtMs = now,
+            taskbar = mapOf(
+                8 to TaskbarState(
+                    recency = listOf("com.p299"),
+                    smart = emptyList(),
+                    slotHome = homes,
+                ),
+            ),
+            frequent = mapOf(
+                "widget-1" to FrequentState(
+                    cells = listOf("com.p298"),
+                    homeCell = (0 until 300).associate {
+                        "com.p$it" to (it % 8)
+                    },
+                    tenure = (0 until 300).associate {
+                        "com.p$it" to it
+                    },
+                    enteredAtMs = (0 until 300).associate {
+                        "com.p$it" to 1_000L + it
+                    },
+                ),
+            ),
+        )
+        val trimmed = DikcizSurfaceStateStore.trimmed(big)
+        val decoded = DikcizSurfaceStateStore.decode(
+            DikcizSurfaceStateStore.encode(trimmed), now,
+        )
+        assertTrue(decoded != null)
+        val taskbar = decoded!!.taskbar.getValue(8)
+        assertTrue(
+            taskbar.slotHome.size <=
+                DikcizSurfaceStateStore.MAXIMUM_SLOT_HOMES,
+        )
+        // Current occupant's home survives the cap.
+        assertTrue("com.p299" in taskbar.slotHome)
+        val frequent = decoded.frequent.getValue("widget-1")
+        assertTrue(
+            frequent.homeCell.size <=
+                DikcizSurfaceStateStore.MAXIMUM_SLOT_HOMES,
+        )
+        assertTrue(
+            frequent.tenure.size <=
+                DikcizSurfaceStateStore.MAXIMUM_SLOT_HOMES,
+        )
+        assertTrue(
+            frequent.enteredAtMs.size <=
+                DikcizSurfaceStateStore.MAXIMUM_SLOT_HOMES,
+        )
+    }
+
+    @Test
+    fun sanitizedCapsHomesToMostRecentOccupants() {
+        val packages = (0 until 300).map { "com.example.app$it" }
+        val state = DikcizSurfaceStateStore.State(
+            savedAtMs = now,
+            taskbar = mapOf(
+                8 to TaskbarState(
+                    // Occupant is the oldest by last-used; it
+                    // still keeps its home ahead of recency.
+                    recency = listOf("com.example.app0"),
+                    smart = emptyList(),
+                    slotHome = packages.associateWith { 0 },
+                ),
+            ),
+        )
+        val lastUsed = packages.mapIndexed { index, pkg ->
+            pkg to (now - (300 - index) * 60_000L)
+        }.toMap()
+        val sanitized = state.sanitized(
+            packages.toSet(), lastUsed,
+        )
+        val homes = sanitized.taskbar.getValue(8).slotHome
+        assertEquals(
+            DikcizSurfaceStateStore.MAXIMUM_SLOT_HOMES,
+            homes.size,
+        )
+        assertTrue("com.example.app0" in homes)
+        // Most recent kept, least recent (non-occupant) cut.
+        assertTrue("com.example.app299" in homes)
+        assertFalse("com.example.app1" in homes)
+        // Ineligible packages drop even under the cap.
+        val filtered = state.sanitized(
+            setOf("com.example.app0"), lastUsed,
+        )
+        assertEquals(
+            setOf("com.example.app0"),
+            filtered.taskbar.getValue(8).slotHome.keys,
         )
     }
 
