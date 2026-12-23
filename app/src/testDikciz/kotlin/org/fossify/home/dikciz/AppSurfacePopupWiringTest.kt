@@ -136,8 +136,12 @@ class AppSurfacePopupWiringTest {
         assertTrue(host.contains("isWidgetLocked = isWidgetLocked"))
         assertFalse(host.contains("effectiveIsPageLocked"))
         val activityForLocks = source("DikcizHomeActivity.kt")
+        // SURF-F extracted the suggestions bind (and its
+        // widget-lock wiring) to the surface coordinator
+        // for the activity line ceiling; same assertion,
+        // new home.
         assertTrue(
-            activityForLocks.contains(
+            source("DikcizSurfaceCoordinator.kt").contains(
                 "isWidgetLocked = selectedPageOrWidgetIsLocked(widget.id)",
             ),
         )

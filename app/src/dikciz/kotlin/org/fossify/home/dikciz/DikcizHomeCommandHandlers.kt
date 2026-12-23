@@ -5214,6 +5214,9 @@ internal fun DikcizHomeActivity.registerSuggestionAutomationViews() {
         registerAutomationView(containerID, view)
         registeredSuggestionSemanticIDs += containerID
         view.entries.forEachIndexed { index, entry ->
+            // Dynamic Frequent spacer cells (SURF-F) are
+            // not automation targets.
+            if (entry.placeholder) return@forEachIndexed
             val button = view.buttons.getOrNull(index)
                 ?: return@forEachIndexed
             registerAutomationView(entry.semanticID, button)

@@ -2,11 +2,14 @@ package org.fossify.home.dikciz
 
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
+import android.content.ComponentName
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.view.View
 import java.util.Calendar
 import java.util.concurrent.Executor
+import org.fossify.home.R
 
 /**
  * Taskbar coordinator (SURF-T, amendment §11.5): builds the
@@ -50,6 +53,15 @@ internal object DikcizSurfaceCoordinator {
          * adopted (held/dropped plans never consume fresh).
          */
         val freshCommit: DikcizSurfaceFreshCommit? = null,
+        /**
+         * Dynamic Frequent commit of the same return
+         * (SURF-F), null while the dark constant is off or
+         * no dynamic widget is placed. Its state is
+         * already merged into [state].
+         */
+        val frequent: DikcizDynamicFrequent.Plan? = null,
+        /** Filled managed taskbar slots (dedupe set, §5.3). */
+        val managedVisible: Set<String> = emptySet(),
     )
 
     /**
@@ -74,6 +86,13 @@ internal object DikcizSurfaceCoordinator {
         val usageAccess: Boolean,
         val anchorPackage: String?,
         val nowMs: Long,
+        /** Dynamic Frequent widgets to commit (SURF-F). */
+        val frequentWidgets:
+            List<DikcizDynamicFrequent.WidgetSpec> = emptyList(),
+        /** Every Suggestions widget id in the configuration. */
+        val frequentWidgetIds: Set<String> = emptySet(),
+        /** §5.4 candidates, pre-filtered by the scan. */
+        val newInstalls: List<NewInstall> = emptyList(),
     )
 
     /**
@@ -337,25 +356,7 @@ internal object DikcizSurfaceCoordinator {
      * order (G-4), carrying no guarantee.
      */
     fun plan(input: Input): Plan {
-        val caps = DikcizSurfaceSignalAccessor.surfaceComponentCaps
-        val frecencySignal = DikcizSurfaceSignals.normalizeFrecency(
-            input.components.mapValues { it.value.baseFrecency },
-        )
-        val signals = input.eligible.associateWith { pkg ->
-            val component = input.components[pkg]
-            SurfaceSignal(
-                frecency = frecencySignal[pkg] ?: 0.0,
-                follow = DikcizSurfaceSignals.normalizeLift(
-                    component?.followLift ?: 0.0, caps.followLift,
-                ),
-                time = DikcizSurfaceSignals.normalizeLift(
-                    component?.hourLift ?: 0.0, caps.hourLift,
-                ),
-                burst = DikcizSurfaceSignals.normalizeLift(
-                    component?.burst ?: 0.0, caps.burst,
-                ),
-            )
-        }
+        val (signals, frecencyRank) = signalsAndRank(input)
         val weights = SurfaceWeights.TASKBAR
         val utility = input.eligible.associateWith { pkg ->
             DikcizSurfaceSignals.utility(
@@ -363,14 +364,6 @@ internal object DikcizSurfaceCoordinator {
                 input.components[pkg]?.demotion ?: 1.0,
             )
         }
-        val frecencyRank = input.eligible
-            .sortedWith(
-                compareByDescending<String> {
-                    input.components[it]?.baseFrecency ?: 0.0
-                }.thenBy { it },
-            )
-            .mapIndexed { index, pkg -> pkg to index }
-            .toMap()
         // Hidden/excluded/dontLearn/uninstalled packages
         // never persist (§3.4): sanitize carried state
         // before the ranker and the committed state after
@@ -424,11 +417,35 @@ internal object DikcizSurfaceCoordinator {
                 WhyPlace.SMART
             }
         }
+        // Dynamic Frequent (SURF-F): same commit, deduped
+        // against the managed taskbar slots. Dark while
+        // the constant is off — no commit, no state change,
+        // and the label cut below is then exactly SURF-T's.
+        val managedVisible = onBar
+        val frequentPlan = if (
+            DikcizDynamicFrequent.ENABLED &&
+            input.frequentWidgets.isNotEmpty()
+        ) {
+            commitFrequent(
+                input, signals, frecencyRank,
+                anchors = anchors.toSet(),
+                taskbarVisible = managedVisible,
+                shownOnTaskbarSurface =
+                    placed.map { it.first }.toSet(),
+                previous = previous,
+            )
+        } else {
+            null
+        }
         // Removal-test cut (§6.1 rule 4): highest utility
-        // among eligible apps shown on neither surface. The
-        // dynamic Frequent is not live in SURF-T, so "neither"
-        // is off this bar; SURF-F revisits the cut.
-        val shown = placed.map { it.first }.toSet()
+        // among eligible apps shown on neither surface —
+        // off this bar and off every dynamic Frequent
+        // widget when one committed.
+        val shown = placed.map { it.first }.toSet() +
+            (frequentPlan?.widgets?.values
+                ?.flatMap { plan ->
+                    plan.cells.mapNotNull { it.packageName }
+                }?.toSet() ?: emptySet())
         val cut = input.eligible
             .filter { it !in shown }
             .maxOfOrNull { utility[it] ?: 0.0 } ?: 0.0
@@ -467,14 +484,120 @@ internal object DikcizSurfaceCoordinator {
                     commit.state.smart.any { it != null },
             )
         }
+        val withTaskbar = previous.withTaskbar(
+            input.visibleSlots, commit.state, input.nowMs,
+        )
+        val withFrequent = if (frequentPlan != null) {
+            withTaskbar.withFrequent(
+                frequentPlan.frequentState,
+                input.frequentWidgetIds,
+                input.nowMs,
+            )
+        } else {
+            withTaskbar
+        }
         return Plan(
             entries = entries,
-            state = previous.withTaskbar(
-                input.visibleSlots, commit.state, input.nowMs,
-            ).sanitized(input.eligible, input.lastUsedMs),
+            state = withFrequent
+                .sanitized(input.eligible, input.lastUsedMs),
             protectedApps = commit.protectedApps,
             visibleSlots = input.visibleSlots,
+            frequent = frequentPlan,
+            managedVisible = managedVisible,
         )
+    }
+
+    /**
+     * One dynamic Frequent commit from a built [Input]
+     * (SURF-F §6.3 caller duties): Frequent-weight utility
+     * with demotion, pins after the anchors, dedupe set =
+     * filled managed slots, monotonic per-widget clock,
+     * previous columns for the §5.5 home-cell rule.
+     */
+    internal fun commitFrequent(
+        input: Input,
+        signals: Map<String, SurfaceSignal>,
+        frecencyRank: Map<String, Int>,
+        anchors: Set<String>,
+        taskbarVisible: Set<String>,
+        shownOnTaskbarSurface: Set<String>,
+        previous: DikcizSurfaceStateStore.State,
+    ): DikcizDynamicFrequent.Plan {
+        val utility = input.eligible.associateWith { pkg ->
+            DikcizSurfaceSignals.utility(
+                signals[pkg] ?: SurfaceSignal(0.0, 0.0, 0.0, 0.0),
+                SurfaceWeights.FREQUENT,
+                input.components[pkg]?.demotion ?: 1.0,
+            )
+        }
+        val anchorLabel = input.anchorPackage
+            ?.takeIf { it in input.eligible }
+            ?.let { input.labels[it] }
+        val plan = DikcizDynamicFrequent.commitWidgets(
+            DikcizDynamicFrequent.CommitInput(
+                widgets = input.frequentWidgets,
+                eligible = input.eligible,
+                pins = input.pins,
+                anchors = anchors,
+                taskbarVisible = taskbarVisible,
+                shownOnTaskbarSurface = shownOnTaskbarSurface,
+                signals = signals,
+                utility = utility,
+                demotion = input.eligible.associateWith { pkg ->
+                    input.components[pkg]?.demotion ?: 1.0
+                },
+                frecencyRank = frecencyRank,
+                lastUsedMs = input.lastUsedMs,
+                newInstalls = input.newInstalls,
+                previous = previous.frequent,
+                previousColumns =
+                    DikcizDynamicFrequentRuntime.previousColumns(),
+                nowMsByWidget = input.frequentWidgets.associate {
+                    it.widgetId to DikcizDynamicFrequentRuntime
+                        .clock.next(it.widgetId, input.nowMs)
+                },
+                fresh = input.fresh,
+                usageAccess = input.usageAccess,
+                anchorLabel = anchorLabel,
+            ),
+        )
+        DikcizDynamicFrequentRuntime
+            .recordColumns(input.frequentWidgets)
+        return plan
+    }
+
+    /** Signals + frecency rank shared by both surfaces. */
+    internal fun signalsAndRank(
+        input: Input,
+    ): Pair<Map<String, SurfaceSignal>, Map<String, Int>> {
+        val caps = DikcizSurfaceSignalAccessor.surfaceComponentCaps
+        val frecencySignal = DikcizSurfaceSignals.normalizeFrecency(
+            input.components.mapValues { it.value.baseFrecency },
+        )
+        val signals = input.eligible.associateWith { pkg ->
+            val component = input.components[pkg]
+            SurfaceSignal(
+                frecency = frecencySignal[pkg] ?: 0.0,
+                follow = DikcizSurfaceSignals.normalizeLift(
+                    component?.followLift ?: 0.0, caps.followLift,
+                ),
+                time = DikcizSurfaceSignals.normalizeLift(
+                    component?.hourLift ?: 0.0, caps.hourLift,
+                ),
+                burst = DikcizSurfaceSignals.normalizeLift(
+                    component?.burst ?: 0.0, caps.burst,
+                ),
+            )
+        }
+        val frecencyRank = input.eligible
+            .sortedWith(
+                compareByDescending<String> {
+                    input.components[it]?.baseFrecency ?: 0.0
+                }.thenBy { it },
+            )
+            .mapIndexed { index, pkg -> pkg to index }
+            .toMap()
+        return signals to frecencyRank
     }
 
     /**
@@ -498,6 +621,11 @@ internal object DikcizSurfaceCoordinator {
         val previousState: DikcizSurfaceStateStore.State,
         val fresh: Boolean,
         val nowMs: Long,
+        val frequentWidgets:
+            List<DikcizDynamicFrequent.WidgetSpec> = emptyList(),
+        val frequentWidgetIds: Set<String> = emptySet(),
+        val newInstallFacts:
+            List<DikcizNewInstallTracker.Fact> = emptyList(),
     )
 
     fun inputFromScan(
@@ -550,6 +678,30 @@ internal object DikcizSurfaceCoordinator {
                     }.get(Calendar.HOUR_OF_DAY)
                 },
             )
+        // §5.4 candidates: eligible, personal (facts are
+        // personal-only), installed after the launcher's
+        // first run (the fact builder's guard), never
+        // hidden/demoted/dontLearn. Launch counts are
+        // recounted from the log at commit time — the
+        // snapshot's count ages between catalogue events.
+        val newInstalls = scan.newInstallFacts.mapNotNull { fact ->
+            val pkg = fact.packageName
+            if (pkg !in eligible ||
+                pkg in scan.configuration.dontLearnPackages ||
+                (components[pkg]?.demotion ?: 1.0) < 1.0
+            ) {
+                null
+            } else {
+                NewInstall(
+                    packageName = pkg,
+                    installedAtMs = fact.firstInstallMs,
+                    launches = DikcizNewInstallTracker
+                        .launchesSinceInstall(
+                            events, pkg, fact.firstInstallMs,
+                        ),
+                )
+            }
+        }
         return Input(
             visibleSlots = scan.visibleSlots,
             dockCount = scan.dockCount,
@@ -564,6 +716,9 @@ internal object DikcizSurfaceCoordinator {
             usageAccess = scan.detailed.available,
             anchorPackage = anchor,
             nowMs = scan.nowMs,
+            frequentWidgets = scan.frequentWidgets,
+            frequentWidgetIds = scan.frequentWidgetIds,
+            newInstalls = newInstalls,
         )
     }
 
@@ -979,6 +1134,24 @@ internal fun DikcizHomeActivity.DockRefreshResult
         .withoutPackage(packageName) {
             dikcizComponentKeyPackage(it.key)
         },
+    frequentEntries = frequentEntries.mapValues { (_, entries) ->
+        entries.map { entry ->
+            if (dikcizComponentKeyPackage(entry.key) ==
+                packageName
+            ) {
+                // A pruned dynamic cell becomes a spacer:
+                // the apps after it keep their places until
+                // the refill commit (CT-4).
+                entry.copy(
+                    key = "", label = "", why = "",
+                    icon = null, reason = null,
+                    placeholder = true,
+                )
+            } else {
+                entry
+            }
+        }
+    },
     scores = scores - packageName,
     pins = pins - packageName,
     surfaceState = surfaceState?.withoutPackage(packageName),
@@ -1047,6 +1220,15 @@ internal fun DikcizHomeActivity.taskbarPlan(
             ),
             fresh = false,
             nowMs = nowMs,
+            frequentWidgets = dynamicFrequentSpecs(),
+            frequentWidgetIds = suggestionsWidgetIds(),
+            newInstallFacts = if (
+                DikcizDynamicFrequent.ENABLED
+            ) {
+                searchWiring.snapshot.newInstallFacts
+            } else {
+                emptyList()
+            },
         ),
     )
     return DikcizSurfaceCoordinator.planWithFresh(
@@ -1092,4 +1274,397 @@ internal fun dockEntryIconDp(
 } else {
     DikcizWhyLabelFormatter.iconSizeDpWithReason(dockHeightDp)
         ?: DikcizDockView.iconSizeDp(dockHeightDp)
+}
+
+/**
+ * Dynamic Frequent widget specs from the configuration
+ * (SURF-F): enabled Suggestions widgets on Home pages,
+ * only while the dark constant is on, suggestions are
+ * enabled and Home is not in safe mode. The drawer strip
+ * is not a widget and never appears here (G-5).
+ */
+internal fun DikcizHomeActivity.dynamicFrequentSpecs():
+    List<DikcizDynamicFrequent.WidgetSpec> {
+    if (!DikcizDynamicFrequent.ENABLED || isSafeMode) {
+        return emptyList()
+    }
+    val configuration = homeConfiguration ?: return emptyList()
+    if (!configuration.frecency.suggestionsEnabled) {
+        return emptyList()
+    }
+    return configuration.pages.flatMap { it.widgets }
+        .filterIsInstance<SuggestionsHomeWidget>()
+        .filter { it.enabled }
+        .map { widget ->
+            DikcizDynamicFrequent.WidgetSpec(
+                widgetId = widget.id,
+                cells = dikcizSuggestionWidgetEffectiveCount(
+                    dikcizSuggestionWidgetCapacity(
+                        widget.cell.columnSpan,
+                        widget.cell.rowSpan,
+                        widget.columns,
+                    ),
+                    widget.maxCount,
+                ),
+                columns = dikcizSuggestionWidgetColumns(
+                    widget.cell.columnSpan, widget.columns,
+                ),
+            )
+        }
+}
+
+/** Every Suggestions widget id in the configuration (§8 prune). */
+internal fun DikcizHomeActivity.suggestionsWidgetIds(): Set<String> =
+    homeConfiguration?.pages?.flatMap { it.widgets }
+        ?.filterIsInstance<SuggestionsHomeWidget>()
+        ?.map { it.id }?.toSet() ?: emptySet()
+
+/** Frequent-only adoption payload for non-recents dock modes. */
+internal data class DikcizFrequentOnlyResult(
+    val entries: Map<String, List<DikcizSuggestionStripView.Entry>>,
+    val state: DikcizSurfaceStateStore.State,
+    val freshCommit: DikcizSurfaceFreshCommit,
+)
+
+/**
+ * Dynamic Frequent commit when the dock is not the
+ * taskbar (static/frecency/predictive): §5 has no
+ * dock-mode condition, so the widget still commits once
+ * per return, deduped against the apps visible on the
+ * dock row and leading with pins that are not on it.
+ * Null while dark, with no dynamic widget, or with
+ * suggestions off — the shipped ranking then stands.
+ * Runs on the dock executor (L-4).
+ */
+// detekt: mirrors taskbarPlan's scan inputs
+@Suppress("LongParameterList")
+internal fun DikcizHomeActivity.frequentOnlyPlan(
+    chrome: DikcizChromeConfiguration,
+    frecency: DikcizFrecencyConfiguration,
+    applications: List<DikcizLaunchableApp>,
+    blocked: Set<String>,
+    detailed: DikcizDetailedUsage?,
+    dockVisible: List<String>,
+): DikcizFrequentOnlyResult? {
+    val specs = dynamicFrequentSpecs()
+    if (specs.isEmpty()) return null
+    val nowMs = System.currentTimeMillis()
+    val personal = applications.filter {
+        it.userSerialNumber ==
+            AppTargetKey.PERSONAL_USER_SERIAL
+    }
+    val previousState = DikcizSurfaceStateHolder.state(
+        applicationContext, nowMs,
+    )
+    val built = DikcizSurfaceCoordinator.inputFromScan(
+        applicationContext,
+        DikcizSurfaceCoordinator.ScanData(
+            personalPackages = personal.map { it.packageName },
+            labels = personal.associate {
+                it.packageName to it.label
+            },
+            blocked = blocked,
+            configuration = frecency,
+            detailed = detailed ?: DikcizDetailedUsage(
+                false, "usage_access_required",
+                emptyMap(), emptyMap(), false,
+            ),
+            overflowOrder = emptyList(),
+            visibleSlots = chrome.dockCount,
+            dockCount = chrome.dockCount,
+            previousState = previousState,
+            fresh = false,
+            nowMs = nowMs,
+            frequentWidgets = specs,
+            frequentWidgetIds = suggestionsWidgetIds(),
+            newInstallFacts =
+                searchWiring.snapshot.newInstallFacts,
+        ),
+    )
+    val maxLastUsed = built.lastUsedMs.values.maxOrNull() ?: 0L
+    val maxInstallMs = searchWiring.snapshot.newInstallFacts
+        .maxOfOrNull { it.firstInstallMs } ?: 0L
+    val fresh = DikcizSurfaceStateHolder.freshTracker.isFresh(
+        maxLastUsed, maxInstallMs, built.eligible,
+        previousState.savedAtMs,
+    )
+    val input = built.copy(fresh = fresh)
+    val (signals, frecencyRank) =
+        DikcizSurfaceCoordinator.signalsAndRank(input)
+    val previous = previousState.sanitized(
+        input.eligible, input.lastUsedMs,
+    )
+    val dockVisibleSet = dockVisible.toSet()
+    val plan = DikcizSurfaceCoordinator.commitFrequent(
+        input, signals, frecencyRank,
+        anchors = input.pins.filter { it in dockVisibleSet }
+            .toSet(),
+        taskbarVisible = dockVisibleSet,
+        shownOnTaskbarSurface = dockVisibleSet,
+        previous = previous,
+    )
+    return DikcizFrequentOnlyResult(
+        entries = frequentEntriesFor(plan),
+        state = previous.withFrequent(
+            plan.frequentState, input.frequentWidgetIds, nowMs,
+        ).sanitized(input.eligible, input.lastUsedMs),
+        freshCommit = DikcizSurfaceFreshCommit(
+            maxLastUsedMs = maxLastUsed,
+            maxInstallMs = maxInstallMs,
+            eligible = input.eligible,
+            nowMs = nowMs,
+        ),
+    )
+}
+
+/**
+ * Render entries for a dynamic Frequent plan (dock
+ * executor): one entry per cell, spacers for empty cells
+ * and for a cell whose component lookup fails, so places
+ * never compress. Why copy rides [Entry.reason] and is
+ * formatted at the cell's real width tier; the preformatted
+ * regular-tier text is the fallback/identity.
+ */
+internal fun DikcizHomeActivity.frequentEntriesFor(
+    plan: DikcizDynamicFrequent.Plan?,
+): Map<String, List<DikcizSuggestionStripView.Entry>> {
+    if (plan == null) return emptyMap()
+    val nowMs = System.currentTimeMillis()
+    return plan.widgets.mapValues { (widgetId, widgetPlan) ->
+        widgetPlan.cells.mapIndexed { index, cell ->
+            val pkg = cell.packageName
+            val component = pkg?.let {
+                DikcizAppCatalogue.launchComponent(
+                    packageManager, packageName, it,
+                )
+            }
+            if (pkg == null || component == null) {
+                DikcizSuggestionStripView.Entry(
+                    key = "",
+                    label = "",
+                    why = "",
+                    icon = null,
+                    semanticID = dikcizSuggestionSemanticID(
+                        widgetId, index,
+                    ),
+                    onSelected = {},
+                    onLongPressed = {},
+                    placeholder = true,
+                )
+            } else {
+                val label = activityLabel(component)
+                    ?: applicationLabel(pkg) ?: pkg
+                val application = DikcizLaunchableApp(
+                    label = label, component = component,
+                )
+                DikcizSuggestionStripView.Entry(
+                    key = component.flattenToString(),
+                    label = label,
+                    why = cell.reason?.let { reason ->
+                        DikcizWhyLabelFormatter.format(
+                            applicationContext, reason,
+                            WhyTier.REGULAR, nowMs,
+                        )
+                    } ?: "",
+                    icon = appIconCache.icon(
+                        component,
+                        densityPixels(
+                            DikcizHomeActivity
+                                .SUGGESTION_ICON_SIZE_DP,
+                        ),
+                    ) ?: appIconCache.packageIcon(
+                        pkg,
+                        densityPixels(
+                            DikcizHomeActivity
+                                .SUGGESTION_ICON_SIZE_DP,
+                        ),
+                    ),
+                    semanticID = dikcizSuggestionSemanticID(
+                        widgetId, index,
+                    ),
+                    onSelected = {
+                        launchExplicitComponent(
+                            component,
+                            DikcizLaunchSource.Suggestion,
+                            rankShown = index,
+                        )
+                    },
+                    onLongPressed = { cellView ->
+                        showAppMenu(
+                            application,
+                            AppSurface.SUGGESTIONS_OR_FREQUENT,
+                            anchorView = cellView,
+                        )
+                    },
+                    reason = cell.reason,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Bind cached entries into every live suggestions widget.
+ * Extracted from the activity for its line ceiling; the
+ * dynamic Frequent entries (SURF-F) bind per widget id,
+ * every other host keeps the shipped list.
+ */
+internal fun DikcizHomeActivity.bindSuggestionsWidgetsImpl() {
+    pruneSuggestionsWidgetViewsImpl()
+    val configuration = homeConfiguration ?: return
+    val widgets = configuration.pages.flatMap { it.widgets }
+        .filterIsInstance<SuggestionsHomeWidget>()
+    widgets.forEach { widget ->
+        val view = suggestionsWidgetViews[widget.id]
+            ?: return@forEach
+        view.showWhyLabels = widget.showWhyLabels
+        view.showLabels = widget.showLabels
+        view.iconSizeDp = widget.iconSizeDp
+        view.setEntries(
+            suggestionsEntriesForWidget(widget, view),
+            dikcizSuggestionWidgetColumns(
+                widget.cell.columnSpan, widget.columns,
+            ),
+            suggestionsEmptyTextImpl(),
+        )
+    }
+    registerSuggestionAutomationViews()
+}
+
+internal fun DikcizHomeActivity.pruneSuggestionsWidgetViewsImpl() {
+    if (!pageCanvasHostInitialized) {
+        suggestionsWidgetViews.clear()
+        return
+    }
+    val liveIDs = homeConfiguration?.pages
+        ?.flatMap { it.widgets }
+        ?.filterIsInstance<SuggestionsHomeWidget>()
+        ?.map { it.id }?.toSet()
+    val iterator = suggestionsWidgetViews.entries.iterator()
+    while (iterator.hasNext()) {
+        val (widgetID, view) = iterator.next()
+        var ancestor: View? = view
+        var attached = false
+        while (ancestor != null) {
+            if (ancestor === pageCanvasHost) {
+                attached = true
+                break
+            }
+            ancestor = ancestor.parent as? View
+        }
+        if (!attached ||
+            (liveIDs != null && widgetID !in liveIDs)
+        ) {
+            iterator.remove()
+        }
+    }
+}
+
+internal fun DikcizHomeActivity.suggestionsEmptyTextImpl(): String =
+    when {
+        isSafeMode -> getString(
+            R.string.dikciz_suggestions_empty_safe_mode,
+        )
+        homeConfiguration?.frecency?.suggestionsEnabled == false ->
+            getString(R.string.dikciz_suggestions_empty_off)
+        else -> getString(R.string.dikciz_suggestions_empty)
+    }
+
+/**
+ * Entries for one widget at bind time. Cached entries may
+ * predate a suggestions-off toggle or a hide/exclude/
+ * dont-learn correction; re-filter at bind time so stale
+ * cache never resurrects blocked apps. A blocked dynamic
+ * cell becomes a spacer instead of vanishing, so the
+ * apps after it keep their places.
+ */
+internal fun DikcizHomeActivity.suggestionsEntriesForWidget(
+    widget: SuggestionsHomeWidget,
+    anchor: View,
+): List<DikcizSuggestionStripView.Entry> {
+    val frecency = homeConfiguration?.frecency
+    if (!widget.enabled || isSafeMode ||
+        frecency?.suggestionsEnabled == false
+    ) {
+        return emptyList()
+    }
+    val blocked = (frecency?.hiddenPackages ?: emptySet()) +
+        (frecency?.excludedPackages ?: emptySet()) +
+        (frecency?.dontLearnPackages ?: emptySet()) +
+        packageName
+    val dynamic = if (DikcizDynamicFrequent.ENABLED) {
+        lastFrequentEntries[widget.id]
+    } else {
+        null
+    }
+    if (dynamic != null) {
+        return dynamic.mapIndexed { index, entry ->
+            if (entry.placeholder ||
+                entry.key.substringBefore('/') in blocked
+            ) {
+                entry.copy(
+                    key = "", label = "", why = "",
+                    icon = null, reason = null,
+                    placeholder = true,
+                    semanticID = dikcizSuggestionSemanticID(
+                        widget.id, index,
+                    ),
+                )
+            } else {
+                suggestionsWidgetEntryImpl(
+                    entry, widget, index, anchor,
+                )
+            }
+        }
+    }
+    val capacity = dikcizSuggestionWidgetEffectiveCount(
+        dikcizSuggestionWidgetCapacity(
+            widget.cell.columnSpan, widget.cell.rowSpan,
+            widget.columns,
+        ),
+        widget.maxCount,
+    )
+    return lastSuggestionEntries
+        .filter { entry ->
+            entry.key.substringBefore('/') !in blocked
+        }
+        .take(capacity)
+        .mapIndexed { index, entry ->
+            suggestionsWidgetEntryImpl(entry, widget, index, anchor)
+        }
+}
+
+/**
+ * Per-widget copy of a cached suggestion entry: cells are
+ * shared across widgets/drawer, so the long-press is
+ * rebound here to carry this widget's Edit entry. The
+ * cached entry itself is never mutated.
+ */
+internal fun DikcizHomeActivity.suggestionsWidgetEntryImpl(
+    entry: DikcizSuggestionStripView.Entry,
+    widget: SuggestionsHomeWidget,
+    index: Int,
+    anchor: View,
+): DikcizSuggestionStripView.Entry {
+    val component = ComponentName.unflattenFromString(entry.key)
+        ?: return entry.copy(
+            semanticID = dikcizSuggestionSemanticID(widget.id, index),
+        )
+    val application = DikcizLaunchableApp(
+        label = entry.label,
+        component = component,
+    )
+    return entry.copy(
+        semanticID = dikcizSuggestionSemanticID(widget.id, index),
+        onLongPressed = { cell ->
+            showAppMenu(
+                application,
+                AppSurface.SUGGESTIONS_OR_FREQUENT,
+                anchorView = cell,
+                widgetId = widget.id,
+                isWidgetLocked = selectedPageOrWidgetIsLocked(widget.id),
+                onEdit = { showWidgetEditActions(widget, anchor) },
+            )
+        },
+    )
 }

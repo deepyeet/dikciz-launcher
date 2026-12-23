@@ -187,6 +187,10 @@ class DikcizHomeActivity : Activity() {
         mutableMapOf<String, DikcizSuggestionsWidgetView>()
     internal var lastSuggestionEntries:
         List<DikcizSuggestionStripView.Entry> = emptyList()
+    /** Dynamic Frequent entries by widget id (SURF-F, dark). */
+    internal var lastFrequentEntries:
+        Map<String, List<DikcizSuggestionStripView.Entry>> =
+        emptyMap()
     /** Live placed categories widgets by widget id (0.78.0). */
     internal val categoriesWidgetViews =
         mutableMapOf<String, DikcizCategoriesWidgetView>()
@@ -201,6 +205,8 @@ class DikcizHomeActivity : Activity() {
     internal lateinit var launcherControl: DikcizLauncherControlView
     private lateinit var launcherWallpaper: ImageView
     internal lateinit var pageCanvasHost: FrameLayout
+    internal val pageCanvasHostInitialized: Boolean
+        get() = ::pageCanvasHost.isInitialized
     internal lateinit var pageScrollView: DikcizPageScrollView
     private lateinit var safeModeControls: LinearLayout
     internal lateinit var agentCardsContainer: LinearLayout
@@ -10146,134 +10152,14 @@ class DikcizHomeActivity : Activity() {
         DikcizAccessibilityAutomation.publishSuggestionBounds(bounds)
     }
 
-    private fun pruneSuggestionsWidgetViews() {
-        if (!::pageCanvasHost.isInitialized) {
-            suggestionsWidgetViews.clear()
-            return
-        }
-        val liveIDs = homeConfiguration?.pages
-            ?.flatMap { it.widgets }
-            ?.filterIsInstance<SuggestionsHomeWidget>()
-            ?.map { it.id }?.toSet()
-        val iterator = suggestionsWidgetViews.entries.iterator()
-        while (iterator.hasNext()) {
-            val (widgetID, view) = iterator.next()
-            var ancestor: View? = view
-            var attached = false
-            while (ancestor != null) {
-                if (ancestor === pageCanvasHost) {
-                    attached = true
-                    break
-                }
-                ancestor = ancestor.parent as? View
-            }
-            if (!attached ||
-                (liveIDs != null && widgetID !in liveIDs)
-            ) {
-                iterator.remove()
-            }
-        }
-    }
+    private fun pruneSuggestionsWidgetViews() =
+        pruneSuggestionsWidgetViewsImpl()
 
     /** Bind cached entries into every live suggestions widget. */
-    internal fun bindSuggestionsWidgets() {
-        pruneSuggestionsWidgetViews()
-        val configuration = homeConfiguration ?: return
-        val widgets = configuration.pages.flatMap { it.widgets }
-            .filterIsInstance<SuggestionsHomeWidget>()
-        // Cached entries may predate a suggestions-off toggle or
-        // a hide/exclude/dont-learn correction; re-filter at bind
-        // time so stale cache never resurrects blocked apps.
-        val frecency = configuration.frecency
-        val blocked = frecency.hiddenPackages +
-            frecency.excludedPackages +
-            frecency.dontLearnPackages + packageName
-        val usableEntries = if (frecency.suggestionsEnabled) {
-            lastSuggestionEntries.filter { entry ->
-                entry.key.substringBefore('/') !in blocked
-            }
-        } else {
-            emptyList()
-        }
-        widgets.forEach { widget ->
-            val view = suggestionsWidgetViews[widget.id]
-                ?: return@forEach
-            val capacity = dikcizSuggestionWidgetEffectiveCount(
-                dikcizSuggestionWidgetCapacity(
-                    widget.cell.columnSpan, widget.cell.rowSpan,
-                    widget.columns,
-                ),
-                widget.maxCount,
-            )
-            val entries = if (widget.enabled && !isSafeMode) {
-                usableEntries.take(capacity)
-                    .mapIndexed { index, entry ->
-                        suggestionsWidgetEntry(
-                            entry, widget, index, view,
-                        )
-                    }
-            } else {
-                emptyList()
-            }
-            view.showWhyLabels = widget.showWhyLabels
-            view.showLabels = widget.showLabels
-            view.iconSizeDp = widget.iconSizeDp
-            view.setEntries(
-                entries,
-                dikcizSuggestionWidgetColumns(
-                    widget.cell.columnSpan, widget.columns,
-                ),
-                suggestionsEmptyText(),
-            )
-        }
-        registerSuggestionAutomationViews()
-    }
+    internal fun bindSuggestionsWidgets() =
+        bindSuggestionsWidgetsImpl()
 
-    private fun suggestionsEmptyText(): String = when {
-        isSafeMode -> getString(
-            R.string.dikciz_suggestions_empty_safe_mode,
-        )
-        homeConfiguration?.frecency?.suggestionsEnabled == false ->
-            getString(R.string.dikciz_suggestions_empty_off)
-        else -> getString(R.string.dikciz_suggestions_empty)
-    }
 
-    /**
-     * Per-widget copy of a cached suggestion entry: cells
-     * are shared across widgets/drawer, so the long-press
-     * is rebound here to carry this widget's Edit entry.
-     * The cached entry itself is never mutated.
-     */
-    private fun suggestionsWidgetEntry(
-        entry: DikcizSuggestionStripView.Entry,
-        widget: SuggestionsHomeWidget,
-        index: Int,
-        anchor: View,
-    ): DikcizSuggestionStripView.Entry {
-        val component = ComponentName.unflattenFromString(entry.key)
-            ?: return entry.copy(
-                semanticID = dikcizSuggestionSemanticID(
-                    widget.id, index,
-                ),
-            )
-        val application = DikcizLaunchableApp(
-            label = entry.label,
-            component = component,
-        )
-        return entry.copy(
-            semanticID = dikcizSuggestionSemanticID(widget.id, index),
-            onLongPressed = { cell ->
-                showAppMenu(
-                    application,
-                    AppSurface.SUGGESTIONS_OR_FREQUENT,
-                    anchorView = cell,
-                    widgetId = widget.id,
-                    isWidgetLocked = selectedPageOrWidgetIsLocked(widget.id),
-                    onEdit = { showWidgetEditActions(widget, anchor) },
-                )
-            },
-        )
-    }
 
     private fun addSuggestionsWidgetContent(
         container: LinearLayout,
@@ -10308,35 +10194,14 @@ class DikcizHomeActivity : Activity() {
         // Bind cache now; refreshDock fans out fresh entries.
         // Same stale-cache guard as bindSuggestionsWidgets:
         // suggestions-off or newly blocked apps never render.
-        val frecency = homeConfiguration?.frecency
-        val blocked = (frecency?.hiddenPackages ?: emptySet()) +
-            (frecency?.excludedPackages ?: emptySet()) +
-            (frecency?.dontLearnPackages ?: emptySet()) +
-            packageName
-        val capacity = dikcizSuggestionWidgetEffectiveCount(
-            dikcizSuggestionWidgetCapacity(
-                widget.cell.columnSpan, widget.cell.rowSpan,
-                widget.columns,
-            ),
-            widget.maxCount,
-        )
         view.setEntries(
-            if (isEnabled && !isSafeMode &&
-                frecency?.suggestionsEnabled != false
-            ) {
-                lastSuggestionEntries.filter { entry ->
-                    entry.key.substringBefore('/') !in blocked
-                }.take(capacity)
-                    .mapIndexed { index, entry ->
-                        suggestionsWidgetEntry(
-                            entry, widget, index, widgetFrame,
-                        )
-                    }
+            if (isEnabled) {
+                suggestionsEntriesForWidget(widget, widgetFrame)
             } else {
                 emptyList()
             },
             dikcizSuggestionWidgetColumns(widget.cell.columnSpan, widget.columns),
-            suggestionsEmptyText(),
+            suggestionsEmptyTextImpl(),
         )
     }
 
@@ -10898,6 +10763,10 @@ class DikcizHomeActivity : Activity() {
         val stabilityState: DikcizDockStabilityState.State? = null,
         val surfaceState: DikcizSurfaceStateStore.State? = null,
         val surfaceFreshCommit: DikcizSurfaceFreshCommit? = null,
+        /** Dynamic Frequent entries by widget id (SURF-F). */
+        val frequentEntries:
+            Map<String, List<DikcizSuggestionStripView.Entry>> =
+            emptyMap(),
     )
 
     private fun markHomeVisible() {
@@ -11021,6 +10890,7 @@ class DikcizHomeActivity : Activity() {
             dockView.setEntries(result.entries)
             registerDockAutomationViews()
             lastSuggestionEntries = result.suggestionEntries
+            lastFrequentEntries = result.frequentEntries
             bindSuggestionsWidgets()
             bindCategoriesWidgets(adoptNewOrder = true)
             // Fresh scores/prediction can reorder
@@ -11083,6 +10953,10 @@ class DikcizHomeActivity : Activity() {
                 result.entries.map { it.key },
             lastSuggestionEntries.map { it.key } to
                 result.suggestionEntries.map { it.key },
+            lastFrequentEntries.values.flatten()
+                .map { it.key } to
+                result.frequentEntries.values.flatten()
+                    .map { it.key },
         )
         for ((displayed, candidate) in surfaces) {
             if (DikcizHomeOrderStability.decide(
@@ -11191,6 +11065,7 @@ class DikcizHomeActivity : Activity() {
                 registerDockAutomationViews()
             }
             lastSuggestionEntries = emptyList()
+            lastFrequentEntries = emptyMap()
             bindSuggestionsWidgets()
             bindCategoriesWidgets(adoptNewOrder = true)
             dockVariablePackage = null
@@ -11405,6 +11280,13 @@ class DikcizHomeActivity : Activity() {
                 emptyList()
             }
         if (chrome.dockMode == DikcizDockMode.Static) {
+            // Dynamic Frequent still commits (SURF-F §5 has
+            // no dock-mode condition); dark = null, no-op.
+            val frequent = frequentOnlyPlan(
+                chrome, frecency, applications, blocked,
+                detailedUsage,
+                dockVisible = emptyList(),
+            )
             // Dock-row publication happens at adoption
             // (dockMode rides the result), not at scan time.
             return DockRefreshResult(
@@ -11412,6 +11294,9 @@ class DikcizHomeActivity : Activity() {
                 scores = freshScores,
                 pins = freshPins,
                 dockMode = chrome.dockMode,
+                surfaceState = frequent?.state,
+                surfaceFreshCommit = frequent?.freshCommit,
+                frequentEntries = frequent?.entries ?: emptyMap(),
             )
         }
         val rankedPackages: List<String>
@@ -11422,6 +11307,9 @@ class DikcizHomeActivity : Activity() {
             emptyMap<String, DikcizSurfaceCoordinator.PlanEntry>()
         var pendingSurfaceState: DikcizSurfaceStateStore.State? = null
         var pendingSurfaceFresh: DikcizSurfaceFreshCommit? = null
+        var pendingFrequentEntries:
+            Map<String, List<DikcizSuggestionStripView.Entry>> =
+            emptyMap()
         if (chrome.dockMode == DikcizDockMode.Frecency) {
             // Pins render without usage; non-pins need a positive
             // score (score floor). See dockPackages.
@@ -11576,6 +11464,7 @@ class DikcizHomeActivity : Activity() {
             }
             pendingSurfaceState = plan.state
             pendingSurfaceFresh = plan.freshCommit
+            pendingFrequentEntries = frequentEntriesFor(plan.frequent)
         }
         val entries = rankedPackages.asSequence()
             .mapNotNull { packageName ->
@@ -11626,6 +11515,22 @@ class DikcizHomeActivity : Activity() {
         // the frecency projection keeps Frequent apps from
         // duplicating the predictive dock (0.73.0) without
         // changing dock flags under a visible widget (0.87.0).
+        if (chrome.dockMode != DikcizDockMode.Recents) {
+            // Dynamic Frequent commits against the visible
+            // dock row in the non-taskbar modes (SURF-F).
+            val frequent = frequentOnlyPlan(
+                chrome, frecency, applications, blocked,
+                detailedUsage,
+                dockVisible = entries.map {
+                    it.key.substringBefore('/')
+                },
+            )
+            if (frequent != null) {
+                pendingSurfaceState = frequent.state
+                pendingSurfaceFresh = frequent.freshCommit
+                pendingFrequentEntries = frequent.entries
+            }
+        }
         return DockRefreshResult(
             entries, usageAvailable, suggestionEntries,
             renderedVariable,
@@ -11635,6 +11540,7 @@ class DikcizHomeActivity : Activity() {
             stabilityState = pendingStabilityState,
             surfaceState = pendingSurfaceState,
             surfaceFreshCommit = pendingSurfaceFresh,
+            frequentEntries = pendingFrequentEntries,
         )
     }
 
