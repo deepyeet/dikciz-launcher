@@ -118,7 +118,15 @@ class DikcizHomeActivity : Activity() {
             if (plan.pruneDisplayedPackage) {
                 pruneDisplayedPackage(packageName)
             }
-            prewarmCatalogue()
+            // Refill off-main, then rebind categories from
+            // the fresh catalogue; the synchronous bind
+            // above used the pruned snapshot only.
+            prewarmCatalogue { fresh ->
+                bindCategoriesWidgets(
+                    adoptNewOrder = true, catalogue = fresh,
+                )
+            }
+            refreshHomeAppTiles(packageName)
             configureLauncherControl()
             // A package event is an explicit boundary: the
             // order-stability hold must not keep a removed
@@ -266,7 +274,8 @@ class DikcizHomeActivity : Activity() {
     internal val automationViews = mutableMapOf<String, View>()
     internal var appActionSheetController: AppActionSheetController? = null
     internal var appMenuContextHolder: AppMenuHost? = null
-    internal val cachedPageAutomationViews = mutableMapOf<String, Map<String, View>>()
+    internal val cachedPageAutomationViews =
+        mutableMapOf<String, MutableMap<String, View>>()
     internal val cachedPageCanvases = mutableMapOf<String, DikcizPageGridLayout>()
     private val cachedPageModels = mutableMapOf<String, HomePage>()
     internal var renderedHomeConfiguration: HomeConfiguration? = null
@@ -461,14 +470,24 @@ class DikcizHomeActivity : Activity() {
     // Catalogue prewarm: queryIntentActivities + label loads for
     // every launcher activity never run on the main thread just
     // because the drawer opened first.
-    private val catalogueExecutor: ExecutorService =
+    internal val catalogueExecutor: ExecutorService =
         Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "dikciz-catalogue").apply { isDaemon = true }
         }
-    private var cataloguePrewarmGeneration: Int? = null
+    internal var cataloguePrewarmGeneration: Int? = null
+    // Post-load rebinds by catalogue generation (package
+    // events bind the pruned snapshot first, refill after).
+    internal val cataloguePrewarmCallbacks =
+        mutableMapOf<Int, MutableList<(List<DikcizLaunchableApp>) -> Unit>>()
     internal val appIconCache by lazy { DikcizAppIconCache.shared(this) }
     internal val appCatalogueLock = Any()
     internal var cachedLaunchableApps: List<DikcizLaunchableApp>? = null
+    // Last catalogue actually displayed, retained across
+    // invalidation (pruned in place on removal) so a
+    // package-event bind never reloads synchronously on
+    // the main thread; prewarm refills it off-main.
+    @Volatile
+    internal var lastCatalogueSnapshot: List<DikcizLaunchableApp>? = null
     internal val cachedAppGroupMembers = mutableMapOf<String, List<DikcizLaunchableApp>>()
     private var cachedWallpaperKey: String? = null
     private var cachedWallpaperBitmap: Bitmap? = null
@@ -517,6 +536,8 @@ class DikcizHomeActivity : Activity() {
         DikcizDisplayedOrderState.categoryOrder
     // Bumped on every package change; catalogue/group loads that started
     // before the change must not store their stale result afterwards.
+    // Volatile: async scans capture it and check at landing.
+    @Volatile
     internal var appCatalogueGeneration = 0
     private var renderedChromeShortcuts: List<DikcizChromeShortcut>? = null
     // dockShowLabels baked into the rendered entries; part of the
@@ -6092,12 +6113,16 @@ class DikcizHomeActivity : Activity() {
             .flatMap { child -> child.descendantViews() }
     }
 
-    private fun addAppWidgetContent(
+    internal fun addAppWidgetContent(
         container: LinearLayout,
         widget: AppHomeWidget,
         style: DikcizStyle,
         isEnabled: Boolean,
-    ) {
+    ): View {
+        // Package events refresh this tile in place.
+        container.tag = DikcizAppTileHolder(
+            widget, style, isEnabled,
+        )
         val storedComponent =
             ComponentName.unflattenFromString(widget.component)
         // Stored-component rot / no-DEFAULT / exported=false
@@ -6170,6 +6195,7 @@ class DikcizHomeActivity : Activity() {
                 })
             })
         }
+        return appShortcutView
     }
 
     private fun addAppGroupWidgetContent(
@@ -6988,7 +7014,7 @@ class DikcizHomeActivity : Activity() {
         }
     }
 
-    private fun createDisabledWidgetView(): TextView {
+    internal fun createDisabledWidgetView(): TextView {
         return TextView(this).apply {
             text = getString(R.string.dikciz_disabled_widget)
             setTextColor(getColor(R.color.dikciz_muted_foreground))
@@ -7899,7 +7925,7 @@ class DikcizHomeActivity : Activity() {
      * boosts still rank (scores are zero without signals), instead
      * of silently dropping to label order.
      */
-    private fun frecencyScoresByPackage(): Pair<Map<String, Double>, Map<String, Int>> {
+    internal fun frecencyScoresByPackage(): Pair<Map<String, Double>, Map<String, Int>> {
         val configuration = homeConfiguration?.frecency
             ?: return emptyMap<String, Double>() to emptyMap()
         val (breakdowns, _) = frecencyBreakdowns(configuration, launchableApps())
@@ -7921,7 +7947,7 @@ class DikcizHomeActivity : Activity() {
      * capped at 2x inside the ranker, exact-prefix tier above
      * it. Only packages with evidence appear.
      */
-    private fun searchContextByPackage(): Map<String, Double> {
+    internal fun searchContextByPackage(): Map<String, Double> {
         val dontLearn = homeConfiguration?.frecency?.dontLearnPackages
             ?: emptySet()
         val events = DikcizLaunchEventLog.read(applicationContext)
@@ -9289,50 +9315,6 @@ class DikcizHomeActivity : Activity() {
      * open, command sheet and catalogue command used to re-query and
      * re-label every launcher activity.
      */
-    /**
-     * Warms the launchable-apps cache off the main thread.
-     * Generation-guarded: a package change during the load
-     * discards the result (launchableApps re-checks), and a
-     * second prewarm for the same generation is a no-op.
-     */
-    internal fun prewarmCatalogue() {
-        val generation = synchronized(appCatalogueLock) {
-            if (cachedLaunchableApps != null ||
-                cataloguePrewarmGeneration == appCatalogueGeneration
-            ) {
-                return
-            }
-            cataloguePrewarmGeneration = appCatalogueGeneration
-            appCatalogueGeneration
-        }
-        catalogueExecutor.execute {
-            try {
-                val applications = launchableApps()
-                // Warm icon caches off the main thread so
-                // first home render / Frequent fill is
-                // cache hits, not per-tile decode+encode.
-                applications.forEach { application ->
-                    appIconCache.icon(
-                        application.component,
-                        densityPixels(
-                            APP_SHORTCUT_ICON_MAXIMUM_DP,
-                        ),
-                    )
-                }
-                DikcizAppIcon.preload(
-                    this,
-                    applications.map { it.component },
-                )
-            } finally {
-                synchronized(appCatalogueLock) {
-                    if (cataloguePrewarmGeneration == generation) {
-                        cataloguePrewarmGeneration = null
-                    }
-                }
-            }
-        }
-    }
-
     internal fun launchableApps(): List<DikcizLaunchableApp> {
         val generation = synchronized(appCatalogueLock) {
             cachedLaunchableApps?.let { return it }
@@ -9357,6 +9339,7 @@ class DikcizHomeActivity : Activity() {
             // storing this pre-change result would resurrect it.
             if (generation == appCatalogueGeneration) {
                 cachedLaunchableApps = applications
+                lastCatalogueSnapshot = applications
             }
         }
         return applications
@@ -10436,7 +10419,7 @@ class DikcizHomeActivity : Activity() {
      * re-renders only while its query is non-empty, so an
      * unchanged or idle push is zero view churn.
      */
-    private fun pushCategoriesSearchInputs() {
+    internal fun pushCategoriesSearchInputs() {
         pruneCategoriesWidgetViews()
         if (categoriesWidgetViews.isEmpty()) return
         val inputs = currentCategoriesSearchInputs()
@@ -10447,9 +10430,21 @@ class DikcizHomeActivity : Activity() {
 
     internal fun bindCategoriesWidgets(
         adoptNewOrder: Boolean = false,
+        catalogue: List<DikcizLaunchableApp>? = null,
     ) {
         pruneCategoriesWidgetViews()
         val configuration = homeConfiguration ?: return
+        // Never load the catalogue synchronously here: a
+        // package event invalidates the cache, and this
+        // bind runs on the broadcast main thread. Bind the
+        // pruned displayed snapshot; prewarm refills
+        // off-main and rebinds with the fresh catalogue.
+        val displayed = catalogue ?: catalogueForDisplay()
+        if (catalogue == null && cachedLaunchableApps == null) {
+            prewarmCatalogue { fresh ->
+                bindCategoriesWidgets(adoptNewOrder, fresh)
+            }
+        }
         val widgets = configuration.pages.flatMap { page ->
             page.widgets.filterIsInstance<CategoriesHomeWidget>()
                 .map { page to it }
@@ -10474,7 +10469,9 @@ class DikcizHomeActivity : Activity() {
                 if (widget.enabled) {
                     stabilizeCategorySections(
                         widget,
-                        categorySections(configuration, widget),
+                        categorySections(
+                            configuration, widget, displayed,
+                        ),
                         adoptNewOrder = adoptNewOrder,
                         margin = configuration.frecency
                             .effectiveHysteresisMargin(),
@@ -10546,11 +10543,12 @@ class DikcizHomeActivity : Activity() {
     private fun categorySections(
         configuration: HomeConfiguration,
         widget: CategoriesHomeWidget,
+        displayedCatalogue: List<DikcizLaunchableApp>,
     ): List<DikcizCategorySection> {
         val frecency = configuration.frecency
         val blocked = frecency.hiddenPackages +
             frecency.excludedPackages + packageName
-        val catalogue = launchableApps()
+        val catalogue = displayedCatalogue
             .filter { it.component.packageName !in blocked }
             .distinctBy { it.component.packageName }
         val byPackage = catalogue.associateBy {
@@ -10750,7 +10748,10 @@ class DikcizHomeActivity : Activity() {
             if (isEnabled && configuration != null) {
                 stabilizeCategorySections(
                     widget,
-                    categorySections(configuration, widget),
+                    categorySections(
+                        configuration, widget,
+                        catalogueForDisplay(),
+                    ),
                     adoptNewOrder = false,
                     margin = configuration.frecency
                         .effectiveHysteresisMargin(),
@@ -10763,9 +10764,14 @@ class DikcizHomeActivity : Activity() {
             widget.showLabels,
             widget.showSearch,
         )
+        if (cachedLaunchableApps == null) {
+            prewarmCatalogue { fresh ->
+                bindCategoriesWidgets(catalogue = fresh)
+            }
+        }
     }
 
-    private fun buildSuggestionEntries(
+    internal fun buildSuggestionEntries(
         scores: Map<String, Double>,
         applications: List<DikcizLaunchableApp>,
         frecency: DikcizFrecencyConfiguration,
@@ -11198,6 +11204,10 @@ class DikcizHomeActivity : Activity() {
         }
         dockRefreshInFlight = true
         val generation = ++dockRefreshGeneration
+        // A package event during the scan prunes displayed
+        // state synchronously; this result would resurrect
+        // the removed package if applied or held pending.
+        val catalogueGeneration = appCatalogueGeneration
         dockExecutor.execute {
             // The dock is decorative: any usage/ranking/icon failure
             // hides or keeps the row and clears the in-flight flag,
@@ -11220,8 +11230,12 @@ class DikcizHomeActivity : Activity() {
                     dockRefreshPendingUserInitiated
                 dockRefreshPending = false
                 dockRefreshPendingUserInitiated = false
+                val staleCatalogue = dikcizScanLanding(
+                    catalogueGeneration, appCatalogueGeneration,
+                ) == DikcizScanLanding.DropStale
                 if (!isDestroyed && !isFinishing && result != null &&
                     generation == dockRefreshGeneration &&
+                    !staleCatalogue &&
                     !DikcizHomeOrderStability.isTransientEmptyDock(
                         displayedKeys = dockView.entries.map { it.key },
                         candidateKeys = result.entries.map { it.key },
@@ -11251,8 +11265,16 @@ class DikcizHomeActivity : Activity() {
                         }
                     }
                 }
-                if (rerun && !isDestroyed && !isFinishing) {
-                    refreshDock(userInitiated = rerunUserInitiated)
+                // Dropped stale scan: refill from the fresh
+                // catalogue even if the event's own refresh
+                // was coalesced into this landing.
+                if ((rerun || staleCatalogue) &&
+                    !isDestroyed && !isFinishing
+                ) {
+                    refreshDock(
+                        userInitiated = rerunUserInitiated ||
+                            staleCatalogue,
+                    )
                 }
             }
         }
@@ -12081,43 +12103,7 @@ class DikcizHomeActivity : Activity() {
             searchExtraTextByPackage(config)
         } ?: emptyMap()
         appDrawer.groupMembersByPackage = groupMembersByPackage()
-        dockExecutor.execute {
-            val (scores, pins) = runCatching { frecencyScoresByPackage() }
-                .getOrElse { emptyMap<String, Double>() to emptyMap() }
-            val context = runCatching { searchContextByPackage() }
-                .getOrElse { emptyMap() }
-            // Zero-query predictive row rides the same scan.
-            val drawerSuggestions = runCatching {
-                val configuration = homeConfiguration?.frecency
-                    ?: DikcizFrecencyConfiguration()
-                buildSuggestionEntries(
-                    scores, applications, configuration,
-                    drawer = true,
-                )
-            }.getOrElse { emptyList() }
-            lastFrecencyScores = scores
-            lastFrecencyPins = pins
-            mainHandler.post {
-                // Drawer-metadata refresh landing: cache the
-                // event-log-derived context (computed above,
-                // off-main) and push fresh search inputs to
-                // mounted categories widgets even if the
-                // drawer already closed. Value-equal inputs
-                // and idle widgets make this zero-churn.
-                lastContextByPackage = context
-                if (!isDestroyed && !isFinishing) {
-                    pushCategoriesSearchInputs()
-                }
-                if (appDrawer.isOpen) {
-                    // Setting scores re-applies the current query.
-                    appDrawer.frecencyPins = pins
-                    appDrawer.contextByPackage = context
-                    appDrawer.frecencyScores = scores
-                    appDrawer.suggestionEntries = drawerSuggestions
-                    registerDrawerSuggestionAutomationViews()
-                }
-            }
-        }
+        refreshDrawerMetadata(applications)
         drawerPreviousFocus = launcherContent.findFocus()
         homeAccessibilityBeforeDrawer = launcherContent.importantForAccessibility
         homeFocusBeforeDrawer = launcherContent.descendantFocusability

@@ -23,6 +23,13 @@ internal data class DikcizLaunchableApp(
     val componentString: String = component.flattenToString(),
     /** Canonical profile serial: 0 = personal (bare key). */
     val userSerialNumber: Long = AppTargetKey.PERSONAL_USER_SERIAL,
+    /**
+     * For an activity-alias, the flattened target activity;
+     * [componentString] itself otherwise. Only the
+     * PackageManager load knows it (ResolveInfo), and the
+     * union merge uses it to drop alias/target duplicates.
+     */
+    val targetComponentString: String = componentString,
 ) {
     fun targetKey(): AppTargetKey =
         AppTargetKey(componentString, packageName, userSerialNumber)
@@ -264,7 +271,15 @@ internal object DikcizAppCatalogue {
                     },
                     packageName = activityInfo.packageName,
                 )
-                DikcizLaunchableApp(label = label, component = component)
+                DikcizLaunchableApp(
+                    label = label,
+                    component = component,
+                    targetComponentString =
+                        dikcizAliasTargetComponentString(
+                            activityInfo.packageName,
+                            activityInfo.targetActivity,
+                        ) ?: component.flattenToString(),
+                )
             }
             .distinctBy { it.component.flattenToString() }
             .sortedWith(
@@ -312,12 +327,41 @@ internal fun dikcizCatalogueLabel(
     ?: packageName
 
 /**
+ * Flattened target component of an activity-alias, or null
+ * when [targetActivity] is absent (not an alias). The
+ * manifest value may be relative (".Main" or "Main").
+ */
+internal fun dikcizAliasTargetComponentString(
+    packageName: String,
+    targetActivity: String?,
+): String? {
+    val target = targetActivity?.trim()?.takeIf {
+        it.isNotEmpty()
+    } ?: return null
+    val className = when {
+        target.startsWith(".") -> packageName + target
+        '.' !in target -> "$packageName.$target"
+        else -> target
+    }
+    return "$packageName/$className"
+}
+
+/**
  * Union of the LauncherApps catalogue (all profiles) with
  * the personal PackageManager catalogue. LauncherApps
  * entries win per target key (they carry the profile
  * serial); personal entries the other source missed are
  * added. Work-profile entries are never synthesized from
  * the personal load.
+ *
+ * Alias duplicates: when one source reports an
+ * activity-alias and the other its target activity, the
+ * keys differ and the drawer would show the app twice.
+ * The PackageManager load records each alias's target, so
+ * a personal entry is dropped when it is the alias of a
+ * LauncherApps personal entry, or the target of an alias
+ * LauncherApps reported. Alias+target pairs only
+ * PackageManager sees are kept as before the union.
  */
 internal fun dikcizMergeCatalogues(
     launcherApps: List<DikcizLaunchableApp>,
@@ -325,8 +369,23 @@ internal fun dikcizMergeCatalogues(
 ): List<DikcizLaunchableApp> {
     val known = launcherApps
         .map { it.targetKey().serializedKey() }.toSet()
-    return launcherApps + personal.filter {
-        it.targetKey().serializedKey() !in known
+    val launcherPersonalComponents = launcherApps
+        .filter {
+            it.userSerialNumber ==
+                AppTargetKey.PERSONAL_USER_SERIAL
+        }
+        .map { it.componentString }.toSet()
+    val aliasTargetsInLauncher = personal
+        .filter {
+            it.componentString in launcherPersonalComponents &&
+                it.targetComponentString != it.componentString
+        }
+        .map { it.targetComponentString }.toSet()
+    return launcherApps + personal.filter { entry ->
+        entry.targetKey().serializedKey() !in known &&
+            entry.targetComponentString !in
+            launcherPersonalComponents &&
+            entry.componentString !in aliasTargetsInLauncher
     }
 }
 

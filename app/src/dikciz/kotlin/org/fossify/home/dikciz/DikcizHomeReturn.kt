@@ -181,6 +181,43 @@ internal fun <T> List<T>.withoutPackage(
     packageOf: (T) -> String,
 ): List<T> = filter { packageOf(it) != packageName }
 
+/**
+ * Drop only the [userSerialNumber] copy of [packageName]:
+ * uninstalling the personal copy must not hide the still
+ * installed work copy (or vice versa) from a surface that
+ * lists both profiles.
+ */
+internal fun <T> List<T>.withoutPackageCopy(
+    packageName: String,
+    userSerialNumber: Long,
+    packageOf: (T) -> String,
+    serialOf: (T) -> Long,
+): List<T> = filter {
+    packageOf(it) != packageName ||
+        serialOf(it) != userSerialNumber
+}
+
+/**
+ * Whether an async scan result may land. Scans capture the
+ * catalogue generation at start; a package event bumps it
+ * and prunes displayed state synchronously, so a result
+ * computed across the event still contains the removed
+ * package and must be dropped (the event already queued a
+ * fresh scan), never applied or held pending over the
+ * pruned state.
+ */
+internal enum class DikcizScanLanding { Apply, DropStale }
+
+internal fun dikcizScanLanding(
+    capturedGeneration: Int,
+    currentGeneration: Int,
+): DikcizScanLanding =
+    if (capturedGeneration == currentGeneration) {
+        DikcizScanLanding.Apply
+    } else {
+        DikcizScanLanding.DropStale
+    }
+
 /** Package part of a flattened component key. */
 internal fun dikcizComponentKeyPackage(key: String): String =
     key.substringBefore('/')

@@ -3665,7 +3665,17 @@ internal fun DikcizHomeActivity.showDockModePicker(settingsBack: SettingsBack = 
             } else {
                 label
             }
-            contentDescription = label
+            // TalkBack: the checkmark is visual only, so
+            // announce the current selection explicitly.
+            isSelected = mode == effectiveMode
+            contentDescription = if (mode == effectiveMode) {
+                getString(
+                    R.string.dikciz_picker_option_selected,
+                    label,
+                )
+            } else {
+                label
+            }
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
             isAllCaps = false
             setOnClickListener {
@@ -3757,7 +3767,17 @@ internal fun DikcizHomeActivity.showHomeReturnPicker(
             } else {
                 label
             }
-            contentDescription = label
+            // TalkBack: the checkmark is visual only, so
+            // announce the current selection explicitly.
+            isSelected = mode == currentMode
+            contentDescription = if (mode == currentMode) {
+                getString(
+                    R.string.dikciz_picker_option_selected,
+                    label,
+                )
+            } else {
+                label
+            }
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
             isAllCaps = false
             setOnClickListener {

@@ -285,6 +285,7 @@
     <string name="dikciz_settings_dock">Dock</string>
     <string name="dikciz_settings_dock_mode">Dock mode: %1$s</string>
     <string name="dikciz_settings_dock_mode_title">Dock mode</string>
+    <string name="dikciz_picker_option_selected">%1$s, selected</string>
     <string name="dikciz_dock_mode_static">Static (no dock row)</string>
     <string name="dikciz_dock_mode_recents">Recents</string>
     <string name="dikciz_dock_mode_frecency">Frequent (frecency)</string>

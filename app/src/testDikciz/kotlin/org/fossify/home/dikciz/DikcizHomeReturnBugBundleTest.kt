@@ -289,17 +289,77 @@ class DikcizHomeReturnBugBundleTest {
         )
     }
 
+    // ---- Async scan landing / serial-scoped prune ----
+
+    @Test
+    fun scanLandingDropsResultAcrossPackageEvent() {
+        // Scan captured generation 7; a package event
+        // bumped to 8 and pruned displayed state. The
+        // in-flight result still contains the removed
+        // package and must not land over the prune.
+        assertEquals(
+            DikcizScanLanding.Apply,
+            dikcizScanLanding(
+                capturedGeneration = 7,
+                currentGeneration = 7,
+            ),
+        )
+        assertEquals(
+            DikcizScanLanding.DropStale,
+            dikcizScanLanding(
+                capturedGeneration = 7,
+                currentGeneration = 8,
+            ),
+        )
+    }
+
+    @Test
+    fun withoutPackageCopyKeepsOtherProfileCopy() {
+        // Personal uninstall: work copy stays listed.
+        // Work uninstall: personal copy stays listed.
+        val rows = listOf(
+            "com.gigsky.app" to 0L,
+            "com.gigsky.app" to 10L,
+            "com.example" to 0L,
+        )
+        assertEquals(
+            listOf(
+                "com.gigsky.app" to 10L,
+                "com.example" to 0L,
+            ),
+            rows.withoutPackageCopy(
+                "com.gigsky.app", 0L,
+                packageOf = { it.first },
+                serialOf = { it.second },
+            ),
+        )
+        assertEquals(
+            listOf(
+                "com.gigsky.app" to 0L,
+                "com.example" to 0L,
+            ),
+            rows.withoutPackageCopy(
+                "com.gigsky.app", 10L,
+                packageOf = { it.first },
+                serialOf = { it.second },
+            ),
+        )
+    }
+
     private fun app(
         label: String,
         pkg: String,
         cls: String = ".Main",
         serial: Long = AppTargetKey.PERSONAL_USER_SERIAL,
+        targetCls: String? = null,
     ) = DikcizLaunchableApp(
         label = label,
         component = ComponentName(pkg, pkg + cls),
         packageName = pkg,
         componentString = "$pkg/$pkg$cls",
         userSerialNumber = serial,
+        targetComponentString =
+            "$pkg/$pkg${targetCls ?: cls}",
     )
 
     @Test
@@ -332,6 +392,113 @@ class DikcizHomeReturnBugBundleTest {
             merged.count {
                 it.packageName == "com.google.maps"
             },
+        )
+    }
+
+    @Test
+    fun catalogueUnionDedupesAliasAgainstTarget() {
+        // LauncherApps reports the target activity,
+        // PackageManager the alias pointing at it: one row.
+        val targetInLauncher = dikcizMergeCatalogues(
+            launcherApps = listOf(
+                app("GigSky", "com.gigsky.app"),
+            ),
+            personal = listOf(
+                app(
+                    "GigSky", "com.gigsky.app",
+                    cls = ".Alias", targetCls = ".Main",
+                ),
+            ),
+        )
+        assertEquals(1, targetInLauncher.size)
+        assertEquals(
+            "com.gigsky.app/com.gigsky.app.Main",
+            targetInLauncher.single().componentString,
+        )
+        // Vice versa: LauncherApps reports the alias,
+        // PackageManager both alias and target: the
+        // target row is the duplicate.
+        val aliasInLauncher = dikcizMergeCatalogues(
+            launcherApps = listOf(
+                app(
+                    "GigSky", "com.gigsky.app",
+                    cls = ".Alias",
+                ),
+            ),
+            personal = listOf(
+                app(
+                    "GigSky", "com.gigsky.app",
+                    cls = ".Alias", targetCls = ".Main",
+                ),
+                app("GigSky", "com.gigsky.app"),
+            ),
+        )
+        assertEquals(1, aliasInLauncher.size)
+        assertEquals(
+            "com.gigsky.app/com.gigsky.app.Alias",
+            aliasInLauncher.single().componentString,
+        )
+        // Alias+target only PackageManager sees (the
+        // union missed neither): kept as before.
+        val personalOnly = dikcizMergeCatalogues(
+            launcherApps = emptyList(),
+            personal = listOf(
+                app(
+                    "GigSky", "com.gigsky.app",
+                    cls = ".Alias", targetCls = ".Main",
+                ),
+                app("GigSky", "com.gigsky.app"),
+            ),
+        )
+        assertEquals(2, personalOnly.size)
+        // A work copy never dedupes the personal alias.
+        val workCopy = dikcizMergeCatalogues(
+            launcherApps = listOf(
+                app(
+                    "GigSky", "com.gigsky.app",
+                    serial = 10L,
+                ),
+            ),
+            personal = listOf(
+                app(
+                    "GigSky", "com.gigsky.app",
+                    cls = ".Alias", targetCls = ".Main",
+                ),
+            ),
+        )
+        assertEquals(2, workCopy.size)
+    }
+
+    @Test
+    fun aliasTargetComponentStringNormalizesRelative() {
+        assertEquals(
+            "com.gigsky.app/com.gigsky.app.Main",
+            dikcizAliasTargetComponentString(
+                "com.gigsky.app", ".Main",
+            ),
+        )
+        assertEquals(
+            "com.gigsky.app/com.gigsky.app.Main",
+            dikcizAliasTargetComponentString(
+                "com.gigsky.app", "Main",
+            ),
+        )
+        assertEquals(
+            "com.gigsky.app/com.gigsky.app.Main",
+            dikcizAliasTargetComponentString(
+                "com.gigsky.app",
+                "com.gigsky.app.Main",
+            ),
+        )
+        assertNull(
+            dikcizAliasTargetComponentString(
+                "com.gigsky.app", null,
+            ),
+        )
+        assertNull(
+            dikcizAliasTargetComponentString(
+                "com.gigsky.app", " ",
+            ),
         )
     }
 

@@ -9,8 +9,10 @@ package org.fossify.home.dikciz
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
+import android.widget.LinearLayout
 import android.widget.Toast
 import org.fossify.home.R
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.APP_SHORTCUT_ICON_MAXIMUM_DP
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_PACKAGE_FLAGS
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_EXPLICIT_APP_LAUNCH_FAILED
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_EXPLICIT_APP_LAUNCH_REJECTED
@@ -84,11 +86,240 @@ internal fun DikcizHomeActivity.pruneDisplayedPackage(packageName: String) {
         .withoutPackage(packageName) {
             dikcizComponentKeyPackage(it.key)
         }
+    // Prune the displayed snapshot serial-scoped (the
+    // work copy survives a personal uninstall), then
+    // bind categories from it: no synchronous catalogue
+    // reload on the broadcast main thread. Prewarm
+    // refills off-main and rebinds fresh.
+    lastCatalogueSnapshot = lastCatalogueSnapshot
+        ?.withoutPackageCopy(
+            packageName,
+            AppTargetKey.PERSONAL_USER_SERIAL,
+            packageOf = { it.packageName },
+            serialOf = { it.userSerialNumber },
+        )
     bindSuggestionsWidgets()
     bindCategoriesWidgets(adoptNewOrder = true)
     if (appDrawerInitialized() && appDrawer.isOpen) {
-        appDrawer.removePackage(packageName)
+        appDrawer.removePackage(
+            packageName,
+            AppTargetKey.PERSONAL_USER_SERIAL,
+        )
         registerAppDrawerAutomationViews()
+    }
+}
+
+/**
+ * Catalogue a display bind may use without loading:
+ * the warm cache, else the last displayed snapshot
+ * (pruned on removal), else empty until prewarm lands.
+ */
+internal fun DikcizHomeActivity.catalogueForDisplay():
+    List<DikcizLaunchableApp> =
+    cachedLaunchableApps ?: lastCatalogueSnapshot
+        ?: emptyList()
+
+/**
+ * Warms the launchable-apps cache off the main thread.
+ * Generation-guarded: a package change during the load
+ * discards the result (launchableApps re-checks) and
+ * drops [onLoaded] callbacks registered for the stale
+ * generation; the newer event's prewarm rebinds instead.
+ * [onLoaded] runs on the main thread with the fresh
+ * catalogue (or the pruned snapshot when the load was
+ * rejected, so a bind never blanks over a failure).
+ */
+internal fun DikcizHomeActivity.prewarmCatalogue(
+    onLoaded: ((List<DikcizLaunchableApp>) -> Unit)? = null,
+) {
+    val generation = synchronized(appCatalogueLock) {
+        cachedLaunchableApps?.let { cached ->
+            if (onLoaded != null) {
+                val captured = appCatalogueGeneration
+                mainHandler.post {
+                    if (!isDestroyed && !isFinishing &&
+                        captured == appCatalogueGeneration
+                    ) {
+                        onLoaded(cached)
+                    }
+                }
+            }
+            return
+        }
+        if (onLoaded != null) {
+            cataloguePrewarmCallbacks
+                .getOrPut(appCatalogueGeneration) {
+                    mutableListOf()
+                } += onLoaded
+        }
+        if (cataloguePrewarmGeneration ==
+            appCatalogueGeneration
+        ) {
+            return
+        }
+        cataloguePrewarmGeneration = appCatalogueGeneration
+        appCatalogueGeneration
+    }
+    catalogueExecutor.execute {
+        try {
+            val applications = launchableApps()
+            val callbacks = synchronized(appCatalogueLock) {
+                cataloguePrewarmCallbacks
+                    .remove(generation).orEmpty()
+            }
+            if (callbacks.isNotEmpty()) {
+                val delivered = applications.ifEmpty {
+                    catalogueForDisplay()
+                }
+                mainHandler.post {
+                    if (!isDestroyed && !isFinishing &&
+                        generation == appCatalogueGeneration
+                    ) {
+                        callbacks.forEach { it(delivered) }
+                    }
+                }
+            }
+            // Warm icon caches off the main thread so
+            // first home render / Frequent fill is
+            // cache hits, not per-tile decode+encode.
+            applications.forEach { application ->
+                appIconCache.icon(
+                    application.component,
+                    densityPixels(
+                        APP_SHORTCUT_ICON_MAXIMUM_DP,
+                    ),
+                )
+            }
+            DikcizAppIcon.preload(
+                this,
+                applications.map { it.component },
+            )
+        } finally {
+            synchronized(appCatalogueLock) {
+                if (cataloguePrewarmGeneration == generation) {
+                    cataloguePrewarmGeneration = null
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Drawer metadata scan (scores/pins/context/suggestions)
+ * off the open path; until it lands, search ranks by
+ * label. The dock executor is the usage-scan lane.
+ * Generation-guarded landing: a package event during the
+ * scan pruned displayed state synchronously, so the
+ * stale result (which still contains the removed
+ * package) is dropped and the scan reruns against the
+ * post-prune rows instead of resurrecting it.
+ */
+internal fun DikcizHomeActivity.refreshDrawerMetadata(
+    applications: List<DikcizLaunchableApp>,
+) {
+    val generation = appCatalogueGeneration
+    dockExecutor.execute {
+        val (scores, pins) =
+            runCatching { frecencyScoresByPackage() }
+                .getOrElse {
+                    emptyMap<String, Double>() to
+                        emptyMap()
+                }
+        val context = runCatching { searchContextByPackage() }
+            .getOrElse { emptyMap() }
+        // Zero-query predictive row rides the same scan.
+        val drawerSuggestions = runCatching {
+            val configuration = homeConfiguration?.frecency
+                ?: DikcizFrecencyConfiguration()
+            buildSuggestionEntries(
+                scores, applications, configuration,
+                drawer = true,
+            )
+        }.getOrElse { emptyList() }
+        mainHandler.post {
+            if (isDestroyed || isFinishing) return@post
+            if (dikcizScanLanding(
+                    generation, appCatalogueGeneration,
+                ) == DikcizScanLanding.DropStale
+            ) {
+                refreshDrawerMetadata(
+                    if (appDrawerInitialized() &&
+                        appDrawer.isOpen
+                    ) {
+                        appDrawer.displayedApplications
+                    } else {
+                        emptyList()
+                    },
+                )
+                return@post
+            }
+            lastFrecencyScores = scores
+            lastFrecencyPins = pins
+            // Cache the event-log-derived context and push
+            // fresh search inputs to mounted categories
+            // widgets even if the drawer already closed.
+            // Value-equal inputs and idle widgets make
+            // this zero-churn.
+            lastContextByPackage = context
+            pushCategoriesSearchInputs()
+            if (appDrawerInitialized() && appDrawer.isOpen) {
+                // Setting scores re-applies the query.
+                appDrawer.frecencyPins = pins
+                appDrawer.contextByPackage = context
+                appDrawer.frecencyScores = scores
+                appDrawer.suggestionEntries =
+                    drawerSuggestions
+                registerDrawerSuggestionAutomationViews()
+            }
+        }
+    }
+}
+
+/** Build inputs retained on a home app tile's container. */
+internal data class DikcizAppTileHolder(
+    val widget: AppHomeWidget,
+    val style: DikcizStyle,
+    val isEnabled: Boolean,
+)
+
+/**
+ * Refresh home page app tiles for [packageName] in place
+ * on a package event: an uninstalled app's tile must
+ * show unavailable (and a newly installed one's become
+ * launchable) without waiting for a configuration
+ * reload or home-return render. Only matching tiles
+ * rebuild; availability resolves per package, never a
+ * full catalogue load.
+ */
+internal fun DikcizHomeActivity.refreshHomeAppTiles(
+    packageName: String,
+) {
+    val containers = cachedPageCanvases.values
+        .flatMap { canvas -> canvas.descendantViews() }
+        .filterIsInstance<LinearLayout>()
+        .filter { container ->
+            (container.tag as? DikcizAppTileHolder)
+                ?.widget?.component
+                ?.substringBefore('/') == packageName
+        }
+    containers.forEach { container ->
+        val holder = container.tag as DikcizAppTileHolder
+        container.removeAllViews()
+        val view = addAppWidgetContent(
+            container, holder.widget, holder.style,
+            holder.isEnabled,
+        )
+        if (!holder.isEnabled) {
+            container.addView(createDisabledWidgetView())
+        }
+        cachedPageAutomationViews.values.forEach { views ->
+            if (views.containsKey(
+                    appSemanticID(holder.widget.id),
+                )
+            ) {
+                views[appSemanticID(holder.widget.id)] = view
+            }
+        }
     }
 }
 
@@ -148,14 +379,31 @@ internal fun DikcizHomeActivity.onProfilePackageEvent(
         cachedLaunchableApps = null
         cachedAppGroupMembers.clear()
     }
-    if (removed && serial != null &&
-        appDrawerInitialized() && appDrawer.isOpen
-    ) {
-        appDrawer.removePackage(packageName, serial)
-        registerAppDrawerAutomationViews()
+    if (removed && serial != null) {
+        // Serial-scoped snapshot prune + drawer row; the
+        // personal copy is untouched. An unresolvable
+        // serial stays fail-closed: the snapshot may keep
+        // the stale work row until the prewarm rebind.
+        lastCatalogueSnapshot = lastCatalogueSnapshot
+            ?.withoutPackageCopy(
+                packageName, serial,
+                packageOf = { it.packageName },
+                serialOf = { it.userSerialNumber },
+            )
+        if (appDrawerInitialized() && appDrawer.isOpen) {
+            appDrawer.removePackage(packageName, serial)
+            registerAppDrawerAutomationViews()
+        }
     }
-    prewarmCatalogue()
+    // Bind the displayed snapshot now (no synchronous
+    // catalogue reload on the main looper); prewarm
+    // refills off-main and rebinds fresh.
     bindCategoriesWidgets(adoptNewOrder = true)
+    prewarmCatalogue { fresh ->
+        bindCategoriesWidgets(
+            adoptNewOrder = true, catalogue = fresh,
+        )
+    }
     refreshDock(userInitiated = true)
     notifyHtmlWidgetsPackageChange()
 }
