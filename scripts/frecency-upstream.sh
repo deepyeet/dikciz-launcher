@@ -37,7 +37,7 @@ readonly -a PRESERVED_FILE_PATHS=(
     CHANGELOG.md
     HARDENING.md
     detekt.yml
-    lint.xml
+    app/lint.xml
     app/detekt-baseline.xml
     app/lint-baseline.xml
     .env
