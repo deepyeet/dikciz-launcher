@@ -167,6 +167,8 @@ internal fun DikcizHomeActivity.applicationLabel(packageName: String): String? =
                 packageName, NO_PACKAGE_FLAGS,
             ),
         ).toString().trim().ifEmpty { null }
+        // detekt: label lookup is best-effort; caller falls
+        // back to the package name.
     } catch (ignored: RuntimeException) {
         null
     }
