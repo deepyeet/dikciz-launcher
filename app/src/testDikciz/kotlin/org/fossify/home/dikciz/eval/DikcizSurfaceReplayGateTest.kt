@@ -39,7 +39,8 @@ import org.junit.Test
  *
  * Baseline protocol (§10.5): exact values live in
  * `surface-replay-baseline-v1.json`. Regenerate only with
- * `-Ddikciz.surface.writeSnapshot=true` after a deliberate
+ * `-Ddikciz.eval.writeSnapshot=true` (the forwarded eval
+ * snapshot flag) after a deliberate
  * change, with an old → new table and reason in the report.
  * Gate failures are reported as failures here; nothing tunes
  * itself to the check traces.
@@ -84,7 +85,7 @@ class DikcizSurfaceReplayGateTest {
     @Test
     fun baselineMatchesExactValues() {
         val results = listOf(dev, heldOut)
-        if (System.getProperty("dikciz.surface.writeSnapshot") == "true") {
+        if (System.getProperty("dikciz.eval.writeSnapshot") == "true") {
             val file = baselineFile()
             file.parentFile.mkdirs()
             file.writeText(
