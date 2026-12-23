@@ -9,7 +9,9 @@ package org.fossify.home.dikciz
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
+import android.widget.Toast
 import org.fossify.home.R
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_PACKAGE_FLAGS
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_EXPLICIT_APP_LAUNCH_FAILED
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_EXPLICIT_APP_LAUNCH_REJECTED
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_EXPLICIT_APP_LAUNCH_STARTED
