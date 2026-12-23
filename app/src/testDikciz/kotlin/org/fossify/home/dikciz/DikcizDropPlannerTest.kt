@@ -523,15 +523,15 @@ class DikcizDropPlannerTest {
     @Test
     fun edgeHoverAtLastPageNeverTurns() {
         val tracker = DikcizEdgeHoverTracker(tuning)
-        assertNull(tracker.update(400f, 412f, 0, true, false))
-        assertNull(tracker.update(400f, 5000, true, false))
-        assertNull(tracker.update(10f, 6000, false, true))
-        assertNull(tracker.update(10f, 11000, false, true))
+        assertNull(tracker.update(400f, 412f, 0L, true, false))
+        assertNull(tracker.update(400f, 412f, 5000L, true, false))
+        assertNull(tracker.update(10f, 412f, 6000L, false, true))
+        assertNull(tracker.update(10f, 412f, 11000L, false, true))
         // A neighbour appearing starts a fresh hover.
-        assertNull(tracker.update(400f, 12000, true, true))
+        assertNull(tracker.update(400f, 412f, 12000L, true, true))
         assertEquals(
             EdgePageTurn.Next,
-            tracker.update(400f, 12450, true, true),
+            tracker.update(400f, 412f, 12450L, true, true),
         )
     }
 }
