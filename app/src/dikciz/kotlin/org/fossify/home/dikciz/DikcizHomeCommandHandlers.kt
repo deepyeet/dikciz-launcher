@@ -2582,6 +2582,12 @@ internal fun DikcizHomeActivity.frecencyGetAutomation(): JSONObject {
             "providerConditionalRanking",
             configuration.providerConditionalRanking,
         )
+        // Explicit read-back: stored JSON omits both at
+        // their default, readers always see the truth.
+        .put(
+            "catalogAliasesEnabled",
+            configuration.catalogAliasesEnabled,
+        )
         .put(
             "newInstallBoostEnabled",
             configuration.newInstallBoostEnabled,

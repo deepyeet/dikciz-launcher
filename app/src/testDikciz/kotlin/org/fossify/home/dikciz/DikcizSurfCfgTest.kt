@@ -283,6 +283,35 @@ class DikcizSurfCfgTest {
         assertTrue(
             dialogs.contains("catalogAliasesEnabled = enabled"),
         )
+        // frecency_get reports the effective catalog
+        // switch explicitly, even at its default (the
+        // stored JSON omits it), and its description
+        // names it alongside newInstallBoostEnabled.
+        assertTrue(
+            handlers.contains(
+                "\"catalogAliasesEnabled\",\n" +
+                    "            configuration" +
+                    ".catalogAliasesEnabled,",
+            ),
+        )
+        assertTrue(
+            mcp.contains(
+                "catalogAliasesEnabled/" +
+                    "newInstallBoostEnabled (default on, " +
+                    "always reported)",
+            ),
+        )
+        // The catalog key predates SURF-CFG: its
+        // subtitle may only claim refusal by builds
+        // from before everyday words existed, unlike
+        // the new keys' blanket older-builds note.
+        val strings = resource("strings_surfaces.xml")
+        assertTrue(
+            strings.contains(
+                "only builds from before everyday " +
+                    "words existed will not accept",
+            ),
+        )
         assertTrue(
             dialogs.contains("DikcizSuggestionsRanking.Dynamic"),
         )
@@ -352,6 +381,13 @@ class DikcizSurfCfgTest {
         val fromRoot = File(
             "app/src/dikciz/kotlin/org/fossify/home/dikciz/$name",
         )
+        return (direct.takeIf { it.exists() } ?: fromRoot)
+            .readText()
+    }
+
+    private fun resource(name: String): String {
+        val direct = File("src/dikciz/res/values/$name")
+        val fromRoot = File("app/src/dikciz/res/values/$name")
         return (direct.takeIf { it.exists() } ?: fromRoot)
             .readText()
     }
