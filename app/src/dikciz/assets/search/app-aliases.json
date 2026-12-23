@@ -622,7 +622,6 @@
   {"packageName": "com.siriusxm.siriusxm", "aliases": [{"term": "radio"}, {"term": "audio"}, {"term": "streaming"}], "categoryHint": "radio"},
   {"packageName": "com.skype.raider", "aliases": [{"term": "messaging"}, {"term": "text msg"}, {"term": "calls"}], "categoryHint": "messaging"},
   {"packageName": "com.skyscanner.android.main", "aliases": [{"term": "travel"}, {"term": "flights"}, {"term": "hotels"}], "categoryHint": "travel"},
-  {"packageName": "com.slack", "aliases": [{"term": "messaging"}, {"term": "text msg"}, {"term": "calls"}], "categoryHint": "messaging"},
   {"packageName": "com.sleepcycle", "aliases": [{"term": "health"}, {"term": "workout"}], "categoryHint": "health"},
   {"packageName": "com.smartnews.android", "aliases": [{"term": "news"}, {"term": "reader"}], "categoryHint": "news"},
   {"packageName": "com.smartsheet.android", "aliases": [{"term": "work"}, {"term": "meetings"}, {"term": "messaging"}], "categoryHint": "work"},
