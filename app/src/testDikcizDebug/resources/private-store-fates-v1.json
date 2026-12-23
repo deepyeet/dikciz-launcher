@@ -1,0 +1,518 @@
+{
+  "version": 1,
+  "source": "E6-ADJUDICATION-WINDOW-2026-12-24.md section 2.2 fate table, over P3B-D0.md inventory",
+  "classes": {
+    "IN": "full backup yes, without-history yes, share by WINDOW 2.3 allowlist",
+    "FULL": "full backup yes, without-history yes, share no",
+    "HISTORY": "full backup with usage history only",
+    "NAME": "fixed id + count only in reEnrolmentManifest; contents never leave; share gets nothing",
+    "OUT": "never exported, no manifest detail"
+  },
+  "stores": [
+    {
+      "name": "Frecency",
+      "class": "IN",
+      "where": "shared root",
+      "note": "config tree root name (Power mode)"
+    },
+    {
+      "name": "Dikciz",
+      "class": "IN",
+      "where": "shared root",
+      "note": "legacy config tree root name; grandfathered, renamed to Frecency when possible"
+    },
+    {
+      "name": "home",
+      "class": "IN",
+      "where": "filesDir",
+      "note": "config tree root in Private mode (P3b-T1)"
+    },
+    {
+      "name": "config.json",
+      "class": "IN",
+      "where": "config tree"
+    },
+    {
+      "name": ".bundled-starter",
+      "class": "IN",
+      "where": "config tree"
+    },
+    {
+      "name": "pages",
+      "class": "IN",
+      "where": "config tree"
+    },
+    {
+      "name": "page.json",
+      "class": "IN",
+      "where": "config tree/pages/<id>"
+    },
+    {
+      "name": "widgets",
+      "class": "IN",
+      "where": "config tree/pages/<id>"
+    },
+    {
+      "name": "items",
+      "class": "IN",
+      "where": "config tree widget state"
+    },
+    {
+      "name": "state.json",
+      "class": "IN",
+      "where": "config tree widget state",
+      "note": "share layout excludes it (WINDOW 2.3)"
+    },
+    {
+      "name": "widget-library",
+      "class": "IN",
+      "where": "config tree"
+    },
+    {
+      "name": "widget.json",
+      "class": "IN",
+      "where": "config tree/widget-library"
+    },
+    {
+      "name": "index.html",
+      "class": "IN",
+      "where": "config tree/widget-library"
+    },
+    {
+      "name": "style.css",
+      "class": "IN",
+      "where": "config tree/widget-library"
+    },
+    {
+      "name": "script.js",
+      "class": "IN",
+      "where": "config tree/widget-library"
+    },
+    {
+      "name": "themes",
+      "class": "IN",
+      "where": "config tree"
+    },
+    {
+      "name": "fonts",
+      "class": "IN",
+      "where": "config tree"
+    },
+    {
+      "name": "wallpapers",
+      "class": "IN",
+      "where": "config tree",
+      "note": "share layout only if ticked"
+    },
+    {
+      "name": "local-search.db",
+      "class": "FULL",
+      "where": "databases",
+      "note": "documents only, never the db file (WINDOW 2.3)"
+    },
+    {
+      "name": "frecency-events.json",
+      "class": "HISTORY",
+      "where": "filesDir"
+    },
+    {
+      "name": "frecency-signals.json",
+      "class": "HISTORY",
+      "where": "filesDir"
+    },
+    {
+      "name": "frecency-seasonal.json",
+      "class": "HISTORY",
+      "where": "filesDir"
+    },
+    {
+      "name": "frecency-dock-stability.json",
+      "class": "HISTORY",
+      "where": "filesDir"
+    },
+    {
+      "name": "share-pair-ranking.json",
+      "class": "HISTORY",
+      "where": "filesDir/control"
+    },
+    {
+      "name": "app-graph-v1.json",
+      "class": "HISTORY",
+      "where": "filesDir",
+      "note": "arrives with AG-W",
+      "future": true
+    },
+    {
+      "name": "bridges.json",
+      "class": "NAME",
+      "where": "filesDir/control",
+      "id": "bridges"
+    },
+    {
+      "name": "privileged.json",
+      "class": "NAME",
+      "where": "filesDir/control",
+      "id": "privileged"
+    },
+    {
+      "name": "data-surface.json",
+      "class": "NAME",
+      "where": "filesDir/control",
+      "id": "dataSurface"
+    },
+    {
+      "name": "policy.json",
+      "class": "NAME",
+      "where": "filesDir/control",
+      "id": "policy"
+    },
+    {
+      "name": "search-providers.json",
+      "class": "NAME",
+      "where": "filesDir/control",
+      "id": "searchProviders"
+    },
+    {
+      "name": "lifecycle.json",
+      "class": "NAME",
+      "where": "filesDir/control",
+      "id": "lifecycle"
+    },
+    {
+      "name": "context-modes.json",
+      "class": "NAME",
+      "where": "filesDir/control",
+      "id": "gesturePins",
+      "note": "gesture pin hashes; name/count only"
+    },
+    {
+      "name": "ports.json",
+      "class": "NAME",
+      "where": "filesDir/control",
+      "id": "ports"
+    },
+    {
+      "name": "tsnet.json",
+      "class": "NAME",
+      "where": "filesDir/control",
+      "id": "tsnet"
+    },
+    {
+      "name": "agent-cards-policy.json",
+      "class": "NAME",
+      "where": "filesDir",
+      "id": "agentCards"
+    },
+    {
+      "name": "activation-pins.json",
+      "class": "NAME",
+      "where": "filesDir/control",
+      "id": "activationPins"
+    },
+    {
+      "name": "remote-auth.json",
+      "class": "NAME",
+      "where": "filesDir/control",
+      "id": "accessTokens",
+      "note": "contents never leave; count only"
+    },
+    {
+      "name": "control/tasker-proxy.json",
+      "class": "NAME",
+      "where": "filesDir/control",
+      "id": "taskerConnection",
+      "note": "access token; name only"
+    },
+    {
+      "name": "audit-retention.json",
+      "class": "NAME",
+      "where": "filesDir/control",
+      "id": "auditRetention",
+      "note": "only if changed from default"
+    },
+    {
+      "name": "control/audit-retention.json",
+      "class": "NAME",
+      "where": "filesDir/control",
+      "id": "auditRetention",
+      "note": "same store, path-literal form"
+    },
+    {
+      "name": "control",
+      "class": "OUT",
+      "where": "filesDir",
+      "note": "container for NAME/OUT stores"
+    },
+    {
+      "name": "token-lineage.json",
+      "class": "OUT",
+      "where": "filesDir/control"
+    },
+    {
+      "name": "audit-keys.json",
+      "class": "OUT",
+      "where": "filesDir/control"
+    },
+    {
+      "name": "control/audit-keys.json",
+      "class": "OUT",
+      "where": "filesDir/control",
+      "note": "same store, path-literal form"
+    },
+    {
+      "name": "tsnet",
+      "class": "OUT",
+      "where": "filesDir",
+      "note": "node key + cert"
+    },
+    {
+      "name": "weather-cache.json",
+      "class": "OUT",
+      "where": "filesDir/control",
+      "note": "contains places"
+    },
+    {
+      "name": "policy-rate.json",
+      "class": "OUT",
+      "where": "filesDir/control"
+    },
+    {
+      "name": "policy-confirmations.json",
+      "class": "OUT",
+      "where": "filesDir/control",
+      "note": "restored confirmation could pre-satisfy a rule"
+    },
+    {
+      "name": "policy-dry-runs.json",
+      "class": "OUT",
+      "where": "filesDir/control"
+    },
+    {
+      "name": "control/tasker-last-write.json",
+      "class": "OUT",
+      "where": "filesDir",
+      "note": "bookkeeping"
+    },
+    {
+      "name": "crash-loop-state.json",
+      "class": "OUT",
+      "where": "filesDir"
+    },
+    {
+      "name": "quarantine-archive",
+      "class": "OUT",
+      "where": "filesDir"
+    },
+    {
+      "name": "manifest.json",
+      "class": "OUT",
+      "where": "filesDir/quarantine-archive"
+    },
+    {
+      "name": "agent-cards.json",
+      "class": "OUT",
+      "where": "filesDir",
+      "note": "ephemeral"
+    },
+    {
+      "name": "agent-cards-post-stamps.json",
+      "class": "OUT",
+      "where": "filesDir"
+    },
+    {
+      "name": "share-inbox",
+      "class": "OUT",
+      "where": "filesDir",
+      "note": "other people's content, 24h TTL"
+    },
+    {
+      "name": "share-outbox",
+      "class": "OUT",
+      "where": "filesDir",
+      "note": "other people's content, 24h TTL"
+    },
+    {
+      "name": "share-inbox-index.json",
+      "class": "OUT",
+      "where": "filesDir/control"
+    },
+    {
+      "name": "index.json",
+      "class": "OUT",
+      "where": "filesDir/share-inbox",
+      "note": "legacy in-root index, migrated out"
+    },
+    {
+      "name": "tasker-exports",
+      "class": "OUT",
+      "where": "filesDir",
+      "note": "regenerable; may embed proxy details"
+    },
+    {
+      "name": "dikciz-event-journal.db",
+      "class": "OUT",
+      "where": "databases"
+    },
+    {
+      "name": "dikciz-operations.db",
+      "class": "OUT",
+      "where": "databases"
+    },
+    {
+      "name": "dikciz-audit.db",
+      "class": "OUT",
+      "where": "databases",
+      "note": "chain keyed by device audit keys"
+    },
+    {
+      "name": "dikciz-automation-history.db",
+      "class": "OUT",
+      "where": "databases"
+    },
+    {
+      "name": "dikciz-chat.sqlite",
+      "class": "OUT",
+      "where": "databases",
+      "note": "legacy chat db, deleted by cleanup; caught by this check, absent from P3B-D0"
+    },
+    {
+      "name": "frecency-dock-row.json",
+      "class": "OUT",
+      "where": "filesDir",
+      "note": "derived cache"
+    },
+    {
+      "name": "icon-cache",
+      "class": "OUT",
+      "where": "filesDir",
+      "note": "derived cache"
+    },
+    {
+      "name": "file-index.json",
+      "class": "OUT",
+      "where": "filesDir/control",
+      "note": "derived index"
+    },
+    {
+      "name": "undo-journal",
+      "class": "OUT",
+      "where": "filesDir"
+    },
+    {
+      "name": "evictions.json",
+      "class": "OUT",
+      "where": "filesDir/undo-journal"
+    },
+    {
+      "name": "state-snapshots",
+      "class": "OUT",
+      "where": "filesDir"
+    },
+    {
+      "name": "command-jobs",
+      "class": "OUT",
+      "where": "filesDir"
+    },
+    {
+      "name": "logs",
+      "class": "OUT",
+      "where": "config tree or filesDir",
+      "note": "diagnostics"
+    },
+    {
+      "name": "backups",
+      "class": "OUT",
+      "where": "config tree",
+      "note": "never nest archives"
+    },
+    {
+      "name": "backup-work",
+      "class": "OUT",
+      "where": "filesDir",
+      "note": "restore staging"
+    },
+    {
+      "name": "restore.json",
+      "class": "OUT",
+      "where": "filesDir/backup-work"
+    },
+    {
+      "name": "restore-committed.json",
+      "class": "OUT",
+      "where": "filesDir/backup-work"
+    },
+    {
+      "name": "preview.json",
+      "class": "OUT",
+      "where": "filesDir/backup-work"
+    },
+    {
+      "name": "run-status.json",
+      "class": "OUT",
+      "where": "filesDir/backup-work"
+    },
+    {
+      "name": "last-good-snapshot.json",
+      "class": "OUT",
+      "where": "filesDir",
+      "note": "local safety copy"
+    },
+    {
+      "name": ".owner-package",
+      "class": "OUT",
+      "where": "config tree",
+      "note": "package/pid/heartbeat lock (P3b-T1)"
+    },
+    {
+      "name": "frecency_group_order",
+      "class": "OUT",
+      "where": "shared_prefs",
+      "note": "derived from usage; FULL only if hand-settable (WINDOW F18)"
+    },
+    {
+      "name": "frecency_permission_ux",
+      "class": "OUT",
+      "where": "shared_prefs"
+    },
+    {
+      "name": "frecency_permission_requests",
+      "class": "OUT",
+      "where": "shared_prefs"
+    },
+    {
+      "name": "internal-handoff",
+      "class": "OUT",
+      "where": "shared_prefs",
+      "note": "no name either"
+    },
+    {
+      "name": "frecency_migrations",
+      "class": "OUT",
+      "where": "shared_prefs",
+      "note": "marker must not suppress cleanup elsewhere"
+    },
+    {
+      "name": "frecency_chat_drafts",
+      "class": "OUT",
+      "where": "shared_prefs",
+      "note": "removed feature"
+    },
+    {
+      "name": "frecency/surface-state-v1.json",
+      "class": "OUT",
+      "where": "filesDir",
+      "note": "arrives with B3; rebuilt within days",
+      "future": true
+    }
+  ],
+  "notStores": [
+    {
+      "name": "search/app-aliases.json",
+      "reason": "bundled asset, not a store"
+    },
+    {
+      "name": "search/documentation.json",
+      "reason": "bundled asset, not a store"
+    }
+  ]
+}

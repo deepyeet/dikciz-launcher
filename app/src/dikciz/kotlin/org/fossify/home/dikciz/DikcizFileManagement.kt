@@ -56,18 +56,65 @@ internal class DikcizFileManagement {
         var matched = 0
         var complete = true
         val items = JSONArray()
-        Files.walk(root.toPath()).use { tree ->
-            val iterator = tree.iterator()
-            while (iterator.hasNext()) {
-                if (scanned >= maximum) DikcizNativeCommands.failure("file_tree_limit", "Search exceeds maximumEntries; increase the bound or search a narrower directory")
-                val entry = iterator.next().toFile()
-                scanned++
-                if (!entry.name.contains(query, ignoreCase = true) || !isUnprotected(entry)) continue
-                if (matched++ < offset) continue
-                if (items.length() >= limit) { complete = false; break }
-                items.put(metadata(entry))
-            }
-        }
+        // BK-5 (P3b-S1): prune protected subtrees instead of
+        // walking them and filtering matches afterwards, so a
+        // search rooted at an ancestor of the private folder
+        // never scans inside it.
+        Files.walkFileTree(
+            root.toPath(),
+            object : java.nio.file.SimpleFileVisitor<java.nio.file.Path>() {
+                override fun preVisitDirectory(
+                    dir: java.nio.file.Path,
+                    attrs: BasicFileAttributes,
+                ): java.nio.file.FileVisitResult {
+                    if (dir != root.toPath() &&
+                        !isUnprotected(dir.toFile())
+                    ) {
+                        return java.nio.file.FileVisitResult
+                            .SKIP_SUBTREE
+                    }
+                    return visit(dir.toFile())
+                }
+
+                override fun visitFile(
+                    file: java.nio.file.Path,
+                    attrs: BasicFileAttributes,
+                ): java.nio.file.FileVisitResult = visit(file.toFile())
+
+                override fun visitFileFailed(
+                    file: java.nio.file.Path,
+                    exception: IOException,
+                ): java.nio.file.FileVisitResult =
+                    java.nio.file.FileVisitResult.CONTINUE
+
+                private fun visit(
+                    entry: File,
+                ): java.nio.file.FileVisitResult {
+                    if (scanned >= maximum) {
+                        DikcizNativeCommands.failure(
+                            "file_tree_limit",
+                            "Search exceeds maximumEntries; increase the bound or search a narrower directory",
+                        )
+                    }
+                    scanned++
+                    if (entry.name.contains(
+                            query,
+                            ignoreCase = true,
+                        ) && isUnprotected(entry)
+                    ) {
+                        if (matched++ >= offset) {
+                            if (items.length() >= limit) {
+                                complete = false
+                                return java.nio.file.FileVisitResult
+                                    .TERMINATE
+                            }
+                            items.put(metadata(entry))
+                        }
+                    }
+                    return java.nio.file.FileVisitResult.CONTINUE
+                }
+            },
+        )
         return JSONObject().put("items", items).put("offset", offset).put("limit", limit)
             .put("hasMore", matched > offset + items.length()).put("scanComplete", complete)
             .put("scannedEntries", scanned).put("maximumEntries", maximum)
