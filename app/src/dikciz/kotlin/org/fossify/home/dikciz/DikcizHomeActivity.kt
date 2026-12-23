@@ -143,195 +143,8 @@ class DikcizHomeActivity : Activity() {
         }
     }
 
-    /**
-     * Synchronously drop [packageName] from every displayed
-     * surface and ranking cache, before the async dock scan
-     * refills the row. Drawer query, categories query and
-     * page selection are untouched: this is invalidation,
-     * not a home return.
-     */
-    private fun pruneDisplayedPackage(packageName: String) {
-        lastFrecencyScores = lastFrecencyScores - packageName
-        lastFrecencyPins = lastFrecencyPins - packageName
-        lastContextByPackage =
-            lastContextByPackage - packageName
-        DikcizDisplayedOrderState.publishScores(
-            lastFrecencyScores, lastFrecencyPins,
-        )
-        DikcizFrequentOrderCache.invalidatePackage(packageName)
-        DikcizDockRowState.invalidatePackage(packageName)
-        runCatching {
-            dockExecutor.execute {
-                DikcizDockRowState.persist(applicationContext)
-            }
-        }
-        displayedCategoryOrder.keys.toList().forEach { key ->
-            displayedCategoryOrder[key] =
-                displayedCategoryOrder[key].orEmpty()
-                    .withoutPackage(packageName) { it }
-        }
-        pendingDockRefresh = pendingDockRefresh?.let { pending ->
-            pending.copy(
-                entries = pending.entries.withoutPackage(
-                    packageName,
-                ) { dikcizComponentKeyPackage(it.key) },
-                suggestionEntries = pending.suggestionEntries
-                    .withoutPackage(packageName) {
-                        dikcizComponentKeyPackage(it.key)
-                    },
-                scores = pending.scores - packageName,
-                pins = pending.pins - packageName,
-            )
-        }
-        if (::dockView.isInitialized) {
-            val kept = dockView.entries.withoutPackage(
-                packageName,
-            ) { dikcizComponentKeyPackage(it.key) }
-            if (kept.size != dockView.entries.size) {
-                dockView.setEntries(
-                    kept.mapIndexed { index, entry ->
-                        entry.copy(
-                            semanticID =
-                                dikcizDockSemanticID(index),
-                        )
-                    },
-                )
-                registerDockAutomationViews()
-            }
-        }
-        lastSuggestionEntries = lastSuggestionEntries
-            .withoutPackage(packageName) {
-                dikcizComponentKeyPackage(it.key)
-            }
-        bindSuggestionsWidgets()
-        bindCategoriesWidgets(adoptNewOrder = true)
-        if (::appDrawer.isInitialized && appDrawer.isOpen) {
-            appDrawer.removePackage(packageName)
-            registerAppDrawerAutomationViews()
-        }
-    }
-
-    /** Every live HTML widget view, retained pages included. */
-    private fun allHtmlWidgetViews():
-        List<DikcizHtmlWidgetView> {
-        if (!::widgetContainer.isInitialized) return emptyList()
-        val canvases = cachedPageCanvases.values.toSet() +
-            widgetContainer
-        return canvases.flatMap { canvas ->
-            canvas.collectHtmlWidgetViews()
-        }.distinct()
-    }
-
-    private fun notifyHtmlWidgetsPackageChange() {
-        allHtmlWidgetViews().forEach { widgetView ->
-            widgetView.notifyPackageChange()
-        }
-    }
-
-    /**
-     * Home-return reset (owner backlog 2026-12-22): the
-     * app list/drawer hides and resets, the Frequent
-     * widget search clears, categories search/expansion
-     * resets. Runs on every start (return from another
-     * app, recents, settings, uninstall dialog) and on a
-     * Home intent while already home, before the first
-     * frame and before any explicitly requested surface
-     * (drawer shortcut extra) opens fresh. Cold start is
-     * a no-op: nothing is open yet.
-     */
-    private fun resetSurfacesForHomeReturn() {
-        if (::appDrawer.isInitialized && appDrawer.isOpen) {
-            closeAppDrawer()
-        } else if (::appDrawer.isInitialized) {
-            appDrawer.clearSearch()
-        }
-        categoriesWidgetViews.values.forEach { view ->
-            view.resetSearchAndCollapse()
-        }
-        allHtmlWidgetViews().forEach { widgetView ->
-            widgetView.notifyHomeReturn()
-        }
-    }
-
-    /**
-     * Work-profile package events arrive only through
-     * LauncherApps, never the personal broadcast receiver.
-     * Personal events are skipped here (the receiver owns
-     * them, including change-feed journaling); work events
-     * invalidate the catalogue and the serial-scoped
-     * drawer/categories rows. An unresolvable serial is
-     * fail-closed: cache invalidation only, never aliasing
-     * the event onto the personal copy.
-     */
     private val launcherAppsPackageCallback =
-        object : android.content.pm.LauncherApps.Callback() {
-            override fun onPackageRemoved(
-                packageName: String,
-                user: android.os.UserHandle,
-            ) = onProfilePackageEvent(packageName, user, true)
-
-            override fun onPackageAdded(
-                packageName: String,
-                user: android.os.UserHandle,
-            ) = onProfilePackageEvent(packageName, user, false)
-
-            override fun onPackageChanged(
-                packageName: String,
-                user: android.os.UserHandle,
-            ) = onProfilePackageEvent(packageName, user, false)
-
-            override fun onPackagesAvailable(
-                packageNames: Array<out String>,
-                user: android.os.UserHandle,
-                replacing: Boolean,
-            ) {
-                packageNames.forEach { packageName ->
-                    onProfilePackageEvent(
-                        packageName, user, false,
-                    )
-                }
-            }
-
-            override fun onPackagesUnavailable(
-                packageNames: Array<out String>,
-                user: android.os.UserHandle,
-                replacing: Boolean,
-            ) {
-                if (replacing) return
-                packageNames.forEach { packageName ->
-                    onProfilePackageEvent(
-                        packageName, user, true,
-                    )
-                }
-            }
-        }
-
-    private fun onProfilePackageEvent(
-        packageName: String,
-        user: android.os.UserHandle,
-        removed: Boolean,
-    ) {
-        if (user == android.os.Process.myUserHandle()) return
-        val serial = AppShortcutFetcher.canonicalSerialFor(
-            this, user,
-        )
-        appIconCache.evictPackage(packageName)
-        synchronized(appCatalogueLock) {
-            appCatalogueGeneration += 1
-            cachedLaunchableApps = null
-            cachedAppGroupMembers.clear()
-        }
-        if (removed && serial != null &&
-            ::appDrawer.isInitialized && appDrawer.isOpen
-        ) {
-            appDrawer.removePackage(packageName, serial)
-            registerAppDrawerAutomationViews()
-        }
-        prewarmCatalogue()
-        bindCategoriesWidgets(adoptNewOrder = true)
-        refreshDock(userInitiated = true)
-        notifyHtmlWidgetsPackageChange()
-    }
+        dikcizLauncherAppsPackageCallback(this)
 
     internal lateinit var appDrawer: DikcizAppDrawerView
 
@@ -339,6 +152,12 @@ class DikcizHomeActivity : Activity() {
     // the declaring class; extracted handlers use these accessors.
     internal fun appDrawerInitialized(): Boolean =
         ::appDrawer.isInitialized
+
+    internal fun dockViewInitialized(): Boolean =
+        ::dockView.isInitialized
+
+    internal fun widgetContainerInitialized(): Boolean =
+        ::widgetContainer.isInitialized
 
     internal fun agentCardsContainerInitialized(): Boolean =
         ::agentCardsContainer.isInitialized
@@ -359,7 +178,7 @@ class DikcizHomeActivity : Activity() {
     /** Live placed suggestions widgets by widget id (0.68.0). */
     internal val suggestionsWidgetViews =
         mutableMapOf<String, DikcizSuggestionsWidgetView>()
-    private var lastSuggestionEntries:
+    internal var lastSuggestionEntries:
         List<DikcizSuggestionStripView.Entry> = emptyList()
     /** Live placed categories widgets by widget id (0.78.0). */
     internal val categoriesWidgetViews =
@@ -648,9 +467,9 @@ class DikcizHomeActivity : Activity() {
         }
     private var cataloguePrewarmGeneration: Int? = null
     internal val appIconCache by lazy { DikcizAppIconCache.shared(this) }
-    private val appCatalogueLock = Any()
-    private var cachedLaunchableApps: List<DikcizLaunchableApp>? = null
-    private val cachedAppGroupMembers = mutableMapOf<String, List<DikcizLaunchableApp>>()
+    internal val appCatalogueLock = Any()
+    internal var cachedLaunchableApps: List<DikcizLaunchableApp>? = null
+    internal val cachedAppGroupMembers = mutableMapOf<String, List<DikcizLaunchableApp>>()
     private var cachedWallpaperKey: String? = null
     private var cachedWallpaperBitmap: Bitmap? = null
     private var lastLoadedConfigurationFingerprints: Map<String, String>? = null
@@ -687,18 +506,18 @@ class DikcizHomeActivity : Activity() {
     // Elapsed-realtime milliseconds.
     private var homeVisibleSinceMilliseconds = 0L
     private var homeLastTouchMilliseconds = 0L
-    private var pendingDockRefresh: DockRefreshResult? = null
+    internal var pendingDockRefresh: DockRefreshResult? = null
     private val pendingOrderIdleRunnable = Runnable {
         applyPendingDockRefreshIfIdle()
     }
     /** Displayed category-section order by widget:section. */
     // Process-scope: a recreated activity must render the
     // order the owner last saw, not label order (0.87.0).
-    private val displayedCategoryOrder =
+    internal val displayedCategoryOrder =
         DikcizDisplayedOrderState.categoryOrder
     // Bumped on every package change; catalogue/group loads that started
     // before the change must not store their stale result afterwards.
-    private var appCatalogueGeneration = 0
+    internal var appCatalogueGeneration = 0
     private var renderedChromeShortcuts: List<DikcizChromeShortcut>? = null
     // dockShowLabels baked into the rendered entries; part of the
     // cache key (see dikcizChromeEntriesStale).
@@ -749,10 +568,10 @@ class DikcizHomeActivity : Activity() {
      * scanning usage on the main thread at tap time.
      */
     @Volatile
-    private var lastFrecencyScores: Map<String, Double> =
+    internal var lastFrecencyScores: Map<String, Double> =
         DikcizDisplayedOrderState.scores
     @Volatile
-    private var lastFrecencyPins: Map<String, Int> =
+    internal var lastFrecencyPins: Map<String, Int> =
         DikcizDisplayedOrderState.pins
     /**
      * Last computed search context multipliers by package.
@@ -765,7 +584,7 @@ class DikcizHomeActivity : Activity() {
      * instance (context then simply contributes no bonus).
      */
     @Volatile
-    private var lastContextByPackage: Map<String, Double> =
+    internal var lastContextByPackage: Map<String, Double> =
         emptyMap()
     internal var horizontalIndicatorEligible = false
     internal var verticalIndicatorEligible = false
@@ -6455,7 +6274,7 @@ class DikcizHomeActivity : Activity() {
         return ordered
     }
 
-    private fun refreshAppGroupTile(tile: AppGroupTile) {
+    internal fun refreshAppGroupTile(tile: AppGroupTile) {
         tile.applications = resolveAppGroupMembers(tile.widget.components)
         val hidden = homeConfiguration?.frecency?.hiddenPackages.orEmpty()
         val previewApplications = orderedGroupMembers(
@@ -9476,7 +9295,7 @@ class DikcizHomeActivity : Activity() {
      * discards the result (launchableApps re-checks), and a
      * second prewarm for the same generation is a no-op.
      */
-    private fun prewarmCatalogue() {
+    internal fun prewarmCatalogue() {
         val generation = synchronized(appCatalogueLock) {
             if (cachedLaunchableApps != null ||
                 cataloguePrewarmGeneration == appCatalogueGeneration
@@ -10118,29 +9937,6 @@ class DikcizHomeActivity : Activity() {
         val tintResourceID: Int,
         val semanticID: String,
     )
-
-    private fun applicationLabel(packageName: String): String? =
-        try {
-            packageManager.getApplicationLabel(
-                packageManager.getApplicationInfo(
-                    packageName, NO_PACKAGE_FLAGS,
-                ),
-            ).toString().trim().ifEmpty { null }
-        } catch (ignored: RuntimeException) {
-            null
-        }
-
-    private fun activityLabel(component: ComponentName): String? {
-        return try {
-            packageManager.getActivityInfo(component, NO_PACKAGE_FLAGS)
-                .loadLabel(packageManager)
-                .toString()
-                .trim()
-                .ifEmpty { null }
-        } catch (ignored: android.content.pm.PackageManager.NameNotFoundException) {
-            null
-        }
-    }
 
     /**
      * Connectivity tile tap: the flip is a multi-command
@@ -12340,7 +12136,7 @@ class DikcizHomeActivity : Activity() {
         publishAutomationUIRendered()
     }
 
-    private fun closeAppDrawer() {
+    internal fun closeAppDrawer() {
         if (!appDrawer.isOpen) {
             return
         }
@@ -14990,103 +14786,6 @@ class DikcizHomeActivity : Activity() {
         lastUnlockAutoSwitchMilliseconds = now
         updatePageSelection(animateTransition = false) { current ->
             current.copy(selectedPageID = decision.pageId)
-        }
-    }
-
-    internal fun launchExplicitComponent(
-        storedComponent: ComponentName,
-        source: DikcizLaunchSource = DikcizLaunchSource.Home,
-        rankShown: Int = -1,
-    ): Boolean {
-        // Resolve stored-component rot first: an update
-        // that renamed the launcher activity must not
-        // read as "not installed" while the package is
-        // present with a launchable activity.
-        val component = DikcizAppCatalogue
-            .resolveStoredComponent(
-                this, packageName, storedComponent,
-            )
-        if (component == null) {
-            dikcizLogger.warn(
-                EVENT_EXPLICIT_APP_LAUNCH_REJECTED,
-                mapOf(
-                    FIELD_REASON to REASON_ACTIVITY_UNAVAILABLE,
-                    FIELD_COMPONENT_PACKAGE to
-                        storedComponent.packageName,
-                ),
-            )
-            Toast.makeText(this, R.string.dikciz_unavailable_app, Toast.LENGTH_SHORT).show()
-            return false
-        }
-        try {
-            startTrackedActivity(
-                DikcizActivityLaunches.appIntent(component),
-            )
-            DikcizChangeFeed.appLaunched(
-                this, component.flattenToString(),
-                DikcizActorContext.current()?.effective?.label ?: "ownerUi:home",
-            )
-            recordLaunchEvent(
-                component.packageName, source,
-                rankShown = rankShown,
-            )
-            dikcizLogger.info(
-                EVENT_EXPLICIT_APP_LAUNCH_STARTED,
-                mapOf(
-                    FIELD_ACTION to DikcizAppActionType.Launch.persistedValue,
-                    FIELD_COMPONENT_PACKAGE to component.packageName,
-                ),
-            )
-            return true
-        } catch (exception: ActivityNotFoundException) {
-            dikcizLogger.warn(
-                EVENT_EXPLICIT_APP_LAUNCH_FAILED,
-                mapOf(
-                    FIELD_ERROR_CLASS to exception::class.java.simpleName,
-                    FIELD_COMPONENT_PACKAGE to component.packageName,
-                    FIELD_ERROR_SUMMARY to exception.message.orEmpty(),
-                ),
-            )
-            Toast.makeText(this, R.string.dikciz_unavailable_app, Toast.LENGTH_SHORT).show()
-            return false
-        } catch (exception: SecurityException) {
-            // Exported=false launcher activity: the explicit
-            // intent is refused, but the home app may start
-            // it through LauncherApps exactly as the system
-            // launcher does. Only a failure there is
-            // honestly "not installed".
-            val startedViaLauncherApps = runCatching {
-                val launcherApps = getSystemService(
-                    android.content.pm.LauncherApps::class.java,
-                ) ?: return@runCatching false
-                launcherApps.startMainActivity(
-                    component,
-                    android.os.Process.myUserHandle(),
-                    null, null,
-                )
-                true
-            }.getOrDefault(false)
-            if (startedViaLauncherApps) {
-                DikcizChangeFeed.appLaunched(
-                    this, component.flattenToString(),
-                    DikcizActorContext.current()
-                        ?.effective?.label ?: "ownerUi:home",
-                )
-                recordLaunchEvent(
-                    component.packageName, source,
-                    rankShown = rankShown,
-                )
-                return true
-            }
-            dikcizLogger.warn(
-                EVENT_EXPLICIT_APP_LAUNCH_FAILED,
-                mapOf(
-                    FIELD_ERROR_CLASS to exception::class.java.simpleName,
-                    FIELD_COMPONENT_PACKAGE to component.packageName,
-                ),
-            )
-            Toast.makeText(this, R.string.dikciz_unavailable_app, Toast.LENGTH_SHORT).show()
-            return false
         }
     }
 
