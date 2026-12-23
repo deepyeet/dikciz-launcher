@@ -145,11 +145,22 @@ android {
     namespace = project.property("APP_ID").toString()
 
     lint {
+        // 5A.2: correctness/security/performance/accessibility/
+        // RTL gate. app/lint.xml ignores human-reader rules
+        // (typography, wording, translation completeness) per
+        // the owner lint philosophy; warningsAsErrors makes
+        // every remaining new finding fail, and
+        // lint-baseline.xml (shrink-only, pinned by
+        // scripts/check-lint-baseline.py) captures the existing
+        // ones with no source edits. checkReleaseBuilds stays
+        // false: the gate variant is dikcizDebug via
+        // `make lint-native`; release/minified lint remains
+        // available manually (`make lint`).
         checkReleaseBuilds = false
         abortOnError = true
-        warningsAsErrors = false
+        warningsAsErrors = true
         baseline = file("lint-baseline.xml")
-        lintConfig = rootProject.file("lint.xml")
+        lintConfig = file("lint.xml")
     }
 
     bundle {

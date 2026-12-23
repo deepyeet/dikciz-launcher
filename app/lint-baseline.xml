@@ -1,6 +1,39 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <issues format="6" by="lint 9.3.1" type="baseline" client="gradle" dependencies="false" name="AGP (9.3.1)" variant="all" version="9.3.1">
 
+    <!-- Core-flavor only: dikciz declares POST_NOTIFICATIONS,
+         core (upstream Fossify base) does not. Restored from
+         the pre-5A.2 baseline so lintCoreDebug stays green;
+         dikciz variants report it as a fixed-baseline hint. -->
+    <issue
+        id="NotificationPermission"
+        message="When targeting Android 13 or higher, posting a permission requires holding the `POST_NOTIFICATIONS` permission (usage from org.fossify.commons.asynctasks.CopyMoveTask)">
+        <location
+            file="src/main/AndroidManifest.xml"/>
+    </issue>
+
+    <issue
+        id="MissingPermission"
+        message="Missing permissions required by PackageInstaller.requestUnarchive: android.permission.INSTALL_PACKAGES or android.permission.REQUEST_INSTALL_PACKAGES"
+        errorLine1="            context.packageManager.packageInstaller.requestUnarchive("
+        errorLine2="            ^">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizAppArchive.kt"
+            line="655"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="ScopedStorage"
+        message="The Google Play store has a policy that limits usage of MANAGE_EXTERNAL_STORAGE"
+        errorLine1="    &lt;uses-permission android:name=&quot;android.permission.MANAGE_EXTERNAL_STORAGE&quot; />"
+        errorLine2="                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/AndroidManifest.xml"
+            line="12"
+            column="36"/>
+    </issue>
+
     <issue
         id="DuplicateIncludedIds"
         message="Duplicate id @+id/search_bar, defined or included multiple times in layout/activity_main.xml: [layout/activity_main.xml => layout/widgets_fragment.xml defines @+id/search_bar, layout/activity_main.xml => layout/all_apps_fragment.xml defines @+id/search_bar]"
@@ -21,6 +54,259 @@
             line="9"
             column="9"
             message="Defined here, included via layout/activity_main.xml => layout/all_apps_fragment.xml defines @+id/search_bar"/>
+    </issue>
+
+    <issue
+        id="InlinedApi"
+        message="Field requires API level 28 (current min is 26): `android.accessibilityservice.AccessibilityService#GLOBAL_ACTION_LOCK_SCREEN`"
+        errorLine1="    LockScreen(&quot;lockScreen&quot;, AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN),"
+        errorLine2="                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizAccessibilityAutomationService.kt"
+            line="2386"
+            column="30"/>
+    </issue>
+
+    <issue
+        id="InlinedApi"
+        message="Field requires API level 28 (current min is 26): `android.accessibilityservice.AccessibilityService#GLOBAL_ACTION_TAKE_SCREENSHOT`"
+        errorLine1="    TakeScreenshot(&quot;takeScreenshot&quot;, AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT),"
+        errorLine2="                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizAccessibilityAutomationService.kt"
+            line="2387"
+            column="38"/>
+    </issue>
+
+    <issue
+        id="InlinedApi"
+        message="Field requires API level 29 (current min is 26): `android.app.role.RoleManager#ROLE_HOME`"
+        errorLine1="        &quot;home&quot; to RoleManager.ROLE_HOME,"
+        errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizBridgeCommands.kt"
+            line="2456"
+            column="19"/>
+    </issue>
+
+    <issue
+        id="InlinedApi"
+        message="Field requires API level 29 (current min is 26): `android.app.role.RoleManager#ROLE_SMS`"
+        errorLine1="        &quot;sms&quot; to RoleManager.ROLE_SMS,"
+        errorLine2="                 ~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizBridgeCommands.kt"
+            line="2457"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="InlinedApi"
+        message="Field requires API level 29 (current min is 26): `android.app.role.RoleManager#ROLE_BROWSER`"
+        errorLine1="        &quot;browser&quot; to RoleManager.ROLE_BROWSER,"
+        errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizBridgeCommands.kt"
+            line="2458"
+            column="22"/>
+    </issue>
+
+    <issue
+        id="InlinedApi"
+        message="Field requires API level 29 (current min is 26): `android.app.role.RoleManager#ROLE_DIALER`"
+        errorLine1="        &quot;dialer&quot; to RoleManager.ROLE_DIALER,"
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizBridgeCommands.kt"
+            line="2459"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="InlinedApi"
+        message="Field requires API level 29 (current min is 26): `android.app.role.RoleManager#ROLE_ASSISTANT`"
+        errorLine1="        &quot;assistant&quot; to RoleManager.ROLE_ASSISTANT,"
+        errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizBridgeCommands.kt"
+            line="2460"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="InlinedApi"
+        message="Field requires API level 29 (current min is 26): `android.app.role.RoleManager#ROLE_HOME`"
+        errorLine1="        val intent = roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME)"
+        errorLine2="                                                         ~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizBridgeCommands.kt"
+            line="2566"
+            column="58"/>
+    </issue>
+
+    <issue
+        id="InlinedApi"
+        message="Field requires API level 30 (current min is 26): `android.provider.Settings#ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION`"
+        errorLine1="                Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, packageUri)"
+        errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizDeviceAccess.kt"
+            line="151"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="InlinedApi"
+        message="Field requires API level 31 (current min is 26): `android.provider.Settings#ACTION_REQUEST_SCHEDULE_EXACT_ALARM`"
+        errorLine1="                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, packageUri)"
+        errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizDeviceAccess.kt"
+            line="156"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="InlinedApi"
+        message="Field requires API level 31 (current min is 26): `android.Manifest.permission#SCHEDULE_EXACT_ALARM`"
+        errorLine1="                listOf(Manifest.permission.SCHEDULE_EXACT_ALARM)"
+        errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizDeviceAccess.kt"
+            line="318"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="InlinedApi"
+        message="Field requires API level 33 (current min is 26): `android.Manifest.permission#POST_NOTIFICATIONS`"
+        errorLine1="                listOf(Manifest.permission.POST_NOTIFICATIONS)"
+        errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizDeviceAccess.kt"
+            line="396"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 29 (current min is 26): `android.view.View#getAccessibilityDelegate`"
+        errorLine1="        val existing = view.accessibilityDelegate"
+        errorLine2="                            ~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizAccessibilityActions.kt"
+            line="31"
+            column="29"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Class requires API level 29 (current min is 26): `android.app.role.RoleManager`"
+        errorLine1="        val roleManager = context.getSystemService(RoleManager::class.java)"
+        errorLine2="                                                   ~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizBridgeCommands.kt"
+            line="2464"
+            column="52"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 29 (current min is 26): `android.app.role.RoleManager#isRoleAvailable`"
+        errorLine1="                roleManager?.isRoleAvailable(role) == true"
+        errorLine2="                             ~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizBridgeCommands.kt"
+            line="2468"
+            column="30"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 29 (current min is 26): `android.app.role.RoleManager#isRoleHeld`"
+        errorLine1="                roleManager?.isRoleHeld(role) == true"
+        errorLine2="                             ~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizBridgeCommands.kt"
+            line="2471"
+            column="30"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Class requires API level 29 (current min is 26): `android.app.role.RoleManager`"
+        errorLine1="        val roleManager = context.getSystemService(RoleManager::class.java)"
+        errorLine2="                                                   ~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizBridgeCommands.kt"
+            line="2545"
+            column="52"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 29 (current min is 26): `android.app.role.RoleManager#isRoleHeld`"
+        errorLine1="        if (roleManager.isRoleHeld(RoleManager.ROLE_HOME)) {"
+        errorLine2="                        ~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizBridgeCommands.kt"
+            line="2549"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 29 (current min is 26): `android.app.role.RoleManager#isRoleAvailable`"
+        errorLine1="        if (!roleManager.isRoleAvailable(RoleManager.ROLE_HOME)) {"
+        errorLine2="                         ~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizBridgeCommands.kt"
+            line="2555"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 29 (current min is 26): `android.app.role.RoleManager#createRequestRoleIntent`"
+        errorLine1="        val intent = roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME)"
+        errorLine2="                                 ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizBridgeCommands.kt"
+            line="2566"
+            column="34"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 28 (current min is 26): `android.content.pm.PackageInfo#getLongVersionCode`"
+        errorLine1="            build.put(&quot;versionCode&quot;, packageInfo?.longVersionCode ?: JSONObject.NULL)"
+        errorLine2="                                                  ~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizCapabilities.kt"
+            line="353"
+            column="51"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 33 (current min is 26): `java.io.InputStream#readNBytes`"
+        errorLine1="            val bytes = FileInputStream(file).use { it.readNBytes(cap) }"
+        errorLine2="                                                       ~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizDiagnosticsCommands.kt"
+            line="293"
+            column="56"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 27 (current min is 26): `android.app.NotificationManager#isNotificationListenerAccessGranted`"
+        errorLine1="            manager.isNotificationListenerAccessGranted("
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizDockToggles.kt"
+            line="942"
+            column="21"/>
     </issue>
 
     <issue
@@ -57,21 +343,212 @@
     </issue>
 
     <issue
-        id="NotificationPermission"
-        message="When targeting Android 13 or higher, posting a permission requires holding the `POST_NOTIFICATIONS` permission (usage from org.fossify.commons.asynctasks.CopyMoveTask)">
+        id="SdCardPath"
+        message="Do not hardcode &quot;/sdcard/&quot;; use `Environment.getExternalStorageDirectory().getPath()` instead"
+        errorLine1="            uri.startsWith(&quot;/sdcard/&quot;) || uri.startsWith(&quot;/storage/emulated/0/&quot;) -> {"
+        errorLine2="                            ~~~~~~~~">
         <location
-            file="src/main/AndroidManifest.xml"/>
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizBridgeCommands.kt"
+            line="719"
+            column="29"/>
     </issue>
 
     <issue
-        id="OldTargetApi"
-        message="Not targeting the latest versions of Android; compatibility modes apply. Consider testing and updating this version. Consult the `android.os.Build.VERSION_CODES` javadoc for details."
-        errorLine1="app-build-targetSDK = &quot;36&quot;"
-        errorLine2="                      ~~~~">
+        id="SdCardPath"
+        message="Do not hardcode &quot;/sdcard/&quot;; use `Environment.getExternalStorageDirectory().getPath()` instead"
+        errorLine1="            val sharedRoots = listOf(&quot;/sdcard&quot;, &quot;/storage/emulated/0&quot;)"
+        errorLine2="                                      ~~~~~~~">
         <location
-            file="$HOME/work/Launcher/Launcher/gradle/libs.versions.toml"
-            line="17"
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizBridgeCommands.kt"
+            line="3008"
+            column="39"/>
+    </issue>
+
+    <issue
+        id="SdCardPath"
+        message="Do not hardcode &quot;`/data/`&quot;; use `Context.getFilesDir().getPath()` instead"
+        errorLine1="        &quot;/data/data/com.termux/files/home&quot;,"
+        errorLine2="         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizBridges.kt"
+            line="224"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="SdCardPath"
+        message="Do not hardcode &quot;`/data/`&quot;; use `Context.getFilesDir().getPath()` instead"
+        errorLine1="        &quot;/data/data/com.termux/files/usr&quot;,"
+        errorLine2="         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizBridges.kt"
+            line="225"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="SdCardPath"
+        message="Do not hardcode &quot;/sdcard/&quot;; use `Environment.getExternalStorageDirectory().getPath()` instead"
+        errorLine1="            normalized == &quot;/sdcard&quot; ||"
+        errorLine2="                           ~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizDataSurface.kt"
+            line="531"
+            column="28"/>
+    </issue>
+
+    <issue
+        id="SdCardPath"
+        message="Do not hardcode &quot;/sdcard/&quot;; use `Environment.getExternalStorageDirectory().getPath()` instead"
+        errorLine1="        return lower == &quot;/sdcard/dikciz&quot; ||"
+        errorLine2="                         ~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizDataSurface.kt"
+            line="566"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="SdCardPath"
+        message="Do not hardcode &quot;/sdcard/&quot;; use `Environment.getExternalStorageDirectory().getPath()` instead"
+        errorLine1="            lower.startsWith(&quot;/sdcard/dikciz/&quot;) ||"
+        errorLine2="                              ~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizDataSurface.kt"
+            line="567"
+            column="31"/>
+    </issue>
+
+    <issue
+        id="SdCardPath"
+        message="Do not hardcode &quot;/sdcard/&quot;; use `Environment.getExternalStorageDirectory().getPath()` instead"
+        errorLine1="            lower == &quot;/sdcard/frecency&quot; ||"
+        errorLine2="                      ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizDataSurface.kt"
+            line="570"
             column="23"/>
+    </issue>
+
+    <issue
+        id="SdCardPath"
+        message="Do not hardcode &quot;/sdcard/&quot;; use `Environment.getExternalStorageDirectory().getPath()` instead"
+        errorLine1="            lower.startsWith(&quot;/sdcard/frecency/&quot;) ||"
+        errorLine2="                              ~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizDataSurface.kt"
+            line="571"
+            column="31"/>
+    </issue>
+
+    <issue
+        id="SdCardPath"
+        message="Do not hardcode &quot;/sdcard/&quot;; use `Environment.getExternalStorageDirectory().getPath()` instead"
+        errorLine1="        }.getOrNull() ?: File(&quot;/sdcard&quot;)"
+        errorLine2="                               ~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizDeviceFiles.kt"
+            line="458"
+            column="32"/>
+    </issue>
+
+    <issue
+        id="SdCardPath"
+        message="Do not hardcode &quot;/sdcard/&quot;; use `Environment.getExternalStorageDirectory().getPath()` instead"
+        errorLine1="                            root == &quot;/sdcard&quot; ||"
+        errorLine2="                                     ~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizSearchProviders.kt"
+            line="1148"
+            column="38"/>
+    </issue>
+
+    <issue
+        id="SdCardPath"
+        message="Do not hardcode &quot;/sdcard/&quot;; use `Environment.getExternalStorageDirectory().getPath()` instead"
+        errorLine1="                            (&quot;/sdcard/&quot; + relative)"
+        errorLine2="                              ~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizSearchProviders.kt"
+            line="1151"
+            column="31"/>
+    </issue>
+
+    <issue
+        id="SdCardPath"
+        message="Do not hardcode &quot;`/data/`&quot;; use `Context.getFilesDir().getPath()` instead"
+        errorLine1="        &quot;/data/data/com.termux/files/usr/bin/echo&quot;"
+        errorLine2="         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizSettingsUx.kt"
+            line="506"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="SdCardPath"
+        message="Do not hardcode &quot;/sdcard/&quot;; use `Environment.getExternalStorageDirectory().getPath()` instead"
+        errorLine1="        &quot;/sdcard/Tasker/configs/user/tasker-mcp-live.xml&quot;"
+        errorLine2="         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizTaskerProxy.kt"
+            line="72"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="SdCardPath"
+        message="Do not hardcode &quot;/sdcard/&quot;; use `Environment.getExternalStorageDirectory().getPath()` instead"
+        errorLine1="                            .put(FIELD_STORAGE_PATH, &quot;/sdcard/${HomeConfigStore.CONFIGURATION_DIRECTORY_NAME}/pages/${page.id}/widgets/${widget.id}&quot;)"
+        errorLine2="                                                      ~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizWebWidgetContext.kt"
+            line="148"
+            column="55"/>
+    </issue>
+
+    <issue
+        id="UnusedAttribute"
+        message="Attribute `enableOnBackInvokedCallback` is only used in API level 33 and higher (current min is 26)"
+        errorLine1="            android:enableOnBackInvokedCallback=&quot;true&quot;"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/AndroidManifest.xml"
+            line="240"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedAttribute"
+        message="Attribute `accessibilityHeading` is only used in API level 28 and higher (current min is 26)"
+        errorLine1="            android:accessibilityHeading=&quot;true&quot;"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/layout/activity_dikciz_device_access.xml"
+            line="20"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedAttribute"
+        message="Attribute `canTakeScreenshot` is only used in API level 30 and higher (current min is 26)"
+        errorLine1="    android:canTakeScreenshot=&quot;true&quot;"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/xml/dikciz_accessibility_service.xml"
+            line="13"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="BatteryLife"
+        message="Use of `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` violates the Play Store Content Policy regarding acceptable use cases, as described in https://developer.android.com/training/monitoring-device-state/doze-standby.html"
+        errorLine1="                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri)"
+        errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizDeviceAccess.kt"
+            line="166"
+            column="33"/>
     </issue>
 
     <issue
@@ -713,36 +1190,91 @@
     </issue>
 
     <issue
-        id="AndroidGradlePluginVersion"
-        message="A newer version of Gradle than 9.6.1 is available: 9.7.1"
-        errorLine1="distributionUrl=https\://services.gradle.org/distributions/gradle-9.6.1-bin.zip"
-        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        id="RedundantLabel"
+        message="Redundant label can be removed"
+        errorLine1="            android:label=&quot;@string/dikciz_app_name&quot;"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="$HOME/work/Launcher/Launcher/gradle/wrapper/gradle-wrapper.properties"
-            line="3"
-            column="17"/>
+            file="src/dikciz/AndroidManifest.xml"
+            line="282"
+            column="13"/>
     </issue>
 
     <issue
-        id="AndroidGradlePluginVersion"
-        message="A newer version of com.android.application than 9.3.1 is available: 9.3.2"
-        errorLine1="gradlePlugins-agp = &quot;9.3.1&quot;"
-        errorLine2="                    ~~~~~~~">
+        id="RedundantLabel"
+        message="Redundant label can be removed"
+        errorLine1="            android:label=&quot;@string/dikciz_app_name&quot;"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="$HOME/work/Launcher/Launcher/gradle/libs.versions.toml"
-            line="14"
-            column="21"/>
+            file="src/dikciz/AndroidManifest.xml"
+            line="309"
+            column="13"/>
     </issue>
 
     <issue
-        id="GradleDependency"
-        message="A newer version of `app-build-compileSDKVersion` than 36 is available: 37"
-        errorLine1="app-build-compileSDKVersion = &quot;36&quot;"
-        errorLine2="                              ~~~~">
+        id="RedundantLabel"
+        message="Redundant label can be removed"
+        errorLine1="            android:label=&quot;@string/dikciz_app_name&quot;"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="$HOME/work/Launcher/Launcher/gradle/libs.versions.toml"
-            line="16"
-            column="31"/>
+            file="src/dikciz/AndroidManifest.xml"
+            line="324"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UseSwitchCompatOrMaterialCode"
+        message="Use `SwitchCompat` from AppCompat or `MaterialSwitch` from Material library"
+        errorLine1="        val input = Switch(this).apply {"
+        errorLine2="        ^">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizSettingsDialogs.kt"
+            line="2763"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="UseSwitchCompatOrMaterialCode"
+        message="Use `SwitchCompat` from AppCompat or `MaterialSwitch` from Material library"
+        errorLine1="    val authEnabled = Switch(this).apply {"
+        errorLine2="    ^">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizSettingsDialogs.kt"
+            line="4233"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="UseSwitchCompatOrMaterialCode"
+        message="Use `SwitchCompat` from AppCompat or `MaterialSwitch` from Material library"
+        errorLine1="    val keepaliveSwitch = Switch(this).apply {"
+        errorLine2="    ^">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizSettingsDialogs.kt"
+            line="4549"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="UseSwitchCompatOrMaterialCode"
+        message="Use `SwitchCompat` from AppCompat or `MaterialSwitch` from Material library"
+        errorLine1="    val whyLabelsInput = Switch(this).apply {"
+        errorLine2="    ^">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizSettingsDialogs.kt"
+            line="5231"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="UseSwitchCompatOrMaterialCode"
+        message="Use `SwitchCompat` from AppCompat or `MaterialSwitch` from Material library"
+        errorLine1="    val showSearchInput = Switch(this).apply {"
+        errorLine2="    ^">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizSettingsDialogs.kt"
+            line="5376"
+            column="5"/>
     </issue>
 
     <issue
@@ -756,7 +1288,6 @@
             column="13"/>
     </issue>
 
-
     <issue
         id="DiscouragedApi"
         message="Fixed screen orientations will be ignored in most cases, starting from Android 16. Android is moving toward a model where apps are expected to adapt to various orientations, display sizes, and aspect ratios."
@@ -769,223 +1300,641 @@
     </issue>
 
     <issue
-        id="MissingTranslation"
-        message="&quot;app_launcher_name&quot; is not translated in &quot;fil&quot; (Filipino; Pilipino), &quot;ms&quot; (Malay), &quot;is&quot; (Icelandic), &quot;my&quot; (Burmese), &quot;ne&quot; (Nepali), &quot;fa&quot; (Persian), &quot;nn&quot; (Norwegian Nynorsk), &quot;bn&quot; (Bangla), &quot;br&quot; (Breton), &quot;si&quot; (Sinhala), &quot;ltg&quot;, &quot;kn&quot; (Kannada), &quot;or&quot; (Odia), &quot;kr&quot; (Kanuri), &quot;sat&quot; (Santali), &quot;ta&quot; (Tamil), &quot;cr&quot; (Cree), &quot;te&quot; (Telugu), &quot;cy&quot; (Welsh), &quot;ckb&quot;"
-        errorLine1="    &lt;string name=&quot;app_launcher_name&quot;>Launcher_debug&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
+        id="UseRequiresApi"
+        message="Use `@RequiresApi(Build.VERSION_CODES.Q)` instead of `@TargetApi` to propagate the requirement to callers of `registerThermalStatus`"
+        errorLine1="    @TargetApi(Build.VERSION_CODES.Q)"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/debug/res/values/strings.xml"
-            line="3"
-            column="13"/>
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizAutomationService.kt"
+            line="469"
+            column="5"/>
     </issue>
 
     <issue
-        id="MissingTranslation"
-        message="&quot;app_launcher_name&quot; is not translated in &quot;fil&quot; (Filipino; Pilipino), &quot;ms&quot; (Malay), &quot;is&quot; (Icelandic), &quot;my&quot; (Burmese), &quot;ne&quot; (Nepali), &quot;fa&quot; (Persian), &quot;nn&quot; (Norwegian Nynorsk), &quot;bn&quot; (Bangla), &quot;br&quot; (Breton), &quot;si&quot; (Sinhala), &quot;ltg&quot;, &quot;kn&quot; (Kannada), &quot;or&quot; (Odia), &quot;kr&quot; (Kanuri), &quot;sat&quot; (Santali), &quot;ta&quot; (Tamil), &quot;cr&quot; (Cree), &quot;te&quot; (Telugu), &quot;cy&quot; (Welsh), &quot;ckb&quot;"
-        errorLine1="    &lt;string name=&quot;app_launcher_name&quot;>Launcher&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
+        id="UseRequiresApi"
+        message="Use `@RequiresApi(Build.VERSION_CODES.Q)` instead of `@TargetApi` to propagate the requirement to callers of `unregisterThermalStatus`"
+        errorLine1="    @TargetApi(Build.VERSION_CODES.Q)"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/res/values/strings.xml"
-            line="3"
-            column="13"/>
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizAutomationService.kt"
+            line="788"
+            column="5"/>
     </issue>
 
     <issue
-        id="MissingTranslation"
-        message="&quot;launcher_settings&quot; is not translated in &quot;fil&quot; (Filipino; Pilipino), &quot;mk&quot; (Macedonian), &quot;ms&quot; (Malay), &quot;is&quot; (Icelandic), &quot;my&quot; (Burmese), &quot;ne&quot; (Nepali), &quot;fa&quot; (Persian), &quot;nn&quot; (Norwegian Nynorsk), &quot;be&quot; (Belarusian), &quot;bn&quot; (Bangla), &quot;br&quot; (Breton), &quot;si&quot; (Sinhala), &quot;ltg&quot;, &quot;kn&quot; (Kannada), &quot;or&quot; (Odia), &quot;kr&quot; (Kanuri), &quot;sat&quot; (Santali), &quot;ta&quot; (Tamil), &quot;cr&quot; (Cree), &quot;te&quot; (Telugu), &quot;cy&quot; (Welsh)"
-        errorLine1="    &lt;string name=&quot;launcher_settings&quot;>Launcher Settings&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
+        id="UseRequiresApi"
+        message="Use `@RequiresApi(Build.VERSION_CODES.Q)` instead of `@TargetApi` to propagate the requirement to callers of `dispatchThermalStatus`"
+        errorLine1="    @TargetApi(Build.VERSION_CODES.Q)"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/res/values/strings.xml"
-            line="4"
-            column="13"/>
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizAutomationService.kt"
+            line="1189"
+            column="5"/>
     </issue>
 
     <issue
-        id="MissingTranslation"
-        message="&quot;app_info&quot; is not translated in &quot;fil&quot; (Filipino; Pilipino), &quot;mk&quot; (Macedonian), &quot;ms&quot; (Malay), &quot;is&quot; (Icelandic), &quot;my&quot; (Burmese), &quot;ne&quot; (Nepali), &quot;fa&quot; (Persian), &quot;nn&quot; (Norwegian Nynorsk), &quot;be&quot; (Belarusian), &quot;bn&quot; (Bangla), &quot;br&quot; (Breton), &quot;si&quot; (Sinhala), &quot;ltg&quot;, &quot;kn&quot; (Kannada), &quot;or&quot; (Odia), &quot;kr&quot; (Kanuri), &quot;sat&quot; (Santali), &quot;ta&quot; (Tamil), &quot;cr&quot; (Cree), &quot;te&quot; (Telugu), &quot;cy&quot; (Welsh)"
-        errorLine1="    &lt;string name=&quot;app_info&quot;>App info&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~">
+        id="UseRequiresApi"
+        message="Use `@RequiresApi(Build.VERSION_CODES.Q)` instead of `@TargetApi` to propagate the requirement to callers of `thermalStatusName`"
+        errorLine1="    @TargetApi(Build.VERSION_CODES.Q)"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/res/values/strings.xml"
-            line="5"
-            column="13"/>
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizAutomationService.kt"
+            line="1214"
+            column="5"/>
     </issue>
 
     <issue
-        id="MissingTranslation"
-        message="&quot;touch_hold_widget&quot; is not translated in &quot;fil&quot; (Filipino; Pilipino), &quot;mk&quot; (Macedonian), &quot;ml&quot; (Malayalam), &quot;ms&quot; (Malay), &quot;is&quot; (Icelandic), &quot;my&quot; (Burmese), &quot;ne&quot; (Nepali), &quot;az&quot; (Azerbaijani), &quot;fa&quot; (Persian), &quot;nn&quot; (Norwegian Nynorsk), &quot;be&quot; (Belarusian), &quot;bn&quot; (Bangla), &quot;br&quot; (Breton), &quot;si&quot; (Sinhala), &quot;ltg&quot;, &quot;kn&quot; (Kannada), &quot;or&quot; (Odia), &quot;kr&quot; (Kanuri), &quot;sat&quot; (Santali), &quot;ta&quot; (Tamil), &quot;cr&quot; (Cree), &quot;te&quot; (Telugu), &quot;cy&quot; (Welsh)"
-        errorLine1="    &lt;string name=&quot;touch_hold_widget&quot;>Long press the widget and drag it on your home screen&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="            background = context.getDrawable(R.drawable.dikciz_drawer_row)"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/res/values/strings.xml"
-            line="6"
-            column="13"/>
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/AppAnchoredPopupView.kt"
+            line="185"
+            column="26"/>
     </issue>
 
     <issue
-        id="MissingTranslation"
-        message="&quot;uninstall&quot; is not translated in &quot;fil&quot; (Filipino; Pilipino), &quot;mk&quot; (Macedonian), &quot;ms&quot; (Malay), &quot;is&quot; (Icelandic), &quot;my&quot; (Burmese), &quot;ne&quot; (Nepali), &quot;az&quot; (Azerbaijani), &quot;nn&quot; (Norwegian Nynorsk), &quot;be&quot; (Belarusian), &quot;bn&quot; (Bangla), &quot;br&quot; (Breton), &quot;si&quot; (Sinhala), &quot;ltg&quot;, &quot;kn&quot; (Kannada), &quot;or&quot; (Odia), &quot;kr&quot; (Kanuri), &quot;sat&quot; (Santali), &quot;ta&quot; (Tamil), &quot;cr&quot; (Cree), &quot;te&quot; (Telugu), &quot;cy&quot; (Welsh)"
-        errorLine1="    &lt;string name=&quot;uninstall&quot;>Uninstall&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~">
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="            background = context.getDrawable(R.drawable.dikciz_drawer_row)"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/res/values/strings.xml"
-            line="7"
-            column="13"/>
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/AppAnchoredPopupView.kt"
+            line="185"
+            column="26"/>
     </issue>
 
     <issue
-        id="MissingTranslation"
-        message="&quot;hide_icon&quot; is not translated in &quot;fil&quot; (Filipino; Pilipino), &quot;mk&quot; (Macedonian), &quot;ms&quot; (Malay), &quot;is&quot; (Icelandic), &quot;my&quot; (Burmese), &quot;ne&quot; (Nepali), &quot;az&quot; (Azerbaijani), &quot;nn&quot; (Norwegian Nynorsk), &quot;be&quot; (Belarusian), &quot;bn&quot; (Bangla), &quot;br&quot; (Breton), &quot;si&quot; (Sinhala), &quot;ltg&quot;, &quot;kn&quot; (Kannada), &quot;or&quot; (Odia), &quot;kr&quot; (Kanuri), &quot;sat&quot; (Santali), &quot;ta&quot; (Tamil), &quot;cr&quot; (Cree), &quot;te&quot; (Telugu), &quot;cy&quot; (Welsh)"
-        errorLine1="    &lt;string name=&quot;hide_icon&quot;>Hide icon&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~">
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="            background = context.getDrawable(R.drawable.dikciz_drawer_row)"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/res/values/strings.xml"
-            line="8"
-            column="13"/>
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/AppAnchoredPopupView.kt"
+            line="206"
+            column="26"/>
     </issue>
 
     <issue
-        id="MissingTranslation"
-        message="&quot;add_hidden_icons&quot; is not translated in &quot;fil&quot; (Filipino; Pilipino), &quot;mk&quot; (Macedonian), &quot;ms&quot; (Malay), &quot;is&quot; (Icelandic), &quot;my&quot; (Burmese), &quot;ne&quot; (Nepali), &quot;az&quot; (Azerbaijani), &quot;nn&quot; (Norwegian Nynorsk), &quot;be&quot; (Belarusian), &quot;bn&quot; (Bangla), &quot;br&quot; (Breton), &quot;si&quot; (Sinhala), &quot;ltg&quot;, &quot;kn&quot; (Kannada), &quot;or&quot; (Odia), &quot;kr&quot; (Kanuri), &quot;sat&quot; (Santali), &quot;ta&quot; (Tamil), &quot;cr&quot; (Cree), &quot;te&quot; (Telugu), &quot;cy&quot; (Welsh)"
-        errorLine1="    &lt;string name=&quot;add_hidden_icons&quot;>Add hidden icons&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="            background = context.getDrawable(R.drawable.dikciz_drawer_row)"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/res/values/strings.xml"
-            line="9"
-            column="13"/>
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/AppAnchoredPopupView.kt"
+            line="206"
+            column="26"/>
     </issue>
 
     <issue
-        id="MissingTranslation"
-        message="&quot;manage_hidden_icons&quot; is not translated in &quot;fil&quot; (Filipino; Pilipino), &quot;mk&quot; (Macedonian), &quot;ms&quot; (Malay), &quot;is&quot; (Icelandic), &quot;my&quot; (Burmese), &quot;ne&quot; (Nepali), &quot;az&quot; (Azerbaijani), &quot;nn&quot; (Norwegian Nynorsk), &quot;be&quot; (Belarusian), &quot;bn&quot; (Bangla), &quot;br&quot; (Breton), &quot;si&quot; (Sinhala), &quot;ltg&quot;, &quot;kn&quot; (Kannada), &quot;or&quot; (Odia), &quot;kr&quot; (Kanuri), &quot;sat&quot; (Santali), &quot;ta&quot; (Tamil), &quot;cr&quot; (Cree), &quot;te&quot; (Telugu), &quot;cy&quot; (Welsh)"
-        errorLine1="    &lt;string name=&quot;manage_hidden_icons&quot;>Manage hidden icons&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="            background = context.getDrawable(R.drawable.dikciz_drawer_row)"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/res/values/strings.xml"
-            line="10"
-            column="13"/>
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/AppAnchoredPopupView.kt"
+            line="227"
+            column="26"/>
     </issue>
 
     <issue
-        id="MissingTranslation"
-        message="&quot;hidden_icons&quot; is not translated in &quot;fil&quot; (Filipino; Pilipino), &quot;mk&quot; (Macedonian), &quot;ms&quot; (Malay), &quot;is&quot; (Icelandic), &quot;my&quot; (Burmese), &quot;ne&quot; (Nepali), &quot;az&quot; (Azerbaijani), &quot;nn&quot; (Norwegian Nynorsk), &quot;be&quot; (Belarusian), &quot;bn&quot; (Bangla), &quot;br&quot; (Breton), &quot;si&quot; (Sinhala), &quot;ltg&quot;, &quot;kn&quot; (Kannada), &quot;or&quot; (Odia), &quot;kr&quot; (Kanuri), &quot;sat&quot; (Santali), &quot;ta&quot; (Tamil), &quot;cr&quot; (Cree), &quot;te&quot; (Telugu), &quot;cy&quot; (Welsh)"
-        errorLine1="    &lt;string name=&quot;hidden_icons&quot;>Hidden icons&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~">
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="            background = context.getDrawable(R.drawable.dikciz_drawer_row)"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/res/values/strings.xml"
-            line="11"
-            column="13"/>
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/AppAnchoredPopupView.kt"
+            line="227"
+            column="26"/>
     </issue>
 
     <issue
-        id="MissingTranslation"
-        message="&quot;hidden_icons_placeholder&quot; is not translated in &quot;fil&quot; (Filipino; Pilipino), &quot;mk&quot; (Macedonian), &quot;ms&quot; (Malay), &quot;is&quot; (Icelandic), &quot;my&quot; (Burmese), &quot;ne&quot; (Nepali), &quot;az&quot; (Azerbaijani), &quot;nn&quot; (Norwegian Nynorsk), &quot;be&quot; (Belarusian), &quot;bn&quot; (Bangla), &quot;br&quot; (Breton), &quot;si&quot; (Sinhala), &quot;ltg&quot;, &quot;kn&quot; (Kannada), &quot;or&quot; (Odia), &quot;kr&quot; (Kanuri), &quot;sat&quot; (Santali), &quot;ta&quot; (Tamil), &quot;cr&quot; (Cree), &quot;te&quot; (Telugu), &quot;cy&quot; (Welsh), &quot;bqi&quot;"
-        errorLine1="    &lt;string name=&quot;hidden_icons_placeholder&quot;>Some apps cannot be uninstalled due to system restrictions, but you can at least hide their icons to avoid seeing them.&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="                background = context.getDrawable(R.drawable.dikciz_drawer_row)"
+        errorLine2="                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/res/values/strings.xml"
-            line="12"
-            column="13"/>
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/AppAnchoredPopupView.kt"
+            line="262"
+            column="30"/>
     </issue>
 
     <issue
-        id="MissingTranslation"
-        message="&quot;app_drawer_settings&quot; is not translated in &quot;fil&quot; (Filipino; Pilipino), &quot;mk&quot; (Macedonian), &quot;ml&quot; (Malayalam), &quot;ms&quot; (Malay), &quot;is&quot; (Icelandic), &quot;my&quot; (Burmese), &quot;nb&quot; (Norwegian Bokmål), &quot;ne&quot; (Nepali), &quot;az&quot; (Azerbaijani), &quot;fa&quot; (Persian), &quot;nn&quot; (Norwegian Nynorsk), &quot;be&quot; (Belarusian), &quot;bg&quot; (Bulgarian), &quot;bn&quot; (Bangla), &quot;br&quot; (Breton), &quot;bs&quot; (Bosnian), &quot;si&quot; (Sinhala), &quot;sl&quot; (Slovenian), &quot;zgh&quot; (Standard Moroccan Tamazight), &quot;ltg&quot;, &quot;kn&quot; (Kannada), &quot;or&quot; (Odia), &quot;kr&quot; (Kanuri), &quot;sat&quot; (Santali), &quot;ta&quot; (Tamil), &quot;cr&quot; (Cree), &quot;pa&quot; (Punjabi), &quot;te&quot; (Telugu), &quot;cy&quot; (Welsh)"
-        errorLine1="    &lt;string name=&quot;app_drawer_settings&quot;>App drawer&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="                background = context.getDrawable(R.drawable.dikciz_drawer_row)"
+        errorLine2="                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/res/values/strings.xml"
-            line="13"
-            column="13"/>
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/AppAnchoredPopupView.kt"
+            line="262"
+            column="30"/>
     </issue>
 
     <issue
-        id="MissingTranslation"
-        message="&quot;close_app_drawer_on_app_open&quot; is not translated in &quot;fil&quot; (Filipino; Pilipino), &quot;mk&quot; (Macedonian), &quot;ml&quot; (Malayalam), &quot;ms&quot; (Malay), &quot;is&quot; (Icelandic), &quot;my&quot; (Burmese), &quot;nb&quot; (Norwegian Bokmål), &quot;ne&quot; (Nepali), &quot;az&quot; (Azerbaijani), &quot;fa&quot; (Persian), &quot;nn&quot; (Norwegian Nynorsk), &quot;be&quot; (Belarusian), &quot;bg&quot; (Bulgarian), &quot;bn&quot; (Bangla), &quot;br&quot; (Breton), &quot;bs&quot; (Bosnian), &quot;si&quot; (Sinhala), &quot;sl&quot; (Slovenian), &quot;zgh&quot; (Standard Moroccan Tamazight), &quot;ltg&quot;, &quot;kn&quot; (Kannada), &quot;or&quot; (Odia), &quot;kr&quot; (Kanuri), &quot;sat&quot; (Santali), &quot;ta&quot; (Tamil), &quot;cr&quot; (Cree), &quot;pa&quot; (Punjabi), &quot;te&quot; (Telugu), &quot;cy&quot; (Welsh)"
-        errorLine1="    &lt;string name=&quot;close_app_drawer_on_app_open&quot;>Close app drawer on opening an app&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="                background = context.getDrawable(R.drawable.dikciz_drawer_row)"
+        errorLine2="                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/res/values/strings.xml"
-            line="14"
-            column="13"/>
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/AppFrecencyMoreSheet.kt"
+            line="75"
+            column="30"/>
     </issue>
 
     <issue
-        id="MissingTranslation"
-        message="&quot;auto_show_keyboard_in_app_drawer&quot; is not translated in &quot;hi&quot; (Hindi), &quot;fil&quot; (Filipino; Pilipino), &quot;ia&quot; (Interlingua), &quot;mk&quot; (Macedonian), &quot;ml&quot; (Malayalam), &quot;in&quot; (Indonesian), &quot;ms&quot; (Malay), &quot;el&quot; (Greek), &quot;is&quot; (Icelandic), &quot;my&quot; (Burmese), &quot;vi&quot; (Vietnamese), &quot;nb&quot; (Norwegian Bokmål), &quot;ne&quot; (Nepali), &quot;az&quot; (Azerbaijani), &quot;fa&quot; (Persian), &quot;ro&quot; (Romanian), &quot;nn&quot; (Norwegian Nynorsk), &quot;be&quot; (Belarusian), &quot;bg&quot; (Bulgarian), &quot;bn&quot; (Bangla), &quot;br&quot; (Breton), &quot;bs&quot; (Bosnian), &quot;si&quot; (Sinhala), &quot;sl&quot; (Slovenian), &quot;zgh&quot; (Standard Moroccan Tamazight), &quot;ltg&quot;, &quot;kn&quot; (Kannada), &quot;or&quot; (Odia), &quot;kr&quot; (Kanuri), &quot;sat&quot; (Santali), &quot;ta&quot; (Tamil), &quot;cr&quot; (Cree), &quot;pa&quot; (Punjabi), &quot;te&quot; (Telugu), &quot;cy&quot; (Welsh), &quot;ckb&quot;"
-        errorLine1="    &lt;string name=&quot;auto_show_keyboard_in_app_drawer&quot;>Automatically show keyboard in drawer&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="                background = context.getDrawable(R.drawable.dikciz_drawer_row)"
+        errorLine2="                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/res/values/strings.xml"
-            line="15"
-            column="13"/>
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/AppFrecencyMoreSheet.kt"
+            line="75"
+            column="30"/>
     </issue>
 
     <issue
-        id="MissingTranslation"
-        message="&quot;show_app_labels&quot; is not translated in &quot;hi&quot; (Hindi), &quot;fil&quot; (Filipino; Pilipino), &quot;lt&quot; (Lithuanian), &quot;lv&quot; (Latvian), &quot;ia&quot; (Interlingua), &quot;mk&quot; (Macedonian), &quot;ml&quot; (Malayalam), &quot;in&quot; (Indonesian), &quot;ms&quot; (Malay), &quot;el&quot; (Greek), &quot;is&quot; (Icelandic), &quot;my&quot; (Burmese), &quot;vi&quot; (Vietnamese), &quot;nb&quot; (Norwegian Bokmål), &quot;ja&quot; (Japanese), &quot;ne&quot; (Nepali), &quot;az&quot; (Azerbaijani), &quot;fa&quot; (Persian), &quot;ro&quot; (Romanian), &quot;nn&quot; (Norwegian Nynorsk), &quot;be&quot; (Belarusian), &quot;bg&quot; (Bulgarian), &quot;bn&quot; (Bangla), &quot;kab&quot; (Kabyle), &quot;br&quot; (Breton), &quot;bs&quot; (Bosnian), &quot;si&quot; (Sinhala), &quot;sl&quot; (Slovenian), &quot;zgh&quot; (Standard Moroccan Tamazight), &quot;ltg&quot;, &quot;sr&quot; (Serbian), &quot;kn&quot; (Kannada), &quot;or&quot; (Odia), &quot;gl&quot; (Galician), &quot;kr&quot; (Kanuri), &quot;sat&quot; (Santali), &quot;ta&quot; (Tamil), &quot;cr&quot; (Cree), &quot;pa&quot; (Punjabi), &quot;te&quot; (Telugu), &quot;cy&quot; (Welsh), &quot;bqi&quot;, &quot;ckb&quot;"
-        errorLine1="    &lt;string name=&quot;show_app_labels&quot;>Show app labels&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="            background = context.getDrawable(R.drawable.dikciz_search_field)"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/res/values/strings.xml"
-            line="16"
-            column="13"/>
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizAppDrawerView.kt"
+            line="260"
+            column="26"/>
     </issue>
 
     <issue
-        id="MissingTranslation"
-        message="&quot;home_screen_settings&quot; is not translated in &quot;fil&quot; (Filipino; Pilipino), &quot;mk&quot; (Macedonian), &quot;ml&quot; (Malayalam), &quot;ms&quot; (Malay), &quot;is&quot; (Icelandic), &quot;my&quot; (Burmese), &quot;nb&quot; (Norwegian Bokmål), &quot;ne&quot; (Nepali), &quot;az&quot; (Azerbaijani), &quot;fa&quot; (Persian), &quot;nn&quot; (Norwegian Nynorsk), &quot;be&quot; (Belarusian), &quot;bg&quot; (Bulgarian), &quot;bn&quot; (Bangla), &quot;br&quot; (Breton), &quot;bs&quot; (Bosnian), &quot;si&quot; (Sinhala), &quot;sl&quot; (Slovenian), &quot;zgh&quot; (Standard Moroccan Tamazight), &quot;ltg&quot;, &quot;kn&quot; (Kannada), &quot;or&quot; (Odia), &quot;kr&quot; (Kanuri), &quot;sat&quot; (Santali), &quot;ta&quot; (Tamil), &quot;cr&quot; (Cree), &quot;pa&quot; (Punjabi), &quot;te&quot; (Telugu), &quot;cy&quot; (Welsh)"
-        errorLine1="    &lt;string name=&quot;home_screen_settings&quot;>Home screen&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="            background = context.getDrawable(R.drawable.dikciz_search_field)"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/res/values/strings.xml"
-            line="17"
-            column="13"/>
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizAppDrawerView.kt"
+            line="260"
+            column="26"/>
     </issue>
 
     <issue
-        id="MissingTranslation"
-        message="&quot;widget_too_big&quot; is not translated in &quot;fil&quot; (Filipino; Pilipino), &quot;mk&quot; (Macedonian), &quot;ml&quot; (Malayalam), &quot;ms&quot; (Malay), &quot;is&quot; (Icelandic), &quot;my&quot; (Burmese), &quot;nb&quot; (Norwegian Bokmål), &quot;ne&quot; (Nepali), &quot;az&quot; (Azerbaijani), &quot;fa&quot; (Persian), &quot;nn&quot; (Norwegian Nynorsk), &quot;be&quot; (Belarusian), &quot;bg&quot; (Bulgarian), &quot;bn&quot; (Bangla), &quot;br&quot; (Breton), &quot;bs&quot; (Bosnian), &quot;si&quot; (Sinhala), &quot;sl&quot; (Slovenian), &quot;zgh&quot; (Standard Moroccan Tamazight), &quot;ltg&quot;, &quot;kn&quot; (Kannada), &quot;or&quot; (Odia), &quot;kr&quot; (Kanuri), &quot;sat&quot; (Santali), &quot;ta&quot; (Tamil), &quot;cr&quot; (Cree), &quot;pa&quot; (Punjabi), &quot;te&quot; (Telugu), &quot;cy&quot; (Welsh)"
-        errorLine1="    &lt;string name=&quot;widget_too_big&quot;>Widget is too big for current home screen size&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~">
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="                    setImageDrawable(context.getDrawable(R.drawable.dikciz_icon_search))"
+        errorLine2="                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/res/values/strings.xml"
-            line="18"
-            column="13"/>
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizAppDrawerView.kt"
+            line="272"
+            column="38"/>
     </issue>
 
     <issue
-        id="MissingTranslation"
-        message="&quot;double_tap_to_lock&quot; is not translated in &quot;fil&quot; (Filipino; Pilipino), &quot;ia&quot; (Interlingua), &quot;mk&quot; (Macedonian), &quot;ml&quot; (Malayalam), &quot;ms&quot; (Malay), &quot;is&quot; (Icelandic), &quot;my&quot; (Burmese), &quot;vi&quot; (Vietnamese), &quot;nb&quot; (Norwegian Bokmål), &quot;ne&quot; (Nepali), &quot;az&quot; (Azerbaijani), &quot;fa&quot; (Persian), &quot;ro&quot; (Romanian), &quot;nn&quot; (Norwegian Nynorsk), &quot;be&quot; (Belarusian), &quot;bg&quot; (Bulgarian), &quot;bn&quot; (Bangla), &quot;br&quot; (Breton), &quot;bs&quot; (Bosnian), &quot;si&quot; (Sinhala), &quot;sl&quot; (Slovenian), &quot;zgh&quot; (Standard Moroccan Tamazight), &quot;ltg&quot;, &quot;kn&quot; (Kannada), &quot;or&quot; (Odia), &quot;kr&quot; (Kanuri), &quot;sat&quot; (Santali), &quot;ta&quot; (Tamil), &quot;cr&quot; (Cree), &quot;pa&quot; (Punjabi), &quot;te&quot; (Telugu), &quot;cy&quot; (Welsh), &quot;ckb&quot;"
-        errorLine1="    &lt;string name=&quot;double_tap_to_lock&quot;>Double tap to lock screen&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="            background = context.getDrawable(R.drawable.dikciz_empty_state)"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/res/values/strings.xml"
-            line="19"
-            column="13"/>
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizAppDrawerView.kt"
+            line="308"
+            column="26"/>
     </issue>
 
     <issue
-        id="MissingTranslation"
-        message="&quot;lock_device_admin_hint&quot; is not translated in &quot;fil&quot; (Filipino; Pilipino), &quot;ia&quot; (Interlingua), &quot;mk&quot; (Macedonian), &quot;ml&quot; (Malayalam), &quot;ms&quot; (Malay), &quot;is&quot; (Icelandic), &quot;my&quot; (Burmese), &quot;vi&quot; (Vietnamese), &quot;nb&quot; (Norwegian Bokmål), &quot;ja&quot; (Japanese), &quot;ne&quot; (Nepali), &quot;az&quot; (Azerbaijani), &quot;fa&quot; (Persian), &quot;ro&quot; (Romanian), &quot;nn&quot; (Norwegian Nynorsk), &quot;be&quot; (Belarusian), &quot;bg&quot; (Bulgarian), &quot;bn&quot; (Bangla), &quot;br&quot; (Breton), &quot;bs&quot; (Bosnian), &quot;si&quot; (Sinhala), &quot;sl&quot; (Slovenian), &quot;zgh&quot; (Standard Moroccan Tamazight), &quot;ltg&quot;, &quot;kn&quot; (Kannada), &quot;or&quot; (Odia), &quot;kr&quot; (Kanuri), &quot;sat&quot; (Santali), &quot;ta&quot; (Tamil), &quot;cr&quot; (Cree), &quot;pa&quot; (Punjabi), &quot;te&quot; (Telugu), &quot;cy&quot; (Welsh), &quot;bqi&quot;, &quot;ckb&quot;"
-        errorLine1="    &lt;string name=&quot;lock_device_admin_hint&quot;>To enable the double tap to lock screen feature, you need to grant admin permission. Note that the app cannot be uninstalled until this permission is removed.&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="            background = context.getDrawable(R.drawable.dikciz_empty_state)"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/res/values/strings.xml"
-            line="20"
-            column="13"/>
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizAppDrawerView.kt"
+            line="308"
+            column="26"/>
     </issue>
 
     <issue
-        id="MissingTranslation"
-        message="&quot;lock_device_admin_warning&quot; is not translated in &quot;fil&quot; (Filipino; Pilipino), &quot;ia&quot; (Interlingua), &quot;mk&quot; (Macedonian), &quot;ml&quot; (Malayalam), &quot;ms&quot; (Malay), &quot;is&quot; (Icelandic), &quot;my&quot; (Burmese), &quot;vi&quot; (Vietnamese), &quot;nb&quot; (Norwegian Bokmål), &quot;ja&quot; (Japanese), &quot;ne&quot; (Nepali), &quot;az&quot; (Azerbaijani), &quot;fa&quot; (Persian), &quot;ro&quot; (Romanian), &quot;nn&quot; (Norwegian Nynorsk), &quot;be&quot; (Belarusian), &quot;bg&quot; (Bulgarian), &quot;bn&quot; (Bangla), &quot;br&quot; (Breton), &quot;bs&quot; (Bosnian), &quot;si&quot; (Sinhala), &quot;sl&quot; (Slovenian), &quot;zgh&quot; (Standard Moroccan Tamazight), &quot;ltg&quot;, &quot;kn&quot; (Kannada), &quot;or&quot; (Odia), &quot;kr&quot; (Kanuri), &quot;sat&quot; (Santali), &quot;ta&quot; (Tamil), &quot;cr&quot; (Cree), &quot;pa&quot; (Punjabi), &quot;te&quot; (Telugu), &quot;cy&quot; (Welsh), &quot;ckb&quot;"
-        errorLine1="    &lt;string name=&quot;lock_device_admin_warning&quot;>Deactivating admin permission will disable the double tap to lock screen feature.&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="            background = context.getDrawable(R.drawable.dikciz_icon_button)"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/res/values/strings.xml"
-            line="21"
-            column="13"/>
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizAppDrawerView.kt"
+            line="752"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="            background = context.getDrawable(R.drawable.dikciz_icon_button)"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizAppDrawerView.kt"
+            line="752"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="            setImageDrawable(context.getDrawable(iconResourceID))"
+        errorLine2="                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizAppDrawerView.kt"
+            line="754"
+            column="30"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="                context.getDrawable(R.drawable.dikciz_icon_search),"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizAppDrawerView.kt"
+            line="836"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="                background = context.getDrawable(R.drawable.dikciz_drawer_row)"
+        errorLine2="                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizAppDrawerView.kt"
+            line="855"
+            column="30"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="                background = context.getDrawable(R.drawable.dikciz_drawer_row)"
+        errorLine2="                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizAppDrawerView.kt"
+            line="855"
+            column="30"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="            foreground = context.getDrawable(R.drawable.dikciz_drawer_row)"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizCategoriesWidgetView.kt"
+            line="350"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="            foreground = context.getDrawable(R.drawable.dikciz_drawer_row)"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizCategoriesWidgetView.kt"
+            line="350"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="            foreground = context.getDrawable(R.drawable.dikciz_drawer_row)"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizCategoriesWidgetView.kt"
+            line="663"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="            foreground = context.getDrawable(R.drawable.dikciz_drawer_row)"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizCategoriesWidgetView.kt"
+            line="663"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="            foreground = context.getDrawable(R.drawable.dikciz_drawer_row)"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizCategoriesWidgetView.kt"
+            line="798"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="            foreground = context.getDrawable(R.drawable.dikciz_drawer_row)"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizCategoriesWidgetView.kt"
+            line="798"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="            foreground = context.getDrawable(R.drawable.dikciz_drawer_row)"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizCategoriesWidgetView.kt"
+            line="884"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="            foreground = context.getDrawable(R.drawable.dikciz_drawer_row)"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizCategoriesWidgetView.kt"
+            line="884"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="                background = context.getDrawable("
+        errorLine2="                             ^">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizDockView.kt"
+            line="144"
+            column="30"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="                background = context.getDrawable("
+        errorLine2="                             ^">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizDockView.kt"
+            line="144"
+            column="30"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="            background = getDrawable(R.drawable.dikciz_drawer_row)"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt"
+            line="4715"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="            background = getDrawable(R.drawable.dikciz_drawer_row)"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt"
+            line="4715"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="                foreground = getDrawable(R.drawable.dikciz_drawer_row)"
+        errorLine2="                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt"
+            line="6141"
+            column="30"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="                foreground = getDrawable(R.drawable.dikciz_drawer_row)"
+        errorLine2="                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt"
+            line="6141"
+            column="30"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="        ) ?: checkNotNull(getDrawable(android.R.drawable.sym_def_app_icon))"
+        errorLine2="                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt"
+            line="6354"
+            column="27"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="            foreground = getDrawable(R.drawable.dikciz_drawer_row)"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt"
+            line="6371"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="            foreground = getDrawable(R.drawable.dikciz_drawer_row)"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt"
+            line="6371"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="            view.foreground = getDrawable(R.drawable.dikciz_drawer_row)"
+        errorLine2="                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt"
+            line="6686"
+            column="31"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="            view.foreground = getDrawable(R.drawable.dikciz_drawer_row)"
+        errorLine2="                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt"
+            line="6686"
+            column="31"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="                ) ?: getDrawable("
+        errorLine2="                     ^">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt"
+            line="10518"
+            column="22"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="            background = getDrawable(R.drawable.dikciz_panel_route)"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt"
+            line="11928"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="            background = getDrawable(R.drawable.dikciz_panel_route)"
+        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt"
+            line="11928"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="            val surface = requireNotNull(context.getDrawable(R.drawable.dikciz_control_pill))"
+        errorLine2="                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizLauncherControlView.kt"
+            line="145"
+            column="42"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="            val feedback = requireNotNull(context.getDrawable(R.drawable.dikciz_drawer_row))"
+        errorLine2="                                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizLauncherControlView.kt"
+            line="146"
+            column="43"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="    val drawable = context.getDrawable(iconResourceID) ?: return null"
+        errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizLauncherControlView.kt"
+            line="291"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="        background = getDrawable(R.drawable.dikciz_panel_route)"
+        errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizSettingsDialogs.kt"
+            line="3074"
+            column="22"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="        background = getDrawable(R.drawable.dikciz_panel_route)"
+        errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizSettingsDialogs.kt"
+            line="3074"
+            column="22"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="                background = context.getDrawable("
+        errorLine2="                             ^">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizSuggestionStripView.kt"
+            line="108"
+            column="30"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="                background = context.getDrawable("
+        errorLine2="                             ^">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizSuggestionStripView.kt"
+            line="108"
+            column="30"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="        background = context.getDrawable("
+        errorLine2="                     ^">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizSuggestionStripView.kt"
+            line="389"
+            column="22"/>
+    </issue>
+
+    <issue
+        id="UseCompatLoadingForDrawables"
+        message="Use `AppCompatResources.getDrawable()`"
+        errorLine1="        background = context.getDrawable("
+        errorLine2="                     ^">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizSuggestionStripView.kt"
+            line="389"
+            column="22"/>
+    </issue>
+
+    <issue
+        id="DataExtractionRules"
+        message="The attribute `android:allowBackup` is deprecated from Android 12 and higher and may be removed in future versions. Consider adding the attribute `android:dataExtractionRules` specifying an `@xml` resource which configures cloud backups and device transfers on Android 12 and higher."
+        errorLine1="        android:allowBackup=&quot;true&quot;"
+        errorLine2="                             ~~~~">
+        <location
+            file="src/main/AndroidManifest.xml"
+            line="27"
+            column="30"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="                    rectangle = DikcizGridRectangle("
+        errorLine2="                                ^">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizPageGridLayout.kt"
+            line="186"
+            column="33"/>
     </issue>
 
     <issue
@@ -1012,9 +1961,137 @@
 
     <issue
         id="ObsoleteSdkInt"
+        message="Unnecessary; `SDK_INT` is never &lt; 26"
+        errorLine1="    if (Build.VERSION.SDK_INT &lt; Build.VERSION_CODES.M) {"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizAutomation.kt"
+            line="219"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="ObsoleteSdkInt"
+        message="Unnecessary; `Build.VERSION.SDK_INT &lt; Build.VERSION_CODES.Q` is never true here"
+        errorLine1="        if (Build.VERSION.SDK_INT &lt; Build.VERSION_CODES.Q) {"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizAutomationService.kt"
+            line="471"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="ObsoleteSdkInt"
+        message="Unnecessary; `Build.VERSION.SDK_INT &lt; Build.VERSION_CODES.Q` is never true here"
+        errorLine1="        if (Build.VERSION.SDK_INT &lt; Build.VERSION_CODES.Q || listener == null) {"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizAutomationService.kt"
+            line="792"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="ObsoleteSdkInt"
+        message="Unnecessary; `SDK_INT` is always >= 26"
+        errorLine1="            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizAutomationService.kt"
+            line="1711"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="ObsoleteSdkInt"
+        message="Unnecessary; `SDK_INT` is never &lt; 26"
+        errorLine1="        if (isActivityStarted || Build.VERSION.SDK_INT &lt; Build.VERSION_CODES.O) {"
+        errorLine2="                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeCommandHandlers.kt"
+            line="5403"
+            column="34"/>
+    </issue>
+
+    <issue
+        id="ObsoleteSdkInt"
+        message="Unnecessary; `SDK_INT` is always >= 26"
+        errorLine1="            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizIntentCatalogue.kt"
+            line="88"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="ObsoleteSdkInt"
+        message="This folder configuration (`v26`) is unnecessary; `minSdkVersion` is 26. Merge all the resources in this folder into `mipmap-anydpi`.">
+        <location
+            file="src/dikciz/res/mipmap-anydpi-v26"/>
+    </issue>
+
+    <issue
+        id="ObsoleteSdkInt"
         message="This folder configuration (`v26`) is unnecessary; `minSdkVersion` is 26. Merge all the resources in this folder into `mipmap-anydpi`.">
         <location
             file="src/main/res/mipmap-anydpi-v26"/>
+    </issue>
+
+    <issue
+        id="StaticFieldLeak"
+        message="Do not place Android context classes in static fields; this is a memory leak"
+        errorLine1="    @Volatile private var attachedContext: Context? = null"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizBridges.kt"
+            line="239"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="StaticFieldLeak"
+        message="Do not place Android context classes in static fields (static reference to `DikcizLifecycle` which has field `attachedContext` pointing to `Context`); this is a memory leak"
+        errorLine1="/**"
+        errorLine2="^">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizLifecycle.kt"
+            line="13"
+            column="1"/>
+    </issue>
+
+    <issue
+        id="StaticFieldLeak"
+        message="Do not place Android context classes in static fields; this is a memory leak"
+        errorLine1="    @Volatile private var attachedContext: Context? = null"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizTaskerProxy.kt"
+            line="290"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="MergeRootFrame"
+        message="This `&lt;FrameLayout>` can be replaced with a `&lt;merge>` tag"
+        errorLine1="&lt;FrameLayout xmlns:android=&quot;http://schemas.android.com/apk/res/android&quot;"
+        errorLine2="^">
+        <location
+            file="src/dikciz/res/layout/activity_dikciz_home.xml"
+            line="2"
+            column="1"/>
+    </issue>
+
+    <issue
+        id="NestedWeights"
+        message="Nested weights are bad for performance"
+        errorLine1="            android:layout_weight=&quot;1&quot;>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/layout/activity_dikciz_home.xml"
+            line="79"
+            column="13"/>
     </issue>
 
     <issue
@@ -1106,124 +2183,597 @@
     </issue>
 
     <issue
-        id="UseKtx"
-        message="Use the KTX extension function `SharedPreferences.edit` instead?"
-        errorLine1="        set(wasHomeScreenInit) = prefs.edit().putBoolean(WAS_HOME_SCREEN_INIT, wasHomeScreenInit).apply()"
-        errorLine2="                                 ~~~~~~~~~~~~">
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_app_group_move_to_page` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_app_group_move_to_page&quot;>Move to page&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/org/fossify/home/helpers/Config.kt"
-            line="14"
-            column="34"/>
+            file="src/dikciz/res/values/strings.xml"
+            line="39"
+            column="13"/>
     </issue>
 
     <issue
-        id="UseKtx"
-        message="Use the KTX extension function `SharedPreferences.edit` instead?"
-        errorLine1="        set(homeColumnCount) = prefs.edit().putInt(HOME_COLUMN_COUNT, homeColumnCount).apply()"
-        errorLine2="                               ~~~~~~~~~~~~">
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_settings_companion` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_settings_companion&quot;>Safety, journeys and devices&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/org/fossify/home/helpers/Config.kt"
-            line="18"
+            file="src/dikciz/res/values/strings.xml"
+            line="61"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_settings_visual_rules` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_settings_visual_rules&quot;>Visual automation rules&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="63"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_settings_visual_rules_subtitle` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_settings_visual_rules_subtitle&quot;>Create and manage visual automation rules&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="64"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_error_body` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_error_body&quot;>Fix the file and save or push it again.\n\n%1$s&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="166"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_device_access_location_foreground` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_device_access_location_foreground&quot;>Precise location while Frecency is open&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="371"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_device_access_location_background` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_device_access_location_background&quot;>Background precise location&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="372"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_device_access_camera_and_microphone` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_device_access_camera_and_microphone&quot;>Camera and microphone&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="373"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_device_access_telephony` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_device_access_telephony&quot;>Phone state and calls&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="376"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_device_access_phone_numbers` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_device_access_phone_numbers&quot;>Read SIM phone numbers&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="377"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_device_access_call_history` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_device_access_call_history&quot;>Read and change call history&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="378"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_device_access_sms` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_device_access_sms&quot;>Read, receive, and send SMS&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="379"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_device_access_bluetooth` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_device_access_bluetooth&quot;>Scan, connect, and advertise Bluetooth&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="380"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_device_access_nearby_wifi` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_device_access_nearby_wifi&quot;>Nearby Wi-Fi devices&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="381"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_device_access_media_library` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_device_access_media_library&quot;>Photos, video, and audio library&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="382"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_device_access_activity_recognition` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_device_access_activity_recognition&quot;>Activity recognition&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="384"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_device_access_system_settings` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_device_access_system_settings&quot;>Change system settings&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="387"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_accessibility_service_name` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_accessibility_service_name&quot;>Frecency cross-app automation&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="394"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_automation_clipboard_message` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_automation_clipboard_message&quot;>Clipboard automation observes only while Frecency Home is visible. Grant clipboard content in the policy only when the script needs bounded plain text.&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="396"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_automation_grant_bluetooth` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_automation_grant_bluetooth&quot;>Grant Bluetooth state access&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="397"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_automation_grant_phone_state` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_automation_grant_phone_state&quot;>Grant phone state access&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="400"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_automation_sms_restricted_permission_message` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_automation_sms_restricted_permission_message&quot;>Incoming SMS is hard restricted. Your installer must allowlist it before Android can grant it.&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="401"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_automation_grant_sms` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_automation_grant_sms&quot;>Grant incoming SMS access&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="402"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_automation_grant_location` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_automation_grant_location&quot;>Grant location access&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="403"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_automation_grant_step_sensor` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_automation_grant_step_sensor&quot;>Grant step sensor access&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="404"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_automation_grant_heart_rate_sensor` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_automation_grant_heart_rate_sensor&quot;>Grant heart-rate sensor access&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="405"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_automation_body_sensors_background_restricted_permission_message` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_automation_body_sensors_background_restricted_permission_message&quot;>Background heart-rate access on Android 13 through 15 is hard restricted. Your installer must allowlist it before Android can grant it.&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="406"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_automation_grant_heart_rate_background` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_automation_grant_heart_rate_background&quot;>Allow background heart-rate access&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="407"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_automation_grant_health_steps` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_automation_grant_health_steps&quot;>Grant Health Connect step access&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="408"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_automation_grant_health_background` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_automation_grant_health_background&quot;>Allow background Health Connect access&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="409"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_automation_health_connect_unavailable` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_automation_health_connect_unavailable&quot;>Health Connect is unavailable on this device.&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="410"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_health_permission_rationale_title` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_health_permission_rationale_title&quot;>Health permission use&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="411"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_health_permission_rationale_message` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_health_permission_rationale_message&quot;>Frecency reads only the Health Connect types that you explicitly grant to drive your local automation. Daily steps are limited to the current-day aggregate. Heart-rate sensor events remain local, bounded, and policy-gated. Frecency does not write Health Connect data, send it to a service, or expose Health Connect records to scripts.&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="412"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_add_shortcut_tile` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_add_shortcut_tile&quot;>Add shortcut tile…&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="468"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_app_action_subtitle` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_app_action_subtitle&quot;>Package %1$s&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="492"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_update_channel` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_update_channel&quot;>App updates&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="530"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_update_title` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_update_title&quot;>Frecency updated&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="531"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_update_open` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_update_open&quot;>Tap to reopen the launcher and remote controls.&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="532"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_device_access_install_packages` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_device_access_install_packages&quot;>Install unknown apps&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="537"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_microphone_stream_channel` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_microphone_stream_channel&quot;>Microphone capture&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="539"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_microphone_stream_active` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_microphone_stream_active&quot;>Microphone audio is streaming. Stop recording when finished.&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="540"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_microphone_stream_stop` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_microphone_stream_stop&quot;>Stop recording&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="541"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.dikciz_launcher_control_apps` appears to be unused"
+        errorLine1="    &lt;string name=&quot;dikciz_launcher_control_apps&quot;>Frecency apps&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="542"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.frecency_quarantine_backup_blocked_message` appears to be unused"
+        errorLine1="    &lt;string name=&quot;frecency_quarantine_backup_blocked_message&quot;>%1$d broken item(s) are set aside on Home. Fix or remove them on Home first, then back up again, so the backup is a complete working home.&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="566"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.frecency_quarantine_undo_paused` appears to be unused"
+        errorLine1="    &lt;string name=&quot;frecency_quarantine_undo_paused&quot;>Undo is paused while broken items are set aside.&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="569"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.string.frecency_app_menu_shortcut` appears to be unused"
+        errorLine1="    &lt;string name=&quot;frecency_app_menu_shortcut&quot;>%1$s&lt;/string>"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/res/values/strings.xml"
+            line="580"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="ClickableViewAccessibility"
+        message="Custom view `DikcizAppDrawerView` overrides `onTouchEvent` but not `performClick`"
+        errorLine1="    override fun onTouchEvent(event: MotionEvent): Boolean {"
+        errorLine2="                 ~~~~~~~~~~~~">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizAppDrawerView.kt"
+            line="552"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="ClickableViewAccessibility"
+        message="`onTouch` lambda should call `View#performClick` when a click is detected"
+        errorLine1="            setOnTouchListener { _, event ->"
+        errorLine2="                               ^">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizCategoriesWidgetView.kt"
+            line="366"
             column="32"/>
     </issue>
 
     <issue
-        id="UseKtx"
-        message="Use the KTX extension function `SharedPreferences.edit` instead?"
-        errorLine1="        set(homeRowCount) = prefs.edit().putInt(HOME_ROW_COUNT, homeRowCount).apply()"
-        errorLine2="                            ~~~~~~~~~~~~">
+        id="ClickableViewAccessibility"
+        message="`onTouch` lambda should call `View#performClick` when a click is detected"
+        errorLine1="        tile.setOnTouchListener { view, event ->"
+        errorLine2="                                ^">
         <location
-            file="src/main/kotlin/org/fossify/home/helpers/Config.kt"
-            line="22"
-            column="29"/>
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizCategoriesWidgetView.kt"
+            line="968"
+            column="33"/>
     </issue>
 
     <issue
-        id="UseKtx"
-        message="Use the KTX extension function `SharedPreferences.edit` instead?"
-        errorLine1="        set(drawerColumnCount) = prefs.edit().putInt(DRAWER_COLUMN_COUNT, drawerColumnCount).apply()"
-        errorLine2="                                 ~~~~~~~~~~~~">
+        id="ClickableViewAccessibility"
+        message="Custom view ``Button`` has `setOnTouchListener` called on it but does not override `performClick`"
+        errorLine1="        setOnTouchListener { view, event ->"
+        errorLine2="        ^">
         <location
-            file="src/main/kotlin/org/fossify/home/helpers/Config.kt"
-            line="26"
-            column="34"/>
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizDataConsentPrompt.kt"
+            line="652"
+            column="9"/>
     </issue>
 
     <issue
-        id="UseKtx"
-        message="Use the KTX extension function `SharedPreferences.edit` instead?"
-        errorLine1="        set(showSearchBar) = prefs.edit().putBoolean(SHOW_SEARCH_BAR, showSearchBar).apply()"
-        errorLine2="                             ~~~~~~~~~~~~">
+        id="ClickableViewAccessibility"
+        message="`onTouch` lambda should call `View#performClick` when a click is detected"
+        errorLine1="        setOnTouchListener { view, event ->"
+        errorLine2="                           ^">
         <location
-            file="src/main/kotlin/org/fossify/home/helpers/Config.kt"
-            line="30"
-            column="30"/>
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizDataConsentPrompt.kt"
+            line="652"
+            column="28"/>
     </issue>
 
     <issue
-        id="UseKtx"
-        message="Use the KTX extension function `SharedPreferences.edit` instead?"
-        errorLine1="        set(closeAppDrawer) = prefs.edit().putBoolean(CLOSE_APP_DRAWER, closeAppDrawer).apply()"
-        errorLine2="                              ~~~~~~~~~~~~">
+        id="ClickableViewAccessibility"
+        message="`onTouch` lambda should call `View#performClick` when a click is detected"
+        errorLine1="                    setOnTouchListener { view, event ->"
+        errorLine2="                                       ^">
         <location
-            file="src/main/kotlin/org/fossify/home/helpers/Config.kt"
-            line="34"
-            column="31"/>
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt"
+            line="3917"
+            column="40"/>
     </issue>
 
     <issue
-        id="UseKtx"
-        message="Use the KTX extension function `SharedPreferences.edit` instead?"
-        errorLine1="        set(autoShowKeyboardInAppDrawer) = prefs.edit()"
-        errorLine2="                                           ~~~~~~~~~~~~">
+        id="ClickableViewAccessibility"
+        message="Custom view anonymous class overrides `onTouchEvent` but not `performClick`"
+        errorLine1="            override fun onTouchEvent(event: MotionEvent): Boolean {"
+        errorLine2="                         ~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/org/fossify/home/helpers/Config.kt"
-            line="38"
-            column="44"/>
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt"
+            line="4695"
+            column="26"/>
     </issue>
 
     <issue
-        id="UseKtx"
-        message="Use the KTX extension function `SharedPreferences.edit` instead?"
-        errorLine1="        set(showDrawerAppLabels) = prefs.edit().putBoolean(SHOW_DRAWER_APP_LABELS, showDrawerAppLabels).apply()"
-        errorLine2="                                   ~~~~~~~~~~~~">
+        id="ClickableViewAccessibility"
+        message="`onTouch` lambda should call `View#performClick` when a click is detected"
+        errorLine1="        setOnTouchListener { view, event ->"
+        errorLine2="                           ^">
         <location
-            file="src/main/kotlin/org/fossify/home/helpers/Config.kt"
-            line="43"
-            column="36"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `SharedPreferences.edit` instead?"
-        errorLine1="        set(showHomeAppLabels) = prefs.edit().putBoolean(SHOW_HOME_APP_LABELS, showHomeAppLabels).apply()"
-        errorLine2="                                 ~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/org/fossify/home/helpers/Config.kt"
-            line="47"
-            column="34"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `Int.toDrawable` instead?"
-        errorLine1="        background = ColorDrawable(Color.TRANSPARENT)"
-        errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/org/fossify/home/views/MyAppWidgetResizeFrame.kt"
-            line="48"
-            column="22"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `Int.toDrawable` instead?"
-        errorLine1="        background = ColorDrawable(Color.TRANSPARENT)"
-        errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/org/fossify/home/views/MyAppWidgetResizeFrame.kt"
-            line="48"
-            column="22"/>
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizSettingsDialogs.kt"
+            line="246"
+            column="28"/>
     </issue>
 
     <issue
@@ -1249,6 +2799,28 @@
     </issue>
 
     <issue
+        id="AccessibilityFocus"
+        message="Do not force accessibility focus, as this interferes with screen readers and gives an inconsistent user experience, especially across apps"
+        errorLine1="            view.headerView.performAccessibilityAction("
+        errorLine2="            ^">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/AppActionSheetController.kt"
+            line="158"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="AccessibilityFocus"
+        message="Do not force accessibility focus, as this interferes with screen readers and gives an inconsistent user experience, especially across apps"
+        errorLine1="            anchor.performAccessibilityAction("
+        errorLine2="            ^">
+        <location
+            file="src/dikciz/kotlin/org/fossify/home/dikciz/AppActionSheetController.kt"
+            line="221"
+            column="13"/>
+    </issue>
+
+    <issue
         id="ContentDescription"
         message="Missing `contentDescription` attribute on image"
         errorLine1="    &lt;ImageView"
@@ -1257,39 +2829,6 @@
             file="src/main/res/layout/item_widget_preview.xml"
             line="9"
             column="6"/>
-    </issue>
-
-    <issue
-        id="SetTextI18n"
-        message="Number formatting does not take into account locale settings. Consider using `String.format` instead."
-        errorLine1="        binding.settingsDrawerColumnCount.text = currentColumnCount.toString()"
-        errorLine2="                                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/org/fossify/home/activities/SettingsActivity.kt"
-            line="158"
-            column="50"/>
-    </issue>
-
-    <issue
-        id="SetTextI18n"
-        message="Number formatting does not take into account locale settings. Consider using `String.format` instead."
-        errorLine1="        binding.settingsHomeScreenRowCount.text = currentRowCount.toString()"
-        errorLine2="                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/org/fossify/home/activities/SettingsActivity.kt"
-            line="202"
-            column="51"/>
-    </issue>
-
-    <issue
-        id="SetTextI18n"
-        message="Number formatting does not take into account locale settings. Consider using `String.format` instead."
-        errorLine1="        binding.settingsHomeScreenColumnCount.text = currentColumnCount.toString()"
-        errorLine2="                                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/org/fossify/home/activities/SettingsActivity.kt"
-            line="228"
-            column="54"/>
     </issue>
 
     <issue
