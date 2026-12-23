@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android Lint gate (5A.2): correctness / security / performance /
+  accessibility / RTL only.
+
+  Owner lint philosophy (same as detekt.yml): a check is gated
+  only if it signals a correctness bug, a security hole, a
+  performance cost, an accessibility failure, or an RTL break.
+  Anything that assumes a human reader (typography, wording,
+  translation completeness, line length; Android Lint has no
+  line-length check and detekt deliberately excludes it too)
+  is ignored below, with the reason on the group. Do not "fix" this
+  file back into a style linter.
+
+  Everything not listed here keeps its default severity, and
+  app/build.gradle.kts sets warningsAsErrors, so a new finding
+  in an enabled category fails the gate unless it is fixed or
+  suppressed in code with a reason. Existing findings live in
+  app/lint-baseline.xml, which is shrink-only:
+  scripts/check-lint-baseline.py pins the exact per-id counts
+  and the exact ignore set below, so growing the baseline or
+  quietly ignoring a new check fails test-tooling-native.
+  Shrinking the baseline means lowering the pinned counts in
+  the same change.
+
+  Step-0 measurement (2026-12-23, lintDikcizDebug, no baseline,
+  AGP 9.3.1): 1083 findings (28 errors, 1054 warnings, 1 hint).
+  By category: Correctness:Messages 608, Correctness 179,
+  Internationalization 115, Productivity 87, Performance 70,
+  Accessibility 13, Usability 8, Usability:Icons 1,
+  Internationalization:Bidirectional Text 1, Security 1.
+  The ignores below remove 826 of those; the remaining 257 are
+  the baseline. See 5A2-GATE.md in the milestone project.
+-->
+<lint>
+    <!-- Fatal: correctness / security / accessibility / RTL.
+         Listed explicitly so these stay errors even if
+         warningsAsErrors is ever relaxed. -->
+    <issue id="ExportedReceiver" severity="error" />
+    <issue id="ExportedService" severity="error" />
+    <issue id="ExportedContentProvider" severity="error" />
+    <issue id="MissingPermission" severity="error" />
+    <issue id="NotificationPermission" severity="error" />
+    <issue id="UnsafeOptInUsageError" severity="error" />
+    <issue id="StringFormatMatches" severity="error" />
+    <issue id="StringFormatInvalid" severity="error" />
+    <issue id="StringFormatCount" severity="error" />
+    <issue id="Range" severity="error" />
+    <issue id="CheckResult" severity="error" />
+    <issue id="WrongThread" severity="error" />
+    <issue id="Recycle" severity="error" />
+    <issue id="StaticFieldLeak" severity="error" />
+    <issue id="UseRequireInsteadOfGet" severity="error" />
+    <issue id="ClickableViewAccessibility" severity="error" />
+    <issue id="ContentDescription" severity="error" />
+    <issue id="RtlHardcoded" severity="error" />
+    <issue id="RtlCompat" severity="error" />
+    <issue id="RtlEnabled" severity="error" />
+    <issue id="RtlSymmetry" severity="error" />
+
+    <!-- Ignored: translation completeness and i18n wording.
+         A missing translation falls back to the default string;
+         it is not a bug, and gating it would churn the baseline
+         by one entry per locale for every new string (594
+         MissingTranslation findings at Step 0, mostly dikciz
+         strings against upstream Fossify locales).
+         SetTextI18n/HardcodedText/PluralsCandidate are wording
+         for a human reader; programmatic labels are deliberate
+         in this launcher. -->
+    <issue id="MissingTranslation" severity="ignore" />
+    <issue id="PluralsCandidate" severity="ignore" />
+    <issue id="SetTextI18n" severity="ignore" />
+    <issue id="HardcodedText" severity="ignore" />
+
+    <!-- Ignored: typography (human-reader only). -->
+    <issue id="TypographyEllipsis" severity="ignore" />
+    <issue id="TypographyDashes" severity="ignore" />
+    <issue id="TypographyQuotes" severity="ignore" />
+    <issue id="TypographyFractions" severity="ignore" />
+    <issue id="TypographyOther" severity="ignore" />
+
+    <!-- Ignored: usability/design choices, not defects.
+         ViewConstructor/ButtonStyle/MonochromeLauncherIcon are
+         visual-design preferences; ReportShortcutUsage is a
+         platform-reporting hint. -->
+    <issue id="ViewConstructor" severity="ignore" />
+    <issue id="ButtonStyle" severity="ignore" />
+    <issue id="MonochromeLauncherIcon" severity="ignore" />
+    <issue id="ReportShortcutUsage" severity="ignore" />
+
+    <!-- Ignored: productivity/style preference (UseKtx is an
+         API-spelling preference, 87 findings at Step 0). -->
+    <issue id="UseKtx" severity="ignore" />
+
+    <!-- Ignored: version freshness nags. These are
+         non-deterministic (a new upstream release would fail
+         the gate with no code change) and dependency freshness
+         is Dependabot's job (5A.3), not a correctness gate. -->
+    <issue id="GradleDependency" severity="ignore" />
+    <issue id="AndroidGradlePluginVersion" severity="ignore" />
+    <issue id="OldTargetApi" severity="ignore" />
+</lint>

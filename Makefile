@@ -284,8 +284,15 @@ test-tooling: audit-compose dikciz-command-docs-test dikciz-search-docs-test dik
 PYTHON ?= python3
 NODE ?= node
 GRADLE ?= ./gradlew
-.PHONY: test-tooling-native test-tooling-native-python test-tooling-native-node test-tooling-native-gradle test-tooling-docker
-test-tooling-native: test-tooling-native-python test-tooling-native-node test-tooling-native-gradle ## Run gate-G tooling checks with host tools, no docker (5A.1)
+.PHONY: test-tooling-native test-tooling-native-python test-tooling-native-node test-tooling-native-gradle test-tooling-docker lint-native
+test-tooling-native: test-tooling-native-python test-tooling-native-node test-tooling-native-gradle lint-native ## Run gate-G tooling checks with host tools, no docker (5A.1)
+# 5A.2: Android Lint correctness/security/performance/a11y/RTL
+# gate. check-lint-baseline.py pins the shrink-only baseline
+# counts and the app/lint.xml ignore set; lintDikcizDebug with
+# warningsAsErrors fails on any finding not in the baseline.
+lint-native: ## Native: Android Lint vs shrink-only baseline (5A.2)
+	@$(PYTHON) scripts/check-lint-baseline.py
+	@$(GRADLE) :app:lintDikcizDebug -Dkotlin.incremental=false --max-workers=2 --no-daemon
 test-tooling-native-python: ## Native: pytest suites, search corpus, discipline, aliases, semantic-settings ratchet
 	@$(PYTHON) -m pytest -q tests/search tests/command_reference tests/configurable-widget-provider
 	@$(PYTHON) scripts/generate-frecency-search.py --check
