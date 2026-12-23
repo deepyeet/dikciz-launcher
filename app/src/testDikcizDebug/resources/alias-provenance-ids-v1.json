@@ -86,6 +86,7 @@
  "meaning": "Confirmed means: the ID appears in at least one of these lists. It does not mean that the app is available today or that the words fit.",
  "packages": {
   "ai.character.app": [
+   "S2a-wikidata-P3418",
    "S3-lawnicons",
    "S4-arcticons"
   ],
@@ -95,11 +96,13 @@
    "S4-arcticons"
   ],
   "ai.replika.app": [
+   "S2a-wikidata-P3418",
    "S3-lawnicons",
    "S4-arcticons"
   ],
   "ai.x.grok": [
-   "S3-lawnicons"
+   "S3-lawnicons",
+   "S4-arcticons"
   ],
   "app.organicmaps": [
    "S1-fdroid",
@@ -126,6 +129,8 @@
    "S4-arcticons"
   ],
   "chat.simplex.app": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
    "S3-lawnicons",
    "S4-arcticons"
   ],
@@ -133,6 +138,7 @@
    "S4-arcticons"
   ],
   "co.brainly": [
+   "S2a-wikidata-P3418",
    "S3-lawnicons",
    "S4-arcticons"
   ],
@@ -252,7 +258,8 @@
   ],
   "com.amaze.filemanager": [
    "S1-fdroid",
-   "S3-lawnicons"
+   "S3-lawnicons",
+   "S4-arcticons"
   ],
   "com.amazon.avod.thirdpartyclient": [
    "S2a-wikidata-P3418",
@@ -522,7 +529,8 @@
    "S4-arcticons"
   ],
   "com.callpod.android_apps.keeper": [
-   "S3-lawnicons"
+   "S3-lawnicons",
+   "S4-arcticons"
   ],
   "com.calm.android": [
    "S3-lawnicons",
@@ -630,7 +638,8 @@
    "S4-arcticons"
   ],
   "com.digipom.easyvoicerecorder.pro": [
-   "S3-lawnicons"
+   "S3-lawnicons",
+   "S4-arcticons"
   ],
   "com.discord": [
    "S2a-wikidata-P3418",
@@ -783,6 +792,7 @@
    "S5-uadng"
   ],
   "com.fitnow.loseit": [
+   "S2a-wikidata-P3418",
    "S3-lawnicons",
    "S4-arcticons"
   ],
@@ -996,8 +1006,10 @@
    "S5-uadng"
   ],
   "com.google.android.apps.youtube.kids": [
+   "S2a-wikidata-P3418",
    "S3-lawnicons",
-   "S4-arcticons"
+   "S4-arcticons",
+   "S5-uadng"
   ],
   "com.google.android.apps.youtube.music": [
    "S2a-wikidata-P3418",
@@ -1076,6 +1088,8 @@
    "S4-arcticons"
   ],
   "com.grailr.carrotweather": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
    "S4-arcticons"
   ],
   "com.grammarly.android.keyboard": [
@@ -1115,6 +1129,7 @@
    "S5-uadng"
   ],
   "com.ibkr.gt.app": [
+   "S3-lawnicons",
    "S4-arcticons"
   ],
   "com.icedrive.app": [
@@ -1129,6 +1144,7 @@
    "S4-arcticons"
   ],
   "com.immediasemi.android.blink": [
+   "S3-lawnicons",
    "S4-arcticons"
   ],
   "com.inditex.zara": [
@@ -1140,6 +1156,7 @@
    "S4-arcticons"
   ],
   "com.innologica.inoreader": [
+   "S2a-wikidata-P3418",
    "S3-lawnicons",
    "S4-arcticons"
   ],
@@ -1312,6 +1329,7 @@
    "S4-arcticons"
   ],
   "com.microblink.photomath": [
+   "S2a-wikidata-P3418",
    "S3-lawnicons",
    "S4-arcticons"
   ],
@@ -1483,6 +1501,8 @@
   ],
   "com.nextcloud.client": [
    "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S2b-wikidata-P3597",
    "S3-lawnicons",
    "S4-arcticons"
   ],
@@ -1832,8 +1852,10 @@
    "S4-arcticons"
   ],
   "com.sina.weibo": [
+   "S2a-wikidata-P3418",
    "S3-lawnicons",
-   "S4-arcticons"
+   "S4-arcticons",
+   "S5-uadng"
   ],
   "com.skype.raider": [
    "S2a-wikidata-P3418",
@@ -2024,7 +2046,8 @@
   ],
   "com.tmobile.services.nameid": [
    "S3-lawnicons",
-   "S4-arcticons"
+   "S4-arcticons",
+   "S5-uadng"
   ],
   "com.todoist": [
    "S2a-wikidata-P3418",
@@ -2046,6 +2069,7 @@
    "S4-arcticons"
   ],
   "com.trailbehind.android.gaiagps.pro": [
+   "S2a-wikidata-P3418",
    "S3-lawnicons",
    "S4-arcticons"
   ],
@@ -2187,6 +2211,8 @@
    "S4-arcticons"
   ],
   "com.wire": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
    "S3-lawnicons",
    "S4-arcticons"
   ],
@@ -2289,13 +2315,17 @@
    "S4-arcticons"
   ],
   "de.komoot.android": [
+   "S2a-wikidata-P3418",
    "S3-lawnicons",
    "S4-arcticons"
   ],
   "de.mobileconcepts.cyberghost": [
-   "S3-lawnicons"
+   "S3-lawnicons",
+   "S4-arcticons"
   ],
   "dnsfilter.android": [
+   "S1-fdroid",
+   "S3-lawnicons",
    "S4-arcticons"
   ],
   "eu.faircode.email": [
@@ -2310,12 +2340,15 @@
    "S4-arcticons"
   ],
   "flar2.devcheck": [
+   "S2a-wikidata-P3418",
    "S3-lawnicons",
    "S4-arcticons"
   ],
   "flipboard.app": [
+   "S2a-wikidata-P3418",
    "S3-lawnicons",
-   "S4-arcticons"
+   "S4-arcticons",
+   "S5-uadng"
   ],
   "fm.castbox.audiobook.radio.podcast": [
    "S3-lawnicons",
@@ -2329,6 +2362,7 @@
    "S4-arcticons"
   ],
   "in.startv.hotstar": [
+   "S3-lawnicons",
    "S4-arcticons"
   ],
   "io.atomicwallet": [
@@ -2336,6 +2370,7 @@
    "S4-arcticons"
   ],
   "io.enpass.app": [
+   "S2a-wikidata-P3418",
    "S3-lawnicons",
    "S4-arcticons"
   ],
@@ -2374,7 +2409,8 @@
   ],
   "jp.gocro.smartnews.android": [
    "S3-lawnicons",
-   "S4-arcticons"
+   "S4-arcticons",
+   "S5-uadng"
   ],
   "jp.naver.line.android": [
    "S2a-wikidata-P3418",
@@ -2400,6 +2436,9 @@
    "S4-arcticons"
   ],
   "net.ivpn.client": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S2b-wikidata-P3597",
    "S3-lawnicons",
    "S4-arcticons"
   ],
@@ -2410,7 +2449,8 @@
   ],
   "net.oneplus.weather": [
    "S3-lawnicons",
-   "S4-arcticons"
+   "S4-arcticons",
+   "S5-uadng"
   ],
   "net.openvpn.openvpn": [
    "S3-lawnicons",
@@ -2428,6 +2468,7 @@
    "S4-arcticons"
   ],
   "net.tandem": [
+   "S2a-wikidata-P3418",
    "S3-lawnicons",
    "S4-arcticons"
   ],
@@ -2439,6 +2480,7 @@
    "S4-arcticons"
   ],
   "no.mobitroll.kahoot.android": [
+   "S2a-wikidata-P3418",
    "S3-lawnicons",
    "S4-arcticons"
   ],
@@ -2448,6 +2490,7 @@
   ],
   "org.adaway": [
    "S1-fdroid",
+   "S2b-wikidata-P3597",
    "S3-lawnicons",
    "S4-arcticons"
   ],
@@ -2456,6 +2499,8 @@
   ],
   "org.briarproject.briar.android": [
    "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S2b-wikidata-P3597",
    "S3-lawnicons",
    "S4-arcticons"
   ],
@@ -2464,6 +2509,8 @@
    "S4-arcticons"
   ],
   "org.deluge.trireme": [
+   "S1-fdroid",
+   "S3-lawnicons",
    "S4-arcticons"
   ],
   "org.dslul.openboard.inputmethod.latin": [
@@ -2571,6 +2618,7 @@
    "S4-arcticons"
   ],
   "org.getlantern.lantern": [
+   "S2a-wikidata-P3418",
    "S4-arcticons"
   ],
   "org.joinmastodon.android": [
@@ -2663,14 +2711,18 @@
    "S4-arcticons"
   ],
   "ru.yandex.mail": [
-   "S3-lawnicons"
-  ],
-  "ru.yandex.translate": [
-   "S3-lawnicons"
-  ],
-  "ru.yandex.yandexmaps": [
    "S3-lawnicons",
    "S4-arcticons"
+  ],
+  "ru.yandex.translate": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "ru.yandex.yandexmaps": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
   ],
   "tunein.player": [
    "S3-lawnicons",

@@ -83,3 +83,54 @@ def test_provenance_check_catches_unconfirmed_package(tmp_path):
     broken.write_text(json.dumps(catalog))
     errors, _, _ = provenance.check(catalog_path=broken)
     assert any("com.invented.example" in e for e in errors)
+
+
+def check_broken_provenance(tmp_path, mutate):
+    provenance = load_script(
+        "check_alias_provenance", "check-alias-provenance.py")
+    record = json.loads(provenance.PROVENANCE.read_text())
+    mutate(record["packages"])
+    broken = tmp_path / "alias-provenance-ids-v1.json"
+    broken.write_text(json.dumps(record))
+    errors, _, _ = provenance.check(provenance_path=broken)
+    return errors
+
+
+def test_exact_flags_fixture_catches_dropped_flag(tmp_path):
+    # Dropping one flag leaves the package confirmed by its
+    # other source; only the exact-flags fixture catches it.
+    def drop_one(packages):
+        package = next(
+            p for p, sources in packages.items()
+            if len(sources) >= 2)
+        packages[package] = packages[package][1:]
+
+    errors = check_broken_provenance(tmp_path, drop_one)
+    assert any("exact flags fixture: source counts" in e
+               for e in errors)
+
+
+def test_exact_flags_fixture_catches_swapped_flag(tmp_path):
+    # Swapping S1/S5 between two packages keeps every source
+    # count and the merged distribution identical; only the
+    # packages digest catches it.
+    def swap(packages):
+        with_s1 = next(
+            p for p, sources in packages.items()
+            if "S1-fdroid" in sources
+            and "S5-uadng" not in sources)
+        with_s5 = next(
+            p for p, sources in packages.items()
+            if "S5-uadng" in sources
+            and "S1-fdroid" not in sources)
+        packages[with_s1] = [
+            "S5-uadng" if s == "S1-fdroid" else s
+            for s in packages[with_s1]]
+        packages[with_s5] = [
+            "S1-fdroid" if s == "S5-uadng" else s
+            for s in packages[with_s5]]
+
+    errors = check_broken_provenance(tmp_path, swap)
+    assert any("exact flags fixture: packages digest" in e
+               for e in errors)
+    assert not any("source counts" in e for e in errors)
