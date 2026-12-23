@@ -129,6 +129,11 @@ internal object DikcizActivationPins {
             "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
         ),
         "frecency-apps" to setOf(
+            // CF1: category filter rows show a start-aligned
+            // preview row of up to four tiny member icons
+            // under the category name, replacing the single
+            // representative icon.
+            "12fc86076a2a5852d6f50875a5ed3d607a19de2201dda06865095682f76ff617",
             // FQ1: reserved tile stack (icon + 24px) and
             // status-row fit; labels no longer overlap.
             "d708308033be0ef87a069f3f7419533aea52365616169e4b7a6275e7763fc375",

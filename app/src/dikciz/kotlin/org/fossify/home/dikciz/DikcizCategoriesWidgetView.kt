@@ -789,6 +789,25 @@ internal class DikcizCategoriesWidgetView(context: Context) :
 
     /** Original native group bubble: circular 2x2 preview. */
     private fun bubbleView(section: DikcizCategorySection): View {
+        // CF1: preview selection is the shared pure rule
+        // (up to 4, frecency first). Host order is already
+        // frecency/stabilized and hidden/excluded/self are
+        // dropped by the section builder, so rank position
+        // is the frecency input and no entry is hidden.
+        val previewEntries = DikcizCategoryPreview.compute(
+            section.entries.mapIndexed { index, entry ->
+                DikcizCategoryPreview.Member(
+                    label = entry.label,
+                    component = entry.component,
+                    frecency =
+                        (section.entries.size - index).toDouble(),
+                )
+            },
+        ).mapNotNull { member ->
+            section.entries.firstOrNull {
+                it.component == member.component
+            }
+        }
         val bubble = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -796,8 +815,13 @@ internal class DikcizCategoriesWidgetView(context: Context) :
             isClickable = true
             isFocusable = true
             foreground = context.getDrawable(R.drawable.dikciz_drawer_row)
-            contentDescription = "${section.title}, " +
-                "${section.entries.size}"
+            contentDescription =
+                DikcizCategoryPreview.talkBackLabel(
+                    section.title,
+                    totalApps = section.entries.size,
+                    previewLabels =
+                        previewEntries.map { it.label },
+                )
             setOnClickListener { expand(section.key) }
             setOnLongClickListener {
                 onWidgetLongPressed()
@@ -817,19 +841,35 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                 setColor(DikcizUiStyle.SURFACE)
             }
             val mini = dp(BUBBLE_MINI_ICON_DP)
-            section.entries.take(PREVIEW_COUNT)
+            // CF1: 4dp gap between the 18dp mini icons
+            // (2dp margin each side), same token as the
+            // HTML filter preview row.
+            val miniGap = dp(DikcizCategoryPreview.GAP_DP / 2)
+            previewEntries
                 .chunked(PREVIEW_COLUMNS)
                 .forEach { entries ->
                     addView(LinearLayout(context).apply {
                         gravity = Gravity.CENTER_HORIZONTAL
                         entries.forEach { entry ->
                             addView(ImageView(context).apply {
-                                layoutParams = LinearLayout.LayoutParams(
-                                    mini,
-                                    mini,
-                                )
+                                layoutParams =
+                                    LinearLayout.LayoutParams(
+                                        mini,
+                                        mini,
+                                    ).apply {
+                                        setMargins(
+                                            miniGap,
+                                            miniGap,
+                                            miniGap,
+                                            miniGap,
+                                        )
+                                    }
                                 scaleType = ImageView.ScaleType.FIT_CENTER
-                                contentDescription = entry.label
+                                // Bubble carries the TalkBack
+                                // label; minis are decoration.
+                                contentDescription = null
+                                importantForAccessibility =
+                                    View.IMPORTANT_FOR_ACCESSIBILITY_NO
                                 setImageDrawable(entry.icon)
                             })
                         }
@@ -1071,7 +1111,8 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         val BUBBLE_MINI_ICON_DP: Int = LauncherDesignTokens.metrics(
             LauncherSurface.GroupMini,
         ).iconDp
-        const val PREVIEW_COUNT = 4
+        const val PREVIEW_COUNT =
+            DikcizCategoryPreview.MAX_ICONS
         const val PREVIEW_COLUMNS = 2
     }
 }

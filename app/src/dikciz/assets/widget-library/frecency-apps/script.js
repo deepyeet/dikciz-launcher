@@ -1820,7 +1820,7 @@
     // Semantic pre-filter: hold Filter and the row list
     // opens down the left side, clear of the thumb.
     // Rows are semantic neighborhoods anchored by a
-    // representative app (its icon): EVERY category in
+    // representative app: EVERY category in
     // the pool earns a row, alphabetical by category
     // so rows stay put as usage shifts — muscle
     // memory survives even if the representative changes.
@@ -1842,10 +1842,33 @@
     // hold changes nothing; cancel restores.
     let groups = [];
     const MAX_SECTORS = 12;
+    // CF1 category preview: up to four tiny (18px
+    // group-mini) icons per row, start-aligned under the
+    // category name, replacing the single representative
+    // icon (owner: it gave no information, and the thumb
+    // covers the right side). Members are the category's
+    // own apps in pool frecency order, computed once per
+    // list build from the existing icon cache/queue; no
+    // extra host round trip beyond the queued icons.
+    const PREVIEW_ICONS = 4;
+    function previewLabel(group) {
+        const names = group.preview.slice(0, 3)
+            .map(item => item.label).filter(Boolean);
+        const apps = group.memberCount === 1
+            ? "1 app" : group.memberCount + " apps";
+        return group.category + ", " + apps +
+            (names.length
+                ? ", including " + names.join(", ") : "");
+    }
     function computeGroups() {
         const categories = new Map();
         let ungrouped = null;
-        items.forEach((item, rank) => {
+        // Hidden/archived never preview (or anchor) a row.
+        // The projection already excludes hidden apps;
+        // this is the second line if flags ever ride it.
+        const pool = items.filter(item =>
+            !item.hidden && !item.archived);
+        pool.forEach((item, rank) => {
             if (!item.category) {
                 if (!ungrouped) {
                     ungrouped = {category: "Ungrouped",
@@ -1900,9 +1923,22 @@
             representative: entry.representative,
         }));
         for (const sector of sectors) {
-            sector.count = items.filter(item =>
+            sector.count = pool.filter(item =>
                 inGroup(item, sector)).length;
             sector.detail = sector.category + " / " + sector.initial;
+            // Preview members: this category's own apps
+            // only (not the representative-initial second
+            // relation), frecency order = pool order,
+            // deduped by component.
+            const seen = new Set();
+            const members = pool.filter(item =>
+                ((item.category &&
+                    sector.categories.includes(item.category)) ||
+                    (sector.ungrouped && !item.category)) &&
+                !seen.has(item.component) &&
+                seen.add(item.component));
+            sector.memberCount = members.length;
+            sector.preview = members.slice(0, PREVIEW_ICONS);
         }
         return sectors;
     }
@@ -1936,26 +1972,31 @@
             const chip = document.createElement("span");
             chip.className = "group-chip";
             chip.dataset.group = group.label;
-            const iconBox = document.createElement("span");
-            iconBox.className = "chip-icon";
-            iconBox.textContent =
-                initialOf(group.representative.label) || "?";
-            // List row: representative icon + full category
-            // name; representative/count detail is on the
-            // gesture-query line.
+            // List row (CF1): category name first, then a
+            // start-aligned row of up to four tiny member
+            // icons. Representative/count detail stays on
+            // the gesture-query line; the row's TalkBack
+            // label names category, member count and the
+            // first preview apps.
             const name = document.createElement("span");
             name.className = "chip-name";
             name.textContent = group.category;
-            chip.title = "Like " + group.label + " (" +
-                group.detail + ", " + group.count + " apps)";
-            chip.append(iconBox, name);
-            const component = group.representative.component;
-            if (component) {
+            const preview = document.createElement("span");
+            preview.className = "chip-preview";
+            preview.setAttribute("aria-hidden", "true");
+            for (const member of group.preview) {
+                const iconBox = document.createElement("span");
+                iconBox.className = "chip-icon";
+                iconBox.textContent =
+                    initialOf(member.label) || "?";
+                preview.append(iconBox);
+                const component = member.component;
+                if (!component) continue;
                 const showIcon = encoded => {
                     if (typeof encoded !== "string" || !encoded) return;
                     const image = document.createElement("img");
                     image.alt = "";
-                    image.width = image.height = 28;
+                    image.width = image.height = 18;
                     image.className = "chip-icon-img";
                     image.addEventListener("error", () => {
                         if (image.parentNode) image.replaceWith(iconBox);
@@ -1966,9 +2007,13 @@
                 if (iconCache.has(component)) {
                     showIcon(iconCache.get(component));
                 } else {
-                    queueIcon(component, showIcon, 30);
+                    queueIcon(component, showIcon, 18);
                 }
             }
+            chip.title = "Like " + group.label + " (" +
+                group.detail + ", " + group.count + " apps)";
+            chip.setAttribute("aria-label", previewLabel(group));
+            chip.append(name, preview);
             lettersBox.append(chip);
             return chip;
         });
@@ -2020,10 +2065,16 @@
         const top = Math.min(96, Math.max(64, pad.height * 0.14));
         const bottom = Math.max(top, pad.height - 36);
         const step = groups.length > 1
-            ? Math.min(46, (bottom - top) / (groups.length - 1))
+            ? Math.min(52, (bottom - top) / (groups.length - 1))
             : 0;
+        // CF1: rows hug the start edge (8px), preview
+        // first under the name, clear of the thumb on the
+        // right; RTL mirrors to the right edge.
+        const rtl = ((document.documentElement &&
+            document.documentElement.dir) || document.dir) === "rtl";
         groupChips.forEach((chip, index) => {
-            chip.style.left = "70px";
+            chip.style.left = rtl ? "auto" : "8px";
+            chip.style.right = rtl ? "8px" : "auto";
             chip.style.top = (top + index * step) + "px";
             const selected = index === selectedIndex;
             chip.classList.toggle("selected", selected);

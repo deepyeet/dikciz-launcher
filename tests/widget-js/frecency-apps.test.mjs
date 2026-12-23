@@ -67,6 +67,14 @@ assert.match(script, /height - statusHeight \+ 14/);
 assert.match(script, /minmax\(calc\(var\(--icon\) \+ /);
 assert.doesNotMatch(script,
     /gridTemplateRows =\s*"repeat\(" \+ rows \+ ",minmax\(0/);
+// CF1 tiny-icon preview: name then start-aligned row of
+// up to four 18px icons (4px gap), row at least 48px,
+// anchored at the start edge clear of the thumb.
+assert.match(css, /\.group-chip\{[^}]*flex-direction:column;align-items:flex-start/);
+assert.match(css, /\.group-chip\{[^}]*min-height:48px/);
+assert.match(css, /\.chip-preview\{display:flex;flex-direction:row;justify-content:flex-start;gap:4px\}/);
+assert.match(css, /\.chip-icon-img\{width:18px;height:18px/);
+assert.doesNotMatch(css, /\.chip-icon\{[^}]*width:26px/);
 
 class El {
     constructor(tag = "div") {
@@ -674,23 +682,26 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
     const chips = w.byId.letters.children
         .filter(c => c.className.includes("group-chip"));
     assert.deepEqual(
-        chips.map(c => c.children[1].textContent), cats,
+        chips.map(c => c.children[0].textContent), cats,
         "one compact chip per category, alphabetical");
     assert.equal(chips[0].children.length, 2,
-        "chip is icon + category name only");
+        "chip is category name + preview row only");
+    assert.equal(chips[0].children[1].className, "chip-preview",
+        "preview row follows the name");
     // Rows stack down the left side, clear of the thumb,
     // evenly spaced, no overlap, labels untruncated rows.
     const tops = chips.map(c => parseFloat(c.style.top));
-    assert.ok(chips.every(c => c.style.left === "70px"),
-        "sector rows on the left side");
+    assert.ok(chips.every(c => c.style.left === "8px"),
+        "sector rows hug the start edge, clear of the thumb");
     assert.ok(tops.every((t, i) => i === 0 || t - tops[i - 1] >= 34),
         "rows do not overlap");
     // Representative icons: batch cache holds WebP data
     // URIs; chips must not re-prefix them as PNG base64
     // (that rendered broken images in 0.89).
     await flush();
-    const chipIcon = chips[0].children[0];
-    assert.equal(chipIcon.tagName, "img", "representative icon loaded");
+    const chipIcon = chips[0].children[1].children[0];
+    assert.equal(chipIcon.tagName, "img", "preview icon loaded");
+    assert.equal(chipIcon.width, 18, "preview icon is 18px");
     assert.match(chipIcon.src, /^data:image\/webp;base64,/,
         "chip icon src is the cached WebP URI, not double-prefixed");
     // Security is row 8 of 12 (index 7): dy = 27 + 30*7.
@@ -717,7 +728,7 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
     down(w);
     const chips = w.byId.letters.children
         .filter(c => c.className.includes("group-chip"))
-        .map(c => c.children[1].textContent);
+        .map(c => c.children[0].textContent);
     assert.deepEqual(chips, ["Ungrouped"], "ungrouped row");
     moveTo(w, slide(27));
     assert.deepEqual(labels(w), ["Zebra", "Yak"],
@@ -989,6 +1000,48 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
     tile.dispatch("pointerup", {clientX: 50, clientY: 60});
     w.advance(400);
     assert.equal(menuCalls.length, 1, "early release cancels menu");
+}
+
+// --- CF1: category row preview is up to four tiny member
+//     icons in frecency (pool) order under the name;
+//     hidden/archived apps are never previewed or counted,
+//     even at the top of the pool; TalkBack label names
+//     category, member count and first preview apps.
+{
+    const pool = [
+        {label: "Secret Bank", category: "Finance", hidden: true,
+            component: "com.example.secret/.Main"},
+        {label: "Old Bank", category: "Finance", archived: true,
+            component: "com.example.old/.Main"},
+        ...["Bank", "Cards", "Tax", "Loans", "Stocks"].map(
+            (label, i) => ({label, category: "Finance",
+                component: "com.example.fin" + i + "/.Main"})),
+        {label: "Maps", category: "Travel",
+            component: "com.example.maps/.Main"},
+    ];
+    const w = await tallWidget(pool);
+    down(w);
+    await flush();
+    const chips = w.byId.letters.children
+        .filter(c => c.className.includes("group-chip"));
+    assert.deepEqual(chips.map(c => c.children[0].textContent),
+        ["Finance", "Travel"], "rows alphabetical, name first");
+    const finance = chips[0];
+    assert.equal(finance.style.left, "8px",
+        "row start-aligned, clear of the thumb");
+    const preview = finance.children[1];
+    assert.equal(preview.children.length, 4,
+        "preview capped at four icons");
+    assert.ok(preview.children.every(
+        icon => icon.tagName === "img" && icon.width === 18),
+        "preview icons are 18px images");
+    assert.equal(finance["aria-label"],
+        "Finance, 5 apps, including Bank, Cards, Tax",
+        "TalkBack label: category, count, first members");
+    assert.equal(chips[1]["aria-label"],
+        "Travel, 1 app, including Maps",
+        "TalkBack singular");
+    up(w, CENTRE);
 }
 
 console.log("frecency-apps widget tests passed");
