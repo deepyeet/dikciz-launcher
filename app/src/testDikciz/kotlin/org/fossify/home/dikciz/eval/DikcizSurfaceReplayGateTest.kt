@@ -57,6 +57,9 @@ class DikcizSurfaceReplayGateTest {
         internal val devTwelveCells: SurfaceSplitResult by lazy {
             DikcizSurfaceSplits.runDevTwelveCells()
         }
+        internal val shapeATwelveCells: SurfaceSplitResult by lazy {
+            DikcizSurfaceSplits.runShapeATwelveCells()
+        }
         private const val MINUTE_MS = 60_000L
         private const val DAY_MS = 24L * 60L * MINUTE_MS
     }
@@ -82,6 +85,18 @@ class DikcizSurfaceReplayGateTest {
     @Test
     fun devTwelveCellGates() {
         assertGates(devTwelveCells)
+    }
+
+    /**
+     * P4-T1a evidence split (§9.3): N = 12 on seeds
+     * 84001–84010, run once for the 4 × 3 decision after
+     * DEV passed with the design frozen; later suite runs
+     * are regression replays of spent seeds, as with
+     * RP1's held-out split. 83001–83010 stay reserved.
+     */
+    @Test
+    fun shapeATwelveCellGates() {
+        assertGates(shapeATwelveCells)
     }
 
     private fun assertGates(result: SurfaceSplitResult) {
