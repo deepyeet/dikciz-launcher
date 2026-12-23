@@ -9,6 +9,66 @@ nav_order: 10
 
 ## [Unreleased]
 
+## [0.112.0] - 2026-12-23
+
+### Added
+
+- **Category tiny-icon preview (CF1)**: category filter
+  rows show a start-aligned preview of up to four tiny
+  member icons under the category name, replacing the
+  single representative icon; hidden/archived apps are
+  never previewed or counted.
+- **Catalog aliases + new-install boost live in search
+  (AN-W1a)**: drawer and categories search now consume
+  the Tier 2.5 catalog aliases (852 packages, gated by
+  the existing `catalogAliasesEnabled` toggle) and the
+  new-install decay. Coverage is limited: search also
+  knows some everyday words for common apps, and that is
+  all that is claimed. The sealed alias held-out test
+  **failed 2/10** against its >=75% bar, so no
+  alias-recall claim is made; the AN-PR1a provenance
+  cross-check is required before any public release, and
+  the catalog ships off for new users in public v1.0.
+  MCP search remains label-only for these inputs, and
+  the HTML Frequent widget receives no catalog/new-install
+  data yet.
+
+### Fixed
+
+- **Home return (Unit A)**: returning home hides the app
+  drawer and clears the Frequent widget search; a
+  `rememberLastPage` picker chooses the return page
+  (default Original). Uninstalling an app refreshes all
+  surfaces (drawer, Frequent, categories) instead of
+  leaving stale entries. GigSky-class generic
+  availability handling is fixed in code; device
+  acceptance is still owed, so it is not claimed fixed
+  on device.
+- **Frequent widget overlap (FQ1)**: reserved tile-stack
+  geometry stops app labels overlapping icons and the
+  search bar cutting off the widget label.
+
+### Changed
+
+- **Graph/query-prior engine merged but inert (AG1)**:
+  app-graph and query-prior stores are in the tree and
+  unit-tested; no surface consumes them yet.
+- **Tooling (P3a-S0/5A.1/5A.2)**: semantic-settings
+  inventory with a no-removal ratchet, native/docker
+  gate split, and an Android Lint correctness/a11y/RTL
+  baseline (258 entries, shrink-only).
+- No new Android permissions, components or tools
+  (195 tools, 21 merged permissions unchanged).
+  **Discovery snapshot still owed:** the generated
+  command reference does not yet carry the bridge
+  `userSerial` field from 0.109.0; it needs a fresh
+  discovery capture from a phone running 0.109.0-0.112.0.
+  The owner waived the capture wait for this release
+  only; capture is still owed after install and the
+  reminder stays at the top of the backlog.
+  Physical-device acceptance is still owed for
+  0.93-0.112.0.
+
 ## [0.111.0] - 2026-12-22
 
 ### Changed
