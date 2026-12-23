@@ -169,7 +169,7 @@ internal object DikcizSurfaceStateStore {
             }
             if (current.frequent.isNotEmpty()) {
                 current = current.copy(
-                    frequent = current.frequent.entries
+                    frequent = current.frequent.entries.toList()
                         .dropLast(1)
                         .associate { it.key to it.value },
                 )

@@ -52,6 +52,8 @@ internal object DikcizSurfaceCoordinator {
      * filtered by [eligiblePackages]: hidden packages never
      * enter any field (§3.4).
      */
+    // detekt: one flat commit-input record; splitting it would scatter the §4.3 inputs
+    @Suppress("LongParameterList")
     internal data class Input(
         val visibleSlots: Int,
         val dockCount: Int,
@@ -454,6 +456,8 @@ internal object DikcizSurfaceCoordinator {
      * [detailed] come from the same `frecencyBreakdowns`
      * scan the other modes use.
      */
+    // detekt: one flat scan-input record, same rationale as Input
+    @Suppress("LongParameterList")
     internal data class ScanData(
         val personalPackages: List<String>,
         val labels: Map<String, String>,
@@ -461,7 +465,6 @@ internal object DikcizSurfaceCoordinator {
         val configuration: DikcizFrecencyConfiguration,
         val detailed: DikcizDetailedUsage,
         val overflowOrder: List<String>,
-        val maxInstallMs: Long,
         val visibleSlots: Int,
         val dockCount: Int,
         val previousState: DikcizSurfaceStateStore.State,
@@ -830,7 +833,6 @@ internal fun DikcizHomeActivity.taskbarPlan(
             overflowOrder = DikcizFrecencyScoring.dockPackages(
                 breakdowns, usageAvailable,
             ),
-            maxInstallMs = maxInstallMs,
             visibleSlots = DikcizSurfaceCoordinator.visibleSlots(
                 dockViewportDp, chrome.dockHeightDp,
                 chrome.dockCount,
