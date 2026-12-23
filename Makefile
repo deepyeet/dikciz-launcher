@@ -267,7 +267,7 @@ release-apk: ensure-dev-image ## Build the signed Dikciz release APK into dist/ 
 # unfiltered/swipe-filter only), the divider assertion now pins
 # that contract, and the suite is green, satisfying the re-block
 # condition recorded when it was moved out.
-test-tooling: audit-compose dikciz-command-docs-test dikciz-search-docs-test dikciz-search-docs-check dikciz-search-parity dikciz-widget-js dikciz-unit-test ## Check lab contracts, command docs, Dikciz unit tests and reversible upstream refresh
+test-tooling: audit-compose dikciz-command-docs-test dikciz-search-docs-test dikciz-search-docs-check dikciz-search-parity dikciz-widget-js dikciz-private-store-fates dikciz-unit-test ## Check lab contracts, command docs, Dikciz unit tests and reversible upstream refresh
 	@$(DEV_RUN) bash scripts/test-upstream-refresh.sh
 # 5A.1 (P2.1, completed P3a-S0 lane): native vs docker split.
 # test-tooling above keeps its exact docker-based behavior for
@@ -293,8 +293,9 @@ test-tooling-native: test-tooling-native-python test-tooling-native-node test-to
 lint-native: ## Native: Android Lint vs shrink-only baseline (5A.2)
 	@$(PYTHON) scripts/check-lint-baseline.py
 	@$(GRADLE) :app:lintDikcizDebug -Dkotlin.incremental=false --max-workers=2 --no-daemon
-test-tooling-native-python: ## Native: pytest suites, search corpus, discipline, aliases, semantic-settings ratchet
-	@$(PYTHON) -m pytest -q tests/search tests/command_reference tests/configurable-widget-provider
+test-tooling-native-python: ## Native: pytest suites, search corpus, discipline, aliases, semantic-settings ratchet, private-store fates
+	@$(PYTHON) -m pytest -q tests/search tests/command_reference tests/configurable-widget-provider tests/private_store_fates
+	@$(PYTHON) scripts/check-private-store-fates.py
 	@$(PYTHON) scripts/generate-frecency-search.py --check
 	@$(PYTHON) scripts/check-detekt-discipline.py
 	@$(PYTHON) scripts/check-app-aliases.py
@@ -346,6 +347,14 @@ app-test: ## Run Fossify core and Dikciz local Kotlin tests
 
 dikciz-unit-test: GRADLE_TASK := :app:testDikcizDebugUnitTest
 dikciz-unit-test: gradle ## Run Dikciz JVM unit tests (security registry, denial matrix, attenuation)
+
+.PHONY: dikciz-private-store-fates
+# P3b-S1: every private store needs a backup fate in
+# private-store-fates-v1.json; blocking in test-tooling and in
+# test-tooling-native-python (host python3, same script).
+dikciz-private-store-fates: ensure-dev-image ## Check every private store has a registered backup fate
+	@$(DEV_RUN) python3 scripts/check-private-store-fates.py
+	@$(DEV_RUN) python3 -m pytest -q tests/private_store_fates
 
 app-lint: GRADLE_TASK := :app:lintCoreDebug
 app-lint: gradle ## Run Android lint for the default Fossify-compatible debug variant

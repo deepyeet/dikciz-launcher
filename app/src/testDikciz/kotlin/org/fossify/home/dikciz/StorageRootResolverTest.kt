@@ -330,6 +330,79 @@ class StorageRootResolverTest {
                                 ) {
                                     fail("live owner must block Power")
                                 }
+                                // Power writes/claims only with
+                                // grant + present tree + free lock.
+                                if (result.mode == StorageMode.Power) {
+                                    assertTrue(grant)
+                                    assertTrue(
+                                        shared in setOf(
+                                            SharedTreeState.Present,
+                                            SharedTreeState
+                                                .BothPresent,
+                                            SharedTreeState
+                                                .LegacyOnly,
+                                        ),
+                                    )
+                                    assertTrue(
+                                        lock in setOf(
+                                            OwnerLockState.Mine,
+                                            OwnerLockState.Absent,
+                                        ),
+                                    )
+                                }
+                                if (result.claimOwnerLock) {
+                                    assertEquals(
+                                        StorageResolutionKind
+                                            .UsePower,
+                                        result.kind,
+                                    )
+                                }
+                                // Adopt-available means adoptable
+                                // now, never behind a lock.
+                                if (result.adoptAvailable) {
+                                    assertTrue(grant)
+                                    assertTrue(
+                                        lock in setOf(
+                                            OwnerLockState.Mine,
+                                            OwnerLockState.Absent,
+                                        ),
+                                    )
+                                }
+                                // No grant: no shared-tree fact
+                                // may leak into flags.
+                                if (!grant) {
+                                    assertFalse(
+                                        result.sharedTreeAlsoPresent,
+                                    )
+                                    assertFalse(
+                                        result.sharedTreeConflict,
+                                    )
+                                    assertFalse(result.legacyRoot)
+                                    assertFalse(result.adoptAvailable)
+                                }
+                                // Mode is set exactly for the
+                                // active verdicts.
+                                assertEquals(
+                                    result.kind in setOf(
+                                        StorageResolutionKind
+                                            .UsePrivate,
+                                        StorageResolutionKind
+                                            .SeedPrivateFresh,
+                                        StorageResolutionKind.UsePower,
+                                    ),
+                                    result.mode != null,
+                                )
+                                assertEquals(
+                                    private ==
+                                        PrivateTreeState.Present &&
+                                        result.kind !=
+                                        StorageResolutionKind
+                                            .UsePrivate,
+                                    result.privateTreeAlsoPresent &&
+                                        result.kind !=
+                                        StorageResolutionKind
+                                            .UsePrivate,
+                                )
                             }
                         }
                     }
@@ -534,6 +607,176 @@ class StorageRootResolverTest {
             // detekt: expected refusal is the assertion
             } catch (expected: IllegalArgumentException) {
                 // expected
+            }
+        }
+    }
+
+    // -- Fact combinations: inconsistent / coexisting -----------
+
+    @Test
+    fun adoptAvailableNeedsFreeLock() {
+        for (lock in OwnerLockState.entries) {
+            val result = resolve(
+                facts(
+                    grant = true,
+                    shared = SharedTreeState.Present,
+                    lock = lock,
+                ),
+            )
+            assertEquals(
+                "lock=$lock",
+                lock in setOf(
+                    OwnerLockState.Mine,
+                    OwnerLockState.Absent,
+                ),
+                result.adoptAvailable,
+            )
+        }
+        // Takeover verdicts are not adoptable now either.
+        val takeover = resolve(
+            facts(
+                recorded = RecordedStorageMode.Power,
+                grant = true,
+                shared = SharedTreeState.Present,
+                lock = OwnerLockState.OtherStale,
+            ),
+        )
+        assertEquals(
+            StorageResolutionKind.TakeoverAvailable,
+            takeover.kind,
+        )
+        assertFalse(takeover.adoptAvailable)
+    }
+
+    @Test
+    fun vanishedTreeLockIsNotDropped() {
+        val table = mapOf(
+            OwnerLockState.OtherLive to
+                StorageResolutionKind.BlockedByLiveOwner,
+            OwnerLockState.OtherStale to
+                StorageResolutionKind.TakeoverAvailable,
+            OwnerLockState.OtherUninstalled to
+                StorageResolutionKind.TakeoverAvailable,
+            OwnerLockState.Corrupt to
+                StorageResolutionKind.CorruptLockChoiceRequired,
+            OwnerLockState.Mine to
+                StorageResolutionKind
+                    .SharedTreeVanishedChoiceRequired,
+            OwnerLockState.Absent to
+                StorageResolutionKind
+                    .SharedTreeVanishedChoiceRequired,
+        )
+        for ((lock, kind) in table) {
+            val empty = resolve(
+                facts(
+                    recorded = RecordedStorageMode.Power,
+                    grant = true,
+                    shared = SharedTreeState.Empty,
+                    lock = lock,
+                ),
+            )
+            assertEquals("empty lock=$lock", kind, empty.kind)
+            assertFalse(empty.maySeedStarter)
+            assertFalse(empty.mayWrite)
+        }
+        // A lock reported for an absent tree is inconsistent:
+        // fail closed as corrupt, whatever it claims.
+        for (lock in OwnerLockState.entries) {
+            if (lock == OwnerLockState.Absent) continue
+            val absent = resolve(
+                facts(
+                    recorded = RecordedStorageMode.Power,
+                    grant = true,
+                    shared = SharedTreeState.Absent,
+                    lock = lock,
+                ),
+            )
+            assertEquals(
+                "absent lock=$lock",
+                StorageResolutionKind.CorruptLockChoiceRequired,
+                absent.kind,
+            )
+        }
+    }
+
+    @Test
+    fun coexistingTreesAreFlaggedInEveryArm() {
+        val power = resolve(
+            facts(
+                recorded = RecordedStorageMode.Power,
+                grant = true,
+                shared = SharedTreeState.Present,
+                private = PrivateTreeState.Present,
+            ),
+        )
+        assertEquals(StorageResolutionKind.UsePower, power.kind)
+        assertTrue(power.privateTreeAlsoPresent)
+        assertTrue(power.sharedTreeAlsoPresent)
+
+        val private = resolve(
+            facts(
+                recorded = RecordedStorageMode.Private,
+                grant = true,
+                shared = SharedTreeState.BothPresent,
+                private = PrivateTreeState.Present,
+            ),
+        )
+        assertEquals(
+            StorageResolutionKind.UsePrivate, private.kind,
+        )
+        assertTrue(private.sharedTreeAlsoPresent)
+        assertTrue(private.sharedTreeConflict)
+
+        val choice = resolve(
+            facts(
+                grant = true,
+                shared = SharedTreeState.LegacyOnly,
+            ),
+        )
+        assertTrue(choice.sharedTreeAlsoPresent)
+        assertTrue(choice.legacyRoot)
+
+        // Pre-grant, the same claimed observation flags nothing.
+        val blind = resolve(
+            facts(
+                grant = false,
+                shared = SharedTreeState.BothPresent,
+                private = PrivateTreeState.Present,
+            ),
+        )
+        assertFalse(blind.sharedTreeAlsoPresent)
+        assertFalse(blind.sharedTreeConflict)
+        assertFalse(blind.legacyRoot)
+    }
+
+    @Test
+    fun recordedModeIgnoresSamePackageFlag() {
+        for (recorded in listOf(
+            RecordedStorageMode.Private,
+            RecordedStorageMode.Power,
+        )) {
+            for (shared in SharedTreeState.entries) {
+                for (lock in OwnerLockState.entries) {
+                    val same = resolve(
+                        facts(
+                            recorded = recorded,
+                            samePackage = true,
+                            grant = true,
+                            shared = shared,
+                            lock = lock,
+                        ),
+                    )
+                    val cross = resolve(
+                        facts(
+                            recorded = recorded,
+                            samePackage = false,
+                            grant = true,
+                            shared = shared,
+                            lock = lock,
+                        ),
+                    )
+                    assertEquals(same, cross)
+                }
             }
         }
     }

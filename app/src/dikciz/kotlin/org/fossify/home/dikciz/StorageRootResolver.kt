@@ -37,6 +37,17 @@ package org.fossify.home.dikciz
  *   (age >= [OwnerLock.TTL_MILLISECONDS]) or an uninstalled
  *   owner only ever leads to an explicit takeover offer, never
  *   an automatic one.
+ * - Inconsistent facts fail closed, never silently: a lock
+ *   observed where no tree can hold it (tree absent), or in an
+ *   empty tree, still routes through blocked / takeover /
+ *   corrupt instead of being dropped on the floor; a shared
+ *   observation without the grant sets no flag and enables no
+ *   arm; `adoptAvailable` means adoption can succeed now
+ *   (grant + present tree + free lock), not merely that a
+ *   tree exists. Coexisting trees are flagged
+ *   ([StorageResolution.privateTreeAlsoPresent] /
+ *   [StorageResolution.sharedTreeAlsoPresent]) in every arm so
+ *   wiring can warn instead of orphaning one silently.
  */
 internal enum class StorageMode {
     /** App-private `filesDir/home/`; fresh-install default. */
@@ -174,6 +185,14 @@ internal data class StorageResolution(
     val sharedTreeConflict: Boolean = false,
     /** Caller should write/refresh the `.owner-package` lock. */
     val claimOwnerLock: Boolean = false,
+    /** A private tree also exists beside the verdict. */
+    val privateTreeAlsoPresent: Boolean = false,
+    /**
+     * A shared tree also exists beside the verdict. Only set
+     * from a grant-backed observation; pre-grant it is false
+     * because the tree cannot be seen, not because it is gone.
+     */
+    val sharedTreeAlsoPresent: Boolean = false,
 )
 
 internal object StorageRootResolver {
@@ -185,6 +204,16 @@ internal object StorageRootResolver {
             RecordedStorageMode.None -> resolveUnrecorded(facts)
         }
 
+    private fun sharedPresent(facts: StorageFacts): Boolean =
+        facts.hasAllFilesAccess && facts.sharedTree in setOf(
+            SharedTreeState.Present,
+            SharedTreeState.BothPresent,
+            SharedTreeState.LegacyOnly,
+        )
+
+    private fun privatePresent(facts: StorageFacts): Boolean =
+        facts.privateTree == PrivateTreeState.Present
+
     private fun resolveRecordedPrivate(
         facts: StorageFacts,
     ): StorageResolution =
@@ -193,6 +222,12 @@ internal object StorageRootResolver {
                 kind = StorageResolutionKind.UsePrivate,
                 mode = StorageMode.Private,
                 mayWrite = true,
+                sharedTreeAlsoPresent = sharedPresent(facts),
+                sharedTreeConflict = facts.hasAllFilesAccess &&
+                    facts.sharedTree ==
+                    SharedTreeState.BothPresent,
+                legacyRoot = facts.hasAllFilesAccess &&
+                    facts.sharedTree == SharedTreeState.LegacyOnly,
             )
         } else {
             // The choice is recorded and no private data exists,
@@ -204,6 +239,12 @@ internal object StorageRootResolver {
                 mode = StorageMode.Private,
                 maySeedStarter = true,
                 mayWrite = true,
+                sharedTreeAlsoPresent = sharedPresent(facts),
+                sharedTreeConflict = facts.hasAllFilesAccess &&
+                    facts.sharedTree ==
+                    SharedTreeState.BothPresent,
+                legacyRoot = facts.hasAllFilesAccess &&
+                    facts.sharedTree == SharedTreeState.LegacyOnly,
             )
         }
 
@@ -217,22 +258,72 @@ internal object StorageRootResolver {
                 kind = StorageResolutionKind
                     .GrantRequiredForRecordedPower,
                 mode = null,
+                privateTreeAlsoPresent = privatePresent(facts),
             )
         }
         return when (facts.sharedTree) {
             SharedTreeState.NotChecked -> StorageResolution(
                 kind = StorageResolutionKind.CheckSharedTreeRequired,
                 mode = null,
+                privateTreeAlsoPresent = privatePresent(facts),
             )
             SharedTreeState.Absent, SharedTreeState.Empty ->
+                resolveVanishedPowerTree(facts)
+            SharedTreeState.Present, SharedTreeState.BothPresent,
+            SharedTreeState.LegacyOnly,
+            -> resolvePowerTree(facts)
+        }
+    }
+
+    /**
+     * Recorded Power, tree absent/empty. A lock can outlive
+     * the config in an empty tree, and a lock reported for an
+     * absent tree is an inconsistent observation: neither may
+     * be silently dropped, because the choice arms that follow
+     * (adopt / start fresh) would otherwise walk over another
+     * package's ownership. Mine/absent locks keep the plain
+     * vanished-tree choice.
+     */
+    private fun resolveVanishedPowerTree(
+        facts: StorageFacts,
+    ): StorageResolution {
+        val privateAlso = privatePresent(facts)
+        if (facts.sharedTree == SharedTreeState.Absent &&
+            facts.ownerLock != OwnerLockState.Absent
+        ) {
+            return StorageResolution(
+                kind = StorageResolutionKind
+                    .CorruptLockChoiceRequired,
+                mode = null,
+                privateTreeAlsoPresent = privateAlso,
+            )
+        }
+        return when (facts.ownerLock) {
+            OwnerLockState.OtherLive -> StorageResolution(
+                kind = StorageResolutionKind.BlockedByLiveOwner,
+                mode = null,
+                privateTreeAlsoPresent = privateAlso,
+            )
+            OwnerLockState.OtherStale,
+            OwnerLockState.OtherUninstalled,
+            -> StorageResolution(
+                kind = StorageResolutionKind.TakeoverAvailable,
+                mode = null,
+                privateTreeAlsoPresent = privateAlso,
+            )
+            OwnerLockState.Corrupt -> StorageResolution(
+                kind = StorageResolutionKind
+                    .CorruptLockChoiceRequired,
+                mode = null,
+                privateTreeAlsoPresent = privateAlso,
+            )
+            OwnerLockState.Mine, OwnerLockState.Absent ->
                 StorageResolution(
                     kind = StorageResolutionKind
                         .SharedTreeVanishedChoiceRequired,
                     mode = null,
+                    privateTreeAlsoPresent = privateAlso,
                 )
-            SharedTreeState.Present, SharedTreeState.BothPresent,
-            SharedTreeState.LegacyOnly,
-            -> resolvePowerTree(facts)
         }
     }
 
@@ -247,14 +338,13 @@ internal object StorageRootResolver {
                 kind = StorageResolutionKind.UsePrivate,
                 mode = StorageMode.Private,
                 mayWrite = true,
+                sharedTreeAlsoPresent = sharedPresent(facts),
+                sharedTreeConflict = facts.hasAllFilesAccess &&
+                    facts.sharedTree ==
+                    SharedTreeState.BothPresent,
             )
         }
-        val sharedUsable = facts.hasAllFilesAccess &&
-            facts.sharedTree in setOf(
-                SharedTreeState.Present,
-                SharedTreeState.BothPresent,
-                SharedTreeState.LegacyOnly,
-            )
+        val sharedUsable = sharedPresent(facts)
         if (facts.samePackageUpgrade && sharedUsable) {
             // BK-4: existing users notice nothing.
             return resolvePowerTree(facts)
@@ -264,15 +354,24 @@ internal object StorageRootResolver {
         // cannot be seen or must not be adopted silently. The
         // three-way choice runs before any seeding. Adopt is
         // only known-available when the grant already let the
-        // caller verify a tree; otherwise the adopt arm first
-        // requests the grant and then checks.
+        // caller verify a tree AND its lock is free: a live,
+        // stale or corrupt lock means adoption cannot succeed
+        // now, whatever the tree looks like. Otherwise the
+        // adopt arm first requests the grant and then checks.
         return StorageResolution(
             kind = StorageResolutionKind.CutoverChoiceRequired,
             mode = null,
-            adoptAvailable = sharedUsable,
+            adoptAvailable = sharedUsable &&
+                facts.ownerLock in setOf(
+                    OwnerLockState.Mine,
+                    OwnerLockState.Absent,
+                ),
             sharedTreeConflict =
                 facts.sharedTree == SharedTreeState.BothPresent &&
                     facts.hasAllFilesAccess,
+            legacyRoot = facts.hasAllFilesAccess &&
+                facts.sharedTree == SharedTreeState.LegacyOnly,
+            sharedTreeAlsoPresent = sharedUsable,
         )
     }
 
@@ -292,21 +391,29 @@ internal object StorageRootResolver {
                     legacyRoot = legacy,
                     sharedTreeConflict = conflict,
                     claimOwnerLock = true,
+                    privateTreeAlsoPresent = privatePresent(facts),
+                    sharedTreeAlsoPresent = true,
                 )
             OwnerLockState.OtherLive -> StorageResolution(
                 kind = StorageResolutionKind.BlockedByLiveOwner,
                 mode = null,
                 legacyRoot = legacy,
                 sharedTreeConflict = conflict,
+                privateTreeAlsoPresent = privatePresent(facts),
+                sharedTreeAlsoPresent = true,
             )
             OwnerLockState.OtherStale,
             OwnerLockState.OtherUninstalled,
             -> StorageResolution(
                 kind = StorageResolutionKind.TakeoverAvailable,
                 mode = null,
-                adoptAvailable = true,
+                // Not adoptable now: takeover confirmation
+                // (and a claim-time recheck) comes first.
+                adoptAvailable = false,
                 legacyRoot = legacy,
                 sharedTreeConflict = conflict,
+                privateTreeAlsoPresent = privatePresent(facts),
+                sharedTreeAlsoPresent = true,
             )
             OwnerLockState.Corrupt -> StorageResolution(
                 kind = StorageResolutionKind
@@ -314,6 +421,8 @@ internal object StorageRootResolver {
                 mode = null,
                 legacyRoot = legacy,
                 sharedTreeConflict = conflict,
+                privateTreeAlsoPresent = privatePresent(facts),
+                sharedTreeAlsoPresent = true,
             )
         }
     }
@@ -487,5 +596,5 @@ internal object StoragePaths {
     }
 
     private fun join(parent: String, child: String): String =
-        parent.trimEnd('/') + "/" + child
+        parent.trimEnd('/') + "/" + child.trimStart('/')
 }

@@ -19,7 +19,14 @@ class HomeCutoverMachineTest {
         event: HomeCutoverEvent,
     ) = HomeCutoverMachine.transition(state, event)
 
-    private val undecided = HomeCutoverState.Undecided
+    private val undecided = HomeCutoverState.Undecided()
+
+    /** Answer the claim-time recheck gate. */
+    private fun rechecked(
+        state: HomeCutoverState,
+        tree: SharedTreeState = SharedTreeState.Present,
+        lock: OwnerLockState = OwnerLockState.Absent,
+    ) = go(state, HomeCutoverEvent.OwnerLockRechecked(tree, lock))
 
     // -- First-run arms ---------------------------------------------
 
@@ -36,7 +43,7 @@ class HomeCutoverMachineTest {
     @Test
     fun restoreArmRecordsPrivateOnlyOnSuccess() {
         val picker = go(undecided, HomeCutoverEvent.ChooseRestore)
-        assertEquals(HomeCutoverState.RestorePicker, picker.state)
+        assertEquals(HomeCutoverState.RestorePicker(), picker.state)
         assertEquals(
             listOf(HomeCutoverEffect.LaunchRestorePicker),
             picker.effects,
@@ -123,17 +130,36 @@ class HomeCutoverMachineTest {
                     checking,
                     HomeCutoverEvent.SharedTreeObserved(tree, lock),
                 )
+                // Free lock still gates on the claim-time
+                // recheck; no adopt/claim yet.
                 assertEquals(
                     "tree=$tree lock=$lock",
-                    HomeCutoverState.ActivePower,
+                    HomeCutoverState.AwaitingClaimRecheck(
+                        CutoverPurpose.Adopt,
+                        PendingPowerAction.AdoptExisting,
+                    ),
                     result.state,
+                )
+                assertEquals(
+                    listOf(
+                        HomeCutoverEffect
+                            .RecheckOwnerLockBeforeClaim,
+                    ),
+                    result.effects,
+                )
+                val claimed = rechecked(result.state, tree, lock)
+                assertEquals(
+                    HomeCutoverState.ActivePower(
+                        CutoverPurpose.Adopt,
+                    ),
+                    claimed.state,
                 )
                 assertEquals(
                     listOf(
                         HomeCutoverEffect.AdoptSharedTree,
                         HomeCutoverEffect.ClaimOwnerLock,
                     ),
-                    result.effects,
+                    claimed.effects,
                 )
             }
         }
@@ -225,10 +251,27 @@ class HomeCutoverMachineTest {
                 offered,
                 HomeCutoverEvent.TakeoverConfirmed,
             )
-            assertEquals(HomeCutoverState.ActivePower, confirmed.state)
-            assertTrue(
+            // Confirmation re-enters the claim gate; the lock
+            // may have gone live while the offer was shown.
+            assertEquals(
+                HomeCutoverState.AwaitingClaimRecheck(
+                    CutoverPurpose.Adopt,
+                    PendingPowerAction.AdoptExisting,
+                ),
+                confirmed.state,
+            )
+            assertFalse(
                 HomeCutoverEffect.AdoptSharedTree in
                     confirmed.effects,
+            )
+            val claimed = rechecked(confirmed.state)
+            assertEquals(
+                HomeCutoverState.ActivePower(CutoverPurpose.Adopt),
+                claimed.state,
+            )
+            assertTrue(
+                HomeCutoverEffect.AdoptSharedTree in
+                    claimed.effects,
             )
             val declined = go(
                 offered,
@@ -246,13 +289,16 @@ class HomeCutoverMachineTest {
         )
         val recheck = go(blocked, HomeCutoverEvent.ChooseAdopt)
         assertEquals(
-            HomeCutoverState.CheckingSharedTree(
+            HomeCutoverState.AwaitingClaimRecheck(
                 CutoverPurpose.Adopt,
+                PendingPowerAction.AdoptExisting,
             ),
             recheck.state,
         )
         assertEquals(
-            listOf(HomeCutoverEffect.CheckSharedTree),
+            listOf(
+                HomeCutoverEffect.RecheckOwnerLockBeforeClaim,
+            ),
             recheck.effects,
         )
         assertEquals(
@@ -301,10 +347,29 @@ class HomeCutoverMachineTest {
                 StorageMode.Power,
             ),
         )
-        assertEquals(HomeCutoverState.ActivePower, power.state)
+        assertEquals(
+            HomeCutoverState.AwaitingClaimRecheck(
+                CutoverPurpose.RecordedPower,
+                PendingPowerAction.ResumeRecordedPower,
+            ),
+            power.state,
+        )
+        assertEquals(
+            listOf(
+                HomeCutoverEffect.RecheckOwnerLockBeforeClaim,
+            ),
+            power.effects,
+        )
+        val resumed = rechecked(power.state)
+        assertEquals(
+            HomeCutoverState.ActivePower(
+                CutoverPurpose.RecordedPower,
+            ),
+            resumed.state,
+        )
         assertEquals(
             listOf(HomeCutoverEffect.ClaimOwnerLock),
-            power.effects,
+            resumed.effects,
         )
         assertEquals(
             undecided,
@@ -361,10 +426,13 @@ class HomeCutoverMachineTest {
             OwnerLockState.Absent,
         )) {
             val result = go(
-                HomeCutoverState.ActivePower,
+                HomeCutoverState.ActivePower(),
                 HomeCutoverEvent.WriteAttempted(lock),
             )
-            assertEquals(HomeCutoverState.ActivePower, result.state)
+            assertEquals(
+                HomeCutoverState.ActivePower(),
+                result.state,
+            )
             assertTrue(HomeCutoverEffect.AllowWrite in result.effects)
             assertTrue(
                 HomeCutoverEffect.ClaimOwnerLock in result.effects,
@@ -377,12 +445,12 @@ class HomeCutoverMachineTest {
             OwnerLockState.OtherUninstalled,
         )) {
             val result = go(
-                HomeCutoverState.ActivePower,
+                HomeCutoverState.ActivePower(),
                 HomeCutoverEvent.WriteAttempted(lock),
             )
             assertEquals(
                 "lock=$lock",
-                HomeCutoverState.ReadOnlyForeignOwner,
+                HomeCutoverState.ReadOnlyForeignOwner(),
                 result.state,
             )
             assertTrue(
@@ -397,13 +465,13 @@ class HomeCutoverMachineTest {
     @Test
     fun lockRefreshLossAndRecovery() {
         val lost = go(
-            HomeCutoverState.ActivePower,
+            HomeCutoverState.ActivePower(),
             HomeCutoverEvent.LockRefreshDue(
                 OwnerLockState.OtherLive,
             ),
         )
         assertEquals(
-            HomeCutoverState.ReadOnlyForeignOwner,
+            HomeCutoverState.ReadOnlyForeignOwner(),
             lost.state,
         )
         val refused = go(
@@ -418,7 +486,17 @@ class HomeCutoverMachineTest {
             lost.state,
             HomeCutoverEvent.LockRefreshDue(OwnerLockState.Absent),
         )
-        assertEquals(HomeCutoverState.ActivePower, recovered.state)
+        assertEquals(
+            HomeCutoverState.AwaitingClaimRecheck(
+                CutoverPurpose.RecordedPower,
+                PendingPowerAction.ResumeRecordedPower,
+            ),
+            recovered.state,
+        )
+        assertEquals(
+            HomeCutoverState.ActivePower(),
+            rechecked(recovered.state).state,
+        )
         val stale = go(
             lost.state,
             HomeCutoverEvent.LockRefreshDue(
@@ -428,6 +506,7 @@ class HomeCutoverMachineTest {
         assertEquals(
             HomeCutoverState.TakeoverOffered(
                 CutoverPurpose.RecordedPower,
+                PendingPowerAction.ResumeRecordedPower,
             ),
             stale.state,
         )
@@ -438,7 +517,7 @@ class HomeCutoverMachineTest {
             ),
         )
         assertEquals(
-            HomeCutoverState.ReadOnlyForeignOwner,
+            HomeCutoverState.ReadOnlyForeignOwner(),
             stillOut.state,
         )
     }
@@ -458,22 +537,52 @@ class HomeCutoverMachineTest {
                     OwnerLockState.Absent,
                 ),
             )
+            // Copy is a Power write: claim-time recheck first.
             assertEquals(
-                HomeCutoverState.CopyingToShared,
+                HomeCutoverState.AwaitingClaimRecheck(
+                    CutoverPurpose.SwitchToPower,
+                    PendingPowerAction.CopyIntoEmpty,
+                ),
                 copying.state,
             )
             assertEquals(
-                listOf(HomeCutoverEffect.CopyPrivateToShared),
+                listOf(
+                    HomeCutoverEffect
+                        .RecheckOwnerLockBeforeClaim,
+                ),
                 copying.effects,
+            )
+            val released = rechecked(copying.state, tree)
+            assertEquals(
+                HomeCutoverState.CopyingToShared(
+                    PendingPowerAction.CopyIntoEmpty,
+                ),
+                released.state,
+            )
+            assertEquals(
+                listOf(HomeCutoverEffect.CopyPrivateToShared),
+                released.effects,
             )
         }
         val done = go(
-            HomeCutoverState.CopyingToShared,
+            HomeCutoverState.CopyingToShared(),
             HomeCutoverEvent.CopySucceeded,
         )
-        assertEquals(HomeCutoverState.ActivePower, done.state)
+        assertEquals(
+            HomeCutoverState.AwaitingClaimRecheck(
+                CutoverPurpose.SwitchToPower,
+                PendingPowerAction.KeepExisting,
+            ),
+            done.state,
+        )
+        assertEquals(
+            HomeCutoverState.ActivePower(
+                CutoverPurpose.SwitchToPower,
+            ),
+            rechecked(done.state).state,
+        )
         val failed = go(
-            HomeCutoverState.CopyingToShared,
+            HomeCutoverState.CopyingToShared(),
             HomeCutoverEvent.CopyFailed,
         )
         assertEquals(HomeCutoverState.ActivePrivate, failed.state)
@@ -499,19 +608,58 @@ class HomeCutoverMachineTest {
             choice.state,
             HomeCutoverEvent.SwitchKeepSharedChosen,
         )
-        assertEquals(HomeCutoverState.ActivePower, keep.state)
+        assertEquals(
+            HomeCutoverState.AwaitingClaimRecheck(
+                CutoverPurpose.SwitchToPower,
+                PendingPowerAction.KeepExisting,
+            ),
+            keep.state,
+        )
+        assertEquals(
+            HomeCutoverState.ActivePower(
+                CutoverPurpose.SwitchToPower,
+            ),
+            rechecked(keep.state).state,
+        )
 
         val overwrite = go(
             choice.state,
             HomeCutoverEvent.SwitchOverwriteChosen,
         )
-        assertEquals(HomeCutoverState.CopyingToShared, overwrite.state)
+        // The prompt gates the copy: prompt effect only.
+        assertEquals(
+            HomeCutoverState.AwaitingBackupPrompt,
+            overwrite.state,
+        )
         assertEquals(
             listOf(
                 HomeCutoverEffect.PromptBackupBeforeOverwrite,
-                HomeCutoverEffect.CopyPrivateToShared,
             ),
             overwrite.effects,
+        )
+        val confirmed = go(
+            overwrite.state,
+            HomeCutoverEvent.BackupOverwriteConfirmed(
+                backupTaken = true,
+            ),
+        )
+        assertEquals(
+            HomeCutoverState.AwaitingClaimRecheck(
+                CutoverPurpose.SwitchToPower,
+                PendingPowerAction.CopyOverExisting,
+            ),
+            confirmed.state,
+        )
+        val copying = rechecked(confirmed.state)
+        assertEquals(
+            HomeCutoverState.CopyingToShared(
+                PendingPowerAction.CopyOverExisting,
+            ),
+            copying.state,
+        )
+        assertEquals(
+            listOf(HomeCutoverEffect.CopyPrivateToShared),
+            copying.effects,
         )
 
         val cancelled = go(
@@ -534,6 +682,7 @@ class HomeCutoverMachineTest {
         assertEquals(
             HomeCutoverState.BlockedByLiveOwner(
                 CutoverPurpose.SwitchToPower,
+                PendingPowerAction.KeepExisting,
             ),
             blocked.state,
         )
@@ -581,7 +730,10 @@ class HomeCutoverMachineTest {
             ),
         )
         assertEquals(
-            HomeCutoverState.CopyingToShared,
+            HomeCutoverState.AwaitingClaimRecheck(
+                CutoverPurpose.SwitchToPower,
+                PendingPowerAction.CopyIntoEmpty,
+            ),
             observedAbsent.state,
         )
     }
@@ -591,21 +743,37 @@ class HomeCutoverMachineTest {
     @Test
     fun exhaustiveStateEventInvariants() {
         val states: List<HomeCutoverState> = listOf(
-            HomeCutoverState.Undecided,
-            HomeCutoverState.RestorePicker,
+            HomeCutoverState.Undecided(),
+            HomeCutoverState.Undecided(
+                ChoiceOrigin.SharedTreeVanished,
+            ),
+            HomeCutoverState.RestorePicker(),
             HomeCutoverState.SwitchChoiceRequired,
-            HomeCutoverState.CopyingToShared,
+            HomeCutoverState.AwaitingBackupPrompt,
             HomeCutoverState.ActivePrivate,
-            HomeCutoverState.ActivePower,
-            HomeCutoverState.ReadOnlyForeignOwner,
         ) + CutoverPurpose.entries.flatMap { purpose ->
             listOf<HomeCutoverState>(
                 HomeCutoverState.AwaitingGrant(purpose),
                 HomeCutoverState.CheckingSharedTree(purpose),
-                HomeCutoverState.BlockedByLiveOwner(purpose),
-                HomeCutoverState.TakeoverOffered(purpose),
-                HomeCutoverState.CorruptLockOffered(purpose),
-            )
+                HomeCutoverState.ActivePower(purpose),
+                HomeCutoverState.ReadOnlyForeignOwner(purpose),
+            ) + PendingPowerAction.entries.flatMap { pending ->
+                listOf<HomeCutoverState>(
+                    HomeCutoverState.BlockedByLiveOwner(
+                        purpose, pending,
+                    ),
+                    HomeCutoverState.TakeoverOffered(
+                        purpose, pending,
+                    ),
+                    HomeCutoverState.CorruptLockOffered(
+                        purpose, pending,
+                    ),
+                    HomeCutoverState.AwaitingClaimRecheck(
+                        purpose, pending,
+                    ),
+                    HomeCutoverState.CopyingToShared(pending),
+                )
+            }
         }
         val events: List<HomeCutoverEvent> = listOf(
             HomeCutoverEvent.ChooseStartFresh,
@@ -625,7 +793,14 @@ class HomeCutoverMachineTest {
             HomeCutoverEvent.CopySucceeded,
             HomeCutoverEvent.CopyFailed,
             HomeCutoverEvent.BackToChoice,
+            HomeCutoverEvent.BackupOverwriteConfirmed(true),
+            HomeCutoverEvent.BackupOverwriteConfirmed(false),
+            HomeCutoverEvent.BackupOverwriteCancelled,
         ) + SharedTreeState.entries.flatMap { tree ->
+            OwnerLockState.entries.map { lock ->
+                HomeCutoverEvent.OwnerLockRechecked(tree, lock)
+            }
+        } + SharedTreeState.entries.flatMap { tree ->
             OwnerLockState.entries.map { lock ->
                 HomeCutoverEvent.SharedTreeObserved(tree, lock)
             }
@@ -649,7 +824,10 @@ class HomeCutoverMachineTest {
                     HomeCutoverEffect.SeedStarterPrivate in
                     result.effects
                 ) {
-                    assertEquals(where, undecided, state)
+                    assertTrue(
+                        where,
+                        state is HomeCutoverState.Undecided,
+                    )
                     assertEquals(
                         where,
                         HomeCutoverEvent.ChooseStartFresh,
@@ -666,31 +844,54 @@ class HomeCutoverMachineTest {
                     assertTrue(
                         where,
                         event == HomeCutoverEvent.GrantGranted ||
-                            state is
-                            HomeCutoverState.BlockedByLiveOwner ||
                             state ==
                             HomeCutoverState.ActivePrivate,
                     )
                 }
-                // Adoption only via observed-free tree, explicit
-                // takeover, keep-shared, or a finished copy.
-                if (
-                    HomeCutoverEffect.AdoptSharedTree in result.effects
-                ) {
-                    assertEquals(
+                // Claim/adopt/copy writes only out of the
+                // claim-time recheck gate answering a free
+                // lock (ActivePower per-write/refresh claim is
+                // the one exception: its event carries the
+                // fresh lock itself).
+                val gatedWrite =
+                    HomeCutoverEffect.AdoptSharedTree in
+                        result.effects ||
+                        HomeCutoverEffect.CopyPrivateToShared in
+                        result.effects ||
+                        (HomeCutoverEffect.ClaimOwnerLock in
+                            result.effects &&
+                            state !is
+                            HomeCutoverState.ActivePower)
+                if (gatedWrite) {
+                    assertTrue(
                         where,
-                        HomeCutoverState.ActivePower,
-                        result.state,
+                        state is
+                            HomeCutoverState.AwaitingClaimRecheck,
                     )
                     assertTrue(
                         where,
                         event is
-                            HomeCutoverEvent.SharedTreeObserved ||
-                            event ==
-                            HomeCutoverEvent.TakeoverConfirmed ||
-                            event ==
-                            HomeCutoverEvent.SwitchKeepSharedChosen ||
-                            event == HomeCutoverEvent.CopySucceeded,
+                            HomeCutoverEvent.OwnerLockRechecked &&
+                            event.ownerLock in setOf(
+                                OwnerLockState.Mine,
+                                OwnerLockState.Absent,
+                            ),
+                    )
+                }
+                // The backup prompt never rides with the copy.
+                if (
+                    HomeCutoverEffect.PromptBackupBeforeOverwrite in
+                    result.effects
+                ) {
+                    assertEquals(
+                        where,
+                        HomeCutoverEvent.SwitchOverwriteChosen,
+                        event,
+                    )
+                    assertFalse(
+                        where,
+                        HomeCutoverEffect.CopyPrivateToShared in
+                            result.effects,
                     )
                 }
                 // A write is allowed only in an active mode.
@@ -699,23 +900,250 @@ class HomeCutoverMachineTest {
                         where,
                         result.state ==
                             HomeCutoverState.ActivePrivate ||
-                            result.state ==
+                            result.state is
                             HomeCutoverState.ActivePower,
                     )
                 }
-                // Copying only toward Power, never as a failure
-                // fallback.
                 if (
                     HomeCutoverEffect.CopyPrivateToShared in
                     result.effects
                 ) {
-                    assertEquals(
+                    assertTrue(
                         where,
-                        HomeCutoverState.CopyingToShared,
-                        result.state,
+                        result.state is
+                            HomeCutoverState.CopyingToShared,
                     )
                 }
             }
         }
+    }
+
+    // -- Claim-time recheck, backup gate, origin context --------
+
+    @Test
+    fun claimRecheckCatchesLockTurningLive() {
+        val gate = HomeCutoverState.AwaitingClaimRecheck(
+            CutoverPurpose.Adopt,
+            PendingPowerAction.AdoptExisting,
+        )
+        val blocked = rechecked(
+            gate,
+            lock = OwnerLockState.OtherLive,
+        )
+        assertEquals(
+            HomeCutoverState.BlockedByLiveOwner(
+                CutoverPurpose.Adopt,
+                PendingPowerAction.AdoptExisting,
+            ),
+            blocked.state,
+        )
+        assertTrue(blocked.effects.none {
+            it == HomeCutoverEffect.ClaimOwnerLock ||
+                it == HomeCutoverEffect.AdoptSharedTree
+        })
+        for (lock in listOf(
+            OwnerLockState.OtherStale,
+            OwnerLockState.OtherUninstalled,
+        )) {
+            assertEquals(
+                HomeCutoverState.TakeoverOffered(
+                    CutoverPurpose.Adopt,
+                    PendingPowerAction.AdoptExisting,
+                ),
+                rechecked(gate, lock = lock).state,
+            )
+        }
+        assertEquals(
+            HomeCutoverState.CorruptLockOffered(
+                CutoverPurpose.Adopt,
+                PendingPowerAction.AdoptExisting,
+            ),
+            rechecked(gate, lock = OwnerLockState.Corrupt).state,
+        )
+        val vanished = rechecked(
+            gate,
+            tree = SharedTreeState.Absent,
+        )
+        assertEquals(undecided, vanished.state)
+        assertEquals(
+            listOf(
+                HomeCutoverEffect.ShowSharedTreeMissingNotice,
+            ),
+            vanished.effects,
+        )
+        // No other event releases the gate.
+        for (event in listOf(
+            HomeCutoverEvent.TakeoverConfirmed,
+            HomeCutoverEvent.CopySucceeded,
+            HomeCutoverEvent.SwitchKeepSharedChosen,
+        )) {
+            val held = go(gate, event)
+            assertEquals(gate, held.state)
+            assertTrue(held.effects.isEmpty())
+        }
+    }
+
+    @Test
+    fun switchEmptyStaleOrCorruptLockNeedsConfirmation() {
+        for ((lock, offered) in listOf(
+            OwnerLockState.OtherStale to
+                HomeCutoverState.TakeoverOffered(
+                    CutoverPurpose.SwitchToPower,
+                    PendingPowerAction.CopyIntoEmpty,
+                ),
+            OwnerLockState.OtherUninstalled to
+                HomeCutoverState.TakeoverOffered(
+                    CutoverPurpose.SwitchToPower,
+                    PendingPowerAction.CopyIntoEmpty,
+                ),
+            OwnerLockState.Corrupt to
+                HomeCutoverState.CorruptLockOffered(
+                    CutoverPurpose.SwitchToPower,
+                    PendingPowerAction.CopyIntoEmpty,
+                ),
+        )) {
+            for (tree in listOf(
+                SharedTreeState.Empty,
+                SharedTreeState.Absent,
+            )) {
+                val result = go(
+                    HomeCutoverState.ActivePrivate,
+                    HomeCutoverEvent.SwitchToPowerRequested(
+                        tree, lock,
+                    ),
+                )
+                assertEquals("tree=$tree lock=$lock", offered,
+                    result.state)
+                assertTrue(result.effects.isEmpty())
+                // Declining returns to Private, untouched.
+                assertEquals(
+                    HomeCutoverState.ActivePrivate,
+                    go(
+                        result.state,
+                        HomeCutoverEvent.TakeoverDeclined,
+                    ).state,
+                )
+                // Confirming copies into the empty tree; it
+                // does not adopt emptiness.
+                val gate = go(
+                    result.state,
+                    HomeCutoverEvent.TakeoverConfirmed,
+                )
+                val copying = rechecked(gate.state, tree)
+                assertEquals(
+                    HomeCutoverState.CopyingToShared(
+                        PendingPowerAction.CopyIntoEmpty,
+                    ),
+                    copying.state,
+                )
+                assertEquals(
+                    listOf(
+                        HomeCutoverEffect.CopyPrivateToShared,
+                    ),
+                    copying.effects,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun backupPromptGatesOverwriteCopy() {
+        val prompt = HomeCutoverState.AwaitingBackupPrompt
+        for (event in listOf(
+            HomeCutoverEvent.SwitchOverwriteChosen,
+            HomeCutoverEvent.CopySucceeded,
+            HomeCutoverEvent.TakeoverConfirmed,
+        )) {
+            val held = go(prompt, event)
+            assertEquals(prompt, held.state)
+            assertTrue(held.effects.isEmpty())
+        }
+        assertEquals(
+            HomeCutoverState.SwitchChoiceRequired,
+            go(
+                prompt,
+                HomeCutoverEvent.BackupOverwriteCancelled,
+            ).state,
+        )
+        // Declining the backup but confirming the overwrite
+        // still passes through the claim gate before copying.
+        val gate = go(
+            prompt,
+            HomeCutoverEvent.BackupOverwriteConfirmed(
+                backupTaken = false,
+            ),
+        )
+        assertFalse(
+            HomeCutoverEffect.CopyPrivateToShared in gate.effects,
+        )
+        val blocked = rechecked(
+            gate.state,
+            lock = OwnerLockState.OtherLive,
+        )
+        assertEquals(
+            HomeCutoverState.BlockedByLiveOwner(
+                CutoverPurpose.SwitchToPower,
+                PendingPowerAction.CopyOverExisting,
+            ),
+            blocked.state,
+        )
+        // Blocked re-check resumes the overwrite copy.
+        val resumed = go(
+            blocked.state,
+            HomeCutoverEvent.ChooseAdopt,
+        )
+        assertEquals(
+            HomeCutoverState.CopyingToShared(
+                PendingPowerAction.CopyOverExisting,
+            ),
+            rechecked(resumed.state).state,
+        )
+    }
+
+    @Test
+    fun originContextSurvivesDeclinesAndRestore() {
+        // Recorded-power takeover decline lands on the
+        // recorded-power choice, not first-run.
+        val recorded = HomeCutoverState.TakeoverOffered(
+            CutoverPurpose.RecordedPower,
+            PendingPowerAction.ResumeRecordedPower,
+        )
+        assertEquals(
+            HomeCutoverState.Undecided(
+                ChoiceOrigin.RecordedPower,
+            ),
+            go(recorded, HomeCutoverEvent.TakeoverDeclined).state,
+        )
+        // Vanished-tree origin survives the restore arm.
+        val vanished = HomeCutoverState.Undecided(
+            ChoiceOrigin.SharedTreeVanished,
+        )
+        val picker = go(vanished, HomeCutoverEvent.ChooseRestore)
+        assertEquals(
+            HomeCutoverState.RestorePicker(
+                ChoiceOrigin.SharedTreeVanished,
+            ),
+            picker.state,
+        )
+        assertEquals(
+            vanished,
+            go(picker.state, HomeCutoverEvent.RestoreFailed).state,
+        )
+        // Read-only keeps the entry origin for its takeover.
+        val readOnly = HomeCutoverState.ReadOnlyForeignOwner(
+            CutoverPurpose.SwitchToPower,
+        )
+        assertEquals(
+            HomeCutoverState.TakeoverOffered(
+                CutoverPurpose.SwitchToPower,
+                PendingPowerAction.ResumeRecordedPower,
+            ),
+            go(
+                readOnly,
+                HomeCutoverEvent.LockRefreshDue(
+                    OwnerLockState.OtherStale,
+                ),
+            ).state,
+        )
     }
 }

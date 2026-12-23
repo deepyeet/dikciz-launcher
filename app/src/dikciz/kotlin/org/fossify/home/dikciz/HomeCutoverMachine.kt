@@ -23,6 +23,29 @@ package org.fossify.home.dikciz
  * - Adoption never writes while another package's lock is
  *   live, and takeover always needs its own explicit
  *   confirmation event, separate from choosing adopt.
+ * - Claim-time recheck: no transition emits
+ *   [HomeCutoverEffect.ClaimOwnerLock],
+ *   [HomeCutoverEffect.AdoptSharedTree] or
+ *   [HomeCutoverEffect.CopyPrivateToShared] on the strength of
+ *   an earlier observation. Every such write is gated by
+ *   [HomeCutoverState.AwaitingClaimRecheck]: entering it emits
+ *   [HomeCutoverEffect.RecheckOwnerLockBeforeClaim], and only
+ *   the answering [HomeCutoverEvent.OwnerLockRechecked] --
+ *   which the caller must gather immediately before the write
+ *   -- can release the write. A lock that turned live in the
+ *   meantime blocks; stale/corrupt re-offers takeover. The
+ *   per-write check in ActivePower is the same rule carried
+ *   in the write event itself.
+ * - The backup prompt gates the overwrite copy: choosing
+ *   overwrite only prompts; the copy is released by the
+ *   prompt's own answer event, never in the same transition.
+ * - Origin context is never dropped: blocked / takeover /
+ *   corrupt / copying / read-only states carry the purpose
+ *   that entered them and the pending action they were about
+ *   to perform, so declining, failing or re-checking returns
+ *   to the right place and resumes the right action (a
+ *   takeover confirmed for a copy into an empty tree copies;
+ *   it does not adopt the empty tree).
  * - Every Power-mode write re-checks the lock; losing it moves
  *   to read-only with a notice instead of writing anyway.
  * - Cancelling or failing any arm returns to the choice (or
@@ -38,16 +61,52 @@ internal enum class CutoverPurpose {
     /** First-run adopt arm of the three-way choice. */
     Adopt,
 
-    /** Recorded Power mode re-acquiring its grant. */
+    /** Recorded Power mode re-acquiring its grant/tree. */
     RecordedPower,
 
     /** Settings switch from Private to Power. */
     SwitchToPower,
 }
 
+/** Why the three-way choice is on screen. */
+internal enum class ChoiceOrigin {
+    /** Fresh / cross-package install: nothing recorded. */
+    FirstRun,
+
+    /** Recorded Power, but the shared tree vanished. */
+    SharedTreeVanished,
+
+    /** Recorded Power arm abandoned (blocked/declined). */
+    RecordedPower,
+}
+
+/**
+ * What a blocked/offered/rechecking state will do once the
+ * lock allows it. Carrying this is what stops a confirmed
+ * takeover from performing the wrong action.
+ */
+internal enum class PendingPowerAction {
+    /** Adopt the existing shared tree (first-run/recorded). */
+    AdoptExisting,
+
+    /** Resume recorded Power; claim only, no adoption. */
+    ResumeRecordedPower,
+
+    /** Switch: keep the existing shared tree. */
+    KeepExisting,
+
+    /** Switch: copy the private tree into an empty/absent one. */
+    CopyIntoEmpty,
+
+    /** Switch: copy the private tree over an existing one. */
+    CopyOverExisting,
+}
+
 internal sealed interface HomeCutoverState {
     /** Three-way choice on screen; nothing seeded yet. */
-    data object Undecided : HomeCutoverState
+    data class Undecided(
+        val origin: ChoiceOrigin = ChoiceOrigin.FirstRun,
+    ) : HomeCutoverState
 
     /** Waiting for the all-files-access grant decision. */
     data class AwaitingGrant(
@@ -60,21 +119,29 @@ internal sealed interface HomeCutoverState {
     ) : HomeCutoverState
 
     /** SAF backup picker / restore in progress. */
-    data object RestorePicker : HomeCutoverState
+    data class RestorePicker(
+        val origin: ChoiceOrigin = ChoiceOrigin.FirstRun,
+    ) : HomeCutoverState
 
     /** Another installed package holds a live owner lock. */
     data class BlockedByLiveOwner(
         val purpose: CutoverPurpose,
+        val pending: PendingPowerAction =
+            PendingPowerAction.AdoptExisting,
     ) : HomeCutoverState
 
     /** Stale/uninstalled owner; takeover needs confirmation. */
     data class TakeoverOffered(
         val purpose: CutoverPurpose,
+        val pending: PendingPowerAction =
+            PendingPowerAction.AdoptExisting,
     ) : HomeCutoverState
 
     /** Unreadable lock; takeover needs confirmation. */
     data class CorruptLockOffered(
         val purpose: CutoverPurpose,
+        val pending: PendingPowerAction =
+            PendingPowerAction.AdoptExisting,
     ) : HomeCutoverState
 
     /**
@@ -83,14 +150,38 @@ internal sealed interface HomeCutoverState {
      */
     data object SwitchChoiceRequired : HomeCutoverState
 
-    /** Copying the private tree into an empty shared tree. */
-    data object CopyingToShared : HomeCutoverState
+    /**
+     * Overwrite chosen; the backup prompt is on screen. The
+     * copy cannot start until the prompt is answered.
+     */
+    data object AwaitingBackupPrompt : HomeCutoverState
+
+    /**
+     * A Power write (claim/adopt/copy) is ready but gated on
+     * a fresh lock observation gathered immediately before it.
+     */
+    data class AwaitingClaimRecheck(
+        val purpose: CutoverPurpose,
+        val pending: PendingPowerAction,
+    ) : HomeCutoverState
+
+    /** Copying the private tree into the shared tree. */
+    data class CopyingToShared(
+        val pending: PendingPowerAction =
+            PendingPowerAction.CopyIntoEmpty,
+    ) : HomeCutoverState
 
     data object ActivePrivate : HomeCutoverState
-    data object ActivePower : HomeCutoverState
+
+    /** Power active; [origin] says how it was entered. */
+    data class ActivePower(
+        val origin: CutoverPurpose = CutoverPurpose.RecordedPower,
+    ) : HomeCutoverState
 
     /** Power tree visible but another package owns writes. */
-    data object ReadOnlyForeignOwner : HomeCutoverState
+    data class ReadOnlyForeignOwner(
+        val origin: CutoverPurpose = CutoverPurpose.RecordedPower,
+    ) : HomeCutoverState
 }
 
 internal sealed interface HomeCutoverEvent {
@@ -102,6 +193,16 @@ internal sealed interface HomeCutoverEvent {
 
     /** Result of checking the shared tree under the grant. */
     data class SharedTreeObserved(
+        val tree: SharedTreeState,
+        val ownerLock: OwnerLockState,
+    ) : HomeCutoverEvent
+
+    /**
+     * Fresh tree+lock observation answering
+     * [HomeCutoverEffect.RecheckOwnerLockBeforeClaim], gathered
+     * immediately before the pending claim/adopt/copy.
+     */
+    data class OwnerLockRechecked(
         val tree: SharedTreeState,
         val ownerLock: OwnerLockState,
     ) : HomeCutoverEvent
@@ -133,6 +234,18 @@ internal sealed interface HomeCutoverEvent {
     data object SwitchKeepSharedChosen : HomeCutoverEvent
     data object SwitchOverwriteChosen : HomeCutoverEvent
     data object SwitchCancelled : HomeCutoverEvent
+
+    /**
+     * Backup prompt answered: [backupTaken] records whether a
+     * backup was actually made; either way the user confirmed
+     * the overwrite may proceed.
+     */
+    data class BackupOverwriteConfirmed(
+        val backupTaken: Boolean,
+    ) : HomeCutoverEvent
+
+    /** Backup prompt dismissed; back to keep/overwrite. */
+    data object BackupOverwriteCancelled : HomeCutoverEvent
     data object CopySucceeded : HomeCutoverEvent
     data object CopyFailed : HomeCutoverEvent
 
@@ -155,6 +268,13 @@ internal sealed interface HomeCutoverEffect {
 
     /** Stat the shared tree and its owner lock (grant held). */
     data object CheckSharedTree : HomeCutoverEffect
+
+    /**
+     * Re-stat the tree and lock immediately before the pending
+     * claim/adopt/copy and answer with
+     * [HomeCutoverEvent.OwnerLockRechecked].
+     */
+    data object RecheckOwnerLockBeforeClaim : HomeCutoverEffect
 
     /** Adopt the shared tree as the sole root; record Power. */
     data object AdoptSharedTree : HomeCutoverEffect
@@ -205,13 +325,23 @@ internal object HomeCutoverMachine {
                 emptyList()
             },
         )
-        StorageResolutionKind.UsePower -> HomeCutoverTransition(
-            HomeCutoverState.ActivePower,
-            listOf(HomeCutoverEffect.ClaimOwnerLock),
+        // Even a resolver-verified Power tree re-checks the
+        // lock at claim time: facts may be stale by the time
+        // the caller acts on them.
+        StorageResolutionKind.UsePower -> recheck(
+            CutoverPurpose.RecordedPower,
+            PendingPowerAction.ResumeRecordedPower,
         )
-        StorageResolutionKind.CutoverChoiceRequired,
-        StorageResolutionKind.SharedTreeVanishedChoiceRequired,
-        -> HomeCutoverTransition(HomeCutoverState.Undecided)
+        StorageResolutionKind.CutoverChoiceRequired ->
+            HomeCutoverTransition(
+                HomeCutoverState.Undecided(ChoiceOrigin.FirstRun),
+            )
+        StorageResolutionKind.SharedTreeVanishedChoiceRequired ->
+            HomeCutoverTransition(
+                HomeCutoverState.Undecided(
+                    ChoiceOrigin.SharedTreeVanished,
+                ),
+            )
         StorageResolutionKind.CheckSharedTreeRequired ->
             HomeCutoverTransition(
                 HomeCutoverState.CheckingSharedTree(
@@ -230,6 +360,7 @@ internal object HomeCutoverMachine {
             HomeCutoverTransition(
                 HomeCutoverState.BlockedByLiveOwner(
                     CutoverPurpose.RecordedPower,
+                    PendingPowerAction.ResumeRecordedPower,
                 ),
                 listOf(HomeCutoverEffect.ShowLiveOwnerNotice),
             )
@@ -237,12 +368,14 @@ internal object HomeCutoverMachine {
             HomeCutoverTransition(
                 HomeCutoverState.TakeoverOffered(
                     CutoverPurpose.RecordedPower,
+                    PendingPowerAction.ResumeRecordedPower,
                 ),
             )
         StorageResolutionKind.CorruptLockChoiceRequired ->
             HomeCutoverTransition(
                 HomeCutoverState.CorruptLockOffered(
                     CutoverPurpose.RecordedPower,
+                    PendingPowerAction.ResumeRecordedPower,
                 ),
             )
     }
@@ -251,32 +384,53 @@ internal object HomeCutoverMachine {
         state: HomeCutoverState,
         event: HomeCutoverEvent,
     ): HomeCutoverTransition = when (state) {
-        HomeCutoverState.Undecided -> fromUndecided(event)
+        is HomeCutoverState.Undecided -> fromUndecided(state, event)
         is HomeCutoverState.AwaitingGrant ->
             fromAwaitingGrant(state, event)
         is HomeCutoverState.CheckingSharedTree ->
             fromChecking(state, event)
-        HomeCutoverState.RestorePicker -> fromRestorePicker(event)
+        is HomeCutoverState.RestorePicker ->
+            fromRestorePicker(state, event)
         is HomeCutoverState.BlockedByLiveOwner ->
             fromBlocked(state, event)
         is HomeCutoverState.TakeoverOffered ->
-            fromTakeoverOffered(state, state.purpose, event)
+            fromTakeoverOffered(
+                state, state.purpose, state.pending, event,
+            )
         is HomeCutoverState.CorruptLockOffered ->
-            fromTakeoverOffered(state, state.purpose, event)
+            fromTakeoverOffered(
+                state, state.purpose, state.pending, event,
+            )
         HomeCutoverState.SwitchChoiceRequired ->
             fromSwitchChoice(event)
-        HomeCutoverState.CopyingToShared -> fromCopying(event)
+        HomeCutoverState.AwaitingBackupPrompt ->
+            fromBackupPrompt(event)
+        is HomeCutoverState.AwaitingClaimRecheck ->
+            fromClaimRecheck(state, event)
+        is HomeCutoverState.CopyingToShared ->
+            fromCopying(state, event)
         HomeCutoverState.ActivePrivate -> fromActivePrivate(event)
-        HomeCutoverState.ActivePower -> fromActivePower(event)
-        HomeCutoverState.ReadOnlyForeignOwner ->
-            fromReadOnly(event)
+        is HomeCutoverState.ActivePower ->
+            fromActivePower(state, event)
+        is HomeCutoverState.ReadOnlyForeignOwner ->
+            fromReadOnly(state, event)
     }
 
     private fun stay(
         state: HomeCutoverState,
     ): HomeCutoverTransition = HomeCutoverTransition(state)
 
+    /** Enter the claim-time recheck gate for [pending]. */
+    private fun recheck(
+        purpose: CutoverPurpose,
+        pending: PendingPowerAction,
+    ): HomeCutoverTransition = HomeCutoverTransition(
+        HomeCutoverState.AwaitingClaimRecheck(purpose, pending),
+        listOf(HomeCutoverEffect.RecheckOwnerLockBeforeClaim),
+    )
+
     private fun fromUndecided(
+        state: HomeCutoverState.Undecided,
         event: HomeCutoverEvent,
     ): HomeCutoverTransition = when (event) {
         HomeCutoverEvent.ChooseStartFresh -> HomeCutoverTransition(
@@ -284,14 +438,14 @@ internal object HomeCutoverMachine {
             listOf(HomeCutoverEffect.SeedStarterPrivate),
         )
         HomeCutoverEvent.ChooseRestore -> HomeCutoverTransition(
-            HomeCutoverState.RestorePicker,
+            HomeCutoverState.RestorePicker(state.origin),
             listOf(HomeCutoverEffect.LaunchRestorePicker),
         )
         HomeCutoverEvent.ChooseAdopt -> HomeCutoverTransition(
             HomeCutoverState.AwaitingGrant(CutoverPurpose.Adopt),
             listOf(HomeCutoverEffect.RequestAllFilesGrant),
         )
-        else -> stay(HomeCutoverState.Undecided)
+        else -> stay(state)
     }
 
     private fun fromAwaitingGrant(
@@ -340,6 +494,11 @@ internal object HomeCutoverMachine {
                 ),
             )
         }
+        val pending = if (purpose == CutoverPurpose.RecordedPower) {
+            PendingPowerAction.ResumeRecordedPower
+        } else {
+            PendingPowerAction.AdoptExisting
+        }
         val treePresent = event.tree in setOf(
             SharedTreeState.Present,
             SharedTreeState.BothPresent,
@@ -356,31 +515,127 @@ internal object HomeCutoverMachine {
                 ),
             )
         }
+        return lockGate(purpose, pending, event.ownerLock)
+    }
+
+    /**
+     * Route a lock observation for [pending]: free locks go to
+     * the claim-time recheck (never straight to the write),
+     * live blocks, stale/corrupt offers takeover.
+     */
+    private fun lockGate(
+        purpose: CutoverPurpose,
+        pending: PendingPowerAction,
+        lock: OwnerLockState,
+    ): HomeCutoverTransition = when (lock) {
+        OwnerLockState.Mine, OwnerLockState.Absent ->
+            recheck(purpose, pending)
+        OwnerLockState.OtherLive -> HomeCutoverTransition(
+            HomeCutoverState.BlockedByLiveOwner(purpose, pending),
+            listOf(HomeCutoverEffect.ShowLiveOwnerNotice),
+        )
+        OwnerLockState.OtherStale,
+        OwnerLockState.OtherUninstalled,
+        -> HomeCutoverTransition(
+            HomeCutoverState.TakeoverOffered(purpose, pending),
+        )
+        OwnerLockState.Corrupt -> HomeCutoverTransition(
+            HomeCutoverState.CorruptLockOffered(purpose, pending),
+        )
+    }
+
+    private fun fromClaimRecheck(
+        state: HomeCutoverState.AwaitingClaimRecheck,
+        event: HomeCutoverEvent,
+    ): HomeCutoverTransition {
+        if (event !is HomeCutoverEvent.OwnerLockRechecked) {
+            return when (event) {
+                HomeCutoverEvent.BackToChoice ->
+                    HomeCutoverTransition(
+                        backTarget(state.purpose),
+                    )
+                else -> stay(state)
+            }
+        }
+        val copying = state.pending in setOf(
+            PendingPowerAction.CopyIntoEmpty,
+            PendingPowerAction.CopyOverExisting,
+        )
+        val treePresent = event.tree in setOf(
+            SharedTreeState.Present,
+            SharedTreeState.BothPresent,
+            SharedTreeState.LegacyOnly,
+        )
+        if (!copying && !treePresent) {
+            // The tree vanished between check and claim: no
+            // adoption, no claim, back with a notice.
+            return HomeCutoverTransition(
+                backTarget(state.purpose),
+                listOf(
+                    HomeCutoverEffect.ShowSharedTreeMissingNotice,
+                ),
+            )
+        }
+        if (copying && event.tree == SharedTreeState.NotChecked) {
+            // No fresh observation, no copy. Stay gated; the
+            // caller re-answers with a real check.
+            return stay(state)
+        }
         return when (event.ownerLock) {
             OwnerLockState.Mine, OwnerLockState.Absent ->
-                HomeCutoverTransition(
-                    HomeCutoverState.ActivePower,
-                    listOf(
-                        HomeCutoverEffect.AdoptSharedTree,
-                        HomeCutoverEffect.ClaimOwnerLock,
-                    ),
-                )
+                releasePending(state)
             OwnerLockState.OtherLive -> HomeCutoverTransition(
-                HomeCutoverState.BlockedByLiveOwner(purpose),
+                HomeCutoverState.BlockedByLiveOwner(
+                    state.purpose,
+                    state.pending,
+                ),
                 listOf(HomeCutoverEffect.ShowLiveOwnerNotice),
             )
             OwnerLockState.OtherStale,
             OwnerLockState.OtherUninstalled,
             -> HomeCutoverTransition(
-                HomeCutoverState.TakeoverOffered(purpose),
+                HomeCutoverState.TakeoverOffered(
+                    state.purpose,
+                    state.pending,
+                ),
             )
             OwnerLockState.Corrupt -> HomeCutoverTransition(
-                HomeCutoverState.CorruptLockOffered(purpose),
+                HomeCutoverState.CorruptLockOffered(
+                    state.purpose,
+                    state.pending,
+                ),
             )
         }
     }
 
+    /** The recheck passed: perform the pending write. */
+    private fun releasePending(
+        state: HomeCutoverState.AwaitingClaimRecheck,
+    ): HomeCutoverTransition = when (state.pending) {
+        PendingPowerAction.CopyIntoEmpty,
+        PendingPowerAction.CopyOverExisting,
+        -> HomeCutoverTransition(
+            HomeCutoverState.CopyingToShared(state.pending),
+            listOf(HomeCutoverEffect.CopyPrivateToShared),
+        )
+        PendingPowerAction.ResumeRecordedPower ->
+            HomeCutoverTransition(
+                HomeCutoverState.ActivePower(state.purpose),
+                listOf(HomeCutoverEffect.ClaimOwnerLock),
+            )
+        PendingPowerAction.AdoptExisting,
+        PendingPowerAction.KeepExisting,
+        -> HomeCutoverTransition(
+            HomeCutoverState.ActivePower(state.purpose),
+            listOf(
+                HomeCutoverEffect.AdoptSharedTree,
+                HomeCutoverEffect.ClaimOwnerLock,
+            ),
+        )
+    }
+
     private fun fromRestorePicker(
+        state: HomeCutoverState.RestorePicker,
         event: HomeCutoverEvent,
     ): HomeCutoverTransition = when (event) {
         HomeCutoverEvent.RestoreSucceeded -> HomeCutoverTransition(
@@ -389,8 +644,8 @@ internal object HomeCutoverMachine {
         )
         HomeCutoverEvent.RestoreFailed,
         HomeCutoverEvent.RestoreCancelled,
-        -> stay(HomeCutoverState.Undecided)
-        else -> stay(HomeCutoverState.RestorePicker)
+        -> stay(HomeCutoverState.Undecided(state.origin))
+        else -> stay(state)
     }
 
     private fun fromBlocked(
@@ -398,11 +653,11 @@ internal object HomeCutoverMachine {
         event: HomeCutoverEvent,
     ): HomeCutoverTransition = when (event) {
         // Re-checking is allowed (the other package may have
-        // stopped); it goes through the grant-held check again.
-        HomeCutoverEvent.ChooseAdopt -> HomeCutoverTransition(
-            HomeCutoverState.CheckingSharedTree(state.purpose),
-            listOf(HomeCutoverEffect.CheckSharedTree),
-        )
+        // stopped). It re-enters the claim-time gate for the
+        // same pending action, so a freed lock resumes exactly
+        // what was blocked -- adopt, keep, copy or resume.
+        HomeCutoverEvent.ChooseAdopt ->
+            recheck(state.purpose, state.pending)
         HomeCutoverEvent.BackToChoice ->
             HomeCutoverTransition(backTarget(state.purpose))
         else -> stay(state)
@@ -411,16 +666,14 @@ internal object HomeCutoverMachine {
     private fun fromTakeoverOffered(
         state: HomeCutoverState,
         purpose: CutoverPurpose,
+        pending: PendingPowerAction,
         event: HomeCutoverEvent,
     ): HomeCutoverTransition = when (event) {
+        // Confirmation does not write either: it re-enters the
+        // claim-time gate, because the lock may have become
+        // live again while the offer was on screen.
         HomeCutoverEvent.TakeoverConfirmed ->
-            HomeCutoverTransition(
-                HomeCutoverState.ActivePower,
-                listOf(
-                    HomeCutoverEffect.AdoptSharedTree,
-                    HomeCutoverEffect.ClaimOwnerLock,
-                ),
-            )
+            recheck(purpose, pending)
         HomeCutoverEvent.TakeoverDeclined,
         HomeCutoverEvent.BackToChoice,
         -> HomeCutoverTransition(backTarget(purpose))
@@ -430,20 +683,17 @@ internal object HomeCutoverMachine {
     private fun fromSwitchChoice(
         event: HomeCutoverEvent,
     ): HomeCutoverTransition = when (event) {
-        HomeCutoverEvent.SwitchKeepSharedChosen ->
-            HomeCutoverTransition(
-                HomeCutoverState.ActivePower,
-                listOf(
-                    HomeCutoverEffect.AdoptSharedTree,
-                    HomeCutoverEffect.ClaimOwnerLock,
-                ),
-            )
+        HomeCutoverEvent.SwitchKeepSharedChosen -> recheck(
+            CutoverPurpose.SwitchToPower,
+            PendingPowerAction.KeepExisting,
+        )
+        // Prompt only. The copy waits for the prompt's answer
+        // (and then for the claim-time recheck).
         HomeCutoverEvent.SwitchOverwriteChosen ->
             HomeCutoverTransition(
-                HomeCutoverState.CopyingToShared,
+                HomeCutoverState.AwaitingBackupPrompt,
                 listOf(
                     HomeCutoverEffect.PromptBackupBeforeOverwrite,
-                    HomeCutoverEffect.CopyPrivateToShared,
                 ),
             )
         HomeCutoverEvent.SwitchCancelled,
@@ -452,22 +702,36 @@ internal object HomeCutoverMachine {
         else -> stay(HomeCutoverState.SwitchChoiceRequired)
     }
 
-    private fun fromCopying(
+    private fun fromBackupPrompt(
         event: HomeCutoverEvent,
     ): HomeCutoverTransition = when (event) {
-        HomeCutoverEvent.CopySucceeded -> HomeCutoverTransition(
-            HomeCutoverState.ActivePower,
-            listOf(
-                HomeCutoverEffect.AdoptSharedTree,
-                HomeCutoverEffect.ClaimOwnerLock,
-            ),
+        is HomeCutoverEvent.BackupOverwriteConfirmed -> recheck(
+            CutoverPurpose.SwitchToPower,
+            PendingPowerAction.CopyOverExisting,
+        )
+        HomeCutoverEvent.BackupOverwriteCancelled,
+        HomeCutoverEvent.SwitchCancelled,
+        HomeCutoverEvent.BackToChoice,
+        -> stay(HomeCutoverState.SwitchChoiceRequired)
+        else -> stay(HomeCutoverState.AwaitingBackupPrompt)
+    }
+
+    private fun fromCopying(
+        state: HomeCutoverState.CopyingToShared,
+        event: HomeCutoverEvent,
+    ): HomeCutoverTransition = when (event) {
+        // A finished copy still claims through the gate: the
+        // lock may have been taken while copying.
+        HomeCutoverEvent.CopySucceeded -> recheck(
+            CutoverPurpose.SwitchToPower,
+            PendingPowerAction.KeepExisting,
         )
         // A failed copy leaves Private active and untouched;
         // the shared side is the caller's staged-copy problem
         // (BK-1/BK-2), never a reason to switch roots.
         HomeCutoverEvent.CopyFailed ->
             stay(HomeCutoverState.ActivePrivate)
-        else -> stay(HomeCutoverState.CopyingToShared)
+        else -> stay(state)
     }
 
     private fun fromActivePrivate(
@@ -496,15 +760,31 @@ internal object HomeCutoverMachine {
             return HomeCutoverTransition(
                 HomeCutoverState.BlockedByLiveOwner(
                     CutoverPurpose.SwitchToPower,
+                    if (event.tree in setOf(
+                            SharedTreeState.Absent,
+                            SharedTreeState.Empty,
+                        )
+                    ) {
+                        PendingPowerAction.CopyIntoEmpty
+                    } else {
+                        PendingPowerAction.KeepExisting
+                    },
                 ),
                 listOf(HomeCutoverEffect.ShowLiveOwnerNotice),
             )
         }
         return when (event.tree) {
+            // An empty/absent tree can still carry a stale or
+            // corrupt lock (Empty means no config.json, not no
+            // lock): copying over it is a takeover and needs
+            // the same explicit confirmation as adoption. The
+            // pending action keeps the confirmation honest --
+            // confirming copies, it does not adopt emptiness.
             SharedTreeState.Absent, SharedTreeState.Empty ->
-                HomeCutoverTransition(
-                    HomeCutoverState.CopyingToShared,
-                    listOf(HomeCutoverEffect.CopyPrivateToShared),
+                lockGate(
+                    CutoverPurpose.SwitchToPower,
+                    PendingPowerAction.CopyIntoEmpty,
+                    event.ownerLock,
                 )
             SharedTreeState.Present, SharedTreeState.BothPresent,
             SharedTreeState.LegacyOnly,
@@ -514,11 +794,13 @@ internal object HomeCutoverMachine {
                 -> HomeCutoverTransition(
                     HomeCutoverState.TakeoverOffered(
                         CutoverPurpose.SwitchToPower,
+                        PendingPowerAction.KeepExisting,
                     ),
                 )
                 OwnerLockState.Corrupt -> HomeCutoverTransition(
                     HomeCutoverState.CorruptLockOffered(
                         CutoverPurpose.SwitchToPower,
+                        PendingPowerAction.KeepExisting,
                     ),
                 )
                 else -> stay(HomeCutoverState.SwitchChoiceRequired)
@@ -535,12 +817,13 @@ internal object HomeCutoverMachine {
     }
 
     private fun fromActivePower(
+        state: HomeCutoverState.ActivePower,
         event: HomeCutoverEvent,
     ): HomeCutoverTransition = when (event) {
         is HomeCutoverEvent.WriteAttempted ->
             when (ownerWriteGate(event.ownerLock)) {
                 OwnerWriteGate.Allow -> HomeCutoverTransition(
-                    HomeCutoverState.ActivePower,
+                    state,
                     listOf(
                         HomeCutoverEffect.AllowWrite,
                         HomeCutoverEffect.ClaimOwnerLock,
@@ -548,7 +831,7 @@ internal object HomeCutoverMachine {
                 )
                 OwnerWriteGate.AllowAndClaim ->
                     HomeCutoverTransition(
-                        HomeCutoverState.ActivePower,
+                        state,
                         listOf(
                             HomeCutoverEffect.ClaimOwnerLock,
                             HomeCutoverEffect.AllowWrite,
@@ -557,7 +840,9 @@ internal object HomeCutoverMachine {
                 OwnerWriteGate.ReadOnly,
                 OwnerWriteGate.TakeoverRequired,
                 -> HomeCutoverTransition(
-                    HomeCutoverState.ReadOnlyForeignOwner,
+                    HomeCutoverState.ReadOnlyForeignOwner(
+                        state.origin,
+                    ),
                     listOf(
                         HomeCutoverEffect.RefuseWrite,
                         HomeCutoverEffect.ShowReadOnlyNotice,
@@ -569,60 +854,73 @@ internal object HomeCutoverMachine {
                 OwnerWriteGate.Allow,
                 OwnerWriteGate.AllowAndClaim,
                 -> HomeCutoverTransition(
-                    HomeCutoverState.ActivePower,
+                    state,
                     listOf(HomeCutoverEffect.ClaimOwnerLock),
                 )
                 OwnerWriteGate.ReadOnly,
                 OwnerWriteGate.TakeoverRequired,
                 -> HomeCutoverTransition(
-                    HomeCutoverState.ReadOnlyForeignOwner,
+                    HomeCutoverState.ReadOnlyForeignOwner(
+                        state.origin,
+                    ),
                     listOf(HomeCutoverEffect.ShowReadOnlyNotice),
                 )
             }
-        else -> stay(HomeCutoverState.ActivePower)
+        else -> stay(state)
     }
 
     private fun fromReadOnly(
+        state: HomeCutoverState.ReadOnlyForeignOwner,
         event: HomeCutoverEvent,
     ): HomeCutoverTransition = when (event) {
         is HomeCutoverEvent.WriteAttempted -> HomeCutoverTransition(
-            HomeCutoverState.ReadOnlyForeignOwner,
+            state,
             listOf(HomeCutoverEffect.RefuseWrite),
         )
         is HomeCutoverEvent.LockRefreshDue ->
             when (event.ownerLock) {
                 // Ownership came back (or the lock vanished):
-                // claim it and resume writing.
+                // resume through the claim-time gate.
                 OwnerLockState.Mine, OwnerLockState.Absent ->
-                    HomeCutoverTransition(
-                        HomeCutoverState.ActivePower,
-                        listOf(HomeCutoverEffect.ClaimOwnerLock),
+                    recheck(
+                        state.origin,
+                        PendingPowerAction.ResumeRecordedPower,
                     )
                 OwnerLockState.OtherStale,
                 OwnerLockState.OtherUninstalled,
                 -> HomeCutoverTransition(
                     HomeCutoverState.TakeoverOffered(
-                        CutoverPurpose.RecordedPower,
+                        state.origin,
+                        PendingPowerAction.ResumeRecordedPower,
                     ),
                 )
                 OwnerLockState.OtherLive, OwnerLockState.Corrupt ->
-                    stay(HomeCutoverState.ReadOnlyForeignOwner)
+                    stay(state)
             }
-        HomeCutoverEvent.BackToChoice ->
-            stay(HomeCutoverState.Undecided)
-        else -> stay(HomeCutoverState.ReadOnlyForeignOwner)
+        HomeCutoverEvent.BackToChoice -> stay(
+            HomeCutoverState.Undecided(
+                if (state.origin == CutoverPurpose.SwitchToPower) {
+                    ChoiceOrigin.FirstRun
+                } else {
+                    ChoiceOrigin.RecordedPower
+                },
+            ),
+        )
+        else -> stay(state)
     }
 
     /**
      * Where abandoning an arm lands: the first-run choice for
-     * adopt/recorded-power, the still-active Private mode for a
-     * settings switch.
+     * adopt, the recorded-power choice for recorded power, the
+     * still-active Private mode for a settings switch.
      */
     private fun backTarget(
         purpose: CutoverPurpose,
     ): HomeCutoverState = when (purpose) {
-        CutoverPurpose.Adopt, CutoverPurpose.RecordedPower ->
-            HomeCutoverState.Undecided
+        CutoverPurpose.Adopt ->
+            HomeCutoverState.Undecided(ChoiceOrigin.FirstRun)
+        CutoverPurpose.RecordedPower ->
+            HomeCutoverState.Undecided(ChoiceOrigin.RecordedPower)
         CutoverPurpose.SwitchToPower ->
             HomeCutoverState.ActivePrivate
     }
