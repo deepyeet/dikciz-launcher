@@ -50,6 +50,41 @@ assert.doesNotMatch(script, /category-divider/);
 // No separate category sections or collapsed index remain.
 assert.doesNotMatch(css, /category-row|section-header|section-grid/);
 assert.doesNotMatch(script, /category-row|expandedCategories|sectionsOf/);
+// FQ1 label/search overlap: the search row is in normal
+// flow before the grid (never overlaid), app labels are
+// in-flow below their icons (never absolute), and fit()
+// reserves the full tile stack (icon + 24px) plus the
+// status line so a row track is never shorter than its
+// tile.
+assert.ok(html.indexOf('class="search-row"') <
+    html.indexOf('id="apps"'));
+assert.doesNotMatch(css, /\.search-row\{[^}]*position:absolute/);
+assert.doesNotMatch(css, /\.app-grid \.label\{[^}]*position:absolute/);
+assert.match(css,
+    /\.app-grid button\{min-height:calc\(var\(--icon\) \+ 24px\)\}/);
+assert.match(script, /const labelHeight = options\.showLabels \? 24 : 6;/);
+assert.match(script, /height - statusHeight \+ 14/);
+assert.match(script, /minmax\(calc\(var\(--icon\) \+ /);
+assert.doesNotMatch(script,
+    /gridTemplateRows =\s*"repeat\(" \+ rows \+ ",minmax\(0/);
+// CF1 tiny-icon preview: name then start-aligned row of
+// up to four 18px icons (4px gap), row at least 48px,
+// anchored at the start edge clear of the thumb.
+assert.match(css, /\.group-chip\{[^}]*flex-direction:column;align-items:flex-start/);
+assert.match(css, /\.group-chip\{[^}]*min-height:48px/);
+assert.match(css, /\.chip-preview\{display:flex;flex-direction:row;justify-content:flex-start;gap:4px\}/);
+assert.match(css, /\.chip-icon-img\{width:18px;height:18px/);
+assert.doesNotMatch(css, /\.chip-icon\{[^}]*width:26px/);
+// CF1 review fix: preview icons queue at 30px (60px
+// fetched), not their 18px render size, and a batch
+// is sized from its largest job — the size-blind
+// cache must not serve a 48px preview fetch to 44px
+// grid tiles.
+assert.match(script, /const PREVIEW_ICON_QUEUE_PX = 30;/);
+assert.match(script,
+    /queueIcon\(component, showIcon,\s*PREVIEW_ICON_QUEUE_PX\)/);
+assert.match(script,
+    /Math\.max\(\.\.\.jobs\.map\(job => job\.icon \|\| 48\)\)/);
 
 class El {
     constructor(tag = "div") {
@@ -345,16 +380,18 @@ async function tallWidget(items) {
         "tall cell weakly categorizes");
     assert.equal(w.byId.apps.classList.contains("fit"), true,
         "top-N fits one page");
-    // 900px cell: 11 rows x 4 cols = top 44 by frecency,
+    // 900px cell: 10 rows x 4 cols = top 40 by frecency,
     // categorized; the rest is search-reachable, not a
-    // several-pages-long scroll.
-    assert.equal(labels(w).length, 44,
+    // several-pages-long scroll. (FQ1: 11 rows reserved
+    // 62px tracks for 68px tiles, so labels overlapped
+    // the next row's icons.)
+    assert.equal(labels(w).length, 40,
         "condensed to the top-N that fits the page");
-    assert.equal(w.byId.apps.children.length, 44,
+    assert.equal(w.byId.apps.children.length, 40,
         "markers consume no slots: children are tiles only");
     assert.match(w.byId.apps.style.gridTemplateColumns, /repeat\(4,/,
         "strict four-column grid");
-    assert.match(w.byId.apps.style.gridTemplateRows, /repeat\(11,/,
+    assert.match(w.byId.apps.style.gridTemplateRows, /repeat\(10,/,
         "strict rows fill the page");
     // One cluster per category: Even (best member App 0)
     // first with all its top-N members in frecency order,
@@ -548,6 +585,17 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
     assert.equal(selected(), -1, "dead zone + hysteresis: no row yet");
     moveTo(w, slide(27, 120));
     assert.equal(selected(), 0, "27px down selects first row, x ignored");
+    // CF1 review fix: rows are listbox options and
+    // aria-selected follows the scrub selection, so
+    // TalkBack can speak the row label + state.
+    assert.equal(w.byId.letters.role, "listbox",
+        "filter list is a listbox");
+    assert.ok(chips().every(c => c.role === "option"),
+        "every row is an option");
+    assert.equal(chips()[0]["aria-selected"], "true",
+        "selected row aria-selected");
+    assert.equal(chips()[1]["aria-selected"], "false",
+        "unselected row not aria-selected");
     moveTo(w, slide(56, 700));
     assert.equal(selected(), 0, "56px still first row (next at 57)");
     moveTo(w, slide(57));
@@ -655,23 +703,26 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
     const chips = w.byId.letters.children
         .filter(c => c.className.includes("group-chip"));
     assert.deepEqual(
-        chips.map(c => c.children[1].textContent), cats,
+        chips.map(c => c.children[0].textContent), cats,
         "one compact chip per category, alphabetical");
     assert.equal(chips[0].children.length, 2,
-        "chip is icon + category name only");
+        "chip is category name + preview row only");
+    assert.equal(chips[0].children[1].className, "chip-preview",
+        "preview row follows the name");
     // Rows stack down the left side, clear of the thumb,
     // evenly spaced, no overlap, labels untruncated rows.
     const tops = chips.map(c => parseFloat(c.style.top));
-    assert.ok(chips.every(c => c.style.left === "70px"),
-        "sector rows on the left side");
+    assert.ok(chips.every(c => c.style.left === "8px"),
+        "sector rows hug the start edge, clear of the thumb");
     assert.ok(tops.every((t, i) => i === 0 || t - tops[i - 1] >= 34),
         "rows do not overlap");
     // Representative icons: batch cache holds WebP data
     // URIs; chips must not re-prefix them as PNG base64
     // (that rendered broken images in 0.89).
     await flush();
-    const chipIcon = chips[0].children[0];
-    assert.equal(chipIcon.tagName, "img", "representative icon loaded");
+    const chipIcon = chips[0].children[1].children[0];
+    assert.equal(chipIcon.tagName, "img", "preview icon loaded");
+    assert.equal(chipIcon.width, 18, "preview icon is 18px");
     assert.match(chipIcon.src, /^data:image\/webp;base64,/,
         "chip icon src is the cached WebP URI, not double-prefixed");
     // Security is row 8 of 12 (index 7): dy = 27 + 30*7.
@@ -698,7 +749,7 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
     down(w);
     const chips = w.byId.letters.children
         .filter(c => c.className.includes("group-chip"))
-        .map(c => c.children[1].textContent);
+        .map(c => c.children[0].textContent);
     assert.deepEqual(chips, ["Ungrouped"], "ungrouped row");
     moveTo(w, slide(27));
     assert.deepEqual(labels(w), ["Zebra", "Yak"],
@@ -995,6 +1046,52 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
         "home return clears the Frequent search");
     assert.equal(labels(w).length, 3,
         "home return restores the unfiltered grid");
+}
+
+// --- CF1: category row preview is up to four tiny member
+//     icons in frecency (pool) order under the name;
+//     hidden/archived apps are never previewed or counted,
+//     even at the top of the pool; TalkBack label names
+//     category, member count and first preview apps.
+{
+    const pool = [
+        {label: "Secret Bank", category: "Finance", hidden: true,
+            component: "com.example.secret/.Main"},
+        {label: "Old Bank", category: "Finance", archived: true,
+            component: "com.example.old/.Main"},
+        ...["Bank", "Cards", "Tax", "Loans", "Stocks"].map(
+            (label, i) => ({label, category: "Finance",
+                component: "com.example.fin" + i + "/.Main"})),
+        {label: "Maps", category: "Travel",
+            component: "com.example.maps/.Main"},
+    ];
+    const w = await tallWidget(pool);
+    down(w);
+    await flush();
+    const chips = w.byId.letters.children
+        .filter(c => c.className.includes("group-chip"));
+    assert.deepEqual(chips.map(c => c.children[0].textContent),
+        ["Finance", "Travel"], "rows alphabetical, name first");
+    const finance = chips[0];
+    assert.equal(finance.style.left, "8px",
+        "row start-aligned, clear of the thumb");
+    const preview = finance.children[1];
+    assert.equal(preview.children.length, 4,
+        "preview capped at four icons");
+    assert.ok(preview.children.every(
+        icon => icon.tagName === "img" && icon.width === 18),
+        "preview icons are 18px images");
+    assert.equal(finance.role, "option",
+        "row carries a name-bearing role for TalkBack");
+    assert.equal(finance["aria-selected"], "false",
+        "row starts unselected");
+    assert.equal(finance["aria-label"],
+        "Finance, 5 apps, including Bank, Cards, Tax",
+        "TalkBack label: category, count, first members");
+    assert.equal(chips[1]["aria-label"],
+        "Travel, 1 app, including Maps",
+        "TalkBack singular");
+    up(w, CENTRE);
 }
 
 console.log("frecency-apps widget tests passed");

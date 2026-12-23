@@ -129,10 +129,29 @@ internal object DikcizActivationPins {
             "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
         ),
         "frecency-apps" to setOf(
+            // Merge round 1 (B1 home-return + B8 FQ1/CF1):
+            // combined frecency-apps source as shipped
+            // in 0.112.0.
+            "74422fb41033cc514f48272c8cf278fbbfe8d21c4d6db3e086d23316f0ad43b0",
             // Home-return bundle: frecency-home-return
             // clears search, frecency-package-change
             // refreshes the pool on uninstall.
             "6697be7a4a0f5aa6ff58b11114cb705e348413be441eccbad619f04542d8b20c",
+            // CF1 review fix: filter rows are listbox
+            // options with aria-selected (TalkBack can
+            // speak the label), preview icons queue at
+            // 30px and batches size from the largest
+            // job so the size-blind cache stays sharp
+            // for grid tiles.
+            "00c77f8ecf98351b74f52c1bd6dfccc93ff961b1909b2b214981704cc10f893d",
+            // CF1: category filter rows show a start-aligned
+            // preview row of up to four tiny member icons
+            // under the category name, replacing the single
+            // representative icon.
+            "12fc86076a2a5852d6f50875a5ed3d607a19de2201dda06865095682f76ff617",
+            // FQ1: reserved tile stack (icon + 24px) and
+            // status-row fit; labels no longer overlap.
+            "d708308033be0ef87a069f3f7419533aea52365616169e4b7a6275e7763fc375",
             // AN-F1 N5: JS labelStrong per-term winning
             // channel (window resets initialism flag).
             "ff1d0c2c7521f078d32246067a57f7c99aec5df9ad5278750b7a9c16e7228fd7",
