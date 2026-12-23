@@ -207,8 +207,8 @@ class DikcizWalkthroughMachineTest {
                 checked++
             }
         }
-        // 7 states × 12 events, minus the 18 table rows.
-        assertEquals(66, checked)
+        // 7 states × 12 events, minus the 17 table rows.
+        assertEquals(67, checked)
     }
 
     /**
