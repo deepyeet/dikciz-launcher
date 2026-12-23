@@ -87,7 +87,7 @@ class DikcizSurfaceReplayGateTest {
         val results = listOf(dev, heldOut)
         if (System.getProperty("dikciz.eval.writeSnapshot") == "true") {
             val file = baselineFile()
-            file.parentFile.mkdirs()
+            file.parentFile?.mkdirs()
             file.writeText(
                 DikcizSurfaceBaseline.build(results).toString(1) + "\n",
             )
