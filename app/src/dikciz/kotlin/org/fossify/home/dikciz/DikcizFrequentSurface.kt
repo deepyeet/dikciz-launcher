@@ -54,6 +54,14 @@ internal object DikcizDynamicFrequent {
         val widgets: Map<String, WidgetPlan>,
         /** Committed state per widget, to persist (§8). */
         val frequentState: Map<String, FrequentState>,
+        /**
+         * Column count per committed widget. Recorded as
+         * the previous-columns baseline only when this
+         * plan is adopted in full — a held, split or
+         * dropped plan must not move the §5.5 baseline
+         * past the state that is actually shown.
+         */
+        val columnsByWidget: Map<String, Int> = emptyMap(),
     )
 
     /**
@@ -108,17 +116,21 @@ internal object DikcizDynamicFrequent {
 
     /**
      * §8 saved-state check for one widget entry: an app in
-     * two cells, a home outside the stored grid, or a grid
-     * wider than the widget cap discards the entry whole
-     * (the first commit then starts fresh). Homes for apps
-     * off the grid are legitimate (§5.3 step 6) as long as
-     * the index is inside the grid.
+     * two cells, a home outside the stored grid, an empty
+     * grid, or a grid wider than the widget cap discards
+     * the entry whole (the first commit then starts
+     * fresh). A committed grid always has the widget's
+     * cell count, so an empty one is a wrong-length entry
+     * (§8), homes or not. Homes for apps off the grid are
+     * legitimate (§5.3 step 6) as long as the index is
+     * inside the grid.
      */
     fun validatedState(
         state: FrequentState?,
         cells: Int,
     ): FrequentState? {
         if (state == null) return null
+        if (state.cells.isEmpty()) return null
         if (state.cells.size > DikcizSuggestions
                 .MAXIMUM_WIDGET_SUGGESTIONS
         ) {
@@ -127,10 +139,7 @@ internal object DikcizDynamicFrequent {
         val shown = state.cells.filterNotNull()
         if (shown.size != shown.distinct().size) return null
         val grid = state.cells.size
-        if (grid > 0 && state.homeCell.values.any {
-                it !in 0 until grid
-            }
-        ) {
+        if (state.homeCell.values.any { it !in 0 until grid }) {
             return null
         }
         if (cells <= 0) return null
@@ -215,11 +224,30 @@ internal object DikcizDynamicFrequent {
             val newInstall = DikcizFrequentRanker.pickNewInstall(
                 installs, nowMs, input.taskbarVisible,
             )
+            // §5.2/§6.1: NEW belongs to the new-install
+            // cell only — the last cell, and only when at
+            // least 5 cells are unpinned (the ranker's
+            // effective-new-install rule). The same app
+            // shown anywhere else (already on the grid,
+            // refilled into an empty cell, a small widget)
+            // is an ordinary Frequent cell.
+            val newInstallCell = if (
+                newInstall != null &&
+                spec.cells - pinCells >=
+                DikcizFrequentRanker.MIN_CELLS_FOR_INSTALL
+            ) {
+                spec.cells - 1
+            } else {
+                -1
+            }
             WidgetPlan(
                 cells = commit.state.cells.mapIndexed { index, pkg ->
                     cellFor(
                         input, pkg, index, pinCells,
-                        pinsAfterAnchors, newInstall,
+                        pinsAfterAnchors,
+                        isNewInstallCell =
+                            index == newInstallCell &&
+                            pkg == newInstall,
                         installByPackage, cut, nowMs,
                     )
                 },
@@ -230,6 +258,7 @@ internal object DikcizDynamicFrequent {
         return Plan(
             widgets = widgets,
             frequentState = commits.mapValues { it.value.state },
+            columnsByWidget = specs.mapValues { it.value.columns },
         )
     }
 
@@ -241,7 +270,7 @@ internal object DikcizDynamicFrequent {
         index: Int,
         pinCells: Int,
         pinsAfterAnchors: List<String>,
-        newInstall: String?,
+        isNewInstallCell: Boolean,
         installByPackage: Map<String, NewInstall>,
         cut: Double,
         nowMs: Long,
@@ -251,7 +280,7 @@ internal object DikcizDynamicFrequent {
             index < pinCells &&
                 pinsAfterAnchors.getOrNull(index) == packageName ->
                 WhyPlace.FREQUENT_PIN
-            packageName == newInstall -> WhyPlace.FREQUENT_NEW
+            isNewInstallCell -> WhyPlace.FREQUENT_NEW
             else -> WhyPlace.FREQUENT
         }
         val ageMs = if (place == WhyPlace.FREQUENT_NEW) {
@@ -320,7 +349,10 @@ internal class DikcizFrequentCommitClock {
 /**
  * Process state for dynamic Frequent that is not in the
  * §8 state file: the commit clock and each widget's last
- * committed column count (the §5.5 home-cell rule). A
+ * adopted column count (the §5.5 home-cell rule).
+ * Columns are recorded on full adoption only, never at
+ * plan time: a held or dropped plan's geometry is not
+ * the baseline the shown state was committed under. A
  * cold start knows no previous columns, so homes survive
  * the restart; a column change made while the process was
  * dead is the one case this cannot see, and it costs only
@@ -334,12 +366,9 @@ internal object DikcizDynamicFrequentRuntime {
     fun previousColumns(): Map<String, Int> =
         columnsByWidget.toMap()
 
+    /** Record adopted columns (full adoption only). */
     @Synchronized
-    fun recordColumns(
-        specs: List<DikcizDynamicFrequent.WidgetSpec>,
-    ) {
-        for (spec in specs) {
-            columnsByWidget[spec.widgetId] = spec.columns
-        }
+    fun recordColumns(columnsByWidget: Map<String, Int>) {
+        this.columnsByWidget.putAll(columnsByWidget)
     }
 }

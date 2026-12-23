@@ -10767,6 +10767,12 @@ class DikcizHomeActivity : Activity() {
         val frequentEntries:
             Map<String, List<DikcizSuggestionStripView.Entry>> =
             emptyMap(),
+        // CT-2 split state (taskbar only, previous
+        // Frequent) and Frequent columns for full
+        // adoption; neither is taken by a split.
+        val surfaceTaskbarOnlyState:
+            DikcizSurfaceStateStore.State? = null,
+        val frequentColumns: Map<String, Int> = emptyMap(),
     )
 
     private fun markHomeVisible() {
@@ -10942,11 +10948,37 @@ class DikcizHomeActivity : Activity() {
         // categories-only guard below held the recovery scan
         // for 45s after a blank row was adopted, so the dock
         // stayed gone after Back/a fresh launch (0.91.0).
-        if (dockView.entries.isEmpty() && result.entries.isNotEmpty()) {
+        val frequentHold =
+            DikcizSurfaceCoordinator.frequentChangeMustHold(
+                homeVisible = isActivityStarted,
+                userInitiated = userInitiated,
+                displayedFrequentEmpty =
+                    lastFrequentEntries.values.all { it.isEmpty() },
+                frequentChanged =
+                    DikcizSurfaceCoordinator.frequentKeysChanged(
+                        lastFrequentEntries.mapValues { (_, e) ->
+                            e.map { it.key }
+                        },
+                        result.frequentEntries
+                            .mapValues { (_, e) ->
+                                e.map { it.key }
+                            },
+                    ),
+            )
+        if (!frequentHold && dockView.entries.isEmpty() &&
+            result.entries.isNotEmpty()
+        ) {
             return DikcizSurfaceCoordinator.Landing.ApplyNow
         }
         taskbarLandingDecision(result, userInitiated)
             ?.let { return it }
+        // Non-recents (and recents with an unchanged
+        // taskbar): a changed Frequent grid holds pending
+        // even when Home is already idle — the generic
+        // idle ApplyNow below must not render it.
+        if (frequentHold) {
+            return DikcizSurfaceCoordinator.Landing.HoldPending
+        }
         val now = SystemClock.elapsedRealtime()
         val surfaces = listOf(
             dockView.entries.map { it.key } to
@@ -11285,7 +11317,11 @@ class DikcizHomeActivity : Activity() {
             val frequent = frequentOnlyPlan(
                 chrome, frecency, applications, blocked,
                 detailedUsage,
-                dockVisible = emptyList(),
+                // Static: no dock row, no dedupe (§5.5).
+                dockVisible =
+                    DikcizSurfaceCoordinator.frequentDockVisible(
+                        chrome.dockMode, emptyList(),
+                    ),
             )
             // Dock-row publication happens at adoption
             // (dockMode rides the result), not at scan time.
@@ -11297,6 +11333,8 @@ class DikcizHomeActivity : Activity() {
                 surfaceState = frequent?.state,
                 surfaceFreshCommit = frequent?.freshCommit,
                 frequentEntries = frequent?.entries ?: emptyMap(),
+                frequentColumns =
+                    frequent?.columnsByWidget ?: emptyMap(),
             )
         }
         val rankedPackages: List<String>
@@ -11309,6 +11347,10 @@ class DikcizHomeActivity : Activity() {
         var pendingSurfaceFresh: DikcizSurfaceFreshCommit? = null
         var pendingFrequentEntries:
             Map<String, List<DikcizSuggestionStripView.Entry>> =
+            emptyMap()
+        var pendingTaskbarOnlyState:
+            DikcizSurfaceStateStore.State? = null
+        var pendingFrequentColumns: Map<String, Int> =
             emptyMap()
         if (chrome.dockMode == DikcizDockMode.Frecency) {
             // Pins render without usage; non-pins need a positive
@@ -11465,6 +11507,8 @@ class DikcizHomeActivity : Activity() {
             pendingSurfaceState = plan.state
             pendingSurfaceFresh = plan.freshCommit
             pendingFrequentEntries = frequentEntriesFor(plan.frequent)
+            pendingTaskbarOnlyState = plan.taskbarOnlyState
+            pendingFrequentColumns = plan.frequentColumns
         }
         val entries = rankedPackages.asSequence()
             .mapNotNull { packageName ->
@@ -11521,14 +11565,19 @@ class DikcizHomeActivity : Activity() {
             val frequent = frequentOnlyPlan(
                 chrome, frecency, applications, blocked,
                 detailedUsage,
-                dockVisible = entries.map {
-                    it.key.substringBefore('/')
-                },
+                dockVisible =
+                    DikcizSurfaceCoordinator.frequentDockVisible(
+                        chrome.dockMode,
+                        entries.map {
+                            it.key.substringBefore('/')
+                        },
+                    ),
             )
             if (frequent != null) {
                 pendingSurfaceState = frequent.state
                 pendingSurfaceFresh = frequent.freshCommit
                 pendingFrequentEntries = frequent.entries
+                pendingFrequentColumns = frequent.columnsByWidget
             }
         }
         return DockRefreshResult(
@@ -11541,6 +11590,8 @@ class DikcizHomeActivity : Activity() {
             surfaceState = pendingSurfaceState,
             surfaceFreshCommit = pendingSurfaceFresh,
             frequentEntries = pendingFrequentEntries,
+            surfaceTaskbarOnlyState = pendingTaskbarOnlyState,
+            frequentColumns = pendingFrequentColumns,
         )
     }
 

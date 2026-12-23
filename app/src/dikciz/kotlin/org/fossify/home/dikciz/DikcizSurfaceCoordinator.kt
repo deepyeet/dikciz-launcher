@@ -62,6 +62,19 @@ internal object DikcizSurfaceCoordinator {
         val frequent: DikcizDynamicFrequent.Plan? = null,
         /** Filled managed taskbar slots (dedupe set, §5.3). */
         val managedVisible: Set<String> = emptySet(),
+        /**
+         * State a CT-2 split adoption may take: the new
+         * taskbar state with the previous Frequent state
+         * carried, never the Frequent commit in [state].
+         * The split renders the taskbar only, so adopting
+         * Frequent state there would spend its change
+         * budget invisibly and move its baseline past
+         * what is shown.
+         */
+        val taskbarOnlyState:
+            DikcizSurfaceStateStore.State? = null,
+        /** Frequent columns to record on full adoption. */
+        val frequentColumns: Map<String, Int> = emptyMap(),
     )
 
     /**
@@ -496,6 +509,18 @@ internal object DikcizSurfaceCoordinator {
         } else {
             withTaskbar
         }
+        // Split-adoption state: new taskbar, previous
+        // Frequent (removed widgets still drop, §8).
+        // While dark this is exactly the full state.
+        val taskbarOnly = if (frequentPlan != null) {
+            withTaskbar.copy(
+                frequent = previous.frequent.filterKeys {
+                    it in input.frequentWidgetIds
+                },
+            )
+        } else {
+            withTaskbar
+        }
         return Plan(
             entries = entries,
             state = withFrequent
@@ -504,6 +529,10 @@ internal object DikcizSurfaceCoordinator {
             visibleSlots = input.visibleSlots,
             frequent = frequentPlan,
             managedVisible = managedVisible,
+            taskbarOnlyState = taskbarOnly
+                .sanitized(input.eligible, input.lastUsedMs),
+            frequentColumns =
+                frequentPlan?.columnsByWidget ?: emptyMap(),
         )
     }
 
@@ -533,7 +562,10 @@ internal object DikcizSurfaceCoordinator {
         val anchorLabel = input.anchorPackage
             ?.takeIf { it in input.eligible }
             ?.let { input.labels[it] }
-        val plan = DikcizDynamicFrequent.commitWidgets(
+        // Columns are not recorded here: planning is not
+        // adoption. They ride the plan and are recorded
+        // only when it is adopted in full (N2).
+        return DikcizDynamicFrequent.commitWidgets(
             DikcizDynamicFrequent.CommitInput(
                 widgets = input.frequentWidgets,
                 eligible = input.eligible,
@@ -561,9 +593,6 @@ internal object DikcizSurfaceCoordinator {
                 anchorLabel = anchorLabel,
             ),
         )
-        DikcizDynamicFrequentRuntime
-            .recordColumns(input.frequentWidgets)
-        return plan
     }
 
     /** Signals + frecency rank shared by both surfaces. */
@@ -785,6 +814,104 @@ internal object DikcizSurfaceCoordinator {
         touchDownSinceStart -> Landing.HoldPending
         sideEffectsChanged -> Landing.ApplyTaskbarOnly
         else -> Landing.ApplyNow
+    }
+
+    /**
+     * Whether the dynamic Frequent cells changed, per
+     * widget: the same apps under a different widget, or
+     * a spacer moving, is a change the owner would see.
+     * Keys are component keys, "" for a spacer cell.
+     */
+    fun frequentKeysChanged(
+        displayed: Map<String, List<String>>,
+        candidate: Map<String, List<String>>,
+    ): Boolean = displayed != candidate
+
+    /**
+     * Side effects a CT-2 split holds pending: scores,
+     * suggestion entries and the Frequent cells. A
+     * Frequent-only change is still a side effect — the
+     * landing may change the taskbar only (§8 CT-2), so
+     * it must split (or hold), never apply in full while
+     * Home is visible.
+     */
+    fun sideEffectsChanged(
+        scoresChanged: Boolean,
+        suggestionsChanged: Boolean,
+        frequentChanged: Boolean,
+    ): Boolean =
+        scoresChanged || suggestionsChanged || frequentChanged
+
+    /**
+     * A changed Frequent grid must not render from a
+     * landing while Home is visible — idle included:
+     * Frequent commits once per return (CT-0/CT-1), and
+     * a scan that lands after the idle window is still
+     * the same return. It holds pending for the
+     * return/idle adoption boundary instead. First fill
+     * (nothing displayed yet), off-screen (CT-0) and
+     * owner-initiated (CT-3) landings may render it.
+     * In recents mode a changed taskbar splits first
+     * ([landingDecision]); this guard is what stops the
+     * non-recents idle ApplyNow, and the recents
+     * unchanged-taskbar fall-through, from rendering it.
+     */
+    fun frequentChangeMustHold(
+        homeVisible: Boolean,
+        userInitiated: Boolean,
+        displayedFrequentEmpty: Boolean,
+        frequentChanged: Boolean,
+    ): Boolean =
+        homeVisible && !userInitiated &&
+            !displayedFrequentEmpty && frequentChanged
+
+    /**
+     * The dock row Frequent dedupes against in a
+     * non-taskbar mode. Static has no dock row, and §5
+     * dedupes against the taskbar only (§5.3 step 3,
+     * §5.5): the chrome shortcut row is not the taskbar
+     * and is present in every mode, so static dedupes
+     * against nothing and pins lead (§5.2) exactly as
+     * the spec says. Frecency/predictive dedupe against
+     * the visible dock row.
+     */
+    fun frequentDockVisible(
+        dockMode: DikcizDockMode,
+        dockPackages: List<String>,
+    ): List<String> = if (dockMode == DikcizDockMode.Static) {
+        emptyList()
+    } else {
+        dockPackages
+    }
+
+    /** What one adoption of a dock result may take. */
+    internal data class Adoption(
+        val state: DikcizSurfaceStateStore.State?,
+        /** Fresh record to consume, full adoption only. */
+        val freshCommit: DikcizSurfaceFreshCommit?,
+        /** Frequent columns to record, full only. */
+        val frequentColumns: Map<String, Int>,
+    )
+
+    /**
+     * Split (CT-2) adoption takes the taskbar-only state
+     * and nothing else: not the Frequent commit, not the
+     * fresh watermark, not the Frequent columns. All
+     * three belong to the held full result and are taken
+     * only when it is adopted in full, so a held or
+     * dropped Frequent commit spends no budget, consumes
+     * no fresh and moves no baseline.
+     */
+    fun adoptionFor(
+        fullState: DikcizSurfaceStateStore.State?,
+        taskbarOnlyState: DikcizSurfaceStateStore.State?,
+        freshCommit: DikcizSurfaceFreshCommit?,
+        frequentColumns: Map<String, Int>,
+        fullAdoption: Boolean,
+    ): Adoption = if (fullAdoption) {
+        Adoption(fullState, freshCommit, frequentColumns)
+    } else {
+        Adoption(taskbarOnlyState, null, emptyMap())
     }
 
     /**
@@ -1020,19 +1147,37 @@ internal object DikcizSurfaceStateHolder {
  * `applyDockRefreshResult` before the entries render, so
  * the displayed row is still the previous one. Extracted
  * here for the activity line ceiling (§11.5).
+ *
+ * [fullAdoption] false is the CT-2 split: only the
+ * taskbar-only state is adopted — the Frequent commit,
+ * the fresh watermark and the Frequent columns stay
+ * with the held full result until it adopts in full.
  */
 internal fun DikcizHomeActivity.adoptSurfaceResult(
     result: DikcizHomeActivity.DockRefreshResult,
+    fullAdoption: Boolean = true,
 ) {
-    result.surfaceState?.let { state ->
+    val adoption = DikcizSurfaceCoordinator.adoptionFor(
+        fullState = result.surfaceState,
+        taskbarOnlyState = result.surfaceTaskbarOnlyState,
+        freshCommit = result.surfaceFreshCommit,
+        frequentColumns = result.frequentColumns,
+        fullAdoption = fullAdoption,
+    )
+    adoption.state?.let { state ->
         DikcizSurfaceStateHolder.adopt(
             applicationContext, state, dockExecutor,
         )
     }
-    // Fresh is consumed at adoption, never at plan time.
-    result.surfaceFreshCommit?.let { commit ->
+    // Fresh is consumed at full adoption, never at plan
+    // time and never by a CT-2 split.
+    adoption.freshCommit?.let { commit ->
         DikcizSurfaceStateHolder.freshTracker
             .recordAdopted(commit)
+    }
+    if (adoption.frequentColumns.isNotEmpty()) {
+        DikcizDynamicFrequentRuntime
+            .recordColumns(adoption.frequentColumns)
     }
     if (!isActivityStarted ||
         result.dockMode != DikcizDockMode.Recents
@@ -1071,17 +1216,33 @@ internal fun DikcizHomeActivity.taskbarLandingDecision(
     return DikcizSurfaceCoordinator.landingDecision(
         touchDownSinceStart = touchDownSinceStart,
         sideEffectsChanged =
-            result.scores != lastFrecencyScores ||
-                result.suggestionEntries.map { it.key } !=
-                lastSuggestionEntries.map { it.key },
+            DikcizSurfaceCoordinator.sideEffectsChanged(
+                scoresChanged =
+                    result.scores != lastFrecencyScores,
+                suggestionsChanged =
+                    result.suggestionEntries.map { it.key } !=
+                        lastSuggestionEntries.map { it.key },
+                frequentChanged =
+                    DikcizSurfaceCoordinator.frequentKeysChanged(
+                        lastFrequentEntries.mapValues { (_, e) ->
+                            e.map { it.key }
+                        },
+                        result.frequentEntries
+                            .mapValues { (_, e) ->
+                                e.map { it.key }
+                            },
+                    ),
+            ),
     )
 }
 
 /**
  * Split CT-2 adoption: render and adopt only the taskbar
- * (entries, surface state, fresh record, cooldown, dock
- * row seed). Scores/pins, suggestions, categories and
- * group previews stay on the previous commit; the caller
+ * (entries, taskbar-only surface state, cooldown, dock
+ * row seed). The Frequent commit, its columns and the
+ * fresh watermark are not adopted or consumed here;
+ * scores/pins, suggestions, Frequent, categories and
+ * group previews stay on the previous commit. The caller
  * holds the full result pending for the next return/idle
  * boundary, where applying it again is idempotent for
  * the taskbar (same entries, no cooldown re-arm).
@@ -1097,7 +1258,7 @@ internal fun DikcizHomeActivity.applyTaskbarOnlyResult(
 private fun DikcizHomeActivity.applyTaskbarOnlyResultOrThrow(
     result: DikcizHomeActivity.DockRefreshResult,
 ) {
-    adoptSurfaceResult(result)
+    adoptSurfaceResult(result, fullAdoption = false)
     result.dockMode?.let { mode ->
         DikcizDockRowState.publish(
             mode,
@@ -1155,6 +1316,8 @@ internal fun DikcizHomeActivity.DockRefreshResult
     scores = scores - packageName,
     pins = pins - packageName,
     surfaceState = surfaceState?.withoutPackage(packageName),
+    surfaceTaskbarOnlyState = surfaceTaskbarOnlyState
+        ?.withoutPackage(packageName),
     surfaceFreshCommit = surfaceFreshCommit
         ?.withoutPackage(packageName),
 )
@@ -1324,6 +1487,8 @@ internal data class DikcizFrequentOnlyResult(
     val entries: Map<String, List<DikcizSuggestionStripView.Entry>>,
     val state: DikcizSurfaceStateStore.State,
     val freshCommit: DikcizSurfaceFreshCommit,
+    /** Columns to record only on full adoption. */
+    val columnsByWidget: Map<String, Int> = emptyMap(),
 )
 
 /**
@@ -1414,6 +1579,7 @@ internal fun DikcizHomeActivity.frequentOnlyPlan(
             eligible = input.eligible,
             nowMs = nowMs,
         ),
+        columnsByWidget = plan.columnsByWidget,
     )
 }
 
