@@ -290,6 +290,12 @@
     <string name="dikciz_dock_mode_frecency">Frequent (frecency)</string>
     <string name="dikciz_dock_mode_predictive">Predictive (suggestions, then frequent)</string>
     <string name="dikciz_settings_dock_mode_failed">Could not save dock mode</string>
+    <string name="dikciz_settings_home_return">Home return: %1$s</string>
+    <string name="dikciz_settings_home_return_title">Home return page</string>
+    <string name="dikciz_home_return_original">Original page (the page you left)</string>
+    <string name="dikciz_home_return_chosen">Chosen home page: %1$s</string>
+    <string name="dikciz_settings_home_return_hint">Chosen page is the page marked as home; change it from that page\'s menu (Set as home).</string>
+    <string name="dikciz_settings_home_return_failed">Could not save home return page</string>
     <string name="dikciz_settings_dock_mode_profile_override">Profile “%1$s” overrides the dock mode; changes apply to this profile</string>
     <string name="dikciz_font_inter">Inter</string>
     <string name="dikciz_font_jetbrains_mono">JetBrains Mono</string>

@@ -270,6 +270,23 @@ internal object DikcizFrequentOrderCache {
     }
 
     /**
+     * Drop [packageName] from the frozen pool now. Serve
+     * time already filters uninstalled packages, but the
+     * cached order itself must not keep ranking a removed
+     * app for hysteresis after a reinstall.
+     */
+    fun invalidatePackage(packageName: String) {
+        synchronized(lock) {
+            cached = cached?.copy(
+                items = cached?.items.orEmpty()
+                    .withoutPackage(packageName) {
+                        it.packageName
+                    },
+            )
+        }
+    }
+
+    /**
      * The pool to serve from cache under the freeze, or null
      * when the caller should compute and adopt a fresh pool
      * (no cache yet, Home not visible, or idle).

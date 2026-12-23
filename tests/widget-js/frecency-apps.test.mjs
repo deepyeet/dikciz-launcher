@@ -972,4 +972,29 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
     assert.equal(menuCalls.length, 1, "early release cancels menu");
 }
 
+// --- Home return clears search; package change refreshes
+//     the pool preserving the query (uninstall refresh).
+{
+    const w = await loadedWidget();
+    w.byId.search.value = "maps";
+    w.byId.search.dispatch("input");
+    assert.equal(w.byId.search.value, "maps");
+    const projectionsBefore = w.sandbox.frecency.calls
+        .filter(c => c.type === "dataProjection").length;
+    w.fireWindow("frecency-package-change");
+    await flush();
+    assert.ok(w.sandbox.frecency.calls
+        .filter(c => c.type === "dataProjection").length >
+        projectionsBefore,
+        "package change re-reads the pool immediately");
+    assert.equal(w.byId.search.value, "maps",
+        "package change preserves the query");
+    w.fireWindow("frecency-home-return");
+    await flush();
+    assert.equal(w.byId.search.value, "",
+        "home return clears the Frequent search");
+    assert.equal(labels(w).length, 3,
+        "home return restores the unfiltered grid");
+}
+
 console.log("frecency-apps widget tests passed");

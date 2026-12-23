@@ -266,6 +266,35 @@ internal class DikcizHtmlWidgetView(
         )
     }
 
+    /**
+     * Home-return boundary: widgets with transient search
+     * state (Frequent) clear it. Fires on retained
+     * neighbor pages too, so returning to that page later
+     * does not resurrect a stale query.
+     */
+    fun notifyHomeReturn() {
+        if (isReleased) return
+        webView.evaluateJavascript(
+            "window.dispatchEvent(new CustomEvent('frecency-home-return'));" +
+                "window.dispatchEvent(new CustomEvent('dikciz-home-return'));",
+            null,
+        )
+    }
+
+    /**
+     * Installed set changed (install/uninstall/update).
+     * No package name crosses into widget JS: a widget
+     * that cares re-reads its consented projection.
+     */
+    fun notifyPackageChange() {
+        if (isReleased) return
+        webView.evaluateJavascript(
+            "window.dispatchEvent(new CustomEvent('frecency-package-change'));" +
+                "window.dispatchEvent(new CustomEvent('dikciz-package-change'));",
+            null,
+        )
+    }
+
     override fun onDetachedFromWindow() {
         release()
         super.onDetachedFromWindow()

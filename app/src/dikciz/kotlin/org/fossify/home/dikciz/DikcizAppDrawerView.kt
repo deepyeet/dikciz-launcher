@@ -490,7 +490,49 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         }
     }
 
+    /** Clear the search text without opening or closing. */
+    fun clearSearch() {
+        if (searchInput.text?.isNotEmpty() == true) {
+            searchInput.setText(EMPTY_QUERY)
+        }
+    }
+
+    /**
+     * Drop every row for [packageName] (uninstall while the
+     * drawer is open), preserving the current query: the
+     * remaining results re-rank under it immediately.
+     */
+    fun removePackage(
+        packageName: String,
+        userSerialNumber: Long? = null,
+    ) {
+        applications = applications.filter { application ->
+            application.component.packageName != packageName ||
+                (userSerialNumber != null &&
+                    application.userSerialNumber !=
+                    userSerialNumber)
+        }
+        if (userSerialNumber != null) {
+            // Work-profile removal: personal surfaces keyed
+            // by package (suggestions, scores) still hold
+            // the personal copy and must not be pruned.
+            if (isOpen) applyQuery(currentQuery)
+            return
+        }
+        suggestionEntries = suggestionEntries.withoutPackage(
+            packageName,
+        ) { dikcizComponentKeyPackage(it.key) }
+        // The scores setter re-applies the current query
+        // while open, re-ranking the remaining rows.
+        frecencyScores = frecencyScores - packageName
+    }
+
     fun close() {
+        // Closing always resets the search: a reopened or
+        // home-returned drawer must never resurrect the
+        // last query (open() also clears, defence in depth
+        // for snapshot/TalkBack state while closed).
+        clearSearch()
         animate().cancel()
         translationY = 0f
         dismissDragging = false

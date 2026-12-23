@@ -3705,6 +3705,107 @@ internal fun DikcizHomeActivity.showDockModePicker(settingsBack: SettingsBack = 
     }
 }
 
+internal fun DikcizHomeActivity.homeReturnModeLabel(
+    mode: DikcizHomeReturnPageMode,
+    configuration: HomeConfiguration,
+): String = when (mode) {
+    DikcizHomeReturnPageMode.OriginalPage ->
+        getString(R.string.dikciz_home_return_original)
+    DikcizHomeReturnPageMode.ChosenPage -> getString(
+        R.string.dikciz_home_return_chosen,
+        configuration.pages.firstOrNull { page ->
+            page.id == configuration.homePageID
+        }?.title ?: configuration.homePageID,
+    )
+}
+
+/**
+ * Home-return page picker: Original page (default, the
+ * page the owner left) vs Chosen home page. Persists
+ * through the existing chrome.rememberLastPage field —
+ * the same field MCP chromeGet/chromeSet expose — so UI
+ * and MCP can never disagree, and the default value is
+ * omitted from JSON for downgrade safety.
+ */
+internal fun DikcizHomeActivity.showHomeReturnPicker(
+    settingsBack: SettingsBack = SettingsBack.Clear,
+) {
+    val configuration = homeConfiguration ?: return
+    val currentMode = DikcizHomeReturnPageMode
+        .fromRememberLastPage(
+            configuration.chrome.rememberLastPage,
+        )
+    val form = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
+    }
+    form.addView(TextView(this).apply {
+        text = getString(
+            R.string.dikciz_settings_home_return_hint,
+        )
+        setPadding(
+            NO_PADDING, standardPadding(),
+            NO_PADDING, standardPadding(),
+        )
+    })
+    lateinit var dialog: AlertDialog
+    DikcizHomeReturnPageMode.entries.forEach { mode ->
+        form.addView(Button(this).apply {
+            val label = homeReturnModeLabel(mode, configuration)
+            text = if (mode == currentMode) {
+                "$label \u2713"
+            } else {
+                label
+            }
+            contentDescription = label
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            isAllCaps = false
+            setOnClickListener {
+                val saved = withSettingsBackPreserved {
+                    updateConfiguration { current ->
+                        current.copy(
+                            chrome = current.chrome.copy(
+                                rememberLastPage =
+                                    mode.rememberLastPage,
+                            ),
+                        )
+                    }
+                }
+                if (!saved) {
+                    Toast.makeText(
+                        this@showHomeReturnPicker,
+                        R.string
+                            .dikciz_settings_home_return_failed,
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    return@setOnClickListener
+                }
+                if (!popSettingsBack()) dialog.dismiss()
+            }
+            registerAutomationView(
+                "home-return:" + when (mode) {
+                    DikcizHomeReturnPageMode.OriginalPage ->
+                        "original"
+                    DikcizHomeReturnPageMode.ChosenPage ->
+                        "chosen"
+                },
+                this,
+            )
+        })
+    }
+    dialog = DikcizDialogs.builder(this)
+        .setTitle(R.string.dikciz_settings_home_return_title)
+        .setView(form)
+        .setNegativeButton(R.string.dikciz_dialog_close, null)
+        .create()
+    showActiveDialog(dialog, settingsBack = settingsBack) {
+        automationViews.keys.removeAll { key ->
+            key.startsWith("home-return:")
+        }
+        publishAutomationUIRendered()
+    }
+}
+
 internal fun DikcizHomeActivity.showSettingsDialog(settingsBack: SettingsBack = SettingsBack.Clear) {
     val configuration = homeConfiguration ?: return
     if (isSafeMode) {
@@ -3781,6 +3882,35 @@ internal fun DikcizHomeActivity.showSettingsDialog(settingsBack: SettingsBack = 
                     SettingsBack.To(settingsReopen(this@showSettingsDialog::showSettingsDialog)),
                 )
             }.also { registerAutomationView("settings:dock-mode", it) },
+            panelRouteLayoutParameters(),
+        )
+        // Home-return page (UI+MCP parity: MCP chromeSet
+        // rememberLastPage is the same setting; default
+        // Original page preserves shipped behaviour).
+        val homeReturnMode = DikcizHomeReturnPageMode
+            .fromRememberLastPage(
+                configuration.chrome.rememberLastPage,
+            )
+        val homeReturnLabel = homeReturnModeLabel(
+            homeReturnMode, configuration,
+        )
+        addView(
+            createSettingsNavRow(
+                title = getString(
+                    R.string.dikciz_settings_home_return,
+                    homeReturnLabel,
+                ),
+                contentDescription = getString(
+                    R.string.dikciz_settings_home_return,
+                    homeReturnLabel,
+                ),
+            ) {
+                showHomeReturnPicker(
+                    SettingsBack.To(settingsReopen(this@showSettingsDialog::showSettingsDialog)),
+                )
+            }.also {
+                registerAutomationView("settings:home-return", it)
+            },
             panelRouteLayoutParameters(),
         )
         addView(createSettingsSectionHeading(getString(R.string.dikciz_settings_themes)))

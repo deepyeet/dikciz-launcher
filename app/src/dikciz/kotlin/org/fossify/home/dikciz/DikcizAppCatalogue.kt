@@ -67,8 +67,26 @@ internal object DikcizAppCatalogue {
                 if (component.packageName == launcherPackageName) {
                     return@mapNotNull null
                 }
-                val label = info.label?.toString()?.trim().orEmpty()
-                if (label.isEmpty()) return@mapNotNull null
+                // An empty activity label must not make an
+                // installed app invisible (GigSky class):
+                // fall back to the application label, then
+                // the package name, instead of dropping it.
+                val activityLabel = info.label?.toString()
+                val label = dikcizCatalogueLabel(
+                    activityLabel = activityLabel,
+                    applicationLabel = if (
+                        activityLabel.isNullOrBlank()
+                    ) {
+                        runCatching {
+                            info.applicationInfo?.loadLabel(
+                                context.packageManager,
+                            )?.toString()
+                        }.getOrNull()
+                    } else {
+                        null
+                    },
+                    packageName = component.packageName,
+                )
                 DikcizLaunchableApp(
                     label = label,
                     component = component,
@@ -76,10 +94,18 @@ internal object DikcizAppCatalogue {
                 )
             }
         }
-        if (applications.isEmpty()) {
-            return load(context.packageManager, launcherPackageName)
-        }
-        return applications
+        // Union with the personal PackageManager catalogue:
+        // LauncherApps and PackageManager disagree on some
+        // installed apps (activity-alias and no-DEFAULT
+        // shapes), and an app either source can launch
+        // must not read as "not installed" in the drawer.
+        // The PM load is personal-profile only, so work
+        // entries still come solely from LauncherApps with
+        // a resolved serial (fail-closed, never aliased).
+        val personal = runCatching {
+            load(context.packageManager, launcherPackageName)
+        }.getOrDefault(emptyList())
+        return dikcizMergeCatalogues(applications, personal)
             .distinctBy { it.targetKey().serializedKey() }
             .sortedWith(
                 compareBy<DikcizLaunchableApp> { it.label.lowercase() }
@@ -97,7 +123,81 @@ internal object DikcizAppCatalogue {
         val applications = components.groupBy { it.packageName }.flatMap { (packageName, members) ->
             load(packageManager, launcherPackageName, packageName, members.toSet())
         }.associateBy(DikcizLaunchableApp::component)
-        return components.mapNotNull(applications::get)
+        // A saved component that no longer resolves (app
+        // update renamed its launcher activity) must not
+        // drop the member while the package is installed:
+        // substitute the package's current launchable
+        // activity, deduped against exact matches.
+        val fallbackByPackage =
+            mutableMapOf<String, DikcizLaunchableApp?>()
+        val resolved = components.mapNotNull { component ->
+            applications[component] ?: fallbackByPackage
+                .getOrPut(component.packageName) {
+                    load(
+                        packageManager, launcherPackageName,
+                        component.packageName, emptySet(),
+                    ).firstOrNull()
+                }
+        }
+        return resolved.distinctBy { it.component }
+    }
+
+    /**
+     * Current launchable component for [packageName], or
+     * null when the package has no available MAIN/LAUNCHER
+     * activity. Deliberately not
+     * `getLaunchIntentForPackage`: that probe applies
+     * CATEGORY_DEFAULT semantics on some Android versions,
+     * so a MAIN/LAUNCHER activity without DEFAULT (the
+     * Lutron/GigSky class) reads as not installed even
+     * though `Intent.makeMainActivity` launches it. The
+     * MAIN+LAUNCHER query below requires no DEFAULT.
+     */
+    fun launchComponent(
+        packageManager: PackageManager,
+        launcherPackageName: String,
+        packageName: String,
+    ): ComponentName? = load(
+        packageManager, launcherPackageName, packageName,
+        emptySet(),
+    ).firstOrNull()?.component
+
+    /**
+     * Resolve a stored component to one that can launch
+     * now: itself when available, else the package's
+     * current launchable activity (stored-component rot
+     * after an app update), else null (genuinely gone).
+     */
+    fun resolveStoredComponent(
+        context: Context,
+        launcherPackageName: String,
+        component: ComponentName,
+    ): ComponentName? {
+        val storedAvailable =
+            DikcizActivityAvailability.isAvailable(
+                context, component,
+            )
+        val packageLaunch = if (storedAvailable) {
+            null
+        } else {
+            launchComponent(
+                context.packageManager, launcherPackageName,
+                component.packageName,
+            )
+        }
+        val resolvedKey = dikcizResolveStoredComponentKey(
+            storedKey = component.flattenToString(),
+            storedAvailable = storedAvailable,
+            packageLaunchKey =
+                packageLaunch?.flattenToString(),
+        ) ?: return null
+        return if (resolvedKey ==
+            component.flattenToString()
+        ) {
+            component
+        } else {
+            packageLaunch
+        }
     }
 
     private fun load(
@@ -121,10 +221,49 @@ internal object DikcizAppCatalogue {
                 if (components.isNotEmpty() && component !in components) {
                     return@mapNotNull null
                 }
-                val label = resolveInfo.loadLabel(packageManager).toString().trim()
-                if (label.isEmpty()) {
+                // MATCH_ALL surfaces disabled activities
+                // too; listing one only to fail its launch
+                // as "not installed" is the mirror-image
+                // bug. Non-exported launcher activities
+                // stay: LauncherApps can start them.
+                // Availability is the manifest fact the
+                // tile probe already uses (Lutron fix).
+                if (!DikcizActivityAvailability.decide(
+                        exists = true,
+                        activityEnabled = activityInfo.enabled,
+                        applicationEnabled =
+                            activityInfo.applicationInfo
+                                ?.enabled ?: false,
+                        exported = activityInfo.exported,
+                        samePackage = activityInfo.packageName ==
+                            launcherPackageName,
+                        // This query is MAIN+LAUNCHER, so
+                        // membership is already established:
+                        // exported=false must not hide it.
+                        launcherActivity = true,
+                    )
+                ) {
                     return@mapNotNull null
                 }
+                val activityLabel = runCatching {
+                    resolveInfo.loadLabel(packageManager)
+                        .toString()
+                }.getOrNull()
+                val label = dikcizCatalogueLabel(
+                    activityLabel = activityLabel,
+                    applicationLabel = if (
+                        activityLabel.isNullOrBlank()
+                    ) {
+                        runCatching {
+                            activityInfo.applicationInfo
+                                ?.loadLabel(packageManager)
+                                ?.toString()
+                        }.getOrNull()
+                    } else {
+                        null
+                    },
+                    packageName = activityInfo.packageName,
+                )
                 DikcizLaunchableApp(label = label, component = component)
             }
             .distinctBy { it.component.flattenToString() }
@@ -156,4 +295,56 @@ internal object DikcizAppCatalogue {
         }
         return values.any { value -> value.contains(normalizedQuery, ignoreCase = true) }
     }
+}
+
+/**
+ * Catalogue label fallback: activity label, then
+ * application label, then package name. An installed,
+ * launchable app must never vanish from every list
+ * because one label resource resolved empty.
+ */
+internal fun dikcizCatalogueLabel(
+    activityLabel: String?,
+    applicationLabel: String?,
+    packageName: String,
+): String = activityLabel?.trim()?.takeIf { it.isNotEmpty() }
+    ?: applicationLabel?.trim()?.takeIf { it.isNotEmpty() }
+    ?: packageName
+
+/**
+ * Union of the LauncherApps catalogue (all profiles) with
+ * the personal PackageManager catalogue. LauncherApps
+ * entries win per target key (they carry the profile
+ * serial); personal entries the other source missed are
+ * added. Work-profile entries are never synthesized from
+ * the personal load.
+ */
+internal fun dikcizMergeCatalogues(
+    launcherApps: List<DikcizLaunchableApp>,
+    personal: List<DikcizLaunchableApp>,
+): List<DikcizLaunchableApp> {
+    val known = launcherApps
+        .map { it.targetKey().serializedKey() }.toSet()
+    return launcherApps + personal.filter {
+        it.targetKey().serializedKey() !in known
+    }
+}
+
+/**
+ * Stored-component decision, pure for tests: keep the
+ * stored component when it is still available, else
+ * substitute the package's current launchable component,
+ * else unavailable. Package identity never changes, so
+ * a tile can never silently retarget to another app.
+ */
+internal fun dikcizResolveStoredComponentKey(
+    storedKey: String,
+    storedAvailable: Boolean,
+    packageLaunchKey: String?,
+): String? = when {
+    storedAvailable -> storedKey
+    packageLaunchKey != null &&
+        dikcizComponentKeyPackage(packageLaunchKey) ==
+        dikcizComponentKeyPackage(storedKey) -> packageLaunchKey
+    else -> null
 }

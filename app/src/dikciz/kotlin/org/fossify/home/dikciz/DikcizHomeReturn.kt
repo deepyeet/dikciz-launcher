@@ -76,3 +76,111 @@ internal fun dikcizTrimAction(level: Int): DikcizTrimAction = when {
         DikcizTrimAction.TrimRetainedNeighbors
     else -> DikcizTrimAction.LogOnly
 }
+
+/**
+ * Which page a Home return lands on (owner backlog
+ * 2026-12-22: "return to chosen page or original page").
+ * This is the existing `chrome.rememberLastPage` setting
+ * presented by outcome, not a second schema key: a second
+ * key would need a precedence rule against the first and
+ * could brick nothing but confuse everything. Default is
+ * [OriginalPage], preserving the shipped behaviour
+ * (rememberLastPage default on since 0.71.0); the default
+ * value is omitted from persisted JSON, so downgrade to a
+ * build with the strict chrome codec is unaffected for
+ * owners who never opt into [ChosenPage].
+ */
+internal enum class DikcizHomeReturnPageMode(
+    val rememberLastPage: Boolean,
+) {
+    /** Stay on the page the owner left (default). */
+    OriginalPage(rememberLastPage = true),
+
+    /** Reselect the chosen home page on every return. */
+    ChosenPage(rememberLastPage = false),
+    ;
+
+    companion object {
+        fun fromRememberLastPage(
+            rememberLastPage: Boolean,
+        ): DikcizHomeReturnPageMode =
+            if (rememberLastPage) OriginalPage else ChosenPage
+    }
+}
+
+/**
+ * Page a Home return must select, or null to keep the
+ * current selection. [ChosenPage] with a stale home page
+ * id (page deleted since it was chosen) keeps the current
+ * page instead of selecting a page that does not exist;
+ * configuration repair owns fixing the stored id.
+ */
+internal fun dikcizHomeReturnTargetPageID(
+    mode: DikcizHomeReturnPageMode,
+    selectedPageID: String,
+    homePageID: String,
+    pageIDs: Collection<String>,
+): String? = when (mode) {
+    DikcizHomeReturnPageMode.OriginalPage -> null
+    DikcizHomeReturnPageMode.ChosenPage ->
+        homePageID.takeIf {
+            it != selectedPageID && it in pageIDs
+        }
+}
+
+/**
+ * Synchronous invalidation plan for a package event.
+ * A removed package must leave every displayed surface
+ * immediately: the order-stability hold that protects a
+ * visible order from mid-aim swaps must never keep an
+ * uninstalled app on screen, and the async usage scan
+ * that refills the row lands later. Added/changed
+ * packages are the same explicit boundary (install or
+ * update finished), so their refresh also adopts now
+ * instead of holding for idle/return.
+ */
+internal data class DikcizPackageEventPlan(
+    /** Adopt the refresh now; never hold it pending. */
+    val adoptRefreshImmediately: Boolean,
+    /** Prune the package from displayed state synchronously. */
+    val pruneDisplayedPackage: Boolean,
+)
+
+internal fun dikcizPackageEventPlan(
+    action: String?,
+    replacing: Boolean,
+): DikcizPackageEventPlan? {
+    // Mid-update REMOVED/ADDED pair: the REPLACED event
+    // that follows is the boundary; acting on the pair
+    // would blank surfaces for a still-installed app.
+    if (replacing &&
+        action != android.content.Intent.ACTION_PACKAGE_REPLACED
+    ) {
+        return null
+    }
+    return when (action) {
+        android.content.Intent.ACTION_PACKAGE_REMOVED ->
+            DikcizPackageEventPlan(
+                adoptRefreshImmediately = true,
+                pruneDisplayedPackage = true,
+            )
+        android.content.Intent.ACTION_PACKAGE_ADDED,
+        android.content.Intent.ACTION_PACKAGE_CHANGED,
+        android.content.Intent.ACTION_PACKAGE_REPLACED,
+        -> DikcizPackageEventPlan(
+            adoptRefreshImmediately = true,
+            pruneDisplayedPackage = false,
+        )
+        else -> null
+    }
+}
+
+/** Drop every entry whose package is [packageName]. */
+internal fun <T> List<T>.withoutPackage(
+    packageName: String,
+    packageOf: (T) -> String,
+): List<T> = filter { packageOf(it) != packageName }
+
+/** Package part of a flattened component key. */
+internal fun dikcizComponentKeyPackage(key: String): String =
+    key.substringBefore('/')
