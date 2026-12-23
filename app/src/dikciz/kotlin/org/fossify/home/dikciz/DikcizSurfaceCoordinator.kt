@@ -810,9 +810,15 @@ internal object DikcizSurfaceStateHolder {
         val writer = synchronized(this) {
             debouncer ?: DikcizSurfaceWriteDebouncer(
                 schedule = { delayMs, action ->
-                    mainHandler.postDelayed(action, delayMs)
+                    // One Runnable instance for post and
+                    // remove: SAM conversion of the lambda
+                    // would create a different instance each
+                    // time and the cancel would miss (lint
+                    // ImplicitSamInstance, found at B3 gate).
+                    val runnable = Runnable { action() }
+                    mainHandler.postDelayed(runnable, delayMs)
                     val cancel: () -> Unit = {
-                        mainHandler.removeCallbacks(action)
+                        mainHandler.removeCallbacks(runnable)
                     }
                     cancel
                 },
