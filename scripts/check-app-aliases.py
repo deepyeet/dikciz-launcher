@@ -14,6 +14,11 @@ catalog terms come from the domain taxonomy or official
 former names, never from eval queries), weights in (0, 1].
 Garbage-collision measurement itself lives in the JVM eval
 gate (core-512 C1/C2/C3 over the full loaded catalog).
+AN-PR1a (E6 window §1.4): package names are strict (at least
+two parts; each part starts with a letter; only letters,
+digits, "_") and two IDs differing only in case are an error
+naming both. An optional argv[1] catalog path exists so tests
+can feed broken samples.
 """
 import json
 import pathlib
@@ -22,7 +27,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CATALOG = ROOT / "app/src/dikciz/assets/search/app-aliases.json"
-PACKAGE_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_-]*(\.[a-zA-Z][a-zA-Z0-9_-]*)+$")
+PACKAGE_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$")
 # True former names only (AN-F1 N2). Adding a rebrand term
 # requires adding it here with its former-name justification
 # in the same change; current names (wechat, wise, element,
@@ -34,7 +39,8 @@ TARGET_RAW_BYTES = 150 * 1024
 
 
 def main() -> int:
-    raw = CATALOG.read_bytes()
+    catalog_path = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else CATALOG
+    raw = catalog_path.read_bytes()
     errors = []
     if len(raw) > MAX_RAW_BYTES:
         errors.append(f"catalog {len(raw)} B > hard cap {MAX_RAW_BYTES} B")
@@ -54,6 +60,7 @@ def main() -> int:
     if not 500 <= len(entries) <= 900:
         errors.append(f"entry count {len(entries)} outside 500..900")
     seen_packages = set()
+    seen_lower = {}
     for entry in entries:
         pkg = entry.get("packageName", "")
         if not PACKAGE_RE.match(pkg):
@@ -61,6 +68,12 @@ def main() -> int:
         if pkg in seen_packages:
             errors.append(f"duplicate packageName {pkg}")
         seen_packages.add(pkg)
+        lower = pkg.lower()
+        if lower in seen_lower and seen_lower[lower] != pkg:
+            errors.append(
+                f"packageNames differ only in case: "
+                f"{seen_lower[lower]} and {pkg}")
+        seen_lower.setdefault(lower, pkg)
         aliases = entry.get("aliases", [])
         if not 1 <= len(aliases) <= 8:
             errors.append(f"{pkg}: {len(aliases)} aliases")
