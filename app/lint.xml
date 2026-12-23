@@ -30,7 +30,8 @@
   Accessibility 13, Usability 8, Usability:Icons 1,
   Internationalization:Bidirectional Text 1, Security 1.
   The ignores below remove 826 of those; the remaining 257 are
-  the baseline. See 5A2-GATE.md in the milestone project.
+  the baseline, plus 1 core-flavor-only NotificationPermission
+  entry restored from the pre-5A.2 baseline (258 total). See 5A2-GATE.md in the milestone project.
 -->
 <lint>
     <!-- Fatal: correctness / security / accessibility / RTL.
