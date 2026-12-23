@@ -11,17 +11,12 @@ package org.fossify.home.dikciz
  * time by widget id, so the shared cached entry list is
  * not a shared model.
  *
- * Dark: reachable only through [DikcizDynamicFrequent
- * .ENABLED], which is off. With it off no Frequent commit
- * runs, no state is written for it, and the widget output
- * is the shipped list byte for byte. SURF-CFG replaces the
- * constant with the per-widget `ranking: "dynamic"` key;
- * nothing here is user-visible before that.
+ * Opt-in per widget (SURF-CFG): only a Suggestions
+ * widget whose saved `ranking` is "dynamic" is committed
+ * here. A widget without it keeps the shipped list byte
+ * for byte and no Frequent state is written for it.
  */
 internal object DikcizDynamicFrequent {
-
-    /** Dark switch (SURF-F). SURF-CFG owns the real key. */
-    const val ENABLED = false
 
     /** One placed Suggestions widget to commit for. */
     internal data class WidgetSpec(

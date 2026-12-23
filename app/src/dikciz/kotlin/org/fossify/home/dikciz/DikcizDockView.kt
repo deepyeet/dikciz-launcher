@@ -32,8 +32,9 @@ import org.fossify.home.R
  * 2026-12-18): chrome `dockShowLabels` scopes to the bottom
  * chrome shortcut row only. In recents (taskbar) mode each
  * icon instead carries a short reason line under it, shown
- * by default (SURF-T, amendment §6); the row height never
- * changes to fit it (§4.5).
+ * by default (SURF-T, amendment §6) and switchable with
+ * chrome `dockShowReasons` (SURF-CFG); the row height
+ * never changes to fit it (§4.5).
  *
  * The row hides itself when it has no entries (static mode,
  * usage access missing, or nothing resumed yet) instead of
@@ -91,6 +92,22 @@ internal class DikcizDockView @JvmOverloads constructor(
             if (field == value) return
             field = value
             relayoutCells()
+        }
+
+    /**
+     * Chrome `dockShowReasons` (SURF-CFG, default on):
+     * off hides the reason line and its spoken reason.
+     * The entry keeps its reason value, so the mis-tap
+     * cooldown for a changed slot still applies.
+     */
+    var showReasons: Boolean = true
+        set(value) {
+            if (field == value) return
+            field = value
+            if (entries.isNotEmpty()) {
+                forceRebuild = true
+                setEntries(entries)
+            }
         }
 
 
@@ -192,7 +209,9 @@ internal class DikcizDockView @JvmOverloads constructor(
                 DikcizAccessibilityActions.installAppActionsAction(this)
             }
             val iconSize = densityPixels(
-                iconSizeDpForEntry(dockHeightDp, entry),
+                iconSizeDpForEntry(
+                    dockHeightDp, entry, showReasons,
+                ),
             )
             cell.addView(
                 ImageButton(context).apply {
@@ -268,6 +287,7 @@ internal class DikcizDockView @JvmOverloads constructor(
      * for a short row (§4.5). Compact copy under 72dp cells.
      */
     private fun reasonText(entry: Entry): String? {
+        if (!showReasons) return null
         val reason = entry.reason ?: return null
         if (!DikcizWhyLabelFormatter.reasonShown(dockHeightDp)) {
             return null
@@ -289,7 +309,8 @@ internal class DikcizDockView @JvmOverloads constructor(
             )
         } else {
             DikcizWhyLabelFormatter.contentDescription(
-                context, entry.label, entry.reason,
+                context, entry.label,
+                if (showReasons) entry.reason else null,
                 dockHeightDp, System.currentTimeMillis(),
             )
         }
@@ -371,7 +392,8 @@ internal class DikcizDockView @JvmOverloads constructor(
         fun iconSizeDpForEntry(
             dockHeightDp: Int,
             entry: Entry,
-        ): Int = if (entry.reason == null) {
+            showReasons: Boolean = true,
+        ): Int = if (entry.reason == null || !showReasons) {
             iconSizeDp(dockHeightDp)
         } else {
             DikcizWhyLabelFormatter

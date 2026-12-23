@@ -431,12 +431,13 @@ internal object DikcizSurfaceCoordinator {
             }
         }
         // Dynamic Frequent (SURF-F): same commit, deduped
-        // against the managed taskbar slots. Dark while
-        // the constant is off — no commit, no state change,
-        // and the label cut below is then exactly SURF-T's.
+        // against the managed taskbar slots. Only widgets
+        // opted in with ranking "dynamic" reach this list
+        // (SURF-CFG); with none, no commit runs, no state
+        // changes, and the label cut below is exactly
+        // SURF-T's.
         val managedVisible = onBar
         val frequentPlan = if (
-            DikcizDynamicFrequent.ENABLED &&
             input.frequentWidgets.isNotEmpty()
         ) {
             commitFrequent(
@@ -713,7 +714,16 @@ internal object DikcizSurfaceCoordinator {
         // hidden/demoted/dontLearn. Launch counts are
         // recounted from the log at commit time — the
         // snapshot's count ages between catalogue events.
-        val newInstalls = scan.newInstallFacts.mapNotNull { fact ->
+        // The SURF-CFG newInstallBoostEnabled switch off
+        // removes the new-install cell entirely.
+        val newInstallFacts = if (
+            scan.configuration.newInstallBoostEnabled
+        ) {
+            scan.newInstallFacts
+        } else {
+            emptyList()
+        }
+        val newInstalls = newInstallFacts.mapNotNull { fact ->
             val pkg = fact.packageName
             if (pkg !in eligible ||
                 pkg in scan.configuration.dontLearnPackages ||
@@ -1357,6 +1367,7 @@ internal fun DikcizHomeActivity.taskbarPlan(
     }
     val maxInstallMs = searchWiring.snapshot.newInstallFacts
         .maxOfOrNull { it.firstInstallMs } ?: 0L
+    val frequentSpecs = dynamicFrequentSpecs()
     val input = DikcizSurfaceCoordinator.inputFromScan(
         applicationContext,
         DikcizSurfaceCoordinator.ScanData(
@@ -1383,11 +1394,9 @@ internal fun DikcizHomeActivity.taskbarPlan(
             ),
             fresh = false,
             nowMs = nowMs,
-            frequentWidgets = dynamicFrequentSpecs(),
+            frequentWidgets = frequentSpecs,
             frequentWidgetIds = suggestionsWidgetIds(),
-            newInstallFacts = if (
-                DikcizDynamicFrequent.ENABLED
-            ) {
+            newInstallFacts = if (frequentSpecs.isNotEmpty()) {
                 searchWiring.snapshot.newInstallFacts
             } else {
                 emptyList()
@@ -1428,11 +1437,16 @@ internal fun DikcizHomeActivity.dockTapAccepted(
 }
 
 
-/** Dock icon edge: reason entries reserve the line (§4.5). */
+/**
+ * Dock icon edge: reason entries reserve the line (§4.5)
+ * only while chrome dockShowReasons is on (SURF-CFG);
+ * off, the icon keeps the full unlabeled size.
+ */
 internal fun dockEntryIconDp(
     dockHeightDp: Int,
     planEntry: DikcizSurfaceCoordinator.PlanEntry?,
-): Int = if (planEntry == null) {
+    showReasons: Boolean = true,
+): Int = if (planEntry == null || !showReasons) {
     DikcizDockView.iconSizeDp(dockHeightDp)
 } else {
     DikcizWhyLabelFormatter.iconSizeDpWithReason(dockHeightDp)
@@ -1441,14 +1455,16 @@ internal fun dockEntryIconDp(
 
 /**
  * Dynamic Frequent widget specs from the configuration
- * (SURF-F): enabled Suggestions widgets on Home pages,
- * only while the dark constant is on, suggestions are
- * enabled and Home is not in safe mode. The drawer strip
- * is not a widget and never appears here (G-5).
+ * (SURF-F + SURF-CFG): enabled Suggestions widgets on
+ * Home pages whose ranking is "dynamic", while
+ * suggestions are enabled and Home is not in safe mode.
+ * A widget without the key is never committed here and
+ * keeps the shipped ranking. The drawer strip is not a
+ * widget and never appears here (G-5).
  */
 internal fun DikcizHomeActivity.dynamicFrequentSpecs():
     List<DikcizDynamicFrequent.WidgetSpec> {
-    if (!DikcizDynamicFrequent.ENABLED || isSafeMode) {
+    if (isSafeMode) {
         return emptyList()
     }
     val configuration = homeConfiguration ?: return emptyList()
@@ -1457,7 +1473,10 @@ internal fun DikcizHomeActivity.dynamicFrequentSpecs():
     }
     return configuration.pages.flatMap { it.widgets }
         .filterIsInstance<SuggestionsHomeWidget>()
-        .filter { it.enabled }
+        .filter {
+            it.enabled &&
+                it.ranking == DikcizSuggestionsRanking.Dynamic
+        }
         .map { widget ->
             DikcizDynamicFrequent.WidgetSpec(
                 widgetId = widget.id,
@@ -1497,8 +1516,8 @@ internal data class DikcizFrequentOnlyResult(
  * dock-mode condition, so the widget still commits once
  * per return, deduped against the apps visible on the
  * dock row and leading with pins that are not on it.
- * Null while dark, with no dynamic widget, or with
- * suggestions off — the shipped ranking then stands.
+ * Null with no dynamic widget or with suggestions
+ * off — the shipped ranking then stands.
  * Runs on the dock executor (L-4).
  */
 // detekt: mirrors taskbarPlan's scan inputs
@@ -1758,7 +1777,9 @@ internal fun DikcizHomeActivity.suggestionsEntriesForWidget(
         (frecency?.excludedPackages ?: emptySet()) +
         (frecency?.dontLearnPackages ?: emptySet()) +
         packageName
-    val dynamic = if (DikcizDynamicFrequent.ENABLED) {
+    val dynamic = if (
+        widget.ranking == DikcizSuggestionsRanking.Dynamic
+    ) {
         lastFrequentEntries[widget.id]
     } else {
         null

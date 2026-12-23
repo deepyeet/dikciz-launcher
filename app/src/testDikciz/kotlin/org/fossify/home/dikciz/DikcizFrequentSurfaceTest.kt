@@ -13,7 +13,8 @@ import kotlin.random.Random
  * on the coordinator planner with a fake clock — launch,
  * return, late usage result, uninstall during a scan,
  * resize, column change, two widgets at once — plus the
- * dark-constant identity check. The ranker itself is
+ * no-dynamic-widget identity check (SURF-CFG opt-in).
+ * The ranker itself is
  * FB1's golden/property suite; this pins the wiring.
  */
 class DikcizFrequentSurfaceTest {
@@ -81,8 +82,7 @@ class DikcizFrequentSurfaceTest {
         plan.widgets.getValue(id).cells.map { it.packageName }
 
     @Test
-    fun darkConstantOffLeavesCoordinatorPlanIdentical() {
-        assertFalse(DikcizDynamicFrequent.ENABLED)
+    fun noDynamicWidgetLeavesCoordinatorPlanIdentical() {
         val eligible = apps.toSet()
         val previous = DikcizSurfaceStateStore.State(
             savedAtMs = now - minute,
@@ -117,17 +117,19 @@ class DikcizFrequentSurfaceTest {
             frequentWidgetIds = setOf("w1"),
         )
         val without = DikcizSurfaceCoordinator.plan(input(emptyList()))
+        // No widget opted in with ranking "dynamic"
+        // (SURF-CFG): no Frequent commit, and the carried
+        // Frequent state is exactly as before.
+        assertNull(without.frequent)
+        assertEquals(previous.frequent, without.state.frequent)
+        assertEquals(without.state, without.taskbarOnlyState)
+        assertTrue(without.frequentColumns.isEmpty())
+        // The same plan with one opted-in widget commits.
         val with = DikcizSurfaceCoordinator.plan(
             input(listOf(spec())),
         )
-        // Dark: no Frequent commit, taskbar output and the
-        // carried Frequent state are exactly as before.
-        assertNull(with.frequent)
+        assertTrue(with.frequent != null)
         assertEquals(without.entries, with.entries)
-        assertEquals(without.state, with.state)
-        assertEquals(previous.frequent, with.state.frequent)
-        assertEquals(with.state, with.taskbarOnlyState)
-        assertTrue(with.frequentColumns.isEmpty())
     }
 
     @Test

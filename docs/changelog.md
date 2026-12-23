@@ -9,6 +9,32 @@ nav_order: 10
 
 ## [Unreleased]
 
+### Added
+
+- **Surface switches (SURF-CFG)**: Settings gains
+  **Show reasons under taskbar icons**
+  (`chrome.dockShowReasons`, default on), **Boost new
+  installs** (`frecency.newInstallBoostEnabled`,
+  default on), **Everyday words for apps
+  (experimental)** (the existing
+  `catalogAliasesEnabled`), and a per-widget
+  **Dynamic ranking (Frequent)** switch on Suggestions
+  widgets (`ranking: "dynamic"`; off keeps today's
+  ranking). The same fields are settable over MCP
+  (`frecency_chrome_set`, `frecency_frecency_update`,
+  `frecency_widget_manage`). Defaults are never written
+  to the saved configuration, so an untouched config
+  stays readable by older builds. A non-default value
+  (`dockShowReasons: false`,
+  `newInstallBoostEnabled: false`, or a widget
+  `ranking: "dynamic"`) is saved, and **older builds
+  will not accept that configuration** — they refuse
+  it rather than ignoring the key — until the switch
+  is put back to its default. The home-return setting
+  is now worded **Original page** (the page you left,
+  default) versus **Chosen page** (the page marked as
+  home); the saved key and behaviour are unchanged.
+
 ## [0.113.0] - 2026-12-24
 
 ### Added

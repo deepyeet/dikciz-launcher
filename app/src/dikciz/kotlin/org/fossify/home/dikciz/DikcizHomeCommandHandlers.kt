@@ -1203,7 +1203,7 @@ internal fun DikcizHomeActivity.applyLayoutOperation(
                 "title", "enabled", "locked", "style", "component",
                 "displayStyle", "components", "showTitle",
                 "showWhyLabels", "maxCount", "autoSort",
-                "topCount", "showSearch",
+                "topCount", "showSearch", "ranking",
                 "size", "options",
             ).filter(operation::has)
             val isUnlockOnly = patchFields == listOf("locked") &&
@@ -1652,6 +1652,7 @@ internal fun DikcizHomeActivity.patchAutomationWidget(
         DikcizAutomationControlPlane.KEY_AUTO_SORT,
         DikcizAutomationControlPlane.KEY_TOP_COUNT,
         DikcizAutomationControlPlane.KEY_SHOW_SEARCH,
+        DikcizAutomationControlPlane.KEY_RANKING,
         DikcizAutomationControlPlane.KEY_SIZE,
         DikcizAutomationControlPlane.KEY_OPTIONS,
     ).filter(request::has)
@@ -1768,6 +1769,9 @@ internal fun DikcizHomeActivity.patchWidgetFields(
         }
         if (request.has(DikcizAutomationControlPlane.KEY_MAX_COUNT)) {
             rejectField("maxCount", type)
+        }
+        if (request.has(DikcizAutomationControlPlane.KEY_RANKING)) {
+            rejectField("ranking", type)
         }
     }
     if (request.has(DikcizAutomationControlPlane.KEY_AUTO_SORT) &&
@@ -1890,6 +1894,25 @@ internal fun DikcizHomeActivity.patchWidgetFields(
                     widget.showWhyLabels
                 },
                 maxCount = suggestionsMaxCountPatch(widget),
+                ranking = if (
+                    request.has(
+                        DikcizAutomationControlPlane.KEY_RANKING,
+                    )
+                ) {
+                    try {
+                        DikcizSuggestionsWidgetCodec.parseRanking(
+                            request, "widgetManage patch",
+                        )
+                    } catch (exception: HomeConfigException) {
+                        throw launcherFailure(
+                            "validation_failed",
+                            exception.message.orEmpty(),
+                            cause = exception,
+                        )
+                    }
+                } else {
+                    widget.ranking
+                },
             )
         }
         is QuarantinedHomeWidget -> throw launcherFailure(
@@ -2422,6 +2445,11 @@ internal fun DikcizHomeActivity.chromeSetAutomation(command: DikcizAutomationCom
                 } else {
                     current.dockShowLabels
                 },
+                dockShowReasons = if (request.has(DikcizAutomationControlPlane.KEY_DOCK_SHOW_REASONS)) {
+                    request.getBoolean(DikcizAutomationControlPlane.KEY_DOCK_SHOW_REASONS)
+                } else {
+                    current.dockShowReasons
+                },
                 rememberLastPage = if (request.has(DikcizAutomationControlPlane.KEY_REMEMBER_LAST_PAGE)) {
                     request.getBoolean(DikcizAutomationControlPlane.KEY_REMEMBER_LAST_PAGE)
                 } else {
@@ -2553,6 +2581,10 @@ internal fun DikcizHomeActivity.frecencyGetAutomation(): JSONObject {
         .put(
             "providerConditionalRanking",
             configuration.providerConditionalRanking,
+        )
+        .put(
+            "newInstallBoostEnabled",
+            configuration.newInstallBoostEnabled,
         )
         .put(
             "frozen",

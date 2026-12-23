@@ -10,8 +10,8 @@ import org.fossify.home.R
  * and owns the pure cell geometry (icon size, reason-line
  * drop rule, compact/regular tier, compact fit estimate).
  * Reasons are shown by default in recents (taskbar) mode;
- * there is no switch until SURF-CFG, another dock mode is
- * the way out (§9).
+ * chrome `dockShowReasons` (SURF-CFG) switches the line
+ * and its spoken reason off (§9).
  */
 
 /** One dock entry's reason, computed at commit (§6.1). */

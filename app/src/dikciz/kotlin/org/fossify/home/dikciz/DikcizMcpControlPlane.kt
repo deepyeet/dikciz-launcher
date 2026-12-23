@@ -2573,7 +2573,7 @@ internal class DikcizMcpControlPlane private constructor(
             ToolDefinition("frecency_screenshot", "Capture Frecency screenshot", "Capture a bounded PNG of the launcher.", emptyList(), true),
             ToolDefinition("frecency_ui_dump", "Dump Frecency UI", "Read the current semantic launcher UI tree.", emptyList(), true),
             ToolDefinition("frecency_diagnostics", "Read Frecency diagnostics", "Read local control-plane diagnostics.", emptyList(), true),
-            ToolDefinition("frecency_widget_get", "Read Frecency widget", "Read one widget by its stable H/V widget address. A quarantined placeholder returns only id, type quarantined, cell, redacted title and headline; mutating it fails with item_quarantined.", listOf(widgetAddressArgument()), true),
+            ToolDefinition("frecency_widget_get", "Read Frecency widget", "Read one widget by its stable H/V widget address. Suggestions widgets also report showWhyLabels, maxCount and ranking (\"dynamic\" or null for today's ranking). A quarantined placeholder returns only id, type quarantined, cell, redacted title and headline; mutating it fails with item_quarantined.", listOf(widgetAddressArgument()), true),
             ToolDefinition(TOOL_GRID_SET, "Set Frecency page grid", "Replace the page grid used by every page. Reflow widget rectangles to fit, relocate collisions and remove overflow items in saved order. Return the saved grid and evictedWidgets with pageId/id records. Evicting app shortcuts leaves their apps installed.", listOf(gridColumnsArgument(), gridRowsArgument(), gridGapArgument(), gridOuterPaddingArgument()), false),
             ToolDefinition(
                 TOOL_ADD_WIDGET,
@@ -2592,7 +2592,7 @@ internal class DikcizMcpControlPlane private constructor(
             ),
             ToolDefinition(
                 "frecency_chrome_get", "Read Frecency chrome settings",
-                "Read the native chrome configuration: dockMode (static, recents, frecency or predictive), dockCount, dockHeightDp, dockShowLabels, rememberLastPage, groupAutoSort, " +
+                "Read the native chrome configuration: dockMode (static, recents, frecency or predictive), dockCount, dockHeightDp, dockShowLabels, dockShowReasons, rememberLastPage, groupAutoSort, " +
                     "pageIndicatorMode (auto, compact, overlay, autoHide or hidden), the ordered chromeShortcuts " +
                     "mini-shortcut row, and usageAccessAvailable for the recents/frecency/predictive dock. " +
                     "Returns configuration only, never the dock app list or usage data.",
@@ -2603,7 +2603,7 @@ internal class DikcizMcpControlPlane private constructor(
                 "Partially update the native chrome configuration; at least one field is required and omitted fields keep their values. " +
                     "dockMode static hides the native dock row (page dock widgets only), recents shows most recently foregrounded apps, " +
                     "frecency ranks by frequency plus recency, predictive puts next-app suggestions first and fills remaining slots from the frecency ranking (computed even with no suggestions widget placed; hidden/excluded/dont-learn never appear); the dynamic modes need Android usage access for their ranking and exclude Frecency itself. " +
-                    "dockCount is 1 to 16 (the row scrolls horizontally past the screen width). dockHeightDp is the dock row height, 48 to 96, default 64; icons match the frequent-apps grid (48dp at the default height) with no pill background. dockShowLabels shows text labels under bottom chrome shortcut icons only (default false; toggle tiles always label; the frequent/recents dock row never labels). rememberLastPage (default true) returns Home to the last selected page instead of the home page, across app launches and process death. groupAutoSort (default true) is the global default for in-group member order: pins first, then frecency plus next-app prediction, hysteresis-stable; a group widget autoSort field overrides it per group. pageIndicatorMode auto is the full rail, compact shrinks it in layout, overlay floats it over the page, " +
+                    "dockCount is 1 to 16 (the row scrolls horizontally past the screen width). dockHeightDp is the dock row height, 48 to 96, default 64; icons match the frequent-apps grid (48dp at the default height) with no pill background. dockShowLabels shows text labels under bottom chrome shortcut icons only (default false; toggle tiles always label; the frequent/recents dock row never labels). dockShowReasons (default true) shows the short reason line under each taskbar (recents) icon and speaks it with the app name; false hides both, leaving order and the changed-slot tap cooldown unchanged, and is written to the saved config, which older builds then refuse. rememberLastPage chooses the home-return page: true (default, Original page) returns Home to the page you left, across app launches and process death; false (Chosen page) reselects the page marked as home. groupAutoSort (default true) is the global default for in-group member order: pins first, then frecency plus next-app prediction, hysteresis-stable; a group widget autoSort field overrides it per group. pageIndicatorMode auto is the full rail, compact shrinks it in layout, overlay floats it over the page, " +
                     "autoHide (default) floats it over the page taking no layout space and fades it after page changes, hidden removes it. Both axes use the same mode; a rail appears only when its axis has at least two pages. chromeShortcuts replaces the whole bottom mini-shortcut row " +
                     "(0 to 8 entries; empty hides the row unless page indicators are also hidden, in which case one launcher-control pill stays as a touch path to settings): each entry is {kind:app, component, label?} with a component from " +
                     "frecency_app_catalogue, {kind:action, action:appDrawer|pageSearch|assistant|launcherControl, label?}, " +
@@ -2614,7 +2614,8 @@ internal class DikcizMcpControlPlane private constructor(
                     ToolArgument(DikcizAutomationControlPlane.KEY_DOCK_COUNT, "Dock entries to show, 1 to 16.", SCHEMA_TYPE_INTEGER, false, minimum = DikcizChromeConfiguration.MINIMUM_DOCK_COUNT, maximum = DikcizChromeConfiguration.MAXIMUM_DOCK_COUNT),
                     ToolArgument(DikcizAutomationControlPlane.KEY_DOCK_HEIGHT_DP, "Dock row height in dp, 48 to 96, default 64.", SCHEMA_TYPE_INTEGER, false, minimum = DikcizChromeConfiguration.MINIMUM_DOCK_HEIGHT_DP, maximum = DikcizChromeConfiguration.MAXIMUM_DOCK_HEIGHT_DP),
                     ToolArgument(DikcizAutomationControlPlane.KEY_DOCK_SHOW_LABELS, "Show text labels under dock icons.", SCHEMA_TYPE_BOOLEAN, false),
-                    ToolArgument(DikcizAutomationControlPlane.KEY_REMEMBER_LAST_PAGE, "Return Home to the last selected page (default true).", SCHEMA_TYPE_BOOLEAN, false),
+                    ToolArgument(DikcizAutomationControlPlane.KEY_DOCK_SHOW_REASONS, "Show the reason line under taskbar icons (default true); false is saved and older builds refuse that config.", SCHEMA_TYPE_BOOLEAN, false),
+                    ToolArgument(DikcizAutomationControlPlane.KEY_REMEMBER_LAST_PAGE, "Home-return page: true (default) is the Original page you left, false is the Chosen home page.", SCHEMA_TYPE_BOOLEAN, false),
                     ToolArgument(DikcizAutomationControlPlane.KEY_GROUP_AUTO_SORT, "Global default: auto-sort group members by frecency and prediction (default true).", SCHEMA_TYPE_BOOLEAN, false),
                     ToolArgument(DikcizAutomationControlPlane.KEY_PAGE_INDICATOR_MODE, "Page indicator mode: auto, compact, overlay, autoHide or hidden.", SCHEMA_TYPE_STRING, false, maximumLength = 32),
                     ToolArgument(
@@ -2644,16 +2645,16 @@ internal class DikcizMcpControlPlane private constructor(
             ),
             ToolDefinition(
                 "frecency_frecency_get", "Read Frecency frecency configuration",
-                "Read the effective frecency configuration with defaults merged: weights (frequency, recency, foreground, search, notification, burst), halfLifeDays, windowDays, pins (components, always first), tempPins (project tray with expiry), boosts, demotions, dontLearn, aliases, preset (stable/balanced/reactive/project) with effective burstCap/hysteresisMargin/churnBudgetPerDay, suggestionsEnabled, dockVariableSlotEnabled, chargingContext/bluetoothContext/calendarChip/unlockPageAutoSelect (opt-in, default off), negativeSignals/coldStartGrace/seasonalReactivation/providerConditionalRanking (default on), freeze window + frozen flag, tags, notes, smartGroups, savedSearches, exclusions (never on the frequent surface), archived (launcher-archived apps; see frecency_app_archive) and hidden (packages hidden from drawer, search, dock, group previews and catalogue), plus usageAvailable and signal availability. Pins/hidden are sensitive: needs explicit command.frecencyGet, launcher.read.v3 or launcher.edit.v4; launcher.read/v2 do not include it.",
+                "Read the effective frecency configuration with defaults merged: weights (frequency, recency, foreground, search, notification, burst), halfLifeDays, windowDays, pins (components, always first), tempPins (project tray with expiry), boosts, demotions, dontLearn, aliases, preset (stable/balanced/reactive/project) with effective burstCap/hysteresisMargin/churnBudgetPerDay, suggestionsEnabled, dockVariableSlotEnabled, chargingContext/bluetoothContext/calendarChip/unlockPageAutoSelect (opt-in, default off), negativeSignals/coldStartGrace/seasonalReactivation/providerConditionalRanking/newInstallBoostEnabled (default on), freeze window + frozen flag, tags, notes, smartGroups, savedSearches, exclusions (never on the frequent surface), archived (launcher-archived apps; see frecency_app_archive) and hidden (packages hidden from drawer, search, dock, group previews and catalogue), plus usageAvailable and signal availability. Pins/hidden are sensitive: needs explicit command.frecencyGet, launcher.read.v3 or launcher.edit.v4; launcher.read/v2 do not include it.",
                 emptyList(), true,
             ),
             ToolDefinition(
                 "frecency_frecency_update", "Update Frecency frecency configuration",
-                "Validated partial update of the frecency configuration; patch fields replace, absent fields keep, weights merge per-key. Bounds: weights 0..10, halfLifeDays 0.25..90, windowDays 1..90, pins at most 64, tempPins at most 32 {pin,expiresAtEpochMilliseconds,tray?}, boosts at most 256 at 0..10, demotions at most 256 at 0..1, dontLearn at most 512, aliases at most 256 lowercase-token->package, hysteresisMargin 0..2, churnBudgetPerDay 0..32, suggestionsEnabled/dockVariableSlotEnabled booleans, exclusions/hidden/archived at most 512 (archived entries {packageName,archivedAtEpochMilliseconds,androidArchiveRequested?}). 0.54/0.58 fields omitted when default/empty for downgrade compatibility. Tranche D fields: chargingContext, bluetoothContext, calendarChip, unlockPageAutoSelect, unlockPageRules[{pageId,hourStart,hourEnd,charging?,priority?}], negativeSignals, coldStartGrace, seasonalReactivation, freezeStartedAtEpochMilliseconds+freezeUntilEpochMilliseconds+freezeLabel (travel/project freeze: no learning, no decay), tags{package:[tag]}, notes{package:note}, smartGroups[{name,query}], savedSearches[{name,query}], providerConditionalRanking. Simulate/propose: include simulate:true in the patch to get the diff, proposalId and rank movement without saving; apply by resending without simulate. Unknown packages are allowed and flagged in unknownPackages (apps get installed later). Journaled for undo. Hide is presentation, not access control: hidden apps stay launchable by explicit component. Needs explicit command.frecencyUpdate or launcher.edit.v4. Blocked in safe mode.",
+                "Validated partial update of the frecency configuration; patch fields replace, absent fields keep, weights merge per-key. Bounds: weights 0..10, halfLifeDays 0.25..90, windowDays 1..90, pins at most 64, tempPins at most 32 {pin,expiresAtEpochMilliseconds,tray?}, boosts at most 256 at 0..10, demotions at most 256 at 0..1, dontLearn at most 512, aliases at most 256 lowercase-token->package, hysteresisMargin 0..2, churnBudgetPerDay 0..32, suggestionsEnabled/dockVariableSlotEnabled booleans, exclusions/hidden/archived at most 512 (archived entries {packageName,archivedAtEpochMilliseconds,androidArchiveRequested?}). 0.54/0.58 fields omitted when default/empty for downgrade compatibility. Tranche D fields: chargingContext, bluetoothContext, calendarChip, unlockPageAutoSelect, unlockPageRules[{pageId,hourStart,hourEnd,charging?,priority?}], negativeSignals, coldStartGrace, seasonalReactivation, freezeStartedAtEpochMilliseconds+freezeUntilEpochMilliseconds+freezeLabel (travel/project freeze: no learning, no decay), tags{package:[tag]}, notes{package:note}, smartGroups[{name,query}], savedSearches[{name,query}], providerConditionalRanking, catalogAliasesEnabled (everyday-word catalog aliases in search, default on), newInstallBoostEnabled (new-install search boost and dynamic Frequent new-install cell, default on; false is saved and older builds refuse that config). Simulate/propose: include simulate:true in the patch to get the diff, proposalId and rank movement without saving; apply by resending without simulate. Unknown packages are allowed and flagged in unknownPackages (apps get installed later). Journaled for undo. Hide is presentation, not access control: hidden apps stay launchable by explicit component. Needs explicit command.frecencyUpdate or launcher.edit.v4. Blocked in safe mode.",
                 listOf(
                     ToolArgument(
                         DikcizAutomationControlPlane.KEY_PATCH,
-                        "Patch object: {simulate?, weights?, halfLifeDays?, windowDays?, pins?, tempPins?, boosts?, demotions?, dontLearn?, aliases?, preset?, hysteresisMargin?, churnBudgetPerDay?, suggestionsEnabled?, dockVariableSlotEnabled?, chargingContext?, bluetoothContext?, calendarChip?, unlockPageAutoSelect?, unlockPageRules?, negativeSignals?, coldStartGrace?, seasonalReactivation?, freezeStartedAtEpochMilliseconds?, freezeUntilEpochMilliseconds?, freezeLabel?, tags?, notes?, smartGroups?, savedSearches?, providerConditionalRanking?, exclusions?, hidden?, archived?}. At least one field.",
+                        "Patch object: {simulate?, weights?, halfLifeDays?, windowDays?, pins?, tempPins?, boosts?, demotions?, dontLearn?, aliases?, preset?, hysteresisMargin?, churnBudgetPerDay?, suggestionsEnabled?, dockVariableSlotEnabled?, chargingContext?, bluetoothContext?, calendarChip?, unlockPageAutoSelect?, unlockPageRules?, negativeSignals?, coldStartGrace?, seasonalReactivation?, freezeStartedAtEpochMilliseconds?, freezeUntilEpochMilliseconds?, freezeLabel?, tags?, notes?, smartGroups?, savedSearches?, providerConditionalRanking?, catalogAliasesEnabled?, newInstallBoostEnabled?, exclusions?, hidden?, archived?}. At least one field.",
                         SCHEMA_TYPE_OBJECT, true,
                     ),
                     discardQuarantinedArgument(),
@@ -2861,7 +2862,7 @@ internal class DikcizMcpControlPlane private constructor(
                     "component (app widgets only: retarget), displayStyle (app only: iconLabel, button, buttonIconLabel), " +
                     "components (appGroup only: 1 to 32 unique components in configured order), autoSort (appGroup only: true frecency+prediction member order, false configured order, null global chrome groupAutoSort default; reported by frecency_widget_get), " +
                     "showTitle (HTML widgets only: native title label above the widget, default false; reported by frecency_widget_get), " +
-                    "showWhyLabels and maxCount (suggestions widgets only: why-label visibility, default true, and a 1 to 8 cap or null for span-derived Auto; both reported by frecency_widget_get), " +
+                    "showWhyLabels, maxCount and ranking (suggestions widgets only: why-label visibility, default true; a 1 to 8 cap or null for span-derived Auto; ranking \"dynamic\" for dynamic Frequent ranking of this widget or null for today's ranking, written to the saved config only as \"dynamic\", which older builds refuse; all reported by frecency_widget_get), " +
                     "topCount and showSearch (categories widgets only: top-frecency row size 0 to 16 or null for one row of the column count, and search-field visibility, default true; both reported by frecency_widget_get). " +
                     "Title patch also renames provider widgets. " +
                     "Fields invalid for the widget type are rejected. " +
@@ -2874,7 +2875,8 @@ internal class DikcizMcpControlPlane private constructor(
                     styleArgument(), appComponentArgument().copy(isRequired = false),
                     displayStyleArgument(), groupComponentsArgument(), packageIDArgument(),
                     showTitleArgument(), showWhyLabelsArgument(),
-                    maxCountArgument(), topCountArgument(),
+                    maxCountArgument(), rankingArgument(),
+                    topCountArgument(),
                     showSearchArgument(),
                     autoSortArgument(),
                     widgetSizeArgument(), widgetOptionsArgument(),
@@ -3091,6 +3093,15 @@ internal class DikcizMcpControlPlane private constructor(
             minimum = DikcizSuggestionsWidgetCodec.MINIMUM_MAX_COUNT,
             maximum = DikcizSuggestions.MAXIMUM_WIDGET_SUGGESTIONS,
         )
+
+        private fun rankingArgument(): ToolArgument =
+            ToolArgument(
+                DikcizAutomationControlPlane.KEY_RANKING,
+                "Suggestions widget ranking for widgetManage patch: \"dynamic\" enables dynamic Frequent ranking for this widget, null restores today's ranking (the default, never written).",
+                SCHEMA_TYPE_STRING,
+                false,
+                maximumLength = 32,
+            )
 
         private fun topCountArgument(): ToolArgument = ToolArgument(
             DikcizAutomationControlPlane.KEY_TOP_COUNT,

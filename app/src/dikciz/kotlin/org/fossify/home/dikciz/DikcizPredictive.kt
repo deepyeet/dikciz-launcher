@@ -832,11 +832,15 @@ internal fun dikcizSuggestionWhyLabelVisible(
  * Persisted suggestions-widget options (0.69.0). Absent
  * fields are the pre-0.69.0 defaults (why-labels on, Auto
  * count), so old configurations load unchanged; an
- * explicit null maxCount also means Auto.
+ * explicit null maxCount also means Auto. `ranking`
+ * (SURF-CFG) is absent or null for today's ranking and
+ * written only as "dynamic"; any other value is refused
+ * by the strict codec, never silently downgraded.
  */
 internal object DikcizSuggestionsWidgetCodec {
     const val SHOW_WHY_LABELS_KEY = "showWhyLabels"
     const val MAX_COUNT_KEY = "maxCount"
+    const val RANKING_KEY = "ranking"
     const val MINIMUM_MAX_COUNT = 1
 
     fun parseShowWhyLabels(json: JSONObject, context: String): Boolean {
@@ -875,6 +879,23 @@ internal object DikcizSuggestionsWidgetCodec {
         return count.toInt()
     }
 
+    fun parseRanking(
+        json: JSONObject,
+        context: String,
+    ): DikcizSuggestionsRanking? {
+        if (!json.has(RANKING_KEY) || json.isNull(RANKING_KEY)) {
+            return null
+        }
+        val value = json.opt(RANKING_KEY) as? String
+            ?: throw HomeConfigException(
+                "$context.$RANKING_KEY must be \"dynamic\" or null",
+            )
+        return DikcizSuggestionsRanking.fromPersistedValue(value)
+            ?: throw HomeConfigException(
+                "$context.$RANKING_KEY must be \"dynamic\" or null",
+            )
+    }
+
     fun validate(widget: SuggestionsHomeWidget, context: String) {
         val maxCount = widget.maxCount ?: return
         if (maxCount !in MINIMUM_MAX_COUNT..
@@ -891,5 +912,11 @@ internal object DikcizSuggestionsWidgetCodec {
     fun write(json: JSONObject, widget: SuggestionsHomeWidget) {
         json.put(SHOW_WHY_LABELS_KEY, widget.showWhyLabels)
         widget.maxCount?.let { json.put(MAX_COUNT_KEY, it) }
+        // Default (today's ranking) is never written, so
+        // existing configs stay byte-identical and readable
+        // by older builds.
+        widget.ranking?.let {
+            json.put(RANKING_KEY, it.persistedValue)
+        }
     }
 }

@@ -796,11 +796,13 @@ internal class DikcizCatalogSearchWiring(
     /**
      * Search-input fragment at [nowMs]. The catalog half
      * is gated by `catalogAliasesEnabled` alone; the
-     * new-install half has no key until SURF-CFG and is
-     * wired on (its planned default).
+     * new-install half by `newInstallBoostEnabled`
+     * (SURF-CFG, default on). Each switch removes only
+     * its own half.
      */
     fun inputs(
         catalogAliasesEnabled: Boolean,
+        newInstallBoostEnabled: Boolean,
         nowMs: Long,
     ): Pair<
         Map<String, List<DikcizCatalogAliasEntry>>,
@@ -810,11 +812,15 @@ internal class DikcizCatalogSearchWiring(
         return DikcizAliasCatalog.gatedAliases(
             catalogAliasesEnabled,
             current.catalogAliasesByPackage,
-        ) to DikcizNewInstallTracker.decayByPackage(
-            current.newInstallFacts,
-            current.launcherFirstRunMs,
-            nowMs,
-        )
+        ) to if (newInstallBoostEnabled) {
+            DikcizNewInstallTracker.decayByPackage(
+                current.newInstallFacts,
+                current.launcherFirstRunMs,
+                nowMs,
+            )
+        } else {
+            emptyMap()
+        }
     }
 }
 
@@ -886,6 +892,8 @@ internal fun DikcizHomeActivity.withSearchWiring(
     val (catalog, newInstall) = searchWiring.inputs(
         catalogAliasesEnabled = homeConfiguration
             ?.frecency?.catalogAliasesEnabled ?: true,
+        newInstallBoostEnabled = homeConfiguration
+            ?.frecency?.newInstallBoostEnabled ?: true,
         nowMs = System.currentTimeMillis(),
     )
     return inputs.copy(
@@ -900,6 +908,8 @@ internal fun DikcizHomeActivity.pushDrawerSearchInputs() {
     val (catalog, newInstall) = searchWiring.inputs(
         catalogAliasesEnabled = homeConfiguration
             ?.frecency?.catalogAliasesEnabled ?: true,
+        newInstallBoostEnabled = homeConfiguration
+            ?.frecency?.newInstallBoostEnabled ?: true,
         nowMs = System.currentTimeMillis(),
     )
     appDrawer.catalogAliasesByPackage = catalog

@@ -178,6 +178,14 @@ internal data class DikcizFrecencyConfiguration(
      * asset itself is never backed up, only this boolean.
      */
     val catalogAliasesEnabled: Boolean = true,
+    /**
+     * New-install boost (SURF-CFG): the search sub-score
+     * for a freshly installed app and the dynamic
+     * Frequent new-install cell. Default on; omitted
+     * from serialization when true, so only opting out
+     * makes an older strict codec refuse the document.
+     */
+    val newInstallBoostEnabled: Boolean = true,
 ) {
     // Package sets are built once per configuration instance
     // (lazy), not rebuilt on every access: breakdown scoring
@@ -1329,6 +1337,8 @@ internal object DikcizFrecencyCodec {
     private const val SAVED_SEARCHES_KEY = "savedSearches"
     private const val PROVIDER_RANKING_KEY = "providerConditionalRanking"
     private const val CATALOG_ALIASES_KEY = "catalogAliasesEnabled"
+    private const val NEW_INSTALL_BOOST_KEY =
+        "newInstallBoostEnabled"
     private const val VERSION = 1
     private const val MAXIMUM_PACKAGE_CHARACTERS = 256
     private const val MAXIMUM_COMPONENT_CHARACTERS = 512
@@ -1344,6 +1354,7 @@ internal object DikcizFrecencyCodec {
         FREEZE_START_KEY, FREEZE_UNTIL_KEY, FREEZE_LABEL_KEY,
         TAGS_KEY, NOTES_KEY, SMART_GROUPS_KEY, SAVED_SEARCHES_KEY,
         PROVIDER_RANKING_KEY, CATALOG_ALIASES_KEY,
+        NEW_INSTALL_BOOST_KEY,
     )
     private val WEIGHT_KEYS = setOf(
         "frequency", "recency", "foreground", "search", "notification",
@@ -1530,6 +1541,9 @@ internal object DikcizFrecencyCodec {
             ),
             catalogAliasesEnabled = optionalBoolean(
                 document, CATALOG_ALIASES_KEY, context, true,
+            ),
+            newInstallBoostEnabled = optionalBoolean(
+                document, NEW_INSTALL_BOOST_KEY, context, true,
             ),
         )
         validate(configuration, context)
@@ -1726,6 +1740,10 @@ internal object DikcizFrecencyCodec {
             catalogAliasesEnabled = optionalBoolean(
                 patch, CATALOG_ALIASES_KEY, context,
                 current.catalogAliasesEnabled,
+            ),
+            newInstallBoostEnabled = optionalBoolean(
+                patch, NEW_INSTALL_BOOST_KEY, context,
+                current.newInstallBoostEnabled,
             ),
         )
         validate(updated, context)
@@ -2167,6 +2185,9 @@ internal object DikcizFrecencyCodec {
             }
             if (!catalogAliasesEnabled) {
                 put(CATALOG_ALIASES_KEY, false)
+            }
+            if (!newInstallBoostEnabled) {
+                put(NEW_INSTALL_BOOST_KEY, false)
             }
         }
 

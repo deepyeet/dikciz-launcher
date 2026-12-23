@@ -2157,6 +2157,8 @@ internal class HomeConfigStore(
                 .parsePersistedIconSizeDp(this, context),
             showLabels = DikcizWidgetOptionsCodec
                 .parsePersistedShowLabels(this, context),
+            ranking = DikcizSuggestionsWidgetCodec
+                .parseRanking(this, context),
         )
     }
 
@@ -5064,6 +5066,7 @@ internal class HomeConfigStore(
             NATIVE_WIDGET_KEYS + setOf(
                 DikcizSuggestionsWidgetCodec.SHOW_WHY_LABELS_KEY,
                 DikcizSuggestionsWidgetCodec.MAX_COUNT_KEY,
+                DikcizSuggestionsWidgetCodec.RANKING_KEY,
                 DikcizWidgetOptionsCodec.COLUMNS_KEY,
                 DikcizWidgetOptionsCodec.ICON_SIZE_DP_KEY,
                 DikcizWidgetOptionsCodec.SHOW_LABELS_KEY,

@@ -7769,6 +7769,11 @@ class DikcizHomeActivity : Activity() {
                     DikcizAutomationControlPlane.KEY_MAX_COUNT,
                     widget.maxCount ?: JSONObject.NULL,
                 )
+                .put(
+                    DikcizAutomationControlPlane.KEY_RANKING,
+                    widget.ranking?.persistedValue
+                        ?: JSONObject.NULL,
+                )
             is QuarantinedHomeWidget -> document
                 .put("kind", "widget")
                 .put("headline", widget.plainHeadline)
@@ -9579,6 +9584,8 @@ class DikcizHomeActivity : Activity() {
                         .inputs(
                             configuration.frecency
                                 .catalogAliasesEnabled,
+                            configuration.frecency
+                                .newInstallBoostEnabled,
                             System.currentTimeMillis(),
                         ).first,
                     tagsByPackage = configuration.frecency.tags,
@@ -11078,6 +11085,7 @@ class DikcizHomeActivity : Activity() {
         // Effective dock: profile over chrome.
         val chrome = DikcizProfiles.effectiveChrome(configuration)
         dockView.dockHeightDp = chrome.dockHeightDp
+        dockView.showReasons = chrome.dockShowReasons
         val suggestionsEnabled =
             configuration.frecency.suggestionsEnabled
         val hasCategoriesWidget = configuration.pages.any { page ->
@@ -11615,10 +11623,22 @@ class DikcizHomeActivity : Activity() {
             label = label,
             icon = appIconCache.icon(
                 component,
-                densityPixels(dockEntryIconDp(dockHeightDp, planEntry)),
+                densityPixels(
+                    dockEntryIconDp(
+                        dockHeightDp, planEntry,
+                        homeConfiguration?.chrome
+                            ?.dockShowReasons ?: true,
+                    ),
+                ),
             ) ?: appIconCache.packageIcon(
                 packageName,
-                densityPixels(dockEntryIconDp(dockHeightDp, planEntry)),
+                densityPixels(
+                    dockEntryIconDp(
+                        dockHeightDp, planEntry,
+                        homeConfiguration?.chrome
+                            ?.dockShowReasons ?: true,
+                    ),
+                ),
             ),
             // Placeholder; refreshDock assigns the opaque slot index once
             // filtering settles which entries actually render.
@@ -15789,6 +15809,7 @@ class DikcizHomeActivity : Activity() {
         const val SEMANTIC_EDITOR_STATE = "state"
         const val SEMANTIC_EDITOR_TITLE = "title"
         const val SEMANTIC_EDITOR_SHOW_WHY_LABELS = "show-why-labels"
+        const val SEMANTIC_EDITOR_RANKING = "ranking"
         const val SEMANTIC_EDITOR_COLUMNS = "columns"
         const val SEMANTIC_EDITOR_ICON_SIZE = "icon-size"
         const val SEMANTIC_EDITOR_SHOW_LABELS = "show-labels"

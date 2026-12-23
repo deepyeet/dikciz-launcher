@@ -135,6 +135,15 @@ internal data class DikcizChromeConfiguration(
      */
     val dockShowLabels: Boolean = false,
     /**
+     * Reason line under each taskbar icon (SURF-CFG,
+     * default on). Off hides the line and its spoken
+     * reason; the taskbar order and mis-tap cooldown are
+     * unchanged. Persisted only when off, so the default
+     * config stays readable by older builds; off is a
+     * non-default value older strict codecs refuse.
+     */
+    val dockShowReasons: Boolean = true,
+    /**
      * Returning Home keeps the last selected page instead of
      * reselecting the home page (0.71.0, default on). The
      * selected page already persists in the manifest, so this
@@ -314,6 +323,7 @@ internal object DikcizChromeCodec {
     const val DOCK_COUNT_KEY = "dockCount"
     const val DOCK_HEIGHT_DP_KEY = "dockHeightDp"
     const val DOCK_SHOW_LABELS_KEY = "dockShowLabels"
+    const val DOCK_SHOW_REASONS_KEY = "dockShowReasons"
     const val REMEMBER_LAST_PAGE_KEY = "rememberLastPage"
     const val GROUP_AUTO_SORT_KEY = "groupAutoSort"
     const val PAGE_INDICATOR_MODE_KEY = "pageIndicatorMode"
@@ -335,6 +345,7 @@ internal object DikcizChromeCodec {
         DOCK_COUNT_KEY,
         DOCK_HEIGHT_DP_KEY,
         DOCK_SHOW_LABELS_KEY,
+        DOCK_SHOW_REASONS_KEY,
         REMEMBER_LAST_PAGE_KEY,
         GROUP_AUTO_SORT_KEY,
         PAGE_INDICATOR_MODE_KEY,
@@ -365,6 +376,10 @@ internal object DikcizChromeCodec {
             dockShowLabels = document.optionalBoolean(
                 DOCK_SHOW_LABELS_KEY, chromeContext,
                 defaults.dockShowLabels,
+            ),
+            dockShowReasons = document.optionalBoolean(
+                DOCK_SHOW_REASONS_KEY, chromeContext,
+                defaults.dockShowReasons,
             ),
             rememberLastPage = document.optionalBoolean(
                 REMEMBER_LAST_PAGE_KEY, chromeContext,
@@ -470,6 +485,9 @@ internal object DikcizChromeCodec {
             if (dockShowLabels) {
                 put(DOCK_SHOW_LABELS_KEY, true)
             }
+            if (!dockShowReasons) {
+                put(DOCK_SHOW_REASONS_KEY, false)
+            }
             // Default-on fields persist only when off, same
             // downgrade rule: older strict codecs reject the
             // unknown keys, so only owners who opted out break
@@ -492,6 +510,7 @@ internal object DikcizChromeCodec {
         toJson()
             .put(DOCK_HEIGHT_DP_KEY, dockHeightDp)
             .put(DOCK_SHOW_LABELS_KEY, dockShowLabels)
+            .put(DOCK_SHOW_REASONS_KEY, dockShowReasons)
             .put(REMEMBER_LAST_PAGE_KEY, rememberLastPage)
             .put(GROUP_AUTO_SORT_KEY, groupAutoSort)
             .put("usageAccessAvailable", usageAccessAvailable)
