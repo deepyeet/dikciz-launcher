@@ -51,6 +51,11 @@ class DikcizCategoriesWidgetLayoutTest {
         val view = source("DikcizCategoriesWidgetView.kt")
         // Original native group bubble geometry.
         assertTrue(view.contains("BUBBLE_PREVIEW_DP = 50"))
+        // CF1 review fix: no margins between the 18dp
+        // minis — margined, the 44dp block spills
+        // outside the 50dp oval. The 4dp gap token is
+        // the HTML filter row's, not the bubble's.
+        assertFalse(view.contains("miniGap"))
         assertTrue(view.contains("GradientDrawable.OVAL"))
         assertTrue(view.contains("renderBubbles()"))
         assertTrue(view.contains("renderExpandedOverlay()"))

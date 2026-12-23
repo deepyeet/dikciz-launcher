@@ -134,7 +134,22 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
                     densityPixels(CELL_VERTICAL_PADDING_DP),
                 )
             }
-            val iconSize = densityPixels(ICON_SIZE_DP)
+            // FQ1: reserve icon + gap + label + why exactly;
+            // an under-reserved cell centred its content
+            // over the neighbouring row.
+            val geometry = DikcizAppCellGeometry.compute(
+                tokens = LauncherDesignTokens.metrics(
+                    LauncherSurface.FrequentWidget,
+                ),
+                fontScale = resources.configuration.fontScale,
+                density = resources.displayMetrics.density,
+                columns = 1,
+                widthPx = densityPixels(CELL_WIDTH_DP),
+                showMetadata = true,
+            )
+            cell.minimumHeight = geometry.cellHeightPx +
+                densityPixels(CELL_VERTICAL_PADDING_DP) * 2
+            val iconSize = geometry.iconPx
             cell.addView(
                 ImageView(context).apply {
                     scaleType = ImageView.ScaleType.CENTER
@@ -153,31 +168,32 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
                     gravity = Gravity.CENTER
                     maxLines = 1
                     ellipsize = android.text.TextUtils.TruncateAt.END
+                    includeFontPadding = false
                     setShadowLayer(4f, 0f, 1f, Color.BLACK)
                     importantForAccessibility =
                         View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 },
                 LinearLayout.LayoutParams(
                     densityPixels(CELL_WIDTH_DP),
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                ),
+                    geometry.labelHeightPx,
+                ).apply { topMargin = geometry.gapPx },
             )
             cell.addView(
                 TextView(context).apply {
                     text = entry.why
                     textSize = WHY_TEXT_SP
                     setTextColor(Color.WHITE)
-                    alpha = WHY_ALPHA
                     gravity = Gravity.CENTER
                     maxLines = 1
                     ellipsize = android.text.TextUtils.TruncateAt.END
+                    includeFontPadding = false
                     setShadowLayer(4f, 0f, 1f, Color.BLACK)
                     importantForAccessibility =
                         View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 },
                 LinearLayout.LayoutParams(
                     densityPixels(CELL_WIDTH_DP),
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    geometry.metadataHeightPx,
                 ),
             )
             row.addView(
@@ -214,9 +230,6 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
         )
 
     private companion object {
-        val ICON_SIZE_DP: Int = LauncherDesignTokens.metrics(
-            LauncherSurface.FrequentWidget,
-        ).iconDp
         const val CELL_WIDTH_DP = 84
         const val CELL_HORIZONTAL_PADDING_DP = 6
         const val CELL_VERTICAL_PADDING_DP = 4
@@ -226,7 +239,6 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
         val WHY_TEXT_SP: Float = LauncherDesignTokens.metrics(
             LauncherSurface.FrequentWidget,
         ).metadataSp
-        const val WHY_ALPHA = 0.85f
     }
 }
 
@@ -418,11 +430,27 @@ internal fun suggestionCell(
             densityPixels(6), densityPixels(4),
             densityPixels(6), densityPixels(4),
         )
-        val iconSize = densityPixels(
-            iconSizeDp ?: LauncherDesignTokens.metrics(
+        // FQ1: same reserved stack as the strip cell. The
+        // widget width is host-owned (equal-weight cells);
+        // the display width only caps the icon at its
+        // token, the heights are width-independent.
+        val geometry = DikcizAppCellGeometry.compute(
+            tokens = LauncherDesignTokens.metrics(
                 LauncherSurface.FrequentWidget,
-            ).iconDp,
+            ),
+            fontScale = context.resources.configuration.fontScale,
+            density = context.resources.displayMetrics.density,
+            columns = 4,
+            widthPx = context.resources.displayMetrics.widthPixels,
+            showLabels = showLabels,
+            showMetadata = dikcizSuggestionWhyLabelVisible(
+                showWhyLabels, entry.why,
+            ),
+            iconDpOverride = iconSizeDp,
         )
+        minimumHeight = geometry.cellHeightPx +
+            densityPixels(4) * 2
+        val iconSize = geometry.iconPx
         addView(
             ImageView(context).apply {
                 scaleType = ImageView.ScaleType.CENTER
@@ -444,14 +472,15 @@ internal fun suggestionCell(
                 maxLines = 1
                 ellipsize =
                     android.text.TextUtils.TruncateAt.END
+                includeFontPadding = false
                 setShadowLayer(4f, 0f, 1f, Color.BLACK)
                 importantForAccessibility =
                     View.IMPORTANT_FOR_ACCESSIBILITY_NO
             },
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ),
+                geometry.labelHeightPx,
+            ).apply { topMargin = geometry.gapPx },
         )
         if (dikcizSuggestionWhyLabelVisible(
                 showWhyLabels, entry.why,
@@ -464,18 +493,18 @@ internal fun suggestionCell(
                         LauncherSurface.FrequentWidget,
                     ).metadataSp
                     setTextColor(Color.WHITE)
-                    alpha = 0.85f
                     gravity = Gravity.CENTER
                     maxLines = 1
                     ellipsize =
                         android.text.TextUtils.TruncateAt.END
+                    includeFontPadding = false
                     setShadowLayer(4f, 0f, 1f, Color.BLACK)
                     importantForAccessibility =
                         View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 },
                 LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    geometry.metadataHeightPx,
                 ),
             )
         }
