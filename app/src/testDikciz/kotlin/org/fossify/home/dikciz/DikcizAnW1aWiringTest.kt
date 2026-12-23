@@ -149,9 +149,19 @@ class DikcizAnW1aWiringTest {
             val (catalog, newInstall) = wiring.inputs(
                 config.catalogAliasesEnabled, 2_000L,
             )
-            // The drawer's rank call shape.
+            // The drawer's rank call shape, over string
+            // rows: the ranker hashes items, and
+            // ComponentName is unmocked on the JVM.
+            data class Row(
+                val label: String,
+                val packageName: String,
+                val componentString: String,
+            )
+            val rows = apps.map {
+                Row(it.label, it.packageName, it.componentString)
+            }
             return DikcizFrecencyScoring.rankSearchMatchingBy(
-                apps, "ai",
+                rows, "ai",
                 label = { it.label },
                 packageName = { it.packageName },
                 component = { it.componentString },
