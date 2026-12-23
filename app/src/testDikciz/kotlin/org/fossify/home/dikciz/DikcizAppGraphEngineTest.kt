@@ -442,7 +442,7 @@ class DikcizAppGraphEngineTest {
         val first = build().serialize(now)
         val second = build().serialize(now)
         assertEquals(first, second)
-        val loaded = DikcizAppGraphEngine.fromSerialized(first)
+        val loaded = DikcizAppGraphEngine.fromSerialized(first, now)
         assertEquals(
             build().graphAffinity(vault, slack, nowMs = now),
             loaded.graphAffinity(vault, slack, nowMs = now),
@@ -465,7 +465,7 @@ class DikcizAppGraphEngineTest {
             "{\"v\":1,\"t\":1,\"k\":[\"com.example.a/.Main\"",
         )
         for (text in corrupt) {
-            val engine = DikcizAppGraphEngine.fromSerialized(text)
+            val engine = DikcizAppGraphEngine.fromSerialized(text, t0)
             assertEquals(0, engine.edgeCount)
             assertEquals(0, engine.nodeCount)
         }
@@ -475,7 +475,8 @@ class DikcizAppGraphEngineTest {
         repeatTransition(source, slack, vault, times = 2)
         val text = source.serialize(t0 + 100 * minute)
         val loaded = DikcizAppGraphEngine.fromSerialized(
-            text, blockedKeys = setOf("com.example.vault"),
+            text, t0 + 100 * minute,
+            blockedKeys = setOf("com.example.vault"),
         )
         assertEquals(0, loaded.edgeCount)
     }
@@ -515,6 +516,222 @@ class DikcizAppGraphEngineTest {
             guarded.graphAffinity(chrome, slack, nowMs = t0 + minute),
             1e-4,
         )
+    }
+
+    @Test
+    fun semanticBlendNeverLiftsBlockedSelfOrMalformedAnchor() {
+        val contexts = mutableListOf<List<String>>()
+        val always = object : DikcizSemanticLinkProvider {
+            override fun semanticAffinity(
+                contextKeys: List<String>,
+                candidateKey: String,
+            ): Double {
+                contexts += contextKeys
+                return 1.0
+            }
+        }
+        val engine = DikcizAppGraphEngine(
+            blockedKeys = setOf("com.example.vault"),
+            semanticProvider = always,
+        )
+        // Blocked, malformed, non-canonical and self anchors,
+        // a blocked candidate and negative time all return
+        // exactly 0.0, and the provider is never consulted:
+        // no blocked context leaks to a semantic pack.
+        assertEquals(
+            0.0,
+            engine.graphAffinity(chrome, vault, listOf(mail), t0),
+            0.0,
+        )
+        assertEquals(
+            0.0,
+            engine.graphAffinity(chrome, "junk", listOf(mail), t0),
+            0.0,
+        )
+        assertEquals(
+            0.0,
+            engine.graphAffinity(chrome, " $slack ", listOf(mail), t0),
+            0.0,
+        )
+        assertEquals(
+            0.0,
+            engine.graphAffinity(slack, slack, listOf(mail), t0),
+            0.0,
+        )
+        assertEquals(
+            0.0,
+            engine.graphAffinity(vault, slack, listOf(mail), t0),
+            0.0,
+        )
+        assertEquals(
+            0.0,
+            engine.graphAffinity(chrome, slack, listOf(mail), -1L),
+            0.0,
+        )
+        assertTrue(contexts.isEmpty())
+        // Background context is filtered to learnable keys
+        // before it reaches the provider.
+        assertEquals(
+            0.15,
+            engine.graphAffinity(
+                chrome, slack,
+                listOf(vault, "junk", " $mail ", mail), t0,
+            ),
+            1e-4,
+        )
+        assertEquals(listOf(listOf(slack, mail)), contexts)
+        assertEquals(
+            0.15,
+            engine.graphAffinity(
+                chrome, null, listOf(vault, mail), t0,
+            ),
+            1e-4,
+        )
+        assertEquals(listOf(mail), contexts.last())
+    }
+
+    @Test
+    fun blockedLaunchWithInvalidWeightOrTimeClearsTail() {
+        // A hidden launch must clear the session tail even
+        // when its weight/time is invalid, or the next launch
+        // bridges over it (slack -> chrome as if vault never
+        // happened).
+        for (weight in listOf(0.0, -1.0, Double.NaN)) {
+            val engine = DikcizAppGraphEngine(
+                blockedKeys = setOf("com.example.vault"),
+            )
+            engine.recordLaunch(slack, t0)
+            engine.recordLaunch(vault, t0 + minute, weight)
+            engine.recordLaunch(chrome, t0 + 2 * minute)
+            assertEquals(0, engine.edgeCount)
+            assertEquals(
+                0.0,
+                engine.decayedNextWeight(
+                    slack, chrome, t0 + 2 * minute,
+                ),
+                0.0,
+            )
+        }
+        val negativeTime = DikcizAppGraphEngine(
+            blockedKeys = setOf("com.example.vault"),
+        )
+        negativeTime.recordLaunch(slack, t0)
+        negativeTime.recordLaunch(vault, -1L)
+        negativeTime.recordLaunch(chrome, t0 + 2 * minute)
+        assertEquals(0, negativeTime.edgeCount)
+    }
+
+    @Test
+    fun futureAndOverflowingEpochHourFailsClosed() {
+        fun textAt(epochHour: Long): String =
+            "{\"v\":1,\"t\":$epochHour,\"k\":[" +
+                "\"com.example.a/.Main\",\"com.example.b/.Main\"]," +
+                "\"e\":[[0,1,64000,0,0]]}"
+        val nowHour = t0 / 3_600_000L
+        // Year 3000, an overflowing t whose product wraps to
+        // a small positive baseMs, and beyond the 48 h skew
+        // allowance all reject the whole file.
+        for (epochHour in listOf(9_028_800L, 5_124_095_577_030L)) {
+            val engine = DikcizAppGraphEngine.fromSerialized(
+                textAt(epochHour), t0,
+            )
+            assertEquals(0, engine.edgeCount)
+            assertEquals(0, engine.nodeCount)
+        }
+        val beyondSkew = DikcizAppGraphEngine.fromSerialized(
+            textAt(nowHour + 49), t0,
+        )
+        assertEquals(0, beyondSkew.edgeCount)
+        assertEquals(0, beyondSkew.nodeCount)
+        // The skew boundary itself still loads.
+        val atSkew = DikcizAppGraphEngine.fromSerialized(
+            textAt(nowHour + 48), t0,
+        )
+        assertEquals(1, atSkew.edgeCount)
+        assertEquals(2, atSkew.nodeCount)
+        // Negative load time fails closed even for a valid file.
+        val negativeNow = DikcizAppGraphEngine.fromSerialized(
+            textAt(nowHour), -1L,
+        )
+        assertEquals(0, negativeNow.edgeCount)
+        assertEquals(0, negativeNow.nodeCount)
+    }
+
+    @Test
+    fun serializeNegativeTimeReturnsEmptyLoadableFormat() {
+        val engine = DikcizAppGraphEngine()
+        var at = t0
+        for (i in 0 until 128) {
+            val longKey = "com.example." + "a".repeat(380) +
+                i + "/.Main"
+            engine.recordLaunch(longKey, at)
+            at += minute
+        }
+        assertEquals(128, engine.nodeCount)
+        val text = engine.serialize(-1L)
+        assertEquals("{\"v\":1,\"t\":0,\"k\":[],\"e\":[]}", text)
+        assertTrue(
+            text.toByteArray(Charsets.UTF_8).size <
+                DikcizAppGraphEngine.MAX_SERIALIZED_BYTES,
+        )
+        val loaded = DikcizAppGraphEngine.fromSerialized(text, t0)
+        assertEquals(0, loaded.edgeCount)
+        assertEquals(0, loaded.nodeCount)
+        // State is not mutated by the rejected serialize.
+        assertEquals(128, engine.nodeCount)
+        assertTrue(
+            engine.serialize(at).toByteArray(Charsets.UTF_8).size <
+                DikcizAppGraphEngine.MAX_SERIALIZED_BYTES,
+        )
+    }
+
+    @Test
+    fun nonCanonicalKeysAreRejectedEverywhere() {
+        val engine = DikcizAppGraphEngine()
+        repeatTransition(engine, slack, chrome, times = 2)
+        val at = t0 + 21 * minute
+        assertTrue(engine.graphAffinity(chrome, slack, nowMs = at) > 0.0)
+        // Trimmed and leading-zero-serial forms are distinct
+        // strings parse() would accept; they must not lift,
+        // record, or split one app into two nodes.
+        assertEquals(
+            0.0,
+            engine.graphAffinity(" $chrome ", slack, nowMs = at),
+            0.0,
+        )
+        assertEquals(
+            0.0,
+            engine.graphAffinity(chrome, " $slack ", nowMs = at),
+            0.0,
+        )
+        assertEquals(
+            0.0,
+            engine.graphAffinity(
+                "$chrome#u010", "$slack#u010", nowMs = at,
+            ),
+            0.0,
+        )
+        val fresh = DikcizAppGraphEngine()
+        fresh.recordLaunch(slack, t0)
+        fresh.recordLaunch(" $chrome ", t0 + minute)
+        fresh.recordLaunch(mail, t0 + 2 * minute)
+        assertEquals(0, fresh.edgeCount)
+        assertEquals(2, fresh.nodeCount)
+        fresh.recordLaunch("$chrome#u010", t0 + 3 * minute)
+        assertEquals(2, fresh.nodeCount)
+        // A file carrying a non-canonical key rejects whole.
+        val nowHour = t0 / 3_600_000L
+        for (badKey in listOf(
+            " com.example.a/.Main ",
+            "com.example.a/.Main#u010",
+        )) {
+            val text = "{\"v\":1,\"t\":$nowHour,\"k\":[" +
+                "\"$badKey\",\"com.example.b/.Main\"]," +
+                "\"e\":[[0,1,1000,0,0]]}"
+            val loaded = DikcizAppGraphEngine.fromSerialized(text, t0)
+            assertEquals(0, loaded.edgeCount)
+            assertEquals(0, loaded.nodeCount)
+        }
     }
 
     @Test

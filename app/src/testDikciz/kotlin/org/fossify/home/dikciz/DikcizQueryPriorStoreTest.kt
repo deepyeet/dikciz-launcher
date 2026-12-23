@@ -159,14 +159,16 @@ class DikcizQueryPriorStoreTest {
         repeat(3) { i -> store.recordPick("ma", proton, t0 + i * minute) }
         val text = store.serialize(t0 + 10 * minute)
         val rotated = DikcizQueryPriorStore.fromSerialized(
-            otherSalt, text,
+            otherSalt, text, t0 + 10 * minute,
         )
         assertEquals(
             0.0,
             rotated.queryAffinity("ma", proton, t0 + 10 * minute),
             0.0,
         )
-        val sameSalt = DikcizQueryPriorStore.fromSerialized(salt, text)
+        val sameSalt = DikcizQueryPriorStore.fromSerialized(
+            salt, text, t0 + 10 * minute,
+        )
         assertEquals(
             0.75,
             sameSalt.queryAffinity("ma", proton, t0 + 10 * minute),
@@ -296,7 +298,9 @@ class DikcizQueryPriorStoreTest {
             first.toByteArray(Charsets.UTF_8).size <
                 DikcizQueryPriorStore.MAX_SERIALIZED_BYTES,
         )
-        val loaded = DikcizQueryPriorStore.fromSerialized(salt, first)
+        val loaded = DikcizQueryPriorStore.fromSerialized(
+            salt, first, now,
+        )
         assertEquals(build().bucketCount, loaded.bucketCount)
     }
 
@@ -312,8 +316,125 @@ class DikcizQueryPriorStoreTest {
             "{\"v\":1,\"t\":1,\"k\":[],\"b\":[]}trailing",
         )
         for (text in corrupt) {
-            val loaded = DikcizQueryPriorStore.fromSerialized(salt, text)
+            val loaded = DikcizQueryPriorStore.fromSerialized(
+                salt, text, t0,
+            )
             assertEquals(0, loaded.bucketCount)
+        }
+    }
+
+    @Test
+    fun futureAndOverflowingEpochHourFailsClosed() {
+        fun textAt(epochHour: Long): String =
+            "{\"v\":1,\"t\":$epochHour,\"k\":[" +
+                "\"com.example.a/.Main\"]," +
+                "\"b\":[[\"0123456789abcdef\",0,[[0,64000,0]]]]}"
+        val nowHour = t0 / 3_600_000L
+        // Year 3000, an overflowing t whose product wraps to
+        // a small positive baseMs, and beyond the 48 h skew
+        // allowance all reject the whole file, so maxed
+        // counts can never be pinned in the future.
+        for (epochHour in listOf(9_028_800L, 5_124_095_577_030L)) {
+            val loaded = DikcizQueryPriorStore.fromSerialized(
+                salt, textAt(epochHour), t0,
+            )
+            assertEquals(0, loaded.bucketCount)
+            assertEquals(0, loaded.entryCount)
+        }
+        val beyondSkew = DikcizQueryPriorStore.fromSerialized(
+            salt, textAt(nowHour + 49), t0,
+        )
+        assertEquals(0, beyondSkew.bucketCount)
+        // The skew boundary itself still loads.
+        val atSkew = DikcizQueryPriorStore.fromSerialized(
+            salt, textAt(nowHour + 48), t0,
+        )
+        assertEquals(1, atSkew.bucketCount)
+        assertEquals(1, atSkew.entryCount)
+        // Negative load time fails closed even for a valid file.
+        val negativeNow = DikcizQueryPriorStore.fromSerialized(
+            salt, textAt(nowHour), -1L,
+        )
+        assertEquals(0, negativeNow.bucketCount)
+    }
+
+    @Test
+    fun serializeNegativeTimeReturnsEmptyLoadableFormat() {
+        val store = store()
+        for (i in 0 until 128) {
+            val longKey = "com.example." + "a".repeat(380) +
+                i + "/.Main"
+            store.recordPick("query$i", longKey, t0 + i * minute)
+        }
+        assertTrue(store.bucketCount > 0)
+        val bucketsBefore = store.bucketCount
+        val text = store.serialize(-1L)
+        assertEquals("{\"v\":1,\"t\":0,\"k\":[],\"b\":[]}", text)
+        assertTrue(
+            text.toByteArray(Charsets.UTF_8).size <
+                DikcizQueryPriorStore.MAX_SERIALIZED_BYTES,
+        )
+        val loaded = DikcizQueryPriorStore.fromSerialized(
+            salt, text, t0,
+        )
+        assertEquals(0, loaded.bucketCount)
+        // State is not mutated by the rejected serialize.
+        assertEquals(bucketsBefore, store.bucketCount)
+    }
+
+    @Test
+    fun nonCanonicalTargetsAreRejectedEverywhere() {
+        val store = store()
+        repeat(3) { i ->
+            store.recordPick("ma", " $proton ", t0 + i * minute)
+            store.recordPick("ma", "$proton#u010", t0 + i * minute)
+        }
+        assertEquals(0, store.bucketCount)
+        repeat(3) { i ->
+            store.recordPick("ma", proton, t0 + i * minute)
+        }
+        val at = t0 + 2 * minute
+        assertEquals(0.75, store.queryAffinity("ma", proton, at), 1e-4)
+        assertEquals(
+            0.0,
+            store.queryAffinity("ma", " $proton ", at),
+            0.0,
+        )
+        assertEquals(
+            0.0,
+            store.queryAffinity("ma", "$proton#u010", at),
+            0.0,
+        )
+        assertEquals(
+            0.0,
+            store.decayedCount("ma", " $proton ", at),
+            0.0,
+        )
+        // A file carrying a non-canonical key rejects whole,
+        // referenced or merely present in the dictionary.
+        val nowHour = t0 / 3_600_000L
+        for (badKey in listOf(
+            " com.example.a/.Main ",
+            "com.example.a/.Main#u010",
+        )) {
+            val referenced = "{\"v\":1,\"t\":$nowHour,\"k\":[" +
+                "\"$badKey\"]," +
+                "\"b\":[[\"0123456789abcdef\",0,[[0,3000,0]]]]}"
+            assertEquals(
+                0,
+                DikcizQueryPriorStore.fromSerialized(
+                    salt, referenced, t0,
+                ).bucketCount,
+            )
+            val orphan = "{\"v\":1,\"t\":$nowHour,\"k\":[" +
+                "\"$badKey\",\"com.example.b/.Main\"]," +
+                "\"b\":[[\"0123456789abcdef\",0,[[1,3000,0]]]]}"
+            assertEquals(
+                0,
+                DikcizQueryPriorStore.fromSerialized(
+                    salt, orphan, t0,
+                ).bucketCount,
+            )
         }
     }
 

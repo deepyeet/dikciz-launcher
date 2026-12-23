@@ -38,10 +38,10 @@ import kotlin.math.roundToLong
  * a bare package blocks every profile) are never recorded,
  * never returned with affinity, and are pruned with all
  * incident edges the moment they become blocked. Malformed
- * keys are rejected everywhere. Nothing here leaves Kotlin:
- * no JS-widget, MCP or backup surface reads this state in
- * AG1, and persistence (file location, backup inclusion) is
- * an AG-W wiring decision.
+ * and non-canonical keys are rejected everywhere. Nothing
+ * here leaves Kotlin: no JS-widget, MCP or backup surface
+ * reads this state in AG1, and persistence (file location,
+ * backup inclusion) is an AG-W wiring decision.
  *
  * Determinism: same call sequence, same state and same
  * serialized bytes. Eviction ties break on weight, then age,
@@ -97,23 +97,26 @@ internal class DikcizAppGraphEngine(
      * only when `0 < nowMs - prev1.atMs <= 15 min`; an
      * `after2` edge `prev2 -> key` at 0.35x additionally
      * requires prev2 distinct from both and inside the same
-     * window. A blocked or malformed launch records nothing
-     * and clears the session tail, so transitions never
-     * bridge over a hidden/dontLearn app. A launch older than
-     * the tail (clock skew) is ignored entirely.
+     * window. A blocked, malformed or non-canonical launch
+     * records nothing and clears the session tail, so
+     * transitions never bridge over a hidden/dontLearn app;
+     * that check runs before weight/time validation, so a
+     * blocked launch with an invalid weight or time still
+     * clears the tail. A launch older than the tail (clock
+     * skew) is ignored entirely.
      */
     fun recordLaunch(
         key: String,
         nowMs: Long,
         sourceWeight: Double = 1.0,
     ) {
-        if (!sourceWeight.isFinite() || sourceWeight <= 0.0) return
-        if (nowMs < 0L) return
         if (!isLearnable(key)) {
             prev1 = null
             prev2 = null
             return
         }
+        if (!sourceWeight.isFinite() || sourceWeight <= 0.0) return
+        if (nowMs < 0L) return
         val weight = min(1.0, sourceWeight)
         val tail1 = prev1
         if (tail1 != null && nowMs < tail1.atMs) return
@@ -288,12 +291,18 @@ internal class DikcizAppGraphEngine(
      * `w / max(MIN_SUPPORT, sum + 1)`. A 1-off transition
      * therefore contributes at most `0.55 / 2.5 = 0.22`, and
      * cold start (no history, empty background) is exactly
-     * `0.0`. Blocked, malformed or self candidates and a
-     * blocked anchor all return `0.0`.
+     * `0.0`. Blocked, malformed, non-canonical or self
+     * candidates, a blocked/malformed/non-canonical anchor,
+     * candidate == anchor and negative time all return
+     * `0.0` before any semantic blend, and the provider is
+     * not consulted at all in those cases.
      *
      * With a non-[DikcizSemanticLinkProvider.NONE] provider
      * the result blends `0.85 * phase1 + 0.15 * semantic`;
      * with NONE (v1.0) it is the phase-1 value unchanged.
+     * The context handed to the provider (anchor first, then
+     * background) is filtered to learnable keys, so blocked
+     * or malformed context never reaches a semantic pack.
      */
     fun graphAffinity(
         candidate: String,
@@ -301,12 +310,18 @@ internal class DikcizAppGraphEngine(
         background: List<String> = emptyList(),
         nowMs: Long,
     ): Double {
+        if (nowMs < 0L || !isLearnable(candidate)) return 0.0
+        if (anchor != null &&
+            (candidate == anchor || !isLearnable(anchor))
+        ) {
+            return 0.0
+        }
         val phase1 = parts(candidate, anchor, background, nowMs).total
         if (semanticProvider === DikcizSemanticLinkProvider.NONE) {
             return phase1
         }
-        if (!isLearnable(candidate)) return 0.0
-        val context = listOfNotNull(anchor) + background
+        val context = (listOfNotNull(anchor) + background)
+            .filter { isLearnable(it) }
         val semantic = try {
             semanticProvider.semanticAffinity(context, candidate)
         }
@@ -506,6 +521,11 @@ internal class DikcizAppGraphEngine(
 
     private fun isLearnable(key: String): Boolean {
         val parsed = AppTargetKey.parse(key) ?: return false
+        // Canonical form only: parse() trims and accepts
+        // leading-zero serials (" pkg/cls ", "pkg/cls#u010"),
+        // and storing those verbatim would split one app
+        // into two nodes and miss the canonical affinity.
+        if (key != parsed.serializedKey()) return false
         return !parsed.isHiddenBy(blocked)
     }
 
@@ -548,8 +568,13 @@ internal class DikcizAppGraphEngine(
      * result is strictly under [MAX_SERIALIZED_BYTES] UTF-8
      * bytes: if pathological key lengths would break the
      * bound, weakest edges are evicted until it fits.
+     * Negative time is a caller bug: it returns the empty
+     * format (loadable, within the bound) without mutating
+     * state, rather than emitting a negative `t` the parser
+     * would reject or orphan keys past the bound.
      */
     fun serialize(nowMs: Long): String {
+        if (nowMs < 0L) return EMPTY_SERIALIZED
         compact(nowMs)
         var text = render(nowMs)
         while (text.toByteArray(Charsets.UTF_8).size >=
@@ -652,17 +677,33 @@ internal class DikcizAppGraphEngine(
         private const val HOUR_MS: Long = 60L * 60L * 1000L
         private const val MILLI: Double = 1000.0
         private const val MAX_AGE_HOURS: Long = 24L * 366L
+        private const val EMPTY_SERIALIZED =
+            "{\"v\":1,\"t\":0,\"k\":[],\"e\":[]}"
 
         /**
-         * Load a serialized graph. Any corruption (bad
-         * structure, out-of-bound counts/weights, malformed
-         * or duplicate keys/pairs, blocked keys present)
-         * yields an empty engine: fail-closed, never throws,
-         * never partially trusts the file. Session tail is
-         * not persisted.
+         * How far a file's `t` may sit ahead of the load
+         * clock. Beyond this the file is corrupt (or the
+         * clock moved backwards): future-dated edges would
+         * otherwise never decay. 48 h tolerates clock
+         * corrections while bounding any pin to 2 days,
+         * immaterial against the 14-day half-life.
+         */
+        private const val MAX_CLOCK_SKEW_HOURS: Long = 48L
+
+        /**
+         * Load a serialized graph as of [nowMs]. Any
+         * corruption (bad structure, out-of-bound
+         * counts/weights, malformed, non-canonical or
+         * duplicate keys/pairs, blocked keys present, a
+         * `t` beyond [nowMs] + clock skew, or negative
+         * [nowMs]) yields an empty engine: fail-closed,
+         * never throws, never partially trusts the file.
+         * The `t` bound also keeps `epochHour * HOUR_MS`
+         * from overflowing. Session tail is not persisted.
          */
         fun fromSerialized(
             text: String,
+            nowMs: Long,
             blockedKeys: Set<String> = emptySet(),
             semanticProvider: DikcizSemanticLinkProvider =
                 DikcizSemanticLinkProvider.NONE,
@@ -670,9 +711,15 @@ internal class DikcizAppGraphEngine(
             val engine = DikcizAppGraphEngine(
                 blockedKeys, semanticProvider,
             )
+            if (nowMs < 0L) return engine
             val parsed = GraphJsonParser(text).parse()
                 ?: return engine
             val (epochHour, keys, rows) = parsed
+            if (epochHour > Long.MAX_VALUE / HOUR_MS ||
+                epochHour > nowMs / HOUR_MS + MAX_CLOCK_SKEW_HOURS
+            ) {
+                return engine
+            }
             if (keys.size > MAX_NODES) return engine
             if (keys.toSet().size != keys.size) return engine
             if (rows.size > MAX_NODES * MAX_OUT_EDGES_PER_SOURCE) {

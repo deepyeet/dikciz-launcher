@@ -83,10 +83,10 @@ internal class DikcizQueryPriorStore(
     /**
      * Record a search pick of [targetKey] for [query] at
      * [nowMs]. No-op for empty/short queries (normalized
-     * length < [MIN_PREFIX_LENGTH]), blocked or malformed
-     * targets, unusable salt, or negative time. The caller
-     * (AG-W) only calls this for search-result launches,
-     * never for an empty query.
+     * length < [MIN_PREFIX_LENGTH]), blocked, malformed or
+     * non-canonical targets, unusable salt, or negative
+     * time. The caller (AG-W) only calls this for
+     * search-result launches, never for an empty query.
      */
     fun recordPick(query: String, targetKey: String, nowMs: Long) {
         if (!saltUsable || nowMs < 0L) return
@@ -231,6 +231,11 @@ internal class DikcizQueryPriorStore(
 
     private fun isLearnable(key: String): Boolean {
         val parsed = AppTargetKey.parse(key) ?: return false
+        // Canonical form only, as in the graph engine:
+        // parse() trims and accepts leading-zero serials
+        // (" pkg/cls ", "pkg/cls#u010"), and storing those
+        // verbatim would split one app into two targets.
+        if (key != parsed.serializedKey()) return false
         return !parsed.isHiddenBy(blocked)
     }
 
@@ -330,8 +335,13 @@ internal class DikcizQueryPriorStore(
      * hashes and target keys only: no query text, no salt.
      * Strictly under [MAX_SERIALIZED_BYTES] UTF-8 bytes,
      * evicting least-recently-used buckets as a backstop.
+     * Negative time is a caller bug: it returns the empty
+     * format (loadable, within the bound) without mutating
+     * state, rather than emitting a negative `t` the parser
+     * would reject.
      */
     fun serialize(nowMs: Long): String {
+        if (nowMs < 0L) return EMPTY_SERIALIZED
         compact(nowMs)
         var text = render(nowMs)
         while (text.toByteArray(StandardCharsets.UTF_8).size >=
@@ -418,26 +428,52 @@ internal class DikcizQueryPriorStore(
         private const val HOUR_MS: Long = 60L * 60L * 1000L
         private const val MILLI: Double = 1000.0
         private const val MAX_AGE_HOURS: Long = 24L * 366L
+        private const val EMPTY_SERIALIZED =
+            "{\"v\":1,\"t\":0,\"k\":[],\"b\":[]}"
+
+        /**
+         * How far a file's `t` may sit ahead of the load
+         * clock, as in the graph engine: beyond this the
+         * file is corrupt (or the clock moved backwards)
+         * and future-dated counts would never decay.
+         */
+        private const val MAX_CLOCK_SKEW_HOURS: Long = 48L
         private val WHITESPACE = Regex("\\s+")
 
         /**
-         * Load a serialized store under [salt]. Any
-         * corruption yields an empty store (fail-closed,
-         * never throws, never partially trusts the file).
-         * A different salt than the one that wrote the file
-         * loads structurally but matches no future prefix:
-         * affinity reads `0.0` until re-learned.
+         * Load a serialized store under [salt] as of
+         * [nowMs]. Any corruption yields an empty store
+         * (fail-closed, never throws, never partially
+         * trusts the file), including a `t` beyond
+         * [nowMs] + clock skew or negative [nowMs]; the
+         * `t` bound also keeps `epochHour * HOUR_MS` from
+         * overflowing. A different salt than the one that
+         * wrote the file loads structurally but matches no
+         * future prefix: affinity reads `0.0` until
+         * re-learned.
          */
         fun fromSerialized(
             salt: ByteArray,
             text: String,
+            nowMs: Long,
             blockedKeys: Set<String> = emptySet(),
         ): DikcizQueryPriorStore {
             val empty = DikcizQueryPriorStore(salt, blockedKeys)
+            if (nowMs < 0L) return empty
             val parsed = QueryJsonParser(text).parse() ?: return empty
             val (epochHour, keys, bucketRows) = parsed
+            if (epochHour > Long.MAX_VALUE / HOUR_MS ||
+                epochHour > nowMs / HOUR_MS + MAX_CLOCK_SKEW_HOURS
+            ) {
+                return empty
+            }
             if (keys.toSet().size != keys.size) return empty
             if (bucketRows.size > MAX_PREFIX_BUCKETS) return empty
+            // Every dictionary key must be learnable, even
+            // an unreferenced one, as in the graph engine:
+            // a blocked/malformed/non-canonical key anywhere
+            // rejects the whole file.
+            if (keys.any { !empty.isLearnable(it) }) return empty
             val baseMs = epochHour * HOUR_MS
             if (baseMs < 0L) return empty
             val store = DikcizQueryPriorStore(salt, blockedKeys)
