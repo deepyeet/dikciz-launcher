@@ -997,6 +997,11 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         var downY = 0f
         var armed = false
         var dragging = false
+        // Set when the gesture is cancelled (system cancel
+        // or a second finger) so the remaining finger's
+        // release cannot launch, pop up or commit (P2.3-X1).
+        // Cleared on the next down.
+        var cancelled = false
         var highlighted: DropTarget? = null
 
         fun clearHighlight() {
@@ -1020,6 +1025,9 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         }
 
         tile.setOnLongClickListener {
+            if (cancelled) {
+                return@setOnLongClickListener true
+            }
             // Locked/safe: still arm so release-still opens the
             // app popup (editing disabled there); drag-move
             // below stays gated on editingEnabled.
@@ -1037,9 +1045,13 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                     downY = event.rawY
                     armed = false
                     dragging = false
+                    cancelled = false
                     false
                 }
                 MotionEvent.ACTION_MOVE -> {
+                    if (cancelled) {
+                        return@setOnTouchListener false
+                    }
                     if (editingEnabled && armed && !dragging &&
                         (abs(event.rawX - downX) > touchSlop ||
                             abs(event.rawY - downY) > touchSlop)
@@ -1072,7 +1084,16 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                         false
                     }
                 }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                MotionEvent.ACTION_UP,
+                MotionEvent.ACTION_CANCEL,
+                MotionEvent.ACTION_POINTER_DOWN,
+                -> {
+                    // A cancel or a second finger commits
+                    // nothing, whatever state the tile is in
+                    // (P2.3-X1); the pure decision table is
+                    // categoryTileReleaseOutcome. Cleanup is
+                    // identical for every ending: tile back in
+                    // place, highlight gone, intercept released.
                     val wasDragging = dragging
                     val wasArmed = armed
                     val target = if (wasDragging) {
@@ -1080,35 +1101,60 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                     } else {
                         null
                     }
+                    val outcome = if (cancelled) {
+                        CategoryTileReleaseOutcome.Nothing
+                    } else {
+                        categoryTileReleaseOutcome(
+                            event = when (event.actionMasked) {
+                                MotionEvent.ACTION_UP ->
+                                    CategoryTileReleaseEvent.Up
+                                MotionEvent.ACTION_POINTER_DOWN ->
+                                    CategoryTileReleaseEvent.SecondFinger
+                                else -> CategoryTileReleaseEvent.Cancel
+                            },
+                            dragging = wasDragging,
+                            held = wasArmed,
+                            overCategory = target != null,
+                            editingEnabled = editingEnabled,
+                        )
+                    }
                     view.translationX = 0f
                     view.translationY = 0f
                     view.alpha = 1f
                     clearHighlight()
                     armed = false
                     dragging = false
+                    if (event.actionMasked != MotionEvent.ACTION_UP) {
+                        cancelled = true
+                    }
                     parent?.requestDisallowInterceptTouchEvent(false)
-                    when {
-                        wasDragging && target != null -> {
-                            onMove(
-                                entry,
-                                if (target.section.isUngrouped) {
-                                    null
-                                } else {
-                                    target.section.categoryId
-                                },
-                            )
+                    when (outcome) {
+                        CategoryTileReleaseOutcome.MoveToCategory -> {
+                            // target is non-null here: the
+                            // decision required a chip under
+                            // the finger.
+                            target?.let { dropTarget ->
+                                onMove(
+                                    entry,
+                                    if (dropTarget.section.isUngrouped) {
+                                        null
+                                    } else {
+                                        dropTarget.section.categoryId
+                                    },
+                                )
+                            }
                             true
                         }
-                        wasDragging -> true
-                        wasArmed -> {
+                        CategoryTileReleaseOutcome.OpenAppPopup -> {
                             onTileMenu(entry, tile)
                             true
                         }
-                        event.actionMasked == MotionEvent.ACTION_UP -> {
+                        CategoryTileReleaseOutcome.Launch -> {
                             onLaunch(entry)
                             true
                         }
-                        else -> false
+                        CategoryTileReleaseOutcome.Nothing ->
+                            wasDragging || wasArmed
                     }
                 }
                 else -> false
