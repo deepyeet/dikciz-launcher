@@ -1008,29 +1008,36 @@ internal object DikcizSurfaceSplits {
                 DikcizSurfaceTraceGenerator.generate(seed, family)
             }
         }
-        val framesByTrace = traces.map { surfaceFrames(it) }
-        val byDesign = SurfaceDesign.entries.associateWith { design ->
-            traces.indices.map { index ->
-                DikcizSurfaceReplay.runFrames(
-                    framesByTrace[index],
+        // Per trace, frames discarded before the next: holding
+        // all 30 traces' snapshots at once OOMs the full unit
+        // suite's heap even though the standalone gate fits.
+        val byDesign = SurfaceDesign.entries.associateWith {
+            mutableListOf<SurfaceTraceMetrics>()
+        }
+        val variants = SURFACE_VARIANTS.keys.associateWith {
+            mutableListOf<SurfaceTraceMetrics>()
+        }
+        for (trace in traces) {
+            val frames = surfaceFrames(trace)
+            for (design in SurfaceDesign.entries) {
+                byDesign.getValue(design) += DikcizSurfaceReplay.runFrames(
+                    frames,
                     design,
                     SurfaceReplayOptions(),
-                    traces[index].installTimeMs.size,
+                    trace.installTimeMs.size,
                 )
             }
-        }
-        val variants = SURFACE_VARIANTS.mapValues { (_, options) ->
-            traces.indices.map { index ->
-                val frames = if (options.usageAccess) {
-                    framesByTrace[index]
+            for ((name, options) in SURFACE_VARIANTS) {
+                val variantFrames = if (options.usageAccess) {
+                    frames
                 } else {
-                    surfaceFrames(traces[index], usageAccess = false)
+                    surfaceFrames(trace, usageAccess = false)
                 }
-                DikcizSurfaceReplay.runFrames(
-                    frames,
+                variants.getValue(name) += DikcizSurfaceReplay.runFrames(
+                    variantFrames,
                     SurfaceDesign.DESIGN,
                     options,
-                    traces[index].installTimeMs.size,
+                    trace.installTimeMs.size,
                 )
             }
         }
