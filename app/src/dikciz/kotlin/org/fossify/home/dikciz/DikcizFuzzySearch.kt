@@ -230,6 +230,14 @@ internal object DikcizFuzzySearch {
 
     private const val NO_MATCH = Int.MIN_VALUE / 2
 
+    // Winning channel of one term, for the deferred detail.
+    private const val TERM_SEQUENCE = 0
+    private const val TERM_INITIALISM = 1
+    private const val TERM_WINDOW = 2
+
+    // Prefix reachability: one slot per edit layer (0..2).
+    private const val REACH_LAYERS = 3
+
     // Compiled once: terms() runs per keystroke.
     private val WHITESPACE = Regex("\\s+")
 
@@ -347,6 +355,13 @@ internal object DikcizFuzzySearch {
 
         val isEmpty: Boolean
             get() = queryTerms.isEmpty()
+
+        // Per-query memo of the weight-free catalog score by
+        // alias term (NO_MATCH = rejected). The catalog repeats
+        // a small vocabulary across many packages.
+        private val catalogTermMemo by lazy(
+            LazyThreadSafetyMode.NONE,
+        ) { HashMap<String, Int>() }
 
         /** Sum of per-term minimum scores for this query. */
         val minimumScore: Int =
@@ -467,15 +482,28 @@ internal object DikcizFuzzySearch {
         private fun catalogTermScore(
             alias: DikcizCatalogAliasEntry,
         ): Int? {
-            val term = alias.term
             if (queryTerms.size == 1 && queryTerms[0].length == 1) {
                 return null
             }
+            // Only the weight bonus depends on anything but the
+            // term and this query, so it stays outside the memo.
+            val unweighted = catalogTermMemo.getOrPut(alias.term) {
+                unweightedCatalogScore(alias.term) ?: NO_MATCH
+            }
+            return if (unweighted == NO_MATCH) {
+                null
+            } else {
+                unweighted + weightBonus(alias.weight)
+            }
+        }
+
+        /** [catalogTermScore] of [term] before the weight bonus. */
+        private fun unweightedCatalogScore(term: String): Int? {
             if (term.length == 2) {
                 return if (
                     trimmedQuery.equals(term, ignoreCase = true)
                 ) {
-                    56 + ALIAS_EXACT_BONUS + weightBonus(alias.weight)
+                    56 + ALIAS_EXACT_BONUS
                 } else {
                     null
                 }
@@ -497,7 +525,7 @@ internal object DikcizFuzzySearch {
                     ALIAS_PREFIX_BONUS
                 else -> 0
             }
-            return total + phraseBonus + weightBonus(alias.weight)
+            return total + phraseBonus
         }
 
         private fun catalogQueryTermScore(
@@ -516,15 +544,22 @@ internal object DikcizFuzzySearch {
                 ) {
                     return null
                 }
-                return scoreTerms(listOf(queryTerm), aliasTerm, scratch)
+                return singleTermScore(queryTerm, aliasTerm)
             }
             if (!wordStartAnchored(queryTerm, aliasTerm)) return null
-            val score = scoreTerms(
-                listOf(queryTerm), aliasTerm, scratch,
-            ) ?: return null
+            val score = singleTermScore(queryTerm, aliasTerm)
+                ?: return null
             val floor = if (queryTerm.length >= 5) 60 else 52
             return if (score >= floor) score else null
         }
+
+        private fun singleTermScore(
+            queryTerm: String,
+            aliasTerm: String,
+        ): Int? = scoreTerm(
+            queryTerm, aliasTerm, isPackage = false,
+            strict = false, scratch, detailed = false,
+        )
 
         private fun wordStartAnchored(
             queryTerm: String,
@@ -974,12 +1009,24 @@ internal object DikcizFuzzySearch {
         var matchedDetailRows: Array<IntArray>? = null
         var bestDetailRows: Array<IntArray>? = null
         var initialsIndex: IntArray = IntArray(16)
+
+        // True while [bonuses] holds the label (not package)
+        // bonuses of the target scoreTerm is working on.
+        var labelBonusesReady: Boolean = false
+
+        // Edit layer of the last sequence/initialism best.
+        var bestLayer: Int = 0
+
+        // Earliest target end per (query prefix, edit layer);
+        // see editsReachable.
+        val reach: IntArray =
+            IntArray((MAX_QUERY_TERM_LENGTH + 1) * REACH_LAYERS)
         val initialismDp: IntArray =
             IntArray((MAX_QUERY_TERM_LENGTH + 1) * 2)
         var initialismDetail: IntArray? = null
 
         // Last detailed term result, written by scoreTerm when
-        // detailed=true (cold path only).
+        // detailed=true (explain and strength checks only).
         var detailEditPenalty: Int = 0
         var detailCaseAdjustment: Int = 0
         var detailEditCount: Int = 0
@@ -1005,6 +1052,7 @@ internal object DikcizFuzzySearch {
             if (targetLength <= stride) return
             while (stride < targetLength) stride *= 2
             bonuses = IntArray(stride)
+            labelBonusesReady = false
             matchedRows = Array(3) { IntArray(3 * stride) }
             bestRows = Array(3) { IntArray(3 * stride) }
             if (matchedDetailRows != null) {
@@ -1026,6 +1074,15 @@ internal object DikcizFuzzySearch {
                 windowDetail =
                     IntArray((MAX_QUERY_TERM_LENGTH + 1) * 30)
             }
+        }
+
+        /** Fill [bonuses] for [target] (stride already ensured). */
+        fun fillBonuses(target: String, isPackage: Boolean) {
+            if (!isPackage && labelBonusesReady) return
+            for (j in target.indices) {
+                bonuses[j] = boundaryBonus(target, j, isPackage)
+            }
+            labelBonusesReady = !isPackage
         }
 
         fun ensureInitialsCapacity(count: Int) {
@@ -1130,63 +1187,73 @@ internal object DikcizFuzzySearch {
         val multiUpper = upperCount >= 2
         val activeCase = multiUpper ||
             (upperCount == 1 && !term[0].isUpperCase())
-        val sequence = scoreSequence(
+        // Channels run score-only here; detail is derived below
+        // for the winner of a passing term only.
+        scratch.labelBonusesReady = false
+        var best = scoreSequence(
             term, target, isPackage, strict, multiUpper,
-            activeCase, scratch, detailed,
+            activeCase, scratch, detailed = false,
         )
-        val sequencePenalty = scratch.detailEditPenalty
-        val sequenceCase = scratch.detailCaseAdjustment
-        val sequenceEdits = scratch.detailEditCount
-        val initialism = if (isPackage) {
-            NO_MATCH
-        } else {
-            scoreInitialism(
+        var channel = TERM_SEQUENCE
+        var layer = scratch.bestLayer
+        if (!isPackage) {
+            val initialism = scoreInitialism(
                 term, target, strict, multiUpper, activeCase,
-                scratch, detailed,
+                scratch, detailed = false,
             )
-        }
-        var best = sequence
-        var bestPenalty = sequencePenalty
-        var bestCase = sequenceCase
-        var bestEdits = sequenceEdits
-        var bestInitialism = false
-        var bestWindow = false
-        if (initialism != NO_MATCH &&
-            (best == NO_MATCH || initialism > best)
-        ) {
-            best = initialism
-            bestPenalty = scratch.detailEditPenalty
-            bestCase = scratch.detailCaseAdjustment
-            bestEdits = scratch.detailEditCount
-            bestInitialism = true
+            if (initialism != NO_MATCH &&
+                (best == NO_MATCH || initialism > best)
+            ) {
+                best = initialism
+                channel = TERM_INITIALISM
+                layer = scratch.bestLayer
+            }
         }
         // Window channel: label/text only (never package), and
         // never in strict mode (it is a >= 2-edit channel).
         if (!isPackage && !strict && term.length >= 3) {
             val window = scoreWindow(
                 term, target, multiUpper, activeCase, scratch,
-                detailed,
+                detailed = false,
             )
             if (window != NO_MATCH &&
                 (best == NO_MATCH || window > best)
             ) {
                 best = window
-                bestPenalty = scratch.detailEditPenalty
-                bestCase = scratch.detailCaseAdjustment
-                bestEdits = scratch.detailEditCount
-                bestInitialism = false
-                bestWindow = true
+                channel = TERM_WINDOW
             }
-        }
-        if (detailed) {
-            scratch.detailEditPenalty = bestPenalty
-            scratch.detailCaseAdjustment = bestCase
-            scratch.detailEditCount = bestEdits
-            scratch.detailInitialism = bestInitialism
-            scratch.detailWindow = bestWindow
         }
         if (best == NO_MATCH || best < minTermScore(term.length)) {
             return null
+        }
+        if (detailed) {
+            scratch.detailInitialism = channel == TERM_INITIALISM
+            scratch.detailWindow = channel == TERM_WINDOW
+            // Edit layer 0 is closed (only exact matches feed
+            // it), and without active case every caseDelta is 0:
+            // the winner's detail is then all zeros.
+            if (channel != TERM_WINDOW && !activeCase && layer == 0) {
+                scratch.detailEditPenalty = 0
+                scratch.detailCaseAdjustment = 0
+                scratch.detailEditCount = 0
+            } else {
+                // Same DP, same tie order: only the winning
+                // channel is replayed with detail tracking.
+                when (channel) {
+                    TERM_SEQUENCE -> scoreSequence(
+                        term, target, isPackage, strict, multiUpper,
+                        activeCase, scratch, detailed = true,
+                    )
+                    TERM_INITIALISM -> scoreInitialism(
+                        term, target, strict, multiUpper,
+                        activeCase, scratch, detailed = true,
+                    )
+                    else -> scoreWindow(
+                        term, target, multiUpper, activeCase,
+                        scratch, detailed = true,
+                    )
+                }
+            }
         }
         return best
     }
@@ -1258,12 +1325,18 @@ internal object DikcizFuzzySearch {
         if (targetLength == 0 || termLength - edits > targetLength) {
             return NO_MATCH
         }
-        if (!passesPrefilter(term, target, edits)) return NO_MATCH
+        if (!passesPrefilter(term, target, edits, scratch)) {
+            return NO_MATCH
+        }
         scratch.ensureStride(targetLength)
         val stride = scratch.stride
+        scratch.fillBonuses(target, isPackage)
         val bonuses = scratch.bonuses
-        for (j in 0 until targetLength) {
-            bonuses[j] = boundaryBonus(target, j, isPackage)
+        if (edits == 0 && !detailed) {
+            scratch.bestLayer = 0
+            return scoreExactSequence(
+                term, target, multiUpper, activeCase, scratch,
+            )
         }
         val tight = termLength == 3
         // Leading fat-finger slip gate, hoisted out of the DP.
@@ -1634,6 +1707,7 @@ internal object DikcizFuzzySearch {
             ?.get(termLength % 3)
         var best = NO_MATCH
         var bestDetail = 0
+        var bestLayer = 0
         // Edit layers ascending: ties keep fewer edits, then the
         // earliest ending position.
         for (e in 0..edits) {
@@ -1642,10 +1716,12 @@ internal object DikcizFuzzySearch {
                 val value = finalMatched[rowBase + j]
                 if (value > best) {
                     best = value
+                    bestLayer = e
                     if (detailed) bestDetail = finalDetail!![rowBase + j]
                 }
             }
         }
+        scratch.bestLayer = bestLayer
         if (detailed && best != NO_MATCH) {
             unpackDetail(scratch, bestDetail)
         }
@@ -1653,15 +1729,90 @@ internal object DikcizFuzzySearch {
     }
 
     /**
-     * O(n) pre-filter. Zero-edit terms need a plain subsequence;
-     * edit terms count query chars with no keyboard neighbor (or
-     * exact off-layout presence) in the target — each such miss
-     * needs an edit, so more misses than the budget cannot match.
+     * Score-only [scoreSequence] for a zero edit budget: the
+     * same recurrence with every edit transition (all require
+     * e >= 1) removed, on one row updated in place. Row i
+     * starts at column i - 1 (earlier cells cannot align i
+     * chars). Caller has filled [DpScratch.bonuses].
+     */
+    private fun scoreExactSequence(
+        term: String,
+        target: String,
+        multiUpper: Boolean,
+        activeCase: Boolean,
+        scratch: DpScratch,
+    ): Int {
+        val termLength = term.length
+        val targetLength = target.length
+        val bonuses = scratch.bonuses
+        val matched = scratch.matchedRows[0]
+        val bestRow = scratch.bestRows[0]
+        var best = NO_MATCH
+        for (i in 1..termLength) {
+            val queryChar = term[i - 1]
+            val queryLower = queryChar.lowercaseChar()
+            val first = i - 1
+            // Row i-1 at column j-1, saved before overwrite.
+            var diagonalMatched = NO_MATCH
+            var diagonalBest = NO_MATCH
+            if (i > 1) {
+                diagonalMatched = matched[first - 1]
+                diagonalBest = bestRow[first - 1]
+            }
+            var run = NO_MATCH
+            for (j in first until targetLength) {
+                var cell = NO_MATCH
+                val targetChar = target[j]
+                if (targetChar.lowercaseChar() == queryLower) {
+                    val deltaCase = caseDelta(
+                        queryChar, targetChar, multiUpper, activeCase,
+                    )
+                    if (i == 1) {
+                        cell = leadingGapPenalty(j) + SCORE_MATCH +
+                            bonuses[j] * BONUS_FIRST_CHAR_MULTIPLIER +
+                            deltaCase
+                    } else {
+                        if (diagonalMatched > NO_MATCH / 2) {
+                            cell = diagonalMatched + SCORE_MATCH +
+                                maxOf(bonuses[j], BONUS_CONSECUTIVE) +
+                                deltaCase
+                        }
+                        if (diagonalBest > NO_MATCH / 2) {
+                            cell = maxOf(
+                                cell,
+                                diagonalBest + SCORE_GAP_START +
+                                    SCORE_MATCH + bonuses[j] + deltaCase,
+                            )
+                        }
+                    }
+                }
+                if (i > 1) {
+                    diagonalMatched = matched[j]
+                    diagonalBest = bestRow[j]
+                }
+                run = if (run > NO_MATCH / 2) {
+                    maxOf(cell, run + SCORE_GAP_EXTENSION)
+                } else {
+                    cell
+                }
+                matched[j] = cell
+                bestRow[j] = run
+                if (i == termLength && cell > best) best = cell
+            }
+        }
+        return best
+    }
+
+    /**
+     * Pre-filter. Zero-edit terms need a plain subsequence; edit
+     * terms need an in-order alignment within the budget
+     * ([editsReachable]).
      */
     private fun passesPrefilter(
         term: String,
         target: String,
         edits: Int,
+        scratch: DpScratch,
     ): Boolean {
         if (edits == 0) {
             var targetIndex = 0
@@ -1680,25 +1831,148 @@ internal object DikcizFuzzySearch {
             }
             return true
         }
-        var targetMask = 0L
-        for (targetChar in target) {
-            targetMask = targetMask or
-                DikcizKeyboardDistance.charBit(targetChar)
-        }
-        val tight = term.length == 3
-        var misses = 0
-        for (queryChar in term) {
-            val neighbors = DikcizKeyboardDistance.neighborMask(
-                queryChar, tight,
-            )
-            if (neighbors and targetMask == 0L &&
-                !target.contains(queryChar, ignoreCase = true)
-            ) {
-                misses++
-                if (misses > edits) return false
+        return term.length > MAX_QUERY_TERM_LENGTH ||
+            editsReachable(term, target, edits, scratch)
+    }
+
+    /**
+     * Necessary condition for a non-[NO_MATCH] [scoreSequence]:
+     * `reach[i][e]` is the earliest target index at which the
+     * first i term chars can end using exactly e edits, over a
+     * superset of the DP's transitions (gap, lookahead, radius
+     * and word-initial restrictions are all dropped). Every
+     * transition only needs the predecessor to end early enough,
+     * so the earliest end dominates. By induction every finite
+     * DP cell (i, e, j) has `reach[i][e] <= j`; hence no
+     * reachable end for the whole term means no DP result.
+     * `target.length` marks "unreachable".
+     */
+    private fun editsReachable(
+        term: String,
+        target: String,
+        edits: Int,
+        scratch: DpScratch,
+    ): Boolean {
+        val none = target.length
+        val reach = scratch.reach
+        // Empty prefix: ends before index 0, with zero edits.
+        reach[0] = -1
+        reach[1] = none
+        reach[2] = none
+        for (i in 1..term.length) {
+            val queryLower = term[i - 1].lowercaseChar()
+            for (e in 0..edits) {
+                // Exact match after the prefix.
+                var end = firstExact(
+                    target, queryLower,
+                    reach[(i - 1) * REACH_LAYERS + e] + 1,
+                )
+                if (e >= 1) {
+                    end = earliestEditEnd(term, target, i, e, end, reach)
+                }
+                reach[i * REACH_LAYERS + e] = end
             }
         }
-        return true
+        for (e in 0..edits) {
+            if (reach[term.length * REACH_LAYERS + e] < none) return true
+        }
+        return false
+    }
+
+    /**
+     * [editsReachable] step for the edit transitions into
+     * prefix length [i] at layer [e] >= 1: the earliest of
+     * [exactEnd], duplication/insertion, substitution,
+     * transposition and the leading slip.
+     */
+    private fun earliestEditEnd(
+        term: String,
+        target: String,
+        i: Int,
+        e: Int,
+        exactEnd: Int,
+        reach: IntArray,
+    ): Int {
+        val queryLower = term[i - 1].lowercaseChar()
+        var end = exactEnd
+        val prior = reach[(i - 1) * REACH_LAYERS + e - 1]
+        if (prior < target.length) {
+            // Duplication / insertion: the end stays put.
+            if (i >= 2) end = minOf(end, prior)
+            end = firstSubstitute(
+                target, queryLower, term.length == 3, prior + 1, end,
+            )
+        }
+        if (i >= 2) {
+            end = firstSwap(
+                target, queryLower, term[i - 2].lowercaseChar(),
+                reach[(i - 2) * REACH_LAYERS + e - 1] + 2, end,
+            )
+        }
+        // Leading slip: term[1] matches anywhere.
+        if (i == 2 && e == 1) {
+            end = minOf(end, firstExact(target, queryLower, 0))
+        }
+        return end
+    }
+
+    /** First substitutable index in [from] until [end], else [end]. */
+    private fun firstSubstitute(
+        target: String,
+        queryLower: Char,
+        tight: Boolean,
+        from: Int,
+        end: Int,
+    ): Int {
+        var j = from
+        while (j < end) {
+            if (DikcizKeyboardDistance.substitutionPenalty(
+                    queryLower, target[j].lowercaseChar(), tight,
+                ) > 0
+            ) {
+                return j
+            }
+            j++
+        }
+        return end
+    }
+
+    /**
+     * First index j in [from] until [end] where the target reads
+     * [queryLower], [previousLower] at j-1, j (the two term
+     * chars swapped), else [end]. [from] is at least 1.
+     */
+    private fun firstSwap(
+        target: String,
+        queryLower: Char,
+        previousLower: Char,
+        from: Int,
+        end: Int,
+    ): Int {
+        var j = from
+        while (j < end) {
+            if (target[j - 1].lowercaseChar() == queryLower &&
+                target[j].lowercaseChar() == previousLower
+            ) {
+                return j
+            }
+            j++
+        }
+        return end
+    }
+
+    /** First index >= [from] matching, else `target.length`. */
+    private fun firstExact(
+        target: String,
+        queryLower: Char,
+        from: Int,
+    ): Int {
+        var j = from
+        while (j < target.length) {
+            if (target[j].lowercaseChar() == queryLower) return j
+            j++
+        }
+        return target.length
     }
 
     /**
@@ -1722,9 +1996,14 @@ internal object DikcizFuzzySearch {
         }
         scratch.ensureInitialsCapacity(target.length)
         var initialCount = 0
+        val bonusesReady = scratch.labelBonusesReady
         for (j in target.indices) {
             if (target[j].isLetterOrDigit() &&
-                boundaryBonus(target, j, isPackage = false) > 0
+                (if (bonusesReady) {
+                    scratch.bonuses[j]
+                } else {
+                    boundaryBonus(target, j, isPackage = false)
+                }) > 0
             ) {
                 scratch.initialsIndex[initialCount] = j
                 initialCount++
@@ -1739,7 +2018,23 @@ internal object DikcizFuzzySearch {
         val dpDetail = scratch.initialismDetail
         var best = NO_MATCH
         var bestDetail = 0
+        var bestLayer = 0
         for (start in 0..initialCount - termLength) {
+            // One edit covers at most two mismatched positions
+            // (a swap; a substitution covers one), so more
+            // mismatches than 2 * edits cannot reach the end.
+            var mismatches = 0
+            var idxProbe = 0
+            while (idxProbe < termLength && mismatches <= 2 * edits) {
+                if (term[idxProbe].lowercaseChar() !=
+                    target[scratch.initialsIndex[start + idxProbe]]
+                        .lowercaseChar()
+                ) {
+                    mismatches++
+                }
+                idxProbe++
+            }
+            if (mismatches > 2 * edits) continue
             dp.fill(NO_MATCH, 0, (termLength + 1) * 2)
             dp[0] = -4 * start
             if (detailed) {
@@ -1855,12 +2150,14 @@ internal object DikcizFuzzySearch {
                 val value = dp[termLength * 2 + e]
                 if (value > best) {
                     best = value
+                    bestLayer = e
                     if (detailed) {
                         bestDetail = dpDetail!![termLength * 2 + e]
                     }
                 }
             }
         }
+        scratch.bestLayer = bestLayer
         if (detailed && best != NO_MATCH) {
             unpackDetail(scratch, bestDetail)
         }
@@ -1915,9 +2212,6 @@ internal object DikcizFuzzySearch {
         }
         scratch.ensureStride(n)
         val bonuses = scratch.bonuses
-        for (j in 0 until n) {
-            bonuses[j] = boundaryBonus(target, j, isPackage = false)
-        }
         val maxSubs = when (m) {
             3, 4 -> 2
             5, 6 -> 3
@@ -1933,7 +2227,16 @@ internal object DikcizFuzzySearch {
         val dpDetail = scratch.windowDetail
         var best = NO_MATCH
         var bestDetail = 0
+        val maxSubsAccepted = minOf(maxSubs, m - minExact)
         for (start in 0..n - m) {
+            if (!windowFeasible(
+                    term, target, start, maxSubsAccepted, maxTransps,
+                )
+            ) {
+                continue
+            }
+            // Bonuses are filled only once a start survives.
+            scratch.fillBonuses(target, isPackage = false)
             if (m == 3 && bonuses[start] < BONUS_CAMEL_CASE) {
                 continue
             }
@@ -2235,6 +2538,84 @@ internal object DikcizFuzzySearch {
             unpackDetail(scratch, bestDetail)
         }
         return best
+    }
+
+    /**
+     * Necessary conditions for the window DP at [start] to
+     * reach an accepted end state, from the alignment shape: a
+     * path is exact positions, single substitutions, and at most
+     * [maxTransps] two-position pair units (swap, or swap with
+     * one substitution), accepted only with subs + transps >= 2
+     * and subs <= [maxSubs] (cap and minimum-exact combined).
+     * "Bad" positions (mismatched, outside the radius) can only
+     * sit inside the pair unit. Never rejects a viable start.
+     */
+    private fun windowFeasible(
+        term: String,
+        target: String,
+        start: Int,
+        maxSubs: Int,
+        maxTransps: Int,
+    ): Boolean {
+        val m = term.length
+        val tight = m == 3
+        val pairSlots = 2 * maxTransps
+        var mismatches = 0
+        var bad = 0
+        var firstBad = 0
+        var lastBad = 0
+        for (k in 0 until m) {
+            val queryLower = term[k].lowercaseChar()
+            val targetLower = target[start + k].lowercaseChar()
+            if (queryLower == targetLower) continue
+            mismatches++
+            if (windowPenalty(tight, queryLower, targetLower) <= 0) {
+                if (bad == 0) firstBad = k
+                lastBad = k
+                bad++
+            }
+            // Mismatches: at most maxSubs singles + the pair.
+            if (bad > pairSlots || mismatches > maxSubs + pairSlots) {
+                return false
+            }
+        }
+        // All-exact windows: no path has >= 2 edits (a pair unit
+        // always mismatches at least one of its own offsets).
+        if (mismatches == 0) return false
+        // Without a pair unit every mismatch is a substitution,
+        // so 2 <= mismatches <= maxSubs and none may be bad.
+        if (bad == 0 && mismatches in 2..maxSubs) return true
+        if (maxTransps == 0) return false
+        return pairUnitFits(
+            term, target, start, bad, firstBad, lastBad,
+        )
+    }
+
+    /**
+     * Some pair unit (u, u+1) must cover every bad position of
+     * the window and needs at least one crosswise exact match
+     * (both swap shapes and both swap+substitution shapes have
+     * one).
+     */
+    private fun pairUnitFits(
+        term: String,
+        target: String,
+        start: Int,
+        bad: Int,
+        firstBad: Int,
+        lastBad: Int,
+    ): Boolean {
+        for (u in 0 until term.length - 1) {
+            if (bad > 0 && (firstBad < u || lastBad > u + 1)) continue
+            if (term[u].lowercaseChar() ==
+                target[start + u + 1].lowercaseChar() ||
+                term[u + 1].lowercaseChar() ==
+                target[start + u].lowercaseChar()
+            ) {
+                return true
+            }
+        }
+        return false
     }
 
     /** Window DP state index: 30 states per consumed length. */

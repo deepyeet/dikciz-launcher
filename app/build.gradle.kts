@@ -266,6 +266,7 @@ tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
         "dikciz.eval.writeSnapshot",
         "dikciz.eval.verboseHeldOut",
         "dikciz.eval.recordedAtCommit",
+        "lat1.printHashes",
     )) {
         System.getProperty(name)?.let { value ->
             systemProperty(name, value)
