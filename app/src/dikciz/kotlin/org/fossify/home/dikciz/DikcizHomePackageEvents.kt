@@ -35,6 +35,9 @@ import org.fossify.home.dikciz.DikcizHomeActivity.Companion.REASON_ACTIVITY_UNAV
  * not a home return.
  */
 internal fun DikcizHomeActivity.pruneDisplayedPackage(packageName: String) {
+    // Search inputs lose the package now, not when the
+    // serial loader removal lands (AN-W1a).
+    searchWiring.prunePackage(packageName)
     lastFrecencyScores = lastFrecencyScores - packageName
     lastFrecencyPins = lastFrecencyPins - packageName
     lastContextByPackage =
@@ -140,6 +143,7 @@ internal fun DikcizHomeActivity.prewarmCatalogue(
 ) {
     val generation = synchronized(appCatalogueLock) {
         cachedLaunchableApps?.let { cached ->
+            refreshSearchWiring(appCatalogueGeneration, cached)
             if (onLoaded != null) {
                 val captured = appCatalogueGeneration
                 mainHandler.post {
@@ -166,7 +170,12 @@ internal fun DikcizHomeActivity.prewarmCatalogue(
         cataloguePrewarmGeneration = appCatalogueGeneration
         appCatalogueGeneration
     }
-    catalogueExecutor.execute {
+    // A rejected executor (activity destroying) must
+    // still deliver this generation's callbacks with the
+    // pruned snapshot, never orphan them (AN-W1a). The
+    // function-level detekt suppression covers the catch.
+    try {
+        catalogueExecutor.execute {
         try {
             // SecurityException is already mapped to
             // empty inside launchableApps; any other
@@ -201,6 +210,15 @@ internal fun DikcizHomeActivity.prewarmCatalogue(
                     }
                 }
             }
+            // AN-W1a: catalog + new-install inputs from
+            // this union catalogue (snapshot fallback on
+            // load failure, never a wiped catalog). Queued
+            // on the same serial executor, generation-
+            // guarded at publish.
+            refreshSearchWiring(
+                generation,
+                applications.ifEmpty { catalogueForDisplay() },
+            )
             // Warm icon caches off the main thread so
             // first home render / Frequent fill is
             // cache hits, not per-tile decode+encode.
@@ -220,6 +238,32 @@ internal fun DikcizHomeActivity.prewarmCatalogue(
             synchronized(appCatalogueLock) {
                 if (cataloguePrewarmGeneration == generation) {
                     cataloguePrewarmGeneration = null
+                }
+            }
+        }
+        }
+    } catch (exception: RuntimeException) {
+        dikcizLogger.warn(
+            EVENT_APP_CATALOGUE_LOAD_REJECTED,
+            mapOf(
+                FIELD_ERROR_CLASS to
+                    exception::class.java.simpleName,
+            ),
+        )
+        val callbacks = synchronized(appCatalogueLock) {
+            if (cataloguePrewarmGeneration == generation) {
+                cataloguePrewarmGeneration = null
+            }
+            cataloguePrewarmCallbacks
+                .remove(generation).orEmpty()
+        }
+        if (callbacks.isNotEmpty()) {
+            val delivered = catalogueForDisplay()
+            mainHandler.post {
+                if (!isDestroyed && !isFinishing &&
+                    generation == appCatalogueGeneration
+                ) {
+                    callbacks.forEach { it(delivered) }
                 }
             }
         }
@@ -284,6 +328,15 @@ internal fun DikcizHomeActivity.refreshDrawerMetadata(
             // this zero-churn.
             lastContextByPackage = context
             pushCategoriesSearchInputs()
+            pushDrawerSearchInputs()
+            if (searchWiring.snapshot.generation !=
+                appCatalogueGeneration
+            ) {
+                refreshSearchWiring(
+                    appCatalogueGeneration,
+                    catalogueForDisplay(),
+                )
+            }
             if (appDrawerInitialized() && appDrawer.isOpen) {
                 // Setting scores re-applies the query.
                 appDrawer.frecencyPins = pins
@@ -418,14 +471,12 @@ internal fun DikcizHomeActivity.onProfilePackageEvent(
         }
     }
     // Bind the displayed snapshot now (no synchronous
-    // catalogue reload on the main looper); prewarm
-    // refills off-main and rebinds fresh.
+    // catalogue reload on the main looper). The bind
+    // self-prewarms when the cache is cold and rebinds
+    // once on landing; an explicit second prewarm here
+    // bound twice per package event (AN-W1a).
+    if (removed) searchWiring.prunePackage(packageName)
     bindCategoriesWidgets(adoptNewOrder = true)
-    prewarmCatalogue { fresh ->
-        bindCategoriesWidgets(
-            adoptNewOrder = true, catalogue = fresh,
-        )
-    }
     refreshDock(userInitiated = true)
     notifyHtmlWidgetsPackageChange()
 }
@@ -607,3 +658,254 @@ internal fun dikcizLauncherAppsPackageCallback(
         }
     }
 
+
+/**
+ * AN-W1a search wiring: catalog aliases + new-install
+ * decay into drawer/categories search. Mechanics only;
+ * no alias-recall claim (AN-PR1b sealed held-out failed
+ * 2/10, claim wording is E6's). Candidates come from
+ * Unit A's union catalogue; loads/changes run on the one
+ * serial catalogue executor and land under
+ * `appCatalogueGeneration` through [dikcizScanLanding],
+ * so a load started before an uninstall is dropped and
+ * cannot bring the app back. No new receiver: package
+ * events arrive through the existing receiver and
+ * LauncherApps callback in this file's callers.
+ */
+internal data class DikcizSearchWiringSnapshot(
+    val catalogAliasesByPackage:
+        Map<String, List<DikcizCatalogAliasEntry>> = emptyMap(),
+    val newInstallFacts: List<DikcizNewInstallTracker.Fact> =
+        emptyList(),
+    val launcherFirstRunMs: Long = 0L,
+    val generation: Int = -1,
+)
+
+internal class DikcizCatalogSearchWiring(
+    private val executor: java.util.concurrent.Executor,
+    private val loader: DikcizAssetAliasCatalogLoader,
+    private val firstInstallMs: (String) -> Long,
+    private val launcherFirstRunMs: () -> Long,
+    private val launchEvents: () -> List<DikcizLaunchEvent>,
+    private val currentGeneration: () -> Int,
+    private val nowMs: () -> Long = System::currentTimeMillis,
+    private val onSnapshotChanged: () -> Unit = {},
+) {
+    @Volatile
+    var snapshot: DikcizSearchWiringSnapshot =
+        DikcizSearchWiringSnapshot()
+        private set
+
+    /**
+     * Queue a catalog load pruned to [catalogue] (the
+     * union catalogue) plus new-install facts for its
+     * personal-profile packages, then publish one
+     * snapshot. Both tasks run on the serial executor in
+     * order; generation is rechecked immediately before
+     * publishing, so a move during fact computation
+     * drops the result (the newer event republishes).
+     */
+    fun refresh(
+        generation: Int,
+        catalogue: List<DikcizLaunchableApp>,
+    ) {
+        val basePackages = catalogue
+            .map { DikcizAliasCatalog.basePackageName(it.packageName) }
+            .toSet()
+        val personalPackages = catalogue
+            .filter {
+                it.userSerialNumber ==
+                    AppTargetKey.PERSONAL_USER_SERIAL
+            }
+            .map { it.packageName }
+            .toSet()
+        loader.loadAsync(basePackages)
+        executor.execute {
+            if (dikcizScanLanding(
+                    generation, currentGeneration(),
+                ) == DikcizScanLanding.DropStale
+            ) {
+                return@execute
+            }
+            val now = nowMs()
+            val launcherFirstRun = launcherFirstRunMs()
+            val fresh = personalPackages.mapNotNull { pkg ->
+                val installedAt = firstInstallMs(pkg)
+                val ageMinutes = (now - installedAt) / 60_000.0
+                if (installedAt <= launcherFirstRun ||
+                    ageMinutes < 0.0 ||
+                    ageMinutes >
+                    DikcizNewInstallTracker.SEARCH_WINDOW_MINUTES
+                ) {
+                    null
+                } else {
+                    pkg to installedAt
+                }
+            }
+            val events = if (fresh.isEmpty()) {
+                emptyList()
+            } else {
+                launchEvents()
+            }
+            val published = DikcizSearchWiringSnapshot(
+                catalogAliasesByPackage =
+                    loader.installedSnapshot(),
+                newInstallFacts = fresh.map { (pkg, at) ->
+                    DikcizNewInstallTracker.Fact(
+                        packageName = pkg,
+                        firstInstallMs = at,
+                        launchesSinceInstall =
+                            DikcizNewInstallTracker
+                                .launchesSinceInstall(
+                                    events, pkg, at,
+                                ),
+                    )
+                },
+                launcherFirstRunMs = launcherFirstRun,
+                generation = generation,
+            )
+            // Recheck after fact computation: an uninstall
+            // landing mid-refresh already pruned the
+            // displayed snapshot; publishing the stale
+            // snapshot now would resurrect the package in
+            // search inputs. The newer event republishes.
+            if (dikcizScanLanding(
+                    generation, currentGeneration(),
+                ) == DikcizScanLanding.DropStale
+            ) {
+                return@execute
+            }
+            snapshot = published
+            onSnapshotChanged()
+        }
+    }
+
+    /**
+     * Synchronous displayed-input prune on uninstall:
+     * the package leaves search inputs now, while the
+     * loader's own removal queues serially behind any
+     * in-flight load so it cannot resurrect there either.
+     */
+    fun prunePackage(packageName: String) {
+        loader.onPackageRemoved(packageName)
+        val base = DikcizAliasCatalog.basePackageName(packageName)
+        snapshot = snapshot.copy(
+            catalogAliasesByPackage =
+                snapshot.catalogAliasesByPackage - base,
+            newInstallFacts = snapshot.newInstallFacts
+                .filter { it.packageName != packageName },
+        )
+    }
+
+    /**
+     * Search-input fragment at [nowMs]. The catalog half
+     * is gated by `catalogAliasesEnabled` alone; the
+     * new-install half has no key until SURF-CFG and is
+     * wired on (its planned default).
+     */
+    fun inputs(
+        catalogAliasesEnabled: Boolean,
+        nowMs: Long,
+    ): Pair<
+        Map<String, List<DikcizCatalogAliasEntry>>,
+        Map<String, Double>,
+        > {
+        val current = snapshot
+        return DikcizAliasCatalog.gatedAliases(
+            catalogAliasesEnabled,
+            current.catalogAliasesByPackage,
+        ) to DikcizNewInstallTracker.decayByPackage(
+            current.newInstallFacts,
+            current.launcherFirstRunMs,
+            nowMs,
+        )
+    }
+}
+
+/**
+ * Per-activity wiring on the activity's serial catalogue
+ * executor. First-run guard without a new file: the
+ * launcher's own `firstInstallTime` — apps installed at
+ * or before the launcher itself never bulk-boost, and
+ * upgrades keep the original install time.
+ */
+internal fun DikcizHomeActivity.createSearchWiring():
+    DikcizCatalogSearchWiring {
+    val appContext = applicationContext
+    fun installTime(packageName: String): Long =
+        runCatching {
+            appContext.packageManager
+                .getPackageInfo(packageName, NO_PACKAGE_FLAGS)
+                .firstInstallTime
+        }.getOrDefault(0L)
+    return DikcizCatalogSearchWiring(
+        executor = catalogueExecutor,
+        loader = DikcizAssetAliasCatalogLoader(
+            readAsset = {
+                appContext.assets
+                    .open(DikcizAliasCatalog.ASSET_PATH)
+                    .bufferedReader()
+                    .use { it.readText() }
+            },
+            executor = catalogueExecutor,
+        ),
+        firstInstallMs = ::installTime,
+        launcherFirstRunMs = { installTime(packageName) },
+        launchEvents = {
+            DikcizLaunchEventLog.read(appContext)
+        },
+        currentGeneration = { appCatalogueGeneration },
+        onSnapshotChanged = {
+            mainHandler.post {
+                if (!isDestroyed && !isFinishing) {
+                    pushCategoriesSearchInputs()
+                    pushDrawerSearchInputs()
+                }
+            }
+        },
+    )
+}
+
+/** Refresh wiring from a landed union catalogue. */
+internal fun DikcizHomeActivity.refreshSearchWiring(
+    generation: Int,
+    catalogue: List<DikcizLaunchableApp>,
+) {
+    if (catalogue.isEmpty()) return
+    // Same generation already published with a catalog:
+    // do not re-parse the asset on cache-hit prewarms.
+    val current = searchWiring.snapshot
+    if (current.generation == generation &&
+        current.catalogAliasesByPackage.isNotEmpty()
+    ) {
+        return
+    }
+    runCatching { searchWiring.refresh(generation, catalogue) }
+}
+
+/** Merge the wiring fragment into categories inputs. */
+internal fun DikcizHomeActivity.withSearchWiring(
+    inputs: DikcizAppSearchInputs,
+): DikcizAppSearchInputs {
+    val (catalog, newInstall) = searchWiring.inputs(
+        catalogAliasesEnabled = homeConfiguration
+            ?.frecency?.catalogAliasesEnabled ?: true,
+        nowMs = System.currentTimeMillis(),
+    )
+    return inputs.copy(
+        catalogAliasesByPackage = catalog,
+        newInstallDecayByPackage = newInstall,
+    )
+}
+
+/** Push the wiring fragment to the drawer, if built. */
+internal fun DikcizHomeActivity.pushDrawerSearchInputs() {
+    if (!appDrawerInitialized()) return
+    val (catalog, newInstall) = searchWiring.inputs(
+        catalogAliasesEnabled = homeConfiguration
+            ?.frecency?.catalogAliasesEnabled ?: true,
+        nowMs = System.currentTimeMillis(),
+    )
+    appDrawer.catalogAliasesByPackage = catalog
+    appDrawer.newInstallDecayByPackage = newInstall
+}

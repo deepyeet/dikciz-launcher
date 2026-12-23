@@ -137,6 +137,49 @@ internal object DikcizNewInstallTracker {
         )
         .firstOrNull()
 
+    /** One fresh install's raw facts (AN-W1a wiring). */
+    internal data class Fact(
+        val packageName: String,
+        val firstInstallMs: Long,
+        val launchesSinceInstall: Int,
+    )
+
+    /**
+     * Launch count since install from the owner launch
+     * log. Only owner-UI launches are recorded there, so
+     * launches from other launchers do not shorten the
+     * boost; the time window still bounds it.
+     */
+    fun launchesSinceInstall(
+        events: List<DikcizLaunchEvent>,
+        packageName: String,
+        firstInstallMs: Long,
+    ): Int = events.count { event ->
+        event.packageName == packageName &&
+            event.timestampMilliseconds >= firstInstallMs
+    }
+
+    /**
+     * Decay map for search inputs at [nowMs], from facts
+     * captured earlier: decay is recomputed at read time
+     * so it ages correctly between catalogue refreshes,
+     * and expired/exhausted installs drop out. No switch
+     * here: `newInstallBoostEnabled` arrives with
+     * SURF-CFG; until then the wired default is on,
+     * matching that key's planned default.
+     */
+    fun decayByPackage(
+        facts: List<Fact>,
+        launcherFirstRunMs: Long,
+        nowMs: Long,
+    ): Map<String, Double> = facts.mapNotNull { fact ->
+        val decay = decayFromTimestamps(
+            fact.firstInstallMs, launcherFirstRunMs, nowMs,
+            fact.launchesSinceInstall,
+        )
+        if (decay > 0.0) fact.packageName to decay else null
+    }.toMap()
+
     /** Explainability label, e.g. `Installed 5m ago`. */
     fun whyLabel(ageMinutes: Double): String =
         "Installed ${max(0, ageMinutes.toInt())}m ago"

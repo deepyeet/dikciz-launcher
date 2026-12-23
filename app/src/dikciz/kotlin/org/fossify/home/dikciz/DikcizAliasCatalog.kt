@@ -109,11 +109,15 @@ internal object DikcizAliasCatalog {
                 "unsupported schemaVersion $schema",
             )
         }
+        // Hard allowlist (AN-W1a): a runtime asset may
+        // narrow the 2-char set, never widen it past the
+        // compiled {ai, pw, tv, qr}.
         val allowlist = root.optJSONArray("shortAliasAllowlist")
             ?.let { array ->
                 (0 until array.length())
                     .mapNotNull { array.optString(it).takeIf(String::isNotEmpty) }
                     .toSet()
+                    .intersect(SHORT_ALIAS_ALLOWLIST)
             } ?: SHORT_ALIAS_ALLOWLIST
         val entries = root.optJSONArray("entries")
             ?: return ParseResult(
@@ -188,6 +192,18 @@ internal object DikcizAliasCatalog {
      * package set: only the installed subset is retained in
      * RAM (the raw JSON is dropped by the caller).
      */
+    /**
+     * The single gate between the loaded catalog and
+     * search (AN-W1a): `catalogAliasesEnabled` alone
+     * decides. Off means no catalog aliases reach any
+     * search surface, whatever the loader holds.
+     */
+    fun gatedAliases(
+        catalogAliasesEnabled: Boolean,
+        byPackage: Map<String, List<DikcizCatalogAliasEntry>>,
+    ): Map<String, List<DikcizCatalogAliasEntry>> =
+        if (catalogAliasesEnabled) byPackage else emptyMap()
+
     fun pruneToInstalled(
         byPackage: Map<String, List<DikcizCatalogAliasEntry>>,
         installedBasePackages: Set<String>,
@@ -202,9 +218,13 @@ internal object DikcizAliasCatalog {
  * package-added the single new package is looked up
  * asynchronously and the immutable map is swapped atomically;
  * on package-removed the key drops in RAM with zero IO.
- * Host wiring (Activity lifecycle + package receiver) lands
- * with P5b Surface Integration; this class is pure-JVM
- * testable through the [readAsset] seam.
+ * Every mutation (load, add, remove) runs on the one
+ * serial [executor] in call order (AN-W1a), so a load
+ * started before an uninstall cannot resurrect the
+ * package: the queued removal lands after it. Host
+ * wiring subscribes through `DikcizHomePackageEvents.kt`
+ * (no new receiver); this class stays pure-JVM testable
+ * through the [readAsset] seam.
  */
 internal class DikcizAssetAliasCatalogLoader(
     private val readAsset: () -> String,
@@ -261,7 +281,14 @@ internal class DikcizAssetAliasCatalogLoader(
 
     fun onPackageRemoved(packageName: String) {
         val base = DikcizAliasCatalog.basePackageName(packageName)
-        installed.updateAndGet { current -> current - base }
+        // Serial with loads/adds, never synchronous: a
+        // removal racing a queued load must land after
+        // that load, not before it (AN-W1a). Callers that
+        // need the package gone from displayed search
+        // inputs immediately prune their snapshot too.
+        executor.execute {
+            installed.updateAndGet { current -> current - base }
+        }
     }
 
     // detekt: host asset read may fail with any exception type; loader contract is fail-safe EMPTY + one warning

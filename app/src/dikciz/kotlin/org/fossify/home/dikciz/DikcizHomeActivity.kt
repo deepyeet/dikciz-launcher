@@ -118,13 +118,12 @@ class DikcizHomeActivity : Activity() {
             if (plan.pruneDisplayedPackage) {
                 pruneDisplayedPackage(packageName)
             }
-            // Refill off-main, then rebind categories from
-            // the fresh catalogue; the synchronous bind
-            // above used the pruned snapshot only.
-            prewarmCatalogue { fresh ->
-                bindCategoriesWidgets(
-                    adoptNewOrder = true, catalogue = fresh,
-                )
+            // Bind once per event (AN-W1a): prune binds
+            // self-prewarm; added/changed bind on landing.
+            if (!plan.pruneDisplayedPackage) {
+                prewarmCatalogue { fresh ->
+                    bindCategoriesWidgets(true, fresh)
+                }
             }
             refreshHomeAppTiles(packageName)
             configureLauncherControl()
@@ -474,6 +473,8 @@ class DikcizHomeActivity : Activity() {
         Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "dikciz-catalogue").apply { isDaemon = true }
         }
+    // AN-W1a search wiring, on the catalogue executor.
+    internal val searchWiring by lazy { createSearchWiring() }
     internal var cataloguePrewarmGeneration: Int? = null
     // Post-load rebinds by catalogue generation (package
     // events bind the pruned snapshot first, refill after).
@@ -3789,6 +3790,7 @@ class DikcizHomeActivity : Activity() {
 
     internal fun renderConfiguration(refreshAssets: Boolean = false) {
         val configuration = homeConfiguration ?: return
+        pushDrawerSearchInputs() // toggle reaches open drawer
         DikcizRuntimeState.publishProfile(
             DikcizProfiles.activeProfile(configuration).id,
         )
@@ -9561,6 +9563,13 @@ class DikcizHomeActivity : Activity() {
                     conditionalRanking =
                         configuration.frecency
                             .providerConditionalRanking,
+                    // Owner only; MCP label-only, tier 6 same.
+                    catalogAliasesByPackage = searchWiring
+                        .inputs(
+                            configuration.frecency
+                                .catalogAliasesEnabled,
+                            System.currentTimeMillis(),
+                        ).first,
                     tagsByPackage = configuration.frecency.tags,
                     notesByPackage = configuration.frecency.notes,
                     smartGroups = configuration.frecency.smartGroups,
@@ -10369,7 +10378,7 @@ class DikcizHomeActivity : Activity() {
     private fun currentCategoriesSearchInputs():
         DikcizAppSearchInputs {
         val frecency = homeConfiguration?.frecency
-        return DikcizAppSearchInputs(
+        return withSearchWiring(DikcizAppSearchInputs(
             scoresByPackage = lastFrecencyScores,
             pinIndexByPackage = lastFrecencyPins,
             contextByPackage = lastContextByPackage,
@@ -10379,7 +10388,7 @@ class DikcizHomeActivity : Activity() {
             aliasesByToken = frecency?.let { config ->
                 searchAliasesByToken(config.aliases)
             } ?: emptyMap(),
-        )
+        ))
     }
 
     /** Owner tags/notes text per package, as drawer search. */
@@ -12099,6 +12108,7 @@ class DikcizHomeActivity : Activity() {
         appDrawer.frecencyScores = emptyMap()
         appDrawer.frecencyPins = emptyMap()
         appDrawer.searchAliases = frecency?.aliases ?: emptyMap()
+        pushDrawerSearchInputs() // gated snapshot, not stale maps
         appDrawer.extraTextByPackage = frecency?.let { config ->
             searchExtraTextByPackage(config)
         } ?: emptyMap()
