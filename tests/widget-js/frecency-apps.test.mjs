@@ -75,6 +75,16 @@ assert.match(css, /\.group-chip\{[^}]*min-height:48px/);
 assert.match(css, /\.chip-preview\{display:flex;flex-direction:row;justify-content:flex-start;gap:4px\}/);
 assert.match(css, /\.chip-icon-img\{width:18px;height:18px/);
 assert.doesNotMatch(css, /\.chip-icon\{[^}]*width:26px/);
+// CF1 review fix: preview icons queue at 30px (60px
+// fetched), not their 18px render size, and a batch
+// is sized from its largest job — the size-blind
+// cache must not serve a 48px preview fetch to 44px
+// grid tiles.
+assert.match(script, /const PREVIEW_ICON_QUEUE_PX = 30;/);
+assert.match(script,
+    /queueIcon\(component, showIcon,\s*PREVIEW_ICON_QUEUE_PX\)/);
+assert.match(script,
+    /Math\.max\(\.\.\.jobs\.map\(job => job\.icon \|\| 48\)\)/);
 
 class El {
     constructor(tag = "div") {
@@ -575,6 +585,17 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
     assert.equal(selected(), -1, "dead zone + hysteresis: no row yet");
     moveTo(w, slide(27, 120));
     assert.equal(selected(), 0, "27px down selects first row, x ignored");
+    // CF1 review fix: rows are listbox options and
+    // aria-selected follows the scrub selection, so
+    // TalkBack can speak the row label + state.
+    assert.equal(w.byId.letters.role, "listbox",
+        "filter list is a listbox");
+    assert.ok(chips().every(c => c.role === "option"),
+        "every row is an option");
+    assert.equal(chips()[0]["aria-selected"], "true",
+        "selected row aria-selected");
+    assert.equal(chips()[1]["aria-selected"], "false",
+        "unselected row not aria-selected");
     moveTo(w, slide(56, 700));
     assert.equal(selected(), 0, "56px still first row (next at 57)");
     moveTo(w, slide(57));
@@ -1035,6 +1056,10 @@ const up = (w, point) => pointer(w, "pointerup", point.x, point.y);
     assert.ok(preview.children.every(
         icon => icon.tagName === "img" && icon.width === 18),
         "preview icons are 18px images");
+    assert.equal(finance.role, "option",
+        "row carries a name-bearing role for TalkBack");
+    assert.equal(finance["aria-selected"], "false",
+        "row starts unselected");
     assert.equal(finance["aria-label"],
         "Finance, 5 apps, including Bank, Cards, Tax",
         "TalkBack label: category, count, first members");

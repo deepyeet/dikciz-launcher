@@ -1705,7 +1705,19 @@
             return;
         }
         const waiters = iconWaiters.get(component);
-        if (waiters) { waiters.push(showIcon); return; }
+        if (waiters) {
+            waiters.push(showIcon);
+            // A larger waiter (grid tile joining a
+            // preview-queued icon) raises the queued
+            // job's size so the cached image is not
+            // stuck at the smaller request.
+            const queued = iconQueue.find(
+                job => job.component === component);
+            if (queued) {
+                queued.icon = Math.max(queued.icon || 0, icon || 0);
+            }
+            return;
+        }
         const failedAt = iconFailedAt.get(component) || 0;
         if (Date.now() - failedAt < 300000) return;
         iconWaiters.set(component, [showIcon]);
@@ -1733,8 +1745,13 @@
         }
         if (!jobs.length) return;
         iconBatchInFlight = true;
+        // Size the batch from its largest job, not its
+        // first: the cache is keyed by component only,
+        // so a small first job (18px preview) would
+        // otherwise cache a 48px image that later
+        // serves 44px grid tiles.
         const sizePixels = Math.min(96, Math.max(48,
-            (jobs[0].icon || 48) * 2));
+            Math.max(...jobs.map(job => job.icon || 48)) * 2));
         const finish = () => {
             iconBatchInFlight = false;
             for (const job of jobs) {
@@ -1851,6 +1868,13 @@
     // list build from the existing icon cache/queue; no
     // extra host round trip beyond the queued icons.
     const PREVIEW_ICONS = 4;
+    // Preview icons render at 18px but queue at 30
+    // (the old representative size, 60px fetched):
+    // the icon cache is size-blind, so a preview-first
+    // fetch at 18 would cache a 48px image and serve
+    // it soft to 44px grid tiles. 60px downscales
+    // cleanly to the row.
+    const PREVIEW_ICON_QUEUE_PX = 30;
     function previewLabel(group) {
         const names = group.preview.slice(0, 3)
             .map(item => item.label).filter(Boolean);
@@ -1963,6 +1987,12 @@
     const FILTER_HYSTERESIS = 7;
     const FILTER_CENTRE = 12;
     let groupChips = [];
+    // The rows are options in a listbox so the
+    // aria-label (category, count, first members) is
+    // name-bearing for TalkBack; on a role-less span
+    // it is name-prohibited and may never be spoken.
+    lettersBox.setAttribute("role", "listbox");
+    lettersBox.setAttribute("aria-label", "Categories");
     function rebuildChips() {
         groups = computeGroups();
         for (const chip of groupChips) {
@@ -1972,6 +2002,8 @@
             const chip = document.createElement("span");
             chip.className = "group-chip";
             chip.dataset.group = group.label;
+            chip.setAttribute("role", "option");
+            chip.setAttribute("aria-selected", "false");
             // List row (CF1): category name first, then a
             // start-aligned row of up to four tiny member
             // icons. Representative/count detail stays on
@@ -2007,7 +2039,8 @@
                 if (iconCache.has(component)) {
                     showIcon(iconCache.get(component));
                 } else {
-                    queueIcon(component, showIcon, 18);
+                    queueIcon(component, showIcon,
+                        PREVIEW_ICON_QUEUE_PX);
                 }
             }
             chip.title = "Like " + group.label + " (" +
@@ -2024,6 +2057,7 @@
     // instead of hiding under the thumb pad.
     const thumbMarker = document.createElement("span");
     thumbMarker.className = "filter-thumb";
+    thumbMarker.setAttribute("aria-hidden", "true");
     lettersBox.append(thumbMarker);
     let gesturePointerId = null;
     let gestureOrigin = null;
@@ -2079,6 +2113,8 @@
             const selected = index === selectedIndex;
             chip.classList.toggle("selected", selected);
             chip.dataset.selected = selected ? "true" : "false";
+            chip.setAttribute("aria-selected",
+                selected ? "true" : "false");
         });
         thumbMarker.style.left = (gestureOrigin.x - 18) + "px";
         thumbMarker.style.top = Math.max(8, Math.min(

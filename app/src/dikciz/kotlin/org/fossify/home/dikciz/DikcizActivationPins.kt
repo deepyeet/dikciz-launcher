@@ -129,6 +129,13 @@ internal object DikcizActivationPins {
             "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
         ),
         "frecency-apps" to setOf(
+            // CF1 review fix: filter rows are listbox
+            // options with aria-selected (TalkBack can
+            // speak the label), preview icons queue at
+            // 30px and batches size from the largest
+            // job so the size-blind cache stays sharp
+            // for grid tiles.
+            "00c77f8ecf98351b74f52c1bd6dfccc93ff961b1909b2b214981704cc10f893d",
             // CF1: category filter rows show a start-aligned
             // preview row of up to four tiny member icons
             // under the category name, replacing the single

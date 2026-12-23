@@ -841,10 +841,14 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                 setColor(DikcizUiStyle.SURFACE)
             }
             val mini = dp(BUBBLE_MINI_ICON_DP)
-            // CF1: 4dp gap between the 18dp mini icons
-            // (2dp margin each side), same token as the
-            // HTML filter preview row.
-            val miniGap = dp(DikcizCategoryPreview.GAP_DP / 2)
+            // CF1 review fix: no margins between the
+            // minis here. The 4dp gap token belongs to
+            // the HTML filter row; as margins it grows
+            // the 2x2 block from 36dp to 44dp and the
+            // icons paint outside the fixed 50dp oval
+            // (children are not clipped to it). The
+            // un-margined block keeps the original
+            // tangent-in-circle geometry.
             previewEntries
                 .chunked(PREVIEW_COLUMNS)
                 .forEach { entries ->
@@ -856,14 +860,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                                     LinearLayout.LayoutParams(
                                         mini,
                                         mini,
-                                    ).apply {
-                                        setMargins(
-                                            miniGap,
-                                            miniGap,
-                                            miniGap,
-                                            miniGap,
-                                        )
-                                    }
+                                    )
                                 scaleType = ImageView.ScaleType.FIT_CENTER
                                 // Bubble carries the TalkBack
                                 // label; minis are decoration.
