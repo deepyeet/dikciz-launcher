@@ -1,6 +1,7 @@
 package org.fossify.home.dikciz
 
 import kotlin.math.roundToInt
+import org.json.JSONObject
 
 /**
  * P4-T5a: WCAG AA contrast checker for theme tokens
@@ -28,6 +29,16 @@ import kotlin.math.roundToInt
  * A translucent background needs the opaque backdrop it
  * renders over; without one the pair fails as unprovable
  * instead of being measured against an invented colour.
+ *
+ * Theme documents are read through the production codecs
+ * ([themePairs]): colours are the production `#RRGGBB` /
+ * `#RRGGBBAA` spelling (alpha last, as
+ * [DikcizStyleCodec] validates and the style renderer
+ * renders), required theme fields are required, opacity
+ * multiplies the colour's own alpha as the renderer does,
+ * and an unknown field anywhere fails instead of being
+ * silently unchecked — a new theme token must add its
+ * pairs here in the same change that adds the field.
  */
 internal enum class ThemePairKind {
     Text,
@@ -193,14 +204,18 @@ internal object DikcizThemeContrast {
     }
 
     /**
-     * Parses `#RRGGBB` or `#AARRGGBB` (theme JSON spelling).
-     * Anything else throws: a theme colour the checker
-     * cannot read must fail loudly, never default.
+     * Parses the production theme spelling `#RRGGBB` or
+     * `#RRGGBBAA` (alpha LAST, matching [DikcizStyleCodec]
+     * validation and the style renderer's CSS-colour
+     * parsing) into an ARGB int. Anything else throws: a
+     * theme colour the checker cannot read must fail
+     * loudly, never default. Reading the 8-digit form as
+     * `#AARRGGBB` would silently swap red and alpha.
      */
     fun parseHexColor(value: String): Int {
         val hex = value.removePrefix("#")
         require(value.startsWith("#") && (hex.length == 6 || hex.length == 8)) {
-            "theme colour is not #RRGGBB or #AARRGGBB: $value"
+            "theme colour is not #RRGGBB or #RRGGBBAA: $value"
         }
         val parsed = hex.toLongOrNull(16)
             ?: throw IllegalArgumentException(
@@ -209,7 +224,157 @@ internal object DikcizThemeContrast {
         return if (hex.length == 6) {
             (parsed or OPAQUE_MASK.toLong()).toInt()
         } else {
-            parsed.toInt()
+            val rgb = (parsed ushr RGBA_ALPHA_SHIFT).toInt()
+            val alpha = (parsed and CHANNEL_MASK.toLong()).toInt()
+            (alpha shl ALPHA_SHIFT) or rgb
+        }
+    }
+
+    /**
+     * Multiplies a colour's own alpha by [opacity], as
+     * the style renderer does when rendering a widget
+     * background (`alpha * opacity`, truncated): a
+     * `#RRGGBBAA` surface at opacity 0.5 renders at half
+     * its stated alpha, not at alpha 0.5. Replacing the
+     * alpha instead would overstate the surface's
+     * opacity and the contrast measured over it.
+     */
+    fun applyOpacity(argb: Int, opacity: Double): Int {
+        require(opacity.isFinite() && opacity in 0.0..1.0) {
+            "opacity must be 0 through 1: $opacity"
+        }
+        val alpha = (alphaOf(argb) * opacity).toInt()
+            .coerceIn(0, OPAQUE_ALPHA)
+        return (alpha shl ALPHA_SHIFT) or (argb and RGB_MASK)
+    }
+
+    /**
+     * The colour pairs a theme document renders, read
+     * through the production codecs so the checker sees
+     * exactly what the launcher renders: required fields
+     * are required (no defaults invented here), unknown
+     * fields at any level throw [HomeConfigException]
+     * (a new token cannot slip in unchecked), the widget
+     * surface alpha is its colour alpha multiplied by
+     * its opacity, and a wallpaper backdrop — whose
+     * pixels the checker cannot know — fails as
+     * unprovable instead of being measured against the
+     * background colour alone.
+     */
+    fun themePairs(themeID: String, document: JSONObject): List<ThemeColorPair> {
+        requireOnlyThemeKeys(themeID, document)
+        val launcher = DikcizLauncherBackgroundCodec.parseRequired(
+            document,
+            "theme.$themeID",
+        )
+        if (launcher.wallpaper != null) {
+            throw HomeConfigException(
+                "theme.$themeID.background.wallpaper makes " +
+                    "contrast unprovable against a known backdrop",
+            )
+        }
+        val style = DikcizStyleCodec.parseRequiredThemeWidgetStyle(
+            document,
+            "theme.$themeID",
+        )
+        val launcherBackground = parseHexColor(launcher.color)
+        // The production codec requires every field read
+        // below in a theme; requireNotNull keeps that a
+        // loud failure here if the codec ever loosens,
+        // instead of a defaulted colour passing unchecked.
+        val widgetBackground = applyOpacity(
+            parseHexColor(
+                requireNotNull(style.background?.color) {
+                    "theme.$themeID.widgetStyle.background.color is required"
+                },
+            ),
+            requireNotNull(style.background?.opacity) {
+                "theme.$themeID.widgetStyle.background.opacity is required"
+            },
+        )
+        val border = parseHexColor(
+            requireNotNull(style.border?.color) {
+                "theme.$themeID.widgetStyle.border.color is required"
+            },
+        )
+        val text = parseHexColor(
+            requireNotNull(style.text?.color) {
+                "theme.$themeID.widgetStyle.text.color is required"
+            },
+        )
+        val textSizeSp = requireNotNull(style.text?.sizeSP) {
+            "theme.$themeID.widgetStyle.text.sizeSp is required"
+        }.toFloat()
+        fun pair(
+            name: String,
+            foreground: Int,
+            background: Int,
+            kind: ThemePairKind,
+            sizeSp: Float = ThemeColorPair.DEFAULT_TEXT_SP,
+            backdrop: Int? = null,
+        ) = ThemeColorPair(
+            name = name,
+            foregroundArgb = foreground,
+            backgroundArgb = background,
+            kind = kind,
+            sizeSp = sizeSp,
+            backdropArgb = backdrop,
+        )
+        return listOf(
+            pair(
+                "textOnWidget", text, widgetBackground,
+                ThemePairKind.Text, textSizeSp, launcherBackground,
+            ),
+            pair(
+                "textOnLauncherBackground", text, launcherBackground,
+                ThemePairKind.Text, textSizeSp,
+            ),
+            pair(
+                "reasonLineOnWidget", text, widgetBackground,
+                ThemePairKind.ReasonLine,
+                ThemeColorPair.REASON_LINE_SP, launcherBackground,
+            ),
+            pair(
+                "reasonLineOnLauncherBackground", text,
+                launcherBackground, ThemePairKind.ReasonLine,
+                ThemeColorPair.REASON_LINE_SP,
+            ),
+            pair(
+                "borderOnWidget", border, widgetBackground,
+                ThemePairKind.Icon,
+                backdrop = launcherBackground,
+            ),
+            pair(
+                "borderOnLauncherBackground", border,
+                launcherBackground, ThemePairKind.Icon,
+            ),
+        )
+    }
+
+    /**
+     * Top-level theme fields the checker knows how to
+     * prove. Anything else — a new token section added
+     * by T5b — fails here until its pairs are enumerated
+     * in [themePairs]; missing required fields fail in
+     * the production codecs below.
+     */
+    private fun requireOnlyThemeKeys(themeID: String, document: JSONObject) {
+        val iterator = document.keys()
+        while (iterator.hasNext()) {
+            val key = iterator.next()
+            if (key !in THEME_KEYS) {
+                throw HomeConfigException(
+                    "theme.$themeID has an unknown field: $key " +
+                        "(enumerate its contrast pairs)",
+                )
+            }
+        }
+        for (key in THEME_KEYS) {
+            if (!document.has(key) || document.isNull(key)) {
+                throw HomeConfigException(
+                    "theme.$themeID.$key is required",
+                )
+            }
         }
     }
 
@@ -220,7 +385,16 @@ internal object DikcizThemeContrast {
     private const val RED_SHIFT = 16
     private const val GREEN_SHIFT = 8
     private const val BLUE_SHIFT = 0
+    /** Bits below RGB in the `#RRGGBBAA` spelling. */
+    private const val RGBA_ALPHA_SHIFT = 8
     private const val CHANNEL_MASK = 0xFF
+    private const val RGB_MASK = 0x00FFFFFF
     private const val OPAQUE_ALPHA = 0xFF
     private const val OPAQUE_MASK = 0xFF000000.toInt()
+    private val THEME_KEYS = setOf(
+        "version",
+        "title",
+        DikcizLauncherBackgroundCodec.BACKGROUND_KEY,
+        DikcizStyleCodec.THEME_WIDGET_STYLE_KEY,
+    )
 }

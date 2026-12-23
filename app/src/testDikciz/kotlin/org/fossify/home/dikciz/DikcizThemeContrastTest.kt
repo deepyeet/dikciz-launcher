@@ -230,9 +230,18 @@ class DikcizThemeContrastTest {
             0xFF101318.toInt(),
             DikcizThemeContrast.parseHexColor("#101318"),
         )
+        // Production spelling is #RRGGBBAA, alpha last
+        // (DikcizStyleCodec / style renderer): #10131880
+        // is rgb 101318 at alpha 80, never AARRGGBB.
         assertEquals(
             0x80101318.toInt(),
-            DikcizThemeContrast.parseHexColor("#80101318"),
+            DikcizThemeContrast.parseHexColor("#10131880"),
+        )
+        // Asymmetric digits pin the byte order: reading
+        // this as #AARRGGBB would give 0x11223344.
+        assertEquals(
+            0x44112233.toInt(),
+            DikcizThemeContrast.parseHexColor("#11223344"),
         )
         for (bad in listOf("101318", "#10131", "#1013180", "#GGGGGG", "")) {
             try {
@@ -246,12 +255,14 @@ class DikcizThemeContrastTest {
     }
 
     /**
-     * Every bundled theme asset, enumerated from disk:
-     * text and the 10 sp reason line on the widget surface
-     * and on the launcher background, the border as the
-     * non-text/icon token on both. A theme file added by
-     * T5b is picked up here; new token fields in the JSON
-     * must add their pairs here in the same change.
+     * Every bundled theme asset, enumerated from disk and
+     * read through the production codecs
+     * ([DikcizThemeContrast.themePairs]): text and the
+     * 10 sp reason line on the widget surface and on the
+     * launcher background, the border as the non-text/icon
+     * token on both. A theme file added by T5b is picked
+     * up here; a new token field in the JSON fails as an
+     * unknown field until its pairs are enumerated.
      */
     @Test
     fun everyBundledThemePassesAa() {
@@ -271,78 +282,21 @@ class DikcizThemeContrastTest {
         )
         for (file in files) {
             val themeID = file.nameWithoutExtension
-            val document = JSONObject(file.readText())
-            val launcherBackground = DikcizThemeContrast.parseHexColor(
-                document.getJSONObject("background").getString("color"),
+            val pairs = DikcizThemeContrast.themePairs(
+                themeID,
+                JSONObject(file.readText()),
             )
-            val widgetStyle = document.getJSONObject("widgetStyle")
-            val widgetBackgroundJson =
-                widgetStyle.getJSONObject("background")
-            var widgetBackground = DikcizThemeContrast.parseHexColor(
-                widgetBackgroundJson.getString("color"),
-            )
-            // Opacity below 1 makes the surface translucent
-            // over the launcher background (the backdrop).
-            val opacity = widgetBackgroundJson.optDouble("opacity", 1.0)
-            if (opacity < 1.0) {
-                val alpha = (opacity * 255).toInt()
-                    .coerceIn(0, 255)
-                widgetBackground =
-                    (alpha shl 24) or (widgetBackground and 0x00FFFFFF)
-            }
-            val border = DikcizThemeContrast.parseHexColor(
-                widgetStyle.getJSONObject("border").getString("color"),
-            )
-            val textJson = widgetStyle.getJSONObject("text")
-            val text = DikcizThemeContrast.parseHexColor(
-                textJson.getString("color"),
-            )
-            val textSizeSp = textJson.optDouble(
-                "sizeSp",
-                ThemeColorPair.DEFAULT_TEXT_SP.toDouble(),
-            ).toFloat()
-            val pairs = listOf(
-                pair(
-                    name = "textOnWidget",
-                    foreground = text,
-                    background = widgetBackground,
-                    sizeSp = textSizeSp,
-                    backdrop = launcherBackground,
+            assertEquals(
+                "$themeID pair names",
+                listOf(
+                    "textOnWidget",
+                    "textOnLauncherBackground",
+                    "reasonLineOnWidget",
+                    "reasonLineOnLauncherBackground",
+                    "borderOnWidget",
+                    "borderOnLauncherBackground",
                 ),
-                pair(
-                    name = "textOnLauncherBackground",
-                    foreground = text,
-                    background = launcherBackground,
-                    sizeSp = textSizeSp,
-                ),
-                pair(
-                    name = "reasonLineOnWidget",
-                    foreground = text,
-                    background = widgetBackground,
-                    kind = ThemePairKind.ReasonLine,
-                    sizeSp = ThemeColorPair.REASON_LINE_SP,
-                    backdrop = launcherBackground,
-                ),
-                pair(
-                    name = "reasonLineOnLauncherBackground",
-                    foreground = text,
-                    background = launcherBackground,
-                    kind = ThemePairKind.ReasonLine,
-                    sizeSp = ThemeColorPair.REASON_LINE_SP,
-                ),
-                pair(
-                    name = "borderOnWidget",
-                    foreground = border,
-                    background = widgetBackground,
-                    kind = ThemePairKind.Icon,
-                    backdrop = launcherBackground,
-                ),
-                pair(
-                    name = "borderOnLauncherBackground",
-                    foreground = border,
-                    background = launcherBackground,
-                    kind = ThemePairKind.Icon,
-                ),
+                pairs.map { it.name },
             )
             val failures = DikcizThemeContrast.checkTheme(themeID, pairs)
             assertTrue(
@@ -351,18 +305,184 @@ class DikcizThemeContrastTest {
                 failures.isEmpty(),
             )
             println(
-                "theme $themeID: ${pairs.size} pairs pass AA " +
-                    "(text %.2f:1 on widget)".format(
-                        LauncherDesignTokens.contrastRatio(
-                            text,
-                            DikcizThemeContrast.compositeOver(
-                                widgetBackground,
-                                launcherBackground,
-                            ),
-                        ),
-                    ),
+                "theme $themeID: ${pairs.size} pairs pass AA",
             )
         }
+    }
+
+    private fun themeDocument(
+        widgetBackgroundColor: String = "#1C2532",
+        widgetOpacity: Double = 1.0,
+    ) = JSONObject(
+        """
+        {
+          "version": 1,
+          "title": "Synthetic",
+          "background": { "color": "#101318" },
+          "widgetStyle": {
+            "background": {
+              "color": "$widgetBackgroundColor",
+              "opacity": $widgetOpacity
+            },
+            "border": {
+              "color": "#6E8BAD", "radius": 16,
+              "widths": { "all": 2 }
+            },
+            "margin": { "all": 4 },
+            "padding": { "all": 8 },
+            "text": {
+              "color": "#F5F7FA",
+              "font": { "source": "bundled", "id": "comic-neue" },
+              "sizeSp": 16
+            }
+          }
+        }
+        """.trimIndent(),
+    )
+
+    private fun assertThemeRejected(
+        label: String,
+        document: JSONObject,
+    ) {
+        try {
+            DikcizThemeContrast.themePairs("synthetic", document)
+            fail("accepted $label")
+        // detekt: the throw is the assertion under test;
+        // an unchecked theme field must fail loudly.
+        } catch (expected: HomeConfigException) {
+            assertTrue(
+                "$label: ${expected.message}",
+                expected.message.orEmpty().isNotBlank(),
+            )
+        }
+    }
+
+    /**
+     * Unknown fields fail at every level (M2): a token
+     * T5b adds cannot slip past the checker unenumerated,
+     * and required fields are required through the
+     * production codec — no invented defaults (M1).
+     */
+    @Test
+    fun themePairsRejectUnknownAndMissingFields() {
+        // Baseline synthetic theme is accepted.
+        assertEquals(
+            6,
+            DikcizThemeContrast.themePairs(
+                "synthetic",
+                themeDocument(),
+            ).size,
+        )
+        assertThemeRejected(
+            "unknown top-level field",
+            themeDocument().put(
+                "dialog",
+                JSONObject().put("color", "#000000"),
+            ),
+        )
+        assertThemeRejected(
+            "unknown widgetStyle field",
+            themeDocument().also {
+                it.getJSONObject("widgetStyle")
+                    .put("shadow", "#000000")
+            },
+        )
+        assertThemeRejected(
+            "unknown background field",
+            themeDocument().also {
+                it.getJSONObject("background")
+                    .put("gradient", "#000000")
+            },
+        )
+        assertThemeRejected(
+            "unknown text field",
+            themeDocument().also {
+                it.getJSONObject("widgetStyle")
+                    .getJSONObject("text")
+                    .put("weight", 700)
+            },
+        )
+        for (missing in listOf(
+            "version", "title", "background", "widgetStyle",
+        )) {
+            assertThemeRejected(
+                "missing $missing",
+                themeDocument().also { it.remove(missing) },
+            )
+        }
+        assertThemeRejected(
+            "missing widget opacity",
+            themeDocument().also {
+                it.getJSONObject("widgetStyle")
+                    .getJSONObject("background")
+                    .remove("opacity")
+            },
+        )
+        assertThemeRejected(
+            "missing text sizeSp",
+            themeDocument().also {
+                it.getJSONObject("widgetStyle")
+                    .getJSONObject("text")
+                    .remove("sizeSp")
+            },
+        )
+        assertThemeRejected(
+            "wallpaper backdrop",
+            themeDocument().also {
+                it.getJSONObject("background")
+                    .put("wallpaper", "wall.jpg")
+            },
+        )
+    }
+
+    /**
+     * Opacity multiplies the colour's own alpha (M1),
+     * matching the style renderer: a #RRGGBBAA surface
+     * at opacity 0.5 renders at half its stated alpha,
+     * not at alpha 0.5.
+     */
+    @Test
+    fun opacityMultipliesColourAlpha() {
+        assertEquals(
+            0x40101318.toInt(),
+            DikcizThemeContrast.applyOpacity(
+                0x80101318.toInt(),
+                0.5,
+            ),
+        )
+        assertEquals(
+            0xFF101318.toInt(),
+            DikcizThemeContrast.applyOpacity(
+                0xFF101318.toInt(),
+                1.0,
+            ),
+        )
+        assertEquals(
+            0x00101318.toInt(),
+            DikcizThemeContrast.applyOpacity(
+                0xFF101318.toInt(),
+                0.0,
+            ),
+        )
+        // Through themePairs: widget colour alpha 0x80 at
+        // opacity 0.5 gives surface alpha 0x40 over the
+        // launcher backdrop, not 0x7F/0x80.
+        val pairs = DikcizThemeContrast.themePairs(
+            "synthetic",
+            themeDocument(
+                widgetBackgroundColor = "#1C253280",
+                widgetOpacity = 0.5,
+            ),
+        )
+        val textOnWidget = pairs.first { it.name == "textOnWidget" }
+        assertEquals(
+            0x401C2532.toInt(),
+            textOnWidget.backgroundArgb,
+        )
+        assertEquals(
+            0xFF101318.toInt(),
+            textOnWidget.backdropArgb,
+        )
     }
 
     /**

@@ -10,13 +10,19 @@ import org.junit.Test
  * pinned, so a T4b screen cannot invent a transition the
  * table does not have. Starter-write placement is the
  * load-bearing invariant: exactly on Start fresh and on
- * Skip before a restore/adopt completes, never over a
- * restored or adopted config.
+ * Skip before a restore/adopt completes, conditional on
+ * no config existing, never over a restored, adopted, or
+ * pre-existing config — including across process kills
+ * between intent, write, and progress (kill-replay and
+ * resume-reconcile tests below).
  */
 class DikcizWalkthroughMachineTest {
 
-    private val plenty = WalkthroughContext(installedAppCount = 40)
-    private val starter = setOf(WalkthroughEffect.WriteStarter)
+    private val plenty = WalkthroughContext(
+        installedAppCount = 40,
+        existingConfig = false,
+    )
+    private val starter = listOf(WalkthroughEffect.WriteStarter)
 
     private fun transition(
         state: WalkthroughState,
@@ -53,7 +59,7 @@ class DikcizWalkthroughMachineTest {
                 transition(
                     WalkthroughState.Welcome,
                     WalkthroughEvent.StartFresh,
-                    WalkthroughContext(count),
+                    WalkthroughContext(count, existingConfig = false),
                 ),
             )
         }
@@ -64,6 +70,7 @@ class DikcizWalkthroughMachineTest {
                 WalkthroughEvent.StartFresh,
                 WalkthroughContext(
                     DikcizWalkthroughMachine.MINIMUM_APPS_FOR_DEMO,
+                    existingConfig = false,
                 ),
             ),
         )
@@ -86,8 +93,16 @@ class DikcizWalkthroughMachineTest {
                 transition(WalkthroughState.Restore, event),
             )
         }
+        // Skip mid-restore cancels/quiesces the in-flight
+        // restore before the conditional starter write.
         assertEquals(
-            WalkthroughTransition(WalkthroughState.Done, starter),
+            WalkthroughTransition(
+                WalkthroughState.Done,
+                listOf(
+                    WalkthroughEffect.CancelInflightRestore,
+                    WalkthroughEffect.WriteStarter,
+                ),
+            ),
             transition(WalkthroughState.Restore, WalkthroughEvent.Skip),
         )
     }
@@ -123,7 +138,13 @@ class DikcizWalkthroughMachineTest {
             ),
         )
         assertEquals(
-            WalkthroughTransition(WalkthroughState.Done, starter),
+            WalkthroughTransition(
+                WalkthroughState.Done,
+                listOf(
+                    WalkthroughEffect.CancelInflightAdopt,
+                    WalkthroughEffect.WriteStarter,
+                ),
+            ),
             transition(WalkthroughState.Adopt, WalkthroughEvent.Skip),
         )
     }
@@ -271,23 +292,333 @@ class DikcizWalkthroughMachineTest {
     @Test
     fun persistedValueRoundTripsAndFailsClosed() {
         for (state in WalkthroughState.entries) {
-            assertEquals(
-                state,
-                WalkthroughState.fromPersistedValue(state.persistedValue),
-            )
+            for (existing in listOf(false, true)) {
+                assertEquals(
+                    state,
+                    WalkthroughState.fromPersistedValue(
+                        state.persistedValue,
+                        existingConfig = existing,
+                    ),
+                )
+            }
         }
-        // Fresh install: no progress recorded yet.
+        // Fresh install: no progress, no config yet.
         assertEquals(
             WalkthroughState.Welcome,
-            WalkthroughState.fromPersistedValue(null),
+            WalkthroughState.fromPersistedValue(
+                null,
+                existingConfig = false,
+            ),
+        )
+        // Existing user upgrading: absent progress over an
+        // existing config is Done, never Welcome over
+        // their home (B2).
+        assertEquals(
+            WalkthroughState.Done,
+            WalkthroughState.fromPersistedValue(
+                null,
+                existingConfig = true,
+            ),
         )
         // Unknown (newer build, downgrade): never re-show,
         // never write a starter over an existing home.
         for (value in listOf("", "WELCOME", "future-state")) {
-            assertEquals(
-                "'$value'",
+            for (existing in listOf(false, true)) {
+                assertEquals(
+                    "'$value' existing=$existing",
+                    WalkthroughState.Done,
+                    WalkthroughState.fromPersistedValue(
+                        value,
+                        existingConfig = existing,
+                    ),
+                )
+            }
+        }
+    }
+
+    /**
+     * Conditional starter (B1): with a config already
+     * present, no transition emits WriteStarter — Start
+     * fresh and every Skip advance without overwriting —
+     * while cancel effects survive, because an in-flight
+     * restore/adopt must still quiesce before Done.
+     */
+    @Test
+    fun existingConfigSuppressesStarterButNotCancel() {
+        val existing = WalkthroughContext(
+            installedAppCount = 40,
+            existingConfig = true,
+        )
+        for (state in WalkthroughState.entries) {
+            for (event in WalkthroughEvent.entries) {
+                val result = transition(state, event, existing)
+                assertTrue(
+                    "$state + $event emitted starter over " +
+                        "existing config: ${result.effects}",
+                    WalkthroughEffect.WriteStarter !in result.effects,
+                )
+                assertEquals(
+                    "$state + $event intent",
+                    null,
+                    result.intent,
+                )
+            }
+        }
+        assertEquals(
+            WalkthroughTransition(
                 WalkthroughState.Done,
-                WalkthroughState.fromPersistedValue(value),
+                listOf(WalkthroughEffect.CancelInflightRestore),
+            ),
+            transition(
+                WalkthroughState.Restore,
+                WalkthroughEvent.Skip,
+                existing,
+            ),
+        )
+        assertEquals(
+            WalkthroughTransition(
+                WalkthroughState.Done,
+                listOf(WalkthroughEffect.CancelInflightAdopt),
+            ),
+            transition(
+                WalkthroughState.Adopt,
+                WalkthroughEvent.Skip,
+                existing,
+            ),
+        )
+        // Cancel precedes the write whenever both appear.
+        for (state in listOf(
+            WalkthroughState.Restore,
+            WalkthroughState.Adopt,
+        )) {
+            val effects = transition(state, WalkthroughEvent.Skip).effects
+            assertEquals(2, effects.size)
+            assertEquals(WalkthroughEffect.WriteStarter, effects.last())
+        }
+    }
+
+    @Test
+    fun intentRoundTripsAndDerivesFromEffects() {
+        for (state in WalkthroughState.entries) {
+            val intent = WalkthroughIntent(state)
+            assertEquals(
+                intent,
+                WalkthroughIntent.fromPersistedValue(
+                    intent.persistedValue,
+                ),
+            )
+        }
+        assertEquals(null, WalkthroughIntent.fromPersistedValue(null))
+        for (bad in listOf("", "done", "write-starter:", "write-starter:future")) {
+            assertEquals(
+                "'$bad'",
+                null,
+                WalkthroughIntent.fromPersistedValue(bad),
+            )
+        }
+        // Starter transitions carry an intent for their
+        // next state; others carry none.
+        assertEquals(
+            WalkthroughIntent(WalkthroughState.Demo),
+            transition(
+                WalkthroughState.Welcome,
+                WalkthroughEvent.StartFresh,
+            ).intent,
+        )
+        assertEquals(
+            WalkthroughIntent(WalkthroughState.Done),
+            transition(
+                WalkthroughState.Restore,
+                WalkthroughEvent.Skip,
+            ).intent,
+        )
+        assertEquals(
+            null,
+            transition(
+                WalkthroughState.Welcome,
+                WalkthroughEvent.RestoreBackup,
+            ).intent,
+        )
+    }
+
+    private fun resume(
+        progress: String?,
+        intent: WalkthroughIntent? = null,
+        existingConfig: Boolean,
+    ) = DikcizWalkthroughMachine.resume(
+        progress,
+        intent,
+        existingConfig,
+    )
+
+    /**
+     * Kill-replay (B1): every window between persisting
+     * intent, applying the conditional starter write, and
+     * persisting progress resumes without losing the
+     * starter and without overwriting any config.
+     */
+    @Test
+    fun killReplayAroundStarterWrite() {
+        val startFresh = transition(
+            WalkthroughState.Welcome,
+            WalkthroughEvent.StartFresh,
+        )
+        // Kill after intent persisted, before the write:
+        // replay the conditional write, land in Demo.
+        assertEquals(
+            WalkthroughTransition(WalkthroughState.Demo, starter),
+            resume(
+                progress = WalkthroughState.Welcome.persistedValue,
+                intent = startFresh.intent,
+                existingConfig = false,
+            ),
+        )
+        // Kill after the write, before progress persisted:
+        // config (the starter) exists, no second write.
+        assertEquals(
+            WalkthroughTransition(WalkthroughState.Demo),
+            resume(
+                progress = WalkthroughState.Welcome.persistedValue,
+                intent = startFresh.intent,
+                existingConfig = true,
+            ),
+        )
+        // Skip intent, kill before the write: starter is
+        // replayed, then Done — never Done with no home.
+        val skip = transition(
+            WalkthroughState.Welcome,
+            WalkthroughEvent.Skip,
+        )
+        assertEquals(
+            WalkthroughTransition(WalkthroughState.Done, starter),
+            resume(
+                progress = null,
+                intent = skip.intent,
+                existingConfig = false,
+            ),
+        )
+        // Restore completed in the intent window (config
+        // exists): starter suppressed, restored home kept.
+        val skipMidRestore = transition(
+            WalkthroughState.Restore,
+            WalkthroughEvent.Skip,
+        )
+        assertEquals(
+            WalkthroughTransition(WalkthroughState.Done),
+            resume(
+                progress = WalkthroughState.Restore.persistedValue,
+                intent = skipMidRestore.intent,
+                existingConfig = true,
+            ),
+        )
+        // Replaying resume itself is idempotent: applying
+        // its effects makes the config exist, and the
+        // same resume then emits no write.
+        val replayed = resume(
+            progress = null,
+            intent = skip.intent,
+            existingConfig = false,
+        )
+        assertEquals(
+            WalkthroughTransition(WalkthroughState.Done),
+            resume(
+                progress = null,
+                intent = replayed.intent,
+                existingConfig = true,
+            ),
+        )
+    }
+
+    /**
+     * Resume reconcile without intent (B1/B2): a restore
+     * or adopt that wrote its config before the kill
+     * lands in Checklist/Done, so no Skip can write the
+     * starter over it; absent progress over an existing
+     * config is Done; states implying a config that is
+     * gone restart at Welcome.
+     */
+    @Test
+    fun resumeReconcilesProgressWithConfigFact() {
+        fun persisted(state: WalkthroughState) = state.persistedValue
+        // Existing user / starter already written.
+        assertEquals(
+            WalkthroughTransition(WalkthroughState.Done),
+            resume(null, existingConfig = true),
+        )
+        assertEquals(
+            WalkthroughTransition(WalkthroughState.Welcome),
+            resume(null, existingConfig = false),
+        )
+        assertEquals(
+            WalkthroughTransition(WalkthroughState.Done),
+            resume(
+                persisted(WalkthroughState.Welcome),
+                existingConfig = true,
+            ),
+        )
+        // Restore wrote, Checklist never persisted.
+        assertEquals(
+            WalkthroughTransition(WalkthroughState.Checklist),
+            resume(
+                persisted(WalkthroughState.Restore),
+                existingConfig = true,
+            ),
+        )
+        // Adopt wrote, Done never persisted.
+        assertEquals(
+            WalkthroughTransition(WalkthroughState.Done),
+            resume(
+                persisted(WalkthroughState.Adopt),
+                existingConfig = true,
+            ),
+        )
+        // In-flight work died with the process, no config:
+        // resume re-prompts in the same state.
+        assertEquals(
+            WalkthroughTransition(WalkthroughState.Restore),
+            resume(
+                persisted(WalkthroughState.Restore),
+                existingConfig = false,
+            ),
+        )
+        assertEquals(
+            WalkthroughTransition(WalkthroughState.Adopt),
+            resume(
+                persisted(WalkthroughState.Adopt),
+                existingConfig = false,
+            ),
+        )
+        // Config the state implies is gone: restart the
+        // choice rather than finish over nothing.
+        for (state in listOf(
+            WalkthroughState.Checklist,
+            WalkthroughState.Demo,
+            WalkthroughState.Style,
+        )) {
+            assertEquals(
+                "$state",
+                WalkthroughTransition(WalkthroughState.Welcome),
+                resume(persisted(state), existingConfig = false),
+            )
+            assertEquals(
+                "$state existing",
+                WalkthroughTransition(state),
+                resume(persisted(state), existingConfig = true),
+            )
+        }
+        // Done stays Done either way; unknown progress
+        // fails closed to Done with no starter replay.
+        for (existing in listOf(false, true)) {
+            assertEquals(
+                WalkthroughTransition(WalkthroughState.Done),
+                resume(
+                    persisted(WalkthroughState.Done),
+                    existingConfig = existing,
+                ),
+            )
+            assertEquals(
+                WalkthroughTransition(WalkthroughState.Done),
+                resume("future-state", existingConfig = existing),
             )
         }
     }
