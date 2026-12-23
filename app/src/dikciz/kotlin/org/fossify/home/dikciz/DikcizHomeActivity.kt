@@ -473,8 +473,7 @@ class DikcizHomeActivity : Activity() {
         Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "dikciz-catalogue").apply { isDaemon = true }
         }
-    // AN-W1a catalog/new-install search wiring, on the
-    // serial catalogue executor above.
+    // AN-W1a search wiring, on the catalogue executor.
     internal val searchWiring by lazy { createSearchWiring() }
     internal var cataloguePrewarmGeneration: Int? = null
     // Post-load rebinds by catalogue generation (package
@@ -3791,6 +3790,7 @@ class DikcizHomeActivity : Activity() {
 
     internal fun renderConfiguration(refreshAssets: Boolean = false) {
         val configuration = homeConfiguration ?: return
+        pushDrawerSearchInputs() // toggle reaches open drawer
         DikcizRuntimeState.publishProfile(
             DikcizProfiles.activeProfile(configuration).id,
         )
@@ -12108,6 +12108,7 @@ class DikcizHomeActivity : Activity() {
         appDrawer.frecencyScores = emptyMap()
         appDrawer.frecencyPins = emptyMap()
         appDrawer.searchAliases = frecency?.aliases ?: emptyMap()
+        pushDrawerSearchInputs() // gated snapshot, not stale maps
         appDrawer.extraTextByPackage = frecency?.let { config ->
             searchExtraTextByPackage(config)
         } ?: emptyMap()
@@ -12169,7 +12170,6 @@ class DikcizHomeActivity : Activity() {
         if (appDrawer.isOpen) {
             val frecency = homeConfiguration?.frecency
             appDrawer.searchAliases = frecency?.aliases ?: emptyMap()
-            pushDrawerSearchInputs() // toggle reaches drawer
         }
     }
 

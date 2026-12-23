@@ -61,6 +61,7 @@ class DikcizAnW1aWiringTest {
         launcherFirstRunMs: Long = 1_000L,
         events: List<DikcizLaunchEvent> = emptyList(),
         nowMs: Long = 1_000L + 30 * 60_000L,
+        onFirstInstall: (String) -> Unit = {},
     ): DikcizCatalogSearchWiring {
         val loader = DikcizAssetAliasCatalogLoader(
             readAsset = { catalogJson },
@@ -70,7 +71,10 @@ class DikcizAnW1aWiringTest {
         return DikcizCatalogSearchWiring(
             executor = executor,
             loader = loader,
-            firstInstallMs = { installTimes[it] ?: 0L },
+            firstInstallMs = { pkg ->
+                onFirstInstall(pkg)
+                installTimes[pkg] ?: 0L
+            },
             launcherFirstRunMs = { launcherFirstRunMs },
             launchEvents = { events },
             currentGeneration = generation,
@@ -246,5 +250,74 @@ class DikcizAnW1aWiringTest {
             wiring.inputs(false, now).second.isNotEmpty(),
         )
         assertTrue(wiring.inputs(false, now).first.isEmpty())
+    }
+
+    @Test
+    fun uninstallDuringFactComputationDropsPublish() {
+        val executor = QueueExecutor()
+        var generation = 1
+        var armed = false
+        lateinit var subject: DikcizCatalogSearchWiring
+        val now = 1_000L + 30 * 60_000L
+        subject = wiring(
+            executor, { generation },
+            installTimes = mapOf(
+                "com.example.zebra" to now - 10 * 60_000L,
+            ),
+            onFirstInstall = {
+                if (armed) {
+                    armed = false
+                    // Uninstall lands while the running
+                    // publish computes facts: generation
+                    // moves and displayed inputs prune now.
+                    generation = 2
+                    subject.prunePackage("com.example.zebra")
+                }
+            },
+        )
+        val catalogue = listOf(app("Zebra", "com.example.zebra"))
+        subject.refresh(1, catalogue)
+        executor.drain()
+        assertTrue(
+            subject.snapshot.catalogAliasesByPackage
+                .isNotEmpty(),
+        )
+        // Second publish starts at generation 1; the
+        // uninstall lands mid-computation. The pre-publish
+        // recheck must drop it instead of overwriting the
+        // pruned snapshot with the removed package.
+        armed = true
+        subject.refresh(1, catalogue)
+        executor.drain()
+        assertTrue(
+            subject.snapshot.catalogAliasesByPackage.isEmpty(),
+        )
+        assertTrue(subject.snapshot.newInstallFacts.isEmpty())
+        assertTrue(
+            subject.inputs(true, now).first.isEmpty(),
+        )
+    }
+
+    @Test
+    fun toggleFlipReGatesSameSnapshotForDrawerPush() {
+        // The payload pushDrawerSearchInputs sends on
+        // drawer open and on config apply (render) is
+        // inputs() against the live snapshot: flipping
+        // catalogAliasesEnabled re-gates it with no reload,
+        // so a toggle-off cannot leave a stale catalog map
+        // in an open or reopened drawer.
+        val executor = QueueExecutor()
+        val wiring = wiring(executor, { 1 })
+        wiring.refresh(
+            1, listOf(app("Zebra", "com.example.zebra")),
+        )
+        executor.drain()
+        assertTrue(
+            wiring.inputs(true, 2_000L).first.isNotEmpty(),
+        )
+        assertTrue(wiring.inputs(false, 2_000L).first.isEmpty())
+        assertTrue(
+            wiring.inputs(true, 2_000L).first.isNotEmpty(),
+        )
     }
 }

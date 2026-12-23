@@ -701,8 +701,9 @@ internal class DikcizCatalogSearchWiring(
      * union catalogue) plus new-install facts for its
      * personal-profile packages, then publish one
      * snapshot. Both tasks run on the serial executor in
-     * order; a generation move before publishing drops
-     * the result (the newer event's refresh republishes).
+     * order; generation is rechecked immediately before
+     * publishing, so a move during fact computation
+     * drops the result (the newer event republishes).
      */
     fun refresh(
         generation: Int,
@@ -746,7 +747,7 @@ internal class DikcizCatalogSearchWiring(
             } else {
                 launchEvents()
             }
-            snapshot = DikcizSearchWiringSnapshot(
+            val published = DikcizSearchWiringSnapshot(
                 catalogAliasesByPackage =
                     loader.installedSnapshot(),
                 newInstallFacts = fresh.map { (pkg, at) ->
@@ -763,6 +764,18 @@ internal class DikcizCatalogSearchWiring(
                 launcherFirstRunMs = launcherFirstRun,
                 generation = generation,
             )
+            // Recheck after fact computation: an uninstall
+            // landing mid-refresh already pruned the
+            // displayed snapshot; publishing the stale
+            // snapshot now would resurrect the package in
+            // search inputs. The newer event republishes.
+            if (dikcizScanLanding(
+                    generation, currentGeneration(),
+                ) == DikcizScanLanding.DropStale
+            ) {
+                return@execute
+            }
+            snapshot = published
             onSnapshotChanged()
         }
     }
