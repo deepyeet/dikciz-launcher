@@ -791,6 +791,17 @@ internal object DikcizDockRowState {
         clearDisplayed()
     }
 
+    /** Drop a removed package from the seeded row/predictive set. */
+    fun invalidatePackage(packageName: String) {
+        predictivePackages = predictivePackages - packageName
+        displayedKeys = displayedKeys.withoutPackage(
+            packageName,
+        ) { dikcizComponentKeyPackage(it) }
+        if (displayedKeys.isEmpty()) {
+            displayedMode = null
+        }
+    }
+
     fun encodeDisplayed(): String = JSONObject()
         .put("mode", displayedMode?.persistedValue ?: JSONObject.NULL)
         .put("keys", JSONArray(displayedKeys))

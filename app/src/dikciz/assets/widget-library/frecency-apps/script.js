@@ -2244,6 +2244,21 @@
             searchInput.blur();
         }
     });
+    window.addEventListener("frecency-home-return", () => {
+        // Home return clears the search and swipe filter:
+        // returning to Home must show the frequent grid,
+        // not the last query typed before leaving.
+        groupFilter = null;
+        searchInput.blur();
+        applyQuery("");
+    });
+    window.addEventListener("frecency-package-change", () => {
+        // Install/uninstall/update: re-read the pool now
+        // instead of waiting for visibility or the 60s
+        // interval. The current query is preserved and
+        // re-applied to the fresh pool by refresh().
+        refresh();
+    });
     document.addEventListener("visibilitychange", () => {
         if (!document.hidden) {
             render();

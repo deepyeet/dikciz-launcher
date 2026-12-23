@@ -244,8 +244,16 @@ internal object DikcizActivityLaunches {
  * `Intent.makeMainActivity(component)` launches it fine.
  * Availability is a manifest fact instead: the component
  * exists, is enabled (activity and application), and is
- * exported or in Frecency's own package. Pure for unit tests;
- * the Android layer supplies the facts from getActivityInfo.
+ * exported, in Frecency's own package, or a MAIN/LAUNCHER
+ * activity. The last case matters: a launcher activity
+ * declared `exported=false` (or without DEFAULT) is still
+ * launchable by the home app through
+ * `LauncherApps.startMainActivity`, which is how the
+ * system launcher starts it; requiring exported rendered
+ * such tiles "not installed" (GigSky class). Pure for
+ * unit tests; the Android layer supplies the facts from
+ * getActivityInfo plus a MAIN/LAUNCHER membership probe
+ * that runs only when exported is false.
  */
 internal object DikcizActivityAvailability {
     internal fun decide(
@@ -254,9 +262,10 @@ internal object DikcizActivityAvailability {
         applicationEnabled: Boolean,
         exported: Boolean,
         samePackage: Boolean,
+        launcherActivity: Boolean = false,
     ): Boolean =
         exists && activityEnabled && applicationEnabled &&
-            (exported || samePackage)
+            (exported || samePackage || launcherActivity)
 
     // detekt: platform probe - any package-manager runtime failure means the activity is unavailable
     @Suppress("TooGenericExceptionCaught")
@@ -283,14 +292,46 @@ internal object DikcizActivityAvailability {
         } catch (_: RuntimeException) {
             return false
         }
+        val samePackage =
+            component.packageName == context.packageName
         return decide(
             exists = true,
             activityEnabled = info.enabled,
             applicationEnabled =
                 info.applicationInfo?.enabled ?: false,
             exported = info.exported,
-            samePackage =
-                component.packageName == context.packageName,
+            samePackage = samePackage,
+            launcherActivity = !info.exported && !samePackage &&
+                isLauncherActivity(context, component),
         )
+    }
+
+    /**
+     * MAIN+LAUNCHER membership for [component]'s package.
+     * No DEFAULT category is added: requiring it is the
+     * Lutron false-negative this probe exists to avoid.
+     */
+    // detekt: platform probe - any package-manager runtime failure means not a launcher activity
+    @Suppress("TooGenericExceptionCaught")
+    fun isLauncherActivity(
+        context: Context,
+        component: ComponentName,
+    ): Boolean = try {
+        val intent = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_LAUNCHER)
+            setPackage(component.packageName)
+        }
+        context.packageManager.queryIntentActivities(
+            intent,
+            android.content.pm.PackageManager.MATCH_ALL,
+        ).any { resolveInfo ->
+            val activityInfo = resolveInfo.activityInfo
+            activityInfo != null &&
+                activityInfo.packageName ==
+                component.packageName &&
+                activityInfo.name == component.className
+        }
+    } catch (_: RuntimeException) {
+        false
     }
 }

@@ -190,6 +190,17 @@ internal class DikcizCategoriesWidgetView(context: Context) :
 
     val isExpanded: Boolean get() = expandedKey != null
 
+    /**
+     * Home-return reset: clear the search, drop focus and
+     * collapse any expanded section, restoring the
+     * unfiltered grid the owner expects on return.
+     */
+    fun resetSearchAndCollapse() {
+        disarmSearchFocus()
+        clearSearchText()
+        collapseExpanded()
+    }
+
     /** Back / outside tap: collapse popup, true if consumed. */
     fun collapseExpanded(): Boolean {
         if (expandedKey == null) return false

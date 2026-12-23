@@ -155,6 +155,10 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
 
     val currentQuery: String get() = searchInput.text?.toString().orEmpty()
 
+    /** Rows currently listed (post-prune), for scan reruns. */
+    val displayedApplications: List<DikcizLaunchableApp>
+        get() = applications
+
     val isOpen: Boolean
         get() = visibility == View.VISIBLE
 
@@ -490,7 +494,53 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         }
     }
 
+    /** Clear the search text without opening or closing. */
+    fun clearSearch() {
+        if (searchInput.text?.isNotEmpty() == true) {
+            searchInput.setText(EMPTY_QUERY)
+        }
+    }
+
+    /**
+     * Drop the [userSerialNumber] copy of [packageName]
+     * (uninstall while the drawer is open), preserving the
+     * current query: the remaining results re-rank under
+     * it immediately. Serial-scoped both ways: removing
+     * the personal copy must not hide the work copy.
+     */
+    fun removePackage(
+        packageName: String,
+        userSerialNumber: Long,
+    ) {
+        applications = applications.withoutPackageCopy(
+            packageName,
+            userSerialNumber,
+            packageOf = { it.component.packageName },
+            serialOf = { it.userSerialNumber },
+        )
+        if (userSerialNumber !=
+            AppTargetKey.PERSONAL_USER_SERIAL
+        ) {
+            // Work-profile removal: personal surfaces keyed
+            // by package (suggestions, scores) still hold
+            // the personal copy and must not be pruned.
+            if (isOpen) applyQuery(currentQuery)
+            return
+        }
+        suggestionEntries = suggestionEntries.withoutPackage(
+            packageName,
+        ) { dikcizComponentKeyPackage(it.key) }
+        // The scores setter re-applies the current query
+        // while open, re-ranking the remaining rows.
+        frecencyScores = frecencyScores - packageName
+    }
+
     fun close() {
+        // Closing always resets the search: a reopened or
+        // home-returned drawer must never resurrect the
+        // last query (open() also clears, defence in depth
+        // for snapshot/TalkBack state while closed).
+        clearSearch()
         animate().cancel()
         translationY = 0f
         dismissDragging = false

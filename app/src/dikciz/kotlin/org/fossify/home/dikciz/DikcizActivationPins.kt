@@ -129,6 +129,10 @@ internal object DikcizActivationPins {
             "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
         ),
         "frecency-apps" to setOf(
+            // Home-return bundle: frecency-home-return
+            // clears search, frecency-package-change
+            // refreshes the pool on uninstall.
+            "6697be7a4a0f5aa6ff58b11114cb705e348413be441eccbad619f04542d8b20c",
             // AN-F1 N5: JS labelStrong per-term winning
             // channel (window resets initialism flag).
             "ff1d0c2c7521f078d32246067a57f7c99aec5df9ad5278750b7a9c16e7228fd7",

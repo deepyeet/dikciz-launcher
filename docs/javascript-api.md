@@ -122,6 +122,8 @@ Instance storage belongs to the exact page/widget identity. Independent copies h
 | `frecency-state` | `event.detail` is the current instance state | Native persisted state update. |
 | `dikciz-item-state` | `event.detail` is the item-state map | Native item-state update. |
 | `frecency-visibility` | `{visible: boolean}` | Native visibility change. |
+| `frecency-home-return` | No detail | Home returned to the foreground (or Home pressed while home). Clear transient search state; the bundled Frequent widget does. |
+| `frecency-package-change` | No detail | An app was installed, updated or uninstalled. No package name is included; re-read consented projections if the widget lists apps. |
 
 `dikciz.receiveEvent`, `receiveState` and `receiveItemStates` accept JSON strings and are native delivery hooks. Applications should subscribe rather than call them to simulate persisted state. Browser globals prefixed `dikcizSelfWidget`, `dikcizWidgetState` and `dikcizWidgetVisible` are host injection details, not persistence APIs.
 
