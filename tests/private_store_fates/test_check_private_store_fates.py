@@ -435,3 +435,72 @@ def test_future_legacy_staleness(tmp_path):
         found, today=today,
     )
     assert problems == []
+
+
+def test_located_unnormalizable_names_fail_closed(tmp_path):
+    # Space / plus / backslash / .. in a located name used to
+    # normalize to None and vanish: an unregistered store
+    # slipped past. Located sightings now collect exactly
+    # (space/plus/backslash) or under unnormalizable/ (..),
+    # so check() fails until a fate is registered -- and a
+    # traversal can never be registered away.
+    found = collect(tmp_path, {
+        "A.kt": r'''
+            fun f(context: Context, dir: File) {
+                File(context.filesDir, "my store.json")
+                File(context.filesDir, "a+b.json")
+                File(context.filesDir, "a\\b.json")
+                File(context.filesDir, "../evil.json")
+                File(context.filesDir, "control/../../evil2.json")
+                File(context.filesDir, "..")
+                context.getSharedPreferences(
+                    "my prefs", Context.MODE_PRIVATE
+                )
+                context.openFileOutput("plus+name", 0)
+                File(context.filesDir, """raw store.json""")
+                File(context.filesDir, """raw+plus.json""")
+                File(context.filesDir, """raw\backslash.json""")
+                File("/sdcard/Frecency/abs store.json")
+                File("${dir}/dynamic store.json")
+                File("${dir}/../dynamic-evil.json")
+                val up = File(context.filesDir, "../shared_prefs")
+                File(up, "escaped.json")
+                val note = "hello world.json"
+            }
+        ''',
+    })
+    assert ("filesDir", "my store.json") in found
+    assert ("filesDir", "a+b.json") in found
+    assert ("filesDir", "a\\b.json") in found
+    assert ("shared_prefs", "my prefs") in found
+    assert ("filesDir", "plus+name") in found
+    assert ("filesDir", "raw store.json") in found
+    assert ("filesDir", "raw+plus.json") in found
+    assert ("filesDir", "raw\\backslash.json") in found
+    assert ("configTree", "abs store.json") in found
+    assert (None, "dynamic store.json") in found
+    unnormalizable = {
+        name for location, name in found
+        if location == "unnormalizable"
+    }
+    assert "filesDir/../evil.json" in unnormalizable
+    assert "filesDir/control/../../evil2.json" in unnormalizable
+    assert "filesDir/.." in unnormalizable
+    assert "*/../dynamic-evil.json" in unnormalizable
+    assert any(
+        "escaped.json" in name for name in unnormalizable
+    )
+    # Unlocated prose is still not a store.
+    assert not any(
+        name == "hello world.json" for _, name in found
+    )
+    # Check fails on each; registering the exact space name
+    # covers that one, the traversal still fails.
+    problems = checker.check(
+        registry(row("filesDir", "my store.json")),
+        {key: (tmp_path / "A.kt", 1) for key in found},
+    )
+    assert not any("my store.json" in p for p in problems)
+    assert any("a+b.json" in p for p in problems)
+    assert any("unnormalizable" in p for p in problems)
+    assert any("evil.json" in p for p in problems)

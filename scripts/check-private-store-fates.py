@@ -80,6 +80,15 @@ idioms a new store could hide behind:
   * ``*_DIRECTORY*`` / ``*_DIR`` / ``*_FILE*`` / ``*_MARKER`` /
     ``*PREFERENCES`` string constants.
 
+A located sighting whose name cannot be normalized into the
+usual path charset -- a space, a plus, a backslash, a ``..``
+traversal segment -- fails closed instead of being dropped:
+space/plus/backslash names collect at their exact location
+(and fail until registered with a fate), and a ``..`` segment
+collects under ``unnormalizable/`` where no registry row can
+cover it. Only an unlocated bare literal keeps the old
+path-charset filter, so prose mentioning a file is not a store.
+
 A new private file, preferences name, database or keystore
 alias therefore needs a registry entry in the same change; an
 unlisted one fails here with file and line instead of being
@@ -187,10 +196,16 @@ def strip_comments(text):
             # not. Keep it as a normal literal, offset-padded.
             if inner and "\n" not in inner and len(inner) <= 200 \
                     and re.fullmatch(
-                        r"[A-Za-z0-9_.\-/${}]+", inner
+                        r"[A-Za-z0-9_.\-/+\\ ${}]+", inner
                     ):
-                kept = '"' + inner + '"'
-                return kept + " " * (len(token) - len(kept))
+                # Raw backslashes are literal; escape them so
+                # the normal-literal form means the same name.
+                kept = '"' + inner.replace(
+                    "\\", "\\\\"
+                ) + '"'
+                return kept + " " * max(
+                    0, len(token) - len(kept)
+                )
         return "".join(
             "\n" if char == "\n" else " " for char in token
         )
@@ -941,22 +956,56 @@ def normalize_store(location, raw):
     ``*.json`` registers nothing (the holding directory is the
     store); a dynamic root (``*/control/x.json``) keeps the
     static tail as a relative location.
+
+    Fail closed on located names that do not normalize: a
+    sighting with a known location (or a dynamic root with a
+    static tail) whose name contains a space, a plus, a
+    backslash or any other non-path-charset character collects
+    at its exact location instead of being dropped, so it
+    fails until a fate is registered for that exact name. A
+    ``..`` traversal segment (in the name or in the location
+    it was reached through) escapes the located root, so it
+    collects under ``unnormalizable/`` where no registry row
+    can cover it. An unlocated bare literal keeps the
+    path-charset filter: prose is not a store.
     """
-    raw = raw.strip()
-    if not raw or raw in (".", ".."):
+    located = location is not None
+    if not located:
+        raw = raw.strip()
+    if not raw:
+        return None
+    if raw in (".", ".."):
+        if located:
+            return ("unnormalizable", f"{location}/{raw}")
         return None
     if raw.startswith("/"):
         mapped = absolute_store(raw)
         if mapped is None:
             return None
         location, raw = mapped
+        located = True
         if raw in ("Frecency", "Dikciz") \
                 and location == "sharedRoot":
             return (location, raw)
-    if not PATH_LIKE.fullmatch(raw.replace("*", "x")):
+    # A dynamic root with a static tail is located enough to
+    # fail closed on an unnormalizable tail name.
+    dynamic_root = raw.startswith("*/")
+    if ".." in raw.split("/") or (
+        location and ".." in location.split("/")
+    ):
+        if located or dynamic_root:
+            return (
+                "unnormalizable",
+                f"{location}/{raw}" if location else raw,
+            )
+        return None
+    if not located and not dynamic_root and not \
+            PATH_LIKE.fullmatch(raw.replace("*", "x")):
         return None
     segments = [s for s in raw.split("/") if s not in ("", ".")]
-    if not segments or ".." in segments:
+    if not segments:
+        if located:
+            return ("unnormalizable", f"{location}/{raw}")
         return None
     # Dynamic root: keep the static tail (relative location,
     # exact-unique matching decides coverage).
@@ -981,8 +1030,6 @@ def normalize_store(location, raw):
             if suffix == ".xml" or base.endswith(STORE_SUFFIXES):
                 name = base
             break
-    if name in (".json", ".db", ".sqlite"):
-        return None
     if name in ("Frecency", "Dikciz"):
         # The config-tree root name, wherever it is staged.
         return ("sharedRoot", name)
@@ -996,6 +1043,9 @@ def normalize_store(location, raw):
         # as a relative location so control/x and x stay
         # distinguishable until a located sighting pins them.
         location = "/".join(kept[:-1])
+    if name in (".json", ".db", ".sqlite") \
+            and not (located or dynamic_root):
+        return None
     return (canonical_location(location), name)
 
 

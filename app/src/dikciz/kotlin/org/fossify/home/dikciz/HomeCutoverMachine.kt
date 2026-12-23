@@ -50,6 +50,16 @@ package org.fossify.home.dikciz
  *   timestamp, or a hash of the corrupt file) on every
  *   observation event. This is what stops confirm ->
  *   recheck -> same stale lock -> offer looping forever.
+ *   The same rule resolves an absent tree carrying a lock:
+ *   unconfirmed it fails closed as corrupt, but confirming
+ *   that identity and re-observing it resolves the pending
+ *   action (copy into the absent tree, switch-choice into
+ *   a copy recheck, adopt/resume/keep back with a missing
+ *   notice, a lock gone live blocks) instead of re-offering
+ *   the identical corrupt lock forever. An empty tree at
+ *   recheck routes through the lock gate for non-copying
+ *   actions exactly as at check time; only a free or
+ *   confirmed lock on an empty tree is the missing verdict.
  * - A copy-into-empty that races a config appearing in the
  *   shared tree reroutes to the keep/overwrite switch
  *   choice; it never copies over a tree the user was not
@@ -624,7 +634,7 @@ internal object HomeCutoverMachine {
                 lock == OwnerLockState.Mine
             ) {
                 return HomeCutoverTransition(
-                    backTarget(purpose, origin),
+                    backTarget(purpose, origin, pending),
                     listOf(
                         HomeCutoverEffect
                             .ShowSharedTreeMissingNotice,
@@ -679,7 +689,10 @@ internal object HomeCutoverMachine {
             return when (event) {
                 HomeCutoverEvent.BackToChoice ->
                     HomeCutoverTransition(
-                        backTarget(state.purpose, state.origin),
+                        backTarget(
+                            state.purpose, state.origin,
+                            state.pending,
+                        ),
                     )
                 else -> stay(state)
             }
@@ -697,25 +710,55 @@ internal object HomeCutoverMachine {
                 ),
             )
         }
-        // An absent tree cannot carry a lock: inconsistent
-        // observation, fail closed as corrupt in every arm.
-        if (event.tree == SharedTreeState.Absent &&
-            event.ownerLock != OwnerLockState.Absent
-        ) {
-            return HomeCutoverTransition(
-                HomeCutoverState.CorruptLockOffered(
-                    state.purpose, state.pending, state.origin,
-                    event.lockIdentity,
-                ),
-            )
-        }
         val confirmed = state.confirmedTakeoverIdentity
-        val confirmedRelease = confirmed != null &&
-            confirmed == event.lockIdentity &&
+        val confirmedIdentity = confirmed != null &&
+            confirmed == event.lockIdentity
+        val confirmedRelease = confirmedIdentity &&
             nonLive(event.ownerLock)
         val lockFree = event.ownerLock in setOf(
             OwnerLockState.Mine, OwnerLockState.Absent,
         )
+        // An absent tree cannot carry a lock: inconsistent
+        // observation, fail closed as corrupt in every arm --
+        // but only until that exact lock identity is
+        // confirmed. Re-offering the confirmed identity
+        // would loop confirm -> recheck -> offer forever, so
+        // a confirmed non-live (or mine) lock resolves the
+        // pending action against the absent tree, and a
+        // confirmed lock that has gone live blocks instead
+        // of being offered for takeover.
+        if (event.tree == SharedTreeState.Absent &&
+            event.ownerLock != OwnerLockState.Absent
+        ) {
+            return when {
+                confirmedIdentity &&
+                    event.ownerLock ==
+                    OwnerLockState.OtherLive ->
+                    HomeCutoverTransition(
+                        HomeCutoverState.BlockedByLiveOwner(
+                            state.purpose, state.pending,
+                            state.origin, event.lockIdentity,
+                        ),
+                        listOf(
+                            HomeCutoverEffect
+                                .ShowLiveOwnerNotice,
+                        ),
+                    )
+                confirmedRelease ||
+                    (confirmedIdentity &&
+                        event.ownerLock ==
+                        OwnerLockState.Mine) ->
+                    resolveAbsentConfirmed(
+                        state, event, confirmed,
+                    )
+                else -> HomeCutoverTransition(
+                    HomeCutoverState.CorruptLockOffered(
+                        state.purpose, state.pending,
+                        state.origin, event.lockIdentity,
+                    ),
+                )
+            }
+        }
         // Copy-into-empty race: a config appeared after the
         // empty check. Reroute to the keep/overwrite choice
         // (through the lock gate for that choice) instead of
@@ -776,13 +819,30 @@ internal object HomeCutoverMachine {
             state.pending != PendingPowerAction.SwitchChoice &&
             !treePresent(event.tree)
         ) {
+            // Empty tree, non-copying action, unconfirmed
+            // lock: route through the lock gate exactly as
+            // the check-time observation does (live blocks,
+            // stale/corrupt offers takeover) instead of
+            // silently reading the lock away as a missing
+            // tree. Confirming that offer rechecks into the
+            // missing verdict below, so it cannot loop.
+            if (event.tree == SharedTreeState.Empty &&
+                !lockFree && !confirmedRelease
+            ) {
+                return lockGate(
+                    state.purpose, state.pending, state.origin,
+                    event.ownerLock, event.lockIdentity,
+                )
+            }
             // The tree vanished (or is empty) between check
             // and claim: no adoption, no claim, back with a
             // notice. A confirmed takeover of an empty tree
             // lands here too -- there is nothing to adopt or
             // resume, and the choice arms remain available.
             return HomeCutoverTransition(
-                backTarget(state.purpose, state.origin),
+                backTarget(
+                    state.purpose, state.origin, state.pending,
+                ),
                 listOf(
                     HomeCutoverEffect.ShowSharedTreeMissingNotice,
                 ),
@@ -800,6 +860,42 @@ internal object HomeCutoverMachine {
                 event.ownerLock, event.lockIdentity,
             )
         }
+    }
+
+    /**
+     * Absent tree, confirmed lock identity, still non-live
+     * (or mine): resolve instead of re-offering. Copying
+     * actions copy into the absent tree (overwrite
+     * downgrades to copy-into-empty in [releasePending]);
+     * a switch choice becomes a copy into empty through
+     * its own recheck; adopt/resume/keep have no tree to
+     * act on and return with a missing notice.
+     */
+    private fun resolveAbsentConfirmed(
+        state: HomeCutoverState.AwaitingClaimRecheck,
+        event: HomeCutoverEvent.OwnerLockRechecked,
+        confirmed: String?,
+    ): HomeCutoverTransition = when (state.pending) {
+        PendingPowerAction.CopyIntoEmpty,
+        PendingPowerAction.CopyOverExisting,
+        -> releasePending(state, event, confirmed)
+        PendingPowerAction.SwitchChoice -> recheck(
+            state.purpose,
+            PendingPowerAction.CopyIntoEmpty,
+            state.origin,
+            confirmed,
+        )
+        PendingPowerAction.AdoptExisting,
+        PendingPowerAction.ResumeRecordedPower,
+        PendingPowerAction.KeepExisting,
+        -> HomeCutoverTransition(
+            backTarget(
+                state.purpose, state.origin, state.pending,
+            ),
+            listOf(
+                HomeCutoverEffect.ShowSharedTreeMissingNotice,
+            ),
+        )
     }
 
     /** The recheck passed: perform the pending write. */
@@ -869,7 +965,9 @@ internal object HomeCutoverMachine {
             recheck(state.purpose, state.pending, state.origin)
         HomeCutoverEvent.BackToChoice ->
             HomeCutoverTransition(
-                backTarget(state.purpose, state.origin),
+                backTarget(
+                    state.purpose, state.origin, state.pending,
+                ),
             )
         else -> stay(state)
     }
@@ -891,7 +989,9 @@ internal object HomeCutoverMachine {
             recheck(purpose, pending, origin, lockIdentity)
         HomeCutoverEvent.TakeoverDeclined,
         HomeCutoverEvent.BackToChoice,
-        -> HomeCutoverTransition(backTarget(purpose, origin))
+        -> HomeCutoverTransition(
+            backTarget(purpose, origin, pending),
+        )
         else -> stay(state)
     }
 
@@ -1169,11 +1269,39 @@ internal object HomeCutoverMachine {
     /**
      * Where abandoning an arm lands: the first-run choice for
      * adopt, the recorded-power choice for recorded power, the
-     * still-active Private mode for a settings switch.
+     * still-active Private mode for a settings switch. The
+     * pending action outranks the entry purpose for
+     * [PendingPowerAction.ResumeRecordedPower]: Power was
+     * already active and recorded however it was entered
+     * (adopt, switch or recorded), so abandoning a resume --
+     * declining its takeover, leaving its block, backing out
+     * of its recheck, or finding its tree gone -- lands on
+     * the recorded-power choice, never on ActivePrivate
+     * (which would pretend the recorded mode is Private)
+     * and never on first-run.
      */
     private fun backTarget(
         purpose: CutoverPurpose,
         origin: ChoiceOrigin = ChoiceOrigin.FirstRun,
+        pending: PendingPowerAction? = null,
+    ): HomeCutoverState =
+        if (pending ==
+            PendingPowerAction.ResumeRecordedPower
+        ) {
+            HomeCutoverState.Undecided(
+                if (origin == ChoiceOrigin.SharedTreeVanished) {
+                    origin
+                } else {
+                    ChoiceOrigin.RecordedPower
+                },
+            )
+        } else {
+            backTargetForPurpose(purpose, origin)
+        }
+
+    private fun backTargetForPurpose(
+        purpose: CutoverPurpose,
+        origin: ChoiceOrigin,
     ): HomeCutoverState = when (purpose) {
         // Adopt returns to the choice it came from: first-run,
         // vanished-tree or recorded-power origin preserved.
