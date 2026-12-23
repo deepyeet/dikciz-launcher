@@ -129,6 +129,9 @@ internal object DikcizActivationPins {
             "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
         ),
         "frecency-apps" to setOf(
+            // FQ1: reserved tile stack (icon + 24px) and
+            // status-row fit; labels no longer overlap.
+            "d708308033be0ef87a069f3f7419533aea52365616169e4b7a6275e7763fc375",
             // AN-F1 N5: JS labelStrong per-term winning
             // channel (window resets initialism flag).
             "ff1d0c2c7521f078d32246067a57f7c99aec5df9ad5278750b7a9c16e7228fd7",
