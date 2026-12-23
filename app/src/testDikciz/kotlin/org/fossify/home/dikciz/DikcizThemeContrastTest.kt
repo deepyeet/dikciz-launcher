@@ -238,8 +238,9 @@ class DikcizThemeContrastTest {
             try {
                 DikcizThemeContrast.parseHexColor(bad)
                 fail("accepted '$bad'")
+            // detekt: the throw is the assertion under test;
+            // a loud failure, never a default colour.
             } catch (expected: IllegalArgumentException) {
-                // Loud failure, never a default colour.
             }
         }
     }
