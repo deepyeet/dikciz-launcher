@@ -357,13 +357,14 @@ class DikcizHomeReturnBugBundleTest {
         component = ComponentName(pkg, pkg + cls),
         packageName = pkg,
         // Production form: ComponentName.flattenToString()
-        // shortens a class under the package prefix, so
-        // component/target strings are "pkg/.Main", never
-        // the fully-qualified "pkg/pkg.Main".
-        componentString = "$pkg/$cls",
+        // does NOT shorten a class under the package
+        // prefix (that is flattenToShortString), so
+        // component/target strings are the full
+        // "pkg/pkg.Main", never "pkg/.Main".
+        componentString = "$pkg/$pkg$cls",
         userSerialNumber = serial,
         targetComponentString =
-            "$pkg/${targetCls ?: cls}",
+            "$pkg/$pkg${targetCls ?: cls}",
     )
 
     @Test
@@ -416,7 +417,7 @@ class DikcizHomeReturnBugBundleTest {
         )
         assertEquals(1, targetInLauncher.size)
         assertEquals(
-            "com.gigsky.app/.Main",
+            "com.gigsky.app/com.gigsky.app.Main",
             targetInLauncher.single().componentString,
         )
         // Vice versa: LauncherApps reports the alias,
@@ -439,7 +440,7 @@ class DikcizHomeReturnBugBundleTest {
         )
         assertEquals(1, aliasInLauncher.size)
         assertEquals(
-            "com.gigsky.app/.Alias",
+            "com.gigsky.app/com.gigsky.app.Alias",
             aliasInLauncher.single().componentString,
         )
         // Alias+target only PackageManager sees (the
@@ -475,31 +476,31 @@ class DikcizHomeReturnBugBundleTest {
 
     @Test
     fun aliasTargetComponentStringNormalizesRelative() {
-        // Flattened form, matching production
-        // componentStrings (flattenToString shortens a
-        // class under the package prefix).
+        // Full flattened form, matching production
+        // componentStrings: flattenToString does not
+        // shorten (flattenToShortString does).
         assertEquals(
-            "com.gigsky.app/.Main",
+            "com.gigsky.app/com.gigsky.app.Main",
             dikcizAliasTargetComponentString(
                 "com.gigsky.app", ".Main",
             ),
         )
         assertEquals(
-            "com.gigsky.app/.Main",
+            "com.gigsky.app/com.gigsky.app.Main",
             dikcizAliasTargetComponentString(
                 "com.gigsky.app", "Main",
             ),
         )
         assertEquals(
-            "com.gigsky.app/.Main",
+            "com.gigsky.app/com.gigsky.app.Main",
             dikcizAliasTargetComponentString(
                 "com.gigsky.app",
                 "com.gigsky.app.Main",
             ),
         )
         // Target class outside the package prefix (or
-        // merely sharing it without a dot boundary) is
-        // not shortened by flattenToString either.
+        // merely sharing it without a dot boundary)
+        // likewise stays in full form.
         assertEquals(
             "com.gigsky.app/org.other.Main",
             dikcizAliasTargetComponentString(
@@ -522,6 +523,115 @@ class DikcizHomeReturnBugBundleTest {
                 "com.gigsky.app", " ",
             ),
         )
+    }
+
+    @Test
+    fun catalogueUnionDedupesAcrossFlattenedForms() {
+        // D1 hardening: production componentStrings are
+        // full-form flattenToString() ("pkg/pkg.Main");
+        // flattenToShortString() would give "pkg/.Main".
+        // Per ComponentName.unflattenFromString()
+        // semantics both denote the same component, so
+        // the merge must dedupe across the two forms in
+        // both directions — a producer switching forms
+        // cannot silently inert alias dedupe again.
+        assertEquals(
+            "com.gigsky.app/com.gigsky.app.Main",
+            dikcizCanonicalComponentString(
+                "com.gigsky.app/.Main",
+            ),
+        )
+        assertEquals(
+            dikcizCanonicalComponentString(
+                "com.gigsky.app/com.gigsky.app.Main",
+            ),
+            dikcizCanonicalComponentString(
+                "com.gigsky.app/.Main",
+            ),
+        )
+        assertEquals(
+            "com.gigsky.app/org.other.Main",
+            dikcizCanonicalComponentString(
+                "com.gigsky.app/org.other.Main",
+            ),
+        )
+        fun shortForm(
+            entry: DikcizLaunchableApp,
+            cls: String,
+            targetCls: String = cls,
+        ) = entry.copy(
+            componentString = "com.gigsky.app/$cls",
+            targetComponentString =
+                "com.gigsky.app/$targetCls",
+        )
+        // LauncherApps target in short form, PM alias in
+        // full form (the fixture): one row.
+        val targetShort = dikcizMergeCatalogues(
+            launcherApps = listOf(
+                shortForm(
+                    app("GigSky", "com.gigsky.app"), ".Main",
+                ),
+            ),
+            personal = listOf(
+                app(
+                    "GigSky", "com.gigsky.app",
+                    cls = ".Alias", targetCls = ".Main",
+                ),
+            ),
+        )
+        assertEquals(1, targetShort.size)
+        // LauncherApps alias in short form, PM alias and
+        // target in full form: target row dropped.
+        val aliasShort = dikcizMergeCatalogues(
+            launcherApps = listOf(
+                shortForm(
+                    app(
+                        "GigSky", "com.gigsky.app",
+                        cls = ".Alias",
+                    ),
+                    ".Alias",
+                ),
+            ),
+            personal = listOf(
+                app(
+                    "GigSky", "com.gigsky.app",
+                    cls = ".Alias", targetCls = ".Main",
+                ),
+                app("GigSky", "com.gigsky.app"),
+            ),
+        )
+        assertEquals(1, aliasShort.size)
+        assertEquals(
+            "com.gigsky.app/.Alias",
+            aliasShort.single().componentString,
+        )
+        // Identical component, short vs full: one row.
+        val identicalMixed = dikcizMergeCatalogues(
+            launcherApps = listOf(
+                shortForm(
+                    app("GigSky", "com.gigsky.app"), ".Main",
+                ),
+            ),
+            personal = listOf(
+                app("GigSky", "com.gigsky.app"),
+            ),
+        )
+        assertEquals(1, identicalMixed.size)
+        // Different classes across forms stay distinct.
+        val distinctMixed = dikcizMergeCatalogues(
+            launcherApps = listOf(
+                shortForm(
+                    app("GigSky", "com.gigsky.app"), ".Main",
+                ),
+            ),
+            personal = listOf(
+                app(
+                    "GigSky", "com.gigsky.app",
+                    cls = ".Other",
+                ),
+            ),
+        )
+        assertEquals(2, distinctMixed.size)
     }
 
     @Test

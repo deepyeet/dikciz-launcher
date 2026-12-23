@@ -330,10 +330,12 @@ internal fun dikcizCatalogueLabel(
  * Flattened target component of an activity-alias, or null
  * when [targetActivity] is absent (not an alias). The
  * manifest value may be relative (".Main" or "Main").
- * Emitted in ComponentName.flattenToString() form
- * ("pkg/.Main" when the class sits under the package
- * prefix) so it compares equal to catalogue
- * componentStrings, which are flattened the same way.
+ * Emitted in full ComponentName.flattenToString() form
+ * ("pkg/pkg.Main"): flattenToString does NOT shorten a
+ * class under the package prefix — that is
+ * flattenToShortString() ("pkg/.Main"). Catalogue
+ * componentStrings use flattenToString(), so the target
+ * must too (D1 correction, 2026-12-23).
  */
 internal fun dikcizAliasTargetComponentString(
     packageName: String,
@@ -347,11 +349,34 @@ internal fun dikcizAliasTargetComponentString(
         '.' !in target -> "$packageName.$target"
         else -> target
     }
-    return if (className.startsWith("$packageName.")) {
-        "$packageName/" +
-            className.removePrefix(packageName)
+    return "$packageName/$className"
+}
+
+/**
+ * Canonical component string for dedupe comparisons,
+ * following ComponentName.unflattenFromString()
+ * semantics: "pkg/.Main" (flattenToShortString form)
+ * and "pkg/pkg.Main" (flattenToString form) denote the
+ * same component, because unflattening expands a
+ * leading-dot class with the package. Canonicalizing
+ * both sides of the catalogue merge means a producer
+ * switching between the two flattened forms cannot
+ * silently inert alias dedupe (the D1 failure shape).
+ * A string with no '/' is returned unchanged.
+ */
+internal fun dikcizCanonicalComponentString(
+    componentString: String,
+): String {
+    val separator = componentString.indexOf('/')
+    if (separator < 0) return componentString
+    val packageName =
+        componentString.substring(0, separator)
+    val className =
+        componentString.substring(separator + 1)
+    return if (className.startsWith(".")) {
+        "$packageName/$packageName$className"
     } else {
-        "$packageName/$className"
+        componentString
     }
 }
 
@@ -371,30 +396,56 @@ internal fun dikcizAliasTargetComponentString(
  * LauncherApps personal entry, or the target of an alias
  * LauncherApps reported. Alias+target pairs only
  * PackageManager sees are kept as before the union.
+ * Every comparison canonicalizes via
+ * [dikcizCanonicalComponentString], so short
+ * ("pkg/.Main") and full ("pkg/pkg.Main") flattened
+ * forms dedupe against each other either way.
  */
 internal fun dikcizMergeCatalogues(
     launcherApps: List<DikcizLaunchableApp>,
     personal: List<DikcizLaunchableApp>,
 ): List<DikcizLaunchableApp> {
-    val known = launcherApps
-        .map { it.targetKey().serializedKey() }.toSet()
+    fun canonicalKey(app: DikcizLaunchableApp): String =
+        AppTargetKey(
+            dikcizCanonicalComponentString(
+                app.componentString,
+            ),
+            app.packageName,
+            app.userSerialNumber,
+        ).serializedKey()
+    val known = launcherApps.map(::canonicalKey).toSet()
     val launcherPersonalComponents = launcherApps
         .filter {
             it.userSerialNumber ==
                 AppTargetKey.PERSONAL_USER_SERIAL
         }
-        .map { it.componentString }.toSet()
+        .map {
+            dikcizCanonicalComponentString(it.componentString)
+        }.toSet()
     val aliasTargetsInLauncher = personal
         .filter {
-            it.componentString in launcherPersonalComponents &&
-                it.targetComponentString != it.componentString
+            dikcizCanonicalComponentString(
+                it.componentString,
+            ) in launcherPersonalComponents &&
+                dikcizCanonicalComponentString(
+                    it.targetComponentString,
+                ) != dikcizCanonicalComponentString(
+                    it.componentString,
+                )
         }
-        .map { it.targetComponentString }.toSet()
+        .map {
+            dikcizCanonicalComponentString(
+                it.targetComponentString,
+            )
+        }.toSet()
     return launcherApps + personal.filter { entry ->
-        entry.targetKey().serializedKey() !in known &&
-            entry.targetComponentString !in
-            launcherPersonalComponents &&
-            entry.componentString !in aliasTargetsInLauncher
+        canonicalKey(entry) !in known &&
+            dikcizCanonicalComponentString(
+                entry.targetComponentString,
+            ) !in launcherPersonalComponents &&
+            dikcizCanonicalComponentString(
+                entry.componentString,
+            ) !in aliasTargetsInLauncher
     }
 }
 
