@@ -564,9 +564,8 @@ internal object DikcizFileCommands {
         // Lexical ancestors of a private-folder spelling, e.g.
         // /data, /data/user, /data/user/10: moving or deleting
         // one would take the private folder with it.
-        val packageName = privatePackageName
         return listOf(canonical.path, file.absolutePath).any { path ->
-            isPrivateFolderAncestor(path, packageName) ||
+            isPrivateFolderAncestor(path) ||
                 (roots.isEmpty() &&
                     path.split('/').filter { it.isNotEmpty() }
                         .lastOrNull() == "files")
@@ -599,10 +598,7 @@ internal object DikcizFileCommands {
     }
 
     /** True when [path] strictly contains a private folder. */
-    private fun isPrivateFolderAncestor(
-        path: String,
-        packageName: String?,
-    ): Boolean {
+    private fun isPrivateFolderAncestor(path: String): Boolean {
         val segments = path.split('/').filter { it.isNotEmpty() }
         if (segments.isEmpty() || segments[0] != "data") return false
         return when (segments.size) {

@@ -216,6 +216,7 @@ class DikcizPrivateFolderGuardTest {
         try {
             DikcizFileCommands.file(request)
             fail("private path must be denied at the entry point")
+        // detekt: expected refusal is the assertion
         } catch (expected: DikcizAutomationRequestException) {
             assertEquals(
                 DikcizFileCommands.ERROR_ACCESS_DENIED,

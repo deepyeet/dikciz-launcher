@@ -524,12 +524,14 @@ class StorageRootResolverTest {
             try {
                 StoragePaths.webWidgetDirectory("/root", bad, "w1")
                 fail("segment '$bad' must be refused")
+            // detekt: expected refusal is the assertion
             } catch (expected: IllegalArgumentException) {
                 // expected
             }
             try {
                 StoragePaths.webWidgetDirectory("/root", "p1", bad)
                 fail("segment '$bad' must be refused")
+            // detekt: expected refusal is the assertion
             } catch (expected: IllegalArgumentException) {
                 // expected
             }
