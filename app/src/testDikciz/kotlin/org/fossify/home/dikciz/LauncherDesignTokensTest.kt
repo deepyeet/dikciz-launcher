@@ -242,52 +242,64 @@ class LauncherDesignTokensTest {
 
 class HomeInteractionControllerTest {
 
+    // P2.3-T1: thresholds are parameters. The hold value
+    // stands in for the system long-press timeout the
+    // caller reads from ViewConfiguration; 500 is
+    // Android's default, not a launcher constant.
+    private val tuning = GestureTuning(holdTimeoutMs = 500)
+
     private fun gesture(
         surface: InteractionSurface = InteractionSurface.HomeAppTile,
-        holdMs: Long = 400,
+        holdMs: Long = 600,
         movementPx: Float = 0f,
-        locked: Boolean = false,
-        safeMode: Boolean = false,
+        blocked: BlockedState? = null,
         gestureZone: Boolean = false,
     ) = HoldGesture(
         surface = surface,
         holdMs = holdMs,
         movementPx = movementPx,
         touchSlopPx = 24f,
-        locked = locked,
-        safeMode = safeMode,
+        blocked = blocked,
         inDeclaredGestureZone = gestureZone,
     )
+
+    private fun classify(gesture: HoldGesture) =
+        HomeInteractionController.classify(gesture, tuning)
 
     @Test
     fun holdReleaseMatrix() {
         assertEquals(
             HoldOutcome.Tap,
-            HomeInteractionController.classify(gesture(holdMs = 100)),
+            classify(gesture(holdMs = 100)),
+        )
+        // Exactly at the threshold is held, not a tap.
+        assertEquals(
+            HoldOutcome.AppPopup,
+            classify(gesture(holdMs = 500)),
         )
         assertEquals(
             HoldOutcome.AppPopup,
-            HomeInteractionController.classify(gesture()),
+            classify(gesture()),
         )
         assertEquals(
             HoldOutcome.DragPickup,
-            HomeInteractionController.classify(gesture(movementPx = 40f)),
+            classify(gesture(movementPx = 40f)),
         )
         assertEquals(
             HoldOutcome.ResizeFrame,
-            HomeInteractionController.classify(
+            classify(
                 gesture(surface = InteractionSurface.ResizableWidget),
             ),
         )
         assertEquals(
             HoldOutcome.EmptySpaceMenu,
-            HomeInteractionController.classify(
+            classify(
                 gesture(surface = InteractionSurface.EmptyHome),
             ),
         )
         assertEquals(
             HoldOutcome.Tap,
-            HomeInteractionController.classify(
+            classify(
                 gesture(surface = InteractionSurface.PopupShortcut),
             ),
         )
@@ -296,18 +308,86 @@ class HomeInteractionControllerTest {
     @Test
     fun blockedStatesAreExplicitNeverSilent() {
         assertEquals(
-            HoldOutcome.BlockedLocked,
-            HomeInteractionController.classify(gesture(locked = true)),
+            HoldOutcome.BlockedPageLocked,
+            classify(gesture(blocked = BlockedState.PageLocked)),
         )
         assertEquals(
             HoldOutcome.BlockedSafeMode,
-            HomeInteractionController.classify(
-                gesture(locked = true, safeMode = true),
-            ),
+            classify(gesture(blocked = BlockedState.SafeMode)),
+        )
+        assertEquals(
+            HoldOutcome.BlockedLastGoodCopy,
+            classify(gesture(blocked = BlockedState.LastGoodCopy)),
+        )
+        assertEquals(
+            HoldOutcome.BlockedWidgetLocked,
+            classify(gesture(blocked = BlockedState.WidgetLocked)),
+        )
+        assertEquals(
+            HoldOutcome.BlockedDropSaving,
+            classify(gesture(blocked = BlockedState.DropSaving)),
         )
         assertEquals(
             HoldOutcome.DeferredToGestureZone,
-            HomeInteractionController.classify(gesture(gestureZone = true)),
+            classify(gesture(gestureZone = true)),
+        )
+        // A tap still launches while blocked; only the
+        // hold is refused.
+        assertEquals(
+            HoldOutcome.Tap,
+            classify(
+                gesture(
+                    holdMs = 100,
+                    blocked = BlockedState.PageLocked,
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun blockedPriorityOrder() {
+        val all = BlockedFlags(
+            lastGoodCopy = true,
+            safeMode = true,
+            pageLocked = true,
+            widgetLocked = true,
+            dropSaving = true,
+        )
+        assertEquals(
+            BlockedState.LastGoodCopy,
+            HomeInteractionController.blockedState(all),
+        )
+        assertEquals(
+            BlockedState.SafeMode,
+            HomeInteractionController.blockedState(
+                all.copy(lastGoodCopy = false),
+            ),
+        )
+        assertEquals(
+            BlockedState.PageLocked,
+            HomeInteractionController.blockedState(
+                all.copy(lastGoodCopy = false, safeMode = false),
+            ),
+        )
+        assertEquals(
+            BlockedState.WidgetLocked,
+            HomeInteractionController.blockedState(
+                all.copy(
+                    lastGoodCopy = false,
+                    safeMode = false,
+                    pageLocked = false,
+                ),
+            ),
+        )
+        assertEquals(
+            BlockedState.DropSaving,
+            HomeInteractionController.blockedState(
+                BlockedFlags(dropSaving = true),
+            ),
+        )
+        assertEquals(
+            null,
+            HomeInteractionController.blockedState(BlockedFlags()),
         )
     }
 
@@ -317,7 +397,7 @@ class HomeInteractionControllerTest {
         // page swipe/scroll, not a drag (review 2026-12-22).
         assertEquals(
             HoldOutcome.Cancelled,
-            HomeInteractionController.classify(
+            classify(
                 gesture(
                     surface = InteractionSurface.EmptyHome,
                     movementPx = 40f,
@@ -327,7 +407,7 @@ class HomeInteractionControllerTest {
         // NaN movement/slop counts as still, never drag.
         assertEquals(
             HoldOutcome.AppPopup,
-            HomeInteractionController.classify(
+            classify(
                 gesture(movementPx = Float.NaN),
             ),
         )
@@ -335,8 +415,24 @@ class HomeInteractionControllerTest {
 
     @Test
     fun liftScaleRespectsReducedMotion() {
-        assertEquals(1.06f, HomeInteractionController.liftScale(false))
-        assertEquals(1.0f, HomeInteractionController.liftScale(true))
+        // 1.08 as shipped (P2.3 adjudication), via tuning.
+        assertEquals(
+            1.08f,
+            HomeInteractionController.liftScale(false, tuning),
+        )
+        assertEquals(
+            1.0f,
+            HomeInteractionController.liftScale(true, tuning),
+        )
+    }
+
+    @Test
+    fun tuningDefaultsAreTheAdjudicatedValues() {
+        assertEquals(32f, tuning.edgeZoneDp)
+        assertEquals(450L, tuning.edgeFirstTurnMs)
+        assertEquals(900L, tuning.edgeRepeatTurnMs)
+        assertEquals(350L, tuning.combineHoverMs)
+        assertEquals(48f, tuning.handleTargetDp)
     }
 }
 
