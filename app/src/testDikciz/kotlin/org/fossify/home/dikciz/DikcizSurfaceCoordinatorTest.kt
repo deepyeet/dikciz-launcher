@@ -1,0 +1,461 @@
+package org.fossify.home.dikciz
+
+import android.app.usage.UsageEvents
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * SURF-T coordinator (§11.5): eligibility, last-used,
+ * commit plan with pins/overflow/reasons, fresh tracking,
+ * §8 landing/cooldown decisions, and the recorded-plan
+ * rollback check for the other dock modes. CT-0..CT-4 and
+ * rep-18/19/21 are exercised at the pure decision layer;
+ * the activity pipeline itself is device-owed.
+ */
+class DikcizSurfaceCoordinatorTest {
+
+    private val now = 1_800_000_000_000L
+    private val minute = 60_000L
+
+    private fun components(
+        base: Double,
+        follow: Double = 0.0,
+        hour: Double = 0.0,
+        demotion: Double = 1.0,
+    ) = DikcizSurfaceComponents(base, follow, hour, 0.0, demotion)
+
+    private fun input(
+        visibleSlots: Int = 8,
+        dockCount: Int = 8,
+        pins: List<String> = emptyList(),
+        eligible: Set<String> = (1..12).map { "com.p$it" }.toSet(),
+        lastUsedMs: Map<String, Long> = emptyMap(),
+        components: Map<String, DikcizSurfaceComponents> =
+            eligible.associateWith { components(1.0) },
+        overflowOrder: List<String> = eligible.sorted(),
+        previousState: DikcizSurfaceStateStore.State =
+            DikcizSurfaceStateStore.State(),
+        fresh: Boolean = true,
+        usageAccess: Boolean = true,
+        anchorPackage: String? = null,
+    ) = DikcizSurfaceCoordinator.Input(
+        visibleSlots = visibleSlots,
+        dockCount = dockCount,
+        pins = pins,
+        eligible = eligible,
+        labels = eligible.associateWith { "App $it" },
+        lastUsedMs = lastUsedMs,
+        components = components,
+        overflowOrder = overflowOrder,
+        previousState = previousState,
+        fresh = fresh,
+        usageAccess = usageAccess,
+        anchorPackage = anchorPackage,
+        nowMs = now,
+    )
+
+    @Test
+    fun eligibilityExcludesBlockedAndDontLearnUnlessPinned() {
+        val eligible = DikcizSurfaceCoordinator.eligiblePackages(
+            personalPackages = listOf(
+                "com.a", "com.hidden", "com.excluded",
+                "com.quiet", "com.quietpinned", "com.self",
+            ),
+            blocked = setOf("com.hidden", "com.excluded", "com.self"),
+            dontLearn = setOf("com.quiet", "com.quietpinned"),
+            pins = listOf("com.quietpinned"),
+        )
+        assertEquals(setOf("com.a", "com.quietpinned"), eligible)
+    }
+
+    @Test
+    fun pinPackagesPermanentThenActiveTemporary() {
+        val configuration = DikcizFrecencyConfiguration(
+            pins = listOf("com.a/.Main", "com.b"),
+            tempPins = listOf(
+                DikcizTempPin("com.c/.Main", now + minute),
+                DikcizTempPin("com.expired", now - minute),
+                DikcizTempPin("com.a", now + minute),
+            ),
+        )
+        assertEquals(
+            listOf("com.a", "com.b", "com.c"),
+            DikcizSurfaceCoordinator.pinPackages(configuration, now),
+        )
+    }
+
+    @Test
+    fun visibleSlotsFromCellWidthCappedByDockCount() {
+        // 64dp row -> 56dp cells: 396dp fits 7, capped at 8.
+        assertEquals(
+            7,
+            DikcizSurfaceCoordinator.visibleSlots(396, 64, 8),
+        )
+        assertEquals(
+            8,
+            DikcizSurfaceCoordinator.visibleSlots(480, 64, 8),
+        )
+        assertEquals(
+            4,
+            DikcizSurfaceCoordinator.visibleSlots(480, 64, 4),
+        )
+        assertEquals(
+            1,
+            DikcizSurfaceCoordinator.visibleSlots(40, 64, 8),
+        )
+    }
+
+    @Test
+    fun lastUsedLaterOfLauncherAndUsageWithinLookback() {
+        val events = listOf(
+            DikcizLaunchEvent(
+                "com.a", now - 3 * 24 * 60 * minute,
+                DikcizLaunchSource.Dock,
+            ),
+            DikcizLaunchEvent(
+                "com.b", now - 10 * minute,
+                DikcizLaunchSource.Dock,
+            ),
+            DikcizLaunchEvent(
+                "com.hidden", now - minute,
+                DikcizLaunchSource.Dock,
+            ),
+        )
+        val lastUsed = DikcizSurfaceCoordinator.lastUsedMs(
+            eligible = setOf("com.a", "com.b"),
+            launchEvents = events,
+            usageSessionEndsMs = mapOf(
+                "com.a" to now - 30 * minute,
+                // Outside the 24 h usage lookback: ignored.
+                "com.b" to now - 25 * 60 * minute,
+            ),
+            nowMs = now,
+        )
+        assertEquals(now - 30 * minute, lastUsed["com.a"])
+        assertEquals(now - 10 * minute, lastUsed["com.b"])
+        assertFalse("com.hidden" in lastUsed)
+    }
+
+    @Test
+    fun usageSessionsNeedFiveSecondsRep16() {
+        fun sample(pkg: String, type: Int, at: Long) =
+            DikcizSurfaceCoordinator.UsageEventSample(pkg, type, at)
+        val resumed = UsageEvents.Event.ACTIVITY_RESUMED
+        val paused = UsageEvents.Event.ACTIVITY_PAUSED
+        val ends = DikcizSurfaceCoordinator.usageSessionEndsMs(
+            listOf(
+                // Brief notification hop: 3 s, ignored.
+                sample("com.brief", resumed, now - 10 * minute),
+                sample("com.brief", paused, now - 10 * minute + 3_000),
+                // Real session: 2 minutes.
+                sample("com.real", resumed, now - 5 * minute),
+                sample("com.real", paused, now - 3 * minute),
+                // Unclosed session: nothing invented.
+                sample("com.open", resumed, now - minute),
+            ),
+            now,
+        )
+        assertEquals(mapOf("com.real" to now - 3 * minute), ends)
+    }
+
+    @Test
+    fun planAnchorsRecencySmartOverflowAndDivider() {
+        val eligible = (1..12).map { "com.p$it" }.toSet()
+        val lastUsed = (1..6).associate {
+            "com.p$it" to now - it * minute
+        }
+        val plan = DikcizSurfaceCoordinator.plan(
+            input(
+                pins = listOf("com.p12", "com.p11", "com.p10"),
+                eligible = eligible,
+                lastUsedMs = lastUsed,
+                components = eligible.associateWith {
+                    components(if (it == "com.p9") 10.0 else 1.0)
+                },
+                overflowOrder = listOf("com.p8", "com.p7"),
+            ),
+        )
+        // V=8, 3 pins -> anchors capped at V-5=3, M=5,
+        // P=1 smart, R=4 recency; total capped at dockCount.
+        assertEquals(8, plan.entries.size)
+        assertEquals(
+            listOf("com.p12", "com.p11", "com.p10"),
+            plan.entries.take(3).map { it.packageName },
+        )
+        assertTrue(
+            plan.entries.take(3).all { it.place == WhyPlace.ANCHOR },
+        )
+        // Protected set (R-2=2 most recent) is on the bar.
+        assertTrue(
+            plan.protectedApps.all { protected ->
+                plan.entries.any { it.packageName == protected }
+            },
+        )
+        // Exactly one divider, before the smart section.
+        assertEquals(1, plan.entries.count { it.dividerBefore })
+        val dividerIndex = plan.entries.indexOfFirst {
+            it.dividerBefore
+        }
+        assertEquals(
+            WhyPlace.SMART, plan.entries[dividerIndex].place,
+        )
+        // No duplicates, all eligible.
+        val shown = plan.entries.map { it.packageName }
+        assertEquals(shown.size, shown.distinct().size)
+        assertTrue(shown.all { it in eligible })
+        // State adopted for this V, frequent preserved.
+        assertTrue(plan.state.taskbar.containsKey(8))
+    }
+
+    @Test
+    fun planOverflowPinsLeadThenFrecency() {
+        val eligible = (1..12).map { "com.p$it" }.toSet()
+        val plan = DikcizSurfaceCoordinator.plan(
+            input(
+                visibleSlots = 7,
+                dockCount = 8,
+                pins = listOf("com.p12", "com.p11", "com.p10"),
+                eligible = eligible,
+                lastUsedMs = (1..5).associate {
+                    "com.p$it" to now - it * minute
+                },
+                overflowOrder = listOf("com.p8", "com.p7"),
+            ),
+        )
+        // V=7: anchors min(3, 2)=2; overflow slot is the
+        // pin that did not fit, ahead of frecency order.
+        assertEquals(8, plan.entries.size)
+        assertEquals("com.p10", plan.entries.last().packageName)
+        assertEquals(WhyPlace.ANCHOR, plan.entries.last().place)
+    }
+
+    @Test
+    fun planReasonsAreTruthfulByPlace() {
+        val eligible = setOf("com.recent", "com.pin", "com.smart")
+        val plan = DikcizSurfaceCoordinator.plan(
+            input(
+                visibleSlots = 8,
+                dockCount = 8,
+                pins = listOf("com.pin"),
+                eligible = eligible,
+                lastUsedMs = mapOf("com.recent" to now - 5 * minute),
+                components = mapOf(
+                    "com.recent" to components(1.0),
+                    "com.pin" to components(0.0),
+                    "com.smart" to components(5.0),
+                ),
+            ),
+        )
+        val byPackage = plan.entries.associateBy { it.packageName }
+        assertEquals(
+            WhyReason.RECENT,
+            byPackage.getValue("com.recent").reason.reason,
+        )
+        assertEquals(
+            WhyReason.PINNED,
+            byPackage.getValue("com.pin").reason.reason,
+        )
+        // Smart pick with top base frecency: Often, not Next.
+        assertEquals(
+            WhyReason.FREQUENT,
+            byPackage.getValue("com.smart").reason.reason,
+        )
+    }
+
+    @Test
+    fun planNoUsageStillRanksFromLauncherSignalsRep21() {
+        val events = (1..6).map {
+            DikcizLaunchEvent(
+                "com.p$it", now - it * minute,
+                DikcizLaunchSource.Dock,
+            )
+        }
+        val signals = DikcizSurfaceCoordinator
+            .launcherLaunchSignals(events, 30, now)
+        assertEquals(6, signals.size)
+        assertTrue(signals.values.all { it.launches == 1 })
+        val lastUsed = DikcizSurfaceCoordinator.lastUsedMs(
+            eligible = (1..6).map { "com.p$it" }.toSet(),
+            launchEvents = events,
+            usageSessionEndsMs = emptyMap(),
+            nowMs = now,
+        )
+        assertEquals(now - minute, lastUsed["com.p1"])
+    }
+
+    @Test
+    fun freshTrackerWatermarkAndGainedPackage() {
+        val tracker = DikcizSurfaceFreshTracker()
+        val eligible = setOf("com.a", "com.b")
+        // First commit after restart: nothing past the
+        // persisted save time is not fresh.
+        assertFalse(
+            tracker.isFresh(now - minute, 0L, eligible, now),
+        )
+        tracker.recordCommit(now - minute, 0L, eligible, now)
+        assertFalse(
+            tracker.isFresh(now - minute, 0L, eligible, now),
+        )
+        // New use past the watermark.
+        assertTrue(
+            tracker.isFresh(now + minute, 0L, eligible, now),
+        )
+        // New install past the watermark.
+        assertTrue(
+            tracker.isFresh(0L, now + minute, eligible, now),
+        )
+        // Gained eligible package.
+        assertTrue(
+            tracker.isFresh(
+                0L, 0L, eligible + "com.new", now,
+            ),
+        )
+    }
+
+    @Test
+    fun landingDecisionRep18() {
+        val coordinator = DikcizSurfaceCoordinator
+        // CT-0 off-screen: applies.
+        assertTrue(
+            coordinator.landingAppliesNow(
+                homeVisible = false,
+                touchDownSinceStart = true,
+                userInitiated = false,
+                entriesChanged = true,
+            ),
+        )
+        // CT-2 visible, no touch yet: applies.
+        assertTrue(
+            coordinator.landingAppliesNow(
+                homeVisible = true,
+                touchDownSinceStart = false,
+                userInitiated = false,
+                entriesChanged = true,
+            ),
+        )
+        // CT-2 visible after ACTION_DOWN: held (L-2).
+        assertFalse(
+            coordinator.landingAppliesNow(
+                homeVisible = true,
+                touchDownSinceStart = true,
+                userInitiated = false,
+                entriesChanged = true,
+            ),
+        )
+        // CT-3 user-initiated edit: applies.
+        assertTrue(
+            coordinator.landingAppliesNow(
+                homeVisible = true,
+                touchDownSinceStart = true,
+                userInitiated = true,
+                entriesChanged = true,
+            ),
+        )
+        // Unchanged entries always apply (ages only).
+        assertTrue(
+            coordinator.landingAppliesNow(
+                homeVisible = true,
+                touchDownSinceStart = true,
+                userInitiated = false,
+                entriesChanged = false,
+            ),
+        )
+    }
+
+    @Test
+    fun cooldownChangedSlotsAndTapGuard() {
+        assertEquals(
+            setOf(1, 3),
+            DikcizSurfaceCoordinator.changedSlots(
+                listOf("com.a", "com.b", "com.c"),
+                listOf("com.a", "com.x", "com.c", "com.d"),
+            ),
+        )
+        assertTrue(
+            DikcizSurfaceCoordinator.changedSlots(
+                listOf("com.a"), listOf("com.a"),
+            ).isEmpty(),
+        )
+        // 700 ms guard, reusing the shipped variable-slot rule.
+        assertFalse(
+            DikcizSurfaceCoordinator.tapAccepted(now, now + 699),
+        )
+        assertTrue(
+            DikcizSurfaceCoordinator.tapAccepted(now, now + 700),
+        )
+        assertTrue(DikcizSurfaceCoordinator.tapAccepted(0L, now))
+    }
+
+    @Test
+    fun anchorIsLastUsedNeverDontLearn() {
+        val lastUsed = mapOf(
+            "com.quiet" to now - minute,
+            "com.a" to now - 5 * minute,
+        )
+        assertEquals(
+            "com.a",
+            DikcizSurfaceCoordinator.anchorPackage(
+                lastUsed, setOf("com.quiet"),
+            ),
+        )
+    }
+
+    /**
+     * Rollback modes on recorded inputs (§11.5 work 5):
+     * static, frecency and predictive plans are the shipped
+     * pure functions, unchanged by SURF-T. These expected
+     * orders are recorded from the pre-SURF-T code paths.
+     */
+    @Test
+    fun otherDockModesRecordedPlansUnchanged() {
+        val samples = listOf(
+            DikcizDockUsageSample("com.a", now - minute, 3, 600_000),
+            DikcizDockUsageSample("com.b", now - 60 * minute, 20, 3_600_000),
+            DikcizDockUsageSample("com.c", now - 2 * minute, 1, 60_000),
+        )
+        // Static: no row.
+        assertTrue(
+            DikcizDockRanking.rank(
+                samples, DikcizDockMode.Static, 8, now, emptySet(),
+            ).isEmpty(),
+        )
+        // Frecency dock ranking over usage samples.
+        assertEquals(
+            listOf("com.b", "com.a", "com.c"),
+            DikcizDockRanking.rank(
+                samples, DikcizDockMode.Frecency, 8, now, emptySet(),
+            ).map { it.packageName },
+        )
+        // Predictive: reserved recent, suggestions, frecency.
+        assertEquals(
+            listOf("com.a", "com.s", "com.b", "com.c"),
+            DikcizDockRanking.predictiveOrder(
+                suggestionPackages = listOf("com.s"),
+                frecencyPackages = listOf("com.b", "com.c"),
+                count = 4,
+                excludedPackages = emptySet(),
+                recentSamples = samples,
+                nowMilliseconds = now,
+            ),
+        )
+        // Frecency variable-slot plan with anchors.
+        val plan = DikcizDockVariableSlot.plan(
+            rankedStable = listOf(
+                "com.pin", "com.a", "com.b", "com.c",
+            ),
+            anchors = listOf("com.pin"),
+            dockCount = 3,
+            variableCandidate = "com.c",
+            incumbentVariable = null,
+            scores = mapOf(
+                "com.pin" to 1.0, "com.a" to 0.9,
+                "com.b" to 0.8, "com.c" to 0.7,
+            ),
+            margin = 0.15,
+        )
+        assertEquals(listOf("com.pin", "com.a", "com.c"), plan.order)
+        assertEquals("com.c", plan.variablePackage)
+    }
+}

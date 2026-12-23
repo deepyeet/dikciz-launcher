@@ -3656,6 +3656,19 @@ internal fun DikcizHomeActivity.showDockModePicker(settingsBack: SettingsBack = 
             )
         })
     }
+    // Recents is the taskbar (SURF-T): stable recency slots,
+    // two smart picks, a reason under each icon by default.
+    // No switch for the reasons yet; another mode is the
+    // way out, and the other modes are unchanged.
+    form.addView(TextView(this).apply {
+        text = getString(
+            R.string.dikciz_dock_recents_taskbar_description,
+        )
+        setPadding(
+            NO_PADDING, standardPadding(),
+            NO_PADDING, standardPadding(),
+        )
+    })
     lateinit var dialog: AlertDialog
     DikcizDockMode.entries.forEach { mode ->
         form.addView(Button(this).apply {
@@ -3892,6 +3905,15 @@ internal fun DikcizHomeActivity.showSettingsDialog(settingsBack: SettingsBack = 
                             .dikciz_settings_dock_mode_profile_override,
                         override.title,
                     )
+                } ?: if (effectiveDockMode ==
+                    DikcizDockMode.Recents
+                ) {
+                    getString(
+                        R.string
+                            .dikciz_dock_recents_taskbar_description,
+                    )
+                } else {
+                    null
                 },
                 contentDescription = getString(
                     R.string.dikciz_settings_dock_mode,

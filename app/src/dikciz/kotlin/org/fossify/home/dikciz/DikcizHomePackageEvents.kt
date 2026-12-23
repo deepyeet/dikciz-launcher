@@ -47,6 +47,11 @@ internal fun DikcizHomeActivity.pruneDisplayedPackage(packageName: String) {
     )
     DikcizFrequentOrderCache.invalidatePackage(packageName)
     DikcizDockRowState.invalidatePackage(packageName)
+    // Surface state prunes with the displayed row (CT-4);
+    // the guarded refresh that follows refills the slot.
+    DikcizSurfaceStateHolder.prunePackage(
+        applicationContext, packageName, dockExecutor,
+    )
     runCatching {
         dockExecutor.execute {
             DikcizDockRowState.persist(applicationContext)

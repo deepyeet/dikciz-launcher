@@ -295,6 +295,15 @@ internal object DikcizBackups {
         if (path == "config.json" || path == ".bundled-starter") {
             return true
         }
+        // Surface state (SURF-T §8) is private derived usage
+        // data in filesDir, outside every archived root; name
+        // it here too so it can never enter an archive or its
+        // revision even if a future root overlaps filesDir.
+        if (path == DikcizSurfaceStateStore.RELATIVE_PATH ||
+            path.endsWith("/surface-state-v1.json")
+        ) {
+            return true
+        }
         val parts = path.split('/')
         val name = parts.last()
         return when (parts.first()) {
@@ -379,6 +388,11 @@ internal object DikcizBackups {
             }
             val top = path.substringBefore('/')
             if (top !in ROOTS && path !in ROOT_FILES) continue
+            if (isVolatileArchivePath(path) &&
+                path.endsWith("/surface-state-v1.json")
+            ) {
+                continue
+            }
             requireOrdinary(file, source)
             if (!file.isFile) continue
             validatePath(path, ROOTS)

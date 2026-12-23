@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Surface reason labels (SURF-T, amendment §6.2). Names are
+         DikcizWhyLabels.ALL_RES_NAMES; English only for v1.0 (WL-5). -->
+    <string name="why_recent_now_compact">now</string>
+    <string name="why_recent_now_regular">Just now</string>
+    <string name="why_recent_now_spoken">used just now</string>
+    <string name="why_recent_now_spoken_opened">opened from here just now</string>
+    <string name="why_recent_now_sheet">Last used just now</string>
+    <string name="why_recent_now_sheet_opened">Last opened from here just now</string>
+    <plurals name="why_recent_minutes_compact">
+        <item quantity="one">1m</item>
+        <item quantity="other">%dm</item>
+    </plurals>
+    <plurals name="why_recent_minutes_regular">
+        <item quantity="one">1m ago</item>
+        <item quantity="other">%dm ago</item>
+    </plurals>
+    <plurals name="why_recent_minutes_spoken">
+        <item quantity="one">used 1 minute ago</item>
+        <item quantity="other">used %d minutes ago</item>
+    </plurals>
+    <plurals name="why_recent_minutes_spoken_opened">
+        <item quantity="one">opened from here 1 minute ago</item>
+        <item quantity="other">opened from here %d minutes ago</item>
+    </plurals>
+    <plurals name="why_recent_minutes_sheet">
+        <item quantity="one">Last used 1 minute ago</item>
+        <item quantity="other">Last used %d minutes ago</item>
+    </plurals>
+    <plurals name="why_recent_minutes_sheet_opened">
+        <item quantity="one">Last opened from here 1 minute ago</item>
+        <item quantity="other">Last opened from here %d minutes ago</item>
+    </plurals>
+    <plurals name="why_recent_hours_compact">
+        <item quantity="one">1h</item>
+        <item quantity="other">%dh</item>
+    </plurals>
+    <plurals name="why_recent_hours_regular">
+        <item quantity="one">1h ago</item>
+        <item quantity="other">%dh ago</item>
+    </plurals>
+    <plurals name="why_recent_hours_spoken">
+        <item quantity="one">used 1 hour ago</item>
+        <item quantity="other">used %d hours ago</item>
+    </plurals>
+    <plurals name="why_recent_hours_spoken_opened">
+        <item quantity="one">opened from here 1 hour ago</item>
+        <item quantity="other">opened from here %d hours ago</item>
+    </plurals>
+    <plurals name="why_recent_hours_sheet">
+        <item quantity="one">Last used 1 hour ago</item>
+        <item quantity="other">Last used %d hours ago</item>
+    </plurals>
+    <plurals name="why_recent_hours_sheet_opened">
+        <item quantity="one">Last opened from here 1 hour ago</item>
+        <item quantity="other">Last opened from here %d hours ago</item>
+    </plurals>
+    <plurals name="why_recent_days_compact">
+        <item quantity="one">1d</item>
+        <item quantity="other">%dd</item>
+    </plurals>
+    <plurals name="why_recent_days_regular">
+        <item quantity="one">1d ago</item>
+        <item quantity="other">%dd ago</item>
+    </plurals>
+    <plurals name="why_recent_days_spoken">
+        <item quantity="one">used 1 day ago</item>
+        <item quantity="other">used %d days ago</item>
+    </plurals>
+    <plurals name="why_recent_days_spoken_opened">
+        <item quantity="one">opened from here 1 day ago</item>
+        <item quantity="other">opened from here %d days ago</item>
+    </plurals>
+    <plurals name="why_recent_days_sheet">
+        <item quantity="one">Last used 1 day ago</item>
+        <item quantity="other">Last used %d days ago</item>
+    </plurals>
+    <plurals name="why_recent_days_sheet_opened">
+        <item quantity="one">Last opened from here 1 day ago</item>
+        <item quantity="other">Last opened from here %d days ago</item>
+    </plurals>
+    <string name="why_after_app_compact">Next</string>
+    <string name="why_after_app_regular">After %1$s</string>
+    <string name="why_after_app_spoken">often opened after %1$s</string>
+    <string name="why_after_app_sheet">Often opened after %1$s</string>
+    <string name="why_usual_time_compact">Usual</string>
+    <string name="why_usual_time_regular">Usually now</string>
+    <string name="why_usual_time_spoken">usually used around now</string>
+    <string name="why_usual_time_sheet">Often used around this time</string>
+    <string name="why_usual_time_spoken_opened">usually opened from here around now</string>
+    <string name="why_usual_time_sheet_opened">Often opened from here around this time</string>
+    <string name="why_heavy_use_compact">Lately</string>
+    <string name="why_heavy_use_regular">A lot lately</string>
+    <string name="why_heavy_use_spoken">used a lot in the last hour</string>
+    <string name="why_heavy_use_sheet">Used a lot in the last hour</string>
+    <string name="why_heavy_use_spoken_opened">opened from here a lot in the last hour</string>
+    <string name="why_heavy_use_sheet_opened">Opened from here a lot in the last hour</string>
+    <string name="why_frequent_compact">Often</string>
+    <string name="why_frequent_regular">Frequent</string>
+    <string name="why_frequent_spoken">used often</string>
+    <string name="why_frequent_sheet">Used often</string>
+    <string name="why_frequent_spoken_opened">opened from here often</string>
+    <string name="why_frequent_sheet_opened">Opened from here often</string>
+    <string name="why_suggested_compact">For you</string>
+    <string name="why_suggested_regular">Suggested</string>
+    <string name="why_suggested_spoken">suggested</string>
+    <string name="why_suggested_sheet">Suggested for you</string>
+    <string name="why_pinned_compact">Pinned</string>
+    <string name="why_pinned_regular">Pinned</string>
+    <string name="why_pinned_spoken">pinned</string>
+    <string name="why_pinned_sheet">Pinned</string>
+    <string name="why_new_install_compact">New</string>
+    <string name="why_new_install_regular">New</string>
+    <string name="why_new_install_spoken">new app</string>
+    <plurals name="why_new_install_sheet">
+        <item quantity="one">Installed 1 minute ago</item>
+        <item quantity="other">Installed %d minutes ago</item>
+    </plurals>
+    <string name="dikciz_dock_recents_taskbar_description">Taskbar: recently used apps keep their place, with two smart picks and a short reason under each icon. Other dock modes are unchanged.</string>
+    <string name="dikciz_dock_entry_reason_description">%1$s, %2$s</string>
+</resources>
