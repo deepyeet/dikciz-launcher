@@ -39,7 +39,7 @@ of enablement; renaming resets it), accessibility view IDs,
 `data-dikciz-*` attributes and theme IDs. Everything user-visible
 says Frecency.
 
-## 0.100.0-0.111.0
+## 0.100.0-0.112.0
 
 - 0.100.0: Tasker config writes (`taskerPut`/`taskerDelete`/
   `taskerImport`, 190 -> 193 tools) behind a separate phone-only
@@ -286,6 +286,34 @@ says Frecency.
   195 tools unchanged, no grant-bundle widening). Built
   and unit-tested off-device; physical-device acceptance
   is still owed for 0.93-0.111.0.
+- 0.112.0: merge round 1 (B5 tooling/lint, B4 AG1 graph
+  engine, B1 Unit A home-return bundle, B8 FQ1/CF1, B2
+  AN-W1a alias/new-install wiring; each bundle
+  independent-reviewed APPROVE and gated on juju-wsl
+  before merge). Live: home return hides the drawer and
+  clears Frequent search, rememberLastPage picker
+  (default Original), uninstall refreshes all surfaces,
+  GigSky generic availability classes (device acceptance
+  owed, not claimed fixed on device), Frequent
+  label/search overlap fix, category tiny-icon preview,
+  catalog aliases + new-install decay in drawer/categories
+  search. Alias coverage is limited ("Search also knows
+  some everyday words for common apps. Coverage is
+  limited."); the sealed alias held-out FAILED 2/10 and
+  no alias-recall claim is made; AN-PR1a provenance
+  cross-check is required before any public release, and
+  the catalog ships off for new users in public v1.0.
+  Graph/query-prior engine is merged but inert (no
+  surface consumes it yet). Android Lint baseline (258
+  entries) is shrink-only. Discovery snapshot (bridge
+  userSerial) still owed from a 0.109.0-0.112.0 install,
+  not faked; the owner waived the capture wait for this
+  release only. No new Android permissions, components
+  or tools (merged manifest unchanged at 21 permissions /
+  20 components; 195 tools unchanged, no grant-bundle
+  widening). Built and unit-tested off-device;
+  physical-device acceptance is still owed for
+  0.93-0.112.0.
 
 ## Auth and listeners
 - Remote auth fails closed: no password configured, or auth disabled, means

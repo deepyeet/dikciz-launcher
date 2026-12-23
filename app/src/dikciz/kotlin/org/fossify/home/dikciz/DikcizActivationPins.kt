@@ -129,8 +129,9 @@ internal object DikcizActivationPins {
             "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
         ),
         "frecency-apps" to setOf(
-            // SURF-T base merge: Unit A home-return +
-            // FQ1/CF1 merged bundled source.
+            // Merge round 1 (B1 home-return + B8 FQ1/CF1),
+            // also the SURF-T base merge: combined
+            // frecency-apps source as shipped in 0.112.0.
             "74422fb41033cc514f48272c8cf278fbbfe8d21c4d6db3e086d23316f0ad43b0",
             // Home-return bundle: frecency-home-return
             // clears search, frecency-package-change
