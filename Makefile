@@ -79,7 +79,10 @@ DIKCIZ_MEDIA_SESSION_FIXTURE_APPLICATION_ID ?=
 DIKCIZ_MEDIA_SESSION_FIXTURE_BUILD_DIRECTORY ?=
 REAL_TEST_ENV_FILE ?= .env
 ANDROID_LAB_FORCE_NAVIGATION_REBOOT ?= false
-ANDROID_LAB_TOOL_CPU_LIMIT ?= $(shell docker info --format '{{.NCPU}}' | awk -v maximum=10 '{print ($$1 < maximum ? $$1 : maximum)}')
+# Guarded so parsing this Makefile (e.g. test-tooling-native)
+# never requires a docker binary on PATH (5A.1); docker-bound
+# targets still get the daemon CPU count when docker exists.
+ANDROID_LAB_TOOL_CPU_LIMIT ?= $(shell { command -v docker >/dev/null 2>&1 && docker info --format '{{.NCPU}}' 2>/dev/null; } | awk -v maximum=10 'NF {print ($$1 < maximum ? $$1 : maximum); found=1} END {if (!found) print 2}')
 override ANDROID_LAB_TOOL_MEMORY_LIMIT := 8g
 override ANDROID_LAB_TOOL_PIDS_LIMIT := 2048
 ANDROID_LAB_GRADLE_MAX_WORKERS ?= $(shell printf '%s\n' '$(ANDROID_LAB_TOOL_CPU_LIMIT)' | awk '{print ($$1 < 1 ? 1 : int($$1))}')
@@ -266,10 +269,14 @@ release-apk: ensure-dev-image ## Build the signed Dikciz release APK into dist/ 
 # condition recorded when it was moved out.
 test-tooling: audit-compose dikciz-command-docs-test dikciz-search-docs-test dikciz-search-docs-check dikciz-search-parity dikciz-widget-js dikciz-unit-test ## Check lab contracts, command docs, Dikciz unit tests and reversible upstream refresh
 	@$(DEV_RUN) bash scripts/test-upstream-refresh.sh
-# 5A.1 (P2.1): native vs docker split. test-tooling above
-# keeps its exact docker-based behavior for CI until CI is
-# re-pointed deliberately (5A.4/P6a). The native targets run
-# the same checks with host tools and zero docker: host
+# 5A.1 (P2.1, completed P3a-S0 lane): native vs docker split.
+# test-tooling above keeps its exact docker-based behavior for
+# CI until CI is re-pointed deliberately (5A.4/P6a); existing
+# target names keep working unchanged. test-tooling-native runs
+# every gate-block-G constituent with host tools and zero
+# docker (JVM tests, detekt, discipline, merged-manifest,
+# aliases, search-docs check, semantic-settings ratchet,
+# parity, eval-JS parity, widget-js, pytest): host
 # prerequisites are JDK 17, Android SDK (ANDROID_HOME or
 # local.properties), node, and python3 with pytest. The
 # docker target holds only the genuinely docker-bound
@@ -278,16 +285,20 @@ PYTHON ?= python3
 NODE ?= node
 GRADLE ?= ./gradlew
 .PHONY: test-tooling-native test-tooling-native-python test-tooling-native-node test-tooling-native-gradle test-tooling-docker
-test-tooling-native: test-tooling-native-python test-tooling-native-node test-tooling-native-gradle ## Run tooling checks with host tools, no docker (5A.1)
-test-tooling-native-python: ## Native: pytest suites, search corpus, detekt discipline
-	@$(PYTHON) -m pytest -q tests/search tests/command_reference
+test-tooling-native: test-tooling-native-python test-tooling-native-node test-tooling-native-gradle ## Run gate-G tooling checks with host tools, no docker (5A.1)
+test-tooling-native-python: ## Native: pytest suites, search corpus, discipline, aliases, semantic-settings ratchet
+	@$(PYTHON) -m pytest -q tests/search tests/command_reference tests/configurable-widget-provider
 	@$(PYTHON) scripts/generate-frecency-search.py --check
 	@$(PYTHON) scripts/check-detekt-discipline.py
-test-tooling-native-node: ## Native: search-ranking parity and widget-js (blocking since OD-M11 resolved: flat rank order during text search)
+	@$(PYTHON) scripts/check-app-aliases.py
+	@$(PYTHON) scripts/gen-semantic-settings-inventory.py --check
+test-tooling-native-node: ## Native: search-ranking parity, eval-JS parity and widget-js (blocking since OD-M11 resolved: flat rank order during text search)
 	@$(NODE) scripts/check-search-ranking-parity.mjs
+	@$(NODE) scripts/check-eval-js-parity.mjs
 	@$(NODE) --test tests/widget-js/frecency-apps.test.mjs
-test-tooling-native-gradle: ## Native: JVM unit tests and detekt via host Gradle
-	@$(GRADLE) :app:testDikcizDebugUnitTest :app:detekt -Dkotlin.incremental=false --max-workers=2 --no-daemon
+test-tooling-native-gradle: ## Native: JVM unit tests, detekt, merged manifest (21) and debug assemble via host Gradle
+	@$(GRADLE) :app:testDikcizDebugUnitTest :app:detekt :app:processDikcizDebugManifest :app:assembleDikcizDebug -Dkotlin.incremental=false --max-workers=2 --no-daemon
+	@$(PYTHON) scripts/check-merged-manifest.py app/build/intermediates/merged_manifests/dikcizDebug/processDikcizDebugManifest/AndroidManifest.xml
 test-tooling-docker: audit-compose ## Docker-only constituents: compose isolation and upstream refresh
 	@$(DEV_RUN) bash scripts/test-upstream-refresh.sh
 check-images: emulator-ready ## Check both local lab images, installing the pinned release once the SDK license is accepted
