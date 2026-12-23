@@ -1,0 +1,1482 @@
+package org.fossify.home.dikciz.eval
+
+import kotlin.math.ln
+import kotlin.math.max
+import kotlin.math.round
+import kotlin.math.sqrt
+import org.fossify.home.dikciz.DikcizAppSignals
+import org.fossify.home.dikciz.DikcizContextBoost
+import org.fossify.home.dikciz.DikcizDockMode
+import org.fossify.home.dikciz.DikcizDockRanking
+import org.fossify.home.dikciz.DikcizDockUsageSample
+import org.fossify.home.dikciz.DikcizFrecencyConfiguration
+import org.fossify.home.dikciz.DikcizFrecencyScoring
+import org.fossify.home.dikciz.DikcizFrequentRanker
+import org.fossify.home.dikciz.DikcizLaunchEvent
+import org.fossify.home.dikciz.DikcizLaunchSource
+import org.fossify.home.dikciz.DikcizSuggestions
+import org.fossify.home.dikciz.DikcizSurfaceComponents
+import org.fossify.home.dikciz.DikcizSurfaceSignalAccessor
+import org.fossify.home.dikciz.DikcizSurfaceSignals
+import org.fossify.home.dikciz.DikcizTaskbarRanker
+import org.fossify.home.dikciz.DikcizWhyLabels
+import org.fossify.home.dikciz.FrequentState
+import org.fossify.home.dikciz.NewInstall
+import org.fossify.home.dikciz.SurfaceSignal
+import org.fossify.home.dikciz.SurfaceWeights
+import org.fossify.home.dikciz.TaskbarInput
+import org.fossify.home.dikciz.TaskbarState
+import org.fossify.home.dikciz.FrequentInput
+import org.fossify.home.dikciz.WhyInput
+import org.fossify.home.dikciz.WhyPlace
+import org.fossify.home.dikciz.WhyReason
+import org.fossify.home.dikciz.WhyTier
+import org.json.JSONObject
+
+/**
+ * RP1 replay harness (DESIGN-AMENDMENT-TASKBAR-FREQUENT v2
+ * §10, §11.4). Drives the production taskbar/Frequent rankers
+ * (TB1/FB1), the production engine through the SG0 accessor,
+ * and the production shipped-recents path, over the synthetic
+ * traces from [DikcizSurfaceTraceGenerator]. The Python
+ * simulation is evidence only; nothing here reads it.
+ *
+ * Commit points follow §8 as the simulation modelled them:
+ * one commit on each return home, immediately before the own
+ * launch that ends the return. `fresh` is a new use or a new
+ * install/uninstall since the last commit. Surfaces are scored
+ * on where the launched app sat at that commit.
+ *
+ * Signal construction mirrors production:
+ * - With usage access, per-day launch counts are every
+ *   foreground resume (own, external and brief transient
+ *   chains), as `DikcizAppUsage.detailed` builds them from
+ *   UsageStats; `lastUsedMs` is the later of the launcher
+ *   launch and the last non-brief foreground session, capped
+ *   to a 24 h lookback (§4.2). Brief (< 5 s) transient apps
+ *   never set `lastUsedMs`.
+ * - Without usage access, counts and last-used come from the
+ *   launcher's own launches only (§4.2, risk K6). Production
+ *   breakdown signals are empty without usage access today;
+ *   feeding the event log instead is the assumption SURF-T
+ *   must confirm, recorded here so the no-usage numbers are
+ *   read with it.
+ * - Follow/hour lifts come from the own-launch event log
+ *   through SG0, exactly as shipped. The anchor is the last
+ *   used eligible app (§3.2).
+ * - Foreground minutes are not modelled (the trace has no
+ *   durations), so breakdown scores carry no foreground term.
+ *
+ * Compared designs (§10.2):
+ * - DESIGN: TB1 taskbar + FB1 dynamic Frequent, §3.3 weights.
+ * - NAIVE: most-recently-used bar, Frequent re-sorted by
+ *   utility every return, dedupe against the bar.
+ * - SHIPPED: production recents dock
+ *   ([DikcizDockRanking.rank], callable without Android, so
+ *   §10.2's production path is used, not the sim's
+ *   approximation) plus the production Suggestions model
+ *   ([DikcizSuggestions.rank]) at the same cell count. Without
+ *   usage access the shipped dock is hidden, as today.
+ * - FRECENCY_ONLY: DESIGN with weights (1, 0, 0, 0).
+ *
+ * The trace is open-loop (launch choices do not depend on the
+ * surfaces, as in the simulation); only training feedback
+ * differs per design, through the launch source recorded for
+ * each own launch (dock / suggestion / search, §7.1).
+ */
+internal enum class SurfaceDesign {
+    DESIGN,
+    NAIVE,
+    SHIPPED,
+    FRECENCY_ONLY,
+}
+
+internal data class SurfaceReplayOptions(
+    val visibleSlots: Int = 8,
+    val frequentCells: Int = 8,
+    val pins: List<String> = emptyList(),
+    val usageAccess: Boolean = true,
+    val taskbarWeights: SurfaceWeights = SurfaceWeights.TASKBAR,
+    val frequentWeights: SurfaceWeights = SurfaceWeights.FREQUENT,
+    val labelAudit: Boolean = true,
+)
+
+/** Engine snapshot at one commit, shared by every design. */
+internal data class SurfaceSnapshot(
+    val timeMs: Long,
+    val eligible: Set<String>,
+    /** §4.2 last-used, 24 h lookback, eligible apps only. */
+    val lastUsedMs: Map<String, Long>,
+    /** Last non-brief use, no lookback cap (naive/shipped). */
+    val lastUsedAllMs: Map<String, Long>,
+    val anchor: String?,
+    val signals: Map<String, SurfaceSignal>,
+    val components: Map<String, DikcizSurfaceComponents>,
+    /** 0 = best by base frecency; absent = no evidence. */
+    val frecencyRank: Map<String, Int>,
+    val breakdownScores: Map<String, Double>,
+    val dockSamples: List<DikcizDockUsageSample>,
+    val newInstallCandidates: List<NewInstall>,
+    /** Launch counts of install-schedule apps, for G-10. */
+    val installLaunches: Map<String, Int>,
+) {
+    fun utility(weights: SurfaceWeights): Map<String, Double> =
+        signals.mapValues { (pkg, signal) ->
+            DikcizSurfaceSignals.utility(
+                signal,
+                weights,
+                components[pkg]?.demotion ?: 1.0,
+            )
+        }
+}
+
+/** One return home: a snapshot plus the launch that ends it. */
+internal data class SurfaceFrame(
+    val snapshot: SurfaceSnapshot,
+    val launchedPackage: String,
+    val home: Boolean,
+    val fresh: Boolean,
+)
+
+/**
+ * Mutable engine state fed by trace events (or by a scenario
+ * test). Builds production-shaped signals and snapshots them
+ * through the SG0 accessor.
+ */
+internal class SurfaceEngineState(
+    private val usageAccess: Boolean = true,
+    private val configuration: DikcizFrecencyConfiguration =
+        DikcizFrecencyConfiguration(),
+) {
+    private val launchesByDay =
+        mutableMapOf<String, MutableMap<Long, Int>>()
+    private val lastUsedAll = mutableMapOf<String, Long>()
+    private val lastResume = mutableMapOf<String, Long>()
+    private val resumeCounts = mutableMapOf<String, Int>()
+    private val launchCounts = mutableMapOf<String, Int>()
+    private val ownEvents = mutableListOf<DikcizLaunchEvent>()
+    private var lastOwnPackage: String? = null
+
+    fun recordOwn(packageName: String, timeMs: Long) {
+        countResume(packageName, timeMs)
+        lastUsedAll[packageName] = timeMs
+        launchCounts[packageName] = (launchCounts[packageName] ?: 0) + 1
+        ownEvents += DikcizLaunchEvent(
+            packageName = packageName,
+            timestampMilliseconds = timeMs,
+            // Source is per-design feedback; lifts ignore it, so
+            // the shared snapshot log carries a placeholder.
+            source = DikcizLaunchSource.Search,
+            previousPackage = lastOwnPackage?.takeIf { it != packageName },
+        )
+        lastOwnPackage = packageName
+    }
+
+    fun recordExternal(packageName: String, timeMs: Long) {
+        if (usageAccess) {
+            countResume(packageName, timeMs)
+            lastUsedAll[packageName] = timeMs
+        }
+        launchCounts[packageName] = (launchCounts[packageName] ?: 0) + 1
+    }
+
+    /** Brief chain app: a resume for usage counts, never last-used. */
+    fun recordTransient(packageName: String, timeMs: Long) {
+        if (usageAccess) countResume(packageName, timeMs)
+    }
+
+    private fun countResume(packageName: String, timeMs: Long) {
+        val day = timeMs / DikcizFrecencyScoring.DAY_MILLISECONDS
+        val byDay = launchesByDay.getOrPut(packageName) { mutableMapOf() }
+        byDay[day] = (byDay[day] ?: 0) + 1
+        lastResume[packageName] = timeMs
+        resumeCounts[packageName] = (resumeCounts[packageName] ?: 0) + 1
+    }
+
+    fun launchCount(packageName: String): Int =
+        launchCounts[packageName] ?: 0
+
+    fun ownEventCount(): Int = ownEvents.size
+
+    fun snapshot(
+        timeMs: Long,
+        eligible: Set<String>,
+        newInstallCandidates: List<NewInstall> = emptyList(),
+        installLaunches: Map<String, Int> = emptyMap(),
+    ): SurfaceSnapshot {
+        val signalsByPackage = eligible.associateWith { pkg ->
+            DikcizAppSignals(
+                packageName = pkg,
+                launchesByDay = launchesByDay[pkg]?.toMap() ?: emptyMap(),
+                lastUsedMilliseconds = lastUsedAll[pkg] ?: 0L,
+            )
+        }
+        val anchor = lastUsedAll.entries
+            .filter { it.key in eligible }
+            .maxWithOrNull(
+                compareBy<Map.Entry<String, Long>> { it.value }
+                    .thenBy { it.key },
+            )?.key
+        val components = DikcizSurfaceSignalAccessor.surfaceComponents(
+            packages = eligible,
+            anchorPackage = anchor,
+            nowMs = timeMs,
+            signalsByPackage = signalsByPackage,
+            configuration = configuration,
+            events = ownEvents,
+            hourOfDay = hourOfDay(timeMs),
+            hourOf = ::hourOfDay,
+        )
+        val caps = DikcizSurfaceSignalAccessor.surfaceComponentCaps
+        val normalizedFrecency = DikcizSurfaceSignals.normalizeFrecency(
+            components.mapValues { it.value.baseFrecency },
+        )
+        val signals = components.mapValues { (pkg, component) ->
+            SurfaceSignal(
+                frecency = normalizedFrecency[pkg] ?: 0.0,
+                follow = DikcizSurfaceSignals.normalizeLift(
+                    component.followLift,
+                    caps.followLift,
+                ),
+                time = DikcizSurfaceSignals.normalizeLift(
+                    component.hourLift,
+                    caps.hourLift,
+                ),
+                burst = DikcizSurfaceSignals.normalizeLift(
+                    component.burst,
+                    caps.burst,
+                ),
+            )
+        }
+        val frecencyRank = components.entries
+            .filter { it.value.baseFrecency > 0.0 }
+            .sortedWith(
+                compareByDescending<Map.Entry<String, DikcizSurfaceComponents>> {
+                    it.value.baseFrecency
+                }.thenBy { it.key },
+            )
+            .mapIndexed { index, entry -> entry.key to index }
+            .toMap()
+        val breakdownScores = eligible.associateWith { pkg ->
+            DikcizFrecencyScoring.breakdown(
+                label = pkg,
+                packageName = pkg,
+                component = "$pkg/.Main",
+                signals = signalsByPackage[pkg],
+                configuration = configuration,
+                nowMilliseconds = timeMs,
+            ).score
+        }
+        val dockSamples = if (!usageAccess) {
+            emptyList()
+        } else {
+            eligible.mapNotNull { pkg ->
+                val last = lastResume[pkg] ?: return@mapNotNull null
+                DikcizDockUsageSample(
+                    packageName = pkg,
+                    lastResumedMilliseconds = last,
+                    resumeCount = resumeCounts[pkg] ?: 0,
+                    foregroundMilliseconds = 0L,
+                )
+            }
+        }
+        val lookbackStart = timeMs - LAST_USED_LOOKBACK_MS
+        return SurfaceSnapshot(
+            timeMs = timeMs,
+            eligible = eligible,
+            lastUsedMs = lastUsedAll.filter {
+                it.key in eligible && it.value >= lookbackStart
+            },
+            lastUsedAllMs = lastUsedAll.filter { it.key in eligible },
+            anchor = anchor,
+            signals = signals,
+            components = components,
+            frecencyRank = frecencyRank,
+            breakdownScores = breakdownScores,
+            dockSamples = dockSamples,
+            newInstallCandidates = newInstallCandidates,
+            installLaunches = installLaunches,
+        )
+    }
+
+    companion object {
+        const val LAST_USED_LOOKBACK_MS = 24L * 60L * 60L * 1000L
+
+        fun hourOfDay(timeMs: Long): Int =
+            ((timeMs / 3_600_000L) % 24L).toInt()
+    }
+}
+
+/** Builds the commit frames for one trace. */
+internal fun surfaceFrames(
+    trace: SurfaceTrace,
+    usageAccess: Boolean = true,
+): List<SurfaceFrame> {
+    val engine = SurfaceEngineState(usageAccess = usageAccess)
+    val frames = mutableListOf<SurfaceFrame>()
+    var fresh = false
+    var lastFrameMs = Long.MIN_VALUE
+    val installPackages = trace.installTimeMs.keys
+        .map { surfacePackageName(it) }
+    for (event in trace.events) {
+        when (event.kind) {
+            SurfaceTraceKind.OWN -> {
+                val catalogueChanged = trace.installTimeMs.values.any {
+                    it in (lastFrameMs + 1)..event.timeMs
+                } || trace.uninstallTimeMs in (lastFrameMs + 1)..event.timeMs
+                val eligible = trace.eligiblePackages(event.timeMs)
+                val candidates = trace.installTimeMs.entries
+                    .filter { (app, installedAt) ->
+                        installedAt <= event.timeMs &&
+                            surfacePackageName(app) in eligible
+                    }
+                    .map { (app, installedAt) ->
+                        val pkg = surfacePackageName(app)
+                        NewInstall(pkg, installedAt, engine.launchCount(pkg))
+                    }
+                frames += SurfaceFrame(
+                    snapshot = engine.snapshot(
+                        timeMs = event.timeMs,
+                        eligible = eligible,
+                        newInstallCandidates = candidates,
+                        installLaunches = installPackages.associateWith {
+                            engine.launchCount(it)
+                        },
+                    ),
+                    launchedPackage = event.packageName,
+                    home = event.home,
+                    fresh = fresh || catalogueChanged,
+                )
+                lastFrameMs = event.timeMs
+                fresh = false
+                engine.recordOwn(event.packageName, event.timeMs)
+                fresh = true
+            }
+            SurfaceTraceKind.EXTERNAL -> {
+                engine.recordExternal(event.packageName, event.timeMs)
+                if (usageAccess) fresh = true
+            }
+            SurfaceTraceKind.TRANSIENT -> {
+                engine.recordTransient(event.packageName, event.timeMs)
+            }
+        }
+    }
+    return frames
+}
+
+/** Raw counts for one design on one trace; rates derive. */
+internal data class SurfaceTraceMetrics(
+    val launches: Int,
+    val commits: Int,
+    val oneTap: Int,
+    val samePlace: Int,
+    val barMoves: Int,
+    val frequentMoves: Int,
+    val barReturns: Int,
+    val barReturnsSame: Int,
+    val frequentReturns: Int,
+    val frequentReturnsSame: Int,
+    val duplicates: Int,
+    val maxCountedChanges: Int,
+    val maxVisibleCountedChanges: Int,
+    val protectedCommits: Int,
+    val protectedCovered: Int,
+    val newInstallsSeen: Int,
+    val newInstallsTotal: Int,
+    val labelsChecked: Int,
+    val labelsWrong: Int,
+) {
+    val oneTapRate: Double get() = ratio(oneTap, launches)
+    val samePlaceRate: Double get() = ratio(samePlace, launches)
+    val duplicatesPerReturn: Double get() = ratio(duplicates, commits)
+    val newInstallRate: Double
+        get() = ratio(newInstallsSeen, newInstallsTotal)
+
+    private fun ratio(numerator: Int, denominator: Int): Double =
+        if (denominator == 0) 0.0 else numerator.toDouble() / denominator
+}
+
+/** One commit's surfaces, for metrics and the label audit. */
+private data class SurfaceCommitResult(
+    val bar: List<String?>,
+    val frequent: List<String?>,
+    val anchors: List<String> = emptyList(),
+    val recencyCount: Int = 0,
+    val frequentPins: List<String> = emptyList(),
+    val newInstall: String? = null,
+    val countedChanges: Int = 0,
+    val protectedApps: List<String> = emptyList(),
+    val taskbarWeights: SurfaceWeights = SurfaceWeights.TASKBAR,
+    val frequentWeights: SurfaceWeights = SurfaceWeights.FREQUENT,
+)
+
+internal object DikcizSurfaceReplay {
+
+    fun runTrace(
+        trace: SurfaceTrace,
+        design: SurfaceDesign,
+        options: SurfaceReplayOptions = SurfaceReplayOptions(),
+    ): SurfaceTraceMetrics {
+        val frames = surfaceFrames(trace, options.usageAccess)
+        return runFrames(frames, design, options, trace.installTimeMs.size)
+    }
+
+    fun runFrames(
+        frames: List<SurfaceFrame>,
+        design: SurfaceDesign,
+        options: SurfaceReplayOptions,
+        newInstallsTotal: Int,
+    ): SurfaceTraceMetrics {
+        var taskbarState: TaskbarState? = null
+        var frequentState: FrequentState? = null
+        val ownHistory = mutableListOf<DikcizLaunchEvent>()
+        var lastOwnPackage: String? = null
+
+        var oneTap = 0
+        var samePlace = 0
+        var barMoves = 0
+        var frequentMoves = 0
+        var duplicates = 0
+        var maxCounted = 0
+        var maxVisibleCounted = 0
+        var protectedCommits = 0
+        var protectedCovered = 0
+        var labelsChecked = 0
+        var labelsWrong = 0
+        val newSeen = mutableSetOf<String>()
+        var previousBar: List<String?>? = null
+        var previousFrequent: List<String?>? = null
+        val tapPosition = mutableMapOf<String, Pair<String, Int>>()
+        val barPosition = mutableMapOf<String, Pair<Int, Int>>()
+        val frequentPosition = mutableMapOf<String, Pair<Int, Int>>()
+        var barReturns = 0
+        var barReturnsSame = 0
+        var frequentReturns = 0
+        var frequentReturnsSame = 0
+
+        frames.forEachIndexed { commitIndex, frame ->
+            val snapshot = frame.snapshot
+            val result = when (design) {
+                SurfaceDesign.DESIGN, SurfaceDesign.FRECENCY_ONLY -> {
+                    val weights = if (design == SurfaceDesign.DESIGN) {
+                        options.taskbarWeights to options.frequentWeights
+                    } else {
+                        FRECENCY_ONLY_WEIGHTS to FRECENCY_ONLY_WEIGHTS
+                    }
+                    val committed = commitDesign(
+                        frame,
+                        options,
+                        weights.first,
+                        weights.second,
+                        taskbarState,
+                        frequentState,
+                    )
+                    taskbarState = committed.first
+                    frequentState = committed.second
+                    committed.third
+                }
+                SurfaceDesign.NAIVE -> commitNaive(frame, options)
+                SurfaceDesign.SHIPPED ->
+                    commitShipped(frame, options, ownHistory, lastOwnPackage)
+            }
+            val bar = result.bar
+            val frequent = result.frequent
+
+            // Moves while staying (G-4) and counted changes (G-5).
+            previousBar?.let { previous ->
+                barMoves += countMoves(previous, bar)
+            }
+            previousFrequent?.let { previous ->
+                frequentMoves += countMoves(previous, frequent)
+                maxVisibleCounted = max(
+                    maxVisibleCounted,
+                    visibleCountedChanges(previous, frequent, snapshot.eligible),
+                )
+            }
+            maxCounted = max(maxCounted, result.countedChanges)
+            if (design == SurfaceDesign.DESIGN ||
+                design == SurfaceDesign.FRECENCY_ONLY
+            ) {
+                protectedCommits += 1
+                if (bar.filterNotNull().containsAll(result.protectedApps)) {
+                    protectedCovered += 1
+                }
+            }
+
+            // Slot consistency: returns after a whole commit away.
+            for ((index, pkg) in bar.withIndex()) {
+                if (pkg == null) continue
+                val seen = barPosition[pkg]
+                if (seen != null && seen.second < commitIndex - 1) {
+                    barReturns += 1
+                    if (seen.first == index) barReturnsSame += 1
+                }
+                barPosition[pkg] = index to commitIndex
+            }
+            for ((index, pkg) in frequent.withIndex()) {
+                if (pkg == null) continue
+                val seen = frequentPosition[pkg]
+                if (seen != null && seen.second < commitIndex - 1) {
+                    frequentReturns += 1
+                    if (seen.first == index) frequentReturnsSame += 1
+                }
+                frequentPosition[pkg] = index to commitIndex
+            }
+
+            val barSet = bar.filterNotNull().toSet()
+            val frequentSet = frequent.filterNotNull().toSet()
+            duplicates += (barSet intersect frequentSet)
+                .count { it !in options.pins }
+            for ((pkg, launches) in snapshot.installLaunches) {
+                if (launches == 0 && pkg in frequentSet) newSeen += pkg
+            }
+
+            if (options.labelAudit &&
+                (design == SurfaceDesign.DESIGN ||
+                    design == SurfaceDesign.FRECENCY_ONLY)
+            ) {
+                val audit = auditLabels(frame, options, result)
+                labelsChecked += audit.first
+                labelsWrong += audit.second
+            }
+
+            // The launch itself: one tap away, and same place as
+            // its previous one-tap launch (§10.3).
+            val launched = frame.launchedPackage
+            val onBar = launched in barSet
+            val onFrequent = frame.home && launched in frequentSet
+            if (onBar || onFrequent) {
+                oneTap += 1
+                val position = if (onBar) {
+                    "bar" to bar.indexOf(launched)
+                } else {
+                    "frequent" to frequent.indexOf(launched)
+                }
+                if (tapPosition[launched] == position) samePlace += 1
+                tapPosition[launched] = position
+            }
+            val source = when {
+                onBar -> DikcizLaunchSource.Dock
+                onFrequent -> DikcizLaunchSource.Suggestion
+                else -> DikcizLaunchSource.Search
+            }
+            ownHistory += DikcizLaunchEvent(
+                packageName = launched,
+                timestampMilliseconds = snapshot.timeMs,
+                source = source,
+                previousPackage = lastOwnPackage?.takeIf { it != launched },
+            )
+            lastOwnPackage = launched
+            previousBar = bar
+            previousFrequent = frequent
+        }
+
+        return SurfaceTraceMetrics(
+            launches = frames.size,
+            commits = frames.size,
+            oneTap = oneTap,
+            samePlace = samePlace,
+            barMoves = barMoves,
+            frequentMoves = frequentMoves,
+            barReturns = barReturns,
+            barReturnsSame = barReturnsSame,
+            frequentReturns = frequentReturns,
+            frequentReturnsSame = frequentReturnsSame,
+            duplicates = duplicates,
+            maxCountedChanges = maxCounted,
+            maxVisibleCountedChanges = maxVisibleCounted,
+            protectedCommits = protectedCommits,
+            protectedCovered = protectedCovered,
+            newInstallsSeen = newSeen.size,
+            newInstallsTotal = newInstallsTotal,
+            labelsChecked = labelsChecked,
+            labelsWrong = labelsWrong,
+        )
+    }
+
+    private val FRECENCY_ONLY_WEIGHTS = SurfaceWeights(1.0, 0.0, 0.0, 0.0)
+
+    private fun commitDesign(
+        frame: SurfaceFrame,
+        options: SurfaceReplayOptions,
+        taskbarWeights: SurfaceWeights,
+        frequentWeights: SurfaceWeights,
+        taskbarState: TaskbarState?,
+        frequentState: FrequentState?,
+    ): Triple<TaskbarState, FrequentState, SurfaceCommitResult> {
+        val snapshot = frame.snapshot
+        val taskbar = DikcizTaskbarRanker.commit(
+            taskbarState,
+            TaskbarInput(
+                visibleSlots = options.visibleSlots,
+                pins = options.pins,
+                eligible = snapshot.eligible,
+                lastUsedMs = snapshot.lastUsedMs,
+                utility = snapshot.utility(taskbarWeights),
+                frecencyRank = snapshot.frecencyRank,
+                fresh = frame.fresh,
+            ),
+        )
+        val bar = taskbar.anchors +
+            taskbar.state.recency +
+            taskbar.state.smart
+        val barVisible = bar.filterNotNull().toSet()
+        val frequentPins = options.pins
+            .filter { it in snapshot.eligible }
+            .drop(taskbar.anchors.size)
+        val newInstall = DikcizFrequentRanker.pickNewInstall(
+            snapshot.newInstallCandidates,
+            snapshot.timeMs,
+            barVisible,
+        )
+        val frequent = DikcizFrequentRanker.commit(
+            frequentState,
+            FrequentInput(
+                cells = options.frequentCells,
+                pins = frequentPins,
+                eligible = snapshot.eligible,
+                taskbarVisible = barVisible,
+                utility = snapshot.utility(frequentWeights),
+                frecencyRank = snapshot.frecencyRank,
+                lastUsedMs = snapshot.lastUsedAllMs,
+                newInstall = newInstall,
+                nowMs = snapshot.timeMs,
+                fresh = frame.fresh,
+            ),
+        )
+        return Triple(
+            taskbar.state,
+            frequent.state,
+            SurfaceCommitResult(
+                bar = bar,
+                frequent = frequent.state.cells,
+                anchors = taskbar.anchors,
+                recencyCount = taskbar.state.recency.size,
+                frequentPins = frequentPins.take(
+                    max(0, options.frequentCells - 3),
+                ),
+                newInstall = newInstall,
+                countedChanges = frequent.countedChanges,
+                protectedApps = taskbar.protectedApps,
+                taskbarWeights = taskbarWeights,
+                frequentWeights = frequentWeights,
+            ),
+        )
+    }
+
+    private fun commitNaive(
+        frame: SurfaceFrame,
+        options: SurfaceReplayOptions,
+    ): SurfaceCommitResult {
+        val snapshot = frame.snapshot
+        val bar = snapshot.lastUsedAllMs.entries
+            .sortedWith(
+                compareByDescending<Map.Entry<String, Long>> { it.value }
+                    .thenBy { it.key },
+            )
+            .take(options.visibleSlots)
+            .map { it.key }
+        val utility = snapshot.utility(options.frequentWeights)
+        val frequent = snapshot.eligible
+            .filter { it !in bar }
+            .sortedWith(
+                compareByDescending<String> { utility[it] ?: 0.0 }
+                    .thenBy { snapshot.frecencyRank[it] ?: ABSENT_RANK }
+                    .thenBy { it },
+            )
+            .take(options.frequentCells)
+        return SurfaceCommitResult(
+            bar = pad(bar, options.visibleSlots),
+            frequent = pad(frequent, options.frequentCells),
+        )
+    }
+
+    private fun commitShipped(
+        frame: SurfaceFrame,
+        options: SurfaceReplayOptions,
+        ownHistory: List<DikcizLaunchEvent>,
+        lastOwnPackage: String?,
+    ): SurfaceCommitResult {
+        val snapshot = frame.snapshot
+        val bar = if (!options.usageAccess) {
+            emptyList()
+        } else {
+            DikcizDockRanking.rank(
+                samples = snapshot.dockSamples,
+                mode = DikcizDockMode.Recents,
+                count = options.visibleSlots,
+                nowMilliseconds = snapshot.timeMs,
+                excludedPackages = emptySet(),
+            ).map { it.packageName }
+        }
+        val explorationCandidates = snapshot.breakdownScores.entries
+            .filter { (_, score) -> score > 0.0 && score < 1.0 }
+            .map { it.key }
+        val frequent = DikcizSuggestions.rank(
+            events = ownHistory,
+            scores = snapshot.breakdownScores,
+            labels = snapshot.eligible.associateWith { it },
+            previousPackage = lastOwnPackage,
+            blocked = emptySet(),
+            nowMilliseconds = snapshot.timeMs,
+            limit = options.frequentCells,
+            explorationCandidates = explorationCandidates,
+        ).map { it.packageName }
+            // Production drops suggestions whose component no
+            // longer resolves (uninstalled); no backfill.
+            .filter { it in snapshot.eligible }
+        return SurfaceCommitResult(
+            bar = pad(bar, options.visibleSlots),
+            frequent = pad(frequent, options.frequentCells),
+        )
+    }
+
+    private const val ABSENT_RANK = 999
+
+    private fun pad(list: List<String>, size: Int): List<String?> =
+        list + List(max(0, size - list.size)) { null }
+
+    private fun countMoves(
+        previous: List<String?>,
+        current: List<String?>,
+    ): Int {
+        var moves = 0
+        for ((index, pkg) in current.withIndex()) {
+            if (pkg != null && pkg in previous &&
+                previous.indexOf(pkg) != index
+            ) {
+                moves += 1
+            }
+        }
+        return moves
+    }
+
+    /**
+     * §10.3 counted changes from the visible cells alone:
+     * differing cells minus §5.3 exceptions (previous occupant
+     * no longer eligible, first fill of an empty cell). Pin
+     * edits and cell-count changes do not occur in replay.
+     */
+    private fun visibleCountedChanges(
+        previous: List<String?>,
+        current: List<String?>,
+        eligible: Set<String>,
+    ): Int {
+        var counted = 0
+        for (index in current.indices) {
+            val before = previous.getOrNull(index)
+            val after = current[index]
+            if (before == after) continue
+            if (before == null) continue
+            if (before !in eligible) continue
+            counted += 1
+        }
+        return counted
+    }
+
+    /**
+     * G-13: every shown label recomputed independently from
+     * §6.1 and compared with [DikcizWhyLabels]. Returns
+     * (checked, wrong). The recomputation below is written
+     * from the amendment text, not by calling the label code.
+     */
+    private fun auditLabels(
+        frame: SurfaceFrame,
+        options: SurfaceReplayOptions,
+        result: SurfaceCommitResult,
+    ): Pair<Int, Int> {
+        val snapshot = frame.snapshot
+        val shown = (result.bar + result.frequent)
+            .filterNotNull().toSet()
+        val taskbarUtility = snapshot.utility(result.taskbarWeights)
+        val frequentUtility = snapshot.utility(result.frequentWeights)
+        val cutTaskbar = snapshot.eligible
+            .filter { it !in shown }
+            .maxOfOrNull { taskbarUtility[it] ?: 0.0 } ?: 0.0
+        val cutFrequent = snapshot.eligible
+            .filter { it !in shown }
+            .maxOfOrNull { frequentUtility[it] ?: 0.0 } ?: 0.0
+        var checked = 0
+        var wrong = 0
+
+        fun check(
+            pkg: String,
+            place: WhyPlace,
+            weights: SurfaceWeights,
+            utility: Double,
+            cut: Double,
+        ) {
+            val ageMs = snapshot.lastUsedAllMs[pkg]
+                ?.let { snapshot.timeMs - it }
+            val input = WhyInput(
+                place = place,
+                ageMs = ageMs,
+                utility = utility,
+                signal = snapshot.signals[pkg]
+                    ?: SurfaceSignal(0.0, 0.0, 0.0, 0.0),
+                weights = weights,
+                demotion = snapshot.components[pkg]?.demotion ?: 1.0,
+                bestOffSurface = cut,
+                frecencyRank = snapshot.frecencyRank[pkg],
+                anchorNameable = snapshot.anchor != null,
+            )
+            val actual = DikcizWhyLabels.reason(input)
+            val expected = expectedReason(input)
+            checked += 1
+            if (actual != expected) wrong += 1
+            // A shown label must have copy at the compact tier.
+            val copyAge = if (place == WhyPlace.FREQUENT_NEW) {
+                snapshot.newInstallCandidates
+                    .firstOrNull { it.packageName == pkg }
+                    ?.let { snapshot.timeMs - it.installedAtMs }
+            } else {
+                ageMs
+            }
+            if (DikcizWhyLabels.copy(
+                    actual,
+                    copyAge,
+                    WhyTier.COMPACT,
+                    options.usageAccess,
+                ) == null
+            ) {
+                wrong += 1
+            }
+        }
+
+        result.bar.forEachIndexed { index, pkg ->
+            if (pkg == null) return@forEachIndexed
+            val place = when {
+                index < result.anchors.size -> WhyPlace.ANCHOR
+                index < result.anchors.size + result.recencyCount ->
+                    WhyPlace.RECENCY
+                else -> WhyPlace.SMART
+            }
+            check(
+                pkg,
+                place,
+                result.taskbarWeights,
+                taskbarUtility[pkg] ?: 0.0,
+                cutTaskbar,
+            )
+        }
+        result.frequent.forEachIndexed { index, pkg ->
+            if (pkg == null) return@forEachIndexed
+            val place = when {
+                index < result.frequentPins.size &&
+                    result.frequentPins[index] == pkg ->
+                    WhyPlace.FREQUENT_PIN
+                pkg == result.newInstall -> WhyPlace.FREQUENT_NEW
+                else -> WhyPlace.FREQUENT
+            }
+            check(
+                pkg,
+                place,
+                result.frequentWeights,
+                frequentUtility[pkg] ?: 0.0,
+                cutFrequent,
+            )
+        }
+        return checked to wrong
+    }
+
+    /** §6.1, restated: place rules, removal test, fallback. */
+    private fun expectedReason(input: WhyInput): WhyReason {
+        val recent = input.ageMs != null && input.ageMs <= 60L * 60_000L
+        when (input.place) {
+            WhyPlace.RECENCY -> return WhyReason.RECENT
+            WhyPlace.FREQUENT_NEW -> return WhyReason.NEW_INSTALL
+            WhyPlace.FREQUENT_PIN -> return WhyReason.PINNED
+            WhyPlace.ANCHOR ->
+                return if (recent) WhyReason.RECENT else WhyReason.PINNED
+            WhyPlace.SMART -> if (recent) return WhyReason.RECENT
+            WhyPlace.FREQUENT -> Unit
+        }
+        val cut = input.bestOffSurface
+        if (input.utility >= cut) {
+            val contributions = listOf(
+                WhyReason.AFTER_APP to
+                    input.weights.follow *
+                    (if (input.anchorNameable) input.signal.follow else 0.0) *
+                    input.demotion,
+                WhyReason.USUAL_TIME to
+                    input.weights.time * input.signal.time * input.demotion,
+                WhyReason.HEAVY_USE to
+                    input.weights.burst *
+                    (if (input.place == WhyPlace.FREQUENT) {
+                        input.signal.burst
+                    } else {
+                        0.0
+                    }) * input.demotion,
+            ).filter { (_, value) ->
+                value > 0.0 && input.utility - value < cut
+            }
+            // Largest contribution; ties follow, time, burst —
+            // list order plus strict-greater replacement.
+            var best: Pair<WhyReason, Double>? = null
+            for (candidate in contributions) {
+                if (best == null || candidate.second > best.second) {
+                    best = candidate
+                }
+            }
+            if (best != null) return best.first
+        }
+        val rank = input.frecencyRank
+        return if (rank != null && rank < input.rankLimit) {
+            WhyReason.FREQUENT
+        } else {
+            WhyReason.SUGGESTED
+        }
+    }
+}
+
+/** Aggregated results for one split (30 traces). */
+internal data class SurfaceSplitResult(
+    val split: String,
+    val traces: Int,
+    val launches: Int,
+    val commits: Int,
+    val byDesign: Map<SurfaceDesign, List<SurfaceTraceMetrics>>,
+    val variants: Map<String, List<SurfaceTraceMetrics>>,
+) {
+    fun meanRate(
+        design: SurfaceDesign,
+        pick: (SurfaceTraceMetrics) -> Double,
+    ): Double = byDesign.getValue(design).map(pick).average()
+
+    /** Paired per-trace difference with 95% interval (§10.4). */
+    fun paired(
+        design: SurfaceDesign,
+        against: SurfaceDesign,
+        pick: (SurfaceTraceMetrics) -> Double,
+    ): PairedDifference {
+        val left = byDesign.getValue(design)
+        val right = byDesign.getValue(against)
+        val differences = left.indices.map { pick(left[it]) - pick(right[it]) }
+        return pairedDifference(differences)
+    }
+
+    fun pooled(
+        design: SurfaceDesign,
+        numerator: (SurfaceTraceMetrics) -> Int,
+        denominator: (SurfaceTraceMetrics) -> Int,
+    ): Pair<Double, Int> {
+        val metrics = byDesign.getValue(design)
+        val total = metrics.sumOf(denominator)
+        val hits = metrics.sumOf(numerator)
+        return (if (total == 0) 0.0 else hits.toDouble() / total) to total
+    }
+}
+
+internal data class PairedDifference(
+    val mean: Double,
+    val halfWidth: Double,
+) {
+    val lower: Double get() = mean - halfWidth
+    override fun toString(): String =
+        "%+.4f ± %.4f (lower %+.4f)".format(mean, halfWidth, lower)
+}
+
+internal fun pairedDifference(differences: List<Double>): PairedDifference {
+    val n = differences.size
+    val mean = differences.average()
+    if (n < 2) return PairedDifference(mean, 0.0)
+    val variance = differences.sumOf { (it - mean) * (it - mean) } / (n - 1)
+    // t(0.975) for the split sizes used here (30 traces).
+    val t = when (n - 1) {
+        9 -> 2.262
+        29 -> 2.045
+        else -> 1.96
+    }
+    return PairedDifference(mean, t * sqrt(variance) / sqrt(n.toDouble()))
+}
+
+/** Variant geometries of §10.4's last paragraph. */
+internal val SURFACE_VARIANTS: Map<String, SurfaceReplayOptions> = mapOf(
+    "v7" to SurfaceReplayOptions(visibleSlots = 7),
+    "n4" to SurfaceReplayOptions(frequentCells = 4),
+    "twoPins" to SurfaceReplayOptions(
+        pins = listOf(surfacePackageName(2), surfacePackageName(9)),
+    ),
+    "noUsage" to SurfaceReplayOptions(usageAccess = false),
+)
+
+internal object DikcizSurfaceSplits {
+
+    fun runSplit(split: String, seeds: IntRange): SurfaceSplitResult {
+        val traces = SurfaceTraceFamily.entries.flatMap { family ->
+            seeds.map { seed ->
+                DikcizSurfaceTraceGenerator.generate(seed, family)
+            }
+        }
+        val framesByTrace = traces.map { surfaceFrames(it) }
+        val byDesign = SurfaceDesign.entries.associateWith { design ->
+            traces.indices.map { index ->
+                DikcizSurfaceReplay.runFrames(
+                    framesByTrace[index],
+                    design,
+                    SurfaceReplayOptions(),
+                    traces[index].installTimeMs.size,
+                )
+            }
+        }
+        val variants = SURFACE_VARIANTS.mapValues { (_, options) ->
+            traces.indices.map { index ->
+                val frames = if (options.usageAccess) {
+                    framesByTrace[index]
+                } else {
+                    surfaceFrames(traces[index], usageAccess = false)
+                }
+                DikcizSurfaceReplay.runFrames(
+                    frames,
+                    SurfaceDesign.DESIGN,
+                    options,
+                    traces[index].installTimeMs.size,
+                )
+            }
+        }
+        val designMetrics = byDesign.getValue(SurfaceDesign.DESIGN)
+        return SurfaceSplitResult(
+            split = split,
+            traces = traces.size,
+            launches = designMetrics.sumOf { it.launches },
+            commits = designMetrics.sumOf { it.commits },
+            byDesign = byDesign,
+            variants = variants,
+        )
+    }
+
+    fun runDev(): SurfaceSplitResult =
+        runSplit("dev", DikcizSurfaceTraceGenerator.DEV_SEEDS)
+
+    fun runHeldOut(): SurfaceSplitResult =
+        runSplit("heldOut", DikcizSurfaceTraceGenerator.HELD_OUT_SEEDS)
+}
+
+/** One §10.4 gate outcome on one split. */
+internal data class SurfaceGateResult(
+    val id: String,
+    val description: String,
+    val value: String,
+    val pass: Boolean,
+    /** True when failure blocks only SURF-F (§10.5). */
+    val frequentOnly: Boolean = false,
+)
+
+internal object DikcizSurfaceGates {
+
+    fun evaluate(result: SurfaceSplitResult): List<SurfaceGateResult> {
+        val gates = mutableListOf<SurfaceGateResult>()
+        fun pairedGate(
+            id: String,
+            description: String,
+            against: SurfaceDesign,
+            pick: (SurfaceTraceMetrics) -> Double,
+            threshold: Double,
+            frequentOnly: Boolean = false,
+        ) {
+            val difference = result.paired(
+                SurfaceDesign.DESIGN,
+                against,
+                pick,
+            )
+            gates += SurfaceGateResult(
+                id = id,
+                description = description,
+                value = difference.toString(),
+                pass = difference.lower >= threshold,
+                frequentOnly = frequentOnly,
+            )
+        }
+        pairedGate(
+            "G-1",
+            "one-tap vs naive, lower >= -0.01",
+            SurfaceDesign.NAIVE,
+            { it.oneTapRate },
+            -0.01,
+        )
+        pairedGate(
+            "G-2",
+            "same place vs naive, lower >= +0.15",
+            SurfaceDesign.NAIVE,
+            { it.samePlaceRate },
+            0.15,
+        )
+        pairedGate(
+            "G-3",
+            "one-tap vs shipped recents, lower >= +0.03",
+            SurfaceDesign.SHIPPED,
+            { it.oneTapRate },
+            0.03,
+        )
+        val design = result.byDesign.getValue(SurfaceDesign.DESIGN)
+        val barMoves = design.sumOf { it.barMoves }
+        val frequentMoves = design.sumOf { it.frequentMoves }
+        gates += SurfaceGateResult(
+            id = "G-4",
+            description = "apps that move while staying = 0",
+            value = "taskbar $barMoves, frequent $frequentMoves",
+            pass = barMoves == 0 && frequentMoves == 0,
+        )
+        val maxCounted = design.maxOf { it.maxCountedChanges }
+        val maxVisible = design.maxOf { it.maxVisibleCountedChanges }
+        gates += SurfaceGateResult(
+            id = "G-5",
+            description = "counted Frequent changes <= 2 every return",
+            value = "max counted $maxCounted, max visible $maxVisible",
+            pass = maxCounted <= 2 && maxVisible <= 2,
+            frequentOnly = true,
+        )
+        val protectedTotal = design.sumOf { it.protectedCommits }
+        val protectedCovered = design.sumOf { it.protectedCovered }
+        gates += SurfaceGateResult(
+            id = "G-6",
+            description = "protected recent apps on the bar, 100%",
+            value = "$protectedCovered/$protectedTotal commits",
+            pass = protectedCovered == protectedTotal,
+        )
+        pairedGate(
+            "G-7",
+            "one-tap vs frecency only, lower >= -0.01",
+            SurfaceDesign.FRECENCY_ONLY,
+            { it.oneTapRate },
+            -0.01,
+            frequentOnly = true,
+        )
+        val (barConsistency, barReturns) = result.pooled(
+            SurfaceDesign.DESIGN,
+            { it.barReturnsSame },
+            { it.barReturns },
+        )
+        val (frequentConsistency, frequentReturns) = result.pooled(
+            SurfaceDesign.DESIGN,
+            { it.frequentReturnsSame },
+            { it.frequentReturns },
+        )
+        gates += SurfaceGateResult(
+            id = "G-8",
+            description = "slot consistency taskbar >= 0.40, " +
+                "Frequent >= 0.30 (>= 200 returns)",
+            value = "taskbar %.4f (%d returns), frequent %.4f (%d returns)"
+                .format(
+                    barConsistency,
+                    barReturns,
+                    frequentConsistency,
+                    frequentReturns,
+                ),
+            pass = barReturns >= 200 && frequentReturns >= 200 &&
+                barConsistency >= 0.40 && frequentConsistency >= 0.30,
+        )
+        val duplicates = result.meanRate(SurfaceDesign.DESIGN) {
+            it.duplicatesPerReturn
+        }
+        gates += SurfaceGateResult(
+            id = "G-9",
+            description = "duplicates per return <= 0.05",
+            value = "%.4f".format(duplicates),
+            pass = duplicates <= 0.05,
+            frequentOnly = true,
+        )
+        val (newRate, newTotal) = result.pooled(
+            SurfaceDesign.DESIGN,
+            { it.newInstallsSeen },
+            { it.newInstallsTotal },
+        )
+        gates += SurfaceGateResult(
+            id = "G-10",
+            description = "new installs visible before first " +
+                "opening >= 60%",
+            value = "%.4f of %d installs".format(newRate, newTotal),
+            pass = newRate >= 0.60,
+            frequentOnly = true,
+        )
+        // G-11 (benchmark) and G-12 (locked search metrics) are
+        // asserted in their own tests; G-13 is the label audit.
+        val labelsChecked = design.sumOf { it.labelsChecked }
+        val labelsWrong = design.sumOf { it.labelsWrong }
+        gates += SurfaceGateResult(
+            id = "G-13",
+            description = "label truth, 0 wrong on recomputation",
+            value = "$labelsWrong wrong of $labelsChecked labels",
+            pass = labelsWrong == 0 && labelsChecked > 0,
+        )
+        // Variants: G-4/G-5/G-6/G-13 also hold (§10.4).
+        for ((name, metrics) in result.variants) {
+            val variantBarMoves = metrics.sumOf { it.barMoves }
+            val variantFrequentMoves = metrics.sumOf { it.frequentMoves }
+            val variantMax = max(
+                metrics.maxOf { it.maxCountedChanges },
+                metrics.maxOf { it.maxVisibleCountedChanges },
+            )
+            val variantProtected = metrics.sumOf { it.protectedCovered }
+            val variantProtectedTotal = metrics.sumOf { it.protectedCommits }
+            val variantWrong = metrics.sumOf { it.labelsWrong }
+            gates += SurfaceGateResult(
+                id = "G-4/5/6/13-$name",
+                description = "variant $name invariants",
+                value = "moves $variantBarMoves/$variantFrequentMoves, " +
+                    "max counted $variantMax, protected " +
+                    "$variantProtected/$variantProtectedTotal, " +
+                    "labels wrong $variantWrong",
+                pass = variantBarMoves == 0 &&
+                    variantFrequentMoves == 0 &&
+                    variantMax <= 2 &&
+                    variantProtected == variantProtectedTotal &&
+                    variantWrong == 0,
+            )
+        }
+        return gates
+    }
+
+    fun report(result: SurfaceSplitResult): String {
+        val lines = mutableListOf<String>()
+        lines += "=== ${result.split}: ${result.traces} traces, " +
+            "${result.launches} own launches, ${result.commits} commits ==="
+        for (design in SurfaceDesign.entries) {
+            val metrics = result.byDesign.getValue(design)
+            lines += "%-14s oneTap %.4f samePlace %.4f dup %.4f ".format(
+                design.name,
+                metrics.map { it.oneTapRate }.average(),
+                metrics.map { it.samePlaceRate }.average(),
+                metrics.map { it.duplicatesPerReturn }.average(),
+            ) + "barMoves ${metrics.sumOf { it.barMoves }} " +
+                "fqMoves ${metrics.sumOf { it.frequentMoves }} " +
+                "newSeen %.3f".format(
+                    metrics.map { it.newInstallRate }.average(),
+                )
+        }
+        for ((name, metrics) in result.variants) {
+            lines += "variant %-8s oneTap %.4f samePlace %.4f dup %.4f"
+                .format(
+                    name,
+                    metrics.map { it.oneTapRate }.average(),
+                    metrics.map { it.samePlaceRate }.average(),
+                    metrics.map { it.duplicatesPerReturn }.average(),
+                )
+        }
+        for (gate in evaluate(result)) {
+            lines += "${gate.id} ${if (gate.pass) "PASS" else "FAIL"} " +
+                "${gate.description}: ${gate.value}"
+        }
+        return lines.joinToString("\n")
+    }
+}
+
+/**
+ * Baseline file (§10.5): exact metric values per split, so any
+ * later change needs an old → new table with a reason. Doubles
+ * compare within [BASELINE_TOLERANCE] for platform math
+ * (exp/ln ulps); counts compare exactly through the rates'
+ * numerators being integers in the stored aggregates.
+ */
+internal object DikcizSurfaceBaseline {
+
+    const val RESOURCE = "surface-replay-baseline-v1.json"
+    const val TOLERANCE = 1e-6
+
+    fun build(results: List<SurfaceSplitResult>): JSONObject {
+        val root = JSONObject()
+        root.put("schema", 1)
+        root.put(
+            "note",
+            "RP1 replay baseline (amendment v2 §10.5). Exact " +
+                "values; a change needs an old -> new table " +
+                "with a reason in the unit report.",
+        )
+        for (result in results) {
+            root.put(result.split, splitJson(result))
+        }
+        return root
+    }
+
+    private fun splitJson(result: SurfaceSplitResult): JSONObject {
+        val split = JSONObject()
+        split.put("traces", result.traces)
+        split.put("launches", result.launches)
+        split.put("commits", result.commits)
+        val designs = JSONObject()
+        for (design in SurfaceDesign.entries) {
+            designs.put(
+                design.name.lowercase(),
+                metricsJson(result.byDesign.getValue(design)),
+            )
+        }
+        split.put("designs", designs)
+        val variants = JSONObject()
+        for ((name, metrics) in result.variants) {
+            variants.put(name, metricsJson(metrics))
+        }
+        split.put("variants", variants)
+        val paired = JSONObject()
+        paired.put(
+            "oneTapVsNaive",
+            pairedJson(
+                result.paired(SurfaceDesign.DESIGN, SurfaceDesign.NAIVE) {
+                    it.oneTapRate
+                },
+            ),
+        )
+        paired.put(
+            "samePlaceVsNaive",
+            pairedJson(
+                result.paired(SurfaceDesign.DESIGN, SurfaceDesign.NAIVE) {
+                    it.samePlaceRate
+                },
+            ),
+        )
+        paired.put(
+            "oneTapVsShipped",
+            pairedJson(
+                result.paired(SurfaceDesign.DESIGN, SurfaceDesign.SHIPPED) {
+                    it.oneTapRate
+                },
+            ),
+        )
+        paired.put(
+            "oneTapVsFrecencyOnly",
+            pairedJson(
+                result.paired(
+                    SurfaceDesign.DESIGN,
+                    SurfaceDesign.FRECENCY_ONLY,
+                ) { it.oneTapRate },
+            ),
+        )
+        split.put("paired", paired)
+        val gates = JSONObject()
+        for (gate in DikcizSurfaceGates.evaluate(result)) {
+            gates.put(gate.id, gate.pass)
+        }
+        split.put("gates", gates)
+        return split
+    }
+
+    private fun metricsJson(metrics: List<SurfaceTraceMetrics>): JSONObject {
+        val json = JSONObject()
+        json.put("oneTapRate", metrics.map { it.oneTapRate }.average())
+        json.put("samePlaceRate", metrics.map { it.samePlaceRate }.average())
+        json.put(
+            "duplicatesPerReturn",
+            metrics.map { it.duplicatesPerReturn }.average(),
+        )
+        json.put("barMoves", metrics.sumOf { it.barMoves })
+        json.put("frequentMoves", metrics.sumOf { it.frequentMoves })
+        json.put("barReturns", metrics.sumOf { it.barReturns })
+        json.put("barReturnsSame", metrics.sumOf { it.barReturnsSame })
+        json.put("frequentReturns", metrics.sumOf { it.frequentReturns })
+        json.put(
+            "frequentReturnsSame",
+            metrics.sumOf { it.frequentReturnsSame },
+        )
+        json.put(
+            "maxCountedChanges",
+            metrics.maxOf { it.maxCountedChanges },
+        )
+        json.put(
+            "maxVisibleCountedChanges",
+            metrics.maxOf { it.maxVisibleCountedChanges },
+        )
+        json.put("protectedCommits", metrics.sumOf { it.protectedCommits })
+        json.put("protectedCovered", metrics.sumOf { it.protectedCovered })
+        json.put("newInstallsSeen", metrics.sumOf { it.newInstallsSeen })
+        json.put("newInstallsTotal", metrics.sumOf { it.newInstallsTotal })
+        json.put("labelsChecked", metrics.sumOf { it.labelsChecked })
+        json.put("labelsWrong", metrics.sumOf { it.labelsWrong })
+        return json
+    }
+
+    private fun pairedJson(difference: PairedDifference): JSONObject =
+        JSONObject()
+            .put("mean", difference.mean)
+            .put("halfWidth", difference.halfWidth)
+            .put("lower", difference.lower)
+
+    /**
+     * Differences between a stored baseline and fresh results,
+     * as `path: old -> new` lines. Empty means identical
+     * within tolerance.
+     */
+    fun differences(
+        stored: JSONObject,
+        results: List<SurfaceSplitResult>,
+    ): List<String> {
+        val fresh = build(results)
+        val lines = mutableListOf<String>()
+        compareInto("", stored, fresh, lines)
+        return lines
+    }
+
+    private fun compareInto(
+        path: String,
+        stored: Any?,
+        fresh: Any?,
+        lines: MutableList<String>,
+    ) {
+        when {
+            stored is JSONObject && fresh is JSONObject -> {
+                val keys = (stored.keys().asSequence().toSet() +
+                    fresh.keys().asSequence().toSet()).sorted()
+                for (key in keys) {
+                    compareInto(
+                        if (path.isEmpty()) key else "$path.$key",
+                        if (stored.has(key)) stored.get(key) else null,
+                        if (fresh.has(key)) fresh.get(key) else null,
+                        lines,
+                    )
+                }
+            }
+            stored is Number && fresh is Number -> {
+                val old = stored.toDouble()
+                val new = fresh.toDouble()
+                if (kotlin.math.abs(old - new) > TOLERANCE) {
+                    lines += "$path: $old -> $new"
+                }
+            }
+            stored != fresh -> lines += "$path: $stored -> $fresh"
+        }
+    }
+}
+
+/** Search-prior arithmetic shared by G-12 and rep-20. */
+internal object DikcizSurfaceSearchPrior {
+
+    /**
+     * Raw prior sum for one app as `decoratedSort` computes it
+     * (frecency + context sub-scores; graph/query/new-install
+     * are zero in RP1), then the capped bonus via production
+     * [DikcizFrecencyScoring.priorBonusFor] at a fuzzy tier.
+     */
+    fun rawPriorSum(breakdownScore: Double, contextMultiplier: Double): Int {
+        val frecencyBonus = minOf(
+            DikcizFrecencyScoring.MAX_FRECENCY_BONUS,
+            round(2.0 * ln(1.0 + max(0.0, breakdownScore))).toInt(),
+        )
+        val context = contextMultiplier.coerceIn(
+            1.0,
+            org.fossify.home.dikciz.DikcizFrecencyMath
+                .MAXIMUM_CONTEXT_MULTIPLIER,
+        )
+        val contextBonus = round(10.0 * ln(context)).toInt()
+        return frecencyBonus + contextBonus
+    }
+
+    fun priorBonus(breakdownScore: Double, contextMultiplier: Double): Int =
+        DikcizFrecencyScoring.priorBonusFor(
+            2,
+            rawPriorSum(breakdownScore, contextMultiplier),
+        )
+
+    /** Context multiplier for one app through production lifts. */
+    fun contextMultiplier(
+        packageName: String,
+        events: List<DikcizLaunchEvent>,
+        anchor: String?,
+        hourOfDay: Int,
+    ): Double = DikcizContextBoost.multiplier(
+        packageName,
+        events,
+        org.fossify.home.dikciz.DikcizSearchContext(
+            hourOfDay = hourOfDay,
+            previousPackage = anchor,
+        ),
+        SurfaceEngineState::hourOfDay,
+    )
+}
