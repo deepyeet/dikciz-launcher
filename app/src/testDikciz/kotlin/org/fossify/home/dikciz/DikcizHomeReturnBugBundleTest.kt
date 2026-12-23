@@ -356,10 +356,14 @@ class DikcizHomeReturnBugBundleTest {
         label = label,
         component = ComponentName(pkg, pkg + cls),
         packageName = pkg,
-        componentString = "$pkg/$pkg$cls",
+        // Production form: ComponentName.flattenToString()
+        // shortens a class under the package prefix, so
+        // component/target strings are "pkg/.Main", never
+        // the fully-qualified "pkg/pkg.Main".
+        componentString = "$pkg/$cls",
         userSerialNumber = serial,
         targetComponentString =
-            "$pkg/$pkg${targetCls ?: cls}",
+            "$pkg/${targetCls ?: cls}",
     )
 
     @Test
@@ -412,7 +416,7 @@ class DikcizHomeReturnBugBundleTest {
         )
         assertEquals(1, targetInLauncher.size)
         assertEquals(
-            "com.gigsky.app/com.gigsky.app.Main",
+            "com.gigsky.app/.Main",
             targetInLauncher.single().componentString,
         )
         // Vice versa: LauncherApps reports the alias,
@@ -435,7 +439,7 @@ class DikcizHomeReturnBugBundleTest {
         )
         assertEquals(1, aliasInLauncher.size)
         assertEquals(
-            "com.gigsky.app/com.gigsky.app.Alias",
+            "com.gigsky.app/.Alias",
             aliasInLauncher.single().componentString,
         )
         // Alias+target only PackageManager sees (the
@@ -471,23 +475,41 @@ class DikcizHomeReturnBugBundleTest {
 
     @Test
     fun aliasTargetComponentStringNormalizesRelative() {
+        // Flattened form, matching production
+        // componentStrings (flattenToString shortens a
+        // class under the package prefix).
         assertEquals(
-            "com.gigsky.app/com.gigsky.app.Main",
+            "com.gigsky.app/.Main",
             dikcizAliasTargetComponentString(
                 "com.gigsky.app", ".Main",
             ),
         )
         assertEquals(
-            "com.gigsky.app/com.gigsky.app.Main",
+            "com.gigsky.app/.Main",
             dikcizAliasTargetComponentString(
                 "com.gigsky.app", "Main",
             ),
         )
         assertEquals(
-            "com.gigsky.app/com.gigsky.app.Main",
+            "com.gigsky.app/.Main",
             dikcizAliasTargetComponentString(
                 "com.gigsky.app",
                 "com.gigsky.app.Main",
+            ),
+        )
+        // Target class outside the package prefix (or
+        // merely sharing it without a dot boundary) is
+        // not shortened by flattenToString either.
+        assertEquals(
+            "com.gigsky.app/org.other.Main",
+            dikcizAliasTargetComponentString(
+                "com.gigsky.app", "org.other.Main",
+            ),
+        )
+        assertEquals(
+            "com.gigsky.app/com.gigsky.appMain",
+            dikcizAliasTargetComponentString(
+                "com.gigsky.app", "com.gigsky.appMain",
             ),
         )
         assertNull(

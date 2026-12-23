@@ -14,6 +14,7 @@ import android.widget.Toast
 import org.fossify.home.R
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.APP_SHORTCUT_ICON_MAXIMUM_DP
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_PACKAGE_FLAGS
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_APP_CATALOGUE_LOAD_REJECTED
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_EXPLICIT_APP_LAUNCH_FAILED
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_EXPLICIT_APP_LAUNCH_REJECTED
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_EXPLICIT_APP_LAUNCH_STARTED
@@ -126,9 +127,14 @@ internal fun DikcizHomeActivity.catalogueForDisplay():
  * drops [onLoaded] callbacks registered for the stale
  * generation; the newer event's prewarm rebinds instead.
  * [onLoaded] runs on the main thread with the fresh
- * catalogue (or the pruned snapshot when the load was
- * rejected, so a bind never blanks over a failure).
+ * catalogue (or the pruned snapshot when the load
+ * failed, so a bind never blanks over a failure and
+ * this generation's callbacks are never orphaned).
  */
+// detekt: platform boundary - any catalogue-load runtime
+// failure delivers the pruned snapshot to the registered
+// callbacks instead of orphaning them
+@Suppress("TooGenericExceptionCaught")
 internal fun DikcizHomeActivity.prewarmCatalogue(
     onLoaded: ((List<DikcizLaunchableApp>) -> Unit)? = null,
 ) {
@@ -162,7 +168,23 @@ internal fun DikcizHomeActivity.prewarmCatalogue(
     }
     catalogueExecutor.execute {
         try {
-            val applications = launchableApps()
+            // SecurityException is already mapped to
+            // empty inside launchableApps; any other
+            // load failure takes the same path so the
+            // callbacks below still deliver the pruned
+            // snapshot rather than lingering registered.
+            val applications = try {
+                launchableApps()
+            } catch (exception: RuntimeException) {
+                dikcizLogger.warn(
+                    EVENT_APP_CATALOGUE_LOAD_REJECTED,
+                    mapOf(
+                        FIELD_ERROR_CLASS to
+                            exception::class.java.simpleName,
+                    ),
+                )
+                emptyList()
+            }
             val callbacks = synchronized(appCatalogueLock) {
                 cataloguePrewarmCallbacks
                     .remove(generation).orEmpty()

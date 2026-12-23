@@ -330,6 +330,10 @@ internal fun dikcizCatalogueLabel(
  * Flattened target component of an activity-alias, or null
  * when [targetActivity] is absent (not an alias). The
  * manifest value may be relative (".Main" or "Main").
+ * Emitted in ComponentName.flattenToString() form
+ * ("pkg/.Main" when the class sits under the package
+ * prefix) so it compares equal to catalogue
+ * componentStrings, which are flattened the same way.
  */
 internal fun dikcizAliasTargetComponentString(
     packageName: String,
@@ -343,7 +347,12 @@ internal fun dikcizAliasTargetComponentString(
         '.' !in target -> "$packageName.$target"
         else -> target
     }
-    return "$packageName/$className"
+    return if (className.startsWith("$packageName.")) {
+        "$packageName/" +
+            className.removePrefix(packageName)
+    } else {
+        "$packageName/$className"
+    }
 }
 
 /**
