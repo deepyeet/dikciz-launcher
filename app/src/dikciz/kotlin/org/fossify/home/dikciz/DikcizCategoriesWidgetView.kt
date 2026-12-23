@@ -872,14 +872,23 @@ internal class DikcizCategoriesWidgetView(context: Context) :
             context,
             dp(ICON_LABEL_GAP_DP),
             dp(iconSizeDp),
+            // FQ1: reserve the label line at the real
+            // font scale (the clamped reserve let a
+            // scaled label paint over the next row).
             standardLabelHeightPixels =
-                LauncherDesignTokens.labelReservePx(
-                    labelSp = LauncherDesignTokens.metrics(
+                DikcizAppCellGeometry.compute(
+                    tokens = LauncherDesignTokens.metrics(
                         LauncherSurface.CategoriesTile,
-                    ).labelSp,
+                    ),
+                    fontScale =
+                        resources.configuration.fontScale,
                     density = density,
-                    fontScale = resources.configuration.fontScale,
-                ),
+                    columns = columns,
+                    widthPx =
+                        resources.displayMetrics.widthPixels,
+                    showLabels = showLabels,
+                    labelLines = 1,
+                ).labelHeightPx,
         ).apply {
             foreground = context.getDrawable(R.drawable.dikciz_drawer_row)
             contentDescription = entry.label

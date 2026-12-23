@@ -20,7 +20,8 @@
 .app-grid{flex:1 1 auto;min-height:0;align-content:stretch}
 .app-grid button{justify-content:center}
 .app-grid[hidden]{display:none}
-.app-grid button{min-height:calc(var(--icon) + 22px)}
+/* FQ1: icon + 5px gap + 15px label + 4px padding. */
+.app-grid button{min-height:calc(var(--icon) + 24px)}
 .app-grid .label{color:var(--ink);line-height:1.25;min-height:15px}
 .status{flex:0 0 auto}
 .letter-pad{position:absolute;inset:0;z-index:5;touch-action:none;user-select:none;-webkit-user-select:none;background:rgba(13,20,33,.45)}

@@ -1384,19 +1384,30 @@
         const cols = options.columns || (gestureFiltered
             ? Math.max(4, Math.min(6, Math.floor((width + 8) / 58)))
             : Math.max(2, Math.min(4, Math.floor((width + 8) / 84))));
-        const labelHeight = options.showLabels ? 18 : 0;
+        // FQ1: a tile is icon + 5px gap + 15px label +
+        // 4px padding = icon + 24 (icon + 6 icon-only,
+        // the CSS min-height). Reserving only 18px made
+        // the 1fr row track shorter than the tile, so
+        // centred content overflowed: labels painted
+        // over the next row's icons and the first row
+        // slid under the search bar. The status line
+        // below the grid also owns its height.
+        const status = byId("status");
+        const statusHeight = status.textContent
+            ? Math.ceil(status.clientHeight || 18) + 8 : 0;
+        const labelHeight = options.showLabels ? 24 : 6;
         const rowHeight = icon => icon + labelHeight + 14;
         let icon = options.iconSizeDp ||
             (gestureFiltered ? 36
                 : cardHeight >= GROUPED_MIN_HEIGHT ? 44 : 56);
-        let rows = Math.floor((height + 14) / rowHeight(icon));
+        let rows = Math.floor((height - statusHeight + 14) / rowHeight(icon));
         if (!options.iconSizeDp && rows < 2) {
             icon = 48;
-            rows = Math.floor((height + 14) / rowHeight(icon));
+            rows = Math.floor((height - statusHeight + 14) / rowHeight(icon));
         }
         if (!options.iconSizeDp && rows < 1) {
             icon = 40;
-            rows = Math.floor((height + 14) / rowHeight(icon));
+            rows = Math.floor((height - statusHeight + 14) / rowHeight(icon));
         }
         rows = Math.max(1, rows);
         // A full-page cell fits many more rows than the
@@ -1643,7 +1654,8 @@
             grid.style.gridTemplateColumns =
                 "repeat(" + cols + ",minmax(0,1fr))";
             grid.style.gridTemplateRows =
-                "repeat(" + rows + ",minmax(0,1fr))";
+                "repeat(" + rows + ",minmax(calc(var(--icon) + " +
+                (showLabels ? 24 : 6) + "px),1fr))";
             const shown = visible.slice(0, count);
             if (query.trim()) {
                 // Active search bypasses category grouping:
@@ -1667,7 +1679,8 @@
             // Rows share the full cell height so a tall widget
             // fills its page instead of packing at the top.
             grid.style.gridTemplateRows =
-                "repeat(" + rows + ",minmax(0,1fr))";
+                "repeat(" + rows + ",minmax(calc(var(--icon) + " +
+                (showLabels ? 24 : 6) + "px),1fr))";
             for (const item of visible.slice(0, count)) {
                 grid.append(tile(item, icon, showLabels));
             }

@@ -50,6 +50,23 @@ assert.doesNotMatch(script, /category-divider/);
 // No separate category sections or collapsed index remain.
 assert.doesNotMatch(css, /category-row|section-header|section-grid/);
 assert.doesNotMatch(script, /category-row|expandedCategories|sectionsOf/);
+// FQ1 label/search overlap: the search row is in normal
+// flow before the grid (never overlaid), app labels are
+// in-flow below their icons (never absolute), and fit()
+// reserves the full tile stack (icon + 24px) plus the
+// status line so a row track is never shorter than its
+// tile.
+assert.ok(html.indexOf('class="search-row"') <
+    html.indexOf('id="apps"'));
+assert.doesNotMatch(css, /\.search-row\{[^}]*position:absolute/);
+assert.doesNotMatch(css, /\.app-grid \.label\{[^}]*position:absolute/);
+assert.match(css,
+    /\.app-grid button\{min-height:calc\(var\(--icon\) \+ 24px\)\}/);
+assert.match(script, /const labelHeight = options\.showLabels \? 24 : 6;/);
+assert.match(script, /height - statusHeight \+ 14/);
+assert.match(script, /minmax\(calc\(var\(--icon\) \+ /);
+assert.doesNotMatch(script,
+    /gridTemplateRows =\s*"repeat\(" \+ rows \+ ",minmax\(0/);
 
 class El {
     constructor(tag = "div") {
@@ -345,16 +362,18 @@ async function tallWidget(items) {
         "tall cell weakly categorizes");
     assert.equal(w.byId.apps.classList.contains("fit"), true,
         "top-N fits one page");
-    // 900px cell: 11 rows x 4 cols = top 44 by frecency,
+    // 900px cell: 10 rows x 4 cols = top 40 by frecency,
     // categorized; the rest is search-reachable, not a
-    // several-pages-long scroll.
-    assert.equal(labels(w).length, 44,
+    // several-pages-long scroll. (FQ1: 11 rows reserved
+    // 62px tracks for 68px tiles, so labels overlapped
+    // the next row's icons.)
+    assert.equal(labels(w).length, 40,
         "condensed to the top-N that fits the page");
-    assert.equal(w.byId.apps.children.length, 44,
+    assert.equal(w.byId.apps.children.length, 40,
         "markers consume no slots: children are tiles only");
     assert.match(w.byId.apps.style.gridTemplateColumns, /repeat\(4,/,
         "strict four-column grid");
-    assert.match(w.byId.apps.style.gridTemplateRows, /repeat\(11,/,
+    assert.match(w.byId.apps.style.gridTemplateRows, /repeat\(10,/,
         "strict rows fill the page");
     // One cluster per category: Even (best member App 0)
     // first with all its top-N members in frecency order,
