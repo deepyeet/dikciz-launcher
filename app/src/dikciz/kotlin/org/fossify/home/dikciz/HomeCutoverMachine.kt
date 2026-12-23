@@ -260,12 +260,9 @@ internal object HomeCutoverMachine {
         is HomeCutoverState.BlockedByLiveOwner ->
             fromBlocked(state, event)
         is HomeCutoverState.TakeoverOffered ->
-            fromTakeoverOffered(state, event)
+            fromTakeoverOffered(state, state.purpose, event)
         is HomeCutoverState.CorruptLockOffered ->
-            fromTakeoverOffered(
-                HomeCutoverState.TakeoverOffered(state.purpose),
-                event,
-            )
+            fromTakeoverOffered(state, state.purpose, event)
         HomeCutoverState.SwitchChoiceRequired ->
             fromSwitchChoice(event)
         HomeCutoverState.CopyingToShared -> fromCopying(event)
@@ -326,6 +323,13 @@ internal object HomeCutoverMachine {
         event: HomeCutoverEvent.SharedTreeObserved,
     ): HomeCutoverTransition {
         if (purpose == CutoverPurpose.SwitchToPower) {
+            if (event.tree == SharedTreeState.NotChecked) {
+                // Caller has not checked yet; stay put instead
+                // of re-emitting the check in a loop.
+                return stay(
+                    HomeCutoverState.CheckingSharedTree(purpose),
+                )
+            }
             // A settings switch is not an adoption: an existing
             // shared tree needs the keep/overwrite choice and an
             // absent one needs the copy, per switchRequested.
@@ -405,7 +409,8 @@ internal object HomeCutoverMachine {
     }
 
     private fun fromTakeoverOffered(
-        state: HomeCutoverState.TakeoverOffered,
+        state: HomeCutoverState,
+        purpose: CutoverPurpose,
         event: HomeCutoverEvent,
     ): HomeCutoverTransition = when (event) {
         HomeCutoverEvent.TakeoverConfirmed ->
@@ -418,7 +423,7 @@ internal object HomeCutoverMachine {
             )
         HomeCutoverEvent.TakeoverDeclined,
         HomeCutoverEvent.BackToChoice,
-        -> HomeCutoverTransition(backTarget(state.purpose))
+        -> HomeCutoverTransition(backTarget(purpose))
         else -> stay(state)
     }
 
