@@ -372,7 +372,42 @@ internal data class DikcizSearchContext(
     val useBluetooth: Boolean = false,
 )
 
+/**
+ * The separate additive lifts behind [DikcizContextBoost]'s
+ * multiplier (SG0): each term is >= 0, 0 below the evidence
+ * gate (fewer than 4 own events), and the multiplier is
+ * exactly `min(2.0, 1.0 + hour + charging + bluetooth +
+ * follow)` with the terms summed in that order. Surface
+ * signals read [hour] and [follow] alone; charging and
+ * Bluetooth stay search-only.
+ */
+internal data class DikcizContextBoostLifts(
+    val hour: Double = 0.0,
+    val charging: Double = 0.0,
+    val bluetooth: Double = 0.0,
+    val follow: Double = 0.0,
+)
+
 internal object DikcizContextBoost {
+    /**
+     * Supremum of the hour lift: bucket share approaches 1,
+     * so `(1 - 1/6) * 1.5 = 1.25`. Finite evidence stays
+     * strictly below it; it is the normalization cap.
+     */
+    const val MAXIMUM_HOUR_LIFT = 1.25
+
+    /** Hard cap on the follow (transition) lift. */
+    const val MAXIMUM_FOLLOW_LIFT = 0.6
+
+    /** Hard cap on the charging lift: `(1 - 0.5) * 0.8`. */
+    const val MAXIMUM_CHARGING_LIFT = 0.4
+
+    /** Hard cap on the Bluetooth lift. */
+    const val MAXIMUM_BLUETOOTH_LIFT = 0.5
+
+    /** Own events needed before any lift speaks. */
+    const val MINIMUM_OWN_EVENTS = 4
+
     /** 4-hour buckets: night/morning/midday/afternoon/evening/late. */
     fun hourBucket(hourOfDay: Int): Int =
         (hourOfDay.coerceIn(0, 23)) / 4
@@ -425,7 +460,33 @@ internal object DikcizContextBoost {
         events: List<DikcizLaunchEvent>,
         context: DikcizSearchContext,
         hourOf: (Long) -> Int,
-    ): Map<String, Double> {
+    ): Map<String, Double> =
+        lifts(packageNames, events, context, hourOf).mapValues {
+            (_, lift) ->
+            // Same summation order the single lift accumulator
+            // used before SG0 split the terms: hour, charging,
+            // Bluetooth, follow. Bit-identical results.
+            min(
+                DikcizFrecencyMath.MAXIMUM_CONTEXT_MULTIPLIER,
+                1.0 + (lift.hour + lift.charging +
+                    lift.bluetooth + lift.follow),
+            )
+        }
+
+    /**
+     * Batch form of the separate lifts behind [multipliers]
+     * (SG0): same aggregate pass, same evidence gate, same
+     * [hourOf] budget. Returns one entry per distinct
+     * requested package, in first-request order, all-zero
+     * below the gate. [multipliers] is defined from this, so
+     * the split cannot drift from the shipped multiplier.
+     */
+    fun lifts(
+        packageNames: Collection<String>,
+        events: List<DikcizLaunchEvent>,
+        context: DikcizSearchContext,
+        hourOf: (Long) -> Int,
+    ): Map<String, DikcizContextBoostLifts> {
         val aggregates = LinkedHashMap<String, Aggregate>()
         for (packageName in packageNames) {
             aggregates.putIfAbsent(packageName, Aggregate())
@@ -475,53 +536,62 @@ internal object DikcizContextBoost {
             }
             if (eventBucket == bucket) aggregate.inBucket += 1
         }
-        val result = LinkedHashMap<String, Double>(aggregates.size)
+        val result = LinkedHashMap<String, DikcizContextBoostLifts>(
+            aggregates.size,
+        )
         for ((packageName, aggregate) in aggregates) {
-            result[packageName] = multiplierFor(
+            result[packageName] = liftsFor(
                 packageName, aggregate, transitions, context,
             )
         }
         return result
     }
 
-    private fun multiplierFor(
+    private fun liftsFor(
         packageName: String,
         aggregate: Aggregate,
         transitions: Int,
         context: DikcizSearchContext,
-    ): Double {
-        if (aggregate.ownCount < 4) return 1.0
-        var lift = 0.0
+    ): DikcizContextBoostLifts {
+        if (aggregate.ownCount < MINIMUM_OWN_EVENTS) {
+            return DikcizContextBoostLifts()
+        }
         // Expected share if uniform over 6 buckets.
         val bucketShare = (aggregate.inBucket + 1.0) /
             (aggregate.ownCount + 6.0)
-        lift += max(0.0, bucketShare - 1.0 / 6.0) * 1.5
+        val hour = max(0.0, bucketShare - 1.0 / 6.0) * 1.5
+        var charging = 0.0
         if (context.useCharging && aggregate.chargingKnown >= 4) {
             val share = (aggregate.chargingMatching + 1.0) /
                 (aggregate.chargingKnown + 2.0)
-            lift += max(0.0, share - 0.5) * 0.8
+            charging = max(0.0, share - 0.5) * 0.8
         }
+        var bluetooth = 0.0
         if (context.useBluetooth && context.bluetoothBucket != null &&
             aggregate.bluetoothKnown >= 3 &&
             aggregate.bluetoothMatching > 0
         ) {
-            lift += min(
-                0.5,
+            bluetooth = min(
+                MAXIMUM_BLUETOOTH_LIFT,
                 aggregate.bluetoothMatching.toDouble() /
                     aggregate.bluetoothKnown * 0.6,
             )
         }
+        var follow = 0.0
         val previous = context.previousPackage
         if (previous != null && previous != packageName &&
             transitions >= 3 && aggregate.followed > 0
         ) {
-            lift += min(
-                0.6, aggregate.followed.toDouble() / transitions,
+            follow = min(
+                MAXIMUM_FOLLOW_LIFT,
+                aggregate.followed.toDouble() / transitions,
             )
         }
-        return min(
-            DikcizFrecencyMath.MAXIMUM_CONTEXT_MULTIPLIER,
-            1.0 + lift,
+        return DikcizContextBoostLifts(
+            hour = hour,
+            charging = charging,
+            bluetooth = bluetooth,
+            follow = follow,
         )
     }
 }
