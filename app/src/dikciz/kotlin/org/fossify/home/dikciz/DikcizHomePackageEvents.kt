@@ -243,6 +243,13 @@ internal fun DikcizHomeActivity.prewarmCatalogue(
         }
         }
     } catch (exception: RuntimeException) {
+        dikcizLogger.warn(
+            EVENT_APP_CATALOGUE_LOAD_REJECTED,
+            mapOf(
+                FIELD_ERROR_CLASS to
+                    exception::class.java.simpleName,
+            ),
+        )
         val callbacks = synchronized(appCatalogueLock) {
             if (cataloguePrewarmGeneration == generation) {
                 cataloguePrewarmGeneration = null
@@ -852,6 +859,14 @@ internal fun DikcizHomeActivity.refreshSearchWiring(
     catalogue: List<DikcizLaunchableApp>,
 ) {
     if (catalogue.isEmpty()) return
+    // Same generation already published with a catalog:
+    // do not re-parse the asset on cache-hit prewarms.
+    val current = searchWiring.snapshot
+    if (current.generation == generation &&
+        current.catalogAliasesByPackage.isNotEmpty()
+    ) {
+        return
+    }
     runCatching { searchWiring.refresh(generation, catalogue) }
 }
 
