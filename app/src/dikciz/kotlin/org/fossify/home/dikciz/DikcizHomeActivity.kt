@@ -2154,6 +2154,8 @@ class DikcizHomeActivity : Activity() {
             APP_WIDGET_BIND_REQUEST_CODE -> handleAppWidgetBindResult(resultCode)
             APP_WIDGET_CONFIGURATION_REQUEST_CODE -> handleAppWidgetConfigurationResult(resultCode)
             APP_WIDGET_RECONFIGURATION_REQUEST_CODE -> handleAppWidgetReconfigurationResult(resultCode)
+            FrecencySettingsHost.CRASH_SAVE_REQUEST_CODE ->
+                handleCrashSaveResult(resultCode, data)
         }
     }
 

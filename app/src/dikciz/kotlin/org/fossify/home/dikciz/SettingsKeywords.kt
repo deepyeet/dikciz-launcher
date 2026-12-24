@@ -47,6 +47,23 @@ internal object SettingsKeywords {
         "settings:logging" to "logs logging retention",
         "settings:reset" to "reset erase factory start over",
         "settings:safe-mode" to "safe mode restart recovery",
+        "settings:screen:learned" to
+            "learn history pinned demoted forget",
+        "settings:item:reset-learned" to "forget clear history learn",
+        "settings:item:usage-access" to "usage access permission recency",
+        "settings:item:dynamic-frequent" to "frequent dynamic widget",
+        "settings:item:undo" to "undo revert restore layout",
+        "settings:item:crash-report" to "crash report bug share",
+        "settings:item:signing-cert" to "signing certificate sha fingerprint",
+        "settings:item:dock-count" to "dock count number apps taskbar",
+        "settings:item:gesture-swipe-up" to "gesture swipe tap",
+        "settings:item:gesture-swipe-down" to "gesture swipe tap",
+        "settings:item:gesture-swipe-left" to "gesture swipe tap",
+        "settings:item:gesture-swipe-right" to "gesture swipe tap",
+        "settings:item:gesture-double-tap" to "gesture swipe tap",
+        "settings:item:gesture-long-press" to "gesture swipe tap",
+        "settings:item:gesture-two-finger-up" to "gesture swipe tap",
+        "settings:item:gesture-two-finger-down" to "gesture swipe tap",
         "settings:item:version" to "version about build",
     )
 

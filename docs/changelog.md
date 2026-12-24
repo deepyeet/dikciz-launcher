@@ -11,6 +11,22 @@ nav_order: 10
 
 ### Added
 
+- **Settings screens (P3a)**: Settings is now eight
+  screens — Home and grid, Search and predictions
+  (including What Frecency learned), Appearance,
+  Gestures and dock, Apps, Backup, Power and automation,
+  About — with settings search at the top. Every existing
+  setting keeps its place behind the same checks; gesture
+  mappings, dock count and labels, usage access, undo of
+  the last Home change, learned-history reset, signing
+  certificate, privacy, licenses and a shareable crash
+  report are now reachable on the phone. The crash report
+  shows exactly what would be shared (version, flavor,
+  Android version, date, exception type and frames; never
+  the message or device name) and is only saved or shared
+  through Android dialogs. Settings search is not stored
+  or learned from.
+
 - **Surface switches (SURF-CFG)**: Settings gains
   **Show reasons under taskbar icons**
   (`chrome.dockShowReasons`, default on), **Boost new

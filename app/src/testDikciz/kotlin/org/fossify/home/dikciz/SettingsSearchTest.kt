@@ -66,6 +66,9 @@ class SettingsSearchTest {
         assertEquals(
             "settings:screen:gestures-dock", topId("swipe"),
         )
+        assertEquals(
+            "settings:screen:learned", topId("learn"),
+        )
         assertTrue(SettingsSearch.search("zzzz", indexed()).isEmpty())
         assertTrue(SettingsSearch.search("", indexed()).isEmpty())
         assertTrue(SettingsSearch.search("   ", indexed()).isEmpty())

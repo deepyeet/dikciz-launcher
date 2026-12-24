@@ -1,6 +1,15 @@
 package org.fossify.home.dikciz
 
 import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.widget.Toast
+import java.io.File
+import java.security.MessageDigest
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
@@ -48,6 +57,7 @@ internal class FrecencySettingsHost(
     private var pendingRestore: List<String>? = null
     private var searchQuery: String = ""
     private var searchField: EditText? = null
+    private var pendingCrashReport: String? = null
 
     var isOpen: Boolean = false
         private set
@@ -300,6 +310,9 @@ internal class FrecencySettingsHost(
         if (screen == SettingsScreenId.HOME_GRID) {
             renderHomeGridSection(column, configuration)
         }
+        if (screen == SettingsScreenId.LEARNED) {
+            renderLearnedSection(column, configuration)
+        }
         activity.publishAutomationUIRendered()
     }
 
@@ -361,14 +374,17 @@ internal class FrecencySettingsHost(
         row: SettingsRow,
         configuration: HomeConfiguration,
     ): View = TextView(activity).apply {
-        val value = if (row.id == "settings:item:version") {
-            "${BuildConfig.VERSION_NAME} (${BuildConfig.FLAVOR})"
-        } else {
-            ""
+        val value = when (row.id) {
+            "settings:item:version" ->
+                "${BuildConfig.VERSION_NAME} (${BuildConfig.FLAVOR})"
+            "settings:item:dynamic-frequent" -> ""
+            else -> ""
         }
-        text = listOf(activity.getString(row.title), value)
-            .filter { it.isNotEmpty() }
-            .joinToString(": ")
+        text = listOf(
+            activity.getString(row.title),
+            value,
+            row.summary?.let { activity.getString(it) }.orEmpty(),
+        ).filter { it.isNotEmpty() }.joinToString(": ")
         contentDescription = text
         setTextColor(activity.getColor(R.color.dikciz_foreground))
         minHeight = activity.densityPixels(MIN_TOUCH_DP)
@@ -410,8 +426,54 @@ internal class FrecencySettingsHost(
             R.string.dikciz_archived_apps_button,
             configuration.frecency.archived.size,
         )
+        "settings:item:dock-count" -> activity.getString(
+            R.string.dikciz_settings_dock_count,
+        )
         else -> activity.getString(row.title)
     }
+
+    private fun gestureFor(rowId: String): DikcizGesture? =
+        when (rowId) {
+            "settings:item:gesture-swipe-up" -> DikcizGesture.SwipeUp
+            "settings:item:gesture-swipe-down" ->
+                DikcizGesture.SwipeDown
+            "settings:item:gesture-swipe-left" ->
+                DikcizGesture.SwipeLeft
+            "settings:item:gesture-swipe-right" ->
+                DikcizGesture.SwipeRight
+            "settings:item:gesture-double-tap" ->
+                DikcizGesture.DoubleTapEmpty
+            "settings:item:gesture-long-press" ->
+                DikcizGesture.LongPressEmpty
+            "settings:item:gesture-two-finger-up" ->
+                DikcizGesture.TwoFingerSwipeUp
+            "settings:item:gesture-two-finger-down" ->
+                DikcizGesture.TwoFingerSwipeDown
+            else -> null
+        }
+
+    private fun gestureActionLabel(
+        kind: DikcizGestureActionKind,
+    ): String = activity.getString(
+        when (kind) {
+            DikcizGestureActionKind.None ->
+                R.string.dikciz_settings_gesture_none
+            DikcizGestureActionKind.OpenDrawer ->
+                R.string.dikciz_settings_gesture_open_drawer
+            DikcizGestureActionKind.OpenSearch ->
+                R.string.dikciz_settings_gesture_open_search
+            DikcizGestureActionKind.SelectPage ->
+                R.string.dikciz_settings_gesture_action_page
+            DikcizGestureActionKind.SwitchProfile ->
+                R.string.dikciz_settings_gesture_action_profile
+            DikcizGestureActionKind.LaunchApp ->
+                R.string.dikciz_settings_gesture_action_app
+            DikcizGestureActionKind.ToggleDnd ->
+                R.string.dikciz_settings_gesture_action_dnd
+            DikcizGestureActionKind.ActivateContextMode ->
+                R.string.dikciz_settings_gesture_action_mode
+        },
+    )
 
     private fun rowSubtitle(
         row: SettingsRow,
@@ -426,7 +488,22 @@ internal class FrecencySettingsHost(
                         override.title,
                     )
                 }
-        else -> row.summary?.let { activity.getString(it) }
+        "settings:item:dock-count" -> activity.getString(
+            R.string.dikciz_settings_dock_count_subtitle,
+            configuration.chrome.dockCount,
+        )
+        "settings:item:usage-access" -> activity.getString(
+            if (activity.usageAccessGranted()) {
+                R.string.dikciz_settings_usage_access_granted
+            } else {
+                R.string.dikciz_settings_usage_access_off
+            },
+        )
+        else -> gestureFor(row.id)?.let { gesture ->
+            gestureActionLabel(
+                configuration.gestures.mapping(gesture).action.kind,
+            )
+        } ?: row.summary?.let { activity.getString(it) }
     }
 
     private fun switchChecked(
@@ -436,10 +513,33 @@ internal class FrecencySettingsHost(
         "chrome.topSearchBar" -> configuration.chrome.topSearchBar
         "chrome.dockShowReasons" ->
             configuration.chrome.dockShowReasons
+        "chrome.dockShowLabels" ->
+            configuration.chrome.dockShowLabels
+        "chrome.groupAutoSort" -> configuration.chrome.groupAutoSort
         "frecency.newInstallBoostEnabled" ->
             configuration.frecency.newInstallBoostEnabled
         "frecency.catalogAliasesEnabled" ->
             configuration.frecency.catalogAliasesEnabled
+        "frecency.suggestionsEnabled" ->
+            configuration.frecency.suggestionsEnabled
+        "frecency.providerConditionalRanking" ->
+            configuration.frecency.providerConditionalRanking
+        "frecency.negativeSignals" ->
+            configuration.frecency.negativeSignals
+        "frecency.coldStartGrace" ->
+            configuration.frecency.coldStartGrace
+        "frecency.seasonalReactivation" ->
+            configuration.frecency.seasonalReactivation
+        "frecency.chargingContext" ->
+            configuration.frecency.chargingContext
+        "frecency.bluetoothContext" ->
+            configuration.frecency.bluetoothContext
+        "frecency.calendarChip" ->
+            configuration.frecency.calendarChip
+        "frecency.unlockPageAutoSelect" ->
+            configuration.frecency.unlockPageAutoSelect
+        "frecency.dockVariableSlotEnabled" ->
+            configuration.frecency.dockVariableSlotEnabled
         else -> false
     }
 
@@ -456,6 +556,16 @@ internal class FrecencySettingsHost(
                         dockShowReasons = enabled,
                     ),
                 )
+                "chrome.dockShowLabels" -> current.copy(
+                    chrome = current.chrome.copy(
+                        dockShowLabels = enabled,
+                    ),
+                )
+                "chrome.groupAutoSort" -> current.copy(
+                    chrome = current.chrome.copy(
+                        groupAutoSort = enabled,
+                    ),
+                )
                 "frecency.newInstallBoostEnabled" -> current.copy(
                     frecency = current.frecency.copy(
                         newInstallBoostEnabled = enabled,
@@ -466,13 +576,65 @@ internal class FrecencySettingsHost(
                         catalogAliasesEnabled = enabled,
                     ),
                 )
+                "frecency.suggestionsEnabled" -> current.copy(
+                    frecency = current.frecency.copy(
+                        suggestionsEnabled = enabled,
+                    ),
+                )
+                "frecency.providerConditionalRanking" -> current.copy(
+                    frecency = current.frecency.copy(
+                        providerConditionalRanking = enabled,
+                    ),
+                )
+                "frecency.negativeSignals" -> current.copy(
+                    frecency = current.frecency.copy(
+                        negativeSignals = enabled,
+                    ),
+                )
+                "frecency.coldStartGrace" -> current.copy(
+                    frecency = current.frecency.copy(
+                        coldStartGrace = enabled,
+                    ),
+                )
+                "frecency.seasonalReactivation" -> current.copy(
+                    frecency = current.frecency.copy(
+                        seasonalReactivation = enabled,
+                    ),
+                )
+                "frecency.chargingContext" -> current.copy(
+                    frecency = current.frecency.copy(
+                        chargingContext = enabled,
+                    ),
+                )
+                "frecency.bluetoothContext" -> current.copy(
+                    frecency = current.frecency.copy(
+                        bluetoothContext = enabled,
+                    ),
+                )
+                "frecency.calendarChip" -> current.copy(
+                    frecency = current.frecency.copy(
+                        calendarChip = enabled,
+                    ),
+                )
+                "frecency.unlockPageAutoSelect" -> current.copy(
+                    frecency = current.frecency.copy(
+                        unlockPageAutoSelect = enabled,
+                    ),
+                )
+                "frecency.dockVariableSlotEnabled" -> current.copy(
+                    frecency = current.frecency.copy(
+                        dockVariableSlotEnabled = enabled,
+                    ),
+                )
                 else -> current
             }
         }
         if (saved) {
             when (row.configKey) {
-                "chrome.topSearchBar", "chrome.dockShowReasons" ->
-                    activity.refreshDock(userInitiated = true)
+                "chrome.topSearchBar", "chrome.dockShowReasons",
+                "chrome.dockShowLabels",
+                "frecency.dockVariableSlotEnabled",
+                -> activity.refreshDock(userInitiated = true)
                 "frecency.newInstallBoostEnabled" -> {
                     activity.pushDrawerSearchInputs()
                     activity.pushCategoriesSearchInputs()
@@ -557,7 +719,21 @@ internal class FrecencySettingsHost(
             "settings:logging" -> activity.showLoggingSettings(back)
             "settings:reset" -> activity.showResetConfirmation(back)
             "settings:safe-mode" -> activity.restartInMode(true)
-            else -> Unit
+            "settings:item:usage-access" -> activity.startActivity(
+                Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS),
+            )
+            "settings:item:dock-count" -> showDockCountChooser()
+            "settings:item:undo" -> confirmUndo()
+            "settings:item:reset-learned" -> confirmResetLearned()
+            "settings:item:signing-cert" -> copySigningCert()
+            "settings:item:privacy" -> showTextDialog(
+                R.string.dikciz_settings_privacy,
+                activity.getString(R.string.dikciz_settings_privacy_body),
+            )
+            "settings:item:licenses" -> showLicenses()
+            "settings:item:crash-report" -> showCrashReport()
+            else -> gestureFor(row.id)?.let { showGestureChooser(it) }
+                ?: Unit
         }
     }
 
@@ -649,6 +825,34 @@ internal class FrecencySettingsHost(
                 activity.settingsGridSemanticID(setting), input,
             )
         }
+        val preview = TextView(activity).apply {
+            setTextColor(
+                activity.getColor(R.color.dikciz_muted_foreground),
+            )
+        }
+        column.addView(preview)
+        fun updatePreview() {
+            preview.text = gridPreviewText(configuration)
+            preview.contentDescription = preview.text
+        }
+        gridInputs.values.forEach { input ->
+            input.addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(
+                    s: CharSequence?, start: Int, count: Int,
+                    after: Int,
+                ) = Unit
+
+                override fun onTextChanged(
+                    s: CharSequence?, start: Int, before: Int,
+                    count: Int,
+                ) = Unit
+
+                override fun afterTextChanged(s: Editable?) {
+                    updatePreview()
+                }
+            })
+        }
+        updatePreview()
         column.addView(Button(activity).apply {
             text = activity.getString(
                 R.string.dikciz_settings_save_page_grid,
@@ -701,6 +905,500 @@ internal class FrecencySettingsHost(
             )
         }
         confirmation.show()
+    }
+
+    /**
+     * Grid preview (P3a-T4): calculated only. Apply still goes
+     * through saveSettingsGrid and its existing checks.
+     */
+    private fun gridPreviewText(
+        configuration: HomeConfiguration,
+    ): String {
+        var candidate = configuration.nativeGrid
+        for ((setting, input) in gridInputs) {
+            val value = input.text.toString().trim().toIntOrNull()
+            if (value == null || value < setting.minimum ||
+                value > setting.maximum
+            ) {
+                return activity.getString(
+                    R.string.dikciz_settings_grid_value_invalid,
+                    activity.getString(setting.labelResourceID),
+                    setting.minimum,
+                    setting.maximum,
+                )
+            }
+            candidate = setting.write(candidate, value)
+        }
+        if (candidate == configuration.nativeGrid) {
+            return activity.getString(
+                R.string.dikciz_settings_grid_preview_same,
+            )
+        }
+        val resized = activity.reflowNativeGrid(
+            configuration, candidate,
+        )
+        val before = configuration.pages.flatMap { page ->
+            page.widgets.map { page.id to it }
+        }.associate { (pageId, widget) ->
+            widget.id to (pageId to widget.cell)
+        }
+        var moved = 0
+        resized.pages.forEach { page ->
+            page.widgets.forEach { widget ->
+                val was = before[widget.id]
+                if (was == null || was.first != page.id ||
+                    was.second != widget.cell
+                ) {
+                    moved += 1
+                }
+            }
+        }
+        val evicted = activity.evictedGridWidgets(
+            configuration, resized,
+        ).length()
+        return if (moved == 0 && evicted == 0) {
+            activity.getString(
+                R.string.dikciz_settings_grid_preview_same,
+            )
+        } else {
+            activity.getString(
+                R.string.dikciz_settings_grid_preview, moved, evicted,
+            )
+        }
+    }
+
+    private fun renderLearnedSection(
+        column: LinearLayout,
+        configuration: HomeConfiguration,
+    ) {
+        val frecency = configuration.frecency
+        learnedList(
+            column,
+            R.string.dikciz_settings_learned_pinned,
+            frecency.pins.map { it.substringBefore('/') },
+        ) { pkg ->
+            activity.updateConfiguration { current ->
+                current.copy(
+                    frecency = current.frecency.copy(
+                        pins = current.frecency.pins.filterNot {
+                            it.substringBefore('/') == pkg
+                        },
+                    ),
+                )
+            }
+        }
+        learnedList(
+            column,
+            R.string.dikciz_settings_learned_demoted,
+            frecency.demotions.keys.toList(),
+        ) { pkg ->
+            activity.updateConfiguration { current ->
+                current.copy(
+                    frecency = current.frecency.copy(
+                        demotions = current.frecency.demotions - pkg,
+                    ),
+                )
+            }
+        }
+        learnedList(
+            column,
+            R.string.dikciz_settings_learned_not_learned,
+            frecency.dontLearn,
+        ) { pkg ->
+            activity.updateConfiguration { current ->
+                current.copy(
+                    frecency = current.frecency.copy(
+                        dontLearn = current.frecency.dontLearn - pkg,
+                    ),
+                )
+            }
+        }
+    }
+
+    private fun learnedList(
+        column: LinearLayout,
+        titleRes: Int,
+        packages: List<String>,
+        onRemove: (String) -> Unit,
+    ) {
+        column.addView(
+            activity.createSettingsSectionHeading(
+                activity.getString(titleRes),
+            ),
+        )
+        if (packages.isEmpty()) {
+            column.addView(TextView(activity).apply {
+                text = activity.getString(
+                    R.string.dikciz_settings_learned_empty,
+                )
+                contentDescription = text
+                setTextColor(
+                    activity.getColor(
+                        R.color.dikciz_muted_foreground,
+                    ),
+                )
+            })
+            return
+        }
+        packages.distinct().forEach { pkg ->
+            val label = appLabel(pkg)
+            column.addView(
+                activity.createSettingsNavRow(
+                    title = label,
+                    subtitle = activity.getString(
+                        R.string.dikciz_settings_learned_remove,
+                    ),
+                ) {
+                    onRemove(pkg)
+                    render()
+                },
+                activity.panelRouteLayoutParameters(),
+            )
+        }
+    }
+
+    private fun appLabel(packageName: String): String =
+        runCatching {
+            val info = activity.packageManager
+                .getApplicationInfo(packageName, 0)
+            activity.packageManager
+                .getApplicationLabel(info).toString()
+        }.getOrDefault(packageName)
+
+    private fun confirmResetLearned() {
+        val dialog = DikcizDialogs.confirm(
+            context = activity,
+            title = activity.getString(
+                R.string.dikciz_settings_reset_learned,
+            ),
+            message = activity.getString(
+                R.string.dikciz_settings_reset_learned_confirm,
+            ),
+            confirmLabel = activity.getString(
+                R.string.dikciz_settings_reset_learned,
+            ),
+            role = DikcizButtonRole.Destructive,
+            onConfirm = {
+                val failed = LearnedReset.clearAll(activity.filesDir)
+                val message = if (failed.isEmpty()) {
+                    activity.getString(
+                        R.string.dikciz_settings_reset_learned_done,
+                    )
+                } else {
+                    activity.getString(
+                        R.string.dikciz_settings_reset_learned_failed,
+                        failed.joinToString(),
+                    )
+                }
+                Toast.makeText(
+                    activity, message, Toast.LENGTH_LONG,
+                ).show()
+                render()
+            },
+        )
+        dialog.show()
+    }
+
+    private fun showGestureChooser(gesture: DikcizGesture) {
+        val configuration = activity.homeConfiguration ?: return
+        val current = configuration.gestures.mapping(gesture)
+        val selectable = listOf(
+            DikcizGestureActionKind.None,
+            DikcizGestureActionKind.OpenDrawer,
+            DikcizGestureActionKind.OpenSearch,
+        )
+        val needsSetup = DikcizGestureActionKind.entries
+            .filter { it !in selectable }
+        val labels = (selectable.map { gestureActionLabel(it) } +
+            needsSetup.map {
+                activity.getString(
+                    R.string.dikciz_settings_gesture_needs_setup,
+                    gestureActionLabel(it),
+                )
+            }).toTypedArray()
+        AlertDialog.Builder(activity)
+            .setTitle(
+                activity.getString(
+                    when (gesture) {
+                        DikcizGesture.SwipeUp ->
+                            R.string.dikciz_settings_gesture_swipe_up
+                        DikcizGesture.SwipeDown ->
+                            R.string.dikciz_settings_gesture_swipe_down
+                        DikcizGesture.SwipeLeft ->
+                            R.string.dikciz_settings_gesture_swipe_left
+                        DikcizGesture.SwipeRight ->
+                            R.string.dikciz_settings_gesture_swipe_right
+                        DikcizGesture.DoubleTapEmpty ->
+                            R.string.dikciz_settings_gesture_double_tap
+                        DikcizGesture.LongPressEmpty ->
+                            R.string.dikciz_settings_gesture_long_press
+                        DikcizGesture.TwoFingerSwipeUp ->
+                            R.string
+                                .dikciz_settings_gesture_two_finger_up
+                        DikcizGesture.TwoFingerSwipeDown ->
+                            R.string
+                                .dikciz_settings_gesture_two_finger_down
+                    },
+                ),
+            )
+            .setItems(labels) { _, which ->
+                if (which < selectable.size) {
+                    val kind = selectable[which]
+                    activity.updateConfiguration { config ->
+                        val mappings = config.gestures.mappings
+                            .toMutableMap()
+                        if (kind == DikcizGestureActionKind.None &&
+                            gesture != DikcizGesture.SwipeUp
+                        ) {
+                            mappings.remove(gesture)
+                        } else {
+                            mappings[gesture] = DikcizGestureMapping(
+                                DikcizGestureAction(kind),
+                                edgeOnly = current.edgeOnly,
+                            )
+                        }
+                        val updated = DikcizGesturesConfiguration(
+                            mappings,
+                        )
+                        DikcizGesturesCodec.validate(
+                            updated, "settings.gestures",
+                        )
+                        config.copy(gestures = updated)
+                    }
+                    render()
+                }
+                // Parameterised actions (page/profile/app/DND/
+                // mode) need their target or authoring switch;
+                // they are set up in automation, not bypassed here.
+            }
+            .show()
+    }
+
+    private fun showDockCountChooser() {
+        val configuration = activity.homeConfiguration ?: return
+        val counts = (DikcizChromeConfiguration.MINIMUM_DOCK_COUNT..
+            DikcizChromeConfiguration.MAXIMUM_DOCK_COUNT).toList()
+        AlertDialog.Builder(activity)
+            .setTitle(
+                activity.getString(R.string.dikciz_settings_dock_count),
+            )
+            .setSingleChoiceItems(
+                counts.map { it.toString() }.toTypedArray(),
+                counts.indexOf(configuration.chrome.dockCount),
+            ) { dialog, which ->
+                activity.updateConfiguration { current ->
+                    current.copy(
+                        chrome = current.chrome.copy(
+                            dockCount = counts[which],
+                        ),
+                    )
+                }
+                activity.refreshDock(userInitiated = true)
+                dialog.dismiss()
+                render()
+            }
+            .show()
+    }
+
+    private fun confirmUndo() {
+        val journal = DikcizUndo.attach(activity.filesDir)
+        val entry = journal.entries()
+            .filter {
+                it.state in setOf(
+                    DikcizUndoJournal.STATE_COMMITTED,
+                    DikcizUndoJournal.STATE_RECOVERED,
+                ) && !journal.isBarrierInvalidated(it)
+            }
+            .maxByOrNull { it.at }
+        if (entry == null) {
+            Toast.makeText(
+                activity,
+                R.string.dikciz_settings_undo_none,
+                Toast.LENGTH_LONG,
+            ).show()
+            return
+        }
+        val dialog = DikcizDialogs.confirm(
+            context = activity,
+            title = activity.getString(R.string.dikciz_settings_undo),
+            message = entry.summary,
+            confirmLabel = activity.getString(
+                R.string.dikciz_settings_undo,
+            ),
+            role = DikcizButtonRole.Destructive,
+            onConfirm = {
+                runCatching {
+                    val store = activity.homeConfigStore
+                    val current = store.configurationDocument(
+                        activity.homeConfiguration
+                            ?: error("no configuration"),
+                    )
+                    val revision = DikcizCanonicalJson
+                        .structuralRevision(current)
+                    val restore = DikcizUndoJournal.restoreDocument(
+                        entry, journal.preimage(entry),
+                    )
+                    store.replaceConfigurationDocument(
+                        restore,
+                        DikcizUndoContext(
+                            actorLabel = "owner:settings",
+                            actorKind = "ownerUi",
+                            commandType =
+                                DikcizUndoCommands.TYPE_UNDO_APPLY,
+                            summary = "Undo ${entry.commandType}",
+                            expectedRevision = revision,
+                            owner = true,
+                        ),
+                    )
+                }.onFailure { error ->
+                    Toast.makeText(
+                        activity,
+                        error.message ?: "Undo failed",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+                render()
+            },
+        )
+        dialog.show()
+    }
+
+    private fun signingCertSha256(): String? = runCatching {
+        val info = activity.packageManager.getPackageInfo(
+            activity.packageName,
+            PackageManager.GET_SIGNING_CERTIFICATES,
+        )
+        val cert = info.signingInfo?.apkContentsSigners
+            ?.firstOrNull() ?: return null
+        MessageDigest.getInstance("SHA-256")
+            .digest(cert.toByteArray())
+            .joinToString(":") { "%02X".format(it) }
+    }.getOrNull()
+
+    private fun copySigningCert() {
+        val digest = signingCertSha256() ?: return
+        val clipboard = activity.getSystemService(
+            Context.CLIPBOARD_SERVICE,
+        ) as ClipboardManager
+        clipboard.setPrimaryClip(
+            ClipData.newPlainText(
+                activity.getString(
+                    R.string.dikciz_settings_signing_cert,
+                ),
+                digest,
+            ),
+        )
+        Toast.makeText(
+            activity,
+            R.string.dikciz_settings_signing_cert_copied,
+            Toast.LENGTH_SHORT,
+        ).show()
+    }
+
+    private fun showTextDialog(titleRes: Int, body: String) {
+        AlertDialog.Builder(activity)
+            .setTitle(activity.getString(titleRes))
+            .setMessage(body)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
+    private fun showLicenses() {
+        val names = runCatching {
+            activity.assets.list("licenses")?.toList().orEmpty()
+        }.getOrDefault(emptyList())
+        if (names.isEmpty()) {
+            showTextDialog(R.string.dikciz_settings_licenses, "")
+            return
+        }
+        AlertDialog.Builder(activity)
+            .setTitle(
+                activity.getString(R.string.dikciz_settings_licenses),
+            )
+            .setItems(names.toTypedArray()) { _, which ->
+                val text = runCatching {
+                    activity.assets.open("licenses/${names[which]}")
+                        .bufferedReader().readText()
+                }.getOrDefault("")
+                showTextDialog(
+                    R.string.dikciz_settings_licenses, text,
+                )
+            }
+            .show()
+    }
+
+    private fun showCrashReport() {
+        val report = latestCrashReport()
+        AlertDialog.Builder(activity)
+            .setTitle(
+                activity.getString(
+                    R.string.dikciz_settings_crash_report,
+                ),
+            )
+            .setMessage(report)
+            .setPositiveButton(
+                R.string.dikciz_settings_crash_share,
+            ) { _, _ ->
+                activity.startActivity(
+                    Intent.createChooser(
+                        Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, report)
+                        },
+                        activity.getString(
+                            R.string.dikciz_settings_crash_report,
+                        ),
+                    ),
+                )
+            }
+            .setNeutralButton(
+                R.string.dikciz_settings_crash_save,
+            ) { _, _ ->
+                pendingCrashReport = report
+                activity.startActivityForResult(
+                    Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "text/plain"
+                        putExtra(
+                            Intent.EXTRA_TITLE, "frecency-crash.txt",
+                        )
+                    },
+                    CRASH_SAVE_REQUEST_CODE,
+                )
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun latestCrashReport(): String {
+        val dirs = listOfNotNull(
+            runCatching { activity.homeConfigStore.logDirectory }
+                .getOrNull(),
+            File(activity.filesDir, "logs"),
+        )
+        val latest = dirs.flatMap { dir ->
+            dir.listFiles()
+                ?.filter {
+                    it.name.startsWith("crash-") &&
+                        it.name.endsWith(".log")
+                }
+                .orEmpty()
+        }.maxByOrNull { it.lastModified() }
+        return if (latest == null) {
+            CrashReport.build(
+                BuildConfig.VERSION_NAME,
+                BuildConfig.FLAVOR,
+                Build.VERSION.RELEASE,
+                java.time.LocalDate.now().toString(),
+                null,
+            )
+        } else {
+            CrashReport.fromCrashFile(
+                runCatching { latest.readText() }
+                    .getOrDefault(""),
+                BuildConfig.FLAVOR,
+            )
+        }
     }
 
     private fun searchFieldView(): EditText {
@@ -815,8 +1513,12 @@ internal class FrecencySettingsHost(
         }
     }
 
+    fun takePendingCrashReport(): String? =
+        pendingCrashReport.also { pendingCrashReport = null }
+
     companion object {
         private const val MIN_TOUCH_DP = 48
+        const val CRASH_SAVE_REQUEST_CODE = 0x50_3A
         private const val TITLE_TEXT_SP = 22f
 
         /**
@@ -896,3 +1598,19 @@ internal fun DikcizHomeActivity.saveSettingsHostState(
 }
 
 private const val SETTINGS_HOST_STATE_KEY = "settingsHostScreens"
+
+/** Crash-report save result: write only what was shown. */
+internal fun DikcizHomeActivity.handleCrashSaveResult(
+    resultCode: Int,
+    data: android.content.Intent?,
+) {
+    if (resultCode != android.app.Activity.RESULT_OK) return
+    val uri = data?.data ?: return
+    val report = settingsHostHolder?.takePendingCrashReport()
+        ?: return
+    runCatching {
+        contentResolver.openOutputStream(uri)?.use { out ->
+            out.write(report.toByteArray(Charsets.UTF_8))
+        }
+    }
+}
