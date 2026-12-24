@@ -707,10 +707,16 @@ internal class DikcizGraphWiring(
         // backup never carries (query + key) now, then
         // drop the marker; restore replaces the graph.
         if (files.resetMarkerExists()) {
-            runCatching { files.deleteQuery() }
-            runCatching { keyProvider.delete() }
-            files.deleteResetMarker()
-            resetPending = false
+            val graphOk = runCatching { files.deleteGraph() }
+                .getOrDefault(false)
+            val queryOk = runCatching { files.deleteQuery() }
+                .getOrDefault(false)
+            val keyOk = runCatching { keyProvider.delete() }
+                .getOrDefault(false)
+            if (graphOk && queryOk && keyOk) {
+                files.deleteResetMarker()
+                resetPending = false
+            }
         }
         storesReplacing = true
         snapshot = SearchPriorSnapshot.EMPTY

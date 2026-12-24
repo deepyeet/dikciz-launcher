@@ -110,8 +110,8 @@ internal object LearnedReset {
 
     fun reset(
         filesDir: File,
-        graphClear: () -> ClearResult?,
         epochClear: (File) -> List<String> = { clearAll(it) },
+        graphClear: () -> ClearResult?,
     ): Result {
         // F3b: Reset during restore refuses whole; no
         // graph clear, no epoch file deletes, restored
