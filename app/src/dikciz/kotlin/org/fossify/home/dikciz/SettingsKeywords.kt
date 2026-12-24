@@ -10,8 +10,6 @@ internal object SettingsKeywords {
         "settings:screen:home-grid" to "pages layout columns rows",
         "settings:screen:search-predictions" to
             "suggestions ranking frecency learn",
-        "settings:screen:learned" to
-            "learn history pinned demoted forget reset",
         "settings:screen:appearance" to "dark light colour color icon",
         "settings:screen:gestures-dock" to
             "swipe taskbar dock gestures double tap",
@@ -32,7 +30,7 @@ internal object SettingsKeywords {
         "settings:dock-show-reasons" to "why reasons taskbar labels",
         "settings:hidden-apps" to "hide hidden unhide",
         "settings:archived-apps" to "archive archived restore app",
-        "settings:backups" to "backup restore export import passphrase",
+        "settings:backups" to "restore export import passphrase",
         "settings:automation" to "mcp automation access grants permission",
         "settings:automation:full-access" to "device access setup permission",
         "settings:item:device-access" to "device access setup permission",

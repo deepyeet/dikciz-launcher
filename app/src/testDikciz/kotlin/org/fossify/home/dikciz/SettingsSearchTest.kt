@@ -118,7 +118,7 @@ class SettingsSearchTest {
                     "FrecencySettingsHost.kt",
             ),
         ).first { it.isFile }.readText()
-        val results = host.substringAfter("renderSearchResults")
+        val results = host.substringAfter("private fun renderSearchResults")
         assertTrue(results.contains("navigateTo(hit.screen)"))
         assertTrue(results.contains("focusRow(hit.rowId)"))
         assertTrue(!results.contains("performRow"))
