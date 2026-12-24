@@ -39,7 +39,7 @@ of enablement; renaming resets it), accessibility view IDs,
 `data-dikciz-*` attributes and theme IDs. Everything user-visible
 says Frecency.
 
-## 0.100.0-0.112.0
+## 0.100.0-0.113.0
 
 - 0.100.0: Tasker config writes (`taskerPut`/`taskerDelete`/
   `taskerImport`, 190 -> 193 tools) behind a separate phone-only
@@ -314,6 +314,30 @@ says Frecency.
   widening). Built and unit-tested off-device;
   physical-device acceptance is still owed for
   0.93-0.112.0.
+- 0.113.0: B3 taskbar + why-labels (TB1/SG0/FB1/RP1/
+  SURF-T) and LAT1 search latency, each
+  independent-reviewed APPROVE and gated on juju-wsl
+  before merge. The taskbar is live in the `recents`
+  dock mode only (slot-stable recents, two smart picks,
+  pinned anchor, scrolling overflow); other dock modes
+  are unchanged and are the rollback. The why-label
+  reason line is shown by default with no switch until
+  SURF-CFG; another dock mode removes it. Without Usage
+  access, signals come from the Frecency launch log.
+  LAT1 is bit-exact (golden-hash equality vs the
+  unmodified base, locked metrics and parity 102
+  unchanged; latency class 698 -> 228us
+  median-of-medians); no score, order or admission
+  change. Discovery snapshot (bridge userSerial) still
+  owed from a 0.109.0-0.113.0 install, not faked; the
+  owner waived the capture wait again for this release
+  only (2026-12-24 11:25 HKT) and the reminder stays at
+  the top of the backlog. No new Android permissions,
+  components or tools (merged manifest unchanged at 21
+  permissions / 20 components; 195 tools unchanged, no
+  grant-bundle widening). Built and unit-tested
+  off-device; physical-device acceptance is still owed
+  for 0.93-0.113.0.
 
 ## Auth and listeners
 - Remote auth fails closed: no password configured, or auth disabled, means

@@ -9,6 +9,54 @@ nav_order: 10
 
 ## [Unreleased]
 
+## [0.113.0] - 2026-12-24
+
+### Added
+
+- **Taskbar + why-labels (B3: TB1/SG0/FB1/RP1/SURF-T)**:
+  the `recents` dock mode (the default) is now a taskbar.
+  Recently used apps keep their slot while they stay on
+  the bar and a returning app takes its old slot back;
+  the most recent apps are always present, two slots are
+  smart picks, pinned apps anchor the start, and slots
+  past the visible width scroll as overflow (extra pins,
+  then frequent order). Each icon carries a short reason
+  under it (`5m`, `Often`, `Next`, `Pinned`). The reason
+  line is shown by default and there is **no switch for
+  it yet** — that arrives with SURF-CFG; until then,
+  picking another dock mode is the way to remove the
+  reasons. The taskbar is live in `recents` mode only;
+  `static`, `frecency` and `predictive` are unchanged
+  and are the rollback. Without Usage access the taskbar
+  runs on launches from Frecency itself. Physical-device
+  acceptance of the taskbar (feel, reason-line
+  legibility, divider, scrolling overflow, rotation,
+  TalkBack) is still owed; nothing here ran on a phone.
+
+### Changed
+
+- **Search latency (LAT1)**: exact prefilters and
+  deferred detail in the fuzzy-search core cut the
+  latency class from 698us to 228us median-of-medians
+  on the gate harness. The change is bit-exact: golden
+  hashes of full ranked output generated from the
+  unmodified base tree reproduce exactly, locked search
+  metrics and JS parity (102/102) are unchanged, and no
+  score, order or admission rule moved. Nothing
+  user-visible changes except speed.
+- No new Android permissions, components or tools
+  (195 tools, 21 merged permissions unchanged).
+  **Discovery snapshot still owed:** the generated
+  command reference does not yet carry the bridge
+  `userSerial` field from 0.109.0; it needs a fresh
+  discovery capture from a phone running
+  0.109.0-0.113.0. The owner waived the capture wait
+  **again for this release only** (2026-12-24 11:25
+  HKT); capture was not faked, is still owed after
+  install, and the reminder stays at the top of the
+  backlog. Physical-device acceptance is still owed
+  for 0.93-0.113.0.
+
 ## [0.112.0] - 2026-12-23
 
 ### Added
