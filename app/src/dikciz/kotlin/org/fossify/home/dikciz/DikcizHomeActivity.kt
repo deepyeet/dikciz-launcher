@@ -13369,9 +13369,7 @@ class DikcizHomeActivity : Activity() {
                     LaunchOrigin.AUTOMATION, nowMs,
                 )
             } else {
-                graphWiring.onUnknownStart(
-                    LaunchOrigin.AUTOMATION,
-                )
+                graphWiring.onUnknownStart()
             }
             // Only physical owner-UI launches train the
             // model; remote owner-token launches must not
@@ -13384,7 +13382,7 @@ class DikcizHomeActivity : Activity() {
                 frecency, nowMs,
             )
         ) {
-            graphWiring.onUnknownStart(LaunchOrigin.OWNER)
+            graphWiring.onUnknownStart()
             return
         }
         if (graphKey != null) {
@@ -13395,7 +13393,7 @@ class DikcizHomeActivity : Activity() {
             // Owner start without a component key: it
             // still came in between, so end the session
             // rather than link across it.
-            graphWiring.onUnknownStart(LaunchOrigin.OWNER)
+            graphWiring.onUnknownStart()
         }
         val dontLearn = frecency?.dontLearnPackages ?: emptySet()
         DikcizLaunchEventLog.record(

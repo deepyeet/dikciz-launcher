@@ -325,7 +325,7 @@ class DikcizGraphWiringTest {
         assertFalse(snapshot.graphByKey.containsKey(b))
         // Reset: files gone.
         var result: ClearResult? = null
-        wiring.clearAll(t0 + 420_000) { result = it }
+        wiring.clearAll { result = it }
         assertTrue(result!!.graphCleared)
         assertTrue(result!!.queryCleared)
         assertNull(files.graph)
@@ -486,6 +486,7 @@ class DikcizGraphWiringTest {
                 "test",
             )
             fail("invalid boolean must be refused")
+        // detekt: refusal is the asserted outcome
         } catch (expected: HomeConfigException) {
             // Strict codec, as for every other switch.
         }

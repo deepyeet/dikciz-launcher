@@ -363,7 +363,7 @@ internal class DikcizGraphWiring(
     }
 
     /** A start whose key is unknown still ends the session. */
-    fun onUnknownStart(origin: LaunchOrigin) {
+    fun onUnknownStart() {
         executor.execute {
             if (!enabled || !flags.graphRecording) return@execute
             graph?.endSession()
@@ -583,7 +583,7 @@ internal class DikcizGraphWiring(
     }
 
     /** Reset learned history: everything gone. */
-    fun clearAll(nowMs: Long, done: (ClearResult) -> Unit = {}) {
+    fun clearAll(done: (ClearResult) -> Unit = {}) {
         executor.execute {
             graph?.clear()
             queryStore?.clear()
