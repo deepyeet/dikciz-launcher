@@ -16,6 +16,9 @@ internal class DikcizAppGroupMemberDrag(
     private val dialog: () -> AlertDialog,
     private val showGrid: (Boolean) -> Unit,
     private val canDrop: (Float, Float) -> Boolean,
+    // One-drag session gate (P2.3-T3a); null = ungated.
+    private val onDragSessionBegin: (() -> Boolean)? = null,
+    private val onDragSessionEnd: (() -> Unit)? = null,
 ) {
     private val touchSlop = ViewConfiguration.get(host.context).scaledTouchSlop
     private val iconSize = (ICON_DP * host.resources.displayMetrics.density).roundToInt()
@@ -35,6 +38,7 @@ internal class DikcizAppGroupMemberDrag(
         var hasTouch = false
         var armed = false
         var dragging = false
+        var sessionHeld = false
         var startX = 0f
         var startY = 0f
 
@@ -48,6 +52,10 @@ internal class DikcizAppGroupMemberDrag(
             hasTouch = false
             armed = false
             dragging = false
+            if (sessionHeld) {
+                sessionHeld = false
+                onDragSessionEnd?.invoke()
+            }
             clearPreview()
         }
 
@@ -73,7 +81,14 @@ internal class DikcizAppGroupMemberDrag(
                 }
                 MotionEvent.ACTION_MOVE -> {
                     if (!armed) return@setOnTouchListener false
-                    if (maxOf(abs(event.rawX - startX), abs(event.rawY - startY)) > touchSlop) {
+                    if (!dragging &&
+                        maxOf(abs(event.rawX - startX), abs(event.rawY - startY)) > touchSlop
+                    ) {
+                        if (onDragSessionBegin?.invoke() == false) {
+                            release()
+                            return@setOnTouchListener false
+                        }
+                        sessionHeld = true
                         dragging = true
                     }
                     if (dragging) {

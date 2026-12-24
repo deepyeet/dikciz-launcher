@@ -1856,6 +1856,9 @@ class DikcizHomeActivity : Activity() {
     }
 
     override fun onStop() {
+        // A drag never survives the activity stopping
+        // (P2.3-T3a, DR-1): cancel restores, saves nothing.
+        dragState.session.cancelAll(DragCancelReason.ActivityStopped)
         isActivityStarted = false
         DikcizRuntimeState.publishHomeVisibility(
             visible = false,
@@ -2150,7 +2153,9 @@ class DikcizHomeActivity : Activity() {
         if (routeArmedWidgetMoveTouch(event)) {
             return true
         }
-        if (homeGestureDetector.onTouchEvent(event)) {
+        if (dragState.session.active == null &&
+            homeGestureDetector.onTouchEvent(event)
+        ) {
             cancelPendingTouchDelivery(event)
             return true
         }
@@ -9679,6 +9684,10 @@ class DikcizHomeActivity : Activity() {
             onMove = { entry, toCategoryId ->
                 moveCategoryEntry(entry, toCategoryId)
             }
+            onDragSessionBegin = {
+                beginDragSession(DragOwner.CATEGORY_TILE, widget.id)
+            }
+            onDragSessionEnd = { endDragSession() }
             onWidgetLongPressed = {
                 if (!isEditingLocked) {
                     showWidgetEditActions(widget, widgetFrame)

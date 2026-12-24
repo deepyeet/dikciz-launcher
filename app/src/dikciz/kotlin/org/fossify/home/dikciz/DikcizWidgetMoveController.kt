@@ -402,6 +402,10 @@ internal fun DikcizHomeActivity.startWidgetMove(
         )
         return false
     }
+    val ticket = dragState.session.tryBegin(DragOwner.HOME_ITEM, widget.id) {
+        dragState.activeWidgetMove?.let(::cancelWidgetMove)
+    } ?: return false
+    dragState.homeMoveTicket = ticket
     view.animate().cancel()
     val bounds = widgetContainer.cellBounds(widget.cell)
     dragState.activeWidgetMove = ActiveWidgetMove(
@@ -602,9 +606,13 @@ internal fun DikcizHomeActivity.finishWidgetMove(activeMove: ActiveWidgetMove) {
     if (dragState.activeWidgetMove !== activeMove) return
     val releaseX = activeMove.widgetView.left + activeMove.widgetView.translationX
     val releaseY = activeMove.widgetView.top + activeMove.widgetView.translationY
-    val configuration = homeConfiguration ?: return
-    val page = configuration.selectedPage() ?: return
-    val source = page.findWidget(activeMove.widgetID) ?: return
+    val configuration = homeConfiguration
+    val page = configuration?.selectedPage()
+    val source = page?.findWidget(activeMove.widgetID)
+    if (configuration == null || page == null || source == null) {
+        cancelWidgetMove(activeMove)
+        return
+    }
     val swapID = activeMove.swapPartnerID
     val combineTarget = activeMove.combineTargetID?.let(page::findWidget)
     val components = combineTarget?.let { groupedComponents(source, it) }
@@ -625,14 +633,20 @@ internal fun DikcizHomeActivity.finishWidgetMove(activeMove: ActiveWidgetMove) {
                 Toast.LENGTH_LONG,
             ).show()
         }
+        endHomeMoveSession()
         return
     }
-    if (components != null && groupID == null) return
+    if (components != null && groupID == null) {
+        endHomeMoveSession()
+        return
+    }
     if (swapID == null && components == null && activeMove.targetCell == activeMove.initialCell) {
         settleDroppedWidget(activeMove.widgetID, releaseX, releaseY)
+        endHomeMoveSession()
         return
     }
     dragState.isWidgetDropPending = true
+    dragState.homeMoveTicket?.let(dragState.session::commitStarted)
     // Keep the dropped item under the finger until the durable write completes.
     activeMove.widgetView.translationX = releaseX - activeMove.widgetView.left
     activeMove.widgetView.translationY = releaseY - activeMove.widgetView.top
@@ -709,6 +723,7 @@ internal fun DikcizHomeActivity.finishWidgetMove(activeMove: ActiveWidgetMove) {
         }
         mainHandler.post {
             dragState.isWidgetDropPending = false
+            endHomeMoveSession()
             if (isDestroyed || isFinishing) return@post
             result.fold(
                 onSuccess = { updated ->
@@ -753,12 +768,18 @@ internal fun DikcizHomeActivity.settleDroppedWidget(widgetID: String, releaseX: 
     }
 }
 
+internal fun DikcizHomeActivity.endHomeMoveSession() {
+    dragState.homeMoveTicket?.let(dragState.session::end)
+    dragState.homeMoveTicket = null
+}
+
 internal fun DikcizHomeActivity.cancelWidgetMove(activeMove: ActiveWidgetMove) {
     if (dragState.activeWidgetMove !== activeMove) {
         return
     }
     resetWidgetMovePreview(activeMove)
     dragState.activeWidgetMove = null
+    endHomeMoveSession()
     dikcizLogger.debug(
         EVENT_WIDGET_MOVE_CANCELLED,
         mapOf(FIELD_WIDGET_ID to activeMove.widgetID),

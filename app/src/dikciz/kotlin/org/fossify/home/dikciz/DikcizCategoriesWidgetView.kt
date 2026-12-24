@@ -119,6 +119,17 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         toCategoryId: String?,
     ) -> Unit = { _, _ -> }
     var onWidgetLongPressed: () -> Unit = {}
+
+    /**
+     * One-drag session gate (P2.3-T3a): called when a tile
+     * drag really starts; false refuses the drag. End is
+     * called on every release/cancel that began one.
+     */
+    var onDragSessionBegin: (() -> Boolean)? = null
+    var onDragSessionEnd: (() -> Unit)? = null
+
+    /** Top-edge lift to Home (P2.3-T4b); true takes over. */
+    var onLiftToHome: ((DikcizCategoryTileEntry, Float, Float) -> Boolean)? = null
     var onRendered: () -> Unit = {}
     var onExpandedChanged: () -> Unit = {}
 
@@ -1002,6 +1013,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         // release cannot launch, pop up or commit (P2.3-X1).
         // Cleared on the next down.
         var cancelled = false
+        var sessionHeld = false
         var highlighted: DropTarget? = null
 
         fun clearHighlight() {
@@ -1056,9 +1068,37 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                         (abs(event.rawX - downX) > touchSlop ||
                             abs(event.rawY - downY) > touchSlop)
                     ) {
+                        if (onDragSessionBegin?.invoke() == false) {
+                            cancelled = true
+                            return@setOnTouchListener false
+                        }
+                        sessionHeld = true
                         dragging = true
                         parent?.requestDisallowInterceptTouchEvent(true)
                         view.bringToFront()
+                    }
+                    if (dragging && onLiftToHome != null) {
+                        val location = IntArray(2)
+                        getLocationOnScreen(location)
+                        if (event.rawY < location[1] + dp(24) &&
+                            onLiftToHome?.invoke(entry, event.rawX, event.rawY) == true
+                        ) {
+                            // Home owns the drag now; this tile
+                            // commits nothing (DR-1).
+                            view.translationX = 0f
+                            view.translationY = 0f
+                            view.alpha = 1f
+                            clearHighlight()
+                            armed = false
+                            dragging = false
+                            cancelled = true
+                            if (sessionHeld) {
+                                sessionHeld = false
+                                onDragSessionEnd?.invoke()
+                            }
+                            parent?.requestDisallowInterceptTouchEvent(false)
+                            return@setOnTouchListener true
+                        }
                     }
                     if (dragging) {
                         view.translationX = event.rawX - downX
@@ -1124,6 +1164,10 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                     clearHighlight()
                     armed = false
                     dragging = false
+                    if (sessionHeld) {
+                        sessionHeld = false
+                        onDragSessionEnd?.invoke()
+                    }
                     if (event.actionMasked != MotionEvent.ACTION_UP) {
                         cancelled = true
                     }

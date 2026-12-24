@@ -2202,6 +2202,11 @@ internal fun DikcizHomeActivity.showCachedPage(
     settingsBackStack.clear()
     dismissWidgetEditActions()
     pendingHtmlContentFits.clear()
+    if (!dragState.dragPageTurnInProgress) {
+        // Page changed by something else: any drag ends
+        // cancelled, layout unchanged (P2.3-T3a, DR-1).
+        dragState.session.cancelAll(DragCancelReason.PageChanged)
+    }
     clearWidgetResizeState()
     dragState.activeWidgetMove?.let(::cancelWidgetMove)
     dragState.activeWidgetMove = null
@@ -2417,6 +2422,10 @@ internal fun DikcizHomeActivity.showAppGroupContents(widget: AppGroupHomeWidget)
             dialog = { dialog },
             showGrid = { visible -> widgetContainer.isGridGuideVisible = visible },
             canDrop = { x, y -> appGroupDropCell(page.id, x, y) != null },
+            onDragSessionBegin = {
+                beginDragSession(DragOwner.GROUP_MEMBER, widget.id)
+            },
+            onDragSessionEnd = { endDragSession() },
         )
     }
     val contents = LinearLayout(this).apply {

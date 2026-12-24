@@ -47,4 +47,46 @@ internal class DikcizDragState {
 
     /** Widget armed for two-step Move from the edit sheet. */
     var armedWidgetMoveID: String? = null
+
+    /** One drag at a time across every owner (P2.3-T3a). */
+    val session = DikcizDragSession()
+
+    /** Session ticket for the active home move, if any. */
+    var homeMoveTicket: DikcizDragSession.Ticket? = null
+
+    /** Session ticket for the active resize grab, if any. */
+    var resizeTicket: DikcizDragSession.Ticket? = null
+
+    /** Session ticket for an external drag, if any. */
+    var externalTicket: DikcizDragSession.Ticket? = null
+
+    /**
+     * True while an edge-hover page turn during a drag is
+     * switching pages: that switch must not cancel the
+     * drag it belongs to (P2.3-T3c).
+     */
+    var dragPageTurnInProgress = false
+}
+
+/**
+ * Session gate for owners B/C/external (P2.3-T3a): the
+ * ticket is held in [DikcizDragState.externalTicket] for
+ * external drags; categories/group drags use a plain
+ * begin/end pair through the same slot, since only one
+ * drag can hold it at a time.
+ */
+internal fun DikcizHomeActivity.beginDragSession(
+    owner: DragOwner,
+    itemId: String,
+    onCancel: (DragCancelReason) -> Unit = {},
+): Boolean {
+    val ticket = dragState.session.tryBegin(owner, itemId, onCancel)
+        ?: return false
+    dragState.externalTicket = ticket
+    return true
+}
+
+internal fun DikcizHomeActivity.endDragSession() {
+    dragState.externalTicket?.let(dragState.session::end)
+    dragState.externalTicket = null
 }

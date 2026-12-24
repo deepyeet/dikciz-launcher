@@ -158,6 +158,7 @@ internal fun DikcizHomeActivity.handleWidgetResizeTouch(widgetView: View, event:
         -> {
             val hadActiveGesture = dragState.activeWidgetResizeGesture != null
             dragState.activeWidgetResizeGesture = null
+            endResizeSession()
             setWidgetTouchInterceptionBlocked(widgetView, false)
             return hadActiveGesture
         }
@@ -268,6 +269,16 @@ internal fun DikcizHomeActivity.resizeHandleAt(
 
 internal fun DikcizHomeActivity.beginWidgetResizeGesture(handle: WidgetResizeHandle, event: MotionEvent) {
     val activeResize = dragState.activeWidgetResize ?: return
+    if (dragState.activeWidgetResizeGesture == null) {
+        // One drag at a time (P2.3-T3a): a refused grab
+        // starts no gesture and changes nothing.
+        dragState.resizeTicket = dragState.session.tryBegin(
+            DragOwner.WIDGET_RESIZE, activeResize.widgetID,
+        ) {
+            dragState.activeWidgetResizeGesture = null
+            endResizeSession()
+        } ?: return
+    }
     dragState.activeWidgetResizeGesture = WidgetResizeGesture(
         handle = handle,
         initialRawX = event.rawX,
@@ -414,7 +425,13 @@ internal fun DikcizHomeActivity.isTouchInsideView(event: MotionEvent, view: View
         event.rawY >= bounds.top && event.rawY < bounds.bottom
 }
 
+internal fun DikcizHomeActivity.endResizeSession() {
+    dragState.resizeTicket?.let(dragState.session::end)
+    dragState.resizeTicket = null
+}
+
 internal fun DikcizHomeActivity.clearWidgetResizeState() {
+    endResizeSession()
     val activeResize = dragState.activeWidgetResize ?: return
     setWidgetTouchInterceptionBlocked(activeResize.widgetView, false)
     activeResize.widgetView.elevation = NO_ELEVATION
