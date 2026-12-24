@@ -154,8 +154,18 @@ internal fun DikcizHomeActivity.handleWidgetResizeTouch(widgetView: View, event:
         }
 
         MotionEvent.ACTION_CANCEL,
-        MotionEvent.ACTION_UP,
+        MotionEvent.ACTION_POINTER_DOWN,
         -> {
+            // Cancelled grab reverts to its start cell; it
+            // must not be saved when the frame later closes
+            // (P2.3 review). UP keeps the preview.
+            val hadActiveGesture = dragState.activeWidgetResizeGesture != null
+            cancelWidgetResizeGesture()
+            setWidgetTouchInterceptionBlocked(widgetView, false)
+            return hadActiveGesture
+        }
+
+        MotionEvent.ACTION_UP -> {
             val hadActiveGesture = dragState.activeWidgetResizeGesture != null
             dragState.activeWidgetResizeGesture = null
             endResizeSession()
@@ -275,14 +285,16 @@ internal fun DikcizHomeActivity.beginWidgetResizeGesture(handle: WidgetResizeHan
         dragState.resizeTicket = dragState.session.tryBegin(
             DragOwner.WIDGET_RESIZE, activeResize.widgetID,
         ) {
-            dragState.activeWidgetResizeGesture = null
-            endResizeSession()
+            // Session cancel (Home/screen-off/page change)
+            // reverts the grab like a touch cancel.
+            cancelWidgetResizeGesture()
         } ?: return
     }
     dragState.activeWidgetResizeGesture = WidgetResizeGesture(
         handle = handle,
         initialRawX = event.rawX,
         initialRawY = event.rawY,
+        startCell = activeResize.targetCell,
     )
     dikcizLogger.debug(
         EVENT_WIDGET_RESIZE_HANDLE_SELECTED,
@@ -291,6 +303,26 @@ internal fun DikcizHomeActivity.beginWidgetResizeGesture(handle: WidgetResizeHan
             FIELD_WIDGET_ID to activeResize.widgetID,
         ),
     )
+}
+
+/**
+ * Ends the current resize grab as a cancel: preview
+ * reverts to the grab's start cell and nothing from this
+ * grab is saved when the frame closes (P2.3 review).
+ */
+internal fun DikcizHomeActivity.cancelWidgetResizeGesture() {
+    val gesture = dragState.activeWidgetResizeGesture
+    dragState.activeWidgetResizeGesture = null
+    endResizeSession()
+    val activeResize = dragState.activeWidgetResize ?: return
+    val startCell = gesture?.startCell ?: return
+    if (activeResize.targetCell != startCell) {
+        activeResize.targetCell = startCell
+        activeResize.hasChanged =
+            startCell != activeResize.initialCell
+        applyWidgetCell(activeResize.widgetView, startCell)
+    }
+    setWidgetResizeRejected(activeResize, false)
 }
 
 /**

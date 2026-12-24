@@ -313,6 +313,12 @@ internal data class WidgetResizeGesture(
     val handle: WidgetResizeHandle,
     val initialRawX: Float,
     val initialRawY: Float,
+    /**
+     * Cell when this grab began: a cancelled grab reverts
+     * to it, keeping earlier grabs in the same frame
+     * session (P2.3 review).
+     */
+    val startCell: DikcizGridRectangle? = null,
 )
 
 internal enum class ResizeDirection(

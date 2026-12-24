@@ -1237,6 +1237,14 @@ class DikcizHomeActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (isLauncherHomeIntent()) {
+            // Home pressed while already home is a return
+            // boundary: no drag survives it (P2.3 review,
+            // cancel coverage). Committing drops survive
+            // cancelAll by session design.
+            dragState.session.cancelAll(DragCancelReason.HomePressed)
+            clearWholeWidgetHold()
+        }
         // Safe mode is per-launch intent state: republish so the
         // pipeline/policy context never carries a stale value.
         DikcizControlPlaneRuntime.publishSafeMode(isSafeMode)

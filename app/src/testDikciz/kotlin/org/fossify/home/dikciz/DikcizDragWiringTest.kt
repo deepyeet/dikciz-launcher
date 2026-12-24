@@ -235,4 +235,55 @@ class DikcizDragWiringTest {
         )
         assertTrue(begin.contains("clearWholeWidgetHold()"))
     }
+
+    @Test
+    fun nonBlockingReviewRulesStayWired() {
+        // Cancel coverage: Home-while-home cancels.
+        val activity = source("DikcizHomeActivity.kt")
+        assertTrue(activity.contains("DragCancelReason.HomePressed"))
+        // Top-target rule: locked page refuses cell drops,
+        // not pickup/top targets, on both drag kinds.
+        val begin = functionBody(
+            "DikcizDragController.kt", "beginExternalDrag",
+        )
+        assertTrue(begin.contains("BlockedState.PageLocked"))
+        val plan = functionBody(
+            "DikcizDragController.kt", "externalDropPlan",
+        )
+        assertTrue(
+            plan.contains("takeIf { it != BlockedState.PageLocked }"),
+        )
+        val finish = functionBody(
+            "DikcizDragController.kt",
+            "finishWidgetMoveAcrossPages",
+        )
+        assertTrue(finish.contains("topBlocked"))
+        // Resize cancel reverts the grab.
+        val resize = source("DikcizWidgetResizeController.kt")
+        assertTrue(resize.contains("cancelWidgetResizeGesture"))
+        assertTrue(resize.contains("startCell"))
+        // External insert/combine revalidate in-transform.
+        val insert = functionBody(
+            "DikcizDragController.kt", "insertExternalTileAtCell",
+        )
+        assertTrue(insert.contains("applied"))
+        val combine = functionBody(
+            "DikcizDragController.kt", "combineExternalTile",
+        )
+        assertTrue(combine.contains("currentTarget != target"))
+        // TalkBack unlock targets the locked target page.
+        val talkBack = functionBody(
+            "DikcizDragController.kt", "talkBackMoveWidgetToPage",
+        )
+        assertTrue(talkBack.contains("pageID = targetPage.id"))
+        // Hold disallows parent interception.
+        val install = functionBody(
+            "DikcizDragController.kt", "installExternalDragSource",
+        )
+        assertTrue(
+            install.contains(
+                "requestDisallowInterceptTouchEvent(true)",
+            ),
+        )
+    }
 }

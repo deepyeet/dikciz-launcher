@@ -98,6 +98,11 @@ internal fun DikcizHomeActivity.dragBlockedState(
 internal fun DikcizHomeActivity.showDragBlockedNotice(
     blocked: BlockedState,
     widget: HomeWidget? = null,
+    // Page the PageLocked notice is about, when it is not
+    // the selected page (TalkBack move-to-page target,
+    // cross-page Remove source): Unlock must unlock that
+    // page, not the selected one (P2.3 review).
+    pageID: String? = null,
 ) {
     if (blocked == BlockedState.DropSaving) return
     val decor = window.decorView
@@ -128,7 +133,10 @@ internal fun DikcizHomeActivity.showDragBlockedNotice(
         .setPositiveButton(unlockLabel) { _, _ ->
             when (blocked) {
                 BlockedState.PageLocked -> {
-                    val page = homeConfiguration?.selectedPage()
+                    val page = pageID?.let { id ->
+                        homeConfiguration?.pages
+                            ?.firstOrNull { it.id == id }
+                    } ?: homeConfiguration?.selectedPage()
                     if (page != null) setPageLocked(page.id, false)
                 }
                 BlockedState.WidgetLocked -> {
@@ -358,11 +366,18 @@ internal fun DikcizHomeActivity.beginExternalDrag(
     sourceOwnsTouch: Boolean = false,
 ): Boolean {
     if (dragState.externalDrag != null) return false
+    // One top-target rule (P2.3 review): a locked selected
+    // page refuses cell drops, not pickup — Uninstall/App
+    // info and edge-turning to an unlocked page stay
+    // available, matching the planner. Safe/last-good/
+    // drop-saving still refuse pickup outright.
     dragBlockedState()?.let { blocked ->
-        if (blocked != BlockedState.DropSaving) {
-            showDragBlockedNotice(blocked)
+        if (blocked != BlockedState.PageLocked) {
+            if (blocked != BlockedState.DropSaving) {
+                showDragBlockedNotice(blocked)
+            }
+            return false
         }
-        return false
     }
     val drag = ExternalDrag(
         application = application,
@@ -495,7 +510,12 @@ internal fun DikcizHomeActivity.externalDropPlan(
             grabColumnOffset = span.columnSpan / 2,
             grabRowOffset = 0,
             topTarget = dragState.dragTopTarget,
-            blocked = dragBlockedState(),
+            // PageLocked is carried by DropPage.locked: the
+            // planner refuses the cell drop but allows the
+            // top target. Passing it as blocked too would
+            // defeat the top target (P2.3 review).
+            blocked = dragBlockedState()
+                ?.takeIf { it != BlockedState.PageLocked },
             combineHoverMs = now - drag.combineHoverSinceMs,
             committing = committing,
         ),
@@ -620,17 +640,31 @@ internal fun DikcizHomeActivity.insertExternalTileAtCell(
         enabled = true,
         cell = cell,
     )
-    return updateConfiguration { current ->
-        current.replacePage(pageID) { page ->
-            if (page.locked ||
-                page.widgets.any { it.cell.overlaps(cell) }
-            ) {
-                page
-            } else {
-                page.copy(widgets = page.widgets + tile)
-            }
-        }.copy(selectedPageID = pageID)
+    // Revalidate inside the save transform against the
+    // freshly loaded configuration (P2.3 review): a page
+    // locked or filled mid-drag refuses with no layout
+    // change and no spurious undo step — returning the
+    // current configuration unchanged writes without a
+    // journal entry — and the caller shows the rejection.
+    var applied = false
+    val saved = updateConfiguration { current ->
+        val page = current.pages.firstOrNull { it.id == pageID }
+        if (page == null || page.locked ||
+            page.widgets.any { it.cell.overlaps(cell) } ||
+            page.widgets.size >=
+            current.limits.maxWidgetsPerPage
+        ) {
+            current
+        } else {
+            applied = true
+            current.replacePage(pageID) { currentPage ->
+                currentPage.copy(
+                    widgets = currentPage.widgets + tile,
+                )
+            }.copy(selectedPageID = pageID)
+        }
     }
+    return saved && applied
 }
 
 /** Merges the dragged app into an existing tile/group. */
@@ -658,16 +692,34 @@ internal fun DikcizHomeActivity.combineExternalTile(
         id = newWidgetIDOrShowError(source.title) ?: return false,
         cell = target.cell,
     )
-    return updateConfiguration { current ->
-        current.replacePage(page.id) { currentPage ->
-            val withSource = currentPage.copy(
-                widgets = currentPage.widgets + sourceTile,
-            )
-            withSource.withCombinedAppGroup(
-                sourceTile.id, targetID, groupID, groupTitle, components,
-            )
+    // Revalidate target identity/lock inside the save
+    // transform (P2.3 review): a target removed or locked
+    // mid-drag refuses instead of leaving the source tile
+    // added at the target cell.
+    var applied = false
+    val saved = updateConfiguration { current ->
+        val currentPage = current.pages
+            .firstOrNull { it.id == page.id }
+        val currentTarget = currentPage?.findWidget(targetID)
+        if (currentPage == null || currentPage.locked ||
+            currentTarget == null || currentTarget.locked ||
+            currentTarget != target
+        ) {
+            current
+        } else {
+            applied = true
+            current.replacePage(page.id) { pageToUpdate ->
+                val withSource = pageToUpdate.copy(
+                    widgets = pageToUpdate.widgets + sourceTile,
+                )
+                withSource.withCombinedAppGroup(
+                    sourceTile.id, targetID, groupID,
+                    groupTitle, components,
+                )
+            }
         }
     }
+    return saved && applied
 }
 
 /**
@@ -738,6 +790,12 @@ internal fun DikcizHomeActivity.installExternalDragSource(
                 clearHold()
                 val runnable = Runnable {
                     held = true
+                    // Hold reached: paging/scroll parents may
+                    // no longer steal the hold+move pickup
+                    // (P2.3 review). Before the hold, drift
+                    // still belongs to scroll/paging.
+                    view.parent
+                        ?.requestDisallowInterceptTouchEvent(true)
                     view.performHapticFeedback(
                         HapticFeedbackConstants.LONG_PRESS,
                     )
@@ -790,6 +848,8 @@ internal fun DikcizHomeActivity.installExternalDragSource(
             }
             MotionEvent.ACTION_UP -> {
                 clearHold()
+                view.parent
+                    ?.requestDisallowInterceptTouchEvent(false)
                 view.scaleX = 1f
                 view.scaleY = 1f
                 when {
@@ -814,6 +874,8 @@ internal fun DikcizHomeActivity.installExternalDragSource(
             MotionEvent.ACTION_POINTER_DOWN,
             -> {
                 clearHold()
+                view.parent
+                    ?.requestDisallowInterceptTouchEvent(false)
                 view.scaleX = 1f
                 view.scaleY = 1f
                 if (dragging) {
@@ -1365,6 +1427,39 @@ internal fun DikcizHomeActivity.finishWidgetMoveAcrossPages(
     dragState.activeWidgetMove = null
     if (topTarget != null) {
         endHomeMoveSession()
+        // One top-target rule (P2.3 review), matching the
+        // planner and external drags: Remove is a layout
+        // mutation governed by the source page/widget lock
+        // (never a silent no-op); Uninstall/App info are app
+        // actions, allowed over a locked page, refused in
+        // safe/last-good/drop-saving.
+        val state = dragBlockedState(source)
+        val topBlocked = when (topTarget) {
+            DropTopTarget.Remove -> when (state) {
+                BlockedState.LastGoodCopy,
+                BlockedState.SafeMode,
+                BlockedState.DropSaving,
+                -> state
+                else -> when {
+                    sourcePage.locked -> BlockedState.PageLocked
+                    source.locked -> BlockedState.WidgetLocked
+                    else -> null
+                }
+            }
+            DropTopTarget.Uninstall, DropTopTarget.AppInfo ->
+                state?.takeIf {
+                    it == BlockedState.LastGoodCopy ||
+                        it == BlockedState.SafeMode ||
+                        it == BlockedState.DropSaving
+                }
+        }
+        if (topBlocked != null) {
+            showDragBlockedNotice(
+                topBlocked, source, pageID = sourcePage.id,
+            )
+            renderConfiguration()
+            return
+        }
         when (topTarget) {
             DropTopTarget.Remove -> {
                 if (homeConfiguration?.selectedPage()?.id != sourcePage.id) {
@@ -1665,7 +1760,10 @@ internal fun DikcizHomeActivity.talkBackMoveWidgetToPage(
         return
     }
     if (targetPage.locked) {
-        showDragBlockedNotice(BlockedState.PageLocked, widget)
+        showDragBlockedNotice(
+            BlockedState.PageLocked, widget,
+            pageID = targetPage.id,
+        )
         return
     }
     val placement = DikcizGridLayoutEngine.placePreferredSpan(
@@ -1682,19 +1780,48 @@ internal fun DikcizHomeActivity.talkBackMoveWidgetToPage(
         return
     }
     val cell = (placement as DikcizGridPlacement.Placed).rectangle
-    updateConfiguration { current ->
-        current
-            .replacePage(sourcePage.id) { page ->
-                page.copy(
-                    widgets = page.widgets.filterNot { it.id == widgetID },
-                )
+    // Revalidate inside the save transform (P2.3 review):
+    // stale source/target state refuses unchanged instead
+    // of duplicating or dropping the widget.
+    var applied = false
+    val saved = updateConfiguration { current ->
+        val currentSourcePage = current.pages
+            .firstOrNull { it.id == sourcePage.id }
+        val currentTargetPage = current.pages
+            .firstOrNull { it.id == targetPage.id }
+        val currentWidget = currentSourcePage?.findWidget(widgetID)
+        if (currentSourcePage == null ||
+            currentTargetPage == null ||
+            currentSourcePage.locked ||
+            currentTargetPage.locked ||
+            currentWidget == null ||
+            currentWidget.locked ||
+            currentWidget.cell != widget.cell ||
+            currentTargetPage.widgets.any {
+                it.cell.overlaps(cell)
             }
-            .replacePage(targetPage.id) { page ->
-                page.copy(
-                    widgets = page.widgets + widget.withCell(cell),
-                )
-            }
-            .copy(selectedPageID = targetPage.id)
+        ) {
+            current
+        } else {
+            applied = true
+            current
+                .replacePage(sourcePage.id) { page ->
+                    page.copy(
+                        widgets = page.widgets
+                            .filterNot { it.id == widgetID },
+                    )
+                }
+                .replacePage(targetPage.id) { page ->
+                    page.copy(
+                        widgets = page.widgets +
+                            currentWidget.withCell(cell),
+                    )
+                }
+                .copy(selectedPageID = targetPage.id)
+        }
+    }
+    if (!saved || !applied) {
+        showDropRejection(DropRejection.Collision, null)
     }
 }
 
