@@ -1203,8 +1203,8 @@ internal fun DikcizHomeActivity.applyLayoutOperation(
                 "title", "enabled", "locked", "style", "component",
                 "displayStyle", "components", "showTitle",
                 "showWhyLabels", "maxCount", "autoSort",
-                "topCount", "showSearch",
-                "size", "options",
+                "topCount", "showSearch", "ranking",
+                "layoutMode", "size", "options",
             ).filter(operation::has)
             val isUnlockOnly = patchFields == listOf("locked") &&
                 !operation.getBoolean("locked")
@@ -1652,6 +1652,7 @@ internal fun DikcizHomeActivity.patchAutomationWidget(
         DikcizAutomationControlPlane.KEY_AUTO_SORT,
         DikcizAutomationControlPlane.KEY_TOP_COUNT,
         DikcizAutomationControlPlane.KEY_SHOW_SEARCH,
+        DikcizAutomationControlPlane.KEY_RANKING,
         DikcizAutomationControlPlane.KEY_SIZE,
         DikcizAutomationControlPlane.KEY_OPTIONS,
     ).filter(request::has)
@@ -1747,9 +1748,28 @@ internal fun DikcizHomeActivity.patchWidgetFields(
         ) {
             return widget.maxCount
         }
+        val effectiveLayout =
+            if (request.has(
+                    DikcizAutomationControlPlane.KEY_LAYOUT_MODE,
+                )
+            ) {
+                try {
+                    DikcizSuggestionsWidgetCodec.parseLayoutMode(
+                        request, "widgetManage patch",
+                    )
+                } catch (exception: HomeConfigException) {
+                    throw launcherFailure(
+                        "validation_failed",
+                        exception.message.orEmpty(),
+                        cause = exception,
+                    )
+                }
+            } else {
+                widget.layoutMode
+            }
         return try {
             DikcizSuggestionsWidgetCodec.parseMaxCount(
-                request, "widgetManage patch",
+                request, "widgetManage patch", effectiveLayout,
             )
         } catch (exception: HomeConfigException) {
             throw launcherFailure(
@@ -1768,6 +1788,15 @@ internal fun DikcizHomeActivity.patchWidgetFields(
         }
         if (request.has(DikcizAutomationControlPlane.KEY_MAX_COUNT)) {
             rejectField("maxCount", type)
+        }
+        if (request.has(DikcizAutomationControlPlane.KEY_RANKING)) {
+            rejectField("ranking", type)
+        }
+        if (request.has(
+                DikcizAutomationControlPlane.KEY_LAYOUT_MODE,
+            )
+        ) {
+            rejectField("layoutMode", type)
         }
     }
     if (request.has(DikcizAutomationControlPlane.KEY_AUTO_SORT) &&
@@ -1890,6 +1919,46 @@ internal fun DikcizHomeActivity.patchWidgetFields(
                     widget.showWhyLabels
                 },
                 maxCount = suggestionsMaxCountPatch(widget),
+                ranking = if (
+                    request.has(
+                        DikcizAutomationControlPlane.KEY_RANKING,
+                    )
+                ) {
+                    try {
+                        DikcizSuggestionsWidgetCodec.parseRanking(
+                            request, "widgetManage patch",
+                        )
+                    } catch (exception: HomeConfigException) {
+                        throw launcherFailure(
+                            "validation_failed",
+                            exception.message.orEmpty(),
+                            cause = exception,
+                        )
+                    }
+                } else {
+                    widget.ranking
+                },
+                layoutMode = if (
+                    request.has(
+                        DikcizAutomationControlPlane
+                            .KEY_LAYOUT_MODE,
+                    )
+                ) {
+                    try {
+                        DikcizSuggestionsWidgetCodec
+                            .parseLayoutMode(
+                                request, "widgetManage patch",
+                            )
+                    } catch (exception: HomeConfigException) {
+                        throw launcherFailure(
+                            "validation_failed",
+                            exception.message.orEmpty(),
+                            cause = exception,
+                        )
+                    }
+                } else {
+                    widget.layoutMode
+                },
             )
         }
         is QuarantinedHomeWidget -> throw launcherFailure(
@@ -2422,6 +2491,16 @@ internal fun DikcizHomeActivity.chromeSetAutomation(command: DikcizAutomationCom
                 } else {
                     current.dockShowLabels
                 },
+                dockShowReasons = if (request.has(DikcizAutomationControlPlane.KEY_DOCK_SHOW_REASONS)) {
+                    request.getBoolean(DikcizAutomationControlPlane.KEY_DOCK_SHOW_REASONS)
+                } else {
+                    current.dockShowReasons
+                },
+                topSearchBar = if (request.has(DikcizAutomationControlPlane.KEY_TOP_SEARCH_BAR)) {
+                    request.getBoolean(DikcizAutomationControlPlane.KEY_TOP_SEARCH_BAR)
+                } else {
+                    current.topSearchBar
+                },
                 rememberLastPage = if (request.has(DikcizAutomationControlPlane.KEY_REMEMBER_LAST_PAGE)) {
                     request.getBoolean(DikcizAutomationControlPlane.KEY_REMEMBER_LAST_PAGE)
                 } else {
@@ -2553,6 +2632,16 @@ internal fun DikcizHomeActivity.frecencyGetAutomation(): JSONObject {
         .put(
             "providerConditionalRanking",
             configuration.providerConditionalRanking,
+        )
+        // Explicit read-back: stored JSON omits both at
+        // their default, readers always see the truth.
+        .put(
+            "catalogAliasesEnabled",
+            configuration.catalogAliasesEnabled,
+        )
+        .put(
+            "newInstallBoostEnabled",
+            configuration.newInstallBoostEnabled,
         )
         .put(
             "frozen",
@@ -5214,6 +5303,9 @@ internal fun DikcizHomeActivity.registerSuggestionAutomationViews() {
         registerAutomationView(containerID, view)
         registeredSuggestionSemanticIDs += containerID
         view.entries.forEachIndexed { index, entry ->
+            // Dynamic Frequent spacer cells (SURF-F) are
+            // not automation targets.
+            if (entry.placeholder) return@forEachIndexed
             val button = view.buttons.getOrNull(index)
                 ?: return@forEachIndexed
             registerAutomationView(entry.semanticID, button)

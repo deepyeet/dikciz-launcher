@@ -1002,7 +1002,20 @@ internal val SURFACE_VARIANTS: Map<String, SurfaceReplayOptions> = mapOf(
 
 internal object DikcizSurfaceSplits {
 
-    fun runSplit(split: String, seeds: IntRange): SurfaceSplitResult {
+    /**
+     * P4-T1a seeds (NEXT-QUEUE-V3 §9.3): the 12-cell
+     * evidence split. 83001–83010 stay reserved for the
+     * next ranker change and are not generated here.
+     */
+    val SHAPE_A_SEEDS: IntRange = 84001..84010
+
+    fun runSplit(
+        split: String,
+        seeds: IntRange,
+        options: SurfaceReplayOptions = SurfaceReplayOptions(),
+        variantOptions: Map<String, SurfaceReplayOptions> =
+            SURFACE_VARIANTS,
+    ): SurfaceSplitResult {
         val traces = SurfaceTraceFamily.entries.flatMap { family ->
             seeds.map { seed ->
                 DikcizSurfaceTraceGenerator.generate(seed, family)
@@ -1014,7 +1027,7 @@ internal object DikcizSurfaceSplits {
         val byDesign = SurfaceDesign.entries.associateWith {
             mutableListOf<SurfaceTraceMetrics>()
         }
-        val variants = SURFACE_VARIANTS.keys.associateWith {
+        val variants = variantOptions.keys.associateWith {
             mutableListOf<SurfaceTraceMetrics>()
         }
         for (trace in traces) {
@@ -1023,12 +1036,12 @@ internal object DikcizSurfaceSplits {
                 byDesign.getValue(design) += DikcizSurfaceReplay.runFrames(
                     frames,
                     design,
-                    SurfaceReplayOptions(),
+                    options,
                     trace.installTimeMs.size,
                 )
             }
-            for ((name, options) in SURFACE_VARIANTS) {
-                val variantFrames = if (options.usageAccess) {
+            for ((name, variantOption) in variantOptions) {
+                val variantFrames = if (variantOption.usageAccess) {
                     frames
                 } else {
                     surfaceFrames(trace, usageAccess = false)
@@ -1036,7 +1049,7 @@ internal object DikcizSurfaceSplits {
                 variants.getValue(name) += DikcizSurfaceReplay.runFrames(
                     variantFrames,
                     SurfaceDesign.DESIGN,
-                    options,
+                    variantOption,
                     trace.installTimeMs.size,
                 )
             }
@@ -1057,6 +1070,28 @@ internal object DikcizSurfaceSplits {
 
     fun runHeldOut(): SurfaceSplitResult =
         runSplit("heldOut", DikcizSurfaceTraceGenerator.HELD_OUT_SEEDS)
+
+    /**
+     * P4-T1a (§9.3): the RP1 harness at N = 12 cells
+     * (4 × 3 Shape A), everything else at the RP1
+     * defaults. No variant geometries: §10.4's variants
+     * are defined around the 8-cell design, and §9.3
+     * gates this split on G-1 to G-9 (G-10/G-13 are
+     * evaluated and reported by the same gate code).
+     */
+    fun runDevTwelveCells(): SurfaceSplitResult = runSplit(
+        "dev12",
+        DikcizSurfaceTraceGenerator.DEV_SEEDS,
+        options = SurfaceReplayOptions(frequentCells = 12),
+        variantOptions = emptyMap(),
+    )
+
+    fun runShapeATwelveCells(): SurfaceSplitResult = runSplit(
+        "shapeA12",
+        SHAPE_A_SEEDS,
+        options = SurfaceReplayOptions(frequentCells = 12),
+        variantOptions = emptyMap(),
+    )
 }
 
 /** One §10.4 gate outcome on one split. */

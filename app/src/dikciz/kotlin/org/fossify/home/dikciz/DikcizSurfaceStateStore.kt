@@ -99,6 +99,40 @@ internal object DikcizSurfaceStateStore {
             },
         )
 
+        /**
+         * Record committed Frequent state (SURF-F),
+         * dropping entries for widgets no longer in the
+         * configuration (§8: removed widgets drop their
+         * entry) and capping the widget count at the
+         * decoder bound so a write never rejects itself.
+         */
+        fun withFrequent(
+            committed: Map<String, FrequentState>,
+            keepWidgetIds: Set<String>,
+            nowMs: Long,
+        ): State {
+            val kept = LinkedHashMap<String, FrequentState>()
+            for ((widgetId, state) in committed) {
+                if (widgetId in keepWidgetIds &&
+                    kept.size < MAXIMUM_FREQUENT_WIDGETS
+                ) {
+                    kept[widgetId] = state
+                }
+            }
+            // Widgets in the configuration but not committed
+            // this round (disabled, suggestions off) keep
+            // their carried state.
+            for ((widgetId, state) in frequent) {
+                if (widgetId in keepWidgetIds &&
+                    widgetId !in kept &&
+                    kept.size < MAXIMUM_FREQUENT_WIDGETS
+                ) {
+                    kept[widgetId] = state
+                }
+            }
+            return copy(savedAtMs = nowMs, frequent = kept)
+        }
+
         /** Drop a removed widget's Frequent entry (§8). */
         fun withoutWidget(widgetId: String): State =
             copy(frequent = frequent - widgetId)

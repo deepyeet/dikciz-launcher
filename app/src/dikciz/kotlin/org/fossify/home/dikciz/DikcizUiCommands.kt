@@ -10,6 +10,7 @@ internal object DikcizUiCommands {
         "settings:rules", "settings:backups", "settings:companion",
         "settings:operations", "settings:resources", "operations:tools",
         "home:widget-activation",
+        "walkthrough:restore",
     )
 
     fun execute(owner: String, type: String, fields: JSONObject): JSONObject {

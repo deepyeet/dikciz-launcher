@@ -304,6 +304,47 @@ internal data class ProviderHomeWidget(
 ) : HomeWidget
 
 /**
+ * Suggestions widget ranking (SURF-CFG): absent in the
+ * saved config is today's transition/frecency ranking;
+ * the only written value is [Dynamic], the dynamic
+ * Frequent ranking for that one widget. Older strict
+ * codecs refuse a config carrying it.
+ */
+internal enum class DikcizSuggestionsRanking(
+    val persistedValue: String,
+) {
+    Dynamic("dynamic"),
+    ;
+
+    companion object {
+        fun fromPersistedValue(
+            value: String,
+        ): DikcizSuggestionsRanking? =
+            entries.firstOrNull { it.persistedValue == value }
+    }
+}
+
+/**
+ * Suggestions widget layout (P4-T1b): absent in the saved
+ * config is the shipped layout; the only written value is
+ * [Grid], the Shape A 4 x 3 grid. Older strict codecs
+ * refuse a config carrying it.
+ */
+internal enum class DikcizSuggestionsLayoutMode(
+    val persistedValue: String,
+) {
+    Grid("grid"),
+    ;
+
+    companion object {
+        fun fromPersistedValue(
+            value: String,
+        ): DikcizSuggestionsLayoutMode? =
+            entries.firstOrNull { it.persistedValue == value }
+    }
+}
+
+/**
  * Next-app suggestions as a placeable, resizable widget
  * (0.68.0): replaces the fixed chrome strip above the dock.
  * Span-aware: capacity derives from the cell span, entries
@@ -330,6 +371,19 @@ internal data class SuggestionsHomeWidget(
     val iconSizeDp: Int? = null,
     /** Unified options (0.75.0): app labels; why-labels are separate. */
     val showLabels: Boolean = true,
+    /**
+     * Dynamic Frequent ranking for this widget
+     * (SURF-CFG); null is today's ranking and is never
+     * written to the saved config.
+     */
+    val ranking: DikcizSuggestionsRanking? = null,
+    /**
+     * Shape A grid layout (P4-T1b); null is the shipped
+     * strip-shaped widget and is never written. Grid
+     * allows 4 x 3 = 12 cells (T1a evidence), 48dp icons
+     * and one-line 12sp labels.
+     */
+    val layoutMode: DikcizSuggestionsLayoutMode? = null,
 ) : HomeWidget
 
 /**

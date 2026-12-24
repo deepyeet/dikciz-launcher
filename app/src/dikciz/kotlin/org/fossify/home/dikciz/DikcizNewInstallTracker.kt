@@ -163,10 +163,9 @@ internal object DikcizNewInstallTracker {
      * Decay map for search inputs at [nowMs], from facts
      * captured earlier: decay is recomputed at read time
      * so it ages correctly between catalogue refreshes,
-     * and expired/exhausted installs drop out. No switch
-     * here: `newInstallBoostEnabled` arrives with
-     * SURF-CFG; until then the wired default is on,
-     * matching that key's planned default.
+     * and expired/exhausted installs drop out. The
+     * `newInstallBoostEnabled` switch (SURF-CFG) gates
+     * the caller, not this pure decay.
      */
     fun decayByPackage(
         facts: List<Fact>,

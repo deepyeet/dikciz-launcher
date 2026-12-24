@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "title": "Light",
+  "background": {
+    "color": "#EEF1F6"
+  },
+  "widgetStyle": {
+    "background": {
+      "color": "#FFFFFF",
+      "opacity": 1
+    },
+    "border": {
+      "color": "#3D5A80",
+      "radius": 16,
+      "widths": {
+        "all": 2
+      }
+    },
+    "margin": {
+      "all": 4
+    },
+    "padding": {
+      "all": 8
+    },
+    "text": {
+      "color": "#141A24",
+      "font": {
+        "source": "bundled",
+        "id": "inter"
+      },
+      "sizeSp": 16
+    }
+  }
+}

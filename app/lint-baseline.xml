@@ -1222,60 +1222,10 @@
             column="13"/>
     </issue>
 
-    <issue
-        id="UseSwitchCompatOrMaterialCode"
-        message="Use `SwitchCompat` from AppCompat or `MaterialSwitch` from Material library"
-        errorLine1="        val input = Switch(this).apply {"
-        errorLine2="        ^">
-        <location
-            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizSettingsDialogs.kt"
-            line="2763"
-            column="9"/>
-    </issue>
 
-    <issue
-        id="UseSwitchCompatOrMaterialCode"
-        message="Use `SwitchCompat` from AppCompat or `MaterialSwitch` from Material library"
-        errorLine1="    val authEnabled = Switch(this).apply {"
-        errorLine2="    ^">
-        <location
-            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizSettingsDialogs.kt"
-            line="4233"
-            column="5"/>
-    </issue>
 
-    <issue
-        id="UseSwitchCompatOrMaterialCode"
-        message="Use `SwitchCompat` from AppCompat or `MaterialSwitch` from Material library"
-        errorLine1="    val keepaliveSwitch = Switch(this).apply {"
-        errorLine2="    ^">
-        <location
-            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizSettingsDialogs.kt"
-            line="4549"
-            column="5"/>
-    </issue>
 
-    <issue
-        id="UseSwitchCompatOrMaterialCode"
-        message="Use `SwitchCompat` from AppCompat or `MaterialSwitch` from Material library"
-        errorLine1="    val whyLabelsInput = Switch(this).apply {"
-        errorLine2="    ^">
-        <location
-            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizSettingsDialogs.kt"
-            line="5231"
-            column="5"/>
-    </issue>
 
-    <issue
-        id="UseSwitchCompatOrMaterialCode"
-        message="Use `SwitchCompat` from AppCompat or `MaterialSwitch` from Material library"
-        errorLine1="    val showSearchInput = Switch(this).apply {"
-        errorLine2="    ^">
-        <location
-            file="src/dikciz/kotlin/org/fossify/home/dikciz/DikcizSettingsDialogs.kt"
-            line="5376"
-            column="5"/>
-    </issue>
 
     <issue
         id="LockedOrientationActivity"

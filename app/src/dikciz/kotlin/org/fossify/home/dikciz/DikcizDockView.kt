@@ -1,7 +1,6 @@
 package org.fossify.home.dikciz
 
 import android.content.Context
-import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.util.AttributeSet
@@ -32,8 +31,9 @@ import org.fossify.home.R
  * 2026-12-18): chrome `dockShowLabels` scopes to the bottom
  * chrome shortcut row only. In recents (taskbar) mode each
  * icon instead carries a short reason line under it, shown
- * by default (SURF-T, amendment §6); the row height never
- * changes to fit it (§4.5).
+ * by default (SURF-T, amendment §6) and switchable with
+ * chrome `dockShowReasons` (SURF-CFG); the row height
+ * never changes to fit it (§4.5).
  *
  * The row hides itself when it has no entries (static mode,
  * usage access missing, or nothing resumed yet) instead of
@@ -91,6 +91,38 @@ internal class DikcizDockView @JvmOverloads constructor(
             if (field == value) return
             field = value
             relayoutCells()
+        }
+
+    /**
+     * Chrome `dockShowReasons` (SURF-CFG, default on):
+     * off hides the reason line and its spoken reason.
+     * The entry keeps its reason value, so the mis-tap
+     * cooldown for a changed slot still applies.
+     */
+    var showReasons: Boolean = true
+        set(value) {
+            if (field == value) return
+            field = value
+            if (entries.isNotEmpty()) {
+                forceRebuild = true
+                setEntries(entries)
+            }
+        }
+
+    /**
+     * Rendered reason/variable colour (B1), set by the
+     * host from [DikcizRenderedText.dockArgb]: white over
+     * the wallpaper, theme text over a known explicit
+     * launcher background. Changing it rebuilds the row.
+     */
+    var textColorArgb: Int = DikcizRenderedText.WHITE_ARGB
+        set(value) {
+            if (field == value) return
+            field = value
+            if (entries.isNotEmpty()) {
+                forceRebuild = true
+                setEntries(entries)
+            }
         }
 
 
@@ -159,7 +191,7 @@ internal class DikcizDockView @JvmOverloads constructor(
             if (entry.dividerBefore) {
                 row.addView(
                     View(context).apply {
-                        setBackgroundColor(DIVIDER_COLOR)
+                        setBackgroundColor(dividerColorArgb())
                         importantForAccessibility =
                             View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     },
@@ -192,7 +224,9 @@ internal class DikcizDockView @JvmOverloads constructor(
                 DikcizAccessibilityActions.installAppActionsAction(this)
             }
             val iconSize = densityPixels(
-                iconSizeDpForEntry(dockHeightDp, entry),
+                iconSizeDpForEntry(
+                    dockHeightDp, entry, showReasons,
+                ),
             )
             cell.addView(
                 ImageButton(context).apply {
@@ -214,10 +248,15 @@ internal class DikcizDockView @JvmOverloads constructor(
                             R.string.dikciz_suggestion_entry_state,
                         )
                         textSize = VARIABLE_TEXT_SP
-                        setTextColor(Color.WHITE)
+                        setTextColor(textColorArgb)
                         gravity = Gravity.CENTER
                         maxLines = 1
-                        setShadowLayer(4f, 0f, 1f, Color.BLACK)
+                        setShadowLayer(
+                            4f, 0f, 1f,
+                            DikcizRenderedText.shadowArgb(
+                                textColorArgb,
+                            ),
+                        )
                         importantForAccessibility =
                             View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     },
@@ -232,13 +271,18 @@ internal class DikcizDockView @JvmOverloads constructor(
                     TextView(context).apply {
                         this.text = text
                         textSize = VARIABLE_TEXT_SP
-                        setTextColor(Color.WHITE)
+                        setTextColor(textColorArgb)
                         gravity = Gravity.CENTER
                         maxLines = 1
                         ellipsize =
                             android.text.TextUtils.TruncateAt.END
                         includeFontPadding = false
-                        setShadowLayer(4f, 0f, 1f, Color.BLACK)
+                        setShadowLayer(
+                            4f, 0f, 1f,
+                            DikcizRenderedText.shadowArgb(
+                                textColorArgb,
+                            ),
+                        )
                         importantForAccessibility =
                             View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     },
@@ -268,6 +312,7 @@ internal class DikcizDockView @JvmOverloads constructor(
      * for a short row (§4.5). Compact copy under 72dp cells.
      */
     private fun reasonText(entry: Entry): String? {
+        if (!showReasons) return null
         val reason = entry.reason ?: return null
         if (!DikcizWhyLabelFormatter.reasonShown(dockHeightDp)) {
             return null
@@ -289,7 +334,8 @@ internal class DikcizDockView @JvmOverloads constructor(
             )
         } else {
             DikcizWhyLabelFormatter.contentDescription(
-                context, entry.label, entry.reason,
+                context, entry.label,
+                if (showReasons) entry.reason else null,
                 dockHeightDp, System.currentTimeMillis(),
             )
         }
@@ -324,6 +370,11 @@ internal class DikcizDockView @JvmOverloads constructor(
                 ?: entry.icon,
         )
 
+    /** Hairline in the rendered text colour, softened. */
+    private fun dividerColorArgb(): Int =
+        (DIVIDER_ALPHA shl ALPHA_SHIFT) or
+            (textColorArgb and RGB_MASK)
+
     private fun densityPixels(valueDP: Int): Int {
         return LauncherDesignTokens.dpToPx(
             valueDP, resources.displayMetrics.density,
@@ -332,9 +383,9 @@ internal class DikcizDockView @JvmOverloads constructor(
 
     internal companion object {
         private const val NO_SIZE = 0
-        // Literal ARGB: Color.argb in a companion initializer
-        // breaks JVM unit tests on the Android stub.
-        private const val DIVIDER_COLOR: Int = 0x66FFFFFF
+        private const val DIVIDER_ALPHA: Int = 0x66
+        private const val ALPHA_SHIFT: Int = 24
+        private const val RGB_MASK: Int = 0x00FFFFFF
         private const val MINIMUM_BUTTON_WIDTH_DP = 52
         private val VARIABLE_TEXT_SP: Float =
             LauncherDesignTokens.metrics(
@@ -371,7 +422,8 @@ internal class DikcizDockView @JvmOverloads constructor(
         fun iconSizeDpForEntry(
             dockHeightDp: Int,
             entry: Entry,
-        ): Int = if (entry.reason == null) {
+            showReasons: Boolean = true,
+        ): Int = if (entry.reason == null || !showReasons) {
             iconSizeDp(dockHeightDp)
         } else {
             DikcizWhyLabelFormatter

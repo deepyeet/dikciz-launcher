@@ -110,7 +110,7 @@ class DikcizAnW1aWiringTest {
             wiring.snapshot.catalogAliasesByPackage.isEmpty(),
         )
         assertTrue(
-            wiring.inputs(true, 2_000L).first.isEmpty(),
+            wiring.inputs(true, true, 2_000L).first.isEmpty(),
         )
     }
 
@@ -151,7 +151,8 @@ class DikcizAnW1aWiringTest {
                 catalogAliasesEnabled = enabled,
             )
             val (catalog, newInstall) = wiring.inputs(
-                config.catalogAliasesEnabled, 2_000L,
+                config.catalogAliasesEnabled,
+                config.newInstallBoostEnabled, 2_000L,
             )
             // The drawer's rank call shape, over string
             // rows: the ranker hashes items, and
@@ -237,19 +238,26 @@ class DikcizAnW1aWiringTest {
             facts.map { it.packageName },
         )
         assertEquals(1, facts.single().launchesSinceInstall)
-        val decay = wiring.inputs(true, now).second
+        val decay = wiring.inputs(true, true, now).second
         assertTrue(decay.getValue("com.example.fresh") > 0.0)
         // Decay ages at read time and expires by window.
         assertTrue(
-            wiring.inputs(true, now + 200 * 60_000L)
+            wiring.inputs(true, true, now + 200 * 60_000L)
                 .second.isEmpty(),
         )
-        // Catalog gate off does not disable new-install:
-        // no key until SURF-CFG, wired default on.
+        // Each switch gates only its own half
+        // (SURF-CFG): catalog off keeps new-install,
+        // new-install off keeps the catalog.
         assertTrue(
-            wiring.inputs(false, now).second.isNotEmpty(),
+            wiring.inputs(false, true, now).second.isNotEmpty(),
         )
-        assertTrue(wiring.inputs(false, now).first.isEmpty())
+        assertTrue(wiring.inputs(false, true, now).first.isEmpty())
+        assertTrue(
+            wiring.inputs(true, false, now).second.isEmpty(),
+        )
+        assertTrue(
+            wiring.inputs(true, false, now).first.isNotEmpty(),
+        )
     }
 
     @Test
@@ -294,7 +302,7 @@ class DikcizAnW1aWiringTest {
         )
         assertTrue(subject.snapshot.newInstallFacts.isEmpty())
         assertTrue(
-            subject.inputs(true, now).first.isEmpty(),
+            subject.inputs(true, true, now).first.isEmpty(),
         )
     }
 
@@ -313,11 +321,11 @@ class DikcizAnW1aWiringTest {
         )
         executor.drain()
         assertTrue(
-            wiring.inputs(true, 2_000L).first.isNotEmpty(),
+            wiring.inputs(true, true, 2_000L).first.isNotEmpty(),
         )
-        assertTrue(wiring.inputs(false, 2_000L).first.isEmpty())
+        assertTrue(wiring.inputs(false, true, 2_000L).first.isEmpty())
         assertTrue(
-            wiring.inputs(true, 2_000L).first.isNotEmpty(),
+            wiring.inputs(true, true, 2_000L).first.isNotEmpty(),
         )
     }
 }

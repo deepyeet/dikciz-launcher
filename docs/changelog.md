@@ -9,6 +9,55 @@ nav_order: 10
 
 ## [Unreleased]
 
+### Added
+
+- **Surface switches (SURF-CFG)**: Settings gains
+  **Show reasons under taskbar icons**
+  (`chrome.dockShowReasons`, default on), **Boost new
+  installs** (`frecency.newInstallBoostEnabled`,
+  default on), **Everyday words for apps
+  (experimental)** (the existing
+  `catalogAliasesEnabled`), and a per-widget
+  **Dynamic ranking (Frequent)** switch on Suggestions
+  widgets (`ranking: "dynamic"`; off keeps today's
+  ranking). The same fields are settable over MCP
+  (`frecency_chrome_set`, `frecency_frecency_update`,
+  `frecency_widget_manage`). Defaults are never written
+  to the saved configuration, so an untouched config
+  stays readable by older builds. A non-default value
+  (`dockShowReasons: false`,
+  `newInstallBoostEnabled: false`, or a widget
+  `ranking: "dynamic"`) is saved, and **older builds
+  will not accept that configuration** — they refuse
+  it rather than ignoring the key — until the switch
+  is put back to its default. The home-return setting
+  is now worded **Original page** (the page you left,
+  default) versus **Chosen page** (the page marked as
+  home); the saved key and behaviour are unchanged.
+
+- **First run, Shape A grid, themes (P4)**: fresh
+  installs get a skippable introduction (start fresh,
+  restore a backup, or adopt an existing folder; the
+  starter is written only on Start fresh or Skip and
+  never over an existing home), a native Frequent grid
+  widget (`layoutMode: "grid"`, 4 x 3, why-labels shown,
+  dynamic ranking still off for new users), a top
+  search bar (`chrome.topSearchBar`, on for fresh
+  installs, off by default for existing homes),
+  everyday-word search off, and no Shizuku/Termux
+  tiles. Before any history the grid shows everyday
+  installed apps labelled Suggested, display only.
+  New opt-in themes: Light, OLED Black, Warm Paper,
+  Slate, High Contrast, plus System and Material You
+  (Android 12+; System before that), all passing WCAG
+  AA contrast checks; the default theme is unchanged
+  and colours are proposed pending owner pick.
+  Privileged settings gains restricted-settings help
+  for sideloaded installs. Saved `layoutMode: "grid"`
+  or `topSearchBar: true` configurations are refused
+  by older builds until switched back. Existing
+  configurations are not changed by this release.
+
 ## [0.113.0] - 2026-12-24
 
 ### Added

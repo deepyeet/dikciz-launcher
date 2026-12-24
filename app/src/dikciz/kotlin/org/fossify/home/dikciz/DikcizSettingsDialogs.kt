@@ -35,9 +35,9 @@ import android.widget.PopupWindow
 import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
-import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.widget.SwitchCompat
 import androidx.core.view.ViewCompat
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -165,6 +165,7 @@ import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_EDITOR_SAVE
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_EDITOR_STATE
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_EDITOR_TITLE
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_EDITOR_SHOW_WHY_LABELS
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_EDITOR_RANKING
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_EDITOR_SHOW_SEARCH
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_ID_PAGE_CANVAS
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_SETTINGS_PREFIX
@@ -1380,6 +1381,12 @@ internal fun DikcizHomeActivity.showPrivilegedSettings(settingsBack: SettingsBac
             openAutomationSystemSettings(
                 Settings.ACTION_ACCESSIBILITY_SETTINGS,
             )
+        })
+        addView(policyDialogButton(
+            getString(R.string.dikciz_p4_restricted_button),
+            "policy:privileged:restricted-settings-help",
+        ) {
+            showRestrictedSettingsHelp()
         })
         addView(policyDialogButton(
             "Request Shizuku permission",
@@ -2754,13 +2761,13 @@ internal fun DikcizHomeActivity.showAppearanceDialog(
 }
 
 internal fun DikcizHomeActivity.showWidgetLocksDialog(page: HomePage) {
-    val widgetLockInputs = linkedMapOf<String, Switch>()
+    val widgetLockInputs = linkedMapOf<String, SwitchCompat>()
     val list = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
     }
     page.widgets.forEach { widget ->
-        val input = Switch(this).apply {
+        val input = SwitchCompat(this).apply {
             isChecked = widget.locked
             text = widgetReferenceLabel(page, widget)
             contentDescription = this@showWidgetLocksDialog.getString(
@@ -3115,6 +3122,53 @@ internal fun DikcizHomeActivity.createSettingsNavRow(
         this.contentDescription = contentDescription
             ?: listOfNotNull(title, subtitle).joinToString(". ")
         setOnClickListener { onSelected() }
+    }
+}
+
+/**
+ * One settings switch row (SURF-CFG): title switch plus
+ * a muted subtitle that carries the downgrade note.
+ * [onChanged] writes the same config field the MCP
+ * command writes and returns whether the save landed;
+ * a failed save reverts the switch and says so, never
+ * leaving the UI claiming a value the config lacks.
+ */
+internal fun DikcizHomeActivity.createSettingsSwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    semanticID: String,
+    onChanged: (Boolean) -> Boolean,
+): LinearLayout {
+    var reverting = false
+    lateinit var switch: SwitchCompat
+    switch = SwitchCompat(this).apply {
+        text = title
+        contentDescription = "$title. $subtitle"
+        isChecked = checked
+        setOnCheckedChangeListener { _, isChecked ->
+            if (reverting) return@setOnCheckedChangeListener
+            if (!onChanged(isChecked)) {
+                reverting = true
+                switch.isChecked = !isChecked
+                reverting = false
+                Toast.makeText(
+                    this@createSettingsSwitchRow,
+                    R.string.dikciz_settings_switch_failed,
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+    }
+    registerAutomationView(semanticID, switch)
+    return LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(switch)
+        addView(TextView(this@createSettingsSwitchRow).apply {
+            text = subtitle
+            contentDescription = subtitle
+            setTextColor(getColor(R.color.dikciz_muted_foreground))
+        })
     }
 }
 
@@ -3658,8 +3712,8 @@ internal fun DikcizHomeActivity.showDockModePicker(settingsBack: SettingsBack = 
     }
     // Recents is the taskbar (SURF-T): stable recency slots,
     // two smart picks, a reason under each icon by default.
-    // No switch for the reasons yet; another mode is the
-    // way out, and the other modes are unchanged.
+    // The reasons switch is in Settings > Dock
+    // (dockShowReasons, SURF-CFG); other modes unchanged.
     form.addView(TextView(this).apply {
         text = getString(
             R.string.dikciz_dock_recents_taskbar_description,
@@ -3952,6 +4006,125 @@ internal fun DikcizHomeActivity.showSettingsDialog(settingsBack: SettingsBack = 
                 )
             }.also {
                 registerAutomationView("settings:home-return", it)
+            },
+            panelRouteLayoutParameters(),
+        )
+        // Taskbar reasons (SURF-CFG): same chrome field
+        // MCP chromeSet dockShowReasons writes.
+        addView(
+            createSettingsSwitchRow(
+                title = getString(
+                    R.string.dikciz_settings_dock_show_reasons,
+                ),
+                subtitle = getString(
+                    R.string
+                        .dikciz_settings_dock_show_reasons_subtitle,
+                ),
+                checked = configuration.chrome.dockShowReasons,
+                semanticID = "settings:dock-show-reasons",
+            ) { enabled ->
+                val saved = updateConfiguration { current ->
+                    current.copy(
+                        chrome = current.chrome.copy(
+                            dockShowReasons = enabled,
+                        ),
+                    )
+                }
+                if (saved) refreshDock(userInitiated = true)
+                saved
+            },
+            panelRouteLayoutParameters(),
+        )
+        // Top search bar (P4-T2): same chrome field MCP
+        // chromeSet topSearchBar writes.
+        addView(
+            createSettingsSwitchRow(
+                title = getString(
+                    R.string.dikciz_p4_top_search_bar,
+                ),
+                subtitle = getString(
+                    R.string.dikciz_p4_top_search_bar_subtitle,
+                ),
+                checked = configuration.chrome.topSearchBar,
+                semanticID = "settings:top-search-bar",
+            ) { enabled ->
+                val saved = updateConfiguration { current ->
+                    current.copy(
+                        chrome = current.chrome.copy(
+                            topSearchBar = enabled,
+                        ),
+                    )
+                }
+                if (saved) refreshDock(userInitiated = true)
+                saved
+            },
+            panelRouteLayoutParameters(),
+        )
+        addView(
+            createSettingsSectionHeading(
+                getString(R.string.dikciz_settings_search),
+            ),
+        )
+        // New-install boost (SURF-CFG): same frecency
+        // field MCP frecencyUpdate newInstallBoostEnabled
+        // writes.
+        addView(
+            createSettingsSwitchRow(
+                title = getString(
+                    R.string.dikciz_settings_new_install_boost,
+                ),
+                subtitle = getString(
+                    R.string
+                        .dikciz_settings_new_install_boost_subtitle,
+                ),
+                checked =
+                    configuration.frecency.newInstallBoostEnabled,
+                semanticID = "settings:new-install-boost",
+            ) { enabled ->
+                val saved = updateConfiguration { current ->
+                    current.copy(
+                        frecency = current.frecency.copy(
+                            newInstallBoostEnabled = enabled,
+                        ),
+                    )
+                }
+                if (saved) {
+                    pushDrawerSearchInputs()
+                    pushCategoriesSearchInputs()
+                    refreshDock(userInitiated = true)
+                }
+                saved
+            },
+            panelRouteLayoutParameters(),
+        )
+        // Everyday words: existing catalogAliasesEnabled
+        // field, settings row added by SURF-CFG; default
+        // and MCP field unchanged.
+        addView(
+            createSettingsSwitchRow(
+                title = getString(
+                    R.string.dikciz_settings_catalog_aliases,
+                ),
+                subtitle = getString(
+                    R.string
+                        .dikciz_settings_catalog_aliases_subtitle,
+                ),
+                checked =
+                    configuration.frecency.catalogAliasesEnabled,
+                semanticID = "settings:catalog-aliases",
+            ) { enabled ->
+                val saved = updateConfiguration { current ->
+                    current.copy(
+                        frecency = current.frecency.copy(
+                            catalogAliasesEnabled = enabled,
+                        ),
+                    )
+                }
+                if (saved) {
+                    pushDrawerSearchInputs()
+                    pushCategoriesSearchInputs()
+                }
+                saved
             },
             panelRouteLayoutParameters(),
         )
@@ -4402,7 +4575,7 @@ internal fun DikcizHomeActivity.showRemoteAccessAuthSettings(settingsBack: Setti
         contentDescription = hint
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
     }
-    val authEnabled = Switch(this).apply {
+    val authEnabled = SwitchCompat(this).apply {
         text = getString(R.string.dikciz_remote_auth_enabled)
         contentDescription = text
         isEnabled = initialStatus.configured && initialStatus.valid
@@ -4718,7 +4891,7 @@ internal fun DikcizHomeActivity.showControlPortsSettings(settingsBack: SettingsB
         inputType = InputType.TYPE_CLASS_NUMBER
         setText(initialStatus.mcpPort.toString())
     }
-    val keepaliveSwitch = Switch(this).apply {
+    val keepaliveSwitch = SwitchCompat(this).apply {
         text = getString(R.string.dikciz_control_keepalive_toggle)
         contentDescription = text
         isChecked = initialStatus.keepaliveEnabled &&
@@ -5204,7 +5377,10 @@ internal fun DikcizHomeActivity.showLoggingSettings(settingsBack: SettingsBack =
     )
 }
 
-internal fun DikcizHomeActivity.showThemePicker(settingsBack: SettingsBack = SettingsBack.Clear) {
+internal fun DikcizHomeActivity.showThemePicker(
+    settingsBack: SettingsBack = SettingsBack.Clear,
+    onDismiss: () -> Unit = {},
+) {
     val configuration = homeConfiguration ?: return
     val catalog = try {
         dikcizThemeStore.loadCatalog()
@@ -5284,6 +5460,7 @@ internal fun DikcizHomeActivity.showThemePicker(settingsBack: SettingsBack = Set
     showActiveDialog(dialog, settingsBack = settingsBack) {
         clearThemeAutomationViews()
         publishAutomationUIRendered()
+        onDismiss()
     }
 }
 
@@ -5400,18 +5577,37 @@ internal fun DikcizHomeActivity.showEditSuggestionsWidgetDialog(
         setText(widget.title)
         setSelectAllOnFocus(true)
     }
-    val whyLabelsInput = Switch(this).apply {
+    val whyLabelsInput = SwitchCompat(this).apply {
         text = getString(
             R.string.dikciz_dialog_suggestions_show_why_labels,
         )
         contentDescription = text
         isChecked = widget.showWhyLabels
     }
+    // Dynamic Frequent for this widget only (SURF-CFG):
+    // same ranking field MCP widgetManage patch writes.
+    val dynamicRankingInput = SwitchCompat(this).apply {
+        text = getString(
+            R.string.dikciz_dialog_suggestions_dynamic_ranking,
+        )
+        contentDescription = text
+        isChecked =
+            widget.ranking == DikcizSuggestionsRanking.Dynamic
+    }
+    // Shape A grid (P4-T1b): same layoutMode field MCP
+    // widgetManage patch writes.
+    val gridLayoutInput = SwitchCompat(this).apply {
+        text = getString(R.string.dikciz_p4_grid_layout)
+        contentDescription = text
+        isChecked = widget.layoutMode ==
+            DikcizSuggestionsLayoutMode.Grid
+    }
     // Auto (null) derives the count from the span; an
     // explicit cap only ever lowers it.
     val countOptions: List<Int?> = listOf(null) +
         (DikcizSuggestionsWidgetCodec.MINIMUM_MAX_COUNT..
-            DikcizSuggestions.MAXIMUM_WIDGET_SUGGESTIONS).toList()
+            dikcizSuggestionMaxCountCap(widget.layoutMode))
+            .toList()
     val countButtons = countOptions.associateWith { count ->
         RadioButton(this).apply {
             id = View.generateViewId()
@@ -5422,6 +5618,7 @@ internal fun DikcizHomeActivity.showEditSuggestionsWidgetDialog(
                         widget.cell.columnSpan,
                         widget.cell.rowSpan,
                         widget.columns,
+                        widget.layoutMode,
                     ),
                 )
             } else {
@@ -5446,6 +5643,21 @@ internal fun DikcizHomeActivity.showEditSuggestionsWidgetDialog(
         )
         addView(titleInput)
         addView(whyLabelsInput)
+        addView(dynamicRankingInput)
+        addView(gridLayoutInput)
+        addView(TextView(this@showEditSuggestionsWidgetDialog).apply {
+            text = getString(R.string.dikciz_p4_grid_layout_hint)
+            contentDescription = text
+            setTextColor(getColor(R.color.dikciz_muted_foreground))
+        })
+        addView(TextView(this@showEditSuggestionsWidgetDialog).apply {
+            text = getString(
+                R.string
+                    .dikciz_dialog_suggestions_dynamic_ranking_hint,
+            )
+            contentDescription = text
+            setTextColor(getColor(R.color.dikciz_muted_foreground))
+        })
         addView(optionsControls.view)
         addView(
             createSettingsSectionHeading(
@@ -5480,12 +5692,34 @@ internal fun DikcizHomeActivity.showEditSuggestionsWidgetDialog(
                                 title = titleInput.text.toString(),
                                 showWhyLabels =
                                     whyLabelsInput.isChecked,
-                                maxCount = maxCount,
+                                maxCount = maxCount?.coerceAtMost(
+                                    dikcizSuggestionMaxCountCap(
+                                        if (gridLayoutInput.isChecked) {
+                                            DikcizSuggestionsLayoutMode.Grid
+                                        } else {
+                                            null
+                                        },
+                                    ),
+                                ),
                                 columns = optionsControls.columns(),
                                 iconSizeDp =
                                     optionsControls.iconSizeDp(),
                                 showLabels =
                                     optionsControls.showLabels(),
+                                ranking = if (
+                                    dynamicRankingInput.isChecked
+                                ) {
+                                    DikcizSuggestionsRanking.Dynamic
+                                } else {
+                                    null
+                                },
+                                layoutMode = if (
+                                    gridLayoutInput.isChecked
+                                ) {
+                                    DikcizSuggestionsLayoutMode.Grid
+                                } else {
+                                    null
+                                },
                             )
                         }
                     }
@@ -5510,6 +5744,12 @@ internal fun DikcizHomeActivity.showEditSuggestionsWidgetDialog(
                     widget.id, SEMANTIC_EDITOR_SHOW_WHY_LABELS,
                 ),
                 whyLabelsInput,
+            )
+            registerWidgetEditorAutomationView(
+                widgetEditorSemanticID(
+                    widget.id, SEMANTIC_EDITOR_RANKING,
+                ),
+                dynamicRankingInput,
             )
             registerWidgetOptionsControls(widget.id, optionsControls)
             countButtons.forEach { (count, button) ->
@@ -5545,7 +5785,7 @@ internal fun DikcizHomeActivity.showEditCategoriesWidgetDialog(
         setText(widget.title)
         setSelectAllOnFocus(true)
     }
-    val showSearchInput = Switch(this).apply {
+    val showSearchInput = SwitchCompat(this).apply {
         text = getString(
             R.string.dikciz_dialog_categories_show_search,
         )

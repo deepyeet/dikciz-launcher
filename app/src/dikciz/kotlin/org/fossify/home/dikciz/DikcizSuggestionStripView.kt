@@ -1,7 +1,6 @@
 package org.fossify.home.dikciz
 
 import android.content.Context
-import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.util.AttributeSet
@@ -45,6 +44,20 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
         val semanticID: String,
         val onSelected: () -> Unit,
         val onLongPressed: (View) -> Unit,
+        /**
+         * Dynamic Frequent reason (SURF-F, §6): when set,
+         * the why line and TalkBack text come from
+         * [DikcizWhyLabels] at the cell's real width tier,
+         * under the widget's `showWhyLabels`. Null keeps
+         * the shipped [why] text (drawer, legacy ranking).
+         */
+        val reason: DikcizDockReason? = null,
+        /**
+         * Empty dynamic cell: renders as a spacer so the
+         * apps after it keep their grid places (FQ-I1).
+         * Never clickable, never an automation target.
+         */
+        val placeholder: Boolean = false,
     )
 
     /** Cells parallel to the last [setEntries], for semantic registration. */
@@ -53,6 +66,13 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
 
     var entries: List<Entry> = emptyList()
         private set
+
+    /**
+     * Rendered label/why colour (B1). The drawer strip
+     * keeps the default: the drawer surface is fixed dark.
+     * A themed host sets the effective style text colour.
+     */
+    var textColorArgb: Int = DikcizRenderedText.WHITE_ARGB
 
     private val row = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -164,12 +184,17 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
                 TextView(context).apply {
                     text = entry.label
                     textSize = LABEL_TEXT_SP
-                    setTextColor(Color.WHITE)
+                    setTextColor(textColorArgb)
                     gravity = Gravity.CENTER
                     maxLines = 1
                     ellipsize = android.text.TextUtils.TruncateAt.END
                     includeFontPadding = false
-                    setShadowLayer(4f, 0f, 1f, Color.BLACK)
+                    setShadowLayer(
+                    4f, 0f, 1f,
+                        DikcizRenderedText.shadowArgb(
+                            textColorArgb,
+                        ),
+                    )
                     importantForAccessibility =
                         View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 },
@@ -182,12 +207,17 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
                 TextView(context).apply {
                     text = entry.why
                     textSize = WHY_TEXT_SP
-                    setTextColor(Color.WHITE)
+                    setTextColor(textColorArgb)
                     gravity = Gravity.CENTER
                     maxLines = 1
                     ellipsize = android.text.TextUtils.TruncateAt.END
                     includeFontPadding = false
-                    setShadowLayer(4f, 0f, 1f, Color.BLACK)
+                    setShadowLayer(
+                    4f, 0f, 1f,
+                        DikcizRenderedText.shadowArgb(
+                            textColorArgb,
+                        ),
+                    )
                     importantForAccessibility =
                         View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 },
@@ -289,8 +319,22 @@ internal class DikcizSuggestionsWidgetView(
     /** Unified options (0.75.0): app-label visibility. */
     var showLabels: Boolean = true
 
+    private var lastColumns: Int = 1
+    private var lastEmptyText: String = ""
+    private var lastTier: WhyTier? = null
+
     /** Unified options (0.75.0): icon size in dp, null = auto. */
     var iconSizeDp: Int? = null
+
+    /** Shape A grid (P4-T1b): 48dp icons, 12sp labels. */
+    var gridLayout: Boolean = false
+
+    /**
+     * Rendered label/why/empty colour (B1): the binder
+     * sets the effective widget style text colour, so a
+     * light theme draws dark text on its light surface.
+     */
+    var textColorArgb: Int = DikcizRenderedText.WHITE_ARGB
 
     init {
         orientation = VERTICAL
@@ -316,12 +360,43 @@ internal class DikcizSuggestionsWidgetView(
         }
     }
 
+    override fun onSizeChanged(
+        width: Int,
+        height: Int,
+        oldWidth: Int,
+        oldHeight: Int,
+    ) {
+        super.onSizeChanged(width, height, oldWidth, oldHeight)
+        // Dynamic reason copy is compact or regular by cell
+        // width (§6.2); a resize across the tier boundary
+        // re-renders the same entries at the new tier.
+        val tier = cellTier(lastColumns)
+        if (tier != lastTier &&
+            entries.any { it.reason != null }
+        ) {
+            setEntries(entries, lastColumns, lastEmptyText)
+        }
+    }
+
+    private fun cellTier(columns: Int): WhyTier {
+        val density = resources.displayMetrics.density
+        val cellWidthDp = if (width > 0 && density > 0f) {
+            (width / columns.coerceAtLeast(1) / density).toInt()
+        } else {
+            DikcizWhyLabelFormatter.REGULAR_MINIMUM_CELL_DP
+        }
+        return DikcizWhyLabelFormatter.tierForCellWidth(cellWidthDp)
+    }
+
     fun setEntries(
         newEntries: List<DikcizSuggestionStripView.Entry>,
         columns: Int,
         emptyText: String,
     ) {
         entries = newEntries
+        lastColumns = columns
+        lastEmptyText = emptyText
+        lastTier = cellTier(columns)
         removeAllViews()
         if (newEntries.isEmpty()) {
             buttons = emptyList()
@@ -330,10 +405,15 @@ internal class DikcizSuggestionsWidgetView(
                     bindWidgetLongPress()
                     text = emptyText
                     textSize = 12f
-                    setTextColor(Color.WHITE)
+                    setTextColor(textColorArgb)
                     alpha = 0.75f
                     gravity = Gravity.CENTER
-                    setShadowLayer(4f, 0f, 1f, Color.BLACK)
+                    setShadowLayer(
+                    4f, 0f, 1f,
+                        DikcizRenderedText.shadowArgb(
+                            textColorArgb,
+                        ),
+                    )
                 },
                 LayoutParams(
                     LayoutParams.MATCH_PARENT,
@@ -355,6 +435,9 @@ internal class DikcizSuggestionsWidgetView(
                     context, entry, showWhyLabels,
                     showLabels = showLabels,
                     iconSizeDp = iconSizeDp,
+                    whyTier = lastTier ?: WhyTier.REGULAR,
+                    gridLayout = gridLayout,
+                    textColorArgb = textColorArgb,
                 )
                 cells += cell
                 rowView.addView(
@@ -390,7 +473,32 @@ internal fun suggestionCell(
     showWhyLabels: Boolean = true,
     showLabels: Boolean = true,
     iconSizeDp: Int? = null,
+    whyTier: WhyTier = WhyTier.REGULAR,
+    gridLayout: Boolean = false,
+    textColorArgb: Int = DikcizRenderedText.WHITE_ARGB,
 ): View {
+    if (entry.placeholder) {
+        return View(context).apply {
+            importantForAccessibility =
+                View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+    }
+    // Dynamic Frequent (§6): reason copy from the one
+    // source, compact/regular by cell width, spoken tier
+    // for TalkBack, both only while the line is shown
+    // (WL-3). Legacy entries keep their shipped text.
+    val nowMs = System.currentTimeMillis()
+    val dynamicWhy = entry.reason?.let { reason ->
+        DikcizWhyLabelFormatter.format(
+            context, reason, whyTier, nowMs,
+        )
+    }
+    val whyText = dynamicWhy ?: entry.why
+    val spokenWhy = entry.reason?.let { reason ->
+        DikcizWhyLabelFormatter.format(
+            context, reason, WhyTier.SPOKEN, nowMs,
+        )
+    } ?: whyText
     fun densityPixels(valueDP: Int): Int =
         LauncherDesignTokens.dpToPx(
             valueDP, context.resources.displayMetrics.density,
@@ -402,12 +510,12 @@ internal fun suggestionCell(
             R.drawable.dikciz_drawer_row,
         )
         contentDescription = if (
-            dikcizSuggestionWhyLabelVisible(showWhyLabels, entry.why)
+            dikcizSuggestionWhyLabelVisible(showWhyLabels, whyText)
         ) {
             context.getString(
                 R.string.dikciz_suggestion_entry_description,
                 entry.label,
-                entry.why,
+                spokenWhy,
             )
         } else {
             entry.label
@@ -444,9 +552,10 @@ internal fun suggestionCell(
             widthPx = context.resources.displayMetrics.widthPixels,
             showLabels = showLabels,
             showMetadata = dikcizSuggestionWhyLabelVisible(
-                showWhyLabels, entry.why,
+                showWhyLabels, whyText,
             ),
-            iconDpOverride = iconSizeDp,
+            iconDpOverride = iconSizeDp
+                ?: if (gridLayout) GRID_ICON_DP else null,
         )
         minimumHeight = geometry.cellHeightPx +
             densityPixels(4) * 2
@@ -464,16 +573,25 @@ internal fun suggestionCell(
         if (showLabels) addView(
             TextView(context).apply {
                 text = entry.label
-                textSize = LauncherDesignTokens.metrics(
+                textSize = if (gridLayout) {
+                    GRID_LABEL_SP
+                } else {
+                    LauncherDesignTokens.metrics(
                         LauncherSurface.FrequentWidget,
                     ).labelSp
-                setTextColor(Color.WHITE)
+                }
+                setTextColor(textColorArgb)
                 gravity = Gravity.CENTER
                 maxLines = 1
                 ellipsize =
                     android.text.TextUtils.TruncateAt.END
                 includeFontPadding = false
-                setShadowLayer(4f, 0f, 1f, Color.BLACK)
+                setShadowLayer(
+                    4f, 0f, 1f,
+                        DikcizRenderedText.shadowArgb(
+                            textColorArgb,
+                        ),
+                    )
                 importantForAccessibility =
                     View.IMPORTANT_FOR_ACCESSIBILITY_NO
             },
@@ -483,22 +601,27 @@ internal fun suggestionCell(
             ).apply { topMargin = geometry.gapPx },
         )
         if (dikcizSuggestionWhyLabelVisible(
-                showWhyLabels, entry.why,
+                showWhyLabels, whyText,
             )
         ) {
             addView(
                 TextView(context).apply {
-                    text = entry.why
+                    text = whyText
                     textSize = LauncherDesignTokens.metrics(
                         LauncherSurface.FrequentWidget,
                     ).metadataSp
-                    setTextColor(Color.WHITE)
+                    setTextColor(textColorArgb)
                     gravity = Gravity.CENTER
                     maxLines = 1
                     ellipsize =
                         android.text.TextUtils.TruncateAt.END
                     includeFontPadding = false
-                    setShadowLayer(4f, 0f, 1f, Color.BLACK)
+                    setShadowLayer(
+                    4f, 0f, 1f,
+                        DikcizRenderedText.shadowArgb(
+                            textColorArgb,
+                        ),
+                    )
                     importantForAccessibility =
                         View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 },
@@ -514,3 +637,7 @@ internal fun suggestionCell(
 /** Cache entries before per-widget binding. */
 internal fun dikcizSuggestionSemanticID(index: Int): String =
     "launcher:suggestion:cache:$index"
+
+/** Shape A grid geometry (P4-T1b, section 9.3). */
+internal const val GRID_ICON_DP = 48
+internal const val GRID_LABEL_SP = 12f

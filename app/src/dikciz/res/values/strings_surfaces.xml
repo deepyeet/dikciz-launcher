@@ -119,4 +119,20 @@
     </plurals>
     <string name="dikciz_dock_recents_taskbar_description">Taskbar: recently used apps keep their place, with two smart picks and a short reason under each icon. Other dock modes are unchanged.</string>
     <string name="dikciz_dock_entry_reason_description">%1$s, %2$s</string>
+    <!-- SURF-CFG settings rows. The downgrade note is
+         part of the contract: a non-default value is
+         written to the saved config and builds that do
+         not know the key refuse that config instead of
+         ignoring it. catalogAliasesEnabled predates
+         SURF-CFG, so only pre-catalog builds refuse it. -->
+    <string name="dikciz_settings_dock_show_reasons">Show reasons under taskbar icons</string>
+    <string name="dikciz_settings_dock_show_reasons_subtitle">Short reason under each taskbar icon, also spoken with the app name. Turning this off is saved in your configuration; older builds will not accept that configuration until you turn it back on.</string>
+    <string name="dikciz_settings_search">Search</string>
+    <string name="dikciz_settings_new_install_boost">Boost new installs</string>
+    <string name="dikciz_settings_new_install_boost_subtitle">A freshly installed app is easier to find in search for its first hours and can take the last cell of a dynamic Frequent widget. Turning this off is saved in your configuration; older builds will not accept that configuration until you turn it back on.</string>
+    <string name="dikciz_settings_catalog_aliases">Everyday words for apps (experimental)</string>
+    <string name="dikciz_settings_catalog_aliases_subtitle">Search also knows some everyday words for common apps. Turning this off is saved in your configuration; only builds from before everyday words existed will not accept that configuration until you turn it back on.</string>
+    <string name="dikciz_dialog_suggestions_dynamic_ranking">Dynamic ranking (Frequent)</string>
+    <string name="dikciz_dialog_suggestions_dynamic_ranking_hint">Rank this widget by everything the launcher knows, with stable places. Off keeps today\'s suggestions ranking. Turning this on is saved in your configuration; older builds will not accept that configuration until you turn it back off.</string>
+    <string name="dikciz_settings_switch_failed">Could not save that setting.</string>
 </resources>

@@ -54,6 +54,12 @@ class DikcizSurfaceReplayGateTest {
         internal val heldOut: SurfaceSplitResult by lazy {
             DikcizSurfaceSplits.runHeldOut()
         }
+        internal val devTwelveCells: SurfaceSplitResult by lazy {
+            DikcizSurfaceSplits.runDevTwelveCells()
+        }
+        internal val shapeATwelveCells: SurfaceSplitResult by lazy {
+            DikcizSurfaceSplits.runShapeATwelveCells()
+        }
         private const val MINUTE_MS = 60_000L
         private const val DAY_MS = 24L * 60L * MINUTE_MS
     }
@@ -66,6 +72,31 @@ class DikcizSurfaceReplayGateTest {
     @Test
     fun heldOutGates() {
         assertGates(heldOut)
+    }
+
+    /**
+     * P4-T1a (NEXT-QUEUE-V3 §9.3): RP1 harness at
+     * N = 12 cells on DEV seeds. §9.3 gates G-1 to G-9;
+     * [assertGates] also asserts G-10 and G-13 from the
+     * same evaluation, so a pass here is strictly
+     * stronger than the card requires. A failure means
+     * 4 × 2, no tuning, and the 84001 split is not run.
+     */
+    @Test
+    fun devTwelveCellGates() {
+        assertGates(devTwelveCells)
+    }
+
+    /**
+     * P4-T1a evidence split (§9.3): N = 12 on seeds
+     * 84001–84010, run once for the 4 × 3 decision after
+     * DEV passed with the design frozen; later suite runs
+     * are regression replays of spent seeds, as with
+     * RP1's held-out split. 83001–83010 stay reserved.
+     */
+    @Test
+    fun shapeATwelveCellGates() {
+        assertGates(shapeATwelveCells)
     }
 
     private fun assertGates(result: SurfaceSplitResult) {
