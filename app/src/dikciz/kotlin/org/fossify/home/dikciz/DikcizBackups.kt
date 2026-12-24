@@ -857,16 +857,15 @@ internal object DikcizBackups {
                         "Invalid backup file bytes",
                     )
                 }
-                data = when {
-                    path == "config.json" ->
-                        stagedConfiguration.toString()
-                            .toByteArray(Charsets.UTF_8)
+                data = if (path == "config.json" ||
                     path.startsWith("pages/") &&
-                        path.endsWith(".json") ->
-                        transformWidgetFile(
-                            data, preRestoreWidgets, session,
-                        )
-                    else -> data
+                    path.endsWith(".json")
+                ) {
+                    transformStagedJson(
+                        data, parsed, preRestoreWidgets, session,
+                    )
+                } else {
+                    data
                 }
                 val output = File(public, path)
                 if (!output.parentFile!!.isDirectory && !output.parentFile!!.mkdirs()) DikcizNativeCommands.failure("backup_storage_failed", "Cannot stage backup file")
@@ -1008,24 +1007,29 @@ internal object DikcizBackups {
      * same keep/invalidate decision so the two never
      * disagree after restore.
      */
-    private fun transformWidgetFile(
+    private fun transformStagedJson(
         data: ByteArray,
+        parsed: DikcizBackupV3.Parsed,
         preRestore: List<Triple<String, String, Int>>,
         session: Session,
     ): ByteArray {
-        val json = runCatching {
+        var json = runCatching {
             JSONObject(data.toString(Charsets.UTF_8))
         }.getOrNull() ?: return data
-        val changed = DikcizBackupV3.invalidateProviderWidgets(
+        if (parsed.preset == DikcizBackupV3.Preset.SHARE) {
+            val live = runCatching {
+                session.store().readConfigurationDocument()
+            }.getOrNull()
+            if (live != null) {
+                json = DikcizBackupV3.mergeLiveLearning(live, json)
+            }
+        }
+        DikcizBackupV3.invalidateProviderWidgets(
             json, preRestore,
         ) { appWidgetID, provider ->
             session.hostOwns(appWidgetID, provider)
         }
-        return if (changed > 0) {
-            json.toString().toByteArray(Charsets.UTF_8)
-        } else {
-            data
-        }
+        return json.toString().toByteArray(Charsets.UTF_8)
     }
 
     // detekt: cleanup-rethrow - any restore failure must roll back before propagating

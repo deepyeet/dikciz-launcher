@@ -221,7 +221,14 @@ class DikcizBackupRestoreTest {
             assertFalse("archive leaked $marker",
                 payload.contains(marker))
         }
-        assertTrue(payload.contains("MARKER-HISTORY"))
+        val historyRow = JSONObject(payload)
+            .getJSONArray("history").getJSONObject(0)
+        assertTrue(
+            java.util.Base64.getMimeDecoder()
+                .decode(historyRow.getString("data"))
+                .toString(Charsets.UTF_8)
+                .contains("MARKER-HISTORY"),
+        )
         assertTrue(payload.contains("MARKER-DOC"))
         // Manifest is fixed IDs + counts only.
         assertTrue(payload.contains("\"id\":\"bridges\""))
@@ -236,7 +243,7 @@ class DikcizBackupRestoreTest {
             environment, JSONObject().put("preset", "share"),
         )
         val sharePayload = decryptedPayload(share.getString("path"))
-        assertFalse(sharePayload.contains("MARKER-HISTORY"))
+        assertFalse(sharePayload.contains("frecency-events"))
         assertFalse(sharePayload.contains("MARKER-DOC"))
         assertFalse(sharePayload.contains("\"bridges\""))
     }

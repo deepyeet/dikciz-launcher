@@ -573,15 +573,59 @@ internal object DikcizBackupV3 {
                 continue
             }
             rows.put(
-                if (path == "config.json") {
-                    fileRow(path, configuration.toString()
-                        .toByteArray(Charsets.UTF_8))
-                } else {
-                    JSONObject(row.toString())
+                JSONObject(row.toString()).also { copy ->
+                    val transformed = transformShareFileData(
+                        path,
+                        decodeBase64(row.getString("data")),
+                    )
+                    if (transformed != null) {
+                        copy.put(
+                            "sha256",
+                            DikcizBackupCodec.digest(transformed),
+                        ).put(
+                            "data",
+                            Base64.getEncoder()
+                                .encodeToString(transformed),
+                        )
+                    }
                 },
             )
         }
         return rows
+    }
+
+    /**
+     * On-disk config.json is not the expanded configuration
+     * document (pages are identifier strings there), so file
+     * rows are filtered in their own shape: learning keys
+     * and widget state stripped wherever they appear.
+     */
+    fun transformShareFileData(
+        path: String,
+        data: ByteArray,
+    ): ByteArray? {
+        if (path != "config.json" &&
+            !(path.startsWith("pages/") && path.endsWith(".json"))
+        ) {
+            return null
+        }
+        val json = runCatching {
+            JSONObject(data.toString(Charsets.UTF_8))
+        }.getOrNull() ?: return null
+        val filtered = shareConfiguration(json)
+        return filtered.toString().toByteArray(Charsets.UTF_8)
+    }
+
+    fun transformFullFileData(
+        path: String,
+        data: ByteArray,
+    ): ByteArray? {
+        if (path != "config.json") return null
+        val json = runCatching {
+            JSONObject(data.toString(Charsets.UTF_8))
+        }.getOrNull() ?: return null
+        return fullConfiguration(json).toString()
+            .toByteArray(Charsets.UTF_8)
     }
 
     fun fullFiles(
@@ -593,11 +637,21 @@ internal object DikcizBackupV3 {
             val row = files.getJSONObject(index)
             val path = row.getString("path")
             rows.put(
-                if (path == "config.json") {
-                    fileRow(path, configuration.toString()
-                        .toByteArray(Charsets.UTF_8))
-                } else {
-                    JSONObject(row.toString())
+                JSONObject(row.toString()).also { copy ->
+                    val transformed = transformFullFileData(
+                        path,
+                        decodeBase64(row.getString("data")),
+                    )
+                    if (transformed != null) {
+                        copy.put(
+                            "sha256",
+                            DikcizBackupCodec.digest(transformed),
+                        ).put(
+                            "data",
+                            Base64.getEncoder()
+                                .encodeToString(transformed),
+                        )
+                    }
                 },
             )
         }

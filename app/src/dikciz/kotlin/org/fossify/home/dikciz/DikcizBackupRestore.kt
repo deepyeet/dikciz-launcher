@@ -207,6 +207,37 @@ internal object DikcizBackupRestore {
                     }
                 }
         }
+        // Inline HTML widget state in page definitions: the
+        // shared layout carries none, so live state by widget
+        // ID is merged into staged page files.
+        val liveConfig = runCatching {
+            val file = File(liveRoot, "config.json")
+            if (file.isFile) {
+                JSONObject(file.readText(Charsets.UTF_8))
+            } else {
+                null
+            }
+        }.getOrNull()
+        val stagedPages = File(stagedRoot, "pages")
+        if (liveConfig != null && stagedPages.isDirectory) {
+            stagedPages.walkTopDown()
+                .filter { it.isFile && it.name.endsWith(".json") }
+                .forEach { staged ->
+                    val json = runCatching {
+                        JSONObject(staged.readText(Charsets.UTF_8))
+                    }.getOrNull() ?: return@forEach
+                    val merged = DikcizBackupV3.mergeLiveLearning(
+                        liveConfig, json,
+                    )
+                    if (merged.toString() != json.toString()) {
+                        DikcizAtomicFiles.write(
+                            staged,
+                            merged.toString()
+                                .toByteArray(Charsets.UTF_8),
+                        )
+                    }
+                }
+        }
         for (rootName in listOf("widget-library", "wallpapers")) {
             val liveDir = File(liveRoot, rootName)
             if (!liveDir.isDirectory) continue
