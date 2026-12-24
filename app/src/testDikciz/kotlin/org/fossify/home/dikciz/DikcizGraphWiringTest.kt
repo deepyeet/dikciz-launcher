@@ -1124,13 +1124,19 @@ class DikcizGraphWiringTest {
 
     @Test
     fun appInfoBetweenOwnerStartsFormsNoLink() {
-        // R2-1 / A-2 seam: the production decision every
-        // DikcizAppActionRunner caller traverses
+        // R2-1/R3-1 / A-2 seam: the production decision
+        // every DikcizAppActionRunner caller traverses
         // (typed action, TYPE_APP_ACTION, UI), with its
         // default notify into the registered wiring —
-        // not a direct hooks-registry call. An AppInfo
-        // start between owner A and owner C must form no
-        // A->C link; a rejected AppInfo (nothing
+        // not a direct hooks-registry call. Notify fires
+        // on accepted start, before awaitOutcome, so it
+        // covers every outcome an accepted AppInfo/
+        // Uninstall start can report — including the
+        // pass-throughs the old outcome-keyed hook
+        // missed (launch_unverified, launch_not_observed,
+        // device_locked). An AppInfo start between owner
+        // A and owner C must form no A->C link; a
+        // rejected AppInfo (start throws, nothing
         // started) must not end the session either, so
         // the control link does form.
         var notified = 0
@@ -1138,25 +1144,54 @@ class DikcizGraphWiringTest {
             DikcizAppActionOutcome.APP_INFO_OPENED,
             DikcizAppActionOutcome.APP_INFO_REQUESTED,
             DikcizAppActionOutcome.UNINSTALL_REQUESTED,
+            // R3-1 pass-through outcomes: accepted start,
+            // observation unverified / not observed /
+            // device locked.
+            DikcizActivityLaunches.UNVERIFIED,
+            DikcizActivityLaunches.NOT_OBSERVED,
+            DikcizActivityLaunches.LOCKED,
         )) {
-            DikcizAppActionSession.notifyIfSessionEnding(
-                outcome,
-            ) { notified += 1 }
+            val order = mutableListOf<String>()
+            val accepted = DikcizAppActionSession
+                .notifyOnAcceptedStart(
+                    start = {
+                        order += "start"
+                        outcome
+                    },
+                    notify = {
+                        order += "notify"
+                        notified += 1
+                    },
+                )
+            // Notify already fired when the seam returns;
+            // production calls awaitOutcome only after
+            // this point, so no outcome awaitOutcome can
+            // return is reported before the session ends.
+            assertEquals(listOf("start", "notify"), order)
+            order += "await:$accepted"
+            assertEquals(
+                listOf("start", "notify", "await:$outcome"),
+                order,
+            )
         }
-        assertEquals(3, notified)
-        for (outcome in listOf(
-            DikcizAppActionOutcome.ANDROID_REJECTED,
-            DikcizAppActionOutcome.UNINSTALL_NOT_PERMITTED,
-            DikcizAppActionOutcome.TARGET_UNAVAILABLE,
-            DikcizAppActionOutcome.SHORTCUT_ADDED,
-            DikcizAppActionOutcome.FORCE_STOPPED,
-            DikcizAppActionOutcome.LAUNCHED,
-        )) {
-            DikcizAppActionSession.notifyIfSessionEnding(
-                outcome,
-            ) { notified += 1 }
+        assertEquals(6, notified)
+        // Rejected start: throws out of the seam,
+        // notifies nothing (ANDROID_REJECTED /
+        // TARGET_UNAVAILABLE in production;
+        // UNINSTALL_NOT_PERMITTED never reaches a start).
+        try {
+            DikcizAppActionSession.notifyOnAcceptedStart(
+                start = {
+                    throw IllegalStateException("rejected")
+                },
+                notify = { notified += 1 },
+            )
+            fail("rejected start must propagate")
+        } catch (rejected: IllegalStateException) {
+            // Expected: session survives a rejected start.
+            assertEquals("rejected", rejected.message)
         }
-        assertEquals(3, notified)
+        assertEquals(6, notified)
 
         val wiring = wiring()
         DikcizGraphSessionHooks.register(wiring)
@@ -1177,9 +1212,11 @@ class DikcizGraphWiringTest {
         val evidenceBefore = gammaEvidence(t0 + 400_000)
         assertTrue(evidenceBefore > 0.0)
         launch(wiring, a, t0 + 500_000)
-        DikcizAppActionSession.notifyIfSessionEnding(
-            DikcizAppActionOutcome.APP_INFO_OPENED,
-        )
+        // Accepted AppInfo start, default notify; the
+        // outcome awaitOutcome later returns (opened,
+        // requested, or a pass-through above) is
+        // irrelevant — the session already ended.
+        DikcizAppActionSession.notifyOnAcceptedStart { }
         launch(wiring, c, t0 + 560_000)
         val evidenceAfterAppInfo = gammaEvidence(t0 + 560_000)
         assertTrue(
@@ -1190,9 +1227,15 @@ class DikcizGraphWiringTest {
         // Control: rejected AppInfo starts nothing, the
         // session survives, and A->C evidence grows.
         launch(wiring, a, t0 + 640_000)
-        DikcizAppActionSession.notifyIfSessionEnding(
-            DikcizAppActionOutcome.ANDROID_REJECTED,
-        )
+        try {
+            DikcizAppActionSession.notifyOnAcceptedStart {
+                throw IllegalStateException("rejected")
+            }
+            fail("rejected start must propagate")
+        } catch (rejected: IllegalStateException) {
+            // Expected: session survives a rejected start.
+            assertEquals("rejected", rejected.message)
+        }
         launch(wiring, c, t0 + 700_000)
         assertTrue(
             gammaEvidence(t0 + 700_000) >
@@ -1202,11 +1245,13 @@ class DikcizGraphWiringTest {
 
     @Test
     fun appActionSessionHookIsCentralInRunner() {
-        // R2-1 source pins (no Robolectric in this
+        // R2-1/R3-1 source pins (no Robolectric in this
         // suite): the hook lives in the runner every
-        // caller funnels through, the typed-action
-        // duplicate is gone, and both work-profile
-        // starts notify on success (3 notify sites in
+        // caller funnels through, on accepted start
+        // before awaitOutcome, with no outcome-keyed
+        // post-hoc check left; the typed-action
+        // duplicate is gone; both work-profile starts
+        // notify on success (3 notify sites in
         // AppMenuHost: shortcut + work AppInfo +
         // work uninstall).
         fun source(name: String): String {
@@ -1222,11 +1267,37 @@ class DikcizGraphWiringTest {
                 ?.readText()
                 ?: error("source not found: $name")
         }
-        assertTrue(
-            source("DikcizAppActions.kt").contains(
-                "DikcizAppActionSession" +
-                    ".notifyIfSessionEnding(outcome)",
-            ),
+        val appActions = source("DikcizAppActions.kt")
+        // Accepted-start seam wraps the Android start,
+        // and awaitOutcome runs only after it returns:
+        // notify-before-await, outcome-independent.
+        val seam =
+            appActions.indexOf(".notifyOnAcceptedStart {")
+        val androidStart =
+            appActions.indexOf("DikcizActivityLaunches.start(")
+        val await = appActions.indexOf("launch.awaitOutcome()")
+        assertTrue(seam in 0 until androidStart)
+        assertTrue(androidStart < await)
+        // No outcome-keyed hook remains to drift from
+        // the pass-through outcomes again.
+        assertFalse(appActions.contains("notifyIfSessionEnding"))
+        assertFalse(
+            appActions.contains("SESSION_ENDING_OUTCOMES"),
+        )
+        // startAndroidActivity is AppInfo/Uninstall
+        // only: definition + exactly its two callers,
+        // so the unconditional accepted-start notify
+        // cannot fire for Launch/AddShortcut/ForceStop.
+        assertEquals(
+            2,
+            appActions
+                .split("startAndroidActivity(intent)")
+                .size - 1,
+        )
+        assertEquals(
+            1,
+            appActions
+                .split("fun startAndroidActivity").size - 1,
         )
         assertFalse(
             source("DikcizAutomationRuntime.kt")

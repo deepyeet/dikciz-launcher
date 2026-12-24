@@ -22,7 +22,9 @@ internal object DikcizActivityLaunches {
     const val LAUNCHED = "launched"
     const val UNVERIFIED = "launch_unverified"
     const val NOT_OBSERVED = "launch_not_observed"
-    private const val LOCKED = "device_locked"
+    // Not private: R3-1 test pins this accepted-start
+    // pass-through outcome by name.
+    const val LOCKED = "device_locked"
     private const val TIMEOUT_MILLISECONDS = 5_000L
     private const val POLL_MILLISECONDS = 100L
     private const val STABLE_MILLISECONDS = 300L
