@@ -132,6 +132,9 @@ internal object DikcizFindMatcher {
         // Short element id matches the full foreground form only;
         // stripping the prefix from an arbitrary query would let
         // "<fg>:id/com.other:id/send" match a foreign id (A4).
+        // A short id never contains ':' or '/', so an element id
+        // that does is a foreign full id: equality only.
+        if (elementViewId.any { it == ':' || it == '/' }) return false
         val prefix = foregroundPackage?.let { "$it:id/" } ?: return false
         return query == prefix + elementViewId
     }

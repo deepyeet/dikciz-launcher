@@ -349,8 +349,10 @@ internal object DikcizCompactSnapshot {
             digest.update(tuple(listOf(value)).toByteArray(Charsets.UTF_8))
         }
         field(FINGERPRINT_VERSION)
-        field(boundedApp(app))
-        field(boundedWindow(window))
+        // Null vs empty stays distinct for direct callers;
+        // render/service normalize empty to null on both sides.
+        field(app?.let { boundedApp(it) ?: "" })
+        field(window?.let { boundedWindow(it) ?: "" })
         field(sourceComplete.toString())
         field(all.size.toString())
         tuples.forEach { digest.update(it.toByteArray(Charsets.UTF_8)) }

@@ -162,7 +162,10 @@ class DikcizCompactSnapshotTest {
         val wire = answer.toString()
         assertFalse(wire.contains(marker))
         assertFalse(wire.contains("987654"))
-        assertFalse(wire.contains(marker.length.toString()))
+        // Length non-leak: the only marker is the boolean and
+        // the fingerprint stays fixed-width (a substring check
+        // for the length digits would false-positive on hex).
+        assertEquals(32, answer.getString("fingerprint").length)
     }
 
     @Test
