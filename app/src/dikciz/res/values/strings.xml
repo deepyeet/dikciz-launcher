@@ -304,8 +304,6 @@
     <string name="dikciz_appearance_reset">Reset appearance</string>
     <string name="dikciz_appearance_widget_title">Appearance: %1$s</string>
     <string name="dikciz_appearance_widget_default_title">New widget default appearance</string>
-    <string name="dikciz_settings_appearance">Appearance defaults</string>
-    <string name="dikciz_settings_dock">Dock</string>
     <string name="dikciz_settings_dock_mode">Dock mode: %1$s</string>
     <string name="dikciz_settings_dock_mode_title">Dock mode</string>
     <string name="dikciz_picker_option_selected">%1$s, selected</string>
@@ -331,8 +329,6 @@
     <string name="dikciz_font_monospace">Monospace</string>
     <string name="dikciz_font_cursive">Cursive</string>
     <string name="dikciz_notification_listener_name">Frecency automation notifications</string>
-    <string name="dikciz_settings_automation">Automation</string>
-    <string name="dikciz_settings_automation_button">Manage Android automation access</string>
     <string name="dikciz_automation_title">Android automation</string>
     <string name="dikciz_automation_message">Edit policies and subscriptions under /sdcard/Frecency/automation. Android still requires these system permissions to be granted here.</string>
     <string name="dikciz_automation_full_access_setup">Set up full device access</string>

@@ -508,6 +508,7 @@ class DikcizChromeTest {
             DikcizDockRowState.publish(
                 DikcizDockMode.Predictive,
                 listOf("com.example.maps", "", "com.example.chat"),
+                DikcizLearnedEpoch.current(),
             )
             assertEquals(
                 setOf("com.example.maps", "com.example.chat"),
@@ -516,6 +517,7 @@ class DikcizChromeTest {
             DikcizDockRowState.publish(
                 DikcizDockMode.Recents,
                 listOf("com.example.maps"),
+                DikcizLearnedEpoch.current(),
             )
             assertEquals(
                 emptySet<String>(),
@@ -536,6 +538,7 @@ class DikcizChromeTest {
                     "com.example.chat/.Main",
                     "com.example.maps/.Main",
                 ),
+                DikcizLearnedEpoch.current(),
             )
             assertEquals(
                 DikcizDockMode.Predictive,
@@ -560,6 +563,7 @@ class DikcizChromeTest {
             DikcizDockRowState.publishDisplayed(
                 DikcizDockMode.Static,
                 listOf("com.example.maps/.Main"),
+                DikcizLearnedEpoch.current(),
             )
             assertEquals(
                 emptyList<String>(),

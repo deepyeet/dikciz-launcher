@@ -127,7 +127,6 @@
          SURF-CFG, so only pre-catalog builds refuse it. -->
     <string name="dikciz_settings_dock_show_reasons">Show reasons under taskbar icons</string>
     <string name="dikciz_settings_dock_show_reasons_subtitle">Short reason under each taskbar icon, also spoken with the app name. Turning this off is saved in your configuration; older builds will not accept that configuration until you turn it back on.</string>
-    <string name="dikciz_settings_search">Search</string>
     <string name="dikciz_settings_new_install_boost">Boost new installs</string>
     <string name="dikciz_settings_new_install_boost_subtitle">A freshly installed app is easier to find in search for its first hours and can take the last cell of a dynamic Frequent widget. Turning this off is saved in your configuration; older builds will not accept that configuration until you turn it back on.</string>
     <string name="dikciz_settings_catalog_aliases">Everyday words for apps (experimental)</string>

@@ -46,7 +46,8 @@ internal fun DikcizHomeActivity.pruneDisplayedPackage(packageName: String) {
         lastFrecencyScores, lastFrecencyPins,
     )
     DikcizFrequentOrderCache.invalidatePackage(packageName)
-    DikcizDockRowState.invalidatePackage(packageName)
+    val prunedEpoch =
+        DikcizDockRowState.invalidatePackage(packageName)
     // Surface state prunes with the displayed row (CT-4);
     // the guarded refresh that follows refills the slot.
     DikcizSurfaceStateHolder.prunePackage(
@@ -54,7 +55,9 @@ internal fun DikcizHomeActivity.pruneDisplayedPackage(packageName: String) {
     )
     runCatching {
         dockExecutor.execute {
-            DikcizDockRowState.persist(applicationContext)
+            DikcizDockRowState.persist(
+                applicationContext, prunedEpoch,
+            )
         }
     }
     displayedCategoryOrder.keys.toList().forEach { key ->
@@ -421,7 +424,14 @@ internal fun DikcizHomeActivity.notifyHtmlWidgetsPackageChange() {
  * (drawer shortcut extra) opens fresh. Cold start is
  * a no-op: nothing is open yet.
  */
-internal fun DikcizHomeActivity.resetSurfacesForHomeReturn() {
+internal fun DikcizHomeActivity.resetSurfacesForHomeReturn(
+    closeSettingsHost: Boolean = false,
+) {
+    // B2: only a Home intent closes settings. This also runs
+    // on every onStart (return from Android Settings / grant
+    // / recents), where the dialog + host must survive so
+    // the way back is not lost.
+    if (closeSettingsHost) settingsHostHolder?.closeFromHome()
     if (appDrawerInitialized() && appDrawer.isOpen) {
         closeAppDrawer()
     } else if (appDrawerInitialized()) {

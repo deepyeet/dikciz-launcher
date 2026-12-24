@@ -519,18 +519,27 @@ internal object DikcizSurfaceStateStore {
  * the last change. Scheduler and writer are injected so
  * the timing is a unit test with a fake clock; production
  * schedules on the main handler and writes on the dock
- * executor.
+ * executor. The learned epoch captured at offer rides
+ * the pending state to the writer, which re-checks it
+ * when the executor write actually runs (P3a re-review
+ * B1): cancelling here only drops unstarted work.
  */
 internal class DikcizSurfaceWriteDebouncer(
     private val schedule: (delayMs: Long, action: () -> Unit) -> () -> Unit,
-    private val write: (DikcizSurfaceStateStore.State) -> Unit,
+    private val write: (
+        DikcizSurfaceStateStore.State, Long,
+    ) -> Unit,
 ) {
     private var cancelPending: (() -> Unit)? = null
-    private var pending: DikcizSurfaceStateStore.State? = null
+    private var pending:
+        Pair<DikcizSurfaceStateStore.State, Long>? = null
 
     @Synchronized
-    fun offer(state: DikcizSurfaceStateStore.State) {
-        pending = state
+    fun offer(
+        state: DikcizSurfaceStateStore.State,
+        capturedEpoch: Long,
+    ) {
+        pending = state to capturedEpoch
         cancelPending?.invoke()
         cancelPending = schedule(DELAY_MS) {
             val toWrite = synchronized(this) {
@@ -539,8 +548,16 @@ internal class DikcizSurfaceWriteDebouncer(
                 cancelPending = null
                 current
             }
-            toWrite?.let(write)
+            toWrite?.let { (state, epoch) -> write(state, epoch) }
         }
+    }
+
+    /** Drop any pending write (reset learned history, B1). */
+    @Synchronized
+    fun cancel() {
+        pending = null
+        cancelPending?.invoke()
+        cancelPending = null
     }
 
     companion object {

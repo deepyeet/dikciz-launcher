@@ -214,6 +214,7 @@ class DikcizHomeReturnBugBundleTest {
                 "com.gigsky.app/.Main",
                 "com.google.maps/.Main",
             ),
+            DikcizLearnedEpoch.current(),
         )
         DikcizDockRowState
             .invalidatePackage("com.gigsky.app")
