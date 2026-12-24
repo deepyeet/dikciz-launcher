@@ -34,6 +34,8 @@ internal data class ReplayContext(
     val foregroundPackage: String?,
     val recentTransitions: List<ReplayTransitionEdge>,
     val appStates: Map<String, ReplayAppState>,
+    /** AG-W1: every launch (package, atMin), in order. */
+    val launchHistory: List<Pair<String, Int>> = emptyList(),
 )
 
 internal data class ReplayResult(
@@ -77,6 +79,7 @@ internal class DikcizSearchEvalReplay(
         var lastEventMin = Int.MIN_VALUE
         var lastLaunched: String? = null
         var foreground: String? = null
+        val launchHistory = mutableListOf<Pair<String, Int>>()
 
         fun refreshScores(nowMin: Int) {
             for ((pkg, state) in states) {
@@ -137,6 +140,7 @@ internal class DikcizSearchEvalReplay(
                     )
                     lastLaunched = pkg
                     foreground = pkg
+                    launchHistory.add(pkg to event.atMin)
                     refreshScores(event.atMin)
                 }
                 "setForeground" -> foreground = event.packageName
@@ -149,6 +153,7 @@ internal class DikcizSearchEvalReplay(
                         foregroundPackage = foreground,
                         recentTransitions = transitions.toList(),
                         appStates = states.toMap(),
+                        launchHistory = launchHistory.toList(),
                     )
                     val ranked = adapter.rankAppsWithContext(
                         context,
@@ -188,6 +193,7 @@ internal class DikcizSearchEvalReplay(
                         foregroundPackage = foreground,
                         recentTransitions = transitions.toList(),
                         appStates = states.toMap(),
+                        launchHistory = launchHistory.toList(),
                     )
                     val bar = adapter.rankBarSnapshot(
                         context,

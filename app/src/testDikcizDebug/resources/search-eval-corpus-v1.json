@@ -3718,11 +3718,11 @@
     "allStepAssertionsPass": true
    },
    "baselineExpectation": {
-    "status": "KNOWN_FAIL",
-    "reason": "baseline ignores transitions; KeePassDX frecency prior keeps it above 1Password",
-    "targetAdd": "P5b-Add3"
+    "status": "PASS",
+    "reason": "AG-W1 graph prior real in replay adapter: Slack anchor lifts 1Password over KeePassDX",
+    "targetAdd": null
    },
-   "gateClass": "P5B_GATE",
+   "gateClass": "BLOCKING_NOW",
    "jsParityRequired": false,
    "replay": {
     "barSize": 5,
@@ -3840,7 +3840,7 @@
    },
    "baselineExpectation": {
     "status": "KNOWN_FAIL",
-    "reason": "baseline ignores transitions; Gallery frecency alone below bar cut",
+    "reason": "AG-W1 graph is search-only; bar snapshot does not consume it, Gallery frecency alone below bar cut",
     "targetAdd": "P5b-Add3"
    },
    "gateClass": "P5B_GATE",
@@ -3966,7 +3966,7 @@
    },
    "baselineExpectation": {
     "status": "KNOWN_FAIL",
-    "reason": "baseline ignores transitions; Notion frecency prior keeps it above Spotify on oti (text 53 vs 52)",
+    "reason": "AG-W1 graph prior real but capped at 6 inside prior 12; Notion frecency prior still keeps it above Spotify on oti (text 53 vs 52)",
     "targetAdd": "P5b-Add3"
    },
    "gateClass": "P5B_GATE",
