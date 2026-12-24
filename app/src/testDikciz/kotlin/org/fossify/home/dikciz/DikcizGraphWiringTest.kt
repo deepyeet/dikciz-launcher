@@ -183,11 +183,19 @@ class DikcizGraphWiringTest {
         launch(wiring, b, t0 + 60_000)
         // Anchor is B (last own start); A is co-open.
         val snapshot = prepare(wiring, t0 + 120_000)
-        assertTrue((snapshot.graphByKey[a] ?: 0.0) > 0.0)
-        // 31 minutes later A falls out of the window and
-        // the anchor is stale: no graph value at all.
+        assertTrue(
+            "graphByKey=${snapshot.graphByKey}",
+            (snapshot.graphByKey[a] ?: 0.0) > 0.0,
+        )
+        // 31 minutes later the anchor is stale (>15 min)
+        // but B is still co-open (<=30 min from its start
+        // at +1 min): only the co-open part remains.
         val stale = prepare(wiring, t0 + 31 * 60_000)
-        assertTrue(stale.graphByKey.isEmpty())
+        assertTrue((stale.graphByKey[b] ?: 0.0) > 0.0)
+        assertFalse(stale.graphByKey.containsKey(a))
+        // Past 30 min from every start: nothing.
+        val gone = prepare(wiring, t0 + 32 * 60_000)
+        assertTrue(gone.graphByKey.isEmpty())
     }
 
     @Test
@@ -229,11 +237,16 @@ class DikcizGraphWiringTest {
         }
         val snapshot = prepare(wiring, t0 + 10_000)
         assertTrue(
+            "query=${snapshot.queryAffinities("alp")}",
             (snapshot.queryAffinities("alp")[a] ?: 0.0) > 0.0,
         )
         assertTrue(snapshot.queryAffinities("bet").isEmpty())
         wiring.flush(t0 + 20_000)
-        assertFalse(files.query!!.contains("alpha"))
+        // The query text itself is never stored; only
+        // hashed prefixes (the target key legitimately
+        // contains the package name).
+        assertFalse(files.query!!.contains("\"alp\""))
+        assertFalse(files.query!!.contains("\"alpha\""))
         wiring.applyFlags(GraphFlags.OFF, t0 + 30_000)
         assertNull(files.query)
         assertTrue(key.deleted)
@@ -300,6 +313,7 @@ class DikcizGraphWiringTest {
                 "beta", b, LaunchOrigin.OWNER, t0 + index,
             )
         }
+        launch(wiring, a, t0 + 390_000)
         // Demote: picks gone, graph stays.
         wiring.clearPicks(b, t0 + 400_000)
         var snapshot = prepare(wiring, t0 + 400_000)
@@ -337,8 +351,12 @@ class DikcizGraphWiringTest {
         wiring.applyFlags(
             GraphFlags(true, false, false), t0 + 240_000,
         )
+        launch(wiring, a, t0 + 230_000)
         val snapshot = prepare(wiring, t0 + 240_000)
-        assertTrue((snapshot.graphByKey[b] ?: 0.0) > 0.0)
+        assertTrue(
+            "graphByKey=${snapshot.graphByKey}",
+            (snapshot.graphByKey[b] ?: 0.0) > 0.0,
+        )
         assertTrue(files.graph != null)
     }
 
@@ -422,8 +440,12 @@ class DikcizGraphWiringTest {
             launch(wiring, a, t0 + index * 120_000)
             launch(wiring, workB, t0 + index * 120_000 + 60_000)
         }
+        launch(wiring, a, t0 + 390_000)
         val snapshot = prepare(wiring, t0 + 400_000)
-        assertTrue((snapshot.graphByKey[workB] ?: 0.0) > 0.0)
+        assertTrue(
+            "graphByKey=${snapshot.graphByKey}",
+            (snapshot.graphByKey[workB] ?: 0.0) > 0.0,
+        )
         assertFalse(snapshot.graphByKey.containsKey(b))
     }
 

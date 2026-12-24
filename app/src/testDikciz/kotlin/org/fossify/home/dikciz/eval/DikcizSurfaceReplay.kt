@@ -7,7 +7,11 @@ import kotlin.math.sqrt
 import org.fossify.home.dikciz.DikcizAppSignals
 import org.fossify.home.dikciz.DikcizContextBoost
 import org.fossify.home.dikciz.DikcizDockMode
+import org.fossify.home.dikciz.DikcizAppGraphEngine
 import org.fossify.home.dikciz.DikcizDockRanking
+import org.fossify.home.dikciz.DikcizGraphFollow
+import org.fossify.home.dikciz.DikcizGraphLaunchPolicy
+import org.fossify.home.dikciz.LaunchOrigin
 import org.fossify.home.dikciz.DikcizDockUsageSample
 import org.fossify.home.dikciz.DikcizFrecencyConfiguration
 import org.fossify.home.dikciz.DikcizFrecencyScoring
@@ -89,6 +93,9 @@ internal enum class SurfaceDesign {
     NAIVE,
     SHIPPED,
     FRECENCY_ONLY,
+
+    /** AG-W2: DESIGN with graph follow replacing today's. */
+    GRAPH,
 }
 
 internal data class SurfaceReplayOptions(
@@ -120,8 +127,11 @@ internal data class SurfaceSnapshot(
     /** Launch counts of install-schedule apps, for G-10. */
     val installLaunches: Map<String, Int>,
 ) {
-    fun utility(weights: SurfaceWeights): Map<String, Double> =
-        signals.mapValues { (pkg, signal) ->
+    fun utility(
+        weights: SurfaceWeights,
+        signalsOverride: Map<String, SurfaceSignal>? = null,
+    ): Map<String, Double> =
+        (signalsOverride ?: signals).mapValues { (pkg, signal) ->
             DikcizSurfaceSignals.utility(
                 signal,
                 weights,
@@ -408,6 +418,9 @@ private data class SurfaceCommitResult(
     val protectedApps: List<String> = emptyList(),
     val taskbarWeights: SurfaceWeights = SurfaceWeights.TASKBAR,
     val frequentWeights: SurfaceWeights = SurfaceWeights.FREQUENT,
+    /** AG-W2 graph signals/evidence for the label audit. */
+    val graphSignals: Map<String, SurfaceSignal>? = null,
+    val graphEvidence: Map<String, Double> = emptyMap(),
 )
 
 internal object DikcizSurfaceReplay {
@@ -429,6 +442,7 @@ internal object DikcizSurfaceReplay {
     ): SurfaceTraceMetrics {
         var taskbarState: TaskbarState? = null
         var frequentState: FrequentState? = null
+        val graphEngine = DikcizAppGraphEngine()
         val ownHistory = mutableListOf<DikcizLaunchEvent>()
         var lastOwnPackage: String? = null
 
@@ -457,11 +471,19 @@ internal object DikcizSurfaceReplay {
         frames.forEachIndexed { commitIndex, frame ->
             val snapshot = frame.snapshot
             val result = when (design) {
-                SurfaceDesign.DESIGN, SurfaceDesign.FRECENCY_ONLY -> {
-                    val weights = if (design == SurfaceDesign.DESIGN) {
+                SurfaceDesign.DESIGN, SurfaceDesign.FRECENCY_ONLY,
+                SurfaceDesign.GRAPH -> {
+                    val weights = if (design != SurfaceDesign.FRECENCY_ONLY) {
                         options.taskbarWeights to options.frequentWeights
                     } else {
                         FRECENCY_ONLY_WEIGHTS to FRECENCY_ONLY_WEIGHTS
+                    }
+                    val graphSignals = if (
+                        design == SurfaceDesign.GRAPH
+                    ) {
+                        graphSignalsFor(frame, graphEngine)
+                    } else {
+                        null
                     }
                     val committed = commitDesign(
                         frame,
@@ -470,6 +492,8 @@ internal object DikcizSurfaceReplay {
                         weights.second,
                         taskbarState,
                         frequentState,
+                        graphSignals?.first,
+                        graphSignals?.second ?: emptyMap(),
                     )
                     taskbarState = committed.first
                     frequentState = committed.second
@@ -495,7 +519,8 @@ internal object DikcizSurfaceReplay {
             }
             maxCounted = max(maxCounted, result.countedChanges)
             if (design == SurfaceDesign.DESIGN ||
-                design == SurfaceDesign.FRECENCY_ONLY
+                design == SurfaceDesign.FRECENCY_ONLY ||
+                design == SurfaceDesign.GRAPH
             ) {
                 protectedCommits += 1
                 if (bar.filterNotNull().containsAll(result.protectedApps)) {
@@ -533,7 +558,8 @@ internal object DikcizSurfaceReplay {
 
             if (options.labelAudit &&
                 (design == SurfaceDesign.DESIGN ||
-                    design == SurfaceDesign.FRECENCY_ONLY)
+                    design == SurfaceDesign.FRECENCY_ONLY ||
+                    design == SurfaceDesign.GRAPH)
             ) {
                 val audit = auditLabels(frame, options, result)
                 labelsChecked += audit.first
@@ -559,6 +585,18 @@ internal object DikcizSurfaceReplay {
                 onBar -> DikcizLaunchSource.Dock
                 onFrequent -> DikcizLaunchSource.Suggestion
                 else -> DikcizLaunchSource.Search
+            }
+            if (design == SurfaceDesign.GRAPH) {
+                val weight = DikcizGraphLaunchPolicy.weight(
+                    source, LaunchOrigin.OWNER,
+                )
+                if (weight != null) {
+                    graphEngine.recordLaunch(
+                        "$launched/.Main",
+                        snapshot.timeMs,
+                        weight,
+                    )
+                }
             }
             ownHistory += DikcizLaunchEvent(
                 packageName = launched,
@@ -596,6 +634,43 @@ internal object DikcizSurfaceReplay {
 
     private val FRECENCY_ONLY_WEIGHTS = SurfaceWeights(1.0, 0.0, 0.0, 0.0)
 
+    /**
+     * AG-W2 signals for one frame: graph follow replaces
+     * today's follow for every eligible app, no co-open.
+     */
+    private fun graphSignalsFor(
+        frame: SurfaceFrame,
+        engine: DikcizAppGraphEngine,
+    ): Pair<Map<String, SurfaceSignal>, Map<String, Double>> {
+        val snapshot = frame.snapshot
+        val anchor = snapshot.anchor
+        val anchorAge = anchor?.let {
+            snapshot.timeMs - (snapshot.lastUsedAllMs[it]
+                ?: snapshot.timeMs)
+        } ?: Long.MAX_VALUE
+        val evidence = mutableMapOf<String, Double>()
+        val signals = snapshot.signals.mapValues { (pkg, signal) ->
+            var follow = 0.0
+            var direct = 0.0
+            if (anchor != null && pkg != anchor) {
+                direct = engine.nextEvidence(
+                    "$pkg/.Main", "$anchor/.Main",
+                    snapshot.timeMs,
+                )
+                val affinity = engine.graphAffinity(
+                    "$pkg/.Main", "$anchor/.Main",
+                    emptyList(), snapshot.timeMs,
+                )
+                follow = DikcizGraphFollow.signal(
+                    affinity, direct, anchorAge,
+                )
+            }
+            evidence[pkg] = direct
+            signal.copy(follow = follow)
+        }
+        return signals to evidence
+    }
+
     private fun commitDesign(
         frame: SurfaceFrame,
         options: SurfaceReplayOptions,
@@ -603,6 +678,8 @@ internal object DikcizSurfaceReplay {
         frequentWeights: SurfaceWeights,
         taskbarState: TaskbarState?,
         frequentState: FrequentState?,
+        graphSignals: Map<String, SurfaceSignal>? = null,
+        graphEvidence: Map<String, Double> = emptyMap(),
     ): Triple<TaskbarState, FrequentState, SurfaceCommitResult> {
         val snapshot = frame.snapshot
         val taskbar = DikcizTaskbarRanker.commit(
@@ -612,7 +689,9 @@ internal object DikcizSurfaceReplay {
                 pins = options.pins,
                 eligible = snapshot.eligible,
                 lastUsedMs = snapshot.lastUsedMs,
-                utility = snapshot.utility(taskbarWeights),
+                utility = snapshot.utility(
+                    taskbarWeights, graphSignals,
+                ),
                 frecencyRank = snapshot.frecencyRank,
                 fresh = frame.fresh,
             ),
@@ -636,7 +715,9 @@ internal object DikcizSurfaceReplay {
                 pins = frequentPins,
                 eligible = snapshot.eligible,
                 taskbarVisible = barVisible,
-                utility = snapshot.utility(frequentWeights),
+                utility = snapshot.utility(
+                    frequentWeights, graphSignals,
+                ),
                 frecencyRank = snapshot.frecencyRank,
                 lastUsedMs = snapshot.lastUsedAllMs,
                 newInstall = newInstall,
@@ -660,6 +741,8 @@ internal object DikcizSurfaceReplay {
                 protectedApps = taskbar.protectedApps,
                 taskbarWeights = taskbarWeights,
                 frequentWeights = frequentWeights,
+                graphSignals = graphSignals,
+                graphEvidence = graphEvidence,
             ),
         )
     }
@@ -788,8 +871,13 @@ internal object DikcizSurfaceReplay {
         val snapshot = frame.snapshot
         val shown = (result.bar + result.frequent)
             .filterNotNull().toSet()
-        val taskbarUtility = snapshot.utility(result.taskbarWeights)
-        val frequentUtility = snapshot.utility(result.frequentWeights)
+        val auditSignals = result.graphSignals ?: snapshot.signals
+        val taskbarUtility = snapshot.utility(
+            result.taskbarWeights, result.graphSignals,
+        )
+        val frequentUtility = snapshot.utility(
+            result.frequentWeights, result.graphSignals,
+        )
         val cutTaskbar = snapshot.eligible
             .filter { it !in shown }
             .maxOfOrNull { taskbarUtility[it] ?: 0.0 } ?: 0.0
@@ -812,13 +900,18 @@ internal object DikcizSurfaceReplay {
                 place = place,
                 ageMs = ageMs,
                 utility = utility,
-                signal = snapshot.signals[pkg]
+                signal = auditSignals[pkg]
                     ?: SurfaceSignal(0.0, 0.0, 0.0, 0.0),
                 weights = weights,
                 demotion = snapshot.components[pkg]?.demotion ?: 1.0,
                 bestOffSurface = cut,
                 frecencyRank = snapshot.frecencyRank[pkg],
                 anchorNameable = snapshot.anchor != null,
+                followLabelAllowed =
+                    result.graphSignals == null ||
+                        DikcizGraphFollow.mayNameAnchor(
+                            result.graphEvidence[pkg] ?: 0.0,
+                        ),
             )
             val actual = DikcizWhyLabels.reason(input)
             val expected = expectedReason(input)
@@ -896,7 +989,13 @@ internal object DikcizSurfaceReplay {
             val contributions = listOf(
                 WhyReason.AFTER_APP to
                     input.weights.follow *
-                    (if (input.anchorNameable) input.signal.follow else 0.0) *
+                    (if (input.anchorNameable &&
+                        input.followLabelAllowed
+                    ) {
+                        input.signal.follow
+                    } else {
+                        0.0
+                    }) *
                     input.demotion,
                 WhyReason.USUAL_TIME to
                     input.weights.time * input.signal.time * input.demotion,
@@ -1336,7 +1435,11 @@ internal object DikcizSurfaceBaseline {
         split.put("launches", result.launches)
         split.put("commits", result.commits)
         val designs = JSONObject()
-        for (design in SurfaceDesign.entries) {
+        // AG-W2 GRAPH is gated separately (§13.5); the
+        // RP1 baseline stays byte-identical (GS-1).
+        for (design in SurfaceDesign.entries.filter {
+            it != SurfaceDesign.GRAPH
+        }) {
             designs.put(
                 design.name.lowercase(),
                 metricsJson(result.byDesign.getValue(design)),
