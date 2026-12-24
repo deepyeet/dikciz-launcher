@@ -3,6 +3,8 @@ package org.fossify.home.dikciz
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.text.InputType
 import android.widget.Button
@@ -62,10 +64,67 @@ internal object DikcizWalkthroughStore {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 }
 
-/** Restore generation: Skip drops late restore callbacks. */
+/**
+ * Restore quiescence gate (SURF-P4 review B2). The
+ * machine contract requires cancel + quiescence before
+ * later effects: a Skip/Cancel tapped while the worker
+ * restore is in flight is queued, never applied, until
+ * the worker settles — so a late restore can no longer
+ * overwrite the fresh starter Skip just wrote, and a
+ * double Restore tap cannot queue a second restore.
+ * Pure and process-global, so an activity recreated
+ * mid-restore still sees the flight and re-registers
+ * the settle listener instead of re-enabling Skip.
+ */
+internal enum class WalkthroughRestoreExit {
+    Skip,
+    Cancel,
+}
+
+internal class DikcizWalkthroughRestoreGate {
+    var inFlight: Boolean = false
+        private set
+    private var pendingExit: WalkthroughRestoreExit? = null
+
+    /** True when this tap owns the one restore flight. */
+    fun tryStart(): Boolean {
+        if (inFlight) return false
+        inFlight = true
+        pendingExit = null
+        return true
+    }
+
+    /**
+     * True when the exit may apply now (nothing in
+     * flight); false when it is queued until settle.
+     */
+    fun requestExit(exit: WalkthroughRestoreExit): Boolean {
+        if (!inFlight) return true
+        pendingExit = exit
+        return false
+    }
+
+    /** Worker settled: clears the flight, returns queue. */
+    fun complete(): WalkthroughRestoreExit? {
+        inFlight = false
+        val pending = pendingExit
+        pendingExit = null
+        return pending
+    }
+}
+
 internal object DikcizWalkthroughRestore {
-    @Volatile
-    var generation: Int = 0
+    val gate = DikcizWalkthroughRestoreGate()
+
+    /**
+     * Settle callback of the currently rendered Restore
+     * screen (main thread only). Replaced on every
+     * render, so a recreated activity receives the
+     * completion its predecessor started.
+     */
+    var onSettled: (
+        (Exception?, WalkthroughRestoreExit?) -> Unit
+    )? = null
 }
 
 private val walkthroughWorker =
@@ -118,12 +177,17 @@ private fun DikcizHomeActivity.applyWalkthroughTransition(
     // Caller contract (T4a): cancel/quiesce, persist
     // intent, conditional starter write, persist
     // progress, render.
+    // Cancel effects are already quiesced by the caller:
+    // Skip/Cancel during a restore flight queue in
+    // DikcizWalkthroughRestoreGate and only reach this
+    // transition after the worker settles (B2). Adopt
+    // has no in-flight work in this UI.
     for (effect in transition.effects) {
         when (effect) {
             WalkthroughEffect.CancelInflightRestore,
             WalkthroughEffect.CancelInflightAdopt,
-            -> DikcizWalkthroughRestore.generation += 1
-            WalkthroughEffect.WriteStarter -> Unit
+            WalkthroughEffect.WriteStarter,
+            -> Unit
         }
     }
     transition.intent?.let {
@@ -146,7 +210,8 @@ private fun DikcizHomeActivity.walkthroughDialog(
     body: String,
     buttons: List<Pair<Int, () -> Unit>>,
     extra: (LinearLayout) -> Unit = {},
-) {
+): List<Button> {
+    val created = mutableListOf<Button>()
     val form = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         val padding = densityPixels(16)
@@ -157,12 +222,14 @@ private fun DikcizHomeActivity.walkthroughDialog(
         })
         extra(this)
         for ((label, action) in buttons) {
-            addView(Button(this@walkthroughDialog).apply {
+            val button = Button(this@walkthroughDialog).apply {
                 text = getString(label)
                 contentDescription = text
                 isAllCaps = false
                 setOnClickListener { action() }
-            })
+            }
+            created += button
+            addView(button)
         }
     }
     val dialog = DikcizDialogs.builder(this)
@@ -173,6 +240,7 @@ private fun DikcizHomeActivity.walkthroughDialog(
     activeDialog?.dismiss()
     activeDialog = dialog
     dialog.show()
+    return created
 }
 
 private fun DikcizHomeActivity.renderWalkthrough(
@@ -320,26 +388,97 @@ private fun DikcizHomeActivity.renderWalkthroughRestore(
 ) {
     lateinit var pathInput: EditText
     lateinit var passwordInput: EditText
-    walkthroughDialog(
+    lateinit var status: TextView
+    var buttons: List<Button> = emptyList()
+    fun setBusy(busy: Boolean, waiting: Boolean = false) {
+        buttons.forEach { it.isEnabled = !busy }
+        pathInput.isEnabled = !busy
+        passwordInput.isEnabled = !busy
+        status.text = when {
+            !busy -> ""
+            waiting -> getString(
+                R.string
+                    .dikciz_p4_walkthrough_restore_waiting,
+            )
+            else -> getString(
+                R.string
+                    .dikciz_p4_walkthrough_restore_working,
+            )
+        }
+        status.contentDescription = status.text
+    }
+    // B2: settle dispatch for this render. A queued
+    // Skip applies only now, after quiescence; the
+    // conditional starter then no-ops over a restore
+    // that succeeded. A queued Cancel over a restore
+    // that already wrote goes to the checklist, never
+    // back to Welcome over the restored home.
+    DikcizWalkthroughRestore.onSettled = { error, pending ->
+        if (!isFinishing && !isDestroyed) {
+            when (pending) {
+                WalkthroughRestoreExit.Skip ->
+                    walkthroughEvent(
+                        state, WalkthroughEvent.Skip,
+                    )
+                WalkthroughRestoreExit.Cancel ->
+                    walkthroughEvent(
+                        state,
+                        if (error == null) {
+                            WalkthroughEvent.RestoreDone
+                        } else {
+                            WalkthroughEvent.RestoreCancelled
+                        },
+                    )
+                null -> if (error == null) {
+                    walkthroughEvent(
+                        state, WalkthroughEvent.RestoreDone,
+                    )
+                } else {
+                    Toast.makeText(
+                        this,
+                        R.string
+                            .dikciz_p4_walkthrough_restore_failed,
+                        Toast.LENGTH_LONG,
+                    ).show()
+                    walkthroughEvent(
+                        state, WalkthroughEvent.RestoreFailed,
+                    )
+                }
+            }
+        }
+    }
+    fun requestExit(exit: WalkthroughRestoreExit) {
+        if (DikcizWalkthroughRestore.gate.requestExit(exit)) {
+            walkthroughEvent(
+                state,
+                if (exit == WalkthroughRestoreExit.Skip) {
+                    WalkthroughEvent.Skip
+                } else {
+                    WalkthroughEvent.RestoreCancelled
+                },
+            )
+        } else {
+            setBusy(busy = true, waiting = true)
+        }
+    }
+    buttons = walkthroughDialog(
         R.string.dikciz_p4_walkthrough_restore_title,
         getString(R.string.dikciz_p4_walkthrough_restore_body),
         listOf(
             R.string.dikciz_p4_walkthrough_restore_pick to {
                 startWalkthroughRestore(
-                    state,
                     pathInput.text.toString(),
                     passwordInput.text.toString(),
-                )
+                ) { started ->
+                    if (started) setBusy(busy = true)
+                }
                 passwordInput.text.clear()
             },
             R.string.dikciz_dialog_cancel to {
-                DikcizWalkthroughRestore.generation += 1
-                walkthroughEvent(
-                    state, WalkthroughEvent.RestoreCancelled,
-                )
+                requestExit(WalkthroughRestoreExit.Cancel)
             },
             R.string.dikciz_p4_walkthrough_skip to {
-                walkthroughEvent(state, WalkthroughEvent.Skip)
+                requestExit(WalkthroughRestoreExit.Skip)
             },
         ),
     ) { form ->
@@ -354,19 +493,29 @@ private fun DikcizHomeActivity.renderWalkthroughRestore(
             inputType = InputType.TYPE_CLASS_TEXT or
                 InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
+        status = TextView(this)
         form.addView(pathInput)
         form.addView(passwordInput)
+        form.addView(status)
+    }
+    // Recreated mid-flight: stay busy until settle.
+    if (DikcizWalkthroughRestore.gate.inFlight) {
+        setBusy(busy = true)
     }
 }
 
 // detekt: UI boundary - any restore failure returns to Welcome with a toast, nothing written by this screen
 @Suppress("TooGenericExceptionCaught")
 private fun DikcizHomeActivity.startWalkthroughRestore(
-    state: WalkthroughState,
     path: String,
     passphrase: String,
+    onStarted: (Boolean) -> Unit,
 ) {
-    val generation = DikcizWalkthroughRestore.generation
+    if (!DikcizWalkthroughRestore.gate.tryStart()) {
+        onStarted(false)
+        return
+    }
+    onStarted(true)
     walkthroughWorker.execute {
         val error = try {
             val preview = DikcizUiCommands.execute(
@@ -389,31 +538,14 @@ private fun DikcizHomeActivity.startWalkthroughRestore(
         } catch (exception: Exception) {
             exception
         }
-        mainHandler.post {
-            if (generation !=
-                DikcizWalkthroughRestore.generation ||
-                isFinishing || isDestroyed
-            ) {
-                // Skipped meanwhile: late callback dropped.
-                // A restore that completed anyway keeps its
-                // config; the conditional starter no-ops.
-                return@post
-            }
-            if (error == null) {
-                walkthroughEvent(
-                    state, WalkthroughEvent.RestoreDone,
-                )
-            } else {
-                Toast.makeText(
-                    this,
-                    R.string
-                        .dikciz_p4_walkthrough_restore_failed,
-                    Toast.LENGTH_LONG,
-                ).show()
-                walkthroughEvent(
-                    state, WalkthroughEvent.RestoreFailed,
-                )
-            }
+        // Main-looper dispatch, not the starting activity:
+        // a recreated activity re-registers onSettled on
+        // render and still receives this completion.
+        Handler(Looper.getMainLooper()).post {
+            val pending =
+                DikcizWalkthroughRestore.gate.complete()
+            DikcizWalkthroughRestore.onSettled
+                ?.invoke(error, pending)
         }
     }
 }

@@ -17,6 +17,8 @@
     <string name="dikciz_p4_walkthrough_restore_title">Restore a backup</string>
     <string name="dikciz_p4_walkthrough_restore_body">Pick a Frecency backup file. Cancelling writes nothing and returns here. Authorizations are never restored: you will get a checklist of what to set up again.</string>
     <string name="dikciz_p4_walkthrough_restore_pick">Choose backup file</string>
+    <string name="dikciz_p4_walkthrough_restore_working">Restoring\u2026</string>
+    <string name="dikciz_p4_walkthrough_restore_waiting">Finishing the restore first\u2026</string>
     <string name="dikciz_p4_walkthrough_restore_failed">That backup could not be restored. Nothing was written.</string>
     <string name="dikciz_p4_walkthrough_checklist_title">Set up again</string>
     <string name="dikciz_p4_walkthrough_checklist_body">Your home is restored. Tokens, permissions and automation access are never in a backup, so re-enable only what you want in Settings. Usage history, if it was included, is already back.</string>

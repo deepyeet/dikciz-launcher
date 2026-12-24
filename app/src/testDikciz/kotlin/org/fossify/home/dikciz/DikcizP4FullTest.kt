@@ -331,6 +331,41 @@ class DikcizP4FullTest {
     }
 
     @Test
+    fun restoreGateQueuesExitUntilQuiescence() {
+        // B2: Skip/Cancel mid-flight queue, never apply;
+        // a second Restore tap cannot queue a flight.
+        val gate = DikcizWalkthroughRestoreGate()
+        assertTrue(
+            gate.requestExit(WalkthroughRestoreExit.Skip),
+        )
+        assertTrue(gate.tryStart())
+        assertFalse(gate.tryStart())
+        assertFalse(
+            gate.requestExit(WalkthroughRestoreExit.Skip),
+        )
+        assertEquals(
+            WalkthroughRestoreExit.Skip, gate.complete(),
+        )
+        assertFalse(gate.inFlight)
+        // Next flight starts clean; no queued exit leaks.
+        assertTrue(gate.tryStart())
+        assertNull(gate.complete())
+        // Cancel queues the same way.
+        assertTrue(gate.tryStart())
+        assertFalse(
+            gate.requestExit(WalkthroughRestoreExit.Cancel),
+        )
+        assertEquals(
+            WalkthroughRestoreExit.Cancel, gate.complete(),
+        )
+        val ui = source("DikcizWalkthroughUi.kt")
+        assertTrue(ui.contains("gate.requestExit"))
+        assertTrue(ui.contains("gate.tryStart"))
+        assertTrue(ui.contains("gate.complete"))
+        assertFalse(ui.contains("generation"))
+    }
+
+    @Test
     fun walkthroughAndRestrictedHelpWiringPins() {
         val ui = source("DikcizWalkthroughUi.kt")
         // Progress in private prefs, never the config.
