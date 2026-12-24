@@ -45,7 +45,7 @@ class DikcizTranche097Test {
     fun scriptToolsAndCommandsAreGone() {
         val catalogue = DikcizMcpControlPlane.toolCatalogue()
         val tools = catalogue.getJSONArray("tools")
-        assertEquals(195, tools.length()) // 0.105.0: +frecency_tasker_persist
+        assertEquals(196, tools.length()) // PA4: +frecency_find_act (196)
         val names = (0 until tools.length())
             .map { tools.getJSONObject(it).getString("name") }.toSet()
         for (tool in listOf(

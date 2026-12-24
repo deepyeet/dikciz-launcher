@@ -796,6 +796,334 @@ internal object DikcizAccessibilityAutomation {
     }
 
     /**
+     * B2: window title read before the capture walk (not a
+     * second reading after it), bounded to 80 chars and dropped
+     * when it references a hidden app the caller may not see.
+     */
+    private fun boundedWindowTitle(
+        activeService: DikcizAccessibilityAutomationService,
+        root: AccessibilityNodeInfo,
+        redactHidden: Boolean,
+    ): String? {
+        val title = runCatching {
+            activeService.windows
+                .firstOrNull { it.id == root.windowId }
+                ?.title?.toString()
+        }.getOrNull()?.ifEmpty { null } ?: return null
+        if (redactHidden &&
+            isDikcizPackage(root.packageName?.toString()) &&
+            hiddenAppTexts.isNotEmpty() &&
+            dikcizTextReferencesHidden(listOf(title), hiddenAppTexts)
+        ) {
+            return null
+        }
+        return DikcizCompactSnapshot.boundedWindow(title)
+    }
+
+    /**
+     * PA3 compact accessibility snapshot: the same capture walk,
+     * cap and redaction as [snapshot] for the same caller (CS-1),
+     * rendered capped with no field content. The full JSON is
+     * built and discarded; only the collected nodes render.
+     */
+    @Synchronized
+    fun compactSnapshot(
+        redactDock: Boolean = !DikcizActorPipeline.mayReadUsage(DikcizActorContext.current()),
+        redactAgentCards: Boolean =
+            !DikcizActorPipeline.mayReadAgentCardsOnScreen(
+                DikcizActorContext.current(),
+            ),
+        redactHidden: Boolean =
+            !DikcizActorPipeline.maySeeHidden(DikcizActorContext.current()),
+        actor: DikcizActor? = DikcizActorContext.current(),
+        sinceFingerprint: String? = null,
+    ): JSONObject {
+        DikcizPrivileged.requireAccessibility(actor)
+        val activeService = requireService()
+        val root = activeService.rootInActiveWindow
+            ?: throw DikcizAccessibilityAutomationException(
+                ERROR_WINDOW_UNAVAILABLE,
+                MESSAGE_WINDOW_UNAVAILABLE,
+            )
+        pruneExpiredSnapshots()
+        if (snapshots.size >= MAXIMUM_SNAPSHOT_COUNT) {
+            throw DikcizAccessibilityAutomationException(
+                ERROR_SNAPSHOT_LIMIT,
+                MESSAGE_SNAPSHOT_LIMIT,
+            )
+        }
+        val windowTitle = boundedWindowTitle(
+            activeService, root, redactHidden,
+        )
+        val collected = mutableListOf<SnapshotNode>()
+        val full = captureSnapshot(
+            root, redactDock, redactAgentCards, redactHidden, collected,
+        )
+        return DikcizCompactSnapshot.render(
+            app = root.packageName?.toString()?.ifEmpty { null },
+            window = windowTitle,
+            nodes = collected,
+            sourceComplete = !full.optBoolean(KEY_TRUNCATED),
+            sinceFingerprint = sinceFingerprint,
+        )
+    }
+
+    /**
+     * PA4 complete active-window tree for find-act: DFS tree
+     * order, same redaction propagation as [snapshot], at most
+     * [MAXIMUM_FIND_NODE_COUNT] nodes. Incomplete is unreadable,
+     * never a partial match source. Handles are node paths.
+     */
+    @Synchronized
+    fun findTree(
+        actor: DikcizActor? = DikcizActorContext.current(),
+    ): FindTreeRead {
+        DikcizPrivileged.requireAccessibility(actor)
+        val activeService = service
+            ?: return FindTreeRead.Unreadable("no_window")
+        val root = runCatching { activeService.rootInActiveWindow }
+            .getOrNull() ?: return FindTreeRead.Unreadable("no_window")
+        val redactDock = !DikcizActorPipeline.mayReadUsage(actor)
+        val redactAgentCards =
+            !DikcizActorPipeline.mayReadAgentCardsOnScreen(actor)
+        val redactHidden = !DikcizActorPipeline.maySeeHidden(actor)
+        val hiddenTexts = if (redactHidden &&
+            isDikcizPackage(root.packageName?.toString())
+        ) {
+            hiddenAppTexts
+        } else {
+            emptyList()
+        }
+        val hiddenDialog = if (redactHidden &&
+            isDikcizPackage(root.packageName?.toString())
+        ) {
+            hiddenDialogBounds(allowHidden = false)
+        } else {
+            null
+        }
+        val policyDialog = if (redactAgentCards &&
+            isDikcizPackage(root.packageName?.toString())
+        ) {
+            policyDialogBounds()
+        } else {
+            null
+        }
+        val windowTitle = boundedWindowTitle(
+            activeService, root, redactHidden,
+        )
+        val nodes = mutableListOf<SnapshotNode>()
+        val handles = mutableMapOf<Int, String>()
+        val stack = ArrayDeque<AccessibilityPendingNode>()
+        stack.addLast(
+            AccessibilityPendingNode(root, ROOT_NODE_ID, ROOT_DEPTH),
+        )
+        while (stack.isNotEmpty()) {
+            if (nodes.size >= MAXIMUM_FIND_NODE_COUNT) {
+                return FindTreeRead.Unreadable("too_many_nodes")
+            }
+            val pending = stack.removeLast()
+            if (pending.depth > MAXIMUM_FIND_NODE_DEPTH) {
+                return FindTreeRead.Unreadable("too_many_nodes")
+            }
+            val dockRedacted = redactDock &&
+                dikcizAccessibilityNodeDockRedacted(
+                    pending.node.viewIdResourceName,
+                    pending.dockRedacted,
+                )
+            val agentCardsRedacted = redactAgentCards &&
+                dikcizAccessibilityNodeAgentCardsRedacted(
+                    pending.node.viewIdResourceName,
+                    pending.agentCardsRedacted,
+                )
+            val nodeInPolicyDialog = policyDialog != null &&
+                pending.node.intersectsBounds(policyDialog)
+            val nodeInHiddenDialog = hiddenDialog != null &&
+                pending.node.intersectsBounds(hiddenDialog)
+            val hiddenRedacted = dikcizAccessibilityNodeHiddenRedacted(
+                ownTextReferencesHidden = nodeInPolicyDialog ||
+                    nodeInHiddenDialog ||
+                    (hiddenTexts.isNotEmpty() &&
+                        dikcizTextReferencesHidden(
+                            listOfNotNull(
+                                pending.node.text?.toString(),
+                                pending.node.contentDescription?.toString(),
+                            ),
+                            hiddenTexts,
+                        )),
+                parentHiddenRedacted = pending.hiddenRedacted,
+            )
+            val index = nodes.size
+            nodes += pending.node.toSnapshotNode(
+                index = index,
+                parent = pending.parentIndex,
+                redacted = dockRedacted || agentCardsRedacted ||
+                    hiddenRedacted,
+            )
+            handles[index] = pending.id
+            val children = (0 until pending.node.childCount)
+                .mapNotNull { childIndex ->
+                    pending.node.getChild(childIndex)?.let { child ->
+                        AccessibilityPendingNode(
+                            child,
+                            "${pending.id}$NODE_ID_SEPARATOR$childIndex",
+                            pending.depth + NEXT_DEPTH,
+                            dockRedacted,
+                            agentCardsRedacted,
+                            hiddenRedacted,
+                            parentIndex = index,
+                        )
+                    }
+                }
+            children.asReversed().forEach(stack::addLast)
+        }
+        return FindTreeRead.Complete(
+            app = root.packageName?.toString()?.ifEmpty { null },
+            window = windowTitle,
+            nodes = nodes,
+            handles = handles,
+        )
+    }
+
+    /**
+     * PA4 step 12: resolve the handle in the current window,
+     * refresh it, and compare the rebuilt element values with
+     * the matched element. Any doubt is false (changed).
+     */
+    @Synchronized
+    fun refreshFindNode(
+        handle: String,
+        expected: CompactElement,
+        app: String?,
+        actor: DikcizActor? = DikcizActorContext.current(),
+    ): Boolean {
+        DikcizPrivileged.requireAccessibility(actor)
+        val activeService = service ?: return false
+        val root = runCatching { activeService.rootInActiveWindow }
+            .getOrNull() ?: return false
+        if (root.packageName?.toString() != app) return false
+        val node = resolveFindNode(root, handle) ?: return false
+        if (!runCatching { node.refresh() }.getOrDefault(false)) {
+            return false
+        }
+        return rebuiltFindElementMatches(node, expected, app)
+    }
+
+    /**
+     * Rebuilt-element identity shared by refresh (step 12) and
+     * act (step 13, A1): password/agent-card nodes never match,
+     * a node from another package never matches, and every
+     * element value must equal the matched element. Label may
+     * come from descendants, which a single-node rebuild cannot
+     * see; compare everything else exactly and the label only
+     * when the node carries its own.
+     */
+    private fun rebuiltFindElementMatches(
+        node: AccessibilityNodeInfo,
+        expected: CompactElement,
+        app: String?,
+    ): Boolean {
+        if (node.isPassword || node.isInAgentCardsSubtree()) {
+            return false
+        }
+        val nodePackage = node.packageName?.toString()
+        if (nodePackage != null && nodePackage != app) return false
+        val rebuilt = DikcizCompactSnapshot.elements(
+            listOf(
+                node.toSnapshotNode(
+                    index = expected.nodeIndex,
+                    parent = null,
+                    redacted = false,
+                ),
+            ),
+            app,
+        ).singleOrNull() ?: return false
+        // Presence only, over the same bounded text the rebuilt
+        // element was derived from: whitespace/NBSP-only text
+        // normalizes to no label. The text itself (field content
+        // included) is never retained or compared here; for a
+        // non-field the rebuilt label already carries it, and
+        // sameRebuiltValues compares that against the match.
+        val nodeHasOwnText = node.text
+            ?.take(MAXIMUM_METADATA_CHARACTERS)
+            ?.any { !it.isWhitespace() && it != '\u00A0' } == true
+        return DikcizFindAct.sameRebuiltValues(
+            expected,
+            rebuilt,
+            nodeHasOwnText,
+        )
+    }
+
+    /**
+     * PA4 step 13: act on the resolved element itself. A1: in
+     * this same synchronized call, immediately before
+     * performAction, revalidate that the foreground is still
+     * the requested (non-refused, non-launcher) package and
+     * that the node at the handle still rebuilds to the matched
+     * element -- the EXECUTE pipeline/token work between
+     * refresh and act must not let a foreground switch land the
+     * action on whatever now sits at the path. Same owner-touch
+     * gates as [performAction] where they can apply.
+     */
+    @Synchronized
+    fun actFindNode(
+        handle: String,
+        expectedPackage: String,
+        expected: CompactElement,
+        actionType: FindActionType,
+        text: String?,
+        actor: DikcizActor? = DikcizActorContext.current(),
+    ): Boolean {
+        DikcizPrivileged.requireAccessibility(actor)
+        val activeService = service ?: return false
+        val root = runCatching { activeService.rootInActiveWindow }
+            .getOrNull() ?: return false
+        val rootPackage = root.packageName?.toString()
+        if (rootPackage != expectedPackage ||
+            expectedPackage in DikcizFindActRequest.REFUSED_PACKAGES ||
+            isDikcizPackage(rootPackage)
+        ) {
+            return false
+        }
+        val node = resolveFindNode(root, handle) ?: return false
+        if (!rebuiltFindElementMatches(node, expected, expectedPackage)) {
+            return false
+        }
+        if (isDikcizPackage(rootPackage) &&
+            node.intersectsBounds(policyDialogBounds())
+        ) {
+            return false
+        }
+        if (!DikcizActorPipeline.maySeeHidden(actor) &&
+            isDikcizPackage(rootPackage) &&
+            node.referencesHiddenApp()
+        ) {
+            return false
+        }
+        if (actionType == FindActionType.LONG_PRESS &&
+            !DikcizActorPipeline.mayReadUsage(actor) &&
+            (node.isInDockSubtree() ||
+                suggestionBoundsInScreen.any {
+                    node.intersectsBounds(it)
+                })
+        ) {
+            return false
+        }
+        val action = DikcizAccessibilityNodeAction
+            .fromPersistedValue(actionType.accessibilityAction)
+            ?: return false
+        val arguments = text?.let { value ->
+            Bundle().apply {
+                putCharSequence(
+                    AccessibilityNodeInfo
+                        .ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
+                    value,
+                )
+            }
+        }
+        return node.performAction(action.androidActionID, arguments)
+    }
+
+    /**
      * Display screenshot. With [maskDock] the dock row's pixels are
      * painted out when a Frecency window is foreground, so a
      * screenshot holder without usage authority cannot read the
@@ -1555,6 +1883,7 @@ internal object DikcizAccessibilityAutomation {
         redactDock: Boolean,
         redactAgentCards: Boolean,
         redactHidden: Boolean,
+        collect: MutableList<SnapshotNode>? = null,
     ): JSONObject {
         val hiddenTexts = if (redactHidden &&
             isDikcizPackage(root.packageName?.toString())
@@ -1644,17 +1973,22 @@ internal object DikcizAccessibilityAutomation {
             ) {
                 isFiltered = true
             }
-            nodes.put(
-                pending.node.toDocument(
-                    pending.id,
-                    dockRedacted || agentCardsRedacted || hiddenRedacted,
+            val redacted =
+                dockRedacted || agentCardsRedacted || hiddenRedacted
+            collect?.add(
+                pending.node.toSnapshotNode(
+                    index = nodes.length(),
+                    parent = pending.parentIndex,
+                    redacted = redacted,
                 ),
             )
+            nodes.put(pending.node.toDocument(pending.id, redacted))
             nodeFingerprints[pending.id] = pending.node.fingerprint()
             if (pending.depth == MAXIMUM_NODE_DEPTH) {
                 isTruncated = isTruncated || pending.node.childCount > NO_CHILDREN
                 continue
             }
+            val currentIndex = nodes.length() - 1
             repeat(pending.node.childCount) { index ->
                 val child = pending.node.getChild(index) ?: return@repeat
                 queue.add(
@@ -1665,6 +1999,7 @@ internal object DikcizAccessibilityAutomation {
                         dockRedacted,
                         agentCardsRedacted,
                         hiddenRedacted,
+                        parentIndex = currentIndex,
                     ),
                 )
             }
@@ -1686,8 +2021,22 @@ internal object DikcizAccessibilityAutomation {
             .put(KEY_WINDOW_ID, root.windowId)
     }
 
-    private fun resolveNode(root: AccessibilityNodeInfo, nodeID: String): AccessibilityNodeInfo? {
-        if (nodeID.length > MAXIMUM_NODE_ID_CHARACTERS || !nodeID.startsWith(ROOT_NODE_ID)) {
+    /** Find-act handles come from the depth-128 find walk. */
+    private fun resolveFindNode(
+        root: AccessibilityNodeInfo,
+        nodeID: String,
+    ): AccessibilityNodeInfo? = resolveNode(
+        root, nodeID, MAXIMUM_FIND_NODE_DEPTH,
+        MAXIMUM_FIND_NODE_ID_CHARACTERS,
+    )
+
+    private fun resolveNode(
+        root: AccessibilityNodeInfo,
+        nodeID: String,
+        maximumDepth: Int = MAXIMUM_NODE_DEPTH,
+        maximumIdCharacters: Int = MAXIMUM_NODE_ID_CHARACTERS,
+    ): AccessibilityNodeInfo? {
+        if (nodeID.length > maximumIdCharacters || !nodeID.startsWith(ROOT_NODE_ID)) {
             return null
         }
         if (nodeID == ROOT_NODE_ID) {
@@ -1695,7 +2044,7 @@ internal object DikcizAccessibilityAutomation {
         }
         val path = nodeID.removePrefix(ROOT_NODE_ID + NODE_ID_SEPARATOR)
             .split(NODE_ID_SEPARATOR)
-        if (path.isEmpty() || path.size > MAXIMUM_NODE_DEPTH) {
+        if (path.isEmpty() || path.size > maximumDepth) {
             return null
         }
         var current = root
@@ -1769,6 +2118,62 @@ internal object DikcizAccessibilityAutomation {
     private fun pruneExpiredSnapshots() {
         val now = SystemClock.elapsedRealtime()
         snapshots.entries.removeIf { entry -> entry.value.expiresAtElapsedMilliseconds < now }
+    }
+
+    /**
+     * Compact/find-act node view of one captured node. Redacted
+     * and password nodes are sensitive and carry no text,
+     * description or hint. Text/description are bounded to the
+     * full document's 512 chars (B3) so compact hashes and
+     * fingerprints never cover characters the full answer for
+     * the same caller did not show; a non-sensitive field's
+     * text is carried only so the pure layer can derive
+     * hasText -- it is never rendered, hashed or matched.
+     */
+    private fun AccessibilityNodeInfo.toSnapshotNode(
+        index: Int,
+        parent: Int?,
+        redacted: Boolean,
+    ): SnapshotNode {
+        val sensitive = redacted || isPassword
+        return SnapshotNode(
+            index = index,
+            parent = parent,
+            semanticId = null,
+            viewId = viewIdResourceName
+                ?.take(MAXIMUM_METADATA_CHARACTERS),
+            className = className?.toString()
+                ?.take(MAXIMUM_METADATA_CHARACTERS),
+            text = if (sensitive) {
+                null
+            } else {
+                text?.toString()?.take(MAXIMUM_METADATA_CHARACTERS)
+            },
+            contentDescription = if (sensitive) {
+                null
+            } else {
+                contentDescription?.toString()
+                    ?.take(MAXIMUM_METADATA_CHARACTERS)
+            },
+            hint = if (sensitive) {
+                null
+            } else {
+                hintText?.toString()
+                    ?.take(MAXIMUM_METADATA_CHARACTERS)
+            },
+            showingHint = isShowingHintText,
+            clickable = isClickable,
+            longClickable = isLongClickable,
+            editable = isEditable,
+            scrollable = isScrollable,
+            checkable = isCheckable,
+            enabled = isEnabled,
+            checked = isChecked,
+            selected = isSelected,
+            focused = isFocused,
+            sensitive = sensitive,
+            visible = isVisibleToUser,
+        )
     }
 
     private fun AccessibilityNodeInfo.toDocument(
@@ -1964,6 +2369,7 @@ internal object DikcizAccessibilityAutomation {
         val dockRedacted: Boolean = false,
         val agentCardsRedacted: Boolean = false,
         val hiddenRedacted: Boolean = false,
+        val parentIndex: Int? = null,
     )
 
     private data class AccessibilitySnapshotDescriptor(
@@ -2029,6 +2435,9 @@ internal object DikcizAccessibilityAutomation {
     private const val KEY_WINDOW_ID = "windowId"
     private const val MAXIMUM_METADATA_CHARACTERS = 512
     private const val MAXIMUM_NODE_COUNT = 256
+    private const val MAXIMUM_FIND_NODE_COUNT = 5_000
+    private const val MAXIMUM_FIND_NODE_DEPTH = 128
+    private const val MAXIMUM_FIND_NODE_ID_CHARACTERS = 1_024
     private const val MAXIMUM_NODE_DEPTH = 16
     private const val MAXIMUM_NODE_ID_CHARACTERS = 128
     private const val MAXIMUM_SET_TEXT_CHARACTERS = 8_192

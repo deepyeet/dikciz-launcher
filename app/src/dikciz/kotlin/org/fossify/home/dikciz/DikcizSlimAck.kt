@@ -73,7 +73,15 @@ internal object DikcizFieldProjection {
     const val MAXIMUM_FIELDS = 32
     private val PATH_PATTERN =
         Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*")
-    private val ALWAYS_KEEP = listOf("outcome", "ok", "state")
+    // IF-06: truncation/status scalars must survive projection;
+    // dropping them would let a caller believe a cut answer was
+    // complete or an unacted find-act had acted.
+    private val ALWAYS_KEEP = listOf(
+        "outcome", "ok", "state",
+        "truncated", "omitted", "sourceTruncated",
+        "sensitiveOmitted", "status", "acted",
+        "checkpoints", "lastActionVerified",
+    )
 
     /** Parse/validate the _fields argument; null when absent. */
     fun parse(raw: Any?): List<String>? {

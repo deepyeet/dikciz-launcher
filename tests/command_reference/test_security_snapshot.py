@@ -2,7 +2,8 @@
 
 Updated for the 0.97 cleanup: the Scripts runtime is gone, so the
 denial matrix is widget-only (no scriptGrant cell field). The
-catalogue is 195 tools / 350 registry cells (0.105.0 added
+catalogue is 195 captured tools / 350 captured registry cells
+(PA4 adds findAct in code, pending capture; 0.105.0 added
 frecency_tasker_persist; 0.104.0 added frecency_batch)
 Tasker write tools); FT-7 (0.103.0) corrected the stale counts.
 """
@@ -54,9 +55,40 @@ INTENT_WIDGET_PREDICATES = {
 def test_registry_covers_every_documented_command_type():
     docs = (ROOT / "docs/command-reference.md").read_text()
     documented = set(re.findall(r"Ordinary command: `(\w+)`", docs))
+    # PA4: discovery changes in code but not yet captured from a
+    # phone are listed in the expected-delta file; the captured
+    # reference is never hand-edited. The delta empties at the
+    # post-install capture.
+    delta = json.loads(
+        (ROOT / "app/src/testDikcizDebug/resources"
+         / "expected-discovery-delta-v1.json").read_text())
+    expected_types = set(delta["commandTypes"])
+    assert not (documented & expected_types), (
+        "delta types already captured; empty the delta list")
     assert len(documented) == 195
-    assert documented == set(BY_TYPE)
-    assert len(CELLS) == 350
+    assert documented | expected_types == set(BY_TYPE)
+    assert len(CELLS) == 350 + len(expected_types)
+    # B7: tools/fields/descriptions in the delta are asserted
+    # against the MCP registration source, so a typo or a
+    # missing field fails here instead of at capture. Tool
+    # description changes diff in tools/list too, so every
+    # changed-description tool must be listed.
+    mcp = (ROOT / "app/src/dikciz/kotlin/org/fossify/home/dikciz"
+           / "DikcizMcpControlPlane.kt").read_text()
+    for tool in delta["tools"] + delta["descriptions"]:
+        assert f'"{tool}"' in mcp, tool
+    for field in delta["fields"]:
+        tool, _, rest = field.partition(".")
+        if not rest:
+            tool, _, rest = field.partition(" ")
+        assert tool in mcp, field
+        token = rest.split()[-1]
+        assert token in mcp or token in (
+            ROOT / "app/src/dikciz/kotlin/org/fossify/home/dikciz"
+            / "DikcizCompactSnapshot.kt").read_text(), field
+    # Both snapshot schemas expose compact/sinceFingerprint.
+    assert mcp.count("compactArgument()") >= 3
+    assert mcp.count("sinceFingerprintArgument()") >= 3
 
 
 def test_partition_disjoint():

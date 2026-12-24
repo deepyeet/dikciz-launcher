@@ -2210,7 +2210,10 @@ internal class DikcizMcpControlPlane private constructor(
                 DikcizAutomationControlPlane.KEY_SAFE_MODE,
             ),
             DikcizDeviceInspection.TYPE_LAUNCHER_HANDOFF to setOf(DikcizDeviceInspection.KEY_PACKAGE_NAME),
-            DikcizAutomationControlPlane.TYPE_ACCESSIBILITY_SNAPSHOT to emptySet(),
+            DikcizAutomationControlPlane.TYPE_ACCESSIBILITY_SNAPSHOT to setOf(
+                DikcizAutomationControlPlane.KEY_COMPACT,
+                DikcizAutomationControlPlane.KEY_SINCE_FINGERPRINT,
+            ),
             DikcizAutomationControlPlane.TYPE_APP_CATALOGUE to setOf(
                 DikcizAutomationControlPlane.KEY_QUERY,
                 DikcizAutomationControlPlane.KEY_OFFSET,
@@ -2225,7 +2228,10 @@ internal class DikcizMcpControlPlane private constructor(
                 DikcizAutomationControlPlane.KEY_ACTION,
                 DikcizAutomationControlPlane.KEY_TEXT,
             ),
-            DikcizAutomationControlPlane.TYPE_SNAPSHOT to emptySet(),
+            DikcizAutomationControlPlane.TYPE_SNAPSHOT to setOf(
+                DikcizAutomationControlPlane.KEY_COMPACT,
+                DikcizAutomationControlPlane.KEY_SINCE_FINGERPRINT,
+            ),
             DikcizAutomationControlPlane.TYPE_CONFIG_GET to emptySet(),
             DikcizAutomationControlPlane.TYPE_CONFIG_REPLACE to setOf(
                 DikcizAutomationControlPlane.KEY_CONFIG,
@@ -2389,6 +2395,11 @@ internal class DikcizMcpControlPlane private constructor(
             ),
             DikcizSequence.TYPE to setOf(
                 "steps", "continueOnError",
+                DikcizSequence.KEY_FAILURE_SNAPSHOT,
+            ),
+            DikcizFindActRequest.TYPE to setOf(
+                "packageName", "find", "action", "expect",
+                "expectFingerprint", "timeoutMs",
             ),
             DikcizBatch.TYPE to setOf(
                 DikcizBatch.KEY_CALLS,
@@ -2474,6 +2485,7 @@ internal class DikcizMcpControlPlane private constructor(
             "frecency_verified_action" to DikcizVerifiedAction.TYPE,
             "frecency_layout_apply" to DikcizLayoutApply.TYPE,
             "frecency_sequence" to DikcizSequence.TYPE,
+            "frecency_find_act" to DikcizFindActRequest.TYPE,
             DikcizBatch.TOOL to DikcizBatch.TYPE,
         ) + DikcizFileCommands.TOOLS + DikcizNativeCommands.TOOLS
         private val FILE_FIELD_DESCRIPTIONS = mapOf(
@@ -2499,9 +2511,19 @@ internal class DikcizMcpControlPlane private constructor(
             ToolDefinition("frecency_device_info", "Inspect Android and Frecency", "Read the running package, version, process and launcher instance, plus Android device information.", emptyList(), true),
             ToolDefinition("frecency_package_info", "Inspect an installed package", "Read installed version and launch component through Android PackageManager without shell privileges.", listOf(packageNameArgument()), true),
             ToolDefinition("frecency_restart", "Restart Frecency", "Acknowledge, then recreate the launcher and listeners without killing the process or changing saved configuration. Reconnect and verify a new instanceId through frecency_device_info. safeMode true restarts into safe mode (bundled home page only, mutations blocked except recovery) and needs the explicit launcher.safeMode grant; a plain restart, including leaving safe mode with safeMode false, needs the explicit command.restart grant. Neither is part of launcher.edit.", listOf(safeModeArgument()), false),
-            ToolDefinition("frecency_accessibility_snapshot", "Read current Android app", "Read a bounded snapshot of the active Android accessibility tree. The owner must first enable Frecency cross-app automation in Android Accessibility settings.", emptyList(), true),
+            ToolDefinition(
+                "frecency_accessibility_snapshot", "Read current Android app",
+                "Read a bounded snapshot of the active Android accessibility tree. The owner must first enable Frecency cross-app automation in Android Accessibility settings. compact:true returns a capped usable-elements answer (field text never appears; a field shows hint, hasText and its accessibility description; password/redacted nodes omitted and announced; cuts announced) with a fingerprint; pass it back as sinceFingerprint with compact:true for a one-line unchanged answer. The fingerprint is a change hint, not a lock, and field-content changes that keep hasText do not change it.",
+                listOf(compactArgument(), sinceFingerprintArgument()),
+                true,
+            ),
             ToolDefinition("frecency_accessibility_action", "Act on current Android app", "Run one supported action on a node from an unexpired accessibility snapshot.", listOf(accessibilitySnapshotIDArgument(), accessibilityNodeIDArgument(), accessibilityActionArgument(), optionalAccessibilityTextArgument()), false),
-            ToolDefinition("frecency_snapshot", "Frecency UI snapshot", "Read the current semantic launcher UI tree.", emptyList(), true),
+            ToolDefinition(
+                "frecency_snapshot", "Frecency UI snapshot",
+                "Read the current semantic launcher UI tree. compact:true returns a capped usable-elements answer (field text never appears; a field shows hint, hasText and its accessibility description; password/redacted nodes omitted and announced; cuts announced) with a fingerprint; pass it back as sinceFingerprint with compact:true for a one-line unchanged answer. The fingerprint is a change hint, not a lock, and field-content changes that keep hasText do not change it.",
+                listOf(compactArgument(), sinceFingerprintArgument()),
+                true,
+            ),
             ToolDefinition("frecency_config_get", "Read Frecency configuration", "Read the clean validated Frecency configuration document with its structural configRevision and configFullRevision. Broken saved items are set aside (quarantined), never in the document: the result carries quarantineDigest (empty when clean) and quarantined[{kind,id,pageId?,path,errorCode,headline}] with no raw content or technical detail.", emptyList(), true),
             ToolDefinition("frecency_config_replace", "Replace Frecency configuration", "Validate, journal, atomically save, and reload a complete Frecency configuration document. The previous configuration is kept in the undo journal. Optional expectedCurrentRevision is a CAS guard against concurrent edits; allowWithoutUndo (owner only) proceeds when the undo pre-image exceeds the journal cap. Over a quarantined disk this discards broken items: owner + discardQuarantined=true required, raw archived first.", listOf(configArgument(), expectedRevisionArgument(), allowWithoutUndoArgument(), discardQuarantinedArgument()), false),
             ToolDefinition("frecency_config_seed", "Seed Frecency configuration", "Validate, journal, atomically save, and reload a complete Frecency configuration document before launcher use. Optional expectedCurrentRevision CAS and owner allowWithoutUndo as in configReplace. Over a quarantined disk this discards broken items: owner + discardQuarantined=true required, raw archived first.", listOf(configArgument(), expectedRevisionArgument(), allowWithoutUndoArgument(), discardQuarantinedArgument()), false),
@@ -2537,10 +2559,24 @@ internal class DikcizMcpControlPlane private constructor(
             ),
             ToolDefinition(
                 "frecency_sequence", "Run a Frecency step sequence on-phone",
-                "Execute 1 to 64 allowlisted steps locally on the phone in one round trip, each step {type, request, delayMs?} with delayMs 0..10000 before that step (total delay capped at 60000). Inner types: selectPage, tap, longPress, setText, scrollBy, scrollTo, launchApp, appAction launch/appInfo, pageManage, widgetManage, addWidget, gridSet, widgetMove, widgetResize, themeApply, layoutApply, accessibilityAction, accessibilityGlobalAction, accessibilityGesture, notificationManage. Every step is grant/policy pre-checked under your actor before the first executes, then dispatched through the full pipeline with its own execution identity. Stops at the first failure unless continueOnError is true. Closed loop (0.60): each action ack includes foregroundPackage observed after the step; verify/waitFor steps {type:verify|waitFor, request:{expectPackage?, expectScreen?, expectPageId?, expectText?, expectTextAbsent?, expectContentDescription?, expectViewId?, expectWindowClass?, expectNodeCountAtLeast?, expectShadeOpen?, expectKeyboardVisible?, timeoutMs? 0..30000 default 3000, captureScreenshot?}} poll actual state (tree predicates on visible nodes, shade/keyboard from window list; unavailable evidence never passes) and fail the sequence at that index with expected vs actual plus a capped accessibility-tree capture (failure only, never on success; screenshot is launcher-window-only so captureScreenshot reports unavailable with the tree summary). Returns one compact result with a slim ack per step. Needs explicit command.sequence plus each inner command grant; no bundle includes it.",
+                "Execute 1 to 64 allowlisted steps locally on the phone in one round trip, each step {type, request, delayMs?} with delayMs 0..10000 before that step (total delay capped at 60000). Inner types: selectPage, tap, longPress, setText, scrollBy, scrollTo, launchApp, appAction launch/appInfo, pageManage, widgetManage, addWidget, gridSet, widgetMove, widgetResize, themeApply, layoutApply, accessibilityAction, accessibilityGlobalAction, accessibilityGesture, notificationManage, plus findAct steps {type:findAct, request:{packageName, find, action, expect, expectFingerprint?, timeoutMs?}} with frecency_find_act semantics: anything but verified stops the sequence (continueOnError notwithstanding) with the full find-act result in that step entry, and all three find-act permissions are pre-checked before step one. failureSnapshot compact makes failure captures the capped compact answer instead of the full tree summary (default full). The result reports checkpoints (executed verify/waitFor/findAct steps) and lastActionVerified when an action ran. No resume token; no return-to-caller step server-side. Every step is grant/policy pre-checked under your actor before the first executes, then dispatched through the full pipeline with its own execution identity. Stops at the first failure unless continueOnError is true. Closed loop (0.60): each action ack includes foregroundPackage observed after the step; verify/waitFor steps {type:verify|waitFor, request:{expectPackage?, expectScreen?, expectPageId?, expectText?, expectTextAbsent?, expectContentDescription?, expectViewId?, expectWindowClass?, expectNodeCountAtLeast?, expectShadeOpen?, expectKeyboardVisible?, timeoutMs? 0..30000 default 3000, captureScreenshot?}} poll actual state (tree predicates on visible nodes, shade/keyboard from window list; unavailable evidence never passes) and fail the sequence at that index with expected vs actual plus a capped accessibility-tree capture (failure only, never on success; screenshot is launcher-window-only so captureScreenshot reports unavailable with the tree summary). Returns one compact result with a slim ack per step. Needs explicit command.sequence plus each inner command grant; no bundle includes it.",
                 listOf(
                     ToolArgument("steps", "Step objects: {type, request, delayMs?}.", SCHEMA_TYPE_ARRAY, true, items = JSONObject().put(KEY_TYPE, SCHEMA_TYPE_OBJECT), itemCount = 1..64),
-                    ToolArgument("continueOnError", "Continue past a failed step. Defaults to false.", SCHEMA_TYPE_BOOLEAN, false),
+                    ToolArgument("continueOnError", "Continue past a failed step. Defaults to false. A findAct step that is not verified stops the sequence regardless.", SCHEMA_TYPE_BOOLEAN, false),
+                    ToolArgument(DikcizSequence.KEY_FAILURE_SNAPSHOT, "Failure capture shape: full (default) tree summary or compact capped answer with no field text.", SCHEMA_TYPE_STRING, false, maximumLength = 16),
+                ),
+                false,
+            ),
+            ToolDefinition(
+                "frecency_find_act", "Find one element and act on it",
+                "Find exactly one element in another app and act on it in one call, or act on nothing. packageName is required and must be in front; the launcher and permission/installer packages are refused. find needs at least one of viewId, text, textHash, contentDescription (role only narrows); matching is exact after whitespace/Unicode normalization, never fuzzy, partial or first-of-many. Zero matches answer not_found with a compact snapshot, several answer ambiguous with candidates. action is tap, longPress, setText, scrollForward or scrollBackward on the element itself; password and hidden elements never match. expect is a required verifiedAction postcondition that must be false before acting (already_true otherwise); verified means false before and true after, unverified/timeout keep acted=true. Optional expectFingerprint from a compact accessibility snapshot answers changed when the screen moved on (comparable with that snapshot's fingerprint, including source-truncated screens); timeoutMs 500..10000 bounds only the after-check. Needs explicit command.findAct plus the inner accessibility-action and screen-read grants; no bundle includes it.",
+                listOf(
+                    ToolArgument("packageName", "Target app package; must be the foreground app.", SCHEMA_TYPE_STRING, true, maximumLength = 255),
+                    ToolArgument("find", "Exact-match object: {viewId?, text?, textHash?, contentDescription?, role?}; at least one match field, role only narrows.", SCHEMA_TYPE_OBJECT, true),
+                    ToolArgument("action", "Action object: {type: tap|longPress|setText|scrollForward|scrollBackward, text? for setText}.", SCHEMA_TYPE_OBJECT, true),
+                    ToolArgument("expect", "Postcondition object, same as frecency_verified_action: {kind, packageName?, pageId?, semanticId?, text?, revision?, changedFromActionStart?, field?, value?}. Must be false before acting.", SCHEMA_TYPE_OBJECT, true),
+                    ToolArgument("expectFingerprint", "Compact-snapshot fingerprint the screen must still match, or the answer is changed and nothing acts.", SCHEMA_TYPE_STRING, false, maximumLength = DikcizCompactSnapshot.FINGERPRINT_HEX_CHARS),
+                    ToolArgument("timeoutMs", "After-check timeout, ${DikcizFindActRequest.MIN_TIMEOUT_MS} to ${DikcizFindActRequest.MAX_TIMEOUT_MS} ms. Defaults to ${DikcizFindActRequest.DEFAULT_TIMEOUT_MS}.", SCHEMA_TYPE_INTEGER, false, minimum = DikcizFindActRequest.MIN_TIMEOUT_MS, maximum = DikcizFindActRequest.MAX_TIMEOUT_MS, defaultValue = DikcizFindActRequest.DEFAULT_TIMEOUT_MS),
                 ),
                 false,
             ),
@@ -3313,6 +3349,21 @@ internal class DikcizMcpControlPlane private constructor(
             minimum = 1,
             maximum = DikcizShellStreams.MAXIMUM_CHUNK_BYTES,
             defaultValue = DikcizShellStreams.DEFAULT_CHUNK_BYTES,
+        )
+
+        private fun compactArgument(): ToolArgument = ToolArgument(
+            DikcizAutomationControlPlane.KEY_COMPACT,
+            "Capped usable-elements answer instead of the full snapshot. Defaults to false.",
+            SCHEMA_TYPE_BOOLEAN,
+            false,
+        )
+
+        private fun sinceFingerprintArgument(): ToolArgument = ToolArgument(
+            DikcizAutomationControlPlane.KEY_SINCE_FINGERPRINT,
+            "Fingerprint from a previous compact answer; requires compact:true. Unchanged screens answer in one line.",
+            SCHEMA_TYPE_STRING,
+            false,
+            maximumLength = DikcizCompactSnapshot.FINGERPRINT_HEX_CHARS,
         )
 
         private fun semanticIDArgument(): ToolArgument = ToolArgument(

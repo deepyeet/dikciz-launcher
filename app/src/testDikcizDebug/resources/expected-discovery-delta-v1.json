@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "note": "Discovery changes landed in code but not yet captured from a phone. Emptied at the post-install capture; never hand-edit the captured snapshot.",
+  "tools": [
+    "frecency_find_act"
+  ],
+  "commandTypes": [
+    "findAct"
+  ],
+  "fields": [
+    "frecency_snapshot.compact",
+    "frecency_snapshot.sinceFingerprint",
+    "frecency_accessibility_snapshot.compact",
+    "frecency_accessibility_snapshot.sinceFingerprint",
+    "frecency_sequence.failureSnapshot",
+    "frecency_sequence step findAct",
+    "frecency_sequence result checkpoints",
+    "frecency_sequence result lastActionVerified",
+    "compact element hintCut"
+  ],
+  "descriptions": [
+    "frecency_snapshot",
+    "frecency_accessibility_snapshot",
+    "frecency_sequence",
+    "frecency_find_act"
+  ]
+}

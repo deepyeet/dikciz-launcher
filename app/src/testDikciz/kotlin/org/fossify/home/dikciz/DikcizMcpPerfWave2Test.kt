@@ -77,9 +77,9 @@ class DikcizMcpPerfWave2Test {
     // ---- catalogue / grants shape --------------------------------
 
     @Test
-    fun catalogueHas195ToolsAndExactlyOneBatchGrant() {
+    fun catalogueHas196ToolsAndExactlyOneBatchGrant() {
         val tools = catalogueTools(DikcizMcpControlPlane.toolCatalogue())
-        assertEquals(195, tools.size)
+        assertEquals(196, tools.size)
         val batch = tools.single { it.getString("name") == "frecency_batch" }
         assertTrue(
             batch.getJSONObject("annotations").getBoolean("readOnlyHint"),
@@ -122,7 +122,7 @@ class DikcizMcpPerfWave2Test {
         assertEquals(1, cells.size)
         assertTrue(cells.single().readOnly)
         assertFalse(cells.single().safeModeAllowed)
-        assertEquals(350, DikcizCommandRegistry.CELLS.size)
+        assertEquals(351, DikcizCommandRegistry.CELLS.size)
     }
 
     @Test
@@ -231,12 +231,12 @@ class DikcizMcpPerfWave2Test {
             // unauthorized
         }
         assertEquals(
-            195,
+            196,
             DikcizRemotePolicy.filterCatalogue(document, null)
                 .getJSONArray("tools").length(),
         )
         assertEquals(
-            195,
+            196,
             DikcizRemotePolicy.filterCatalogue(document, owner())
                 .getJSONArray("tools").length(),
         )
@@ -247,7 +247,7 @@ class DikcizMcpPerfWave2Test {
         val resources = resources()
         val compact = resources.compactDocument(owner(), "9.9.9")
         assertEquals("9.9.9", compact.getString("version"))
-        assertEquals(195, compact.getInt("count"))
+        assertEquals(196, compact.getInt("count"))
         val tools = compact.getJSONArray("tools")
         for (index in 0 until tools.length()) {
             val tool = tools.getJSONObject(index)
@@ -370,15 +370,15 @@ class DikcizMcpPerfWave2Test {
             pages++
             assertTrue(pages < 20)
         }
-        assertEquals(195, seen.size)
-        assertEquals(195, seen.toSet().size)
+        assertEquals(196, seen.size)
+        assertEquals(196, seen.toSet().size)
         val first = DikcizMcpControlPlane.paginateTools(
             document, "tools1:0",
         )
         assertEquals(40, first.getJSONArray("tools").length())
         assertEquals("tools1:40", first.getString("nextCursor"))
         val tail = DikcizMcpControlPlane.paginateTools(
-            document, "tools1:195",
+            document, "tools1:196",
         )
         assertEquals(0, tail.getJSONArray("tools").length())
         assertFalse(tail.has("nextCursor"))
@@ -389,7 +389,7 @@ class DikcizMcpPerfWave2Test {
         val document = DikcizMcpControlPlane.toolCatalogue()
         val invalid = listOf<Any?>(
             "", "tools1:", "tools1:-1", "tools1:01", "tools1:+1",
-            "tools1:1.5", "tools1:196", "tools1:999999999999999999",
+            "tools1:1.5", "tools1:197", "tools1:999999999999999999",
             "docs1:0", "tools2:0", 0, true,
             "tools1:" + "1".repeat(60),
         )

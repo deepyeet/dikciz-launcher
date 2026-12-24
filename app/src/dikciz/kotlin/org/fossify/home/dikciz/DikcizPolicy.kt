@@ -176,6 +176,8 @@ internal object DikcizPolicy {
         "pageManage" to listOf("pageId"),
         // T7: policy can narrow media calls to one target package.
         "mediaControl" to listOf("packageName"),
+        // PA4: policy can narrow find-act to one target package.
+        "findAct" to listOf("packageName"),
         // T9: policy can narrow playbook/machine calls to one
         // definition id.
         "playbookRun" to listOf("id"),
@@ -1840,6 +1842,31 @@ internal object DikcizPolicy {
             request.optJSONArray("actions")?.let {
                 parts += "actions=${it.length()}"
             }
+        }
+        // PA4: the owner confirmation names the action, app and
+        // searched-for label (findLabel rides only the synthetic
+        // inner check request; audit projection excludes it).
+        if (request != null) {
+            DikcizFindActRequest.confirmationLabel(
+                request.optString("findLabel"),
+            )?.let { parts += "find='$it'" }
+            val nestedAction = request.optJSONObject("action")
+                ?.optString("type").orEmpty()
+            if (nestedAction.isNotEmpty() &&
+                nestedAction.length <= 32 &&
+                nestedAction.none(Char::isISOControl)
+            ) {
+                parts += "action=$nestedAction"
+            }
+            val find = request.optJSONObject("find")
+            val searched = listOf(
+                "text", "contentDescription", "viewId", "textHash",
+            ).firstNotNullOfOrNull { key ->
+                find?.optString(key)?.ifEmpty { null }
+            }
+            searched?.let {
+                DikcizFindActRequest.confirmationLabel(it)
+            }?.let { parts += "find='$it'" }
         }
         parts += "by ${call.actor.effective.label}"
         return parts.joinToString(" ")
