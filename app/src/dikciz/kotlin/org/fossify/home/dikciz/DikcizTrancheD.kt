@@ -261,6 +261,10 @@ internal object DikcizTextMatcher {
         terms: List<String>,
         label: String,
     ): Boolean {
+        // ASCII labels (almost all) scan words in place.
+        if (!hasNonAscii(label)) {
+            return terms.all { asciiWordWithinTypo(it, label) }
+        }
         val words = label.split(NON_WORD)
             .filter { it.isNotEmpty() }
         return terms.all { term ->
@@ -276,6 +280,58 @@ internal object DikcizTextMatcher {
                     editDistance(term, word, allowed) <= allowed
             }
         }
+    }
+
+    /**
+     * The regex path of [typoMatchesTerms] for one [term] over
+     * an ASCII [label], without the split: in ASCII the words
+     * between [NON_WORD] runs are the letter/digit runs. Words
+     * that provably exceed the edit budget skip the DP: the
+     * length gap, or more term chars absent from the word than
+     * edits (an absent char costs one substitution or deletion;
+     * a transposition only moves chars that are present).
+     */
+    private fun asciiWordWithinTypo(
+        term: String,
+        label: String,
+    ): Boolean {
+        val allowed = when {
+            term.length >= 8 -> 2
+            term.length >= 4 -> 1
+            else -> 0
+        }
+        if (allowed == 0) return false
+        var start = 0
+        while (start < label.length) {
+            var end = start
+            var mask = 0L
+            while (end < label.length && label[end].isLetterOrDigit()) {
+                mask = mask or DikcizKeyboardDistance.charBit(label[end])
+                end++
+            }
+            val length = end - start
+            if (length >= 4 &&
+                kotlin.math.abs(length - term.length) <= allowed &&
+                absentChars(term, mask) <= allowed &&
+                editDistance(
+                    term, label.substring(start, end), allowed,
+                ) <= allowed
+            ) {
+                return true
+            }
+            start = end + 1
+        }
+        return false
+    }
+
+    /** Term positions whose alphanumeric char [mask] lacks. */
+    private fun absentChars(term: String, mask: Long): Int {
+        var absent = 0
+        for (character in term) {
+            val bit = DikcizKeyboardDistance.charBit(character)
+            if (bit != 0L && mask and bit == 0L) absent++
+        }
+        return absent
     }
 
     /** Damerau-Levenshtein distance, early-out above [limit]. */
