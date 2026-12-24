@@ -625,6 +625,10 @@ internal class DikcizAutomationRuntime(
         if (action.action == DikcizAppActionType.Launch) {
             return AutomationActionExecution(configuration, launchComponent(component))
         }
+        // R2-1: AppInfo/Uninstall session-end is hooked
+        // centrally in DikcizAppActionRunner, covering
+        // this typed-action caller and the command/UI
+        // callers alike; no duplicate hook here.
         val result = appActionRunner.run(action.action, application)
         if (result.isSuccessful) {
             return AutomationActionExecution(configuration, OUTCOME_EXECUTED)
@@ -638,7 +642,20 @@ internal class DikcizAutomationRuntime(
 
     private fun launchComponent(component: ComponentName): String {
         return try {
-            DikcizActivityLaunches.start(context, DikcizActivityLaunches.appIntent(component), logger).awaitOutcome()
+            val launch = DikcizActivityLaunches.start(
+                context,
+                DikcizActivityLaunches.appIntent(component),
+                logger,
+            )
+            // R-1 (A-2 residual): a typed-action launch is
+            // an automation start — not learned, and it
+            // ends the graph session so the owner's starts
+            // either side of it never link across it.
+            // Conservative even if owner-tapped via a
+            // widget. Notified on accepted start, before
+            // the observation wait, like the bridge funnel.
+            DikcizGraphSessionHooks.notifyUnknownStart()
+            launch.awaitOutcome()
         } catch (_: ActivityNotFoundException) {
             REASON_TARGET_UNAVAILABLE
         } catch (_: SecurityException) {
@@ -697,10 +714,18 @@ internal class DikcizAutomationRuntime(
         val intent = Intent(action.action).setComponent(component)
         return try {
             when (action.intentType) {
-                DikcizAutomationIntentType.Activity -> return AutomationActionExecution(
-                    configuration,
-                    DikcizActivityLaunches.start(context, intent, logger).awaitOutcome(),
-                )
+                DikcizAutomationIntentType.Activity -> {
+                    val launch = DikcizActivityLaunches.start(
+                        context, intent, logger,
+                    )
+                    // R-1: explicit-intent activity start is
+                    // an automation start; end the session.
+                    DikcizGraphSessionHooks.notifyUnknownStart()
+                    return AutomationActionExecution(
+                        configuration,
+                        launch.awaitOutcome(),
+                    )
+                }
 
                 DikcizAutomationIntentType.Broadcast -> context.sendBroadcast(intent)
             }

@@ -2695,6 +2695,20 @@ internal fun DikcizHomeActivity.frecencyGetAutomation(): JSONObject {
             "newInstallBoostEnabled",
             configuration.newInstallBoostEnabled,
         )
+        // AG-W switches, always reported; stored JSON
+        // omits them while off.
+        .put(
+            "graphSearchEnabled",
+            configuration.graphSearchEnabled,
+        )
+        .put(
+            "queryPriorEnabled",
+            configuration.queryPriorEnabled,
+        )
+        .put(
+            "graphSurfacesEnabled",
+            configuration.graphSurfacesEnabled,
+        )
         .put(
             "frozen",
             DikcizFreeze.isFrozen(
@@ -4657,6 +4671,11 @@ internal fun DikcizHomeActivity.setAutomationText(command: DikcizAutomationComma
     }
     val input = automationViewForSemanticID(semanticID) as? EditText
     if (input != null) {
+        if (semanticID == SEMANTIC_DRAWER_SEARCH) {
+            // A-2: an agent-typed query must not teach
+            // query memory when the owner later picks.
+            DikcizAutomationUiSuppression.armTypedQuery()
+        }
         input.setText(text)
         dikcizLogger.debug(
             EVENT_AUTOMATION_TEXT_SET,
@@ -4958,7 +4977,12 @@ internal fun DikcizHomeActivity.dispatchAutomationIntent(command: DikcizAutomati
     }
     try {
         when (intentType) {
-            DikcizAutomationControlPlane.INTENT_TYPE_ACTIVITY -> startTrackedActivity(intent)
+            DikcizAutomationControlPlane.INTENT_TYPE_ACTIVITY -> {
+                startTrackedActivity(intent)
+                // A-2: automation start outside
+                // recordLaunchEvent still ends the session.
+                DikcizGraphSessionHooks.notifyUnknownStart()
+            }
             DikcizAutomationControlPlane.INTENT_TYPE_BROADCAST -> sendBroadcast(intent)
             else -> throw automationFailure(MESSAGE_UNSUPPORTED_INTENT_TYPE)
         }

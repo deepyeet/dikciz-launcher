@@ -83,6 +83,41 @@ internal object DikcizAppActionOutcome {
 }
 
 /**
+ * R2-1/R3-1: AppInfo/Uninstall start a Settings/installer
+ * activity that bypasses recordLaunchEvent, so the start
+ * ends the graph session — the owner's starts either side
+ * of it never link across it. Hooked once, centrally, in
+ * the runner's startAndroidActivity (its only callers are
+ * AppInfo/Uninstall), so every runner caller (typed
+ * action, TYPE_APP_ACTION command, app menu/drag/settings
+ * UI) is covered.
+ *
+ * Notify on accepted start, before the observation wait,
+ * like launchComponent: keying on the reported outcome
+ * after awaitOutcome missed the accepted-start
+ * pass-through outcomes (launch_unverified,
+ * launch_not_observed, device_locked — the common
+ * off-main AppInfo results) and left a window of up to
+ * the observation timeout in which an owner start could
+ * still link across. A rejected start throws out of
+ * [start] and notifies nothing; not-permitted uninstall
+ * never reaches the start.
+ */
+internal object DikcizAppActionSession {
+    // notify first so the trailing lambda at call
+    // sites binds to start, not to the defaulted notify.
+    fun <T> notifyOnAcceptedStart(
+        notify: () -> Unit =
+            DikcizGraphSessionHooks::notifyUnknownStart,
+        start: () -> T,
+    ): T {
+        val accepted = start()
+        notify()
+        return accepted
+    }
+}
+
+/**
  * Observed uninstall result. Android gives no result for
  * ACTION_DELETE without an activity-result round trip, so the
  * honest signal is the package disappearing. Still-present
@@ -159,6 +194,12 @@ internal class DikcizAppActionRunner(
             DikcizAppActionType.Uninstall -> runUninstall(component.packageName)
             DikcizAppActionType.ForceStop -> return runForceStop(action, component)
         }
+        // R3-1: the session-end hook is inside
+        // startAndroidActivity, on accepted start before
+        // awaitOutcome (see DikcizAppActionSession) — not
+        // keyed on the outcome reported here. ForceStop
+        // starts no activity; Launch/AddShortcut start
+        // nothing through that path.
         return report(DikcizAppActionResult(action, component, outcome))
     }
 
@@ -380,9 +421,24 @@ internal class DikcizAppActionRunner(
         return !isSystemApp || isUpdatedSystemApp
     }
 
+    /**
+     * AppInfo/Uninstall only. R3-1: notify on accepted
+     * start — after DikcizActivityLaunches.start returns
+     * without throwing, before awaitOutcome's observation
+     * wait — so every accepted outcome ends the session,
+     * including the pass-through launch_unverified /
+     * launch_not_observed / device_locked. Rejected
+     * starts throw and notify nothing.
+     */
     private fun startAndroidActivity(intent: Intent): String {
         return try {
-            DikcizActivityLaunches.start(context, intent, logger).awaitOutcome()
+            val launch = DikcizAppActionSession
+                .notifyOnAcceptedStart {
+                    DikcizActivityLaunches.start(
+                        context, intent, logger,
+                    )
+                }
+            launch.awaitOutcome()
         } catch (exception: ActivityNotFoundException) {
             logger.warn(
                 EVENT_APP_ACTION_REJECTED,

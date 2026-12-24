@@ -145,7 +145,7 @@
       "name": "app-graph-v1.json",
       "class": "HISTORY",
       "clearedByReset": true,
-      "note": "HISTORY class; file arrives with AG-W, name already referenced by backup v3"
+      "note": "HISTORY class; AG-W graph at filesDir root, named by backup v3 collector; cleared by reset through AG-W clearAll"
     },
     {
       "location": "filesDir/control",
@@ -494,7 +494,8 @@
       "location": "shared_prefs",
       "name": "walkthrough",
       "class": "OUT",
-      "note": "P4 first-run progress/intent; restored marker would suppress or replay first-run elsewhere"
+      "note": "P4 first-run progress/intent; restored marker would suppress or replay first-run elsewhere",
+      "clearedByReset": false
     },
     {
       "location": "filesDir/frecency",
@@ -529,19 +530,17 @@
     },
     {
       "location": "filesDir",
-      "name": "query-memory (AG-W, name TBD)",
+      "name": "query-prior-v1.json",
       "class": "OUT",
-      "future": true,
-      "reviewBy": "2027-06-30",
-      "note": "query prior buckets; pre-ruled OUT, rename this row when AG-W names the file"
+      "note": "AG-W1 query prior buckets; OUT, never exported; cleared by reset through AG-W clearAll",
+      "clearedByReset": true
     },
     {
       "location": "filesDir",
-      "name": "query-memory-salt (AG-W, name TBD)",
+      "name": "query-prior-key-v1.json",
       "class": "OUT",
-      "future": true,
-      "reviewBy": "2027-06-30",
-      "note": "query prior device salt; never leaves device, rename this row when AG-W names the store"
+      "note": "AG-W1 query key wrapped by Android Keystore; OUT, never exported; cleared by reset through AG-W clearAll",
+      "clearedByReset": true
     },
     {
       "location": "configTree/pages/widgets",
@@ -636,11 +635,11 @@
       "note": "pre-restore history presence manifest"
     },
     {
-      "location": "filesDir/frecency",
-      "name": "query-prior-v1.json",
+      "location": "keystore",
+      "name": "dikciz-audit-wrap-v1",
       "class": "OUT",
-      "clearedByReset": true,
-      "note": "query prior buckets (E6 AG-W name); pre-ruled OUT, deleted by reset learned history when present"
+      "note": "Android Keystore AES key wrapping audit-keys.json; device-bound, new device mints its own; cleared by reset through AG-W clearAll",
+      "clearedByReset": true
     }
   ],
   "notStores": [

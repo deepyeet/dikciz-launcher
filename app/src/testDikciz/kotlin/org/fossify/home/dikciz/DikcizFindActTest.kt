@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz
 
+import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -580,6 +581,35 @@ class DikcizFindActTest {
             DikcizFindAct.sameRebuiltValues(
                 field, field.copy(hasText = false), true,
             ),
+        )
+    }
+
+    @Test
+    fun actFindNodeArmsAutomationSuppression() {
+        // IF-22: find-and-act arms the same origin
+        // suppression as the existing accessibility tap,
+        // before performAction (source pin; the service
+        // itself needs Android to run).
+        val source = listOf(
+            File(
+                "app/src/dikciz/kotlin/org/fossify/home/" +
+                    "dikciz/DikcizAccessibility" +
+                    "AutomationService.kt",
+            ),
+            File(
+                "src/dikciz/kotlin/org/fossify/home/" +
+                    "dikciz/DikcizAccessibility" +
+                    "AutomationService.kt",
+            ),
+        ).first { it.isFile }.readText()
+        val act = source
+            .substringAfter("fun actFindNode(")
+            .substringBefore("fun screenshot(")
+        assertTrue(act.contains("armClick("))
+        assertTrue(act.contains("armTypedQuery()"))
+        assertTrue(
+            act.indexOf("armClick(") <
+                act.indexOf("node.performAction("),
         )
     }
 

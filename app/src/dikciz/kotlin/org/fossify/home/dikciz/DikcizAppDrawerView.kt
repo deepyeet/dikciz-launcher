@@ -136,6 +136,18 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         }
 
     /**
+     * AG-W search prior snapshot (graph + query memory),
+     * prepared in the background when the drawer opens.
+     * Setting it does NOT re-apply the query: the list
+     * is not re-sorted when it arrives; it counts from
+     * the next letter on. Empty while switches are off,
+     * so search is identical to before.
+     */
+    @Volatile
+    var searchPriorSnapshot: SearchPriorSnapshot =
+        SearchPriorSnapshot.EMPTY
+
+    /**
      * Zero-query predictive row (0.55.0): frecency/transition
      * suggestions above the alphabetical list, visible only
      * while the query is blank. The list itself never
@@ -721,6 +733,9 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 // Scoped away from apps: no app rows.
                 emptyList()
             } else {
+                // One hash + one bucket lookup per letter.
+                val queryAffinities = searchPriorSnapshot
+                    .queryAffinities(parsed.text)
                 DikcizFrecencyScoring.rankSearchMatchingBy(
                     applications.filter { application ->
                         parsed.matchesGroup(
@@ -770,6 +785,30 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                         newInstallDecayByPackage[
                             it.component.packageName
                         ] ?: 0.0
+                    },
+                    // B4: switches off / empty snapshot pay
+                    // no per-item key or map work at all.
+                    graphAffinity = if (
+                        searchPriorSnapshot.hasGraph
+                    ) {
+                        { app: DikcizLaunchableApp ->
+                            searchPriorSnapshot.graphByKey[
+                                app.serializedTargetKey
+                            ] ?: 0.0
+                        }
+                    } else {
+                        { 0.0 }
+                    },
+                    queryAffinity = if (
+                        queryAffinities.isNotEmpty()
+                    ) {
+                        { app: DikcizLaunchableApp ->
+                            queryAffinities[
+                                app.serializedTargetKey
+                            ] ?: 0.0
+                        }
+                    } else {
+                        { 0.0 }
                     },
                 )
             }

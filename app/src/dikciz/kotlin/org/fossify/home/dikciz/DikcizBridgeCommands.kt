@@ -2440,6 +2440,10 @@ internal object DikcizBridgeCommands {
         val target = Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
             (foreground ?: context).startActivity(target)
+            // A-2: bridge/Tasker/share starts end the
+            // graph session; never learned, never linked
+            // across.
+            DikcizGraphSessionHooks.notifyUnknownStart()
         } catch (exception: RuntimeException) {
             throw DikcizAutomationRequestException(
                 "bridge_target_unavailable",
@@ -2566,6 +2570,7 @@ internal object DikcizBridgeCommands {
         val intent = roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME)
         try {
             activity.startActivity(intent)
+            DikcizGraphSessionHooks.notifyUnknownStart()
         } catch (exception: RuntimeException) {
             throw DikcizAutomationRequestException(
                 "bridge_target_unavailable",
@@ -2717,6 +2722,7 @@ internal object DikcizBridgeCommands {
             launcherApps.startShortcut(
                 packageName, shortcutId, null, null, handle,
             )
+            DikcizGraphSessionHooks.notifyUnknownStart()
         } catch (exception: RuntimeException) {
             throw DikcizAutomationRequestException(
                 "bridge_target_unavailable",

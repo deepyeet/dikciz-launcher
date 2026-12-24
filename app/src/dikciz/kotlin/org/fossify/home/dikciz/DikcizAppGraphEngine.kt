@@ -7,9 +7,9 @@ import kotlin.math.roundToLong
 
 /**
  * App-graph engine, phase 1 (AG1; FRECENT §4, NEXT-UNITS
- * §4.6). Pure Kotlin, no Android imports, zero permissions,
- * no call sites yet: AG-W wires it into surfaces and the
- * search prior. Until then this code is inert.
+ * §4.6), wired into search and surfaces by AG-W
+ * (DikcizGraphWiring owns it; off by default). Pure
+ * Kotlin, no Android imports, zero permissions.
  *
  * Model: directed transition weights between serialized
  * [AppTargetKey]s (bare `pkg/cls` personal, `pkg/cls#u<serial>`
@@ -150,6 +150,19 @@ internal class DikcizAppGraphEngine(
         prev2 = tail1
         prev1 = TailEntry(key, nowMs)
     }
+
+    /**
+     * End the session without recording (AG-W1): an
+     * automation start came in between, so the next owner
+     * start must not link across it. Edges are untouched.
+     */
+    fun endSession() {
+        prev1 = null
+        prev2 = null
+    }
+
+    /** Every admitted node key (snapshot construction). */
+    fun nodeKeys(): Set<String> = nodeLastSeenMs.keys.toSet()
 
     private fun addEdge(
         source: String,
@@ -420,6 +433,19 @@ internal class DikcizAppGraphEngine(
         val edge = outEdges[source]?.get(target) ?: return 0.0
         return decayed(edge.nextWeight, edge, nowMs)
     }
+
+    /**
+     * Decayed weight of the direct link anchor ->
+     * candidate (AG-W2 evidence). No damping, reading
+     * only. Two starts at full weight decay below 2.0
+     * at once, so an evidence gate of 2.0 always rests
+     * on at least three starts.
+     */
+    fun nextEvidence(
+        candidate: String,
+        anchor: String,
+        nowMs: Long,
+    ): Double = decayedNextWeight(anchor, candidate, nowMs)
 
     /** Decayed 2-hop weight `source -> target` (explain/tests). */
     fun decayedAfter2Weight(

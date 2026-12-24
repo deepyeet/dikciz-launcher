@@ -201,7 +201,7 @@ def test_real_registry_is_location_keyed_and_deduped():
     assert ("configTree/control", "remote-auth.json") in keys
     # Keystore and query-memory fates are recorded.
     assert any(loc == "keystore" for loc, _ in keys)
-    assert any("query-memory" in name for _, name in keys)
+    assert any("query-prior" in name for _, name in keys)
 
 
 # -- Delta review: idioms, exact evidence, staleness ----------

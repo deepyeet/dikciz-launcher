@@ -186,6 +186,28 @@ internal data class DikcizFrecencyConfiguration(
      * makes an older strict codec refuse the document.
      */
     val newInstallBoostEnabled: Boolean = true,
+    /**
+     * App graph in search (AG-W1): learn which apps follow
+     * each other from the launcher's own starts. Default
+     * off, omitted from serialization while off; turning
+     * it on is saved and older strict codecs refuse that
+     * config. Turning both graph switches off deletes
+     * what was learned.
+     */
+    val graphSearchEnabled: Boolean = false,
+    /**
+     * Query memory (AG-W1): remember search picks per
+     * typed prefix, hashed under a Keystore-wrapped key.
+     * Default off, omitted while off; turning it off
+     * deletes the memory and its key. Never backed up.
+     */
+    val queryPriorEnabled: Boolean = false,
+    /**
+     * App graph on taskbar/Frequent (AG-W2): graph follow
+     * signal replaces today's pair-follow lift on both
+     * surfaces. Default off, omitted while off.
+     */
+    val graphSurfacesEnabled: Boolean = false,
 ) {
     // Package sets are built once per configuration instance
     // (lazy), not rebuilt on every access: breakdown scoring
@@ -1339,6 +1361,10 @@ internal object DikcizFrecencyCodec {
     private const val CATALOG_ALIASES_KEY = "catalogAliasesEnabled"
     private const val NEW_INSTALL_BOOST_KEY =
         "newInstallBoostEnabled"
+    private const val GRAPH_SEARCH_KEY = "graphSearchEnabled"
+    private const val QUERY_PRIOR_KEY = "queryPriorEnabled"
+    private const val GRAPH_SURFACES_KEY =
+        "graphSurfacesEnabled"
     private const val VERSION = 1
     private const val MAXIMUM_PACKAGE_CHARACTERS = 256
     private const val MAXIMUM_COMPONENT_CHARACTERS = 512
@@ -1354,7 +1380,8 @@ internal object DikcizFrecencyCodec {
         FREEZE_START_KEY, FREEZE_UNTIL_KEY, FREEZE_LABEL_KEY,
         TAGS_KEY, NOTES_KEY, SMART_GROUPS_KEY, SAVED_SEARCHES_KEY,
         PROVIDER_RANKING_KEY, CATALOG_ALIASES_KEY,
-        NEW_INSTALL_BOOST_KEY,
+        NEW_INSTALL_BOOST_KEY, GRAPH_SEARCH_KEY,
+        QUERY_PRIOR_KEY, GRAPH_SURFACES_KEY,
     )
     private val WEIGHT_KEYS = setOf(
         "frequency", "recency", "foreground", "search", "notification",
@@ -1544,6 +1571,15 @@ internal object DikcizFrecencyCodec {
             ),
             newInstallBoostEnabled = optionalBoolean(
                 document, NEW_INSTALL_BOOST_KEY, context, true,
+            ),
+            graphSearchEnabled = optionalBoolean(
+                document, GRAPH_SEARCH_KEY, context, false,
+            ),
+            queryPriorEnabled = optionalBoolean(
+                document, QUERY_PRIOR_KEY, context, false,
+            ),
+            graphSurfacesEnabled = optionalBoolean(
+                document, GRAPH_SURFACES_KEY, context, false,
             ),
         )
         validate(configuration, context)
@@ -1744,6 +1780,18 @@ internal object DikcizFrecencyCodec {
             newInstallBoostEnabled = optionalBoolean(
                 patch, NEW_INSTALL_BOOST_KEY, context,
                 current.newInstallBoostEnabled,
+            ),
+            graphSearchEnabled = optionalBoolean(
+                patch, GRAPH_SEARCH_KEY, context,
+                current.graphSearchEnabled,
+            ),
+            queryPriorEnabled = optionalBoolean(
+                patch, QUERY_PRIOR_KEY, context,
+                current.queryPriorEnabled,
+            ),
+            graphSurfacesEnabled = optionalBoolean(
+                patch, GRAPH_SURFACES_KEY, context,
+                current.graphSurfacesEnabled,
             ),
         )
         validate(updated, context)
@@ -2188,6 +2236,14 @@ internal object DikcizFrecencyCodec {
             }
             if (!newInstallBoostEnabled) {
                 put(NEW_INSTALL_BOOST_KEY, false)
+            }
+            // AG-W switches: omitted while off (default),
+            // so a config that never turned one on is
+            // byte-identical for older builds.
+            if (graphSearchEnabled) put(GRAPH_SEARCH_KEY, true)
+            if (queryPriorEnabled) put(QUERY_PRIOR_KEY, true)
+            if (graphSurfacesEnabled) {
+                put(GRAPH_SURFACES_KEY, true)
             }
         }
 

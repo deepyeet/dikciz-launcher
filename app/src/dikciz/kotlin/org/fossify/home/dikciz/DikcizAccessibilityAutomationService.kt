@@ -1120,6 +1120,21 @@ internal object DikcizAccessibilityAutomation {
                 )
             }
         }
+        // IF-22: find-and-act is an automation tap, so it
+        // arms the same origin suppression as the existing
+        // accessibility tap before dispatch; a launcher
+        // start/pick inside the window is not learned as
+        // the owner's and ends the graph session.
+        when (actionType) {
+            FindActionType.TAP, FindActionType.LONG_PRESS ->
+                DikcizAutomationUiSuppression.armClick(
+                    SystemClock.elapsedRealtime(),
+                )
+            FindActionType.SET_TEXT ->
+                DikcizAutomationUiSuppression.armTypedQuery()
+            FindActionType.SCROLL_FORWARD,
+            FindActionType.SCROLL_BACKWARD -> Unit
+        }
         return node.performAction(action.androidActionID, arguments)
     }
 
@@ -1370,6 +1385,23 @@ internal object DikcizAccessibilityAutomation {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
             }
         }
+        // A-2: acting on the launcher's own UI arms the
+        // origin suppression before dispatch, because the
+        // resulting performClick arrives with no actor
+        // context and would otherwise learn as owner.
+        if (isDikcizPackage(root.packageName?.toString())) {
+            when (action) {
+                DikcizAccessibilityNodeAction.Click,
+                DikcizAccessibilityNodeAction.LongClick ->
+                    DikcizAutomationUiSuppression.armClick(
+                        SystemClock.elapsedRealtime(),
+                    )
+                DikcizAccessibilityNodeAction.SetText,
+                DikcizAccessibilityNodeAction.Paste ->
+                    DikcizAutomationUiSuppression.armTypedQuery()
+                else -> Unit
+            }
+        }
         val accepted = (!action.usesClipboard || node.allowsClipboardAction(action)) &&
             node.performAction(action.androidActionID, arguments)
         return JSONObject()
@@ -1514,6 +1546,13 @@ internal object DikcizAccessibilityAutomation {
         if (!gesture.isWithin(metrics.widthPixels, metrics.heightPixels)) {
             throw DikcizAccessibilityAutomationException(ERROR_GESTURE_INVALID, MESSAGE_GESTURE_INVALID)
         }
+        // A-2: a gesture tap on our own UI is automation,
+        // however actor-less its performClick arrives.
+        if (isDikcizPackage(root.packageName?.toString())) {
+            DikcizAutomationUiSuppression.armClick(
+                SystemClock.elapsedRealtime(),
+            )
+        }
         val (outcome, duration) = if (gesture.humanize) {
             val plan = synchronized(this) { gesture.plan(touchModel(metrics.xdpi)) }
             val slices = if (plan.continuous) {
@@ -1534,6 +1573,11 @@ internal object DikcizAccessibilityAutomation {
         } else {
             dispatchAndWait(activeService, gesture.toPlatformGesture(), gesture.totalDurationMilliseconds) to
                 gesture.totalDurationMilliseconds
+        }
+        if (isDikcizPackage(root.packageName?.toString())) {
+            DikcizAutomationUiSuppression.armClick(
+                SystemClock.elapsedRealtime(),
+            )
         }
         return JSONObject()
             .put(KEY_GESTURE, gesture.kind.persistedValue)

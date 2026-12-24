@@ -66,6 +66,13 @@ internal data class WhyInput(
     val frecencyRank: Int?,
     val anchorNameable: Boolean,
     val rankLimit: Int = 16,
+    /**
+     * AG-W2: false when the graph follow signal rests
+     * on fewer than three direct starts (evidence
+     * below 2.0); "After {App}" then cannot be named
+     * even when the removal test picks follow.
+     */
+    val followLabelAllowed: Boolean = true,
 )
 
 /**
@@ -172,7 +179,13 @@ internal object DikcizWhyLabels {
         val candidates = listOf(
             WhyReason.AFTER_APP to contribution(
                 input.weights.follow,
-                if (input.anchorNameable) input.signal.follow else 0.0,
+                if (input.anchorNameable &&
+                    input.followLabelAllowed
+                ) {
+                    input.signal.follow
+                } else {
+                    0.0
+                },
                 input.demotion,
             ),
             WhyReason.USUAL_TIME to contribution(

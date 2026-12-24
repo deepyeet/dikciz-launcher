@@ -268,6 +268,8 @@ tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
         "dikciz.eval.verboseHeldOut",
         "dikciz.eval.recordedAtCommit",
         "lat1.printHashes",
+        // AG-W2 §13.5: seeds 83001-83010 run once, by hand.
+        "agw.graph.heldOut",
     )) {
         System.getProperty(name)?.let { value ->
             systemProperty(name, value)

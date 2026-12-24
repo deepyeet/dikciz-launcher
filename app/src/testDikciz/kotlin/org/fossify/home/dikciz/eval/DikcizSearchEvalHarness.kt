@@ -2,6 +2,7 @@ package org.fossify.home.dikciz.eval
 
 import java.io.File
 import org.fossify.home.dikciz.DikcizAliasCatalog
+import org.fossify.home.dikciz.DikcizAppGraphEngine
 import org.fossify.home.dikciz.DikcizCatalogAliasEntry
 import org.fossify.home.dikciz.DikcizFrecencyScoring
 import org.fossify.home.dikciz.DikcizFuzzySearch
@@ -49,10 +50,12 @@ internal interface DikcizSearchEvalAdapter {
     ): List<Pair<EvalCandidate, DikcizSearchScoreBreakdown>>
 
     /**
-     * Replay query hook. P5a baseline delegates to [rankApps]
-     * with frecency/pins from context state, ignoring
-     * installedAtMin, foreground and transitions (the exact
-     * signals P5b Adds 3/4/6 inject inside the unified cap).
+     * Replay query hook. AG-W1: the graph prior is real —
+     * launches feed [DikcizAppGraphEngine] as own starts,
+     * anchor is the last start within 15 min, co-open the
+     * last 5 different apps within 30 min. JS parity does
+     * not know the graph; replay cases carry
+     * jsParityRequired=false by name in the corpus.
      */
     fun rankAppsWithContext(
         context: ReplayContext,
@@ -218,13 +221,66 @@ internal object ShippedProductionEvalAdapter : DikcizSearchEvalAdapter {
 
     private fun contextCandidates(
         context: ReplayContext,
-    ): List<EvalCandidate> = context.appStates.values.map { state ->
-        state.candidate.copy(
-            frecency = state.frecencyScore,
-            pinIndex = state.pinIndex,
-            contextMultiplier = state.contextMultiplier,
-            newInstallPrior = newInstallDecay(context, state),
-        )
+    ): List<EvalCandidate> {
+        val graph = graphAffinities(context)
+        return context.appStates.values.map { state ->
+            state.candidate.copy(
+                frecency = state.frecencyScore,
+                pinIndex = state.pinIndex,
+                contextMultiplier = state.contextMultiplier,
+                newInstallPrior = newInstallDecay(context, state),
+                graphPrior = graph[state.candidate.packageName]
+                    ?: 0.0,
+            )
+        }
+    }
+
+    /**
+     * AG-W1 graph affinity per package for one query,
+     * under production rules (review B3): the anchor is
+     * the owner's last launcher start at most 15 min
+     * old, never the foreground app — an app started
+     * outside the launcher is exactly what §3.10/§12
+     * decided not to use, so `setForeground` in the
+     * corpus does not create an anchor. Co-open is the
+     * last 5 distinct apps started within 30 min.
+     * Replay launches carry no source, so weight 1.0
+     * (deliberate pick) is the adapter's stated
+     * assumption.
+     */
+    private fun graphAffinities(
+        context: ReplayContext,
+    ): Map<String, Double> {
+        if (context.launchHistory.isEmpty()) return emptyMap()
+        val baseMs = 1_700_000_000_000L
+        val engine = DikcizAppGraphEngine()
+        for ((pkg, atMin) in context.launchHistory) {
+            engine.recordLaunch(
+                "$pkg/.Main", baseMs + atMin * 60_000L, 1.0,
+            )
+        }
+        val nowMs = baseMs + context.nowMin * 60_000L
+        val last = context.launchHistory.last()
+        val anchor = if (context.nowMin - last.second in 0..15) {
+            "${last.first}/.Main"
+        } else {
+            null
+        }
+        val coOpen = context.launchHistory.asReversed()
+            .filter { context.nowMin - it.second in 0..30 }
+            .map { "${it.first}/.Main" }
+            .distinct()
+            .filter { it != anchor }
+            .take(5)
+        return context.appStates.keys.associateWith { pkg ->
+            if ("$pkg/.Main" == anchor) {
+                0.0
+            } else {
+                engine.graphAffinity(
+                    "$pkg/.Main", anchor, coOpen, nowMs,
+                )
+            }
+        }
     }
 
     /**

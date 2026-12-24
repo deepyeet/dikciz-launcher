@@ -10,9 +10,10 @@ import kotlin.math.roundToLong
 
 /**
  * Per-query prior store (AG1; FRECENT §1 signal 6,
- * NEXT-UNITS §4.6). Pure Kotlin/JVM crypto, no Android
- * imports, zero permissions, no call sites yet: AG-W wires
- * it into the search prior. Until then this code is inert.
+ * NEXT-UNITS §4.6), wired into search by AG-W1
+ * (DikcizGraphWiring owns it; off by default). Pure
+ * Kotlin/JVM crypto, no Android imports, zero
+ * permissions.
  *
  * What is learned: when a search pick is recorded for a
  * normalized query, every prefix of length
@@ -35,7 +36,7 @@ import kotlin.math.roundToLong
  * targets are never recorded, never lifted, and are pruned
  * from every bucket when they become blocked. This store
  * must never be exported or backed up (device-local only);
- * AG-W owns that wiring rule.
+ * the wiring keeps it OUT of every backup fate.
  *
  * Bounds: at most [MAX_PREFIX_BUCKETS] buckets (LRU by last
  * record/lookup), at most [MAX_TARGETS_PER_BUCKET] targets
@@ -142,6 +143,81 @@ internal class DikcizQueryPriorStore(
             .coerceIn(0.0, 1.0)
     }
 
+    /**
+     * Affinities for the current [query] prefix, at most
+     * [MAX_TARGETS_PER_BUCKET] entries (AG-W1 snapshot:
+     * one hash, one bucket lookup per letter).
+     */
+    fun affinitiesFor(
+        query: String,
+        nowMs: Long,
+    ): Map<String, Double> {
+        if (!saltUsable || nowMs < 0L) return emptyMap()
+        val normalized = normalize(query)
+        if (normalized.length < MIN_PREFIX_LENGTH) {
+            return emptyMap()
+        }
+        val prefix = normalized.substring(
+            0, min(normalized.length, MAX_PREFIX_LENGTH),
+        )
+        return bucketAffinities(bucketHash(prefix), nowMs)
+    }
+
+    /**
+     * Immutable bucket-hash -> affinities copy for a
+     * search snapshot read off the owning thread. The
+     * caller hashes the typed prefix with the same salt
+     * (memory only) and looks up one bucket.
+     */
+    fun exportAffinities(
+        nowMs: Long,
+    ): Map<String, Map<String, Double>> {
+        if (!saltUsable || nowMs < 0L) return emptyMap()
+        val result = HashMap<String, Map<String, Double>>()
+        for (hash in buckets.keys) {
+            val affinities = bucketAffinities(hash, nowMs)
+            if (affinities.isNotEmpty()) result[hash] = affinities
+        }
+        return result
+    }
+
+    private fun bucketAffinities(
+        hash: String,
+        nowMs: Long,
+    ): Map<String, Double> {
+        val bucket = buckets[hash] ?: return emptyMap()
+        val total = bucket.entries.values.sumOf {
+            decayed(it, nowMs)
+        }
+        if (total < MIN_TOTAL_SUPPORT) return emptyMap()
+        val result = HashMap<String, Double>()
+        for ((target, entry) in bucket.entries) {
+            if (!isLearnable(target)) continue
+            val count = decayed(entry, nowMs)
+            if (count <= 0.0) continue
+            result[target] = (count /
+                max(MIN_SUPPORT, total + 1.0)).coerceIn(0.0, 1.0)
+        }
+        return result
+    }
+
+    /**
+     * Bucket hash for a raw [query], or null below the
+     * minimum prefix. Internal: the hash is only ever a
+     * map key in memory, never logged or serialized
+     * outside the store file itself.
+     */
+    fun bucketHashFor(query: String): String? {
+        if (!saltUsable) return null
+        val normalized = normalize(query)
+        if (normalized.length < MIN_PREFIX_LENGTH) return null
+        return bucketHash(
+            normalized.substring(
+                0, min(normalized.length, MAX_PREFIX_LENGTH),
+            ),
+        )
+    }
+
     /** Decayed pick count for a prefix/target (explain/tests). */
     fun decayedCount(
         query: String,
@@ -194,6 +270,12 @@ internal class DikcizQueryPriorStore(
     fun clear() {
         buckets.clear()
     }
+
+    /** Every target key currently held (prune checks). */
+    fun targetKeys(): Set<String> =
+        buckets.values.flatMapTo(mutableSetOf()) {
+            it.entries.keys
+        }
 
     /**
      * Decay every entry to [nowMs], drop entries under
@@ -511,6 +593,42 @@ internal class DikcizQueryPriorStore(
                 store.buckets[row.hash] = bucket
             }
             return store
+        }
+
+        /**
+         * Prune [keys] from serialized memory without the
+         * device key (review A-5: hidden/archived removal
+         * must reach the file even when the store is not
+         * loaded — Safe Mode, key unavailable). Bucket
+         * hashes are preserved verbatim; the salt only
+         * hashes new prefixes, so a dummy salt round-trips
+         * existing buckets exactly. Null when no doomed
+         * key is present. A file that does not parse but
+         * names a doomed key is replaced with empty
+         * memory rather than kept.
+         */
+        fun pruneSerialized(
+            text: String,
+            keys: Set<String>,
+            nowMs: Long,
+        ): String? {
+            if (keys.isEmpty()) return null
+            val store = fromSerialized(
+                ByteArray(MIN_SALT_BYTES), text, nowMs,
+                emptySet(),
+            )
+            val hadDoomed = store.targetKeys().any { key ->
+                AppTargetKey.parse(key)?.isHiddenBy(keys) == true
+            }
+            if (!hadDoomed) {
+                return if (keys.any { text.contains(it) }) {
+                    EMPTY_SERIALIZED
+                } else {
+                    null
+                }
+            }
+            store.prune(keys)
+            return store.serialize(nowMs)
         }
     }
 

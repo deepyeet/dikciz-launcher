@@ -106,6 +106,13 @@ internal object DikcizSurfaceCoordinator {
         val frequentWidgetIds: Set<String> = emptySet(),
         /** §5.4 candidates, pre-filtered by the scan. */
         val newInstalls: List<NewInstall> = emptyList(),
+        /**
+         * AG-W2 graph follow for this commit, or null
+         * while graphSurfacesEnabled is off. Non-null
+         * replaces today's follow signal for every app
+         * in the whole calculation (GS-2: never mixed).
+         */
+        val graphFollow: SurfaceGraphFollow? = null,
     )
 
     /**
@@ -482,6 +489,13 @@ internal object DikcizSurfaceCoordinator {
                     bestOffSurface = cut,
                     frecencyRank = frecencyRank[pkg],
                     anchorNameable = anchorLabel != null,
+                    followLabelAllowed =
+                        input.graphFollow?.let { follow ->
+                            DikcizGraphFollow.mayNameAnchor(
+                                follow.evidenceByPackage[pkg]
+                                    ?: 0.0,
+                            )
+                        } ?: true,
                 ),
             )
             PlanEntry(
@@ -592,6 +606,19 @@ internal object DikcizSurfaceCoordinator {
                 fresh = input.fresh,
                 usageAccess = input.usageAccess,
                 anchorLabel = anchorLabel,
+                // B1/GS-2: total over eligible when the
+                // graph calculation is in force; a package
+                // absent from the evidence map is denied,
+                // never defaulted to allowed.
+                followLabelAllowedByPackage =
+                    input.graphFollow?.let { follow ->
+                        input.eligible.associateWith { pkg ->
+                            DikcizGraphFollow.mayNameAnchor(
+                                follow.evidenceByPackage[pkg]
+                                    ?: 0.0,
+                            )
+                        }
+                    } ?: emptyMap(),
             ),
         )
     }
@@ -608,8 +635,16 @@ internal object DikcizSurfaceCoordinator {
             val component = input.components[pkg]
             SurfaceSignal(
                 frecency = frecencySignal[pkg] ?: 0.0,
-                follow = DikcizSurfaceSignals.normalizeLift(
-                    component?.followLift ?: 0.0, caps.followLift,
+                // AG-W2/GS-2: graph signal replaces
+                // today's follow lift whole, or not at
+                // all. A package absent from a non-null
+                // graph map gets 0.0, never today's lift
+                // mixed into the graph calculation (B1).
+                follow = input.graphFollow?.let { follow ->
+                    follow.signalByPackage[pkg] ?: 0.0
+                } ?: DikcizSurfaceSignals.normalizeLift(
+                    component?.followLift ?: 0.0,
+                    caps.followLift,
                 ),
                 time = DikcizSurfaceSignals.normalizeLift(
                     component?.hourLift ?: 0.0, caps.hourLift,
@@ -656,6 +691,16 @@ internal object DikcizSurfaceCoordinator {
         val frequentWidgetIds: Set<String> = emptySet(),
         val newInstallFacts:
             List<DikcizNewInstallTracker.Fact> = emptyList(),
+        /**
+         * AG-W2 graph follow provider, called on the
+         * dock executor during the scan when
+         * graphSurfacesEnabled is on: (anchor package,
+         * anchor age ms, eligible, now ms). Null result
+         * keeps today's signal.
+         */
+        val graphFollowProvider:
+            ((String?, Long, Set<String>, Long) ->
+                SurfaceGraphFollow?)? = null,
     )
 
     fun inputFromScan(
@@ -758,6 +803,21 @@ internal object DikcizSurfaceCoordinator {
             frequentWidgets = scan.frequentWidgets,
             frequentWidgetIds = scan.frequentWidgetIds,
             newInstalls = newInstalls,
+            graphFollow = if (
+                scan.configuration.graphSurfacesEnabled
+            ) {
+                scan.graphFollowProvider?.invoke(
+                    anchor,
+                    anchor?.let {
+                        (scan.nowMs - (lastUsed[it] ?: scan.nowMs))
+                            .coerceAtLeast(0L)
+                    } ?: Long.MAX_VALUE,
+                    eligible,
+                    scan.nowMs,
+                )
+            } else {
+                null
+            },
         )
     }
 
@@ -1535,6 +1595,27 @@ internal fun DikcizHomeActivity.taskbarPlan(
             } else {
                 emptyList()
             },
+            graphFollowProvider = { anchor, ageMs, eligible, atMs ->
+                // AG-W2, on the dock executor: sync the
+                // switches, then read the graph on its
+                // own executor. Personal profile only,
+                // like the surfaces themselves.
+                syncGraphWiring()
+                val keyByPackage = personal
+                    .filter { it.packageName in eligible }
+                    .associate {
+                        it.packageName to
+                            it.targetKey().serializedKey()
+                    }
+                graphWiring.surfaceFollow(
+                    anchorKey = anchor?.let {
+                        keyByPackage[it]
+                    },
+                    anchorAgeMs = ageMs,
+                    keyByPackage = keyByPackage,
+                    nowMs = atMs,
+                )
+            },
         ),
     )
     return DikcizSurfaceCoordinator.planWithFresh(
@@ -1698,6 +1779,27 @@ internal fun DikcizHomeActivity.frequentOnlyPlan(
             frequentWidgetIds = suggestionsWidgetIds(),
             newInstallFacts =
                 searchWiring.snapshot.newInstallFacts,
+            graphFollowProvider = { anchor, ageMs, eligible, atMs ->
+                // AG-W2, on the dock executor: sync the
+                // switches, then read the graph on its
+                // own executor. Personal profile only,
+                // like the surfaces themselves.
+                syncGraphWiring()
+                val keyByPackage = personal
+                    .filter { it.packageName in eligible }
+                    .associate {
+                        it.packageName to
+                            it.targetKey().serializedKey()
+                    }
+                graphWiring.surfaceFollow(
+                    anchorKey = anchor?.let {
+                        keyByPackage[it]
+                    },
+                    anchorAgeMs = ageMs,
+                    keyByPackage = keyByPackage,
+                    nowMs = atMs,
+                )
+            },
         ),
     )
     val maxLastUsed = built.lastUsedMs.values.maxOrNull() ?: 0L

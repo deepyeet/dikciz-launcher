@@ -62,10 +62,15 @@ internal fun DikcizHomeActivity.appMenuController(): AppActionSheetController {
                     request.anchorBoundsPx.right.toInt(),
                     request.anchorBoundsPx.bottom.toInt(),
                 )
-                if (!AppShortcutFetcher.launchShortcut(
+                if (AppShortcutFetcher.launchShortcut(
                         this@appMenuController, shortcut, bounds,
                     )
                 ) {
+                    // R-1 audit: shortcut starts bypass
+                    // recordLaunchEvent; end the graph
+                    // session, never link across one.
+                    DikcizGraphSessionHooks.notifyUnknownStart()
+                } else {
                     Toast.makeText(
                         this@appMenuController,
                         getString(
@@ -308,7 +313,12 @@ private fun DikcizHomeActivity.openWorkProfileAppInfo(
     if (handle != null) {
         intent.putExtra(Intent.EXTRA_USER, handle)
     }
-    runCatching { startActivity(intent) }
+    // R2-1: work-profile AppInfo bypasses the runner and
+    // recordLaunchEvent; a successful Settings start ends
+    // the graph session like the personal-profile path.
+    if (runCatching { startActivity(intent) }.isSuccess) {
+        DikcizGraphSessionHooks.notifyUnknownStart()
+    }
 }
 
 private fun DikcizHomeActivity.confirmWorkProfileUninstall(
@@ -339,7 +349,12 @@ private fun DikcizHomeActivity.confirmWorkProfileUninstall(
             if (handle != null) {
                 intent.putExtra(Intent.EXTRA_USER, handle)
             }
-            runCatching { startActivity(intent) }
+            // R2-1: as openWorkProfileAppInfo — a
+            // successful installer start ends the graph
+            // session.
+            if (runCatching { startActivity(intent) }.isSuccess) {
+                DikcizGraphSessionHooks.notifyUnknownStart()
+            }
         }
         .create()
     showActiveDialog(
@@ -592,6 +607,7 @@ internal fun DikcizHomeActivity.launchWorkAppFromUI(
             target.packageName, source,
             queryLength = queryLength,
             rankShown = rankShown,
+            graphKey = target.serializedKey(),
         )
     } else {
         Toast.makeText(

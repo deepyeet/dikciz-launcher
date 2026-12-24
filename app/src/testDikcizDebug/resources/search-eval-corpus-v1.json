@@ -3719,7 +3719,7 @@
    },
    "baselineExpectation": {
     "status": "KNOWN_FAIL",
-    "reason": "baseline ignores transitions; KeePassDX frecency prior keeps it above 1Password",
+    "reason": "production anchor is none: last launch 1Password at minute 42 is 19 min old at query minute 61 and Slack setForeground at 60 is not a launcher start; co-open term only, KeePassDX frecency prior keeps it above 1Password",
     "targetAdd": "P5b-Add3"
    },
    "gateClass": "P5B_GATE",
@@ -3840,7 +3840,7 @@
    },
    "baselineExpectation": {
     "status": "KNOWN_FAIL",
-    "reason": "baseline ignores transitions; Gallery frecency alone below bar cut",
+    "reason": "AG-W1 graph is search-only; bar snapshot does not consume it, Gallery frecency alone below bar cut",
     "targetAdd": "P5b-Add3"
    },
    "gateClass": "P5B_GATE",
@@ -3966,7 +3966,7 @@
    },
    "baselineExpectation": {
     "status": "KNOWN_FAIL",
-    "reason": "baseline ignores transitions; Notion frecency prior keeps it above Spotify on oti (text 53 vs 52)",
+    "reason": "production anchor is none (last launch Spotify minute 42, Maps setForeground minute 60 is not a launcher start); Spotify gets the co-open term only, Notion frecency prior still keeps it above Spotify on oti (text 53 vs 52)",
     "targetAdd": "P5b-Add3"
    },
    "gateClass": "P5B_GATE",
