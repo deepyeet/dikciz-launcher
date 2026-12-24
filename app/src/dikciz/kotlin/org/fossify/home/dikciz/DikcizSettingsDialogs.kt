@@ -5592,7 +5592,7 @@ internal fun DikcizHomeActivity.showEditSuggestionsWidgetDialog(
     }
     // Shape A grid (P4-T1b): same layoutMode field MCP
     // widgetManage patch writes.
-    val gridLayoutInput = Switch(this).apply {
+    val gridLayoutInput = SwitchCompat(this).apply {
         text = getString(R.string.dikciz_p4_grid_layout)
         contentDescription = text
         isChecked = widget.layoutMode ==
