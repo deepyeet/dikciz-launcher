@@ -2396,6 +2396,10 @@ internal class DikcizMcpControlPlane private constructor(
             DikcizSequence.TYPE to setOf(
                 "steps", "continueOnError",
             ),
+            DikcizFindActRequest.TYPE to setOf(
+                "packageName", "find", "action", "expect",
+                "expectFingerprint", "timeoutMs",
+            ),
             DikcizBatch.TYPE to setOf(
                 DikcizBatch.KEY_CALLS,
                 DikcizBatch.KEY_TIMEOUT_MILLISECONDS,
@@ -2480,6 +2484,7 @@ internal class DikcizMcpControlPlane private constructor(
             "frecency_verified_action" to DikcizVerifiedAction.TYPE,
             "frecency_layout_apply" to DikcizLayoutApply.TYPE,
             "frecency_sequence" to DikcizSequence.TYPE,
+            "frecency_find_act" to DikcizFindActRequest.TYPE,
             DikcizBatch.TOOL to DikcizBatch.TYPE,
         ) + DikcizFileCommands.TOOLS + DikcizNativeCommands.TOOLS
         private val FILE_FIELD_DESCRIPTIONS = mapOf(
@@ -2557,6 +2562,19 @@ internal class DikcizMcpControlPlane private constructor(
                 listOf(
                     ToolArgument("steps", "Step objects: {type, request, delayMs?}.", SCHEMA_TYPE_ARRAY, true, items = JSONObject().put(KEY_TYPE, SCHEMA_TYPE_OBJECT), itemCount = 1..64),
                     ToolArgument("continueOnError", "Continue past a failed step. Defaults to false.", SCHEMA_TYPE_BOOLEAN, false),
+                ),
+                false,
+            ),
+            ToolDefinition(
+                "frecency_find_act", "Find one element and act on it",
+                "Find exactly one element in another app and act on it in one call, or act on nothing. packageName is required and must be in front; the launcher and permission/installer packages are refused. find needs at least one of viewId, text, textHash, contentDescription (role only narrows); matching is exact after whitespace/Unicode normalization, never fuzzy, partial or first-of-many. Zero matches answer not_found with a compact snapshot, several answer ambiguous with candidates. action is tap, longPress, setText, scrollForward or scrollBackward on the element itself; password and hidden elements never match. expect is a required verifiedAction postcondition that must be false before acting (already_true otherwise); verified means false before and true after, unverified/timeout keep acted=true. Optional expectFingerprint from a compact snapshot answers changed when the screen moved on; timeoutMs 500..10000 bounds only the after-check. Needs explicit command.findAct plus the inner accessibility-action and screen-read grants; no bundle includes it.",
+                listOf(
+                    ToolArgument("packageName", "Target app package; must be the foreground app.", SCHEMA_TYPE_STRING, true, maximumLength = 255),
+                    ToolArgument("find", "Exact-match object: {viewId?, text?, textHash?, contentDescription?, role?}; at least one match field, role only narrows.", SCHEMA_TYPE_OBJECT, true),
+                    ToolArgument("action", "Action object: {type: tap|longPress|setText|scrollForward|scrollBackward, text? for setText}.", SCHEMA_TYPE_OBJECT, true),
+                    ToolArgument("expect", "Postcondition object, same as frecency_verified_action: {kind, packageName?, pageId?, semanticId?, text?, revision?, changedFromActionStart?, field?, value?}. Must be false before acting.", SCHEMA_TYPE_OBJECT, true),
+                    ToolArgument("expectFingerprint", "Compact-snapshot fingerprint the screen must still match, or the answer is changed and nothing acts.", SCHEMA_TYPE_STRING, false, maximumLength = DikcizCompactSnapshot.FINGERPRINT_HEX_CHARS),
+                    ToolArgument("timeoutMs", "After-check timeout, ${DikcizFindActRequest.MIN_TIMEOUT_MS} to ${DikcizFindActRequest.MAX_TIMEOUT_MS} ms. Defaults to ${DikcizFindActRequest.DEFAULT_TIMEOUT_MS}.", SCHEMA_TYPE_INTEGER, false, minimum = DikcizFindActRequest.MIN_TIMEOUT_MS, maximum = DikcizFindActRequest.MAX_TIMEOUT_MS, defaultValue = DikcizFindActRequest.DEFAULT_TIMEOUT_MS),
                 ),
                 false,
             ),
