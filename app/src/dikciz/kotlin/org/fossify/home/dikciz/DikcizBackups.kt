@@ -125,6 +125,27 @@ internal object DikcizBackups {
             })
         }
 
+        override fun checkRestoreCapacity(
+            documents: List<DikcizBackupV3.SearchDocument>,
+        ) {
+            val projected = index.restoreProjectedDocumentCount(
+                documents.map { it.collection to it.id }.toSet(),
+            )
+            if (projected >
+                LocalSearchIndex.MAXIMUM_TOTAL_DOCUMENTS
+            ) {
+                DikcizNativeCommands.failure(
+                    "backup_document_capacity",
+                    "This backup's search documents do not fit " +
+                        "this phone's search index " +
+                        "($projected of " +
+                        "${LocalSearchIndex.MAXIMUM_TOTAL_DOCUMENTS}" +
+                        "). Remove search documents, then " +
+                        "preview again.",
+                )
+            }
+        }
+
         private companion object {
             val BUILT_IN_COLLECTIONS = setOf("docs", "tools", "files")
         }
@@ -206,7 +227,6 @@ internal object DikcizBackups {
                 "Invalid restore recovery record",
             )
         }
-        val roots = if (version >= 2) ROOTS else LEGACY_ROOTS
         // Commit order (WINDOW §2.8): checkpoint, then the
         // committed marker, then the idempotent apply. No
         // marker: nothing live was touched past the rollback
@@ -217,10 +237,41 @@ internal object DikcizBackups {
         // only — the same finish path is idempotent over an
         // already-applied tree when a stage still exists.
         val committedMarker = File(work, COMMITTED_MARKER_FILE)
-        if (committedRestoreID(committedMarker) != id) {
+        val markerID = committedRestoreID(committedMarker)
+        if (markerID != id && atomicExists(committedMarker)) {
+            // A marker file exists but is unreadable or names
+            // another restore: storage damage, not "not
+            // committed". Rolling back could un-apply config
+            // and history while already-upserted search
+            // documents stay, leaving a mix; fail closed with
+            // the checkpoint retained instead (review A2).
+            DikcizNativeCommands.failure(
+                "backup_recovery_failed",
+                "Restore commit marker is damaged; " +
+                    "recovery refused rather than guessing",
+            )
+        }
+        if (markerID != id) {
             val previous = File(work, "rollback/" + id)
             if (!previous.isDirectory || !File(previous, "config.json").isFile || File(previous, "config.json").length() == 0L) {
                 DikcizNativeCommands.failure("backup_recovery_failed", "Restore rollback data is missing or incomplete")
+            }
+            // Roll back exactly what was snapshotted. Current
+            // roots always replace (a restore may have created
+            // one the snapshot lacked); legacy-only roots
+            // (scripts/automation) replace only when the
+            // snapshot actually carries them — a v1 restore
+            // snapshots current roots only, so deleting the
+            // live legacy directories would destroy data the
+            // archive never touched (review A1). A genuine
+            // old-build snapshot carrying them still rolls
+            // them back.
+            val roots = if (version >= 2) {
+                ROOTS
+            } else {
+                ROOTS + (LEGACY_ROOTS - ROOTS).filter {
+                    File(previous, it).exists()
+                }
             }
             session.store().withConfigurationLock {
                 replacePublic(session, previous, roots, guardCode = "backup_recovery_failed")
@@ -403,6 +454,14 @@ internal object DikcizBackups {
                 DikcizLastGoodGuard.MESSAGE_READ_ONLY,
             )
         }
+        // A pending checkpoint owns its stage and rollback:
+        // finish or roll back the interrupted restore before
+        // any create/preview/restore can clean up previews,
+        // expire a stage, or snapshot a half-applied tree
+        // (review A3). Recovery failure refuses the operation
+        // with the stage untouched. List is read-only and
+        // stays available without the lock.
+        if (type != TYPE_LIST) recoverLocked(session)
         work(session)
         if (type == TYPE_LIST) {
             val directory = File(root(session), ARCHIVE_DIRECTORY)
@@ -620,7 +679,13 @@ internal object DikcizBackups {
             )
             val report = JSONObject()
                 .put("preset", options.preset.wire)
-                .put("includesHistory", includeHistory)
+                // Effective, matching the payload: no rows,
+                // no history claim (review A4).
+                .put(
+                    "includesHistory",
+                    includeHistory && history.length() > 0,
+                )
+                .put("historyFiles", history.length())
                 .put("searchDocuments", documents.size)
                 .put(
                     "omitted",
@@ -762,6 +827,30 @@ internal object DikcizBackups {
         return rows
     }
 
+    /**
+     * Pre-commit document gate (review A2): the store must
+     * exist and the archive's documents must fit alongside
+     * what is already indexed. Runs at preview and again in
+     * restore before the checkpoint, so the post-marker
+     * apply cannot fail deterministically on capacity or
+     * store availability. A concurrent index writer filling
+     * the store between this check and the apply can still
+     * defer the finish until space frees; it cannot strand
+     * a mix the check could have foreseen.
+     */
+    private fun validateDocumentRestore(
+        session: Session,
+        documents: List<DikcizBackupV3.SearchDocument>,
+    ) {
+        if (documents.isEmpty()) return
+        val store = session.documentStore()
+            ?: DikcizNativeCommands.failure(
+                "backup_documents_unavailable",
+                "Search documents cannot be restored here",
+            )
+        store.checkRestoreCapacity(documents)
+    }
+
     private fun preview(session: Session, request: JSONObject, passphrase: CharArray): JSONObject {
         val file = DikcizFileCommands.file(JSONObject().put("path", request.getString("path")))
         if (!file.isFile || file.length() > MAXIMUM_ARCHIVE_BYTES) DikcizNativeCommands.invalid("Invalid or oversized backup")
@@ -783,6 +872,12 @@ internal object DikcizBackups {
         }
         val parsed = DikcizBackupV3.parsePayload(snapshot)
         val version = parsed.version
+        // Capacity/availability refusal happens at preview,
+        // before staging or cleanup touches anything, and
+        // again in restore before the checkpoint: a
+        // deterministic document failure must never be
+        // discovered after the committed marker (review A2).
+        validateDocumentRestore(session, parsed.documents)
         // Transform before staging: share restores keep this
         // phone's learning/widget state; provider widgets keep
         // their system ID only under the WINDOW §2.5 rule,
@@ -810,7 +905,20 @@ internal object DikcizBackups {
             }
         val id = UUID.randomUUID().toString()
         val previewRoot = File(work(session), "previews")
-        previewRoot.listFiles()?.filter { it.isDirectory && ID.matches(it.name) }?.forEach { previous ->
+        // Belt and braces behind the executeLocked recovery
+        // gate: cleanup never deletes the stage a pending
+        // checkpoint still references (review A3).
+        val checkpointID = runCatching {
+            JSONObject(
+                readAtomicBounded(
+                    File(work(session), "restore.json"), 1024,
+                ).toString(Charsets.UTF_8),
+            ).optString("id")
+        }.getOrNull()
+        previewRoot.listFiles()?.filter {
+            it.isDirectory && ID.matches(it.name) &&
+                it.name != checkpointID
+        }?.forEach { previous ->
             val metadata = File(previous, "preview.json")
             if (!metadata.exists() || System.currentTimeMillis() - metadata.lastModified() > PREVIEW_LIFETIME) {
                 previous.deleteRecursively()
@@ -902,6 +1010,7 @@ internal object DikcizBackups {
                 .put("version", version)
                 .put("preset", parsed.preset.wire)
                 .put("includesHistory", parsed.includesHistory)
+                .put("historyFiles", parsed.history.length())
                 .put(
                     "targetHasHistory",
                     DikcizBackupRestore.hasHistory(session.filesDir),
@@ -1081,6 +1190,14 @@ internal object DikcizBackups {
         val stagedStore = session.stagedStore(File(stage, "root"))
         val stagedDirectory = stagedStore.configurationDirectory
         requireStagedSource(stagedDirectory)
+        // Re-check document capacity/availability now, not
+        // only at preview: the index may have filled since,
+        // and this refusal must land before the checkpoint
+        // and marker, with no live byte changed (review A2).
+        validateDocumentRestore(
+            session,
+            readStageV3(stage)?.documents.orEmpty(),
+        )
         val store = session.store()
         return store.withConfigurationLock {
             // P1.5 RB8 Class C: restoring over a quarantined live
@@ -1270,7 +1387,14 @@ internal object DikcizBackups {
             } catch (exception: Exception) {
                 val committed =
                     committedRestoreID(committedMarker) == id
-                recoverLocked(session)
+                // Recovery re-running the same finish path
+                // must not mask the original failure; attach
+                // it as suppressed instead (review A2).
+                try {
+                    recoverLocked(session)
+                } catch (recovery: Exception) {
+                    exception.addSuppressed(recovery)
+                }
                 if (!committed) runCatching {
                     // Rollback restored the previous tree: the prepared
                     // entry never landed.

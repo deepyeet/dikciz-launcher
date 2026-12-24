@@ -70,12 +70,12 @@ class DikcizBackupV3Test {
                 .put("name", "frecency-events.json")
                 .put(
                     "sha256",
-                    DikcizBackupCodec.digest("events".toByteArray()),
+                    DikcizBackupCodec.digest("""{"events":[]}""".toByteArray()),
                 )
                 .put(
                     "data",
                     Base64.getEncoder()
-                        .encodeToString("events".toByteArray()),
+                        .encodeToString("""{"events":[]}""".toByteArray()),
                 ),
         )
         val payload = DikcizBackupV3.buildPayload(
@@ -352,6 +352,68 @@ class DikcizBackupV3Test {
                 // expected
             }
         }
+    }
+
+    @Test
+    fun historyRowsMustBeJsonAndEmptyHistoryIsNotEffective() {
+        // Review A4: garbage/empty history rows refuse at
+        // parse; includesHistory with zero rows is inert.
+        fun payloadWithHistory(
+            history: JSONArray,
+            includesHistory: Boolean,
+        ): JSONObject = DikcizBackupV3.buildPayload(
+            DikcizBackupV3.PayloadInput(
+                DikcizBackupV3.Preset.FULL, includesHistory,
+                1L, "u", "pkg", "1", configuration(), files(),
+                history, emptyList(), emptyList(),
+                DikcizBackupV3.Omitted(0, 0),
+            ),
+        )
+
+        fun historyRow(data: ByteArray): JSONObject = JSONObject()
+            .put("name", "frecency-events.json")
+            .put("sha256", DikcizBackupCodec.digest(data))
+            .put(
+                "data",
+                Base64.getEncoder().encodeToString(data),
+            )
+
+        for (bad in listOf(
+            "not json {".toByteArray(),
+            ByteArray(0),
+            "[1,2]".toByteArray(),
+        )) {
+            try {
+                DikcizBackupV3.parsePayload(
+                    payloadWithHistory(
+                        JSONArray().put(historyRow(bad)), true,
+                    ),
+                )
+                fail("history row must refuse: ${bad.size} bytes")
+                // detekt: expected refusal asserted by reaching catch
+            } catch (expected: DikcizAutomationRequestException) {
+                // expected
+            }
+        }
+        // Flag set, zero rows: build and parse both inert.
+        val empty = payloadWithHistory(JSONArray(), true)
+        assertFalse(empty.getBoolean("includesHistory"))
+        val parsedEmpty = DikcizBackupV3.parsePayload(
+            JSONObject(empty.toString())
+                .put("includesHistory", true),
+        )
+        assertFalse(parsedEmpty.includesHistory)
+        // Real row: effective.
+        val real = payloadWithHistory(
+            JSONArray().put(
+                historyRow("""{"events":[]}""".toByteArray()),
+            ),
+            true,
+        )
+        assertTrue(real.getBoolean("includesHistory"))
+        assertTrue(
+            DikcizBackupV3.parsePayload(real).includesHistory,
+        )
     }
 
     @Test

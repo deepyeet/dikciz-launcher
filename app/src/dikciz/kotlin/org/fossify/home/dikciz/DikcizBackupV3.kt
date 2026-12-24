@@ -150,7 +150,13 @@ internal object DikcizBackupV3 {
                     .put("versionName", sourceVersion),
             )
             .put("preset", preset.wire)
-            .put("includesHistory", !share && includesHistory)
+            // Effective only with rows: an archive carrying no
+            // history must never read as "replace history"
+            // (review A4).
+            .put(
+                "includesHistory",
+                !share && includesHistory && history.length() > 0,
+            )
             .put("configuration", configuration)
             .put("files", files)
             .put("history", if (share) JSONArray() else history)
@@ -281,7 +287,12 @@ internal object DikcizBackupV3 {
         return Parsed(
             version = 3,
             preset = preset,
-            includesHistory = includesHistory,
+            // Same effective rule as buildPayload, applied to
+            // archives written before it: flag set but zero
+            // rows means no history travels and none is
+            // replaced (review A4).
+            includesHistory = includesHistory &&
+                history.length() > 0,
             configuration = snapshot.getJSONObject("configuration"),
             files = snapshot.getJSONArray("files"),
             history = history,
@@ -309,6 +320,17 @@ internal object DikcizBackupV3 {
             }
             val data = decodeBase64(row.getString("data"))
             if (DikcizBackupCodec.digest(data) != row.getString("sha256")) {
+                DikcizNativeCommands.invalid("Invalid backup history")
+            }
+            // History stores are JSON objects; export omits a
+            // corrupt one rather than archiving poison, so a
+            // row that is empty or unparseable refuses the
+            // archive instead of wiping the target store
+            // byte-for-byte at apply time (review A4).
+            val parseable = data.isNotEmpty() && runCatching {
+                JSONObject(data.toString(Charsets.UTF_8))
+            }.isSuccess
+            if (!parseable) {
                 DikcizNativeCommands.invalid("Invalid backup history")
             }
         }

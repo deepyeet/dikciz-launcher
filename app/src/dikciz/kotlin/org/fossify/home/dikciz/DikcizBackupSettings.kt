@@ -229,10 +229,18 @@ internal class DikcizBackupSettings(
         }
         form.addView(summary)
         val replaceHistory = CheckBox(context).apply {
-            text = "Replace this phone's usage history with the backup's"
+            // Count stated, and the box exists only when the
+            // archive actually carries history rows: checking
+            // it against an empty section would delete this
+            // phone's history for nothing (review A4).
+            text = "Replace this phone's usage history with " +
+                "the backup's " +
+                "(${preview.optInt("historyFiles", 0)} " +
+                "history file(s))"
             isChecked = false
             visibility = if (
                 preview.optBoolean("includesHistory") &&
+                preview.optInt("historyFiles", 0) > 0 &&
                 preview.optBoolean("targetHasHistory")
             ) {
                 View.VISIBLE

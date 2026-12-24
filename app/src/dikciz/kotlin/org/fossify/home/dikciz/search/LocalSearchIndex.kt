@@ -134,6 +134,33 @@ internal class LocalSearchIndex(context: Context) : SQLiteOpenHelper(
         }
     }
 
+    /**
+     * Total document count after upserting [keys]
+     * (collection to identifier): current rows plus incoming
+     * pairs not already present. Backup preview/restore
+     * checks this against [MAXIMUM_TOTAL_DOCUMENTS] before
+     * the restore commits, so the in-transaction capacity
+     * check in [restoreDocuments] is a race guard, not the
+     * first time the owner hears about it.
+     */
+    @Synchronized
+    fun restoreProjectedDocumentCount(
+        keys: Set<Pair<String, String>>,
+    ): Int {
+        if (keys.isEmpty()) return count()
+        val existing = readableDatabase.rawQuery(
+            "SELECT collection,identifier FROM documents",
+            emptyArray(),
+        ).use { cursor ->
+            buildSet {
+                while (cursor.moveToNext()) {
+                    add(cursor.getString(0) to cursor.getString(1))
+                }
+            }
+        }
+        return existing.size + keys.count { it !in existing }
+    }
+
     @Synchronized
     fun collections(): List<Pair<String, Int>> = readableDatabase.rawQuery(
         "SELECT collection,COUNT(*) FROM documents GROUP BY collection ORDER BY collection", emptyArray(),

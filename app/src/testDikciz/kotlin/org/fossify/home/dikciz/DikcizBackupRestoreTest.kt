@@ -26,6 +26,8 @@ class DikcizBackupRestoreTest {
         val documents: MutableList<DikcizBackupV3.SearchDocument> =
             mutableListOf(),
     ) : DikcizBackupRestore.DocumentStore {
+        var capacity: Int = Int.MAX_VALUE
+
         override fun ownerDocuments() = documents.toList()
         override fun restoreDocuments(
             documents: List<DikcizBackupV3.SearchDocument>,
@@ -36,6 +38,21 @@ class DikcizBackupRestoreTest {
                         it.id == incoming.id
                 }
                 this.documents += incoming
+            }
+        }
+
+        override fun checkRestoreCapacity(
+            documents: List<DikcizBackupV3.SearchDocument>,
+        ) {
+            val projected = (
+                this.documents.map { it.collection to it.id } +
+                    documents.map { it.collection to it.id }
+                ).toSet().size
+            if (projected > capacity) {
+                DikcizNativeCommands.failure(
+                    "backup_document_capacity",
+                    "projected $projected over capacity $capacity",
+                )
             }
         }
     }
@@ -489,6 +506,358 @@ class DikcizBackupRestoreTest {
                 ).exists(),
             )
         }
+    }
+
+    private fun legacyArchive(
+        source: HomeConfigStore,
+        version: Int,
+        destination: File,
+    ): String {
+        val files = org.json.JSONArray().put(
+            DikcizBackupV3.fileRow(
+                "config.json",
+                File(
+                    source.configurationDirectory, "config.json",
+                ).readBytes(),
+            ),
+        )
+        File(source.configurationDirectory, "pages")
+            .walkTopDown().filter { it.isFile }
+            .forEach { file ->
+                files.put(
+                    DikcizBackupV3.fileRow(
+                        file.relativeTo(
+                            source.configurationDirectory,
+                        ).invariantSeparatorsPath,
+                        file.readBytes(),
+                    ),
+                )
+            }
+        val legacy = JSONObject()
+            .put("version", version)
+            .put("createdAt", 1L)
+            .put(
+                "configuration",
+                source.readConfigurationDocument(),
+            )
+            .put("files", files)
+        destination.writeBytes(
+            DikcizBackupCodec.encrypt(
+                legacy.toString().toByteArray(Charsets.UTF_8),
+                PASSPHRASE.toCharArray(),
+            ),
+        )
+        return destination.absolutePath
+    }
+
+    @Test
+    fun v1RollbackPreservesLegacyDirectories() {
+        // Review A1: a v1 restore snapshots current roots
+        // only; rollback must not delete live scripts/ or
+        // automation/ it never snapshotted.
+        val source = environment("v1-src")
+        val sourceStore = seed(source, "newpage")
+        val archive = legacyArchive(
+            sourceStore, 1,
+            File(source.appPrivateFilesDir, "v1.dikciz-backup"),
+        )
+        val target = environment("v1-dst")
+        val targetStore = seed(target, "oldpage")
+        for (legacyRoot in listOf("scripts", "automation")) {
+            val keep = File(
+                targetStore.configurationDirectory,
+                "$legacyRoot/keep.txt",
+            )
+            keep.parentFile?.mkdirs()
+            keep.writeText("keep-$legacyRoot")
+        }
+        val preview = preview(target, archive)
+        DikcizBackupRestore.crashHook = { at ->
+            if (at == "afterCheckpoint") {
+                throw SimulatedCrash(at)
+            }
+        }
+        try {
+            restore(target, preview)
+            fail("crash must propagate")
+            // detekt: simulated crash asserted by reaching catch
+        } catch (expected: SimulatedCrash) {
+            // process death simulated
+        } finally {
+            DikcizBackupRestore.crashHook = null
+        }
+        DikcizBackups.recover(target)
+        for (legacyRoot in listOf("scripts", "automation")) {
+            assertEquals(
+                "keep-$legacyRoot",
+                File(
+                    targetStore.configurationDirectory,
+                    "$legacyRoot/keep.txt",
+                ).readText(),
+            )
+        }
+        val pages = HomeConfigStore(target).loadOrCreate()
+            .pages.map { it.id }
+        assertTrue("oldpage" in pages && "newpage" !in pages)
+
+        // A genuine old-build snapshot that does carry a
+        // legacy root still rolls that root back, while a
+        // legacy root absent from the snapshot is untouched.
+        val old = environment("v1-old")
+        val oldStore = seed(old, "oldpage")
+        val liveScripts = File(
+            oldStore.configurationDirectory, "scripts/live.txt",
+        )
+        liveScripts.parentFile?.mkdirs()
+        liveScripts.writeText("live")
+        val liveAutomation = File(
+            oldStore.configurationDirectory,
+            "automation/live.txt",
+        )
+        liveAutomation.parentFile?.mkdirs()
+        liveAutomation.writeText("live")
+        val id = java.util.UUID.randomUUID().toString()
+        val work = File(old.appPrivateFilesDir, "backup-work")
+        val rollback = File(work, "rollback/$id")
+        File(rollback, "scripts").mkdirs()
+        File(rollback, "config.json").writeBytes(
+            File(
+                oldStore.configurationDirectory, "config.json",
+            ).readBytes(),
+        )
+        File(rollback, "scripts/snap.txt").writeText("snap")
+        File(work, "restore.json").writeText(
+            JSONObject().put("id", id).toString(),
+        )
+        DikcizBackups.recover(old)
+        assertEquals(
+            "snap",
+            File(
+                oldStore.configurationDirectory,
+                "scripts/snap.txt",
+            ).readText(),
+        )
+        assertFalse(liveScripts.exists())
+        assertEquals("live", liveAutomation.readText())
+    }
+
+    @Test
+    fun documentCapacityRefusedBeforeAnyLiveChange() {
+        // Review A2: capacity and store availability refuse
+        // at preview and again at restore, before the
+        // checkpoint/marker, with no live byte changed.
+        val source = environment("cap-src")
+        seed(source, "newpage")
+        documents.documents += DikcizBackupV3.SearchDocument(
+            "notes", "n1", "NewDoc", "body",
+        )
+        val backup = create(source)
+
+        val target = environment("cap-dst")
+        seed(target, "oldpage")
+        val targetDocuments = FakeDocuments(
+            mutableListOf(
+                DikcizBackupV3.SearchDocument(
+                    "notes", "keep", "KeepDoc", "body",
+                ),
+            ),
+        )
+        targetDocuments.capacity = 1
+        DikcizBackupRestore.documentStoreOverride = targetDocuments
+        try {
+            preview(target, backup.getString("path"))
+            fail("over-capacity preview must refuse")
+        } catch (expected: DikcizAutomationRequestException) {
+            assertEquals(
+                "backup_document_capacity", expected.code,
+            )
+        }
+        var pages = HomeConfigStore(target).loadOrCreate()
+            .pages.map { it.id }
+        assertTrue("oldpage" in pages && "newpage" !in pages)
+        assertFalse(
+            File(
+                target.appPrivateFilesDir,
+                "backup-work/restore.json",
+            ).exists(),
+        )
+        assertEquals(
+            listOf("keep"),
+            targetDocuments.documents.map { it.id },
+        )
+
+        // Fits at preview, fills before restore: restore
+        // refuses pre-checkpoint and the stage survives.
+        targetDocuments.capacity = 2
+        val preview = preview(target, backup.getString("path"))
+        targetDocuments.capacity = 1
+        try {
+            restore(target, preview)
+            fail("over-capacity restore must refuse")
+        } catch (expected: DikcizAutomationRequestException) {
+            assertEquals(
+                "backup_document_capacity", expected.code,
+            )
+        }
+        pages = HomeConfigStore(target).loadOrCreate()
+            .pages.map { it.id }
+        assertTrue("oldpage" in pages && "newpage" !in pages)
+        assertFalse(
+            File(
+                target.appPrivateFilesDir,
+                "backup-work/restore.json",
+            ).exists(),
+        )
+        assertTrue(
+            File(
+                target.appPrivateFilesDir,
+                "backup-work/previews/" +
+                    preview.getString("previewId"),
+            ).isDirectory,
+        )
+
+        // No document store at all: same pre-commit refusal.
+        DikcizBackupRestore.documentStoreOverride = null
+        try {
+            preview(target, backup.getString("path"))
+            fail("unavailable document store must refuse")
+        } catch (expected: DikcizAutomationRequestException) {
+            assertEquals(
+                "backup_documents_unavailable", expected.code,
+            )
+        }
+    }
+
+    @Test
+    fun backupExecuteRecoversPendingCheckpointFirst() {
+        // Review A3: preview/restore/create after a crash
+        // recover the pending checkpoint first; they never
+        // clean up or abandon its stage.
+        val source = environment("gate-src")
+        seed(source, "newpage")
+        documents.documents += DikcizBackupV3.SearchDocument(
+            "notes", "n1", "NewDoc", "body",
+        )
+        val backup = create(source)
+
+        val target = environment("gate-dst")
+        seed(target, "oldpage")
+        val targetDocuments = FakeDocuments(
+            mutableListOf(
+                DikcizBackupV3.SearchDocument(
+                    "notes", "keep", "KeepDoc", "body",
+                ),
+            ),
+        )
+        DikcizBackupRestore.documentStoreOverride = targetDocuments
+        val preview = preview(target, backup.getString("path"))
+        DikcizBackupRestore.crashHook = { at ->
+            if (at == "afterMarker") throw SimulatedCrash(at)
+        }
+        try {
+            restore(target, preview)
+            fail("crash must propagate")
+            // detekt: simulated crash asserted by reaching catch
+        } catch (expected: SimulatedCrash) {
+            // process death simulated
+        } finally {
+            DikcizBackupRestore.crashHook = null
+        }
+        // No explicit recover(): the next backup operation
+        // finishes the committed restore, then proceeds.
+        val second = preview(target, backup.getString("path"))
+        assertEquals(
+            "ready_for_confirmation",
+            second.getString("state"),
+        )
+        val pages = HomeConfigStore(target).loadOrCreate()
+            .pages.map { it.id }
+        assertTrue("newpage" in pages && "oldpage" !in pages)
+        assertFalse(
+            File(
+                target.appPrivateFilesDir,
+                "backup-work/restore.json",
+            ).exists(),
+        )
+        assertTrue(
+            targetDocuments.documents.any { it.id == "n1" },
+        )
+
+        // Corrupt commit marker: recovery fails closed and
+        // the operation refuses without touching the stage.
+        val target2 = environment("gate-dst2")
+        seed(target2, "oldpage")
+        val preview2 = preview(target2, backup.getString("path"))
+        DikcizBackupRestore.crashHook = { at ->
+            if (at == "afterConfig") throw SimulatedCrash(at)
+        }
+        try {
+            restore(target2, preview2)
+            fail("crash must propagate")
+            // detekt: simulated crash asserted by reaching catch
+        } catch (expected: SimulatedCrash) {
+            // process death simulated
+        } finally {
+            DikcizBackupRestore.crashHook = null
+        }
+        File(
+            target2.appPrivateFilesDir,
+            "backup-work/restore-committed.json",
+        ).writeText("garbage")
+        try {
+            preview(target2, backup.getString("path"))
+            fail("damaged marker must refuse recovery")
+        } catch (expected: DikcizAutomationRequestException) {
+            assertEquals(
+                "backup_recovery_failed", expected.code,
+            )
+        }
+        assertTrue(
+            File(
+                target2.appPrivateFilesDir,
+                "backup-work/previews/" +
+                    preview2.getString("previewId"),
+            ).isDirectory,
+        )
+        assertTrue(
+            File(
+                target2.appPrivateFilesDir,
+                "backup-work/restore.json",
+            ).isFile,
+        )
+        assertTrue(DikcizBackups.blocksConfiguration(target2))
+    }
+
+    @Test
+    fun emptyHistoryArchiveNeverReplacesTargetHistory() {
+        // Review A4: includeHistory with zero rows is not
+        // effective, at create, preview, or restore.
+        val source = environment("nohist-src")
+        seed(source)
+        val backup = create(source)
+        assertFalse(backup.getBoolean("includesHistory"))
+        assertEquals(0, backup.getInt("historyFiles"))
+
+        val target = environment("nohist-dst")
+        seed(target, "other")
+        writePrivate(
+            target, "frecency-events.json",
+            """{"events":["target"]}""",
+        )
+        val preview = preview(target, backup.getString("path"))
+        assertFalse(preview.getBoolean("includesHistory"))
+        assertEquals(0, preview.getInt("historyFiles"))
+        val restored = restore(
+            target, preview,
+            JSONObject().put("replaceHistory", true),
+        )
+        assertFalse(restored.getBoolean("historyApplied"))
+        assertEquals(
+            """{"events":["target"]}""",
+            File(
+                target.appPrivateFilesDir, "frecency-events.json",
+            ).readText(),
+        )
     }
 
     private class SimulatedCrash(point: String) :

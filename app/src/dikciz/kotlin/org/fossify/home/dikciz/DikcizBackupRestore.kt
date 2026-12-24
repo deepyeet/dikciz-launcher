@@ -10,12 +10,15 @@ import org.json.JSONObject
  * everything staged and validated, rollback snapshot taken,
  * checkpoint written, one committed marker written to disk,
  * then config folder, history and search documents applied
- * (each step idempotent), marker removed. Crash before the
- * marker: recovery rolls back to the old state. Crash after
- * it: recovery finishes the apply from the retained stage.
- * BK-1/BK-2 hold across files and the document database
- * because no live byte is touched before the marker, and
- * every post-marker step can be repeated safely.
+ * (each step idempotent), marker removed. Process death
+ * before the marker: recovery rolls back config and history
+ * to the old state. Process death after it: recovery
+ * finishes the apply from the retained stage. Search
+ * documents are additive upserts and are never deleted by
+ * restore or rollback, so the old-or-new claim covers the
+ * config tree and history; documents only move forward.
+ * Power loss is not proven: the config tree copy is not
+ * fsynced (see P3B-FULL-GATE.md claim scoping).
  *
  * Restore touches only the config folder, the HISTORY
  * stores (when history is applied) and search documents.
@@ -41,6 +44,19 @@ internal object DikcizBackupRestore {
     interface DocumentStore {
         fun ownerDocuments(): List<DikcizBackupV3.SearchDocument>
         fun restoreDocuments(
+            documents: List<DikcizBackupV3.SearchDocument>,
+        )
+
+        /**
+         * Refuses (typed failure) when upserting [documents]
+         * would exceed the store's total capacity, counting
+         * only incoming collection+ID pairs not already
+         * present. Called at preview and again before the
+         * restore checkpoint, so a deterministic capacity
+         * failure can never strand a committed restore
+         * half-applied (review A2).
+         */
+        fun checkRestoreCapacity(
             documents: List<DikcizBackupV3.SearchDocument>,
         )
     }

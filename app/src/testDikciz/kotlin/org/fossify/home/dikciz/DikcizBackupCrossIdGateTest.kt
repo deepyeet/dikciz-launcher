@@ -42,6 +42,17 @@ class DikcizBackupCrossIdGateTest {
                 this.documents += incoming
             }
         }
+
+        override fun checkRestoreCapacity(
+            documents: List<DikcizBackupV3.SearchDocument>,
+        ) {
+            // Fresh-target gate fixture: capacity never binds.
+            val projected = (
+                this.documents.map { it.collection to it.id } +
+                    documents.map { it.collection to it.id }
+                ).toSet().size
+            check(projected <= 10000) { "capacity" }
+        }
     }
 
     @Before
