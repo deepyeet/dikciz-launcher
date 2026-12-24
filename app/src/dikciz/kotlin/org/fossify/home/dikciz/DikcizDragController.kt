@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz
 
+import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -656,6 +657,9 @@ internal fun DikcizHomeActivity.combineExternalTile(
  * or recycle). TalkBack gets the same outcome as a named
  * "Add to Home" action (DR-4).
  */
+// Tap is replicated in onTap and TalkBack gets named
+// actions; performClick would double-launch.
+@SuppressLint("ClickableViewAccessibility")
 internal fun DikcizHomeActivity.installExternalDragSource(
     view: View,
     application: DikcizLaunchableApp,

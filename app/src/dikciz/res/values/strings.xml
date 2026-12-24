@@ -223,7 +223,6 @@
     <string name="dikciz_widget_picker_provider_entry_description">Add %1$s widget from %2$s</string>
     <string name="dikciz_widget_picker_provider_preview_description">Preview of %1$s widget</string>
     <string name="dikciz_widget_move_handle_description">Drag %1$s to move</string>
-    <string name="dikciz_widget_resize">Resize</string>
     <string name="dikciz_widget_style">Style</string>
     <string name="dikciz_drag_target_remove">Remove</string>
     <string name="dikciz_drag_add_to_home">Add to Home</string>
@@ -250,8 +249,6 @@
     <string name="dikciz_widget_resize_frame_description">Resize %1$s</string>
     <string name="dikciz_widget_resize_handle_description">Resize handle %1$s</string>
     <string name="dikciz_widget_edit">Edit</string>
-    <string name="dikciz_widget_appearance">Appearance</string>
-    <string name="dikciz_widget_delete">Delete</string>
     <string name="dikciz_widget_lock">Lock</string>
     <string name="dikciz_widget_unlock">Unlock</string>
     <string name="dikciz_widget_locks_title">Widget locks</string>
@@ -537,9 +534,6 @@
     <string name="dikciz_app_action_outcome_force_stop_failed">Force stop of %1$s failed.</string>
     <string name="dikciz_app_action_outcome_target_unavailable">%1$s is unavailable.</string>
     <string name="dikciz_app_action_outcome_android_rejected">Android rejected the request for %1$s.</string>
-    <string name="dikciz_widget_move">Move</string>
-    <string name="dikciz_widget_move_description">Move %1$s</string>
-    <string name="dikciz_widget_move_armed">Drag %1$s to its new place.</string>
     <string name="dikciz_page_menu_title">Page: %1$s (%2$s)</string>
     <string name="dikciz_page_menu_section_add">Add to this page</string>
     <string name="dikciz_page_menu_section_page">Manage this page</string>

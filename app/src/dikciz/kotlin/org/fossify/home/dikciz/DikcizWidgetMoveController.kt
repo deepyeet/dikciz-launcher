@@ -4,6 +4,7 @@ package org.fossify.home.dikciz
 // Mechanical move: bodies verbatim, receiver is the Activity; no behavior change.
 // Drag state lives in DikcizDragState (activity.dragState).
 
+import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.graphics.Rect
 import android.view.Gravity
@@ -14,6 +15,7 @@ import android.view.ViewConfiguration
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.Toast
+import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.view.doOnLayout
 import kotlin.math.roundToInt
 import org.fossify.home.R
@@ -49,6 +51,9 @@ import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_CONFIGURATION_
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_APP_GROUP_MEMBER_MOVED
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_APP_GROUP_MEMBER_ADDED
 
+// Tap/long-press stay native (performClick via the click
+// listeners); the touch listener only adds drag pickup.
+@SuppressLint("ClickableViewAccessibility")
 internal fun DikcizHomeActivity.createWidgetMoveGestureZone(
     widget: HomeWidget,
     widgetView: View,
@@ -88,7 +93,10 @@ internal fun DikcizHomeActivity.createWidgetMoveGestureZone(
         )
         isClickable = true
         isLongClickable = true
-        background = getDrawable(R.drawable.dikciz_drawer_row)
+        background = AppCompatResources.getDrawable(
+            this@createWidgetMoveGestureZone,
+            R.drawable.dikciz_drawer_row,
+        )
         setOnLongClickListener {
             if (widget is AppHomeWidget) {
                 showHomeTileAppMenu(widget, widgetView)
