@@ -25,6 +25,11 @@ internal object DikcizSequence {
     const val MAX_TOTAL_DELAY_MILLISECONDS = 60_000
     const val VERIFY_TYPE = "verify"
     const val WAIT_FOR_TYPE = "waitFor"
+    const val FIND_ACT_TYPE = "findAct"
+    const val KEY_FAILURE_SNAPSHOT = "failureSnapshot"
+    val FAILURE_SNAPSHOT_VALUES = setOf("full", "compact")
+    /** Step types that check state (PA5 checkpoints). */
+    val CHECKPOINT_TYPES = setOf(VERIFY_TYPE, WAIT_FOR_TYPE, FIND_ACT_TYPE)
     const val MAX_VERIFY_TIMEOUT_MILLISECONDS = 30_000
     const val DEFAULT_VERIFY_TIMEOUT_MILLISECONDS = 3_000
     const val MAX_CAPTURE_NODES = 40
@@ -66,11 +71,16 @@ internal object DikcizSequence {
                 invalid("step $index has unknown fields: $unknown")
             }
             val type = step.optString("type")
-            if (type !in INNER_TYPES && type != VERIFY_TYPE && type != WAIT_FOR_TYPE) {
+            if (type !in INNER_TYPES && type !in CHECKPOINT_TYPES) {
                 invalid("step $index type is not allowlisted for sequence")
             }
             val inner = step.optJSONObject("request") ?: JSONObject()
             if (type == VERIFY_TYPE || type == WAIT_FOR_TYPE) validateVerify(index, inner)
+            if (type == FIND_ACT_TYPE) {
+                // Same parser as the tool; launcher package is
+                // in the refused set, so no host lookup needed.
+                DikcizFindActRequest.parse(inner, null)
+            }
             if (type == "appAction" &&
                 inner.optString("action") !in setOf("launch", "appInfo")
             ) {
@@ -403,6 +413,41 @@ internal object DikcizSequence {
             request.opt("continueOnError") !is Boolean
         ) {
             invalid("continueOnError must be a boolean")
+        }
+        if (request.has(KEY_FAILURE_SNAPSHOT) &&
+            request.opt(KEY_FAILURE_SNAPSHOT) !in FAILURE_SNAPSHOT_VALUES
+        ) {
+            invalid("failureSnapshot must be full or compact")
+        }
+    }
+
+    fun failureSnapshot(request: JSONObject): String =
+        request.optString(KEY_FAILURE_SNAPSHOT).ifEmpty { "full" }
+
+    /**
+     * PA5 result accounting over executed step outcomes:
+     * checkpoints = executed verify/waitFor/findAct steps;
+     * lastActionVerified = true when a check passed after the
+     * last action, or the last action was a verified findAct;
+     * null when no action executed (field absent).
+     */
+    data class StepOutcome(
+        val type: String,
+        val ok: Boolean,
+        val findActVerified: Boolean = false,
+    )
+
+    fun checkpoints(outcomes: List<StepOutcome>): Int =
+        outcomes.count { it.type in CHECKPOINT_TYPES }
+
+    fun lastActionVerified(outcomes: List<StepOutcome>): Boolean? {
+        val lastAction = outcomes.indexOfLast {
+            it.type in INNER_TYPES || it.type == FIND_ACT_TYPE
+        }
+        if (lastAction < 0) return null
+        if (outcomes[lastAction].findActVerified) return true
+        return outcomes.drop(lastAction + 1).any {
+            it.type in CHECKPOINT_TYPES && it.ok
         }
     }
 }

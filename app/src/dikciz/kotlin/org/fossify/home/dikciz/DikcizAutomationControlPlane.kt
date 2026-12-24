@@ -1110,7 +1110,11 @@ internal class DikcizAutomationControlPlane(
             val id = DikcizActorPipeline.newExecutionId()
             // Verify steps dispatch nothing; they only observe state
             // the sequence grant already covers.
-            if (step.type != DikcizSequence.VERIFY_TYPE &&
+            if (step.type == DikcizSequence.FIND_ACT_TYPE) {
+                // PA5: all three find-act permissions pre-checked
+                // before any step executes.
+                precheckFindActStep(step.request, actor, command.access, id)
+            } else if (step.type != DikcizSequence.VERIFY_TYPE &&
                 step.type != DikcizSequence.WAIT_FOR_TYPE) {
                 DikcizActorPipeline.requireCommand(
                     actor, step.type, step.request,
@@ -1123,6 +1127,8 @@ internal class DikcizAutomationControlPlane(
         }
         val startedAt = SystemClock.elapsedRealtime()
         val results = org.json.JSONArray()
+        val outcomes = mutableListOf<DikcizSequence.StepOutcome>()
+        val failureSnapshot = DikcizSequence.failureSnapshot(command.request)
         var completed = 0
         var failedIndex = -1
         for ((index, step) in steps.withIndex()) {
@@ -1157,11 +1163,13 @@ internal class DikcizAutomationControlPlane(
                     entry.put("capture", sequenceFailureCapture(
                         actor,
                         step.request.optBoolean("captureScreenshot"),
+                        failureSnapshot,
                     ))
                     if (failedIndex < 0) failedIndex = index
                 } else {
                     completed++
                 }
+                outcomes += DikcizSequence.StepOutcome(step.type, holds)
                 results.put(entry)
                 if (!holds && !continueOnError) break
                 continue
@@ -1189,16 +1197,43 @@ internal class DikcizAutomationControlPlane(
                 val ack = DikcizSlimAck.slim(result)
                     .put("foregroundPackage",
                         sequenceForegroundPackage() ?: JSONObject.NULL)
-                results.put(
-                    JSONObject()
-                        .put("index", index)
-                        .put("type", step.type)
-                        .put("ok", true)
-                        .put("elapsedMilliseconds",
-                            SystemClock.elapsedRealtime() - stepStarted)
-                        .put("ack", ack),
+                val findActVerified = step.type ==
+                    DikcizSequence.FIND_ACT_TYPE &&
+                    result.optString("status") == "verified"
+                val stepOk = step.type != DikcizSequence.FIND_ACT_TYPE ||
+                    findActVerified
+                val entry = JSONObject()
+                    .put("index", index)
+                    .put("type", step.type)
+                    .put("ok", stepOk)
+                    .put("elapsedMilliseconds",
+                        SystemClock.elapsedRealtime() - stepStarted)
+                    .put("ack", ack)
+                if (step.type == DikcizSequence.FIND_ACT_TYPE) {
+                    // Full find-act result in the step entry.
+                    entry.put("findAct", result)
+                    if (!stepOk) {
+                        entry.put(
+                            "error",
+                            "find_act_" + result.optString("status"),
+                        )
+                        entry.put("capture", sequenceFailureCapture(
+                            actor, false, failureSnapshot,
+                        ))
+                        if (failedIndex < 0) failedIndex = index
+                    }
+                }
+                outcomes += DikcizSequence.StepOutcome(
+                    step.type, stepOk, findActVerified,
                 )
-                completed++
+                results.put(entry)
+                if (stepOk) {
+                    completed++
+                } else {
+                    // PA5: anything but verified stops the
+                    // sequence, continueOnError notwithstanding.
+                    break
+                }
             } catch (exception: DikcizAutomationRequestException) {
                 results.put(
                     JSONObject()
@@ -1210,12 +1245,19 @@ internal class DikcizAutomationControlPlane(
                         .put("foregroundPackage",
                             sequenceForegroundPackage() ?: JSONObject.NULL)
                         .put("capture",
-                            sequenceFailureCapture(actor, false))
+                            sequenceFailureCapture(
+                                actor, false, failureSnapshot,
+                            ))
                         .put("elapsedMilliseconds",
                             SystemClock.elapsedRealtime() - stepStarted),
                 )
+                outcomes += DikcizSequence.StepOutcome(step.type, false)
                 if (failedIndex < 0) failedIndex = index
-                if (!continueOnError) break
+                if (!continueOnError ||
+                    step.type == DikcizSequence.FIND_ACT_TYPE
+                ) {
+                    break
+                }
             }
         }
         val result = JSONObject()
@@ -1224,7 +1266,11 @@ internal class DikcizAutomationControlPlane(
             .put("completed", completed)
             .put("failedIndex", failedIndex)
             .put("elapsedMilliseconds", SystemClock.elapsedRealtime() - startedAt)
+            .put("checkpoints", DikcizSequence.checkpoints(outcomes))
             .put("results", results)
+        DikcizSequence.lastActionVerified(outcomes)?.let { verified ->
+            result.put("lastActionVerified", verified)
+        }
         // Failure capture also at top level: callers read
         // result.capture, not only results[failedIndex].capture.
         if (failedIndex >= 0) {
@@ -1386,7 +1432,20 @@ internal class DikcizAutomationControlPlane(
     private fun sequenceFailureCapture(
         actor: DikcizActor,
         captureScreenshot: Boolean,
+        failureSnapshot: String = "full",
     ): JSONObject {
+        if (failureSnapshot == "compact") {
+            // PA3 compact answer: capped, no field content.
+            return runCatching {
+                DikcizActorContext.withActor(actor) {
+                    DikcizAccessibilityAutomation.compactSnapshot(
+                        actor = actor,
+                    )
+                }
+            }.getOrElse {
+                JSONObject().put("unavailable", it.message.orEmpty())
+            }
+        }
         val capture = runCatching {
             DikcizActorContext.withActor(actor) {
                 DikcizSequence.captureSummary(
@@ -3695,6 +3754,7 @@ internal class DikcizAutomationControlPlane(
             ),
             DikcizSequence.TYPE to setOf(
                 KEY_REQUEST_ID, KEY_TYPE, "steps", "continueOnError",
+                DikcizSequence.KEY_FAILURE_SNAPSHOT,
             ),
             DikcizFindActRequest.TYPE to setOf(
                 KEY_REQUEST_ID, KEY_TYPE,

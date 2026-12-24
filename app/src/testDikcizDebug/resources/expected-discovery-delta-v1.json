@@ -11,6 +11,10 @@
     "frecency_snapshot.compact",
     "frecency_snapshot.sinceFingerprint",
     "frecency_accessibility_snapshot.compact",
-    "frecency_accessibility_snapshot.sinceFingerprint"
+    "frecency_accessibility_snapshot.sinceFingerprint",
+    "frecency_sequence.failureSnapshot",
+    "frecency_sequence step findAct",
+    "frecency_sequence result checkpoints",
+    "frecency_sequence result lastActionVerified"
   ]
 }
