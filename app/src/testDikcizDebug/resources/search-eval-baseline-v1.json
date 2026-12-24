@@ -2,7 +2,7 @@
  "summary": {
   "knownFailByTargetAdd": {
    "P5b-Add5": 114,
-   "P5b-Add3": 3
+   "P5b-Add3": 2
   },
   "devMinusHeldOutGap": 0.0223,
   "top1ByCategory": {
@@ -13,7 +13,7 @@
    "synthetic-typo-heldout": 0.75,
    "cap-invariant": 1
   },
-  "knownFailCount": 117,
+  "knownFailCount": 116,
   "devWindowTop1": 0.7723,
   "capViolations": 0,
   "latency512P95Us": 1130,
@@ -43,7 +43,7 @@
    "top1AnchorChurn": 0,
    "peakSlotChurn": 0.2
   },
-  "desiredPassCount": 440,
+  "desiredPassCount": 441,
   "latency512MedianUs": 713,
   "mrrOverall": 0.8155,
   "recallAt5": 0.937,
@@ -671,17 +671,12 @@
    "id": "garb-c2-19-oiu"
   },
   {
-   "reason": "baseline ignores transitions; KeePassDX frecency prior keeps it above 1Password",
-   "targetAdd": "P5b-Add3",
-   "id": "rep-06-graph-slack-1pass"
-  },
-  {
-   "reason": "baseline ignores transitions; Gallery frecency alone below bar cut",
+   "reason": "AG-W1 graph is search-only; bar snapshot does not consume it, Gallery frecency alone below bar cut",
    "targetAdd": "P5b-Add3",
    "id": "rep-07-graph-msg-gallery"
   },
   {
-   "reason": "baseline ignores transitions; Notion frecency prior keeps it above Spotify on oti (text 53 vs 52)",
+   "reason": "AG-W1 graph prior real but capped at 6 inside prior 12; Notion frecency prior still keeps it above Spotify on oti (text 53 vs 52)",
    "targetAdd": "P5b-Add3",
    "id": "rep-08-graph-maps-spotify"
   },
@@ -941,5 +936,5 @@
    "id": "win-16-vsm"
   }
  ],
- "recordedAtCommit": "86cef6a"
+ "recordedAtCommit": "7813507"
 }
