@@ -499,6 +499,90 @@ class DikcizFindActTest {
         assertEquals(1, maxInFlight.get())
     }
 
+    /**
+     * R1 pin: the refresh/act rebuilt-element identity must
+     * compare the label when the node carries its own text. The
+     * pre-fix helper substituted the same label on both sides,
+     * so a same-role button with different own text at the
+     * handle ("Send" matched, "Delete" now there) passed.
+     */
+    @Test
+    fun rebuiltIdentityComparesOwnTextLabel() {
+        fun element(
+            label: String?,
+            role: CompactRole = CompactRole.BUTTON,
+            viewId: String? = null,
+            contentDescription: String? = null,
+            hint: String? = null,
+            hasText: Boolean? = null,
+        ) = CompactElement(
+            nodeIndex = 0,
+            role = role,
+            semanticId = null,
+            viewId = viewId,
+            label = label,
+            contentDescription = contentDescription,
+            hint = hint,
+            can = setOf(CompactAction.TAP),
+            state = emptySet(),
+            hasText = hasText,
+        )
+        val send = element(label = "Send")
+        // Own text present: changed label is a different element.
+        assertFalse(
+            DikcizFindAct.sameRebuiltValues(
+                send, element(label = "Delete"), true,
+            ),
+        )
+        assertTrue(
+            DikcizFindAct.sameRebuiltValues(
+                send, element(label = "Send"), true,
+            ),
+        )
+        // Own text appeared where the match had only a
+        // description (label null): also a different element.
+        assertFalse(
+            DikcizFindAct.sameRebuiltValues(
+                element(label = null, contentDescription = "Send"),
+                element(label = "Delete", contentDescription = "Send"),
+                true,
+            ),
+        )
+        // No own text: label may be descendant-derived and a
+        // single-node rebuild cannot see it, so it is not
+        // compared -- but every other value still is.
+        assertTrue(
+            DikcizFindAct.sameRebuiltValues(
+                send, element(label = null), false,
+            ),
+        )
+        assertFalse(
+            DikcizFindAct.sameRebuiltValues(
+                element(label = "Send", viewId = "send"),
+                element(label = null, viewId = "delete"),
+                false,
+            ),
+        )
+        // Field: labels are null on both sides even though the
+        // node carries content; identity rests on the other
+        // values, hasText included.
+        val field = element(
+            label = null,
+            role = CompactRole.FIELD,
+            viewId = "entry",
+            hint = "Message",
+            hasText = true,
+        )
+        assertTrue(
+            DikcizFindAct.sameRebuiltValues(field, field, true),
+        )
+        assertFalse(
+            DikcizFindAct.sameRebuiltValues(
+                field, field.copy(hasText = false), true,
+            ),
+        )
+    }
+
     private companion object {
         const val APP = "com.example.messenger"
     }

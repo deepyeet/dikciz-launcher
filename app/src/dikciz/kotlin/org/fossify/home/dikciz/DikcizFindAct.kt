@@ -337,6 +337,33 @@ internal object DikcizFindAct {
         }
     }
 
+    /**
+     * Identity of a single-node rebuild against the matched
+     * element (refresh step 12 / act step 13). A descendant-derived
+     * label cannot be rebuilt from one node, so when the node
+     * carries no text of its own the label is not compared and
+     * every other value must still match exactly. When the node
+     * does carry its own text, the rebuilt label is that text
+     * (null for a field, whose content is never a label) and it
+     * must equal the matched label -- a same-role element with
+     * different own text at the handle is a different element.
+     * Only the presence of own text is passed in, never the text.
+     */
+    fun sameRebuiltValues(
+        expected: CompactElement,
+        rebuilt: CompactElement,
+        nodeHasOwnText: Boolean,
+    ): Boolean = sameValues(
+        expected,
+        rebuilt.copy(
+            label = if (nodeHasOwnText) {
+                rebuilt.label
+            } else {
+                expected.label
+            },
+        ),
+    )
+
     /** Element values excluding position and focused state. */
     fun sameValues(a: CompactElement, b: CompactElement): Boolean =
         a.role == b.role &&

@@ -1037,13 +1037,19 @@ internal object DikcizAccessibilityAutomation {
             ),
             app,
         ).singleOrNull() ?: return false
-        val ownLabel = DikcizCompactSnapshot.normalize(
-            node.text?.toString()
-                ?.take(MAXIMUM_METADATA_CHARACTERS).orEmpty(),
-        ).ifEmpty { null }
-        return DikcizFindAct.sameValues(
-            expected.copy(label = ownLabel ?: expected.label),
-            rebuilt.copy(label = ownLabel ?: expected.label),
+        // Presence only, over the same bounded text the rebuilt
+        // element was derived from: whitespace/NBSP-only text
+        // normalizes to no label. The text itself (field content
+        // included) is never retained or compared here; for a
+        // non-field the rebuilt label already carries it, and
+        // sameRebuiltValues compares that against the match.
+        val nodeHasOwnText = node.text
+            ?.take(MAXIMUM_METADATA_CHARACTERS)
+            ?.any { !it.isWhitespace() && it != '\u00A0' } == true
+        return DikcizFindAct.sameRebuiltValues(
+            expected,
+            rebuilt,
+            nodeHasOwnText,
         )
     }
 
