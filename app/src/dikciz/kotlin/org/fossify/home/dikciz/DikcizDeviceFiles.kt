@@ -72,9 +72,8 @@ internal class DikcizDeviceFiles(
         val items = JSONArray()
         var hasMore: Boolean
         Files.newDirectoryStream(directory.toPath()).use { entries ->
-            // Protected private roots (control/, state-snapshots/)
-            // are invisible to file commands, including listings of
-            // their parent directory.
+            // The private app folder (BK-5) is invisible to file
+            // commands, including listings of its parent.
             val iterator = entries.iterator().asSequence()
                 .map { it.toFile() }
                 .filter { !DikcizFileCommands.isProtectedPath(it) }
@@ -468,43 +467,85 @@ internal object DikcizFileCommands {
     }
 
     /**
-     * Private state roots file commands may never read, write,
-     * list, copy, move, delete or search: `filesDir/control`
-     * (policy document/key, confirmations, rate/dry-run records,
-     * audit keys, token lineage, private search/context state)
-     * and `filesDir/state-snapshots` (actor-bound snapshots).
-     * Registered at Application/policy/file attach; before attach
-     * a lexical fail-closed fallback denies any `files/control`
-     * or `files/state-snapshots` segment sequence.
+     * BK-5 (P3b-S1): the whole private app folder is closed to
+     * raw file tools, not a list of folders inside it. The
+     * protected root registered at attach is the app data
+     * directory (parent of `filesDir`), so `files/`,
+     * `databases/`, `shared_prefs/`, `cache/` and every future
+     * private store are denied read, write, list, copy, move,
+     * delete and search without being named. Comparison is on
+     * the canonical path, so `..` segments and symlinks into
+     * the folder resolve before the check, and a lexical check
+     * covers both spellings of the folder
+     * (`/data/data/<package>` and `/data/user/<n>/<package>`,
+     * plus the device-encrypted `/data/user_de/<n>/<package>`)
+     * for any user number, including a spelling whose canonical
+     * form points at another user's copy.
+     *
+     * There are no exceptions. P3b-S1 step 0 found no guide,
+     * tool text or test that uses file tools on `filesDir/logs`,
+     * `share-inbox/`, `tasker-exports/` or `share-outbox/` today
+     * (logs are documented under `/sdcard/Frecency/logs/`, the
+     * share inbox has typed owner-only commands), so all four
+     * stay closed with the rest of the folder.
+     *
+     * Before attach (no root registered) a lexical fail-closed
+     * fallback denies any private-folder spelling for any
+     * package, plus the legacy `files/control` /
+     * `files/state-snapshots` segment sequences. Attach runs in
+     * Application.onCreate before any command can arrive, so
+     * the fallback only ever guards tests and early calls.
+     *
+     * This does not sandbox a shell running as the app itself;
+     * an owner-granted shell keeps whatever its Android
+     * identity permits. The file-tool guide says so.
      */
     @Volatile private var protectedRoots: List<File> = emptyList()
 
+    @Volatile private var privatePackageName: String? = null
+
     fun attach(context: Context) {
-        val filesDir = context.applicationContext.filesDir
-        protectedRoots = listOf(
-            File(filesDir, "control"),
-            File(filesDir, "state-snapshots"),
-        ).map { it.canonicalFile }
+        val appContext = context.applicationContext
+        val filesDir = appContext.filesDir
+        val dataDir = filesDir.parentFile ?: filesDir
+        protectedRoots = listOf(dataDir.canonicalFile)
+        privatePackageName = appContext.packageName
     }
 
     internal fun installProtectedRootsForTest(roots: List<File>) {
         protectedRoots = roots.map { it.canonicalFile }
+        privatePackageName = null
+    }
+
+    internal fun installPrivateGuardForTest(
+        dataDir: File,
+        packageName: String,
+    ) {
+        protectedRoots = listOf(dataDir.canonicalFile)
+        privatePackageName = packageName
     }
 
     fun isProtectedPath(file: File): Boolean {
         val canonical = runCatching { file.canonicalFile }
             .getOrDefault(file.absoluteFile)
         val roots = protectedRoots
-        if (roots.isNotEmpty()) {
-            return roots.any { root ->
+        if (roots.any { root ->
                 canonical.path == root.path ||
-                    canonical.path.startsWith(root.path + File.separator)
+                    canonical.path.startsWith(
+                        root.path + File.separator,
+                    )
             }
+        ) {
+            return true
         }
-        val segments = canonical.path.split(File.separator)
-        return segments.zipWithNext().any { (parent, name) ->
-            parent == "files" &&
-                (name == "control" || name == "state-snapshots")
+        // Lexical spelling check on both the canonical and the
+        // as-given absolute path: canonicalisation may rewrite
+        // /data/data to /data/user/0, and a path into another
+        // user's copy canonicalises to itself.
+        val packageName = privatePackageName
+        return listOf(canonical.path, file.absolutePath).any { path ->
+            isPrivateFolderSpelling(path, packageName) ||
+                (roots.isEmpty() && isLegacyProtectedSpelling(path))
         }
     }
 
@@ -513,16 +554,74 @@ internal object DikcizFileCommands {
         val canonical = runCatching { file.canonicalFile }
             .getOrDefault(file.absoluteFile)
         val roots = protectedRoots
-        if (roots.isNotEmpty()) {
-            return roots.any { root ->
+        if (roots.any { root ->
                 root.path.startsWith(canonical.path + File.separator)
             }
+        ) {
+            return true
         }
-        // Unattached: any ancestor of a lexical protected root.
-        val segments = canonical.path.split(File.separator)
-            .filter { it.isNotEmpty() }
-        return segments.lastOrNull() == "files" ||
-            isProtectedPath(canonical)
+        if (isProtectedPath(canonical)) return true
+        // Lexical ancestors of a private-folder spelling, e.g.
+        // /data, /data/user, /data/user/10: moving or deleting
+        // one would take the private folder with it.
+        return listOf(canonical.path, file.absolutePath).any { path ->
+            isPrivateFolderAncestor(path) ||
+                (roots.isEmpty() &&
+                    path.split('/').filter { it.isNotEmpty() }
+                        .lastOrNull() == "files")
+        }
+    }
+
+    /**
+     * True when [path] is `/data/data/<pkg>`,
+     * `/data/user/<n>/<pkg>` or `/data/user_de/<n>/<pkg>`, or
+     * anything beneath one. With a known [packageName] only
+     * that package matches (any user number); without one, any
+     * package matches (fail closed before attach).
+     */
+    private fun isPrivateFolderSpelling(
+        path: String,
+        packageName: String?,
+    ): Boolean {
+        val segments = path.split('/').filter { it.isNotEmpty() }
+        val packageIndex = when {
+            segments.size >= 3 &&
+                segments[0] == "data" && segments[1] == "data" -> 2
+            segments.size >= 4 && segments[0] == "data" &&
+                (segments[1] == "user" || segments[1] == "user_de") &&
+                segments[2].all { it.isDigit() } &&
+                segments[2].isNotEmpty() -> 3
+            else -> return false
+        }
+        return packageName == null ||
+            segments[packageIndex] == packageName
+    }
+
+    /** True when [path] strictly contains a private folder. */
+    private fun isPrivateFolderAncestor(path: String): Boolean {
+        val segments = path.split('/').filter { it.isNotEmpty() }
+        if (segments.isEmpty() || segments[0] != "data") return false
+        return when (segments.size) {
+            // /data contains every spelling.
+            1 -> true
+            // /data/data, /data/user, /data/user_de contain the
+            // per-package / per-user folders beneath them.
+            2 -> segments[1] in setOf("data", "user", "user_de")
+            // /data/user/<n> contains that user's private folder.
+            3 -> (segments[1] == "user" || segments[1] == "user_de") &&
+                segments[2].isNotEmpty() &&
+                segments[2].all { it.isDigit() }
+            else -> false
+        }
+    }
+
+    /** Pre-S1 protected segment sequences, unattached only. */
+    private fun isLegacyProtectedSpelling(path: String): Boolean {
+        val segments = path.split('/')
+        return segments.zipWithNext().any { (parent, name) ->
+            parent == "files" &&
+                (name == "control" || name == "state-snapshots")
+        }
     }
 
     fun isCredentialPath(file: File): Boolean =

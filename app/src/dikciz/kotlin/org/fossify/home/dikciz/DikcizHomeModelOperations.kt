@@ -177,7 +177,9 @@ internal fun List<HomePage>.compactPageCoordinatesAfterDeletion(
 
 internal fun HomeConfiguration.providerAppWidgetIDs(): Set<Int> {
     return pages.flatMap { page ->
-        page.widgets.filterIsInstance<ProviderHomeWidget>().map { widget -> widget.appWidgetID }
+        page.widgets.filterIsInstance<ProviderHomeWidget>()
+            .map { widget -> widget.appWidgetID }
+            .filter { it > 0 }
     }.toSet()
 }
 

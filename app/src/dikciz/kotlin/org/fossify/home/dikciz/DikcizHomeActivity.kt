@@ -347,6 +347,7 @@ class DikcizHomeActivity : Activity() {
     internal var pendingProviderReconfiguration: ProviderHomeWidget? = null
     /** All drag/resize state (P2.3-T2); see DikcizDragState. */
     internal val dragState = DikcizDragState()
+    internal var pendingProviderReconnect: Pair<ProviderHomeWidget, Int>? = null // P3b
     internal var activeDialog: AlertDialog? = null
 
     /** Settings ancestor stack: Back pops to the parent page. */
@@ -5926,6 +5927,7 @@ class DikcizHomeActivity : Activity() {
         style: DikcizStyle,
         isEnabled: Boolean,
     ) {
+        if (widget.appWidgetID == 0) return addProviderReconnectTile(container, widget)
         val providerInfo = appWidgetManager.getAppWidgetInfo(widget.appWidgetID)
         if (providerInfo == null || providerInfo.provider.flattenToString() != widget.provider) {
             dikcizLogger.warn(
@@ -12642,10 +12644,8 @@ class DikcizHomeActivity : Activity() {
     }
 
     private fun handleAppWidgetBindResult(resultCode: Int) {
-        if (resultCode == Activity.RESULT_OK) {
-            continueProviderWidgetAddition()
-            return
-        }
+        if (handleReconnectBindResult(resultCode)) return
+        if (resultCode == Activity.RESULT_OK) return continueProviderWidgetAddition()
         discardPendingProviderWidget(EVENT_WIDGET_BIND_REJECTED, null)
     }
 
@@ -12673,10 +12673,8 @@ class DikcizHomeActivity : Activity() {
     }
 
     private fun handleAppWidgetConfigurationResult(resultCode: Int) {
-        if (resultCode == Activity.RESULT_OK) {
-            persistPendingProviderWidget()
-            return
-        }
+        if (handleReconnectConfigurationResult(resultCode)) return
+        if (resultCode == Activity.RESULT_OK) return persistPendingProviderWidget()
         discardPendingProviderWidget(EVENT_WIDGET_CONFIGURATION_REJECTED, null)
     }
 

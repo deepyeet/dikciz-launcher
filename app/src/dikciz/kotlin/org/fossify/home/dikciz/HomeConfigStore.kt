@@ -1,6 +1,5 @@
 package org.fossify.home.dikciz
 
-import android.content.ComponentName
 import android.content.Context
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -2059,7 +2058,7 @@ internal class HomeConfigStore(
             context,
             limits.maxComponentCharacters,
         )
-        if (ComponentName.unflattenFromString(component) == null) {
+        if (AppTargetKey.parse(component) == null) {
             throw HomeConfigException("$context has an invalid explicit Android component")
         }
         return AppHomeWidget(
@@ -2141,7 +2140,7 @@ internal class HomeConfigStore(
                 "$context.$COMPONENTS_KEY[$index]",
                 limits.maxComponentCharacters,
             )
-            if (ComponentName.unflattenFromString(component) == null) {
+            if (AppTargetKey.parse(component) == null) {
                 throw HomeConfigException("$context.$COMPONENTS_KEY[$index] has an invalid Android component")
             }
             component
@@ -2162,7 +2161,7 @@ internal class HomeConfigStore(
             context,
             limits.maxComponentCharacters,
         )
-        if (ComponentName.unflattenFromString(provider) == null) {
+        if (AppTargetKey.parse(provider) == null) {
             throw HomeConfigException("$context has an invalid app widget provider")
         }
         return ProviderHomeWidget(
@@ -2695,7 +2694,7 @@ internal class HomeConfigStore(
         if (widget.component.length > limits.maxComponentCharacters) {
             throw HomeConfigException("widget ${widget.id} has an oversized component")
         }
-        if (ComponentName.unflattenFromString(widget.component) == null) {
+        if (AppTargetKey.parse(widget.component) == null) {
             throw HomeConfigException("widget ${widget.id} has an invalid component")
         }
         widget.shortcutId?.let { shortcutId ->
@@ -2718,7 +2717,7 @@ internal class HomeConfigStore(
             if (component.length > limits.maxComponentCharacters) {
                 throw HomeConfigException("widget ${widget.id} has an oversized app group component")
             }
-            if (ComponentName.unflattenFromString(component) == null) {
+            if (AppTargetKey.parse(component) == null) {
                 throw HomeConfigException("widget ${widget.id} has an invalid app group component")
             }
             if (!components.add(component)) {
@@ -2731,7 +2730,7 @@ internal class HomeConfigStore(
         if (widget.provider.length > limits.maxComponentCharacters) {
             throw HomeConfigException("widget ${widget.id} has an oversized app widget provider")
         }
-        if (ComponentName.unflattenFromString(widget.provider) == null) {
+        if (AppTargetKey.parse(widget.provider) == null) {
             throw HomeConfigException("widget ${widget.id} has an invalid app widget provider")
         }
         if (widget.appWidgetID < MINIMUM_APP_WIDGET_ID) {
@@ -3932,7 +3931,7 @@ internal class HomeConfigStore(
     private fun preservedProviderId(widgetJson: JSONObject): Int? {
         if (widgetJson.optString(TYPE_KEY) != PROVIDER_WIDGET_TYPE) return null
         val value = widgetJson.opt(APP_WIDGET_ID_KEY) as? Number ?: return null
-        return value.toInt().takeIf { it >= MINIMUM_APP_WIDGET_ID }
+        return value.toInt().takeIf { it > MINIMUM_APP_WIDGET_ID }
     }
 
     private fun quarantinedPageRecord(
@@ -5026,7 +5025,10 @@ internal class HomeConfigStore(
             "manual", "widgetChanged",
         )
         private const val MINIMUM_COMPONENT_CHARACTERS = 1
-        private const val MINIMUM_APP_WIDGET_ID = 1
+        // 0 is the disconnected state after a cross-device
+        // restore: the widget renders a "Tap to reconnect"
+        // tile until the owner rebinds it (P3b, WINDOW §2.5).
+        private const val MINIMUM_APP_WIDGET_ID = 0
         private const val MINIMUM_AUTOMATION_ALARM_INTERVAL_MILLISECONDS = 60_000L
         private const val MINIMUM_AUTOMATION_INTERVAL_MILLISECONDS = 0L
         private const val MINIMUM_CONFIG_BYTES = 1_024

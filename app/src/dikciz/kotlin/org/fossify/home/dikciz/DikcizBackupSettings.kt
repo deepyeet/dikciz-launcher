@@ -10,6 +10,8 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
 import java.util.concurrent.Executors
@@ -29,8 +31,60 @@ internal class DikcizBackupSettings(
         val form = column()
         val views = linkedMapOf<String, View>()
         form.addView(TextView(context).apply {
-            text = "Encrypted backups include your home and widget files. Keep the passphrase safe. Remote credentials and control ports stay on this device."
+            text = "Encrypted backups include your home and widget files. Keep the passphrase safe. Tokens, keys and authorization settings never leave this device; after a restore you set those up again from a checklist."
         })
+        // P3b-T4 export presets (WINDOW §2.2/§2.3).
+        val presetGroup = RadioGroup(context)
+        val presetFull = RadioButton(context).apply {
+            text = "Move to a new phone (full backup)"
+            isChecked = true
+        }
+        val presetShare = RadioButton(context).apply {
+            text = "Share my layout (no history or personal data)"
+        }
+        presetGroup.addView(presetFull)
+        presetGroup.addView(presetShare)
+        form.addView(presetGroup)
+        views["backups:preset-full"] = presetFull
+        views["backups:preset-share"] = presetShare
+        val includeHistory = CheckBox(context).apply {
+            text = "Include usage history"
+            isChecked = true
+        }
+        form.addView(includeHistory)
+        views["backups:include-history"] = includeHistory
+        val includeWallpaper = CheckBox(context).apply {
+            text = "Include wallpaper in shared layout"
+            isChecked = false
+            visibility = View.GONE
+        }
+        form.addView(includeWallpaper)
+        views["backups:include-wallpaper"] = includeWallpaper
+        presetGroup.setOnCheckedChangeListener { _, _ ->
+            val share = presetShare.isChecked
+            includeHistory.visibility =
+                if (share) View.GONE else View.VISIBLE
+            includeWallpaper.visibility =
+                if (share) View.VISIBLE else View.GONE
+        }
+        val unknownNotice = TextView(context)
+        form.addView(unknownNotice)
+        views["backups:unknown-items"] = unknownNotice
+        execute(DikcizBackups.TYPE_LIST, JSONObject().put("limit", 1)) { result, _ ->
+            val unknown = result?.optJSONArray("unknownItems")
+            if (unknown != null && unknown.length() > 0) {
+                val names = (0 until unknown.length()).joinToString(
+                    ", ",
+                ) { unknown.getJSONObject(it).getString("name") }
+                val bytes = (0 until unknown.length()).sumOf {
+                    unknown.getJSONObject(it).getLong("bytes")
+                }
+                unknownNotice.text =
+                    "${unknown.length()} other item(s) " +
+                    "(${bytes / 1024} KB) in your Frecency folder " +
+                    "are not part of the backup: $names"
+            }
+        }
         val password = EditText(context).apply {
             hint = "Backup passphrase, at least 12 characters"; contentDescription = hint
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
@@ -41,7 +95,14 @@ internal class DikcizBackupSettings(
         val create = Button(context).apply { text = "Create encrypted backup"; isAllCaps = false }
         form.addView(create); views["backups:create"] = create
         create.setOnClickListener {
-            val request = JSONObject().put("passphrase", password.text.toString())
+            val request = JSONObject()
+                .put("passphrase", password.text.toString())
+                .put(
+                    "preset",
+                    if (presetShare.isChecked) "share" else "full",
+                )
+                .put("includeHistory", includeHistory.isChecked)
+                .put("includeWallpaper", includeWallpaper.isChecked)
             password.text.clear()
             create.isEnabled = false
             feedback.text = "Encrypting backup…"
@@ -56,8 +117,25 @@ internal class DikcizBackupSettings(
                             R.string.frecency_quarantine_backup_blocked_title,
                         ) + "\n" + error
                     error != null -> error
-                    else -> "Saved encrypted backup:\n" +
-                        result!!.getString("path")
+                    else -> {
+                        val omitted = result!!
+                            .optJSONObject("omitted")
+                        val omittedText = if (omitted != null &&
+                            (omitted.optInt("documentUris") > 0 ||
+                                omitted.optInt(
+                                    "documentPayloads",
+                                ) > 0)
+                        ) {
+                            "\n${omitted.optInt("documentUris")} " +
+                                "search document link(s) and " +
+                                "${omitted.optInt("documentPayloads")} " +
+                                "payload(s) were left out."
+                        } else {
+                            ""
+                        }
+                        "Saved encrypted backup:\n" +
+                            result.getString("path") + omittedText
+                    }
                 }
             }
         }
@@ -141,9 +219,36 @@ internal class DikcizBackupSettings(
                             count,
                         ) + "\n"
                     } ?: "") +
-                "Control listener addresses and remote credentials stay unchanged. Restored pending app timers always require review and explicit rearming."
+                "Authorization settings, tokens and listener addresses on this phone stay unchanged. Restored pending app timers always require review and explicit rearming." +
+                (preview.optInt("reconnectWidgets", 0)
+                    .takeIf { it > 0 }?.let { count ->
+                        "\n$count provider widget(s) will show " +
+                            "\"Tap to reconnect\" after restore."
+                    } ?: "") +
+                checklistText(preview)
         }
         form.addView(summary)
+        val replaceHistory = CheckBox(context).apply {
+            // Count stated, and the box exists only when the
+            // archive actually carries history rows: checking
+            // it against an empty section would delete this
+            // phone's history for nothing (review A4).
+            text = "Replace this phone's usage history with " +
+                "the backup's " +
+                "(${preview.optInt("historyFiles", 0)} " +
+                "history file(s))"
+            isChecked = false
+            visibility = if (
+                preview.optBoolean("includesHistory") &&
+                preview.optInt("historyFiles", 0) > 0 &&
+                preview.optBoolean("targetHasHistory")
+            ) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
+        }
+        form.addView(replaceHistory)
         val activate = CheckBox(context).apply { text = "Activate restored widgets"; isChecked = false }
         form.addView(activate)
         val status = TextView(context).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
@@ -163,8 +268,14 @@ internal class DikcizBackupSettings(
                 status.text = restoreMessage
                 execute(DikcizBackups.TYPE_RESTORE, JSONObject().put("previewId", preview.getString("previewId"))
                     .put("sha256", preview.getString("sha256")).put("confirm", true)
-                    .put("activateAutomation", activate.isChecked)) { _, error ->
-                    updateRestore(false, error ?: "Restored. Return to Home to view the restored layout.")
+                    .put("replaceHistory", replaceHistory.isChecked)
+                    .put("activateAutomation", activate.isChecked)) { result, error ->
+                    updateRestore(
+                        false,
+                        error ?: ("Restored. Return to Home to view " +
+                            "the restored layout." +
+                            (result?.let { checklistText(it) } ?: "")),
+                    )
                     if (dialog.isShowing) {
                         status.text = restoreMessage
                         button.isEnabled = error != null
@@ -174,8 +285,19 @@ internal class DikcizBackupSettings(
                     }
                 }
             }
-            mapOf("backups:summary" to summary, "backups:confirm" to button, "backups:activate" to activate, "backups:restore-status" to status)
+            mapOf("backups:summary" to summary, "backups:confirm" to button, "backups:activate" to activate, "backups:replace-history" to replaceHistory, "backups:restore-status" to status)
         }
+    }
+
+    /** Post-restore checklist (names/counts only, BK-3). */
+    private fun checklistText(result: JSONObject): String {
+        val checklist = result.optJSONArray("checklist")
+            ?: return ""
+        if (checklist.length() == 0) return ""
+        val lines = (0 until checklist.length()).joinToString("\n") {
+            "• " + checklist.getJSONObject(it).getString("label")
+        }
+        return "\n\nSet up again on this phone:\n$lines"
     }
 
     // detekt: UI boundary - any backup failure surfaces as dialog text (typed message only for DikcizAutomationRequestException); passphrase scrubbed in finally
