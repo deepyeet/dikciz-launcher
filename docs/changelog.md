@@ -7,9 +7,22 @@ nav_order: 10
 
 # Changelog
 
-## [Unreleased]
+## [0.114.0] - 2026-12-24
 
 ### Added
+
+- App search is slower than in 0.113.0: about
+  0.41 ms per search in an internal test with 512
+  apps, up from about 0.22 ms. The cause is not
+  known yet. 0.112.0 took about 0.70 ms.
+- If Reset says something could not be deleted, run
+  Reset again until it says "Learned history
+  cleared", and only then restore a backup. If it
+  keeps failing, restart the phone and run Reset
+  again. Otherwise, if the restore fails, what
+  Frecency learned about which apps follow each
+  other can come back. Running Reset again removes
+  it.
 
 - **Compact snapshots, find-and-act, sequences
   (PA3-PA5)**: both snapshots accept `compact:true`

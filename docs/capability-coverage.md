@@ -8,7 +8,7 @@ parent: "Developer manual"
 
 # Capability coverage
 
-This table describes dedicated Frecency operations. Generic intents, shell and Accessibility can cover additional tasks, but do not turn them into a typed API. The installed build's discovery is authoritative: 195 `frecency_*` tools at 0.113.0. New commands in this working version are not present in older APKs.
+This table describes dedicated Frecency operations. Generic intents, shell and Accessibility can cover additional tasks, but do not turn them into a typed API. The installed build's discovery is authoritative: 196 `frecency_*` tools at 0.114.0 (195 captured; find-act capture owed). New commands in this working version are not present in older APKs.
 
 | Area | Implemented | Remaining |
 | --- | --- | --- |
