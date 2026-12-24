@@ -85,6 +85,34 @@ internal fun DikcizHomeActivity.appMenuController(): AppActionSheetController {
                 addShortcutTile(application, shortcut.id, shortcut.label)
             }
 
+            override fun onShortcutDragInstall(
+                request: AppActionRequest,
+                shortcut: AppShortcutItem,
+                view: View,
+            ) {
+                val application = appMenuContext?.application ?: return
+                installExternalDragSource(
+                    view = view,
+                    application = application,
+                    surface = InteractionSurface.PopupShortcut,
+                    shortcutId = shortcut.id,
+                    shortcutLabel = shortcut.label,
+                    onTap = {
+                        appActionSheetController?.dismissAll(
+                            restoreFocus = false,
+                        )
+                        onShortcut(request, shortcut)
+                    },
+                    // Hold+release in the popup: stay open.
+                    onHoldRelease = {},
+                    onDragStarted = {
+                        appActionSheetController?.dismissAll(
+                            restoreFocus = false,
+                        )
+                    },
+                )
+            }
+
             override fun onQuickAction(
                 request: AppActionRequest,
                 item: AppQuickActionItem,
@@ -417,6 +445,41 @@ internal fun DikcizHomeActivity.showHtmlAppMenu(
         onEdit = { showWidgetEditActions(widget, widgetFrame) },
     )
     return true
+}
+
+/**
+ * HTML cell drag entry (P2.3-T4c): identical catalogue /
+ * hidden validation to [showHtmlAppMenu]; the drag then
+ * runs through the external-drag path (blocked notices,
+ * session, top targets, edge page turn).
+ */
+internal fun DikcizHomeActivity.showHtmlAppDrag(
+    payload: HtmlWidgetAppMenuBridge.Payload,
+    bounds: AppAnchorBounds,
+    supersedesWidgetEdit: Boolean = false,
+): Boolean {
+    val catalogue = launchableApps()
+    val keys = catalogue.map { it.targetKey().serializedKey() }.toSet() +
+        catalogue.map { it.componentString }
+    if (!HtmlWidgetAppMenuBridge.matchesCatalogue(
+            payload, keys, hiddenPackages(),
+        )
+    ) {
+        return false
+    }
+    val application = catalogue.firstOrNull { candidate ->
+        candidate.packageName == payload.packageName &&
+            candidate.userSerialNumber == payload.userSerial &&
+            (payload.componentName == null ||
+                candidate.componentString == payload.componentName)
+    } ?: return false
+    if (supersedesWidgetEdit) dismissWidgetEditActions()
+    return beginExternalDrag(
+        application = application,
+        surface = InteractionSurface.HtmlAppCell,
+        rawX = bounds.centerX,
+        rawY = (bounds.top + bounds.bottom) / 2f,
+    )
 }
 
 private const val HEADER_ICON_DP = 32

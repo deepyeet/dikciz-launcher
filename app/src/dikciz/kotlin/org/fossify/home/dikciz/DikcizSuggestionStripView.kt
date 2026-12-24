@@ -45,7 +45,12 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
         val semanticID: String,
         val onSelected: () -> Unit,
         val onLongPressed: (View) -> Unit,
+        /** App identity for drag-to-Home (P2.3-T4b). */
+        val application: DikcizLaunchableApp? = null,
     )
+
+    /** Called per bound cell; drag source install (T4b). */
+    var onCellBound: ((Entry, View) -> Unit)? = null
 
     /** Cells parallel to the last [setEntries], for semantic registration. */
     var buttons: List<View> = emptyList()
@@ -91,6 +96,7 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
                     entry.onLongPressed(cell)
                     true
                 }
+                onCellBound?.invoke(entry, cell)
             }
             visibility = if (newEntries.isEmpty()) {
                 View.GONE
@@ -205,6 +211,9 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
             )
             cell
         }
+        buttons.zip(newEntries).forEach { (cell, entry) ->
+            onCellBound?.invoke(entry, cell)
+        }
         visibility = if (newEntries.isEmpty()) {
             View.GONE
         } else {
@@ -282,6 +291,10 @@ internal class DikcizSuggestionsWidgetView(
      * [setEntries] rebinds it onto rebuilt children.
      */
     var onWidgetLongPressed: (() -> Unit)? = null
+
+    /** Called per bound cell; drag source install (T4b). */
+    var onCellBound: ((DikcizSuggestionStripView.Entry, View) -> Unit)? =
+        null
 
     /** Why-label visibility, set by the binder (0.69.0). */
     var showWhyLabels: Boolean = true
@@ -380,6 +393,9 @@ internal class DikcizSuggestionsWidgetView(
             )
         }
         buttons = cells
+        cells.zip(newEntries).forEach { (cell, entry) ->
+            onCellBound?.invoke(entry, cell)
+        }
     }
 }
 

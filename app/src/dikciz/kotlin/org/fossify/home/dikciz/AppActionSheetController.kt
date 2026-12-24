@@ -20,6 +20,14 @@ internal interface AppActionCallbacks {
     fun iconFor(request: AppActionRequest): Drawable?
     fun onShortcut(request: AppActionRequest, shortcut: AppShortcutItem)
     fun onShortcutPin(request: AppActionRequest, shortcut: AppShortcutItem)
+
+    /** P2.3-T4c: install hold+move drag on a shortcut row. */
+    fun onShortcutDragInstall(
+        request: AppActionRequest,
+        shortcut: AppShortcutItem,
+        view: View,
+    ) {
+    }
     fun onQuickAction(request: AppActionRequest, item: AppQuickActionItem)
     fun onMoreAction(request: AppActionRequest, item: AppMoreActionItem)
 
@@ -72,6 +80,9 @@ internal class AppActionSheetController(
                     dismissAll(restoreFocus = false)
                     callbacks.onShortcutPin(request, shortcut)
                 }
+            },
+            onShortcutDragInstall = { shortcut, view ->
+                callbacks.onShortcutDragInstall(request, shortcut, view)
             },
             onQuickAction = { item ->
                 if (!item.enabled) {

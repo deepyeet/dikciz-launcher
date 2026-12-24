@@ -66,7 +66,12 @@ internal class DikcizDockView @JvmOverloads constructor(
         val reason: DikcizDockReason? = null,
         /** 1dp hairline before this entry (smart section). */
         val dividerBefore: Boolean = false,
+        /** App identity for drag-to-Home (P2.3-T4b). */
+        val application: DikcizLaunchableApp? = null,
     )
+
+    /** Called per bound cell; drag source install (T4b). */
+    var onCellBound: ((Entry, View) -> Unit)? = null
 
     /** Cells parallel to the last [setEntries] call, for semantic registration. */
     var buttons: List<View> = emptyList()
@@ -143,6 +148,7 @@ internal class DikcizDockView @JvmOverloads constructor(
                     entry.onLongPressed(cell)
                     true
                 }
+                onCellBound?.invoke(entry, cell)
             }
             visibility = if (newEntries.isEmpty()) View.GONE else View.VISIBLE
             return
@@ -258,6 +264,9 @@ internal class DikcizDockView @JvmOverloads constructor(
                 ),
             )
             cell
+        }
+        buttons.zip(newEntries).forEach { (cell, entry) ->
+            onCellBound?.invoke(entry, cell)
         }
         visibility = if (newEntries.isEmpty()) View.GONE else View.VISIBLE
     }

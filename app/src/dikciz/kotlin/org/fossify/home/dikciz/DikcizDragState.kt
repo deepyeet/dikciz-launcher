@@ -45,9 +45,6 @@ internal class DikcizDragState {
     /** True while a drop's durable config write is in flight. */
     var isWidgetDropPending = false
 
-    /** Widget armed for two-step Move from the edit sheet. */
-    var armedWidgetMoveID: String? = null
-
     /** One drag at a time across every owner (P2.3-T3a). */
     val session = DikcizDragSession()
 
@@ -66,6 +63,55 @@ internal class DikcizDragState {
      * drag it belongs to (P2.3-T3c).
      */
     var dragPageTurnInProgress = false
+
+    /** Drag in from another surface (P2.3-T4), if any. */
+    var externalDrag: ExternalDrag? = null
+
+    /** Top drop-target bar while dragging, if shown. */
+    var dragTopTargetsBar: android.view.View? = null
+
+    /** Top target currently under the finger. */
+    var dragTopTarget: DropTopTarget? = null
+
+    /** Edge-hover tracker for the active home move. */
+    var homeMoveEdgeTracker: DikcizEdgeHoverTracker? = null
+
+    /** Page the active home move started on. */
+    var homeMoveSourcePageID: String? = null
+
+    /** Whole-widget hold candidate (P2.3-T3b), if any. */
+    var wholeWidgetHold: WholeWidgetHold? = null
+
+    /** Resize frame overlay view (P2.3-T3b), if shown. */
+    var resizeFrameView: android.view.View? = null
+}
+
+/** An app/shortcut being dragged in from another surface. */
+internal class ExternalDrag(
+    val application: DikcizLaunchableApp,
+    val shortcutId: String?,
+    val shortcutLabel: String?,
+    val surface: InteractionSurface,
+    val edgeTracker: DikcizEdgeHoverTracker,
+) {
+    var preview: android.widget.ImageView? = null
+    var lastRawX: Float = 0f
+    var lastRawY: Float = 0f
+    var combineTargetID: String? = null
+    var combineHoverSinceMs: Long = 0L
+}
+
+/** Press on a content widget that may become a hold-drag. */
+internal class WholeWidgetHold(
+    val widget: HomeWidget,
+    val widgetView: android.view.View,
+    val downRawX: Float,
+    val downRawY: Float,
+    val downAtMs: Long,
+) {
+    var held: Boolean = false
+    var noticeShown: Boolean = false
+    var runnable: Runnable? = null
 }
 
 /**

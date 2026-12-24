@@ -28,22 +28,33 @@ internal object DikcizAccessibilityActions {
         label: String = LauncherAccessibilityActions.APP_ACTIONS_LABEL,
         action: (() -> Boolean)? = null,
     ) {
+        installActions(view, listOf(label to action))
+    }
+
+    /**
+     * Several labeled actions on one view (P2.3-T5: App
+     * actions plus Move/Resize/Add to Home, DR-4). A null
+     * action performs the view's long-click, as before.
+     * Reinstalling replaces the previous set.
+     */
+    fun installActions(
+        view: View,
+        actions: List<Pair<String, (() -> Boolean)?>>,
+    ) {
         val existing = view.accessibilityDelegate
         val chained = (existing as? AppActionsDelegate)?.chained
             ?: existing
         view.accessibilityDelegate = AppActionsDelegate(
             chained = chained,
-            actionId = View.generateViewId(),
-            label = label,
-            action = action,
+            actions = actions.map { (label, action) ->
+                Triple(View.generateViewId(), label, action)
+            },
         )
     }
 
     private class AppActionsDelegate(
         val chained: View.AccessibilityDelegate?,
-        private val actionId: Int,
-        private val label: String,
-        private val action: (() -> Boolean)?,
+        private val actions: List<Triple<Int, String, (() -> Boolean)?>>,
     ) : View.AccessibilityDelegate() {
 
         override fun onInitializeAccessibilityNodeInfo(
@@ -55,13 +66,15 @@ internal object DikcizAccessibilityActions {
             } else {
                 super.onInitializeAccessibilityNodeInfo(host, info)
             }
-            if (action != null || host.isLongClickable) {
-                info.addAction(
-                    AccessibilityNodeInfo.AccessibilityAction(
-                        actionId,
-                        label,
-                    ),
-                )
+            for ((actionId, label, action) in actions) {
+                if (action != null || host.isLongClickable) {
+                    info.addAction(
+                        AccessibilityNodeInfo.AccessibilityAction(
+                            actionId,
+                            label,
+                        ),
+                    )
+                }
             }
         }
 
@@ -70,8 +83,10 @@ internal object DikcizAccessibilityActions {
             actionIdArg: Int,
             args: Bundle?,
         ): Boolean {
-            if (actionIdArg == actionId) {
-                return action?.invoke() ?: host.performLongClick()
+            for ((actionId, _, action) in actions) {
+                if (actionIdArg == actionId) {
+                    return action?.invoke() ?: host.performLongClick()
+                }
             }
             return chained?.performAccessibilityAction(
                 host, actionIdArg, args,

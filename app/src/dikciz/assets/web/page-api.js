@@ -227,6 +227,27 @@
         } catch { return false; }
     };
 
+    // P2.3: app-cell drag to Home. Same payload shape and
+    // native guards as openAppMenu (1000ms gesture gate,
+    // rect clamping, installed + not hidden). Accepts
+    // startAppDrag(packageName, rect), startAppDrag(payload)
+    // or a JSON string.
+    const startAppDrag = (payload, rect) => {
+        if (!port) return false;
+        let parsed = payload;
+        if (typeof payload === "string" && rect &&
+            typeof rect === "object") {
+            parsed = {packageName: payload, rect};
+        } else if (typeof payload === "string") {
+            try { parsed = JSON.parse(payload); } catch { return false; }
+        }
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return false;
+        try {
+            port.postMessage(JSON.stringify({type: "startAppDrag", payload: parsed}));
+            return true;
+        } catch { return false; }
+    };
+
     window.selfWidget = selfWidgetApi;
     window.frecency = window.dikciz = Object.freeze({
         version: 4,
@@ -240,6 +261,7 @@
         },
         home,
         openAppMenu,
+        startAppDrag,
         onEvent,
         patchWidget,
         patchWidgetState,

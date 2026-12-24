@@ -76,6 +76,8 @@ internal class AppAnchoredPopupView(
     private val onShortcut: (AppShortcutItem) -> Unit,
     private val onShortcutPin: (AppShortcutItem) -> Unit,
     private val onQuickAction: (AppQuickActionItem) -> Unit,
+    private val onShortcutDragInstall:
+        (AppShortcutItem, View) -> Unit = { _, _ -> },
 ) : ScrollView(context) {
 
     /** Header receives TalkBack focus on open. */
@@ -186,6 +188,9 @@ internal class AppAnchoredPopupView(
             setOnClickListener { onShortcut(shortcut) }
         }
         register(AppMenuSemanticIds.shortcut(index), launch)
+        // P2.3-T4c: hold+move drops a shortcut tile on Home;
+        // tap still launches (host replicates it in onTap).
+        onShortcutDragInstall(shortcut, launch)
         row.addView(
             launch,
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),

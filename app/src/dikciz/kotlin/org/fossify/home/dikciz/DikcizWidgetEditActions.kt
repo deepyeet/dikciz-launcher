@@ -16,11 +16,15 @@ import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_PADDING
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.WIDGET_EDIT_ACTION_WEIGHT
 
 internal fun DikcizHomeActivity.createWidgetEditButtons(widget: HomeWidget, widgetView: View): LinearLayout {
+    // Resize-frame toolbar (P2.3-T3b): Style, Edit, Lock,
+    // Remove. Resize and Move buttons are gone; handles
+    // are on the frame and hold+move drags. Semantic IDs
+    // for the four commands are unchanged.
     return LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        val appearanceAction = Button(this@DikcizHomeActivity).apply {
+        orientation = LinearLayout.HORIZONTAL
+        val appearanceAction = Button(this@createWidgetEditButtons).apply {
             isAllCaps = false
-            text = getString(R.string.dikciz_widget_appearance)
+            text = getString(R.string.dikciz_widget_style)
             contentDescription = text
             setOnClickListener {
                 dismissWidgetEditActions()
@@ -29,13 +33,6 @@ internal fun DikcizHomeActivity.createWidgetEditButtons(widget: HomeWidget, widg
             registerAutomationView(appearanceActionSemanticID(widget.id), this)
         }
         addView(createWidgetActionRow(listOf(appearanceAction)))
-        val resizeAction = Button(this@DikcizHomeActivity).apply {
-            isAllCaps = false
-            text = getString(R.string.dikciz_widget_resize)
-            contentDescription = getString(R.string.dikciz_widget_resize)
-            setOnClickListener { beginWidgetResize(widget, widgetView) }
-            registerAutomationView(resizeSemanticID(widget.id), this)
-        }
         val editAction = when (widget) {
             is HtmlHomeWidget -> createWidgetEditButton(widget) {
                 homeConfiguration?.selectedPage()?.let { page ->
@@ -57,9 +54,9 @@ internal fun DikcizHomeActivity.createWidgetEditButtons(widget: HomeWidget, widg
                 showQuarantineItemDetails(widget)
             }
         }
-        addView(createWidgetActionRow(listOfNotNull(editAction, resizeAction)))
+        addView(createWidgetActionRow(listOfNotNull(editAction)))
         if (widget is HtmlHomeWidget) {
-            val fitContentAction = Button(this@DikcizHomeActivity).apply {
+            val fitContentAction = Button(this@createWidgetEditButtons).apply {
                 isAllCaps = false
                 text = getString(R.string.dikciz_html_widget_fit_content)
                 contentDescription = getString(
@@ -71,16 +68,8 @@ internal fun DikcizHomeActivity.createWidgetEditButtons(widget: HomeWidget, widg
             }
             addView(createWidgetActionRow(listOf(fitContentAction)))
         }
-        val moveAction = Button(this@DikcizHomeActivity).apply {
-            isAllCaps = false
-            text = getString(R.string.dikciz_widget_move)
-            contentDescription = getString(R.string.dikciz_widget_move_description, widget.title)
-            setOnClickListener { armWidgetMove(widget, widgetView) }
-            registerAutomationView(moveSemanticID(widget.id), this)
-        }
-        addView(createWidgetActionRow(listOf(moveAction)))
         val secondaryActions = listOf(
-            Button(this@DikcizHomeActivity).apply {
+            Button(this@createWidgetEditButtons).apply {
                 isAllCaps = false
                 text = getString(
                     if (widget.locked) {
@@ -95,10 +84,10 @@ internal fun DikcizHomeActivity.createWidgetEditButtons(widget: HomeWidget, widg
                 }
                 registerAutomationView(lockSemanticID(widget.id), this)
             },
-            Button(this@DikcizHomeActivity).apply {
+            Button(this@createWidgetEditButtons).apply {
                 isAllCaps = false
-                text = getString(R.string.dikciz_widget_delete)
-                contentDescription = getString(R.string.dikciz_widget_delete)
+                text = getString(R.string.dikciz_drag_target_remove)
+                contentDescription = getString(R.string.dikciz_drag_target_remove)
                 setOnClickListener {
                     dismissWidgetEditActions()
                     deleteTopLevelWidget(widget.id)
@@ -159,6 +148,13 @@ internal fun DikcizHomeActivity.dismissWidgetEditWhenTouchedOutside(event: Motio
 internal fun DikcizHomeActivity.dismissWidgetEditActions() {
     val activeEdit = dragState.activeWidgetEdit ?: return
     dragState.activeWidgetEdit = null
+    hideResizeFrameOverlay()
+    // Closing the frame persists the resize as one save.
+    dragState.activeWidgetResize?.let { activeResize ->
+        if (activeResize.widgetID == activeEdit.widgetID) {
+            finishWidgetResize(activeResize)
+        }
+    }
     clearWidgetEditAutomationViews(activeEdit.widgetID)
     activeEdit.actionsPopup.dismiss()
     publishAutomationUIRendered()
@@ -169,6 +165,12 @@ internal fun DikcizHomeActivity.clearDismissedWidgetEdit(actionsPopup: PopupWind
         return
     }
     dragState.activeWidgetEdit = null
+    hideResizeFrameOverlay()
+    dragState.activeWidgetResize?.let { activeResize ->
+        if (activeResize.widgetID == widgetID) {
+            finishWidgetResize(activeResize)
+        }
+    }
     clearWidgetEditAutomationViews(widgetID)
     publishAutomationUIRendered()
 }

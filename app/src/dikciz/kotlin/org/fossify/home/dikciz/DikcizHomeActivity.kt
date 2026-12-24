@@ -2147,10 +2147,13 @@ class DikcizHomeActivity : Activity() {
             DikcizRuntimeState.homeLastTouchMilliseconds =
                 homeLastTouchMilliseconds
         }
+        if (routeDragTouch(event)) {
+            return true
+        }
         if (dismissExpandedCategoryOnOutsideTouch(event)) {
             return true
         }
-        if (routeArmedWidgetMoveTouch(event)) {
+        if (routeResizeFrameTouch(event)) {
             return true
         }
         if (dragState.session.active == null &&
@@ -2283,6 +2286,19 @@ class DikcizHomeActivity : Activity() {
         // screenshot masking and dock long-press gesture gating.
         dockView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             publishDockBounds()
+        }
+        // P2.3-T4b: dock cells drag to Home on hold+move;
+        // no reordering inside the taskbar (TB-I1).
+        dockView.onCellBound = { entry, cell ->
+            entry.application?.let { application ->
+                installExternalDragSource(
+                    view = cell,
+                    application = application,
+                    surface = InteractionSurface.DockCell,
+                    onTap = { entry.onSelected() },
+                    onHoldRelease = { entry.onLongPressed(cell) },
+                )
+            }
         }
         horizontalPageIndicator = findViewById(R.id.dikciz_horizontal_page_indicator)
         launcherContent = findViewById(R.id.dikciz_launcher_content)
@@ -4661,22 +4677,29 @@ class DikcizHomeActivity : Activity() {
             }
             addView(content)
             if (hasMoveGestureZone) {
-                // An icon tile has no live content, so the whole tile drags and a
-                // still press opens its menu. A widget that owns its content keeps
-                // the narrow top edge, because its body needs the touches itself.
+                // P2.3-T3b: icon tiles keep the full-tile
+                // zone; content widgets drag from anywhere
+                // after a hold (whole-widget hold in
+                // dispatch), so the 24dp top strip is gone
+                // and their body keeps its touches.
                 val iconTileTap: (() -> Unit)? = iconTileTapAction(widget, isEnabled)
-                addView(
-                    createWidgetMoveGestureZone(
-                        widget = widget,
-                        widgetView = this,
-                        isFullTile = iconTileTap != null,
-                        onTap = iconTileTap,
-                    ),
-                )
+                if (iconTileTap != null) {
+                    addView(
+                        createWidgetMoveGestureZone(
+                            widget = widget,
+                            widgetView = this,
+                            isFullTile = true,
+                            onTap = iconTileTap,
+                        ),
+                    )
+                }
                 addView(createWidgetWidthFillButton(widget, this))
                 addView(createWidgetHeightFillButton(widget, this))
             }
-        }.also { view -> registerAutomationView(widgetSemanticID(widget.id), view) }
+        }.also { view ->
+            registerAutomationView(widgetSemanticID(widget.id), view)
+            installWidgetDragAccessibilityActions(view, widget)
+        }
     }
 
     internal fun selectedWidgetStyle(widget: HomeWidget): DikcizStyle {
@@ -4917,6 +4940,12 @@ class DikcizHomeActivity : Activity() {
                 { payload, bounds, supersedesWidgetEdit ->
                     showHtmlAppMenu(
                         widget, widgetFrame, payload, bounds,
+                        supersedesWidgetEdit,
+                    )
+                },
+                { payload, bounds, supersedesWidgetEdit ->
+                    showHtmlAppDrag(
+                        payload, bounds,
                         supersedesWidgetEdit,
                     )
                 },
@@ -8578,6 +8607,34 @@ class DikcizHomeActivity : Activity() {
         appDrawer.onRowBound = { application, row, actionsButton ->
             registerAutomationView(drawerAppSemanticID(application), row)
             registerAutomationView(drawerAppActionsSemanticID(application), actionsButton)
+            // P2.3-T4a: hold+move drags the app to Home;
+            // the drawer closes and the activity owns the
+            // touch. Tap/hold-release keep launch/popup.
+            installExternalDragSource(
+                view = row,
+                application = application,
+                surface = InteractionSurface.DrawerCell,
+                onTap = { appDrawer.onLaunchRequested?.invoke(application) },
+                onHoldRelease = {
+                    showAppMenu(
+                        application, AppSurface.DRAWER_ROW,
+                        anchorView = row,
+                    )
+                },
+                onDragStarted = { closeAppDrawer() },
+            )
+        }
+        appDrawer.suggestionStrip.onCellBound = { entry, cell ->
+            entry.application?.let { application ->
+                installExternalDragSource(
+                    view = cell,
+                    application = application,
+                    surface = InteractionSurface.FrequentCell,
+                    onTap = { entry.onSelected() },
+                    onHoldRelease = { entry.onLongPressed(cell) },
+                    onDragStarted = { closeAppDrawer() },
+                )
+            }
         }
         appDrawer.onResultsRendered = { resultCount ->
             registerDrawerSuggestionAutomationViews()
@@ -9240,6 +9297,18 @@ class DikcizHomeActivity : Activity() {
             } else {
                 { showWidgetEditActions(widget, widgetFrame) }
             }
+            // P2.3-T4b: Frequent cells drag to Home.
+            onCellBound = { entry, cell ->
+                entry.application?.let { application ->
+                    installExternalDragSource(
+                        view = cell,
+                        application = application,
+                        surface = InteractionSurface.FrequentCell,
+                        onTap = { entry.onSelected() },
+                        onHoldRelease = { entry.onLongPressed(cell) },
+                    )
+                }
+            }
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -9688,6 +9757,27 @@ class DikcizHomeActivity : Activity() {
                 beginDragSession(DragOwner.CATEGORY_TILE, widget.id)
             }
             onDragSessionEnd = { endDragSession() }
+            // P2.3-T4b: dragging a category tile to the
+            // widget's top edge lifts it to Home; the
+            // category itself is unchanged until drop.
+            onLiftToHome = { entry, rawX, rawY ->
+                val component = ComponentName
+                    .unflattenFromString(entry.component)
+                if (component == null) {
+                    false
+                } else {
+                    beginExternalDrag(
+                        application = DikcizLaunchableApp(
+                            label = entry.label,
+                            component = component,
+                            userSerialNumber = entry.userSerialNumber,
+                        ),
+                        surface = InteractionSurface.CategoryTile,
+                        rawX = rawX,
+                        rawY = rawY,
+                    )
+                }
+            }
             onWidgetLongPressed = {
                 if (!isEditingLocked) {
                     showWidgetEditActions(widget, widgetFrame)
@@ -9820,6 +9910,7 @@ class DikcizHomeActivity : Activity() {
                     anchorView = cell,
                 )
             },
+            application = application,
         )
     }
 
@@ -10618,6 +10709,7 @@ class DikcizHomeActivity : Activity() {
             isVariable = isVariable,
             reason = planEntry?.reason,
             dividerBefore = planEntry?.dividerBefore == true,
+            application = application,
             onSelected = {
                 launchExplicitComponent(
                     component, DikcizLaunchSource.Dock,
@@ -10727,7 +10819,7 @@ class DikcizHomeActivity : Activity() {
             editing = dragState.activeWidgetEdit != null ||
                 dragState.activeWidgetResize != null || dragState.activeWidgetMove != null ||
                 dragState.pendingWidgetMove?.isMoveReady == true ||
-                dragState.armedWidgetMoveID != null,
+                dragState.externalDrag != null,
             keyguardLocked = keyguard?.isKeyguardLocked == true,
             startOnDock = ::dockView.isInitialized &&
                 contains(dockView),
@@ -10950,7 +11042,7 @@ class DikcizHomeActivity : Activity() {
      * The page child already received the down event before the gesture threshold was
      * reached, so it needs an explicit cancel or it stays visually pressed.
      */
-    private fun cancelPendingTouchDelivery(event: MotionEvent) {
+    internal fun cancelPendingTouchDelivery(event: MotionEvent) {
         val cancellation = MotionEvent.obtain(event)
         cancellation.action = MotionEvent.ACTION_CANCEL
         super.dispatchTouchEvent(cancellation)
@@ -11239,17 +11331,15 @@ class DikcizHomeActivity : Activity() {
      * LauncherApps shortcuts; choosing one Android-pins it and
      * places a tile on the selected page.
      */
-    internal fun addShortcutTile(
+    /**
+     * Android-pin a shortcut so it stays available; failure
+     * to pin does not block the tile (tap falls back
+     * honestly if the shortcut later disappears).
+     */
+    internal fun pinShortcutForTile(
         application: DikcizLaunchableApp,
         shortcutId: String,
-        label: String,
     ) {
-        val configuration = homeConfiguration ?: return
-        val page = configuration.selectedPage() ?: return
-        if (layoutMutationBlocked(page.id)) return
-        // Android-pin first so the shortcut stays available;
-        // failure to pin does not block the tile (tap falls
-        // back honestly if the shortcut later disappears).
         val launcherApps = getSystemService(
             android.content.pm.LauncherApps::class.java,
         )
@@ -11278,6 +11368,17 @@ class DikcizHomeActivity : Activity() {
                 )
             }
         }
+    }
+
+    internal fun addShortcutTile(
+        application: DikcizLaunchableApp,
+        shortcutId: String,
+        label: String,
+    ) {
+        val configuration = homeConfiguration ?: return
+        val page = configuration.selectedPage() ?: return
+        if (layoutMutationBlocked(page.id)) return
+        pinShortcutForTile(application, shortcutId)
         val title = label
             .take(configuration.limits.maxTitleCharacters).trim()
             .ifEmpty { application.label }
@@ -11422,9 +11523,6 @@ class DikcizHomeActivity : Activity() {
 
     private fun drawerAppActionsSemanticID(application: DikcizLaunchableApp): String =
         "$SEMANTIC_DRAWER_APP_ACTIONS_PREFIX${application.component.flattenToString()}"
-
-    internal fun moveSemanticID(widgetID: String): String =
-        "$SEMANTIC_WIDGET_PREFIX$widgetID$SEMANTIC_WIDGET_ACTION_SEPARATOR$SEMANTIC_ACTION_MOVE"
 
     private fun pageWidgets(pageID: String): List<HomeWidget> {
         return homeConfiguration?.pages?.firstOrNull { it.id == pageID }?.widgets.orEmpty()
@@ -12730,7 +12828,7 @@ class DikcizHomeActivity : Activity() {
         )
     }
 
-    private fun setPageLocked(pageID: String, isLocked: Boolean) {
+    internal fun setPageLocked(pageID: String, isLocked: Boolean) {
         if (!updateConfiguration { configuration ->
                 configuration.replacePage(pageID) { page -> page.copy(locked = isLocked) }
             }

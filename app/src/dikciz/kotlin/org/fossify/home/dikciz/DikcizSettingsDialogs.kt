@@ -112,7 +112,6 @@ import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_DRAWABLE
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.POPUP_PLACEMENT_ABOVE
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.POPUP_PLACEMENT_BELOW
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.WIDGET_COMBINE_TARGET_SCALE
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.WIDGET_COMBINE_HOVER_MILLISECONDS
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.WIDGET_FEEDBACK_DURATION_MILLISECONDS
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.PAGE_TRANSITION_DURATION_MILLISECONDS
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.HTML_WIDGET_PREVIEW_MIME
@@ -2289,40 +2288,41 @@ internal fun DikcizHomeActivity.showCachedPage(
 }
 
 internal fun DikcizHomeActivity.showWidgetEditActions(requestedWidget: HomeWidget, widgetView: View) {
-    if (lastGoodFallbackActive) {
-        // Read-only snapshot (B1): no edit affordances at all;
-        // the store gate backstops anything that slips past.
-        Toast.makeText(
-            this,
-            R.string.dikciz_last_good_read_only,
-            Toast.LENGTH_LONG,
-        ).show()
-        return
-    }
+    // P2.3-T3b: hold+release on a widget opens the resize
+    // frame with its toolbar (Style/Edit/Lock/Remove),
+    // replacing the edit sheet. Blocked states notice
+    // instead of staying silent (T5); quarantined widgets
+    // get no frame (DR-5).
     val widget = homeConfiguration?.selectedPage()?.findWidget(requestedWidget.id) ?: return
-    if (selectedPageOrWidgetIsLocked(widget.id)) {
+    if (widget is QuarantinedHomeWidget) {
+        showQuarantineItemDetails(widget)
         return
     }
-    dragState.activeWidgetResize?.let(::finishWidgetResize)
+    dragBlockedState(widget)?.let { blocked ->
+        showDragBlockedNotice(blocked, widget)
+        return
+    }
+    if (selectedPageOrWidgetIsLocked(widget.id)) {
+        showDragBlockedNotice(BlockedState.PageLocked, widget)
+        return
+    }
+    dragState.activeWidgetResize?.let { activeResize ->
+        if (activeResize.widgetID != widget.id) {
+            finishWidgetResize(activeResize)
+        }
+    }
     clearPendingWidgetMove()
     dismissWidgetEditActions()
+    beginWidgetResize(widget, widgetView)
+    showResizeFrameOverlay(widget, widgetView)
     val actionsView = LinearLayout(this).apply {
-        gravity = Gravity.END
-        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        orientation = LinearLayout.HORIZONTAL
         setPadding(standardPadding(), standardPadding(), standardPadding(), standardPadding())
-        minimumWidth = densityPixels(WIDGET_EDIT_MINIMUM_WIDTH_DP)
         background = android.graphics.drawable.GradientDrawable().apply {
             cornerRadius = densityPixels(WIDGET_EDIT_CORNER_RADIUS_DP).toFloat()
             setColor(DikcizUiStyle.BACKGROUND)
         }
-        addView(TextView(this@showWidgetEditActions).apply {
-            text = widget.title
-            textSize = 18f
-            setTextColor(DikcizUiStyle.FOREGROUND)
-            setPadding(standardPadding(), NO_PADDING, standardPadding(), standardPadding())
-            maxLines = 2
-            ellipsize = android.text.TextUtils.TruncateAt.END
-        })
         addView(createWidgetEditButtons(widget, widgetView))
     }
     val actionsPopup = PopupWindow(
