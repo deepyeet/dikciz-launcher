@@ -10,6 +10,7 @@ import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.view.View
+import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.RemoteViews
@@ -116,6 +117,32 @@ internal data class ActiveWidgetMove(
     var combineTargetID: String? = null,
     var combineHoverTargetID: String? = null,
     var combineHoverRunnable: Runnable? = null,
+    /**
+     * Cross-page drag (P2.3 review B1): after an edge page
+     * turn the dragged view is reparented into the home
+     * root overlay so it stays visible over the target
+     * page; [homeParent]/[homeIndex]/[homeLayoutParams]
+     * remember where it belongs so cancel/finish can put
+     * it back exactly. [grabOffsetX]/[grabOffsetY] are the
+     * finger's offset inside the view at pickup, used to
+     * position the overlay copy under the finger.
+     * [previewPageID] is the page the landing preview was
+     * last evaluated against, so a page turn re-evaluates
+     * even when the candidate cell is unchanged.
+     * [combineTargetView]/[swapPartnerView] pin the preview
+     * targets by identity: after a page turn their semantic
+     * IDs may no longer resolve, but their scale/translation
+     * must still be restored.
+     */
+    var grabOffsetX: Float = 0f,
+    var grabOffsetY: Float = 0f,
+    var homeParent: ViewGroup? = null,
+    var homeIndex: Int = -1,
+    var homeLayoutParams: ViewGroup.LayoutParams? = null,
+    var inOverlay: Boolean = false,
+    var previewPageID: String? = null,
+    var combineTargetView: View? = null,
+    var swapPartnerView: View? = null,
 )
 
 /**

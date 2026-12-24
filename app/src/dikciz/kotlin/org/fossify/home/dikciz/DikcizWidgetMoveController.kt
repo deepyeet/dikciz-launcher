@@ -245,7 +245,16 @@ internal fun DikcizHomeActivity.routeWidgetMoveTouch(event: MotionEvent): Boolea
         return false
     }
     val widgetID = activeMove?.widgetID ?: pendingMove?.widget?.id ?: return false
-    val widget = homeConfiguration?.selectedPage()?.widgets?.firstOrNull { it.id == widgetID }
+    // Cross-page drag (P2.3 review B1): after an edge page
+    // turn the selected page is the target and the dragged
+    // widget is not on it. Resolve the source from the page
+    // the move started on, or MOVE/UP/CANCEL stop routing
+    // to the move and the drop can never run.
+    val configuration = homeConfiguration ?: return false
+    val widget = configuration.pages
+        .firstOrNull { it.id == dragState.homeMoveSourcePageID }
+        ?.findWidget(widgetID)
+        ?: configuration.selectedPage()?.findWidget(widgetID)
         ?: return false
     val widgetView = activeMove?.widgetView ?: pendingMove?.widgetView ?: return false
     return handleWidgetMoveTouch(widget, widgetView, event, true)
@@ -361,6 +370,8 @@ internal fun DikcizHomeActivity.startWidgetMove(
     dragState.homeMoveTicket = ticket
     view.animate().cancel()
     val bounds = widgetContainer.cellBounds(widget.cell)
+    val viewLocation = IntArray(2)
+    view.getLocationOnScreen(viewLocation)
     dragState.activeWidgetMove = ActiveWidgetMove(
         widgetID = widget.id,
         widgetView = view,
@@ -378,6 +389,9 @@ internal fun DikcizHomeActivity.startWidgetMove(
         lastRawX = initialRawX,
         lastRawY = initialRawY,
         targetCell = widget.cell,
+        grabOffsetX = initialRawX - viewLocation[0],
+        grabOffsetY = initialRawY - viewLocation[1],
+        previewPageID = page.id,
     )
     view.bringToFront()
     view.elevation = densityPixels(WIDGET_MOVE_ELEVATION_DP).toFloat()
@@ -416,8 +430,25 @@ internal fun DikcizHomeActivity.updateWidgetMove(
 ) {
     activeMove.lastRawX = rawX
     activeMove.lastRawY = rawY
-    activeMove.widgetView.translationX = activeMove.initialTranslationX + rawX - activeMove.initialRawX
-    activeMove.widgetView.translationY = activeMove.initialTranslationY + rawY - activeMove.initialRawY
+    if (activeMove.inOverlay) {
+        // Overlay copy (cross-page): position by raw finger
+        // coordinates against the home root, keeping the
+        // pickup grab offset inside the view.
+        val root = findViewById<FrameLayout>(R.id.dikciz_home_root)
+        if (root != null) {
+            val location = IntArray(2)
+            root.getLocationOnScreen(location)
+            activeMove.widgetView.translationX =
+                rawX - location[0] - activeMove.grabOffsetX -
+                activeMove.widgetView.left
+            activeMove.widgetView.translationY =
+                rawY - location[1] - activeMove.grabOffsetY -
+                activeMove.widgetView.top
+        }
+    } else {
+        activeMove.widgetView.translationX = activeMove.initialTranslationX + rawX - activeMove.initialRawX
+        activeMove.widgetView.translationY = activeMove.initialTranslationY + rawY - activeMove.initialRawY
+    }
     updateDragTopTarget(rawX, rawY)
     dragState.homeMoveEdgeTracker?.let { tracker ->
         dragEdgePageTurn(
@@ -448,15 +479,35 @@ internal fun DikcizHomeActivity.updateWidgetMove(activeMove: ActiveWidgetMove) {
     }
     clearWidgetSwapPreview(activeMove)
     val candidate = moveCandidateCell(activeMove)
-    if (candidate == activeMove.targetCell && activeMove.targetFailure == null) {
+    // A page turn re-evaluates even when the candidate cell
+    // is unchanged: the same cell may be free on the source
+    // page and occupied on the target (P2.3 review B1).
+    if (candidate == activeMove.targetCell &&
+        activeMove.targetFailure == null &&
+        activeMove.previewPageID == page.id
+    ) {
         return
     }
-    val placement = DikcizGridLayoutEngine.moveCandidate(
-        grid = nativeGrid(),
-        occupied = page.occupiedCells(),
-        current = activeMove.initialCell,
-        target = candidate,
-    )
+    activeMove.previewPageID = page.id
+    val samePage = page.id == dragState.homeMoveSourcePageID
+    val placement = if (samePage) {
+        DikcizGridLayoutEngine.moveCandidate(
+            grid = nativeGrid(),
+            occupied = page.occupiedCells(),
+            current = activeMove.initialCell,
+            target = candidate,
+        )
+    } else {
+        // Cross-page: every widget on the target page is an
+        // obstacle, including one sitting exactly on the
+        // source cell rectangle (moveCandidate would filter
+        // it out as "itself").
+        DikcizGridLayoutEngine.place(
+            grid = nativeGrid(),
+            occupied = page.occupiedCells(),
+            requested = candidate,
+        )
+    }
     if (placement is DikcizGridPlacement.Rejected) {
         activeMove.targetFailure = placement.failure
         setWidgetMoveRejected(activeMove, true)
@@ -481,6 +532,18 @@ internal fun DikcizHomeActivity.clearWidgetCombinePreview(activeMove: ActiveWidg
     restoreWidgetCombineScale(activeMove)
     activeMove.combineHoverTargetID = null
     activeMove.combineTargetID = null
+    activeMove.combineTargetView = null
+}
+
+/** The dragged widget, resolved from its source page. */
+internal fun DikcizHomeActivity.homeMoveSourceWidget(
+    activeMove: ActiveWidgetMove,
+): HomeWidget? {
+    val configuration = homeConfiguration ?: return null
+    return configuration.pages
+        .firstOrNull { it.id == dragState.homeMoveSourcePageID }
+        ?.findWidget(activeMove.widgetID)
+        ?: configuration.selectedPage()?.findWidget(activeMove.widgetID)
 }
 
 /**
@@ -495,7 +558,11 @@ internal fun DikcizHomeActivity.restoreWidgetCombineScale(activeMove: ActiveWidg
     activeMove.combineHoverRunnable?.let(mainHandler::removeCallbacks)
     activeMove.combineHoverRunnable = null
     val targetID = activeMove.combineHoverTargetID ?: return
-    automationViews[widgetSemanticID(targetID)]?.apply {
+    // Identity first: after a page turn the target's
+    // semantic ID may not resolve on the selected page.
+    val targetView = activeMove.combineTargetView
+        ?: automationViews[widgetSemanticID(targetID)]
+    targetView?.apply {
         animate().cancel()
         scaleX = NO_SCALE_CHANGE
         scaleY = NO_SCALE_CHANGE
@@ -514,7 +581,10 @@ internal fun DikcizHomeActivity.restoreWidgetCombineScale(activeMove: ActiveWidg
 internal fun DikcizHomeActivity.clearWidgetSwapPreview(activeMove: ActiveWidgetMove) {
     val partnerID = activeMove.swapPartnerID ?: return
     activeMove.swapPartnerID = null
-    automationViews[widgetSemanticID(partnerID)]?.animate()
+    val partnerView = activeMove.swapPartnerView
+        ?: automationViews[widgetSemanticID(partnerID)]
+    activeMove.swapPartnerView = null
+    partnerView?.animate()
         ?.translationX(NO_TRANSLATION_X)?.translationY(NO_TRANSLATION_Y)
         ?.setDuration(WIDGET_FEEDBACK_DURATION_MILLISECONDS)?.start()
 }
@@ -777,29 +847,98 @@ internal fun DikcizHomeActivity.cancelWidgetMove(activeMove: ActiveWidgetMove) {
 internal fun DikcizHomeActivity.resetWidgetMovePreview(activeMove: ActiveWidgetMove) {
     hideDragTopTargets()
     dragState.homeMoveEdgeTracker = null
+    val sourcePageID = dragState.homeMoveSourcePageID
     dragState.homeMoveSourcePageID = null
     widgetContainer.isGridGuideVisible = false
     widgetContainer.dropPreviewCell = null
     restoreWidgetCombineScale(activeMove)
+    clearWidgetSwapPreview(activeMove)
+    // The dragged view itself always resets, wherever it
+    // currently lives: after a page turn it is not among
+    // the selected page's widgets, and leaving its
+    // translation/scale behind would strand the tile
+    // displaced on its home page (P2.3 review B1).
+    restoreDraggedViewHome(activeMove)
+    activeMove.widgetView.animate().cancel()
+    activeMove.widgetView.translationX = activeMove.initialTranslationX
+    activeMove.widgetView.translationY = activeMove.initialTranslationY
     activeMove.widgetView.scaleX = NO_SCALE_CHANGE
     activeMove.widgetView.scaleY = NO_SCALE_CHANGE
     activeMove.widgetView.elevation = NO_ELEVATION
     setWidgetMoveRejected(activeMove, false)
+    if (homeConfiguration?.selectedPage()?.id != sourcePageID) {
+        // Drag ended on another page: the source widget's
+        // semantic ID must not keep pointing at a hidden
+        // canvas view until the next render.
+        automationViews.remove(widgetSemanticID(activeMove.widgetID))
+    }
     homeConfiguration?.selectedPage()?.widgets?.forEach { widget ->
+        if (widget.id == activeMove.widgetID) return@forEach
         automationViews[widgetSemanticID(widget.id)]?.apply {
             animate().cancel()
-            translationX = if (widget.id == activeMove.widgetID) {
-                activeMove.initialTranslationX
-            } else {
-                NO_TRANSLATION_X
-            }
-            translationY = if (widget.id == activeMove.widgetID) {
-                activeMove.initialTranslationY
-            } else {
-                NO_TRANSLATION_Y
-            }
+            translationX = NO_TRANSLATION_X
+            translationY = NO_TRANSLATION_Y
         }
     }
+}
+
+/**
+ * Cross-page drag (P2.3 review B1): move the dragged view
+ * into the home root overlay so it stays visible and
+ * follows the finger over the target page. The source
+ * canvas is hidden after the turn; without this the
+ * preview is invisible even though routing works.
+ * Idempotent; [restoreDraggedViewHome] undoes it exactly.
+ */
+internal fun DikcizHomeActivity.liftDraggedViewToOverlay(
+    activeMove: ActiveWidgetMove,
+) {
+    if (activeMove.inOverlay) return
+    val view = activeMove.widgetView
+    val parent = view.parent as? android.view.ViewGroup ?: return
+    val root = findViewById<FrameLayout>(R.id.dikciz_home_root)
+        ?: return
+    activeMove.homeParent = parent
+    activeMove.homeIndex = parent.indexOfChild(view)
+    activeMove.homeLayoutParams = view.layoutParams
+    val width = view.width
+    val height = view.height
+    parent.removeView(view)
+    root.addView(
+        view,
+        FrameLayout.LayoutParams(width, height),
+    )
+    activeMove.inOverlay = true
+    view.elevation = densityPixels(WIDGET_MOVE_ELEVATION_DP).toFloat()
+    // Position under the finger at the last known point;
+    // the next MOVE keeps it there via the overlay branch
+    // of updateWidgetMove.
+    val location = IntArray(2)
+    root.getLocationOnScreen(location)
+    view.translationX = activeMove.lastRawX - location[0] -
+        activeMove.grabOffsetX - view.left
+    view.translationY = activeMove.lastRawY - location[1] -
+        activeMove.grabOffsetY - view.top
+    // Top targets stay above the dragged view.
+    dragState.dragTopTargetsBar?.bringToFront()
+    registerAutomationView(widgetSemanticID(activeMove.widgetID), view)
+}
+
+/** Undo [liftDraggedViewToOverlay] exactly, if lifted. */
+internal fun DikcizHomeActivity.restoreDraggedViewHome(
+    activeMove: ActiveWidgetMove,
+) {
+    if (!activeMove.inOverlay) return
+    activeMove.inOverlay = false
+    val view = activeMove.widgetView
+    (view.parent as? android.view.ViewGroup)?.removeView(view)
+    val parent = activeMove.homeParent ?: return
+    val index = activeMove.homeIndex
+        .coerceIn(0, parent.childCount)
+    parent.addView(view, index, activeMove.homeLayoutParams)
+    activeMove.homeParent = null
+    activeMove.homeIndex = -1
+    activeMove.homeLayoutParams = null
 }
 
 internal fun DikcizHomeActivity.appGroupDropCell(pageID: String, x: Float, y: Float): DikcizGridRectangle? {
@@ -900,7 +1039,10 @@ internal fun DikcizHomeActivity.showWidgetCombinePreview(
     page: HomePage,
     pointer: Pair<Int, Int>,
 ): Boolean {
-    val source = page.findWidget(activeMove.widgetID) ?: return false
+    // Source resolves from its own page: cross-page
+    // combine arms against a target on the selected page
+    // while the source lives elsewhere (P2.3 review B1).
+    val source = homeMoveSourceWidget(activeMove) ?: return false
     val target = page.widgetAtCell(pointer.first, pointer.second, activeMove.widgetID)
         ?: return false
     if (page.locked || source.locked || target.locked) {
@@ -912,11 +1054,13 @@ internal fun DikcizHomeActivity.showWidgetCombinePreview(
     if (activeMove.combineHoverTargetID != target.id) {
         clearWidgetCombinePreview(activeMove)
         activeMove.combineHoverTargetID = target.id
+        activeMove.combineTargetView =
+            automationViews[widgetSemanticID(target.id)]
         val armMerge = Runnable {
             if (dragState.activeWidgetMove === activeMove && activeMove.combineHoverTargetID == target.id) {
                 activeMove.combineTargetID = target.id
                 activeMove.widgetView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                automationViews[widgetSemanticID(target.id)]?.animate()
+                activeMove.combineTargetView?.animate()
                     ?.scaleX(WIDGET_COMBINE_TARGET_SCALE)?.scaleY(WIDGET_COMBINE_TARGET_SCALE)
                     ?.setDuration(WIDGET_FEEDBACK_DURATION_MILLISECONDS)?.start()
             }
@@ -937,7 +1081,13 @@ internal fun DikcizHomeActivity.showWidgetSwapPreview(
     page: HomePage,
     pointer: Pair<Int, Int>,
 ): Boolean {
-    val source = page.findWidget(activeMove.widgetID) ?: return false
+    // Swap is same-page only: across pages it is refused
+    // at drop, so it must never arm (or translate the
+    // partner) during a cross-page drag (P2.3 review B1).
+    if (page.id != dragState.homeMoveSourcePageID) {
+        return false
+    }
+    val source = homeMoveSourceWidget(activeMove) ?: return false
     val target = page.widgetAtCell(pointer.first, pointer.second, activeMove.widgetID)
         ?: return false
     if (page.locked || source.locked || target.locked) {
@@ -949,6 +1099,8 @@ internal fun DikcizHomeActivity.showWidgetSwapPreview(
     if (activeMove.swapPartnerID != target.id) {
         clearWidgetSwapPreview(activeMove)
         activeMove.swapPartnerID = target.id
+        activeMove.swapPartnerView =
+            automationViews[widgetSemanticID(target.id)]
         translateWidgetToCell(target.id, target.cell, activeMove.initialCell)
     }
     activeMove.targetFailure = null

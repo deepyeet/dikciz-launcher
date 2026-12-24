@@ -1236,12 +1236,21 @@ internal fun DikcizHomeActivity.finishWidgetMoveAcrossPages(
         return
     }
     val blocked = dragBlockedState(source)
-    if (blocked != null || targetPage.locked) {
+    if (blocked != null || targetPage.locked || sourcePage.locked) {
         endHomeMoveSession()
         showDropRejection(
             DropRejection.PageLocked,
             blocked ?: BlockedState.PageLocked,
         )
+        renderConfiguration()
+        return
+    }
+    if (activeMove.targetFailure != null && components == null) {
+        // Preview was refusing this cell on the target page;
+        // dropping must refuse too, not teleport to the last
+        // legal cell or fail inside the save transaction.
+        endHomeMoveSession()
+        activeMove.targetFailure?.let { showGridFailureMessage(it) }
         renderConfiguration()
         return
     }

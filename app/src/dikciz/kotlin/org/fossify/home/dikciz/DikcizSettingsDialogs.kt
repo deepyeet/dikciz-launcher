@@ -2199,19 +2199,26 @@ internal fun DikcizHomeActivity.showCachedPage(
     activeDialog?.dismiss()
     activeDialog = null
     settingsBackStack.clear()
-    dismissWidgetEditActions()
     pendingHtmlContentFits.clear()
     if (!dragState.dragPageTurnInProgress) {
         // Page changed by something else: any drag ends
         // cancelled, layout unchanged (P2.3-T3a, DR-1).
+        dismissWidgetEditActions()
         dragState.session.cancelAll(DragCancelReason.PageChanged)
+        clearWidgetResizeState()
+        dragState.activeWidgetMove?.let(::cancelWidgetMove)
+        dragState.activeWidgetMove = null
+        widgetContainer.dropPreviewCell = null
+        widgetContainer.isGridGuideVisible = false
+        clearPendingWidgetMove()
     }
-    clearWidgetResizeState()
-    dragState.activeWidgetMove?.let(::cancelWidgetMove)
-    dragState.activeWidgetMove = null
-    widgetContainer.dropPreviewCell = null
-    widgetContainer.isGridGuideVisible = false
-    clearPendingWidgetMove()
+    // Drag edge page turn (P2.3 review B1): the in-progress
+    // drag owns this switch, so none of the teardown above
+    // may run — cancelling the move/resize/pending state
+    // here ended every cross-page drag at the first turn.
+    // The dragged view is lifted/restored and the guide
+    // re-asserted on the new canvas below, after the
+    // canvas switch.
     val previousCanvas = widgetContainer
     val previousPage = configuration.pages.firstOrNull { page ->
         cachedPageCanvases[page.id] === previousCanvas
@@ -2272,6 +2279,35 @@ internal fun DikcizHomeActivity.showCachedPage(
         views.keys.forEach(automationViews::remove)
     }
     cachedPageAutomationViews[selectedPage.id]?.let(automationViews::putAll)
+    if (dragState.dragPageTurnInProgress) {
+        // Re-assert drag visuals on the destination canvas
+        // (P2.3 review B1): the dragged view moves to the
+        // root overlay (or back home when the turn returns
+        // to its source page), and the grid guide/drop
+        // preview carry over instead of resetting.
+        dragState.activeWidgetMove?.let { activeMove ->
+            if (selectedPage.id == dragState.homeMoveSourcePageID) {
+                restoreDraggedViewHome(activeMove)
+                activeMove.widgetView.translationX =
+                    activeMove.initialTranslationX +
+                    activeMove.lastRawX - activeMove.initialRawX
+                activeMove.widgetView.translationY =
+                    activeMove.initialTranslationY +
+                    activeMove.lastRawY - activeMove.initialRawY
+                registerAutomationView(
+                    widgetSemanticID(activeMove.widgetID),
+                    activeMove.widgetView,
+                )
+            } else {
+                liftDraggedViewToOverlay(activeMove)
+            }
+            widgetContainer.isGridGuideVisible = true
+            widgetContainer.dropPreviewCell = activeMove.targetCell
+        }
+        if (dragState.externalDrag != null) {
+            widgetContainer.isGridGuideVisible = true
+        }
+    }
     refreshCachedHtmlWidgets(selectedPage, pageCanvas)
     // Page switch: rebind suggestions at current capacity/
     // enabled state and re-register automation views +
