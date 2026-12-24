@@ -2,132 +2,132 @@
   {
     "id": "SEMANTIC_SETTINGS_APPEARANCE_PREFIX",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15842
+    "line": 14461
   },
   {
     "id": "SEMANTIC_SETTINGS_AUTOMATION",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15852
+    "line": 14471
   },
   {
     "id": "SEMANTIC_SETTINGS_AUTOMATION_ACCESS_PREFIX",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15859
+    "line": 14478
   },
   {
     "id": "SEMANTIC_SETTINGS_AUTOMATION_CLOSE",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15860
+    "line": 14479
   },
   {
     "id": "SEMANTIC_SETTINGS_AUTOMATION_CONTROL_PORTS",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15894
+    "line": 14513
   },
   {
     "id": "SEMANTIC_SETTINGS_AUTOMATION_FULL_ACCESS",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15857
+    "line": 14476
   },
   {
     "id": "SEMANTIC_SETTINGS_AUTOMATION_GRANT_BLUETOOTH",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15862
+    "line": 14481
   },
   {
     "id": "SEMANTIC_SETTINGS_AUTOMATION_GRANT_CALENDAR",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15864
+    "line": 14483
   },
   {
     "id": "SEMANTIC_SETTINGS_AUTOMATION_GRANT_CONTACTS",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15866
+    "line": 14485
   },
   {
     "id": "SEMANTIC_SETTINGS_AUTOMATION_GRANT_HEALTH_BACKGROUND",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15868
+    "line": 14487
   },
   {
     "id": "SEMANTIC_SETTINGS_AUTOMATION_GRANT_HEALTH_STEPS",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15870
+    "line": 14489
   },
   {
     "id": "SEMANTIC_SETTINGS_AUTOMATION_GRANT_HEART_RATE_BACKGROUND",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15872
+    "line": 14491
   },
   {
     "id": "SEMANTIC_SETTINGS_AUTOMATION_GRANT_HEART_RATE_SENSOR",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15874
+    "line": 14493
   },
   {
     "id": "SEMANTIC_SETTINGS_AUTOMATION_GRANT_LOCATION",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15876
+    "line": 14495
   },
   {
     "id": "SEMANTIC_SETTINGS_AUTOMATION_GRANT_NOTIFICATIONS",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15878
+    "line": 14497
   },
   {
     "id": "SEMANTIC_SETTINGS_AUTOMATION_GRANT_PHONE_STATE",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15880
+    "line": 14499
   },
   {
     "id": "SEMANTIC_SETTINGS_AUTOMATION_GRANT_SMS",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15882
+    "line": 14501
   },
   {
     "id": "SEMANTIC_SETTINGS_AUTOMATION_GRANT_STEP_SENSOR",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15884
+    "line": 14503
   },
   {
     "id": "SEMANTIC_SETTINGS_AUTOMATION_OPEN_APP_SETTINGS",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15886
+    "line": 14505
   },
   {
     "id": "SEMANTIC_SETTINGS_AUTOMATION_OPEN_DEVICE_ADMINISTRATION",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15888
+    "line": 14507
   },
   {
     "id": "SEMANTIC_SETTINGS_AUTOMATION_OPEN_NOTIFICATION_LISTENER",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15890
+    "line": 14509
   },
   {
     "id": "SEMANTIC_SETTINGS_AUTOMATION_OPEN_NOTIFICATION_POLICY",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15892
+    "line": 14511
   },
   {
     "id": "SEMANTIC_SETTINGS_AUTOMATION_REMOTE_AUTH",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15858
+    "line": 14477
   },
   {
     "id": "SEMANTIC_SETTINGS_AUTOMATION_TSNET",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15895
+    "line": 14514
   },
   {
     "id": "SEMANTIC_SETTINGS_BRIDGES",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15897
+    "line": 14516
   },
   {
     "id": "SEMANTIC_SETTINGS_DATA_SURFACE",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15899
+    "line": 14518
   },
   {
     "id": "SEMANTIC_SETTINGS_DEVICE_ACCESS_CLOSE",
@@ -147,76 +147,76 @@
   {
     "id": "SEMANTIC_SETTINGS_GRID_PREFIX",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15844
+    "line": 14463
   },
   {
     "id": "SEMANTIC_SETTINGS_HIDDEN_APPS",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15853
+    "line": 14472
   },
   {
     "id": "SEMANTIC_SETTINGS_LIFECYCLE",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15900
+    "line": 14519
   },
   {
     "id": "SEMANTIC_SETTINGS_LOGGING",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15922
+    "line": 14541
   },
   {
     "id": "SEMANTIC_SETTINGS_PAGE_PREFIX",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15841
+    "line": 14460
   },
   {
     "id": "SEMANTIC_SETTINGS_PAGE_TITLE",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15843
+    "line": 14462
   },
   {
     "id": "SEMANTIC_SETTINGS_POLICY",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15896
+    "line": 14515
   },
   {
     "id": "SEMANTIC_SETTINGS_PREFIX",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15845
+    "line": 14464
   },
   {
     "id": "SEMANTIC_SETTINGS_PRIVILEGED",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15898
+    "line": 14517
   },
   {
     "id": "SEMANTIC_SETTINGS_RESET",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15846
+    "line": 14465
   },
   {
     "id": "SEMANTIC_SETTINGS_RESET_CONFIRM",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15847
+    "line": 14466
   },
   {
     "id": "SEMANTIC_SETTINGS_SAFE_MODE",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15848
+    "line": 14467
   },
   {
     "id": "SEMANTIC_SETTINGS_SAVE_PAGES",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15850
+    "line": 14469
   },
   {
     "id": "SEMANTIC_SETTINGS_SAVE_PAGE_GRID",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15849
+    "line": 14468
   },
   {
     "id": "SEMANTIC_SETTINGS_THEMES",
     "file": "app/src/dikciz/kotlin/org/fossify/home/dikciz/DikcizHomeActivity.kt",
-    "line": 15928
+    "line": 14547
   }
 ]
