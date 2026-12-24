@@ -427,6 +427,7 @@ internal object SettingsRegistry {
             section = R.string.dikciz_settings_section_gestures,
             title = R.string.dikciz_settings_gesture_swipe_up,
             kind = RowKind.CHOICE,
+            configKey = "gestures.swipeUp",
         ),
         SettingsRow(
             id = "settings:item:gesture-swipe-down",
@@ -434,6 +435,7 @@ internal object SettingsRegistry {
             section = R.string.dikciz_settings_section_gestures,
             title = R.string.dikciz_settings_gesture_swipe_down,
             kind = RowKind.CHOICE,
+            configKey = "gestures.swipeDown",
         ),
         SettingsRow(
             id = "settings:item:gesture-swipe-left",
@@ -441,6 +443,7 @@ internal object SettingsRegistry {
             section = R.string.dikciz_settings_section_gestures,
             title = R.string.dikciz_settings_gesture_swipe_left,
             kind = RowKind.CHOICE,
+            configKey = "gestures.swipeLeft",
         ),
         SettingsRow(
             id = "settings:item:gesture-swipe-right",
@@ -448,6 +451,7 @@ internal object SettingsRegistry {
             section = R.string.dikciz_settings_section_gestures,
             title = R.string.dikciz_settings_gesture_swipe_right,
             kind = RowKind.CHOICE,
+            configKey = "gestures.swipeRight",
         ),
         SettingsRow(
             id = "settings:item:gesture-double-tap",
@@ -455,6 +459,7 @@ internal object SettingsRegistry {
             section = R.string.dikciz_settings_section_gestures,
             title = R.string.dikciz_settings_gesture_double_tap,
             kind = RowKind.CHOICE,
+            configKey = "gestures.doubleTapEmpty",
         ),
         SettingsRow(
             id = "settings:item:gesture-long-press",
@@ -462,6 +467,7 @@ internal object SettingsRegistry {
             section = R.string.dikciz_settings_section_gestures,
             title = R.string.dikciz_settings_gesture_long_press,
             kind = RowKind.CHOICE,
+            configKey = "gestures.longPressEmpty",
         ),
         SettingsRow(
             id = "settings:item:gesture-two-finger-up",
@@ -469,6 +475,7 @@ internal object SettingsRegistry {
             section = R.string.dikciz_settings_section_gestures,
             title = R.string.dikciz_settings_gesture_two_finger_up,
             kind = RowKind.CHOICE,
+            configKey = "gestures.twoFingerSwipeUp",
         ),
         SettingsRow(
             id = "settings:item:gesture-two-finger-down",
@@ -476,6 +483,7 @@ internal object SettingsRegistry {
             section = R.string.dikciz_settings_section_gestures,
             title = R.string.dikciz_settings_gesture_two_finger_down,
             kind = RowKind.CHOICE,
+            configKey = "gestures.twoFingerSwipeDown",
         ),
         SettingsRow(
             id = "settings:item:dock-count",
@@ -899,3 +907,15 @@ internal object SettingsModalGate {
     fun mayActivateOrReveal(dialogShowing: Boolean): Boolean =
         !dialogShowing
 }
+
+/**
+ * IF-09 (P3a review B4): a new row (`settings:item:`)
+ * carrying a configKey writes configuration from a tap —
+ * switches, gesture choosers, dock count — so automation
+ * activation needs config-write authority (owner or the
+ * configReplace class), not UI_CONTROL alone. Existing
+ * rows keep today's tap authority; real owner touch on
+ * device never goes through the automation tap path.
+ */
+internal fun SettingsRow.requiresConfigAuthority(): Boolean =
+    id.startsWith("settings:item:") && configKey != null

@@ -331,6 +331,92 @@ class SettingsHostTest {
     }
 
     @Test
+    fun newConfigRowsRequireConfigAuthorityForAutomation() {
+        // B4 / IF-09: every new switch, gesture chooser and
+        // dock-count row is gated; existing rows are not.
+        val gated = SettingsRegistry.rows
+            .filter { it.requiresConfigAuthority() }
+        assertTrue(gated.isNotEmpty())
+        assertTrue(
+            gated.all {
+                it.id.startsWith("settings:item:") &&
+                    it.configKey != null
+            },
+        )
+        listOf(
+            "settings:item:suggestions",
+            "settings:item:group-auto-sort",
+            "settings:item:dock-labels",
+            "settings:item:dock-count",
+            "settings:item:gesture-swipe-up",
+            "settings:item:gesture-two-finger-down",
+        ).forEach { id ->
+            assertTrue(
+                id,
+                SettingsRegistry.byId(id)
+                    ?.requiresConfigAuthority() == true,
+            )
+        }
+        // Existing switch rows keep today's tap authority.
+        listOf(
+            "settings:top-search-bar",
+            "settings:dock-show-reasons",
+            "settings:home-return",
+            "settings:item:undo",
+            "settings:item:reset-learned",
+            "settings:item:version",
+        ).forEach { id ->
+            assertFalse(
+                id,
+                SettingsRegistry.byId(id)
+                    ?.requiresConfigAuthority() == true,
+            )
+        }
+        // ConfigKeys stay unique (IF-08).
+        val keys = SettingsRegistry.rows.mapNotNull { it.configKey }
+        assertEquals(keys.size, keys.toSet().size)
+        // A UI_CONTROL-only actor has no config authority;
+        // configReplace-class and owner do.
+        val uiOnly = DikcizActor.token(
+            DikcizRemoteAccess(
+                "uionlyuionlyuionly", "ui-only",
+                setOf("command.tap"),
+            ) { true },
+        )
+        assertFalse(
+            DikcizUndoCommands.hasConfigWriteAuthority(uiOnly),
+        )
+        val configWriter = DikcizActor.token(
+            DikcizRemoteAccess(
+                "configwriter0000", "config-writer",
+                setOf("command.configReplace"),
+            ) { true },
+        )
+        assertTrue(
+            DikcizUndoCommands.hasConfigWriteAuthority(configWriter),
+        )
+        assertTrue(
+            DikcizUndoCommands.hasConfigWriteAuthority(
+                DikcizActor.ownerUi("test"),
+            ),
+        )
+        // Wiring: the tap path checks before activating.
+        val handlers = File(
+            sourceRoot(),
+            "org/fossify/home/dikciz/DikcizHomeCommandHandlers.kt",
+        ).readText()
+        val tap = handlers
+            .substringAfter("fun DikcizHomeActivity.tapAutomationView")
+            .substringBefore("fun DikcizHomeActivity.tapAutomationControl")
+        assertTrue(tap.contains("requiresConfigAuthority()"))
+        assertTrue(tap.contains("hasConfigWriteAuthority("))
+        assertTrue(
+            tap.indexOf("requiresConfigAuthority()") <
+                tap.indexOf("settingsHostHolder?.activate"),
+        )
+    }
+
+    @Test
     fun applicationPreferencesOpensHost() {
         val manifest = listOf(
             File("app/src/dikciz/AndroidManifest.xml"),

@@ -4385,6 +4385,23 @@ internal fun DikcizHomeActivity.tapAutomationView(command: DikcizAutomationComma
         )
         throw automationFailure(MESSAGE_SAFE_MODE_READ_ONLY)
     }
+    // IF-09 / B4: new config rows need config-write
+    // authority for automation activation (direct tap and
+    // ST-5 activate alike); UI_CONTROL alone cannot flip
+    // frecency/chrome switches or open gesture/dock-count
+    // choosers. Existing rows are unchanged.
+    val settingsRow = SettingsRegistry.resolve(semanticID)
+    if (settingsRow?.requiresConfigAuthority() == true &&
+        !DikcizUndoCommands.hasConfigWriteAuthority(
+            command.actor ?: DikcizActorContext.current(),
+        )
+    ) {
+        throw DikcizAutomationRequestException(
+            DikcizActorPipeline.ERROR_DENIED,
+            "Settings row $semanticID requires " +
+                "configuration-change authority",
+        )
+    }
     if (automationViewForSemanticID(semanticID) == null) {
         // ST-5: settings open, row on another screen — the host
         // navigates and does what a tap on the row does, under
