@@ -107,6 +107,9 @@ internal object DikcizDynamicFrequent {
         val fresh: Boolean,
         val usageAccess: Boolean,
         val anchorLabel: String?,
+        /** AG-W2 label gate per package; absent = allowed. */
+        val followLabelAllowedByPackage:
+            Map<String, Boolean> = emptyMap(),
     )
 
     /**
@@ -299,6 +302,10 @@ internal object DikcizDynamicFrequent {
                 bestOffSurface = cut,
                 frecencyRank = input.frecencyRank[packageName],
                 anchorNameable = input.anchorLabel != null,
+                followLabelAllowed =
+                    input.followLabelAllowedByPackage[
+                        packageName
+                    ] ?: true,
             ),
         )
         return Cell(
