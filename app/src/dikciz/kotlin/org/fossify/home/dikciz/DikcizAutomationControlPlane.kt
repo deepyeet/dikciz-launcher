@@ -1111,6 +1111,7 @@ internal class DikcizAutomationControlPlane(
             continueOnError =
                 command.request.optBoolean("continueOnError"),
             failureSnapshotMode = failureSnapshot,
+            hooks = DikcizSequence.Hooks(
             newExecutionId = {
                 DikcizActorPipeline.newExecutionId()
             },
@@ -1158,6 +1159,7 @@ internal class DikcizAutomationControlPlane(
             clock = { SystemClock.elapsedRealtime() },
             sleep = { Thread.sleep(it) },
             timeoutCode = ERROR_TIMEOUT,
+            ),
         )
     }
 

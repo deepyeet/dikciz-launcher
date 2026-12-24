@@ -196,6 +196,7 @@ class DikcizSequenceFindActTest {
                 steps = steps,
                 continueOnError = continueOnError,
                 failureSnapshotMode = "compact",
+                hooks = DikcizSequence.Hooks(
                 newExecutionId = { "id-${dispatched.size}" },
                 precheck = { _, _ ->
                     if (prechecked == precheckFailureAt) {
@@ -225,6 +226,7 @@ class DikcizSequenceFindActTest {
                 clock = { 0L },
                 sleep = {},
                 timeoutCode = "timeout",
+                ),
             )
         // detekt: precheck refusal is the asserted outcome
         } catch (expected: DikcizAutomationRequestException) {

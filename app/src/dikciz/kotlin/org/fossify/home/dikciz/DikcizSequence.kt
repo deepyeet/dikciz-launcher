@@ -460,21 +460,36 @@ internal object DikcizSequence {
      * verified findAct lets later steps run, continueOnError
      * notwithstanding.
      */
+    /** Production/test hooks for [execute]. */
+    data class Hooks(
+        val newExecutionId: () -> String,
+        val precheck: (Step, String) -> Unit,
+        val dispatch: (Step, String) -> JSONObject,
+        val verify: (Step) -> JSONObject,
+        val capture: (Step, Boolean) -> JSONObject,
+        val foregroundPackage: () -> String?,
+        val requireCurrent: () -> Unit,
+        val clock: () -> Long,
+        val sleep: (Long) -> Unit,
+        val timeoutCode: String,
+    )
+
     fun execute(
         steps: List<Step>,
         continueOnError: Boolean,
         failureSnapshotMode: String,
-        newExecutionId: () -> String,
-        precheck: (Step, String) -> Unit,
-        dispatch: (Step, String) -> JSONObject,
-        verify: (Step) -> JSONObject,
-        capture: (Step, Boolean) -> JSONObject,
-        foregroundPackage: () -> String?,
-        requireCurrent: () -> Unit,
-        clock: () -> Long,
-        sleep: (Long) -> Unit,
-        timeoutCode: String,
+        hooks: Hooks,
     ): JSONObject {
+        val newExecutionId = hooks.newExecutionId
+        val precheck = hooks.precheck
+        val dispatch = hooks.dispatch
+        val verify = hooks.verify
+        val capture = hooks.capture
+        val foregroundPackage = hooks.foregroundPackage
+        val requireCurrent = hooks.requireCurrent
+        val clock = hooks.clock
+        val sleep = hooks.sleep
+        val timeoutCode = hooks.timeoutCode
         val executionIds = steps.map { step ->
             val id = newExecutionId()
             precheck(step, id)
