@@ -13,7 +13,7 @@ internal object SettingsKeywords {
         "settings:screen:appearance" to "colour color icon labels",
         "settings:screen:gestures-dock" to
             "swipe taskbar dock gestures double tap",
-        "settings:screen:apps" to "hide hidden archive",
+        "settings:screen:apps" to "hidden archive",
         "settings:screen:backup" to "backup restore export import undo",
         "settings:screen:power-automation" to
             "token access developer power",
