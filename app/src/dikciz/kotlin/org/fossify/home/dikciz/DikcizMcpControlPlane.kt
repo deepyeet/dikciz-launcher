@@ -2210,7 +2210,10 @@ internal class DikcizMcpControlPlane private constructor(
                 DikcizAutomationControlPlane.KEY_SAFE_MODE,
             ),
             DikcizDeviceInspection.TYPE_LAUNCHER_HANDOFF to setOf(DikcizDeviceInspection.KEY_PACKAGE_NAME),
-            DikcizAutomationControlPlane.TYPE_ACCESSIBILITY_SNAPSHOT to emptySet(),
+            DikcizAutomationControlPlane.TYPE_ACCESSIBILITY_SNAPSHOT to setOf(
+                DikcizAutomationControlPlane.KEY_COMPACT,
+                DikcizAutomationControlPlane.KEY_SINCE_FINGERPRINT,
+            ),
             DikcizAutomationControlPlane.TYPE_APP_CATALOGUE to setOf(
                 DikcizAutomationControlPlane.KEY_QUERY,
                 DikcizAutomationControlPlane.KEY_OFFSET,
@@ -2225,7 +2228,10 @@ internal class DikcizMcpControlPlane private constructor(
                 DikcizAutomationControlPlane.KEY_ACTION,
                 DikcizAutomationControlPlane.KEY_TEXT,
             ),
-            DikcizAutomationControlPlane.TYPE_SNAPSHOT to emptySet(),
+            DikcizAutomationControlPlane.TYPE_SNAPSHOT to setOf(
+                DikcizAutomationControlPlane.KEY_COMPACT,
+                DikcizAutomationControlPlane.KEY_SINCE_FINGERPRINT,
+            ),
             DikcizAutomationControlPlane.TYPE_CONFIG_GET to emptySet(),
             DikcizAutomationControlPlane.TYPE_CONFIG_REPLACE to setOf(
                 DikcizAutomationControlPlane.KEY_CONFIG,
@@ -2499,9 +2505,19 @@ internal class DikcizMcpControlPlane private constructor(
             ToolDefinition("frecency_device_info", "Inspect Android and Frecency", "Read the running package, version, process and launcher instance, plus Android device information.", emptyList(), true),
             ToolDefinition("frecency_package_info", "Inspect an installed package", "Read installed version and launch component through Android PackageManager without shell privileges.", listOf(packageNameArgument()), true),
             ToolDefinition("frecency_restart", "Restart Frecency", "Acknowledge, then recreate the launcher and listeners without killing the process or changing saved configuration. Reconnect and verify a new instanceId through frecency_device_info. safeMode true restarts into safe mode (bundled home page only, mutations blocked except recovery) and needs the explicit launcher.safeMode grant; a plain restart, including leaving safe mode with safeMode false, needs the explicit command.restart grant. Neither is part of launcher.edit.", listOf(safeModeArgument()), false),
-            ToolDefinition("frecency_accessibility_snapshot", "Read current Android app", "Read a bounded snapshot of the active Android accessibility tree. The owner must first enable Frecency cross-app automation in Android Accessibility settings.", emptyList(), true),
+            ToolDefinition(
+                "frecency_accessibility_snapshot", "Read current Android app",
+                "Read a bounded snapshot of the active Android accessibility tree. The owner must first enable Frecency cross-app automation in Android Accessibility settings. compact:true returns a capped usable-elements answer (no field content, only hint/hasText; password/redacted nodes omitted and announced; cuts announced) with a fingerprint; pass it back as sinceFingerprint with compact:true for a one-line unchanged answer. The fingerprint is a change hint, not a lock, and field-content changes that keep hasText do not change it.",
+                listOf(compactArgument(), sinceFingerprintArgument()),
+                true,
+            ),
             ToolDefinition("frecency_accessibility_action", "Act on current Android app", "Run one supported action on a node from an unexpired accessibility snapshot.", listOf(accessibilitySnapshotIDArgument(), accessibilityNodeIDArgument(), accessibilityActionArgument(), optionalAccessibilityTextArgument()), false),
-            ToolDefinition("frecency_snapshot", "Frecency UI snapshot", "Read the current semantic launcher UI tree.", emptyList(), true),
+            ToolDefinition(
+                "frecency_snapshot", "Frecency UI snapshot",
+                "Read the current semantic launcher UI tree. compact:true returns a capped usable-elements answer (no field content, only hint/hasText; password/redacted nodes omitted and announced; cuts announced) with a fingerprint; pass it back as sinceFingerprint with compact:true for a one-line unchanged answer. The fingerprint is a change hint, not a lock, and field-content changes that keep hasText do not change it.",
+                listOf(compactArgument(), sinceFingerprintArgument()),
+                true,
+            ),
             ToolDefinition("frecency_config_get", "Read Frecency configuration", "Read the clean validated Frecency configuration document with its structural configRevision and configFullRevision. Broken saved items are set aside (quarantined), never in the document: the result carries quarantineDigest (empty when clean) and quarantined[{kind,id,pageId?,path,errorCode,headline}] with no raw content or technical detail.", emptyList(), true),
             ToolDefinition("frecency_config_replace", "Replace Frecency configuration", "Validate, journal, atomically save, and reload a complete Frecency configuration document. The previous configuration is kept in the undo journal. Optional expectedCurrentRevision is a CAS guard against concurrent edits; allowWithoutUndo (owner only) proceeds when the undo pre-image exceeds the journal cap. Over a quarantined disk this discards broken items: owner + discardQuarantined=true required, raw archived first.", listOf(configArgument(), expectedRevisionArgument(), allowWithoutUndoArgument(), discardQuarantinedArgument()), false),
             ToolDefinition("frecency_config_seed", "Seed Frecency configuration", "Validate, journal, atomically save, and reload a complete Frecency configuration document before launcher use. Optional expectedCurrentRevision CAS and owner allowWithoutUndo as in configReplace. Over a quarantined disk this discards broken items: owner + discardQuarantined=true required, raw archived first.", listOf(configArgument(), expectedRevisionArgument(), allowWithoutUndoArgument(), discardQuarantinedArgument()), false),
@@ -3313,6 +3329,21 @@ internal class DikcizMcpControlPlane private constructor(
             minimum = 1,
             maximum = DikcizShellStreams.MAXIMUM_CHUNK_BYTES,
             defaultValue = DikcizShellStreams.DEFAULT_CHUNK_BYTES,
+        )
+
+        private fun compactArgument(): ToolArgument = ToolArgument(
+            DikcizAutomationControlPlane.KEY_COMPACT,
+            "Capped usable-elements answer instead of the full snapshot. Defaults to false.",
+            SCHEMA_TYPE_BOOLEAN,
+            false,
+        )
+
+        private fun sinceFingerprintArgument(): ToolArgument = ToolArgument(
+            DikcizAutomationControlPlane.KEY_SINCE_FINGERPRINT,
+            "Fingerprint from a previous compact answer; requires compact:true. Unchanged screens answer in one line.",
+            SCHEMA_TYPE_STRING,
+            false,
+            maximumLength = DikcizCompactSnapshot.FINGERPRINT_HEX_CHARS,
         )
 
         private fun semanticIDArgument(): ToolArgument = ToolArgument(
