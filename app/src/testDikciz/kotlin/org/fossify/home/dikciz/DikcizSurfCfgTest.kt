@@ -270,7 +270,7 @@ class DikcizSurfCfgTest {
         // each settings row and its MCP command must name
         // the same config field, so the two surfaces
         // cannot drift apart.
-        val dialogs = source("DikcizSettingsDialogs.kt")
+        val dialogs = source("FrecencySettingsHost.kt")
         val handlers = source("DikcizHomeCommandHandlers.kt")
         val mcp = source("DikcizMcpControlPlane.kt")
         assertTrue(dialogs.contains("dockShowReasons = enabled"))

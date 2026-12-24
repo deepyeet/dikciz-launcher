@@ -41,15 +41,17 @@ internal object SettingsSearch {
         if (terms.isEmpty() || limit <= 0) return emptyList()
         return rows.mapIndexedNotNull { index, row ->
             val score = score(terms, row) ?: return@mapIndexedNotNull null
-            Triple(score, index, SettingsHit(row.rowId, row.screen, score))
+            listOf(
+                score, row.title.length, index,
+            ) to SettingsHit(row.rowId, row.screen, score)
         }
             .sortedWith(
-                compareByDescending<Triple<Int, Int, SettingsHit>> {
-                    it.first
-                }.thenBy { it.second },
+                compareByDescending<Pair<List<Int>, SettingsHit>> {
+                    it.first[0]
+                }.thenBy { it.first[1] }.thenBy { it.first[2] },
             )
             .take(limit)
-            .map { it.third }
+            .map { it.second }
     }
 
     private fun score(
