@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -44,6 +45,8 @@ internal object DikcizWalkthroughStore {
             prefs(context).getString(KEY_INTENT, null),
         )
 
+    // Lint: commit is the point (N1 durability).
+    @SuppressLint("ApplySharedPref")
     fun persistIntent(context: Context, intent: WalkthroughIntent) {
         // N1: durable before the starter write, as the
         // machine contract assumes; apply() could lose
@@ -53,6 +56,7 @@ internal object DikcizWalkthroughStore {
             .commit()
     }
 
+    @SuppressLint("ApplySharedPref")
     fun persistProgress(
         context: Context,
         state: WalkthroughState,
