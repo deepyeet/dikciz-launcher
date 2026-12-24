@@ -129,9 +129,11 @@ internal object DikcizFindMatcher {
     ): Boolean {
         if (elementViewId == null) return false
         if (elementViewId == query) return true
+        // Short element id matches the full foreground form only;
+        // stripping the prefix from an arbitrary query would let
+        // "<fg>:id/com.other:id/send" match a foreign id (A4).
         val prefix = foregroundPackage?.let { "$it:id/" } ?: return false
-        return query == prefix + elementViewId ||
-            elementViewId == query.removePrefix(prefix)
+        return query == prefix + elementViewId
     }
 
     private fun textHashMatches(
@@ -337,9 +339,69 @@ internal object DikcizFindActRequest {
             .put("action", request.action.type.accessibilityAction)
             .put("packageName", request.packageName)
             .put("findLabel", searchedLabel(request.find))
+            .put("binding", bindingHash(request))
+
+    /**
+     * A2: confirmation approvals bind to this hash, so an
+     * approval for one entered text / selector / expectation
+     * cannot be consumed by a different call that merely shares
+     * the searched label. Only hashes enter: entered text and
+     * expect values never appear verbatim in the synthetic
+     * request, confirmation summary or audit projection (the
+     * binding value is in no summary/projection allowlist; it
+     * only feeds the policy HMAC digest).
+     */
+    fun bindingHash(request: FindActRequest): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        fun field(value: String?) {
+            val bytes = (value ?: "\u0000").toByteArray(Charsets.UTF_8)
+            digest.update(bytes.size.toString().toByteArray(Charsets.UTF_8))
+            digest.update(':'.code.toByte())
+            digest.update(bytes)
+            digest.update(';'.code.toByte())
+        }
+        field("findActBinding1")
+        field(request.packageName)
+        field(request.action.type.wire)
+        field(request.find.viewId)
+        field(request.find.text)
+        field(request.find.textHash)
+        field(request.find.contentDescription)
+        field(request.find.role?.wire)
+        field(
+            request.action.text?.let {
+                DikcizCanonicalJson.sha256Hex(it.toByteArray(Charsets.UTF_8))
+            },
+        )
+        field(request.expectFingerprint)
+        field(
+            DikcizCanonicalJson.sha256Hex(
+                DikcizCanonicalJson.canonicalize(request.expect)
+                    .toByteArray(Charsets.UTF_8),
+            ),
+        )
+        field(request.timeoutMs.toString())
+        return DikcizCanonicalJson.hex(digest.digest())
+    }
 
     /** What the owner confirmation names as searched-for. */
     fun searchedLabel(find: FindQuery): String =
         find.text ?: find.contentDescription ?: find.viewId
             ?: find.textHash ?: ""
+
+    /**
+     * A3: owner-confirmation rendering of a searched label.
+     * Long or control-bearing labels are sanitized and cut with
+     * a marker instead of omitted, so the owner never approves
+     * an unnamed target. Null only when nothing printable
+     * remains. The binding digest still covers the full label.
+     */
+    fun confirmationLabel(raw: String): String? {
+        val cleaned = raw.filterNot(Char::isISOControl).trim()
+        if (cleaned.isEmpty()) return null
+        if (cleaned.length <= 80) return cleaned
+        var end = 77
+        if (Character.isHighSurrogate(cleaned[end - 1])) end -= 1
+        return cleaned.substring(0, end) + "..."
+    }
 }

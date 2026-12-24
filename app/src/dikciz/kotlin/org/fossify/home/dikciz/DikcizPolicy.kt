@@ -1847,12 +1847,9 @@ internal object DikcizPolicy {
         // searched-for label (findLabel rides only the synthetic
         // inner check request; audit projection excludes it).
         if (request != null) {
-            val findLabel = request.optString("findLabel")
-            if (findLabel.isNotEmpty() && findLabel.length <= 80 &&
-                findLabel.none(Char::isISOControl)
-            ) {
-                parts += "find='$findLabel'"
-            }
+            DikcizFindActRequest.confirmationLabel(
+                request.optString("findLabel"),
+            )?.let { parts += "find='$it'" }
             val nestedAction = request.optJSONObject("action")
                 ?.optString("type").orEmpty()
             if (nestedAction.isNotEmpty() &&
@@ -1867,11 +1864,9 @@ internal object DikcizPolicy {
             ).firstNotNullOfOrNull { key ->
                 find?.optString(key)?.ifEmpty { null }
             }
-            if (searched != null && searched.length <= 80 &&
-                searched.none(Char::isISOControl)
-            ) {
-                parts += "find='$searched'"
-            }
+            searched?.let {
+                DikcizFindActRequest.confirmationLabel(it)
+            }?.let { parts += "find='$it'" }
         }
         parts += "by ${call.actor.effective.label}"
         return parts.joinToString(" ")

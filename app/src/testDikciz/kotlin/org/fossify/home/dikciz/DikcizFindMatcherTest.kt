@@ -257,6 +257,29 @@ class DikcizFindMatcherTest {
         }
     }
 
+    @Test
+    fun viewIdForeignPrefixQueryDoesNotMatch() {
+        // A4: "<fg>:id/com.other:id/send" must not match the
+        // foreign-id element com.other:id/send.
+        val nodes = listOf(
+            node(0, viewId = "com.other:id/send", text = "Send"),
+        )
+        assertTrue(
+            DikcizFindMatcher.match(
+                elements(nodes),
+                query(viewId = "$APP:id/com.other:id/send"),
+                APP,
+            ) is FindResult.None,
+        )
+        assertTrue(
+            DikcizFindMatcher.match(
+                elements(nodes),
+                query(viewId = "com.other:id/send"),
+                APP,
+            ) is FindResult.One,
+        )
+    }
+
     private companion object {
         const val APP = "com.example.messenger"
         const val APP_LAUNCHER = "eu.psyb0t.dikciz.launcher"

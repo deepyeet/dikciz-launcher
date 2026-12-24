@@ -89,12 +89,15 @@ internal interface FindActPorts {
 
     /**
      * Step 13: EXECUTE pipeline check for the inner action, then
-     * act on the element itself at most once. False = Android
+     * act on the element itself at most once. The act entry
+     * point revalidates package + element identity in the same
+     * synchronized call as performAction (A1 TOCTOU). False = Android
      * rejected. A refusal before acting throws and means nothing
      * was acted.
      */
     fun act(
         handle: String,
+        expected: CompactElement,
         request: FindActRequest,
         executionId: String,
     ): Boolean
@@ -301,7 +304,7 @@ internal object DikcizFindAct {
             }
             acted = true
             val accepted = try {
-                ports.act(handle, request, executionId)
+                ports.act(handle, secondElement, request, executionId)
             } catch (refusal: DikcizAutomationRequestException) {
                 // Refusal before acting: nothing was acted.
                 acted = false

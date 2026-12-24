@@ -85,6 +85,7 @@ class DikcizFindActTest {
         var auditEntries = mutableListOf<FindActAuditEntry>()
         var reads = 0
         var lastHandle: String? = null
+        var lastExpected: CompactElement? = null
 
         override fun authorize(request: FindActRequest) {
             authorizeError?.let { throw it }
@@ -124,11 +125,13 @@ class DikcizFindActTest {
 
         override fun act(
             handle: String,
+            expected: CompactElement,
             request: FindActRequest,
             executionId: String,
         ): Boolean {
             actCalls++
             lastHandle = handle
+            lastExpected = expected
             actError?.let { throw it }
             return actResult
         }
@@ -167,6 +170,9 @@ class DikcizFindActTest {
         assertEquals("verified", result.getString("status"))
         assertTrue(result.getBoolean("acted"))
         assertEquals(1, ports.actCalls)
+        // A1: act receives the matched element for act-time
+        // package+identity revalidation in the service call.
+        assertEquals("Send", ports.lastExpected?.contentDescription)
         assertEquals(1, ports.auditEntries.size)
         assertTrue(ports.auditEntries.single().acted)
         assertEquals(

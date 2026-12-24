@@ -65,6 +65,7 @@ class DikcizFindActParityTest {
 
         override fun act(
             handle: String,
+            expected: CompactElement,
             request: FindActRequest,
             executionId: String,
         ): Boolean {
@@ -161,6 +162,102 @@ class DikcizFindActParityTest {
         assertFalse(cell!!.widgetAllowed)
         assertFalse(cell.readOnly)
         assertFalse(cell.safeModeAllowed)
+    }
+
+    @Test
+    fun syntheticBindingBindsEnteredTextAndSelector() {
+        // A2: same label/package/action, different entered text
+        // or selector => different binding; entered text absent.
+        fun setText(
+            entered: String,
+            find: FindQuery = FindQuery(
+                viewId = null, text = "Message", textHash = null,
+                contentDescription = null, role = null,
+            ),
+            fingerprint: String? = null,
+        ) = FindActRequest(
+            packageName = "com.example.messenger",
+            find = find,
+            action = FindAction(FindActionType.SET_TEXT, entered),
+            expect = JSONObject()
+                .put("kind", "foregroundPackage")
+                .put("packageName", "com.example.other"),
+            expectFingerprint = fingerprint,
+            timeoutMs = 3_000,
+        )
+        val base = DikcizFindActRequest.syntheticInnerRequest(
+            setText("hello-secret"),
+        )
+        val otherText = DikcizFindActRequest.syntheticInnerRequest(
+            setText("different-secret"),
+        )
+        assertFalse(
+            base.getString("binding") ==
+                otherText.getString("binding"),
+        )
+        assertFalse(base.toString().contains("hello-secret"))
+        assertFalse(otherText.toString().contains("different-secret"))
+        // Same searched label via a different selector field.
+        val otherSelector = DikcizFindActRequest.syntheticInnerRequest(
+            setText(
+                "hello-secret",
+                find = FindQuery(
+                    viewId = null, text = null, textHash = null,
+                    contentDescription = "Message", role = null,
+                ),
+            ),
+        )
+        assertFalse(
+            base.getString("binding") ==
+                otherSelector.getString("binding"),
+        )
+        // Dropping expectFingerprint changes the binding.
+        val withPrint = DikcizFindActRequest.syntheticInnerRequest(
+            setText("hello-secret", fingerprint = "a".repeat(32)),
+        )
+        assertFalse(
+            base.getString("binding") ==
+                withPrint.getString("binding"),
+        )
+        // Identical call: identical synthetic (approval binds
+        // across the PRECHECK/EXECUTE retry).
+        assertEquals(
+            base.toString(),
+            DikcizFindActRequest.syntheticInnerRequest(
+                setText("hello-secret"),
+            ).toString(),
+        )
+        // Binding value never enters the audit projection.
+        val projection = DikcizAuditProjection.projection(
+            "accessibilityAction",
+            JSONObject(base.toString())
+                .put("type", "accessibilityAction"),
+        )
+        assertFalse(
+            projection.toString().contains(base.getString("binding")),
+        )
+    }
+
+    @Test
+    fun confirmationLabelSanitizesInsteadOfOmitting() {
+        // A3: long/control labels are named, cut with a marker.
+        assertEquals(
+            "Send",
+            DikcizFindActRequest.confirmationLabel("Send"),
+        )
+        val long = DikcizFindActRequest.confirmationLabel(
+            "x".repeat(200),
+        )
+        assertEquals(80, long!!.length)
+        assertTrue(long.endsWith("..."))
+        assertEquals(
+            "ab",
+            DikcizFindActRequest.confirmationLabel("a\nb\u0001"),
+        )
+        assertEquals(
+            null,
+            DikcizFindActRequest.confirmationLabel("\n\u0001"),
+        )
     }
 
     @Test

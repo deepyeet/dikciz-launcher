@@ -135,6 +135,7 @@ internal class DikcizFindActRuntime(
 
     override fun act(
         handle: String,
+        expected: CompactElement,
         request: FindActRequest,
         executionId: String,
     ): Boolean {
@@ -163,6 +164,8 @@ internal class DikcizFindActRuntime(
             DikcizActorContext.withActor(actor) {
                 DikcizAccessibilityAutomation.actFindNode(
                     handle,
+                    request.packageName,
+                    expected,
                     request.action.type,
                     request.action.text,
                     actor,

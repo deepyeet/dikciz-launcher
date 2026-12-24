@@ -980,13 +980,32 @@ internal object DikcizAccessibilityAutomation {
         val root = runCatching { activeService.rootInActiveWindow }
             .getOrNull() ?: return false
         if (root.packageName?.toString() != app) return false
-        val node = resolveNode(root, handle) ?: return false
+        val node = resolveFindNode(root, handle) ?: return false
         if (!runCatching { node.refresh() }.getOrDefault(false)) {
             return false
         }
+        return rebuiltFindElementMatches(node, expected, app)
+    }
+
+    /**
+     * Rebuilt-element identity shared by refresh (step 12) and
+     * act (step 13, A1): password/agent-card nodes never match,
+     * a node from another package never matches, and every
+     * element value must equal the matched element. Label may
+     * come from descendants, which a single-node rebuild cannot
+     * see; compare everything else exactly and the label only
+     * when the node carries its own.
+     */
+    private fun rebuiltFindElementMatches(
+        node: AccessibilityNodeInfo,
+        expected: CompactElement,
+        app: String?,
+    ): Boolean {
         if (node.isPassword || node.isInAgentCardsSubtree()) {
             return false
         }
+        val nodePackage = node.packageName?.toString()
+        if (nodePackage != null && nodePackage != app) return false
         val rebuilt = DikcizCompactSnapshot.elements(
             listOf(
                 node.toSnapshotNode(
@@ -997,11 +1016,9 @@ internal object DikcizAccessibilityAutomation {
             ),
             app,
         ).singleOrNull() ?: return false
-        // Label may come from descendants, which a single-node
-        // rebuild cannot see; compare everything else exactly
-        // and the label only when the node carries its own.
         val ownLabel = DikcizCompactSnapshot.normalize(
-            node.text?.toString().orEmpty(),
+            node.text?.toString()
+                ?.take(MAXIMUM_METADATA_CHARACTERS).orEmpty(),
         ).ifEmpty { null }
         return DikcizFindAct.sameValues(
             expected.copy(label = ownLabel ?: expected.label),
@@ -1010,13 +1027,21 @@ internal object DikcizAccessibilityAutomation {
     }
 
     /**
-     * PA4 step 13: act on the resolved element itself. Same
-     * owner-touch gates as [performAction] where they can apply;
-     * find-act has already refused the launcher foreground.
+     * PA4 step 13: act on the resolved element itself. A1: in
+     * this same synchronized call, immediately before
+     * performAction, revalidate that the foreground is still
+     * the requested (non-refused, non-launcher) package and
+     * that the node at the handle still rebuilds to the matched
+     * element -- the EXECUTE pipeline/token work between
+     * refresh and act must not let a foreground switch land the
+     * action on whatever now sits at the path. Same owner-touch
+     * gates as [performAction] where they can apply.
      */
     @Synchronized
     fun actFindNode(
         handle: String,
+        expectedPackage: String,
+        expected: CompactElement,
         actionType: FindActionType,
         text: String?,
         actor: DikcizActor? = DikcizActorContext.current(),
@@ -1025,17 +1050,24 @@ internal object DikcizAccessibilityAutomation {
         val activeService = service ?: return false
         val root = runCatching { activeService.rootInActiveWindow }
             .getOrNull() ?: return false
-        val node = resolveNode(root, handle) ?: return false
-        if (node.isPassword || node.isInAgentCardsSubtree()) {
+        val rootPackage = root.packageName?.toString()
+        if (rootPackage != expectedPackage ||
+            expectedPackage in DikcizFindActRequest.REFUSED_PACKAGES ||
+            isDikcizPackage(rootPackage)
+        ) {
             return false
         }
-        if (isDikcizPackage(root.packageName?.toString()) &&
+        val node = resolveFindNode(root, handle) ?: return false
+        if (!rebuiltFindElementMatches(node, expected, expectedPackage)) {
+            return false
+        }
+        if (isDikcizPackage(rootPackage) &&
             node.intersectsBounds(policyDialogBounds())
         ) {
             return false
         }
         if (!DikcizActorPipeline.maySeeHidden(actor) &&
-            isDikcizPackage(root.packageName?.toString()) &&
+            isDikcizPackage(rootPackage) &&
             node.referencesHiddenApp()
         ) {
             return false
@@ -1962,8 +1994,22 @@ internal object DikcizAccessibilityAutomation {
             .put(KEY_WINDOW_ID, root.windowId)
     }
 
-    private fun resolveNode(root: AccessibilityNodeInfo, nodeID: String): AccessibilityNodeInfo? {
-        if (nodeID.length > MAXIMUM_NODE_ID_CHARACTERS || !nodeID.startsWith(ROOT_NODE_ID)) {
+    /** Find-act handles come from the depth-128 find walk. */
+    private fun resolveFindNode(
+        root: AccessibilityNodeInfo,
+        nodeID: String,
+    ): AccessibilityNodeInfo? = resolveNode(
+        root, nodeID, MAXIMUM_FIND_NODE_DEPTH,
+        MAXIMUM_FIND_NODE_ID_CHARACTERS,
+    )
+
+    private fun resolveNode(
+        root: AccessibilityNodeInfo,
+        nodeID: String,
+        maximumDepth: Int = MAXIMUM_NODE_DEPTH,
+        maximumIdCharacters: Int = MAXIMUM_NODE_ID_CHARACTERS,
+    ): AccessibilityNodeInfo? {
+        if (nodeID.length > maximumIdCharacters || !nodeID.startsWith(ROOT_NODE_ID)) {
             return null
         }
         if (nodeID == ROOT_NODE_ID) {
@@ -1971,7 +2017,7 @@ internal object DikcizAccessibilityAutomation {
         }
         val path = nodeID.removePrefix(ROOT_NODE_ID + NODE_ID_SEPARATOR)
             .split(NODE_ID_SEPARATOR)
-        if (path.isEmpty() || path.size > MAXIMUM_NODE_DEPTH) {
+        if (path.isEmpty() || path.size > maximumDepth) {
             return null
         }
         var current = root
@@ -2349,6 +2395,7 @@ internal object DikcizAccessibilityAutomation {
     private const val MAXIMUM_NODE_COUNT = 256
     private const val MAXIMUM_FIND_NODE_COUNT = 5_000
     private const val MAXIMUM_FIND_NODE_DEPTH = 128
+    private const val MAXIMUM_FIND_NODE_ID_CHARACTERS = 1_024
     private const val MAXIMUM_NODE_DEPTH = 16
     private const val MAXIMUM_NODE_ID_CHARACTERS = 128
     private const val MAXIMUM_SET_TEXT_CHARACTERS = 8_192
