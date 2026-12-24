@@ -3410,6 +3410,17 @@
    "resultFilterClass": "standard",
    "safeModeAllowed": false,
    "schemaFilterClass": "standard",
+   "type": "findAct",
+   "widgetAllowed": false
+  },
+  {
+   "bucket": "WRAPPER",
+   "policyFamily": "wrapper",
+   "predicate": "",
+   "readOnly": false,
+   "resultFilterClass": "standard",
+   "safeModeAllowed": false,
+   "schemaFilterClass": "standard",
    "type": "sequence",
    "widgetAllowed": false
   },
