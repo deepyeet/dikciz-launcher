@@ -16,7 +16,7 @@ internal object SettingsKeywords {
         "settings:screen:apps" to "hide hidden archive",
         "settings:screen:backup" to "backup restore export import undo",
         "settings:screen:power-automation" to
-            "mcp automation token access developer",
+            "token access developer power",
         "settings:screen:about" to "version licence license privacy crash",
         "settings:item:pages" to "rename page title",
         "settings:item:grid" to "columns rows spacing size",

@@ -17,10 +17,22 @@ class SettingsConsumerTest {
     @Test
     fun everyBooleanConfigFieldHasRowOrException() {
         val chrome = Regex("val (\\w+): Boolean")
-            .findAll(source("DikcizChrome.kt"))
+            .findAll(
+                source("DikcizChrome.kt")
+                    .substringAfter(
+                        "data class DikcizChromeConfiguration(",
+                    )
+                    .substringBefore(") {"),
+            )
             .map { "chrome.${it.groupValues[1]}" }.toSet()
         val frecency = Regex("val (\\w+): Boolean")
-            .findAll(source("DikcizFrecency.kt"))
+            .findAll(
+                source("DikcizFrecency.kt")
+                    .substringAfter(
+                        "data class DikcizFrecencyConfiguration(",
+                    )
+                    .substringBefore(") {"),
+            )
             .map { "frecency.${it.groupValues[1]}" }.toSet()
         // Migration marker, not a user setting.
         val exceptions = setOf("chrome.bridgeTogglesSeeded")
