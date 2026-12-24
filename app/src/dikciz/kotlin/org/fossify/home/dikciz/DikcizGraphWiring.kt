@@ -702,6 +702,16 @@ internal class DikcizGraphWiring(
     // -------------------------------------------------
 
     override fun onStoresReplacing() {
+        // F3b: a pending reset marker must not delete
+        // the restored graph later. Finish the part a
+        // backup never carries (query + key) now, then
+        // drop the marker; restore replaces the graph.
+        if (files.resetMarkerExists()) {
+            runCatching { files.deleteQuery() }
+            runCatching { keyProvider.delete() }
+            files.deleteResetMarker()
+            resetPending = false
+        }
         storesReplacing = true
         snapshot = SearchPriorSnapshot.EMPTY
         // IF-16: P3a memories/epoch too, no file deletes.

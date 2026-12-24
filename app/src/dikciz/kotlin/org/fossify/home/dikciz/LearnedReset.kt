@@ -118,12 +118,15 @@ internal object LearnedReset {
         // files stay byte-identical.
         if (restoreInProgress) {
             return Result(
-                emptyList(), ClearResult(false, false, false),
+                listOf("restore in progress"),
+                ClearResult(false, false, false),
             )
         }
         val graphResult = graphClear()
         if (restoreInProgress) {
-            return Result(emptyList(), graphResult)
+            return Result(
+                listOf("restore in progress"), graphResult,
+            )
         }
         return Result(epochClear(filesDir), graphResult)
     }

@@ -1169,7 +1169,7 @@ internal class FrecencySettingsHost(
                             )
                             failed
                         },
-                    ) {
+                        graphClear = {
                         val latch = CountDownLatch(1)
                         var graphResult: ClearResult? = null
                         activity.graphWiring.clearAll(
@@ -1187,7 +1187,8 @@ internal class FrecencySettingsHost(
                             false
                         }
                         if (finished) graphResult else null
-                    }
+                        },
+                    )
                     activity.mainHandler.post {
                         val parts = mutableListOf<String>()
                         if (!result.graphCleared) {

@@ -646,7 +646,7 @@
       "name": "reset-pending-v1.marker",
       "class": "OUT",
       "note": "F3b durable reset-pending marker; OUT, never exported; removed when graph/query/key deletion verifiably succeeds",
-      "clearedByReset": true
+      "clearedByReset": false
     }
   ],
   "notStores": [
