@@ -950,6 +950,162 @@ class DikcizGraphWiringTest {
     }
 
     @Test
+    fun restoreWindowQueuedTasksDoNotMutateRestoredFiles() {
+        // R-4: tasks queued before a restore, running
+        // during applyHistory with pre-restore off flags
+        // / exclusions, must not delete or prune the
+        // restored graph (or the device-local query
+        // memory/key). Restore wins; the first
+        // post-restore sync reconciles under the
+        // restored config.
+        val files = FakeFiles()
+        val key = FakeKey()
+        val wiring = wiring(files, key)
+        wiring.applyFlags(GraphFlags(true, true, false), t0)
+        launch(wiring, a, t0)
+        launch(wiring, b, t0 + 60_000)
+        wiring.onSearchPick(
+            "beta", b, LaunchOrigin.OWNER, t0,
+        )
+        wiring.flush(t0 + 120_000)
+        val queryBefore = files.query
+        assertTrue(queryBefore != null)
+
+        wiring.onStoresReplacing()
+        val restored = seededGraphText()
+        files.graph = restored
+        // Pre-restore off flags delete nothing now.
+        wiring.applyFlags(GraphFlags.OFF, t0 + 180_000)
+        assertEquals(restored, files.graph)
+        assertEquals(queryBefore, files.query)
+        assertFalse(key.deleted)
+        // Pre-restore exclusions prune nothing now.
+        wiring.reconcileExclusions(
+            blockedKeys = setOf("com.example.hidden"),
+            demotedOrArchived = setOf("com.example.beta"),
+            nowMs = t0 + 190_000,
+        )
+        assertEquals(restored, files.graph)
+        assertEquals(queryBefore, files.query)
+        // Forget / clear-picks / Reset mutate nothing.
+        wiring.forget(b, t0 + 200_000)
+        wiring.clearPicks(b, t0 + 210_000)
+        assertEquals(restored, files.graph)
+        assertEquals(queryBefore, files.query)
+        var result: ClearResult? = null
+        wiring.clearAll(t0 + 220_000) { result = it }
+        assertEquals(
+            ClearResult(false, false, false), result,
+        )
+        assertEquals(restored, files.graph)
+        assertEquals(queryBefore, files.query)
+        assertFalse(key.deleted)
+
+        // Post-restore sync under restored off switches:
+        // deletion-pending reconciles and deletes.
+        wiring.onStoresReplaced()
+        wiring.applyFlags(GraphFlags.OFF, t0 + 240_000)
+        assertNull(files.graph)
+        assertNull(files.query)
+        assertTrue(key.deleted)
+
+        // File-prune paths: store not loaded (Safe Mode)
+        // with switches on would prune the files
+        // directly outside the restore window.
+        val files2 = FakeFiles()
+        files2.graph = seededGraphText()
+        files2.query = seededQueryText()
+        val wiring2 = wiring(files2)
+        wiring2.applyFlags(
+            GraphFlags(true, true, false), t0 + 400_000,
+        )
+        wiring2.setEnabled(false)
+        val graph2 = files2.graph
+        val query2 = files2.query
+        wiring2.onStoresReplacing()
+        wiring2.reconcileExclusions(
+            blockedKeys = setOf("com.example.hidden"),
+            demotedOrArchived = setOf("com.example.beta"),
+            nowMs = t0 + 460_000,
+        )
+        wiring2.forget(b, t0 + 470_000)
+        wiring2.clearPicks(b, t0 + 480_000)
+        assertEquals(graph2, files2.graph)
+        assertEquals(query2, files2.query)
+    }
+
+    @Test
+    fun drawerPriorPolicyPartialOffAndFreeze() {
+        // R-2: either switch on -> off clears the drawer
+        // copy; both-off and on->on do not need the
+        // transition rule. Late snapshot built under
+        // both-on is dropped if either went off, kept
+        // only while both built-under switches stay on.
+        assertTrue(
+            DikcizDrawerPriorPolicy.clearOnSync(
+                true, true, false, true,
+            ),
+        )
+        assertTrue(
+            DikcizDrawerPriorPolicy.clearOnSync(
+                true, true, true, false,
+            ),
+        )
+        assertFalse(
+            DikcizDrawerPriorPolicy.clearOnSync(
+                true, true, true, true,
+            ),
+        )
+        assertFalse(
+            DikcizDrawerPriorPolicy.clearOnSync(
+                false, true, true, true,
+            ),
+        )
+        assertFalse(
+            DikcizDrawerPriorPolicy.acceptPrepared(
+                true, true, false, true,
+            ),
+        )
+        assertFalse(
+            DikcizDrawerPriorPolicy.acceptPrepared(
+                true, true, true, false,
+            ),
+        )
+        assertTrue(
+            DikcizDrawerPriorPolicy.acceptPrepared(
+                true, true, true, true,
+            ),
+        )
+        assertTrue(
+            DikcizDrawerPriorPolicy.acceptPrepared(
+                false, true, false, true,
+            ),
+        )
+        assertFalse(
+            DikcizDrawerPriorPolicy.acceptPrepared(
+                false, true, true, false,
+            ),
+        )
+        // R-3: owner pick learns only outside a freeze;
+        // automation never learns.
+        assertTrue(
+            DikcizDrawerPriorPolicy.shouldLearnPick(
+                LaunchOrigin.OWNER, frozen = false,
+            ),
+        )
+        assertFalse(
+            DikcizDrawerPriorPolicy.shouldLearnPick(
+                LaunchOrigin.OWNER, frozen = true,
+            ),
+        )
+        assertFalse(
+            DikcizDrawerPriorPolicy.shouldLearnPick(
+                LaunchOrigin.AUTOMATION, frozen = false,
+            ),
+        )
+    }
+
+    @Test
     fun sessionHooksNotifyRegisteredWiring() {
         val files = FakeFiles()
         files.graph = seededGraphText()

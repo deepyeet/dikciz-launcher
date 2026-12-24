@@ -134,14 +134,18 @@
     <string name="dikciz_settings_catalog_aliases_subtitle">Search also knows some everyday words for common apps. Turning this off is saved in your configuration; only builds from before everyday words existed will not accept that configuration until you turn it back on.</string>
     <string name="dikciz_dialog_suggestions_dynamic_ranking">Dynamic ranking (Frequent)</string>
     <string name="dikciz_dialog_suggestions_dynamic_ranking_hint">Rank this widget by everything the launcher knows, with stable places. Off keeps today\'s suggestions ranking. Turning this on is saved in your configuration; older builds will not accept that configuration until you turn it back off.</string>
-    <!-- AG-W switches (E6 adjudication section 11.2 exact
-         texts; graph rows name each other because turning
-         off both deletes what was learned). -->
+    <!-- AG-W switches. Query text is E6 adjudication
+         section 11.2. Graph rows (review A-7, wording
+         pending E6 confirm): the graph is HISTORY, so
+         both rows disclose backup inclusion, deletion
+         when both graph switches go off, and rebuild
+         from launch history when search learning is
+         turned back on (bootstrap re-derive). -->
     <string name="dikciz_settings_graph_search">Learn which apps follow each other</string>
-    <string name="dikciz_settings_graph_search_subtitle">Search uses what you usually open next. Stays on this phone. Turning off both this and Use this in the taskbar and Frequent deletes what was learned</string>
+    <string name="dikciz_settings_graph_search_subtitle">Search uses what you usually open next. Included in your backups with usage history. Turning off both this and Use this in the taskbar and Frequent deletes it; turning this back on rebuilds it from your launch history</string>
     <string name="dikciz_settings_query_prior">Remember your picks in search</string>
     <string name="dikciz_settings_query_prior_subtitle">Only on this phone, never in a backup. Turning it off deletes it</string>
     <string name="dikciz_settings_graph_surfaces">Use this in the taskbar and Frequent</string>
-    <string name="dikciz_settings_graph_surfaces_subtitle">Needs no other switch</string>
+    <string name="dikciz_settings_graph_surfaces_subtitle">Needs no other switch. Included in your backups with usage history. Turning off both this and Learn which apps follow each other deletes it; turning Learn which apps follow each other back on rebuilds it from your launch history</string>
     <string name="dikciz_settings_switch_failed">Could not save that setting.</string>
 </resources>

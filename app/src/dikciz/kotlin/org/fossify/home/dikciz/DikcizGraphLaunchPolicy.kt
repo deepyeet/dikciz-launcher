@@ -87,6 +87,55 @@ internal object DikcizLaunchOriginClassifier {
 }
 
 /**
+ * Drawer snapshot lifetime vs the two search switches
+ * (review R-2). The snapshot is one object holding a
+ * graph half and a query half; turning either switch
+ * off must drop the whole drawer copy at once (the
+ * query half's hasher is a defensive key copy, so
+ * zeroing the wiring key does not disable it), and a
+ * late prepare callback built under a switch that has
+ * since gone off must not install its stale half.
+ * The next drawer open re-prepares what remains on.
+ */
+internal object DikcizDrawerPriorPolicy {
+    /** Either switch transitioned on -> off. */
+    fun clearOnSync(
+        previousGraphSearch: Boolean,
+        previousQueryPrior: Boolean,
+        graphSearch: Boolean,
+        queryPrior: Boolean,
+    ): Boolean =
+        (previousGraphSearch && !graphSearch) ||
+            (previousQueryPrior && !queryPrior)
+
+    /**
+     * Accept a prepared snapshot only if every switch
+     * it was built under is still on. A switch turned
+     * on during the calculation is absent from the
+     * snapshot, not stale, so it does not block.
+     */
+    fun acceptPrepared(
+        builtGraphSearch: Boolean,
+        builtQueryPrior: Boolean,
+        graphSearch: Boolean,
+        queryPrior: Boolean,
+    ): Boolean =
+        (!builtGraphSearch || graphSearch) &&
+            (!builtQueryPrior || queryPrior)
+
+    /**
+     * R-3: a drawer pick teaches query memory and the
+     * search-selection signal only for the owner and
+     * only outside a travel/project freeze ("no
+     * learning, no decay" includes query memory).
+     */
+    fun shouldLearnPick(
+        origin: LaunchOrigin,
+        frozen: Boolean,
+    ): Boolean = origin == LaunchOrigin.OWNER && !frozen
+}
+
+/**
  * Armed by automation acting on the launcher's own UI:
  * a short click window (accessibility click/gesture,
  * whose performClick arrives actor-less) and a

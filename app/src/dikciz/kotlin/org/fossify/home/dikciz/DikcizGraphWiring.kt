@@ -389,6 +389,14 @@ internal class DikcizGraphWiring(
         sessionEnded = true
         graphDirty = false
         graphBootstrapped = false
+        // R-4: a task queued before a restore must not
+        // delete the restored graph file. Deletion stays
+        // pending; the first post-restore sync reconciles
+        // under the restored config (restore wins, IF-01).
+        if (storesReplacing) {
+            graphDeletionPending = true
+            return
+        }
         if (!graphDeletionPending && !files.graphExists()) {
             return
         }
@@ -408,6 +416,13 @@ internal class DikcizGraphWiring(
         queryKey = null
         queryDirty = false
         queryKeyUnavailable = false
+        // R-4: as deleteGraphLocked — no file or key
+        // mutation during the restore window; pending
+        // stays set for the post-restore sync.
+        if (storesReplacing) {
+            queryDeletionPending = true
+            return
+        }
         if (!queryDeletionPending && !files.queryExists()) {
             return
         }
@@ -599,6 +614,8 @@ internal class DikcizGraphWiring(
     }
 
     private fun pruneGraphFileLocked(nowMs: Long) {
+        // R-4: no file mutation in the restore window.
+        if (storesReplacing) return
         val text = runCatching { files.readGraph() }
             .getOrNull() ?: return
         val engine = DikcizAppGraphEngine.fromSerialized(
@@ -612,6 +629,8 @@ internal class DikcizGraphWiring(
     }
 
     private fun pruneQueryFileLocked(nowMs: Long) {
+        // R-4: no file mutation in the restore window.
+        if (storesReplacing) return
         val text = runCatching { files.readQuery() }
             .getOrNull() ?: return
         val pruned = DikcizQueryPriorStore.pruneSerialized(
@@ -973,6 +992,8 @@ internal class DikcizGraphWiring(
         keys: Set<String>,
         nowMs: Long,
     ) {
+        // R-4: no file mutation in the restore window.
+        if (storesReplacing) return
         val text = runCatching { files.readGraph() }
             .getOrNull() ?: return
         val engine = DikcizAppGraphEngine.fromSerialized(
@@ -993,6 +1014,8 @@ internal class DikcizGraphWiring(
         keys: Set<String>,
         nowMs: Long,
     ) {
+        // R-4: no file mutation in the restore window.
+        if (storesReplacing) return
         val text = runCatching { files.readQuery() }
             .getOrNull() ?: return
         val pruned = DikcizQueryPriorStore.pruneSerialized(
@@ -1015,6 +1038,15 @@ internal class DikcizGraphWiring(
     ) {
         executor.execute {
             lastNowMs = nowMs
+            // R-4: a Reset queued before a restore must
+            // not delete the restored stores. Report
+            // not-cleared honestly; restore wins.
+            if (storesReplacing) {
+                snapshot = SearchPriorSnapshot.EMPTY
+                log("reset skipped: restore in progress")
+                done(ClearResult(false, false, false))
+                return@execute
+            }
             dropRamStores()
             val graphOk = runCatching { files.deleteGraph() }
                 .getOrDefault(false)

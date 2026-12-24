@@ -490,6 +490,13 @@ class DikcizHomeActivity : Activity() {
     internal var lastSyncedGraphFrecency:
         DikcizFrecencyConfiguration? = null
     internal val graphSyncLock = Any()
+
+    // R-2: bumped whenever sync clears the drawer's
+    // prior snapshot (switch off / exclusion change), so
+    // a prepare callback from before the clear — even
+    // across an off -> on toggle — cannot reinstall it.
+    @Volatile
+    internal var drawerPriorGeneration = 0L
     internal var cataloguePrewarmGeneration: Int? = null
     // Post-load rebinds by catalogue generation (package
     // events bind the pruned snapshot first, refill after).
@@ -5882,6 +5889,14 @@ class DikcizHomeActivity : Activity() {
                 )
                 true
             }.getOrDefault(false)
+        if (started) {
+            // R-1 audit: a shortcut start carries no graph
+            // key and bypasses recordLaunchEvent (an
+            // accessibility click on the tile included), so
+            // it ends the session rather than linking
+            // across it. Not learned, owner tap included.
+            DikcizGraphSessionHooks.notifyUnknownStart()
+        }
         if (!started) {
             Toast.makeText(
                 this,
@@ -8545,7 +8560,21 @@ class DikcizHomeActivity : Activity() {
                     DikcizAutomationUiSuppression
                         .typedQueryActive(),
                 )
-            val learnPick = pickOrigin == LaunchOrigin.OWNER
+            // R-3: freeze is "no learning" — query memory
+            // and the search-selection signal included,
+            // matching recordLaunchEvent's freeze gate.
+            // No frecency config means no freeze is known,
+            // as in recordLaunchEvent.
+            val pickFrecency = homeConfiguration?.frecency
+            val learnPick = DikcizDrawerPriorPolicy
+                .shouldLearnPick(
+                    pickOrigin,
+                    frozen = pickFrecency != null &&
+                        !DikcizFreeze.shouldLearn(
+                            pickFrecency,
+                            System.currentTimeMillis(),
+                        ),
+                )
             if (application.userSerialNumber !=
                 AppTargetKey.PERSONAL_USER_SERIAL
             ) {
@@ -8566,7 +8595,12 @@ class DikcizHomeActivity : Activity() {
                             application.component.packageName,
                         )
                     }
-                    if (query.trim().length >= 2) {
+                    // R-3: onSearchPick records on origin
+                    // alone inside the wiring, so the
+                    // freeze gate must be applied here too.
+                    if (learnPick &&
+                        query.trim().length >= 2
+                    ) {
                         graphWiring.onSearchPick(
                             query,
                             application.serializedTargetKey,
@@ -8599,7 +8633,12 @@ class DikcizHomeActivity : Activity() {
                             application.component.packageName,
                         )
                     }
-                    if (query.trim().length >= 2) {
+                    // R-3: onSearchPick records on origin
+                    // alone inside the wiring, so the
+                    // freeze gate must be applied here too.
+                    if (learnPick &&
+                        query.trim().length >= 2
+                    ) {
                         graphWiring.onSearchPick(
                             query,
                             application.serializedTargetKey,
@@ -11264,18 +11303,36 @@ class DikcizHomeActivity : Activity() {
         syncGraphWiring()
         appDrawer.searchPriorSnapshot =
             SearchPriorSnapshot.EMPTY
+        // R-2: remember which switches this snapshot is
+        // built under; the late callback is per-switch.
+        val builtGraphSearch =
+            frecency?.graphSearchEnabled == true
+        val builtQueryPrior =
+            frecency?.queryPriorEnabled == true
+        val builtGeneration = drawerPriorGeneration
         graphWiring.prepareSearch(
             System.currentTimeMillis(),
         ) { snapshot ->
             mainHandler.post {
-                // A-6: a switch turned off while the
+                // A-6/R-2: a switch turned off while the
                 // snapshot was calculating must not be
-                // undone by the late callback.
+                // undone by the late callback — either
+                // switch, not only both. A snapshot built
+                // under both-on is dropped whole if one
+                // went off; next open re-prepares.
                 val current = homeConfiguration?.frecency
-                val stillOn = current != null &&
-                    (current.graphSearchEnabled ||
-                        current.queryPriorEnabled)
-                if (appDrawer.isOpen && stillOn) {
+                val accept = current != null &&
+                    builtGeneration ==
+                    drawerPriorGeneration &&
+                    DikcizDrawerPriorPolicy.acceptPrepared(
+                        builtGraphSearch = builtGraphSearch,
+                        builtQueryPrior = builtQueryPrior,
+                        graphSearch =
+                            current.graphSearchEnabled,
+                        queryPrior =
+                            current.queryPriorEnabled,
+                    )
+                if (appDrawer.isOpen && accept) {
                     appDrawer.searchPriorSnapshot = snapshot
                 }
             }

@@ -1031,11 +1031,24 @@ internal fun DikcizHomeActivity.syncGraphWiring() {
             ),
             nowMs,
         )
-        // A-6: a switch going off or an exclusion change
-        // empties the drawer's copy at once; the next
-        // drawer open re-prepares what remains on.
+        // A-6/R-2: either switch going on -> off (not
+        // only both) or an exclusion change empties the
+        // drawer's copy at once; the stale half must not
+        // keep ranking until the drawer reopens. The
+        // next drawer open re-prepares what remains on.
+        // First sync has no previous: both-off still
+        // clears any copy a recreated activity retained.
         val switchesOff = !frecency.graphSearchEnabled &&
             !frecency.queryPriorEnabled
+        val switchWentOff = previous != null &&
+            DikcizDrawerPriorPolicy.clearOnSync(
+                previousGraphSearch =
+                    previous.graphSearchEnabled,
+                previousQueryPrior =
+                    previous.queryPriorEnabled,
+                graphSearch = frecency.graphSearchEnabled,
+                queryPrior = frecency.queryPriorEnabled,
+            )
         val exclusionsChanged = previous != null &&
             (previous.explicitHiddenPackages +
                 previous.dontLearnPackages !=
@@ -1045,9 +1058,12 @@ internal fun DikcizHomeActivity.syncGraphWiring() {
                 previous.archivedPackages !=
                 frecency.demotions.keys +
                 frecency.archivedPackages)
-        if (switchesOff || exclusionsChanged) {
+        if (switchesOff || switchWentOff ||
+            exclusionsChanged
+        ) {
             appDrawer.searchPriorSnapshot =
                 SearchPriorSnapshot.EMPTY
+            drawerPriorGeneration += 1
         }
         lastSyncedGraphFrecency = frecency
     }

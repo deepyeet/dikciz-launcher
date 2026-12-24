@@ -62,10 +62,15 @@ internal fun DikcizHomeActivity.appMenuController(): AppActionSheetController {
                     request.anchorBoundsPx.right.toInt(),
                     request.anchorBoundsPx.bottom.toInt(),
                 )
-                if (!AppShortcutFetcher.launchShortcut(
+                if (AppShortcutFetcher.launchShortcut(
                         this@appMenuController, shortcut, bounds,
                     )
                 ) {
+                    // R-1 audit: shortcut starts bypass
+                    // recordLaunchEvent; end the graph
+                    // session, never link across one.
+                    DikcizGraphSessionHooks.notifyUnknownStart()
+                } else {
                     Toast.makeText(
                         this@appMenuController,
                         getString(
