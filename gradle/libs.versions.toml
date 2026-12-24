@@ -5,6 +5,8 @@ kotlin = "2.3.10"
 ksp = "2.3.10"
 #Detekt
 detekt = "1.23.8"
+#Kover (5A.3 coverage reports only, no thresholds)
+kover = "0.9.11"
 #Room
 room = "2.8.4"
 #Fossify
@@ -33,3 +35,4 @@ room = [
 android = { id = "com.android.application", version.ref = "gradlePlugins-agp" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }
+kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }

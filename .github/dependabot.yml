@@ -1,0 +1,15 @@
+# 5A.3: weekly dependency update PRs, capped so the queue stays
+# reviewable. Merging any of these is a normal owner-gated change;
+# Dependabot only proposes.
+version: 2
+updates:
+  - package-ecosystem: "gradle"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
