@@ -1470,9 +1470,11 @@ internal class FrecencySettingsHost(
             })
         }
         searchField = field
-        activity.registerAutomationView(
-            "settings:item:search", field,
-        )
+        // B5 / §10.2.6: the search field and its results are
+        // NOT semantic-registered. Registering them exposed
+        // the owner's typed query in snapshot node text and
+        // let setText + snapshot perform settings search
+        // over MCP. Search is on-device only.
         return field
     }
 
@@ -1536,12 +1538,6 @@ internal class FrecencySettingsHost(
                         navigateTo(hit.screen)
                         focusRow(hit.rowId)
                     }
-                }.also {
-                    activity.registerAutomationView(
-                        "settings:item:search-result:" +
-                            hit.rowId.removePrefix("settings:"),
-                        it,
-                    )
                 },
                 activity.panelRouteLayoutParameters(),
             )

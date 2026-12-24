@@ -417,6 +417,23 @@ class SettingsHostTest {
     }
 
     @Test
+    fun settingsSearchNotOfferedOverMcp() {
+        // B5 / §10.2.6: field + results are not
+        // semantic-registered, so snapshot/find cannot read
+        // the typed query and setText cannot drive search.
+        val host = File(
+            sourceRoot(),
+            "org/fossify/home/dikciz/FrecencySettingsHost.kt",
+        ).readText()
+        assertFalse(host.contains("\"settings:item:search\""))
+        assertFalse(host.contains("search-result:"))
+        assertNull(SettingsRegistry.resolve("settings:item:search"))
+        assertNull(
+            SettingsRegistry.byId("settings:item:search"),
+        )
+    }
+
+    @Test
     fun applicationPreferencesOpensHost() {
         val manifest = listOf(
             File("app/src/dikciz/AndroidManifest.xml"),
