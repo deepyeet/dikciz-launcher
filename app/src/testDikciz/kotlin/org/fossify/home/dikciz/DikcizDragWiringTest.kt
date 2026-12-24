@@ -285,5 +285,17 @@ class DikcizDragWiringTest {
                 "requestDisallowInterceptTouchEvent(true)",
             ),
         )
+        // Resize-frame IDs unregister from the recorded
+        // owner, not from possibly-cleared edit state.
+        val hide = functionBody(
+            "DikcizDragController.kt", "hideResizeFrameOverlay",
+        )
+        assertTrue(hide.contains("resizeFrameWidgetID"))
+        // Category tiles carry TalkBack Add to Home.
+        val categories = source("DikcizCategoriesWidgetView.kt")
+        assertTrue(categories.contains("onAddToHome"))
+        assertTrue(
+            categories.contains("R.string.dikciz_drag_add_to_home"),
+        )
     }
 }

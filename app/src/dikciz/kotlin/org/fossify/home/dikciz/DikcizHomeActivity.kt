@@ -9768,6 +9768,22 @@ class DikcizHomeActivity : Activity() {
             onMove = { entry, toCategoryId ->
                 moveCategoryEntry(entry, toCategoryId)
             }
+            onAddToHome = { entry ->
+                val component = ComponentName
+                    .unflattenFromString(entry.component)
+                if (component == null) {
+                    false
+                } else {
+                    addExternalTileToHome(
+                        DikcizLaunchableApp(
+                            label = entry.label,
+                            component = component,
+                            userSerialNumber =
+                                entry.userSerialNumber,
+                        ),
+                    )
+                }
+            }
             onDragSessionBegin = {
                 beginDragSession(DragOwner.CATEGORY_TILE, widget.id)
             }

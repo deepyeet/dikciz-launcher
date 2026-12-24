@@ -86,6 +86,13 @@ internal class DikcizDragState {
     var resizeFrameView: android.view.View? = null
 
     /**
+     * Widget the resize frame belongs to, recorded when
+     * shown: hide must unregister its semantic IDs even
+     * after edit/resize state has moved on (P2.3 review).
+     */
+    var resizeFrameWidgetID: String? = null
+
+    /**
      * Pointers currently down in the activity window,
      * tracked in dispatchTouchEvent. Synthetic cancels
      * dispatched straight to a widget view bypass activity

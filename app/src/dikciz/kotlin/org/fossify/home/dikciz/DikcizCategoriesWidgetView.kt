@@ -121,6 +121,12 @@ internal class DikcizCategoriesWidgetView(context: Context) :
     var onWidgetLongPressed: () -> Unit = {}
 
     /**
+     * TalkBack "Add to Home" for a tile (DR-4): the same
+     * outcome as the top-edge lift without a finger drag.
+     */
+    var onAddToHome: ((DikcizCategoryTileEntry) -> Boolean)? = null
+
+    /**
      * One-drag session gate (P2.3-T3a): called when a tile
      * drag really starts; false refuses the drag. End is
      * called on every release/cancel that began one.
@@ -994,10 +1000,20 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         // touch release-still (P2.2): the unified popup, which
         // opens editing-disabled in locked/safe mode (A-14),
         // never the widget actions and never silent.
-        DikcizAccessibilityActions.installAppActionsAction(tile) {
-            onTileMenu(entry, tile)
-            true
-        }
+        DikcizAccessibilityActions.installActions(
+            tile,
+            listOf(
+                LauncherAccessibilityActions.APP_ACTIONS_LABEL to {
+                    onTileMenu(entry, tile)
+                    true
+                },
+                context.getString(
+                    R.string.dikciz_drag_add_to_home,
+                ) to {
+                    onAddToHome?.invoke(entry) ?: false
+                },
+            ),
+        )
         return tile
     }
 

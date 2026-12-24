@@ -1331,16 +1331,20 @@ internal fun DikcizHomeActivity.showResizeFrameOverlay(
         },
     )
     dragState.resizeFrameView = container
+    dragState.resizeFrameWidgetID = widget.id
     registerAutomationView(resizeFrameSemanticID(widget.id), container)
     registerAutomationView(resizeSemanticID(widget.id), container)
 }
 
 internal fun DikcizHomeActivity.hideResizeFrameOverlay() {
-    val frame = dragState.resizeFrameView ?: return
-    (frame.parent as? ViewGroup)?.removeView(frame)
+    val frame = dragState.resizeFrameView
+    (frame?.parent as? ViewGroup)?.removeView(frame)
     dragState.resizeFrameView = null
-    val widgetID = dragState.activeWidgetEdit?.widgetID
-        ?: dragState.activeWidgetResize?.widgetID
+    // Recorded at show time: deriving it from edit/resize
+    // state leaked stale IDs when switching widgets, after
+    // that state had already been finished/cleared.
+    val widgetID = dragState.resizeFrameWidgetID
+    dragState.resizeFrameWidgetID = null
     if (widgetID != null) {
         automationViews.remove(resizeFrameSemanticID(widgetID))
         automationViews.remove(resizeSemanticID(widgetID))
