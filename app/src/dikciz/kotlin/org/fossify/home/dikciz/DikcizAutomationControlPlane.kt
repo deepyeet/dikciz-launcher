@@ -1105,79 +1105,34 @@ internal class DikcizAutomationControlPlane(
         actor: DikcizActor,
     ): JSONObject {
         val steps = DikcizSequence.parse(command.request)
-        val continueOnError = command.request.optBoolean("continueOnError")
-        val executionIds = steps.map { step ->
-            val id = DikcizActorPipeline.newExecutionId()
-            // Verify steps dispatch nothing; they only observe state
-            // the sequence grant already covers.
-            if (step.type == DikcizSequence.FIND_ACT_TYPE) {
-                // PA5: all three find-act permissions pre-checked
-                // before any step executes.
-                precheckFindActStep(step.request, actor, command.access, id)
-            } else if (step.type != DikcizSequence.VERIFY_TYPE &&
-                step.type != DikcizSequence.WAIT_FOR_TYPE) {
-                DikcizActorPipeline.requireCommand(
-                    actor, step.type, step.request,
-                    recordAudit = false,
-                    policyMode = DikcizPolicy.Mode.PRECHECK,
-                    executionId = id,
-                )
-            }
-            id
-        }
-        val startedAt = SystemClock.elapsedRealtime()
-        val results = org.json.JSONArray()
-        val outcomes = mutableListOf<DikcizSequence.StepOutcome>()
         val failureSnapshot = DikcizSequence.failureSnapshot(command.request)
-        var completed = 0
-        var failedIndex = -1
-        for ((index, step) in steps.withIndex()) {
-            if (step.delayMilliseconds > 0) {
-                try {
-                    Thread.sleep(step.delayMilliseconds.toLong())
-                } catch (exception: InterruptedException) {
-                    Thread.currentThread().interrupt()
-                    throw DikcizAutomationRequestException(
-                        ERROR_TIMEOUT, "Sequence was interrupted",
-                        cause = exception,
+        return DikcizSequence.execute(
+            steps = steps,
+            continueOnError =
+                command.request.optBoolean("continueOnError"),
+            failureSnapshotMode = failureSnapshot,
+            newExecutionId = {
+                DikcizActorPipeline.newExecutionId()
+            },
+            precheck = { step, id ->
+                if (step.type == DikcizSequence.FIND_ACT_TYPE) {
+                    precheckFindActStep(
+                        step.request, actor, command.access, id,
+                    )
+                } else if (step.type != DikcizSequence.VERIFY_TYPE &&
+                    step.type != DikcizSequence.WAIT_FOR_TYPE) {
+                    DikcizActorPipeline.requireCommand(
+                        actor, step.type, step.request,
+                        recordAudit = false,
+                        policyMode = DikcizPolicy.Mode.PRECHECK,
+                        executionId = id,
                     )
                 }
-            }
-            command.access?.requireCurrent()
-            val stepStarted = SystemClock.elapsedRealtime()
-            if (step.type == DikcizSequence.VERIFY_TYPE ||
-                step.type == DikcizSequence.WAIT_FOR_TYPE) {
-                val outcome = sequenceVerify(step.request, actor)
-                val holds = outcome.getBoolean("holds")
-                val entry = JSONObject()
-                    .put("index", index)
-                    .put("type", step.type)
-                    .put("ok", holds)
-                    .put("elapsedMilliseconds",
-                        SystemClock.elapsedRealtime() - stepStarted)
-                    .put("expected", outcome.getJSONObject("expected"))
-                    .put("actual", outcome.getJSONObject("actual"))
-                    .put("checks", outcome.getInt("checks"))
-                if (!holds) {
-                    entry.put("error", "verify_mismatch")
-                    entry.put("capture", sequenceFailureCapture(
-                        actor,
-                        step.request.optBoolean("captureScreenshot"),
-                        failureSnapshot,
-                    ))
-                    if (failedIndex < 0) failedIndex = index
-                } else {
-                    completed++
-                }
-                outcomes += DikcizSequence.StepOutcome(step.type, holds)
-                results.put(entry)
-                if (!holds && !continueOnError) break
-                continue
-            }
-            val innerRaw = JSONObject(step.request.toString())
-                .put(KEY_REQUEST_ID, UUID.randomUUID().toString())
-                .put(KEY_TYPE, step.type)
-            try {
+            },
+            dispatch = { step, executionId ->
+                val innerRaw = JSONObject(step.request.toString())
+                    .put(KEY_REQUEST_ID, UUID.randomUUID().toString())
+                    .put(KEY_TYPE, step.type)
                 val envelope = JSONObject(
                     handleVerifiedCommand(
                         innerRaw,
@@ -1187,99 +1142,23 @@ internal class DikcizAutomationControlPlane(
                         remote = command.access != null,
                         verifiedAccess = command.access,
                         actor = actor,
-                        executionId = executionIds[index],
+                        executionId = executionId,
                     ),
                 )
-                val result = envelope.optJSONObject(KEY_RESULT) ?: JSONObject()
-                // Closed loop: dispatch ok is not visual effect.
-                // Every action ack carries the foreground package
-                // observed right after the step (local read, cheap).
-                val ack = DikcizSlimAck.slim(result)
-                    .put("foregroundPackage",
-                        sequenceForegroundPackage() ?: JSONObject.NULL)
-                val findActVerified = step.type ==
-                    DikcizSequence.FIND_ACT_TYPE &&
-                    result.optString("status") == "verified"
-                val stepOk = step.type != DikcizSequence.FIND_ACT_TYPE ||
-                    findActVerified
-                val entry = JSONObject()
-                    .put("index", index)
-                    .put("type", step.type)
-                    .put("ok", stepOk)
-                    .put("elapsedMilliseconds",
-                        SystemClock.elapsedRealtime() - stepStarted)
-                    .put("ack", ack)
-                if (step.type == DikcizSequence.FIND_ACT_TYPE) {
-                    // Full find-act result in the step entry.
-                    entry.put("findAct", result)
-                    if (!stepOk) {
-                        entry.put(
-                            "error",
-                            "find_act_" + result.optString("status"),
-                        )
-                        entry.put("capture", sequenceFailureCapture(
-                            actor, false, failureSnapshot,
-                        ))
-                        if (failedIndex < 0) failedIndex = index
-                    }
-                }
-                outcomes += DikcizSequence.StepOutcome(
-                    step.type, stepOk, findActVerified,
+                envelope.optJSONObject(KEY_RESULT) ?: JSONObject()
+            },
+            verify = { step -> sequenceVerify(step.request, actor) },
+            capture = { step, screenshot ->
+                sequenceFailureCapture(
+                    actor, screenshot, failureSnapshot,
                 )
-                results.put(entry)
-                if (stepOk) {
-                    completed++
-                } else {
-                    // PA5: anything but verified stops the
-                    // sequence, continueOnError notwithstanding.
-                    break
-                }
-            } catch (exception: DikcizAutomationRequestException) {
-                results.put(
-                    JSONObject()
-                        .put("index", index)
-                        .put("type", step.type)
-                        .put("ok", false)
-                        .put("error", exception.code)
-                        .put("message", exception.message.orEmpty())
-                        .put("foregroundPackage",
-                            sequenceForegroundPackage() ?: JSONObject.NULL)
-                        .put("capture",
-                            sequenceFailureCapture(
-                                actor, false, failureSnapshot,
-                            ))
-                        .put("elapsedMilliseconds",
-                            SystemClock.elapsedRealtime() - stepStarted),
-                )
-                outcomes += DikcizSequence.StepOutcome(step.type, false)
-                if (failedIndex < 0) failedIndex = index
-                if (!continueOnError ||
-                    step.type == DikcizSequence.FIND_ACT_TYPE
-                ) {
-                    break
-                }
-            }
-        }
-        val result = JSONObject()
-            .put("ok", failedIndex < 0)
-            .put("steps", steps.size)
-            .put("completed", completed)
-            .put("failedIndex", failedIndex)
-            .put("elapsedMilliseconds", SystemClock.elapsedRealtime() - startedAt)
-            .put("checkpoints", DikcizSequence.checkpoints(outcomes))
-            .put("results", results)
-        DikcizSequence.lastActionVerified(outcomes)?.let { verified ->
-            result.put("lastActionVerified", verified)
-        }
-        // Failure capture also at top level: callers read
-        // result.capture, not only results[failedIndex].capture.
-        if (failedIndex >= 0) {
-            val failed = results.optJSONObject(failedIndex)
-            failed?.optJSONObject("capture")?.let {
-                result.put("capture", it)
-            }
-        }
-        return result
+            },
+            foregroundPackage = { sequenceForegroundPackage() },
+            requireCurrent = { command.access?.requireCurrent() },
+            clock = { SystemClock.elapsedRealtime() },
+            sleep = { Thread.sleep(it) },
+            timeoutCode = ERROR_TIMEOUT,
+        )
     }
 
     /**

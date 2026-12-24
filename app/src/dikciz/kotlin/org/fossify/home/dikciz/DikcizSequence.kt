@@ -450,4 +450,154 @@ internal object DikcizSequence {
             it.type in CHECKPOINT_TYPES && it.ok
         }
     }
+
+    /**
+     * F6: the real sequence executor, extracted so tests count
+     * dispatched actions for every find-and-act status.
+     * Production hooks dispatch through the full actor pipeline;
+     * precheck runs for every step before the first executes, so
+     * a missing right in step 3 means step 1 never runs. Only a
+     * verified findAct lets later steps run, continueOnError
+     * notwithstanding.
+     */
+    fun execute(
+        steps: List<Step>,
+        continueOnError: Boolean,
+        failureSnapshotMode: String,
+        newExecutionId: () -> String,
+        precheck: (Step, String) -> Unit,
+        dispatch: (Step, String) -> JSONObject,
+        verify: (Step) -> JSONObject,
+        capture: (Step, Boolean) -> JSONObject,
+        foregroundPackage: () -> String?,
+        requireCurrent: () -> Unit,
+        clock: () -> Long,
+        sleep: (Long) -> Unit,
+        timeoutCode: String,
+    ): JSONObject {
+        val executionIds = steps.map { step ->
+            val id = newExecutionId()
+            precheck(step, id)
+            id
+        }
+        require(failureSnapshotMode in FAILURE_SNAPSHOT_VALUES)
+        val startedAt = clock()
+        val results = JSONArray()
+        val outcomes = mutableListOf<StepOutcome>()
+        var completed = 0
+        var failedIndex = -1
+        for ((index, step) in steps.withIndex()) {
+            if (step.delayMilliseconds > 0) {
+                try {
+                    sleep(step.delayMilliseconds.toLong())
+                } catch (exception: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    throw DikcizAutomationRequestException(
+                        timeoutCode, "Sequence was interrupted",
+                        cause = exception,
+                    )
+                }
+            }
+            requireCurrent()
+            val stepStarted = clock()
+            if (step.type == VERIFY_TYPE || step.type == WAIT_FOR_TYPE) {
+                val outcome = verify(step)
+                val holds = outcome.getBoolean("holds")
+                val entry = JSONObject()
+                    .put("index", index)
+                    .put("type", step.type)
+                    .put("ok", holds)
+                    .put("elapsedMilliseconds", clock() - stepStarted)
+                    .put("expected", outcome.getJSONObject("expected"))
+                    .put("actual", outcome.getJSONObject("actual"))
+                    .put("checks", outcome.getInt("checks"))
+                if (!holds) {
+                    entry.put("error", "verify_mismatch")
+                    entry.put("capture", capture(
+                        step,
+                        step.request.optBoolean("captureScreenshot"),
+                    ))
+                    if (failedIndex < 0) failedIndex = index
+                } else {
+                    completed++
+                }
+                outcomes += StepOutcome(step.type, holds)
+                results.put(entry)
+                if (!holds && !continueOnError) break
+                continue
+            }
+            try {
+                val result = dispatch(step, executionIds[index])
+                val ack = DikcizSlimAck.slim(result)
+                    .put("foregroundPackage",
+                        foregroundPackage() ?: JSONObject.NULL)
+                val findActVerified = step.type == FIND_ACT_TYPE &&
+                    result.optString("status") == "verified"
+                val stepOk = step.type != FIND_ACT_TYPE ||
+                    findActVerified
+                val entry = JSONObject()
+                    .put("index", index)
+                    .put("type", step.type)
+                    .put("ok", stepOk)
+                    .put("elapsedMilliseconds", clock() - stepStarted)
+                    .put("ack", ack)
+                if (step.type == FIND_ACT_TYPE) {
+                    entry.put("findAct", result)
+                    if (!stepOk) {
+                        entry.put(
+                            "error",
+                            "find_act_" + result.optString("status"),
+                        )
+                        entry.put("capture", capture(step, false))
+                        if (failedIndex < 0) failedIndex = index
+                    }
+                }
+                outcomes += StepOutcome(
+                    step.type, stepOk, findActVerified,
+                )
+                results.put(entry)
+                if (stepOk) {
+                    completed++
+                } else {
+                    break
+                }
+            } catch (exception: DikcizAutomationRequestException) {
+                results.put(
+                    JSONObject()
+                        .put("index", index)
+                        .put("type", step.type)
+                        .put("ok", false)
+                        .put("error", exception.code)
+                        .put("message", exception.message.orEmpty())
+                        .put("foregroundPackage",
+                            foregroundPackage() ?: JSONObject.NULL)
+                        .put("capture", capture(step, false))
+                        .put("elapsedMilliseconds", clock() - stepStarted),
+                )
+                outcomes += StepOutcome(step.type, false)
+                if (failedIndex < 0) failedIndex = index
+                if (!continueOnError || step.type == FIND_ACT_TYPE) {
+                    break
+                }
+            }
+        }
+        val result = JSONObject()
+            .put("ok", failedIndex < 0)
+            .put("steps", steps.size)
+            .put("completed", completed)
+            .put("failedIndex", failedIndex)
+            .put("elapsedMilliseconds", clock() - startedAt)
+            .put("checkpoints", checkpoints(outcomes))
+            .put("results", results)
+        lastActionVerified(outcomes)?.let { verified ->
+            result.put("lastActionVerified", verified)
+        }
+        if (failedIndex >= 0) {
+            val failed = results.optJSONObject(failedIndex)
+            failed?.optJSONObject("capture")?.let {
+                result.put("capture", it)
+            }
+        }
+        return result
+    }
 }

@@ -11,9 +11,9 @@ import org.junit.Test
 
 /**
  * PA5 sequence findAct step: parse/validate, checkpoint
- * accounting, failureSnapshot values. Execution-level status
- * rows are covered by DikcizFindActTest; here the pure sequence
- * rules that decide whether later steps may run.
+ * accounting, failureSnapshot values, and F6 real execution:
+ * dispatched actions are counted, only verified lets step 3
+ * run.
  */
 class DikcizSequenceFindActTest {
     private fun findActStep(): JSONObject = JSONObject()
@@ -172,5 +172,127 @@ class DikcizSequenceFindActTest {
             )
         }
         assertTrue("findAct" in DikcizSequence.CHECKPOINT_TYPES)
+    }
+
+    private fun actionStep(type: String): JSONObject = JSONObject()
+        .put("type", type)
+        .put("request", JSONObject().put("pageId", "p1"))
+
+    private fun runSequence(
+        status: String?,
+        continueOnError: Boolean = false,
+        precheckFailureAt: Int = -1,
+        dispatchFailureAt: Int = -1,
+    ): Pair<JSONObject, MutableList<String>> {
+        val dispatched = mutableListOf<String>()
+        var prechecked = 0
+        val steps = DikcizSequence.parse(sequence(
+            actionStep("selectPage"),
+            findActStep(),
+            actionStep("selectPage"),
+        ))
+        val result = try {
+            DikcizSequence.execute(
+                steps = steps,
+                continueOnError = continueOnError,
+                failureSnapshotMode = "compact",
+                newExecutionId = { "id-${dispatched.size}" },
+                precheck = { _, _ ->
+                    if (prechecked == precheckFailureAt) {
+                        throw DikcizAutomationRequestException(
+                            "permission_denied", "missing right",
+                        )
+                    }
+                    prechecked++
+                },
+                dispatch = { step, _ ->
+                    dispatched += step.type
+                    if (dispatched.size - 1 == dispatchFailureAt) {
+                        throw DikcizAutomationRequestException(
+                            "confirmation_declined", "declined",
+                        )
+                    }
+                    if (step.type == "findAct") {
+                        JSONObject().put("status", status)
+                    } else {
+                        JSONObject().put("ok", true)
+                    }
+                },
+                verify = { JSONObject() },
+                capture = { _, _ -> JSONObject().put("compact", true) },
+                foregroundPackage = { "com.example.messenger" },
+                requireCurrent = {},
+                clock = { 0L },
+                sleep = {},
+                timeoutCode = "timeout",
+            )
+        } catch (expected: DikcizAutomationRequestException) {
+            JSONObject().put("precheckError", expected.code)
+        }
+        return result to dispatched
+    }
+
+    @Test
+    fun executionCountsActionsForEveryFindActStatus() {
+        val statuses = listOf(
+            "verified", "unverified", "timeout", "already_true",
+            "not_found", "ambiguous", "changed", "wrong_app",
+            "phone_locked", "screen_unreadable", "target_unusable",
+            "action_failed",
+        )
+        for (status in statuses) {
+            val (result, dispatched) = runSequence(status)
+            if (status == "verified") {
+                assertEquals(status, listOf(
+                    "selectPage", "findAct", "selectPage",
+                ), dispatched)
+                assertTrue(result.getBoolean("ok"))
+                assertEquals(3, result.getInt("completed"))
+            } else {
+                assertEquals(status, listOf(
+                    "selectPage", "findAct",
+                ), dispatched)
+                assertFalse(status, result.getBoolean("ok"))
+                assertEquals(status, 1, result.getInt("failedIndex"))
+            }
+            // continueOnError never overrides a findAct stop.
+            val (_, continued) = runSequence(
+                status, continueOnError = true,
+            )
+            assertEquals(
+                status,
+                if (status == "verified") 3 else 2,
+                continued.size,
+            )
+        }
+    }
+
+    @Test
+    fun missingRightInStepThreeMeansStepOneNeverRuns() {
+        val (result, dispatched) = runSequence(
+            "verified", precheckFailureAt = 2,
+        )
+        assertEquals("permission_denied",
+            result.getString("precheckError"))
+        assertEquals(emptyList<String>(), dispatched)
+    }
+
+    @Test
+    fun timeoutAndDeclinedConfirmationStopBeforeStepThree() {
+        val (timeout, timeoutDispatched) = runSequence("timeout")
+        assertEquals(listOf("selectPage", "findAct"),
+            timeoutDispatched)
+        assertEquals("find_act_timeout",
+            timeout.getJSONArray("results")
+                .getJSONObject(1).getString("error"))
+        val (declined, declinedDispatched) = runSequence(
+            "verified", dispatchFailureAt = 1,
+            continueOnError = true,
+        )
+        assertEquals(listOf("selectPage", "findAct"),
+            declinedDispatched)
+        assertEquals("confirmation_declined",
+            declined.getJSONArray("results")
+                .getJSONObject(1).getString("error"))
     }
 }
