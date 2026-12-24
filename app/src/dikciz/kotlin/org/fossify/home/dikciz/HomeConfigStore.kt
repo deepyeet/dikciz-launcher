@@ -1,6 +1,5 @@
 package org.fossify.home.dikciz
 
-import android.content.ComponentName
 import android.content.Context
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -2012,7 +2011,7 @@ internal class HomeConfigStore(
             context,
             limits.maxComponentCharacters,
         )
-        if (ComponentName.unflattenFromString(component) == null) {
+        if (AppTargetKey.parse(component) == null) {
             throw HomeConfigException("$context has an invalid explicit Android component")
         }
         return AppHomeWidget(
@@ -2094,7 +2093,7 @@ internal class HomeConfigStore(
                 "$context.$COMPONENTS_KEY[$index]",
                 limits.maxComponentCharacters,
             )
-            if (ComponentName.unflattenFromString(component) == null) {
+            if (AppTargetKey.parse(component) == null) {
                 throw HomeConfigException("$context.$COMPONENTS_KEY[$index] has an invalid Android component")
             }
             component
@@ -2115,7 +2114,7 @@ internal class HomeConfigStore(
             context,
             limits.maxComponentCharacters,
         )
-        if (ComponentName.unflattenFromString(provider) == null) {
+        if (AppTargetKey.parse(provider) == null) {
             throw HomeConfigException("$context has an invalid app widget provider")
         }
         return ProviderHomeWidget(
@@ -2643,7 +2642,7 @@ internal class HomeConfigStore(
         if (widget.component.length > limits.maxComponentCharacters) {
             throw HomeConfigException("widget ${widget.id} has an oversized component")
         }
-        if (ComponentName.unflattenFromString(widget.component) == null) {
+        if (AppTargetKey.parse(widget.component) == null) {
             throw HomeConfigException("widget ${widget.id} has an invalid component")
         }
         widget.shortcutId?.let { shortcutId ->
@@ -2666,7 +2665,7 @@ internal class HomeConfigStore(
             if (component.length > limits.maxComponentCharacters) {
                 throw HomeConfigException("widget ${widget.id} has an oversized app group component")
             }
-            if (ComponentName.unflattenFromString(component) == null) {
+            if (AppTargetKey.parse(component) == null) {
                 throw HomeConfigException("widget ${widget.id} has an invalid app group component")
             }
             if (!components.add(component)) {
@@ -2679,7 +2678,7 @@ internal class HomeConfigStore(
         if (widget.provider.length > limits.maxComponentCharacters) {
             throw HomeConfigException("widget ${widget.id} has an oversized app widget provider")
         }
-        if (ComponentName.unflattenFromString(widget.provider) == null) {
+        if (AppTargetKey.parse(widget.provider) == null) {
             throw HomeConfigException("widget ${widget.id} has an invalid app widget provider")
         }
         if (widget.appWidgetID < MINIMUM_APP_WIDGET_ID) {

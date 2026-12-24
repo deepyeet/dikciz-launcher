@@ -420,6 +420,7 @@ class DikcizBackupRestoreTest {
                 source, "frecency-events.json",
                 """{"events":["new"]}""",
             )
+            DikcizBackupRestore.documentStoreOverride = documents
             documents.documents.clear()
             documents.documents += DikcizBackupV3.SearchDocument(
                 "notes", "n1", "NewDoc", "body",

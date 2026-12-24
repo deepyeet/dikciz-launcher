@@ -433,7 +433,6 @@ internal object DikcizBackupV3 {
             LEARNING_KEYS.forEach(frecency::remove)
         }
         stripWidgetState(copy)
-        launcher.optJSONObject("home")?.remove("selectedPageId")
         return copy
     }
 
