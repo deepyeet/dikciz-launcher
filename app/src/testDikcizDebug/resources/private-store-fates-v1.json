@@ -626,6 +626,12 @@
       "name": "history-manifest.json",
       "class": "OUT",
       "note": "pre-restore history presence manifest"
+    },
+    {
+      "location": "filesDir/frecency",
+      "name": "query-prior-v1.json",
+      "class": "OUT",
+      "note": "query prior buckets (E6 AG-W name); pre-ruled OUT, deleted by reset learned history when present"
     }
   ],
   "notStores": [

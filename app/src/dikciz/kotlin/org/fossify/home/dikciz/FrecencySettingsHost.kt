@@ -361,7 +361,7 @@ internal class FrecencySettingsHost(
             semanticID = row.id,
         ) { enabled -> setSwitch(row, enabled) }
 
-        RowKind.INFO -> infoRow(row, configuration)
+        RowKind.INFO -> infoRow(row)
         else -> activity.createSettingsNavRow(
             title = rowTitle(row, configuration),
             subtitle = rowSubtitle(row, configuration),
@@ -370,10 +370,7 @@ internal class FrecencySettingsHost(
         }
     }
 
-    private fun infoRow(
-        row: SettingsRow,
-        configuration: HomeConfiguration,
-    ): View = TextView(activity).apply {
+    private fun infoRow(row: SettingsRow): View = TextView(activity).apply {
         val value = when (row.id) {
             "settings:item:version" ->
                 "${BuildConfig.VERSION_NAME} (${BuildConfig.FLAVOR})"
