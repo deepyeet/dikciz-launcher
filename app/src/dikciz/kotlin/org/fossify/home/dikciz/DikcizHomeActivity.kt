@@ -182,7 +182,7 @@ class DikcizHomeActivity : Activity() {
     }
     private lateinit var bottomChromeRow: LinearLayout
     internal lateinit var dockView: DikcizDockView
-    internal lateinit var topSearchBarView: android.widget.TextView
+    internal var topSearchBarView: android.widget.TextView? = null
     /** Live placed suggestions widgets by widget id (0.68.0). */
     internal val suggestionsWidgetViews =
         mutableMapOf<String, DikcizSuggestionsWidgetView>()

@@ -12,8 +12,9 @@ import org.fossify.home.R
  * it holds no query of its own.
  */
 internal fun DikcizHomeActivity.bindTopSearchBar() {
-    topSearchBarView = findViewById(R.id.dikciz_top_search_bar)
-    topSearchBarView.setOnClickListener {
+    val view: TextView = findViewById(R.id.dikciz_top_search_bar)
+    topSearchBarView = view
+    view.setOnClickListener {
         openAppDrawer("topSearchBar")
     }
 }
@@ -21,13 +22,13 @@ internal fun DikcizHomeActivity.bindTopSearchBar() {
 internal fun DikcizHomeActivity.refreshTopSearchBar(
     chrome: DikcizChromeConfiguration,
 ) {
-    if (!::topSearchBarView.isInitialized) return
+    val view = topSearchBarView ?: return
     val visible = chrome.topSearchBar && !isSafeMode
-    topSearchBarView.visibility =
+    view.visibility =
         if (visible) View.VISIBLE else View.GONE
     if (visible) {
         registerAutomationView(
-            "launcher:top-search-bar", topSearchBarView,
+            "launcher:top-search-bar", view,
         )
     }
 }
