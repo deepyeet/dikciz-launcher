@@ -110,20 +110,34 @@ internal object DikcizBackupV3 {
     private const val MAXIMUM_DOCUMENTS = 10000
     private const val MAXIMUM_HISTORY_FILES = 16
 
-    fun buildPayload(
-        preset: Preset,
-        includesHistory: Boolean,
-        createdAt: Long,
-        archiveUuid: String,
-        sourcePackage: String,
-        sourceVersion: String,
-        configuration: JSONObject,
-        files: JSONArray,
-        history: JSONArray,
-        documents: List<SearchDocument>,
-        manifest: List<DikcizBackupManifest.Entry>,
-        omitted: Omitted,
-    ): JSONObject {
+    data class PayloadInput(
+        val preset: Preset,
+        val includesHistory: Boolean,
+        val createdAt: Long,
+        val archiveUuid: String,
+        val sourcePackage: String,
+        val sourceVersion: String,
+        val configuration: JSONObject,
+        val files: JSONArray,
+        val history: JSONArray,
+        val documents: List<SearchDocument>,
+        val manifest: List<DikcizBackupManifest.Entry>,
+        val omitted: Omitted,
+    )
+
+    fun buildPayload(input: PayloadInput): JSONObject {
+        val preset = input.preset
+        val includesHistory = input.includesHistory
+        val createdAt = input.createdAt
+        val archiveUuid = input.archiveUuid
+        val sourcePackage = input.sourcePackage
+        val sourceVersion = input.sourceVersion
+        val configuration = input.configuration
+        val files = input.files
+        val history = input.history
+        val documents = input.documents
+        val manifest = input.manifest
+        val omitted = input.omitted
         val share = preset == Preset.SHARE
         return JSONObject()
             .put("version", 3)
@@ -628,10 +642,7 @@ internal object DikcizBackupV3 {
             .toByteArray(Charsets.UTF_8)
     }
 
-    fun fullFiles(
-        files: JSONArray,
-        configuration: JSONObject,
-    ): JSONArray {
+    fun fullFiles(files: JSONArray): JSONArray {
         val rows = JSONArray()
         for (index in 0 until files.length()) {
             val row = files.getJSONObject(index)

@@ -13681,9 +13681,11 @@ class DikcizHomeActivity : Activity() {
             startActivityForResult(
                 bindIntent, APP_WIDGET_BIND_REQUEST_CODE,
             )
-        } catch (exception: ActivityNotFoundException) {
+            // detekt: bind UI unavailable; allocated ID is released
+        } catch (ignored: ActivityNotFoundException) {
             discardProviderReconnect()
-        } catch (exception: SecurityException) {
+            // detekt: bind denied; allocated ID is released
+        } catch (ignored: SecurityException) {
             discardProviderReconnect()
         }
     }
@@ -13704,9 +13706,11 @@ class DikcizHomeActivity : Activity() {
                 APP_WIDGET_CONFIGURATION_REQUEST_CODE,
                 null,
             )
-        } catch (exception: ActivityNotFoundException) {
+            // detekt: bind UI unavailable; allocated ID is released
+        } catch (ignored: ActivityNotFoundException) {
             discardProviderReconnect()
-        } catch (exception: SecurityException) {
+            // detekt: bind denied; allocated ID is released
+        } catch (ignored: SecurityException) {
             discardProviderReconnect()
         }
     }

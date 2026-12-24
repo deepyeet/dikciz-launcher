@@ -79,6 +79,7 @@ class DikcizBackupV3Test {
                 ),
         )
         val payload = DikcizBackupV3.buildPayload(
+            DikcizBackupV3.PayloadInput(
             preset = DikcizBackupV3.Preset.FULL,
             includesHistory = true,
             createdAt = 99L,
@@ -100,6 +101,7 @@ class DikcizBackupV3Test {
                 DikcizBackupManifest.Entry("bridges", 2),
             ),
             omitted = DikcizBackupV3.Omitted(1, 2),
+            ),
         )
         val parsed = DikcizBackupV3.parsePayload(
             JSONObject(payload.toString()),
@@ -129,6 +131,7 @@ class DikcizBackupV3Test {
             files(), shareConfig, includeWallpaper = false,
         )
         val payload = DikcizBackupV3.buildPayload(
+            DikcizBackupV3.PayloadInput(
             preset = DikcizBackupV3.Preset.SHARE,
             includesHistory = true,
             createdAt = 1L,
@@ -147,6 +150,7 @@ class DikcizBackupV3Test {
                 DikcizBackupManifest.Entry("bridges", 2),
             ),
             omitted = DikcizBackupV3.Omitted(3, 4),
+            ),
         )
         val text = payload.toString()
         for (marker in listOf(
@@ -226,9 +230,12 @@ class DikcizBackupV3Test {
         }
         // Unknown v3 field refuses.
         val unknown = DikcizBackupV3.buildPayload(
-            DikcizBackupV3.Preset.FULL, false, 1L, "u", "pkg", "1",
-            configuration(), files(), JSONArray(), emptyList(),
-            emptyList(), DikcizBackupV3.Omitted(0, 0),
+            DikcizBackupV3.PayloadInput(
+                DikcizBackupV3.Preset.FULL, false, 1L, "u",
+                "pkg", "1", configuration(), files(),
+                JSONArray(), emptyList(), emptyList(),
+                DikcizBackupV3.Omitted(0, 0),
+            ),
         ).put("surprise", true)
         try {
             DikcizBackupV3.parsePayload(unknown)

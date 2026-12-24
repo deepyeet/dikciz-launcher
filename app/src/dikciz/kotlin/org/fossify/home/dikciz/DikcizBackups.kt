@@ -580,7 +580,7 @@ internal object DikcizBackups {
                     options.includeWallpaper,
                 )
             } else {
-                DikcizBackupV3.fullFiles(rawFiles, configuration)
+                DikcizBackupV3.fullFiles(rawFiles)
             }
             val includeHistory = !share && options.includeHistory
             val (history, historyOmitted) = if (includeHistory) {
@@ -603,6 +603,7 @@ internal object DikcizBackups {
                 DikcizBackupManifest.collect(session.filesDir)
             }
             val payload = DikcizBackupV3.buildPayload(
+                DikcizBackupV3.PayloadInput(
                 preset = options.preset,
                 includesHistory = includeHistory,
                 createdAt = System.currentTimeMillis(),
@@ -615,6 +616,7 @@ internal object DikcizBackups {
                 documents = documents,
                 manifest = manifest,
                 omitted = omitted,
+                ),
             )
             val report = JSONObject()
                 .put("preset", options.preset.wire)
