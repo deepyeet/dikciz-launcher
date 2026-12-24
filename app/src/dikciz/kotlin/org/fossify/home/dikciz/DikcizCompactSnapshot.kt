@@ -11,8 +11,10 @@ import org.json.JSONObject
  * caller. Pure: no Android imports, so every rule is unit-tested
  * over invented trees. The full snapshot stays the source of
  * truth; compact can never show anything the full result for the
- * same caller would not (CS-1), and field text is never written,
- * hashed or measured (CS-3) -- only whether a field has text.
+ * same caller would not (CS-1; spec-required hint/window are the
+ * recorded exception), and field text is never written, hashed
+ * or measured (CS-3) -- a field shows hint, hasText and its
+ * accessibility contentDescription, never its text.
  *
  * [SnapshotNode.text] for an editable node is read exactly once,
  * to derive `hasText`; it never reaches the rendered answer, the
@@ -88,7 +90,12 @@ internal object DikcizCompactSnapshot {
     const val MAX_LABEL_PIECES = 3
     const val FINGERPRINT_HEX_CHARS = 32
     const val TEXT_HASH_HEX_CHARS = 16
-    private const val FINGERPRINT_VERSION = "cfp1"
+    private const val FINGERPRINT_VERSION = "cfp2"
+    const val MAX_WINDOW_CHARS = 80
+    const val MAX_APP_CHARS = 255
+    /** Accessibility compact source caps (captureSnapshot). */
+    const val COMPACT_SOURCE_MAX_NODES = 256
+    const val COMPACT_SOURCE_MAX_DEPTH = 16
     private const val LABEL_SEPARATOR = " · "
 
     /** NFC, trim, whitespace runs (incl. NBSP) to one space. */
@@ -235,11 +242,13 @@ internal object DikcizCompactSnapshot {
         children: Map<Int, List<SnapshotNode>>,
     ): String? {
         val pieces = mutableListOf<String>()
+        val visited = mutableSetOf(node.index)
         val stack = ArrayDeque<SnapshotNode>()
         children[node.index].orEmpty()
             .asReversed().forEach(stack::addLast)
         while (stack.isNotEmpty() && pieces.size < MAX_LABEL_PIECES) {
             val current = stack.removeLast()
+            if (!visited.add(current.index)) continue
             if (!current.visible || current.sensitive ||
                 isUsable(current) || roleOf(current) == CompactRole.FIELD
             ) {
@@ -271,49 +280,139 @@ internal object DikcizCompactSnapshot {
     fun sensitiveOmitted(nodes: List<SnapshotNode>): Boolean =
         nodes.any { it.visible && it.sensitive }
 
+    /** Window title as rendered/fingerprinted: bounded (B2). */
+    fun boundedWindow(window: String?): String? {
+        val raw = window?.ifEmpty { null } ?: return null
+        if (raw.length <= MAX_WINDOW_CHARS) return raw
+        var end = MAX_WINDOW_CHARS
+        if (Character.isHighSurrogate(raw[end - 1])) end -= 1
+        return raw.substring(0, end)
+    }
+
+    /** App/package as rendered/fingerprinted: bounded (B2). */
+    fun boundedApp(app: String?): String? =
+        app?.ifEmpty { null }?.take(MAX_APP_CHARS)
+
     /**
      * Change hint only, never a lock: first 32 hex of SHA-256
-     * over length-prefixed values -- version tag, app, window,
-     * then every element before cutting (role, semanticId,
-     * viewId, full label, description, hint, can, state without
-     * focused, hasText), last sensitiveOmitted. Position, time
-     * and element id are excluded; field content is excluded by
-     * construction (only hasText enters).
+     * over length-prefixed values -- version tag, bounded app,
+     * bounded window, sourceComplete, then the sorted multiset
+     * of per-element tuples (role, semanticId, viewId, full
+     * label, description, hint, can, state without focused,
+     * hasText), last sensitiveOmitted. Order-insensitive (B1):
+     * BFS compact capture and DFS find-act walk of the same
+     * screen hash identically; a pure reorder of identical
+     * elements is "unchanged", consistent with position being
+     * excluded. Null and empty app/window differ. Time, element
+     * id, focus and field content are excluded (only hasText).
      */
     fun fingerprint(
         app: String?,
         window: String?,
         all: List<CompactElement>,
         sensitiveOmitted: Boolean,
+        sourceComplete: Boolean = true,
     ): String {
+        fun tuple(fields: List<String?>): String {
+            val out = StringBuilder()
+            for (value in fields) {
+                if (value == null) {
+                    out.append("-1:;")
+                } else {
+                    val bytes = value.toByteArray(Charsets.UTF_8)
+                    out.append(bytes.size).append(':').append(value)
+                        .append(';')
+                }
+            }
+            return out.toString()
+        }
+        val tuples = all.map { element ->
+            tuple(
+                listOf(
+                    element.role.wire,
+                    element.semanticId,
+                    element.viewId,
+                    element.label,
+                    element.contentDescription,
+                    element.hint,
+                    element.can.map { it.wire }.sorted()
+                        .joinToString(","),
+                    element.state
+                        .filter { it != CompactState.FOCUSED }
+                        .map { it.wire }.sorted().joinToString(","),
+                    element.hasText?.toString(),
+                ),
+            )
+        }.sorted()
         val digest = MessageDigest.getInstance("SHA-256")
         fun field(value: String?) {
-            val bytes = (value ?: "").toByteArray(Charsets.UTF_8)
-            digest.update(bytes.size.toString().toByteArray(Charsets.UTF_8))
-            digest.update(':'.code.toByte())
-            digest.update(bytes)
-            digest.update(';'.code.toByte())
+            digest.update(tuple(listOf(value)).toByteArray(Charsets.UTF_8))
         }
         field(FINGERPRINT_VERSION)
-        field(app)
-        field(window)
+        field(boundedApp(app))
+        field(boundedWindow(window))
+        field(sourceComplete.toString())
         field(all.size.toString())
-        for (element in all) {
-            field(element.role.wire)
-            field(element.semanticId)
-            field(element.viewId)
-            field(element.label)
-            field(element.contentDescription)
-            field(element.hint)
-            field(element.can.map { it.wire }.sorted().joinToString(","))
-            field(
-                element.state.filter { it != CompactState.FOCUSED }
-                    .map { it.wire }.sorted().joinToString(","),
-            )
-            field(element.hasText?.toString())
-        }
+        tuples.forEach { digest.update(it.toByteArray(Charsets.UTF_8)) }
         field(sensitiveOmitted.toString())
         return hex(digest.digest()).take(FINGERPRINT_HEX_CHARS)
+    }
+
+    /**
+     * B1: the accessibility compact source subset of a complete
+     * tree -- BFS order, at most [COMPACT_SOURCE_MAX_NODES]
+     * nodes, depth at most [COMPACT_SOURCE_MAX_DEPTH], exactly
+     * as captureSnapshot collects it -- plus whether that
+     * source was complete. Find-act fingerprints/renders over
+     * this subset so expectFingerprint from a compact snapshot
+     * is comparable even on screens past the compact caps.
+     */
+    fun compactSource(
+        nodes: List<SnapshotNode>,
+    ): Pair<List<SnapshotNode>, Boolean> {
+        if (nodes.isEmpty()) return nodes to true
+        val children = HashMap<Int, MutableList<SnapshotNode>>()
+        for (node in nodes) {
+            node.parent?.let { parent ->
+                children.getOrPut(parent) { mutableListOf() }.add(node)
+            }
+        }
+        val root = nodes.firstOrNull { it.parent == null }
+            ?: return nodes to true
+        val kept = mutableListOf<SnapshotNode>()
+        var truncated = false
+        val queue = ArrayDeque<Pair<SnapshotNode, Int>>()
+        queue.addLast(root to 0)
+        val seen = mutableSetOf<Int>()
+        while (queue.isNotEmpty()) {
+            if (kept.size >= COMPACT_SOURCE_MAX_NODES) {
+                truncated = true
+                break
+            }
+            val (node, depth) = queue.removeFirst()
+            if (!seen.add(node.index)) continue
+            kept += node
+            val kids = children[node.index].orEmpty()
+            if (depth >= COMPACT_SOURCE_MAX_DEPTH) {
+                if (kids.isNotEmpty()) truncated = true
+                continue
+            }
+            kids.forEach { queue.addLast(it to depth + 1) }
+        }
+        return kept to !truncated
+    }
+
+    /** Fingerprint comparable with a compact snapshot (B1). */
+    fun compactFingerprint(
+        app: String?,
+        window: String?,
+        nodes: List<SnapshotNode>,
+    ): String {
+        val (source, complete) = compactSource(nodes)
+        return fingerprint(
+            app, window, elements(source, app),
+            sensitiveOmitted(source), sourceComplete = complete,
+        )
     }
 
     /** First 16 hex of SHA-256 over the full normalized value. */
@@ -342,20 +441,31 @@ internal object DikcizCompactSnapshot {
         sourceComplete: Boolean,
         sinceFingerprint: String? = null,
     ): JSONObject {
-        val all = elements(nodes, app)
+        // B2: render defends the whole-answer cap for arbitrary
+        // app/window inputs; fingerprint covers the bounded
+        // values actually rendered.
+        val boundedApp = boundedApp(app)
+        val boundedWindow = boundedWindow(window)
+        val all = elements(nodes, boundedApp)
         val omittedSensitive = sensitiveOmitted(nodes)
-        val print = fingerprint(app, window, all, omittedSensitive)
+        val print = fingerprint(
+            boundedApp, boundedWindow, all, omittedSensitive,
+            sourceComplete = sourceComplete,
+        )
         if (sinceFingerprint != null && sinceFingerprint == print) {
             return JSONObject()
                 .put("compact", true)
                 .put("unchanged", true)
-                .put("foregroundPackage", app ?: JSONObject.NULL)
+                .put("foregroundPackage", boundedApp ?: JSONObject.NULL)
                 .put("fingerprint", print)
         }
-        val kept = trim(app, window, print, all, omittedSensitive, sourceComplete)
-        return answer(
-            app, window, print, kept, all.size - kept.size,
+        val kept = trim(
+            boundedApp, boundedWindow, print, all,
             omittedSensitive, sourceComplete,
+        )
+        return answer(
+            boundedApp, boundedWindow, print, kept,
+            all.size - kept.size, omittedSensitive, sourceComplete,
         )
     }
 
@@ -474,7 +584,9 @@ internal object DikcizCompactSnapshot {
             if (full != null) out.put("textHash", textHash(full))
         }
         element.hint?.let { hint ->
-            out.put("hint", cutText(hint).first)
+            val (text, wasCut) = cutText(hint)
+            out.put("hint", text)
+            if (wasCut) out.put("hintCut", true)
         }
         if (element.can.isNotEmpty()) {
             out.put(
@@ -527,6 +639,18 @@ internal object DikcizCompactSnapshot {
                     semanticId == "policy:redacted" ||
                     semanticId == "launcher:hiddenApp:redacted"
                 )
+            // Dock/suggestion labels redact to null text+desc
+            // under an opaque slot ID; announce via
+            // sensitiveOmitted instead of a blank element (B5).
+            val blankDockSlot = semanticId != null &&
+                (semanticId.startsWith("launcher:dock:") ||
+                    semanticId.startsWith("launcher:suggestion:") ||
+                    semanticId.startsWith(
+                        "launcher:drawerSuggestion:",
+                    )) &&
+                text == null &&
+                (node.isNull("contentDescription") ||
+                    node.optString("contentDescription").isEmpty())
             SnapshotNode(
                 index = position,
                 parent = null,
@@ -550,11 +674,24 @@ internal object DikcizCompactSnapshot {
                 checked = node.optBoolean("checked"),
                 selected = false,
                 focused = false,
-                sensitive = redactedId || (editable && text == null),
+                sensitive = redactedId || blankDockSlot ||
+                    (editable && text == null),
                 visible = node.optBoolean("visible", true),
             )
         }
     }
+
+    /**
+     * Snapshot dispatch branch shared by both snapshot tools
+     * (B4 golden): without compact:true the full answer is
+     * returned untouched, byte for byte (CS-2).
+     */
+    fun snapshotAnswer(
+        request: JSONObject,
+        full: () -> JSONObject,
+        compact: () -> JSONObject,
+    ): JSONObject =
+        if (request.optBoolean("compact")) compact() else full()
 
     /**
      * Validate compact/sinceFingerprint arguments. Called only
@@ -562,7 +699,10 @@ internal object DikcizCompactSnapshot {
      * validation order. Returns (compact, sinceFingerprint).
      */
     fun validateArgs(request: JSONObject): Pair<Boolean, String?> {
+        // Explicit JSON null counts as absent: clients that
+        // serialize optional fields as null keep working (B4).
         val compactValue = request.opt("compact")
+            .takeUnless { it == JSONObject.NULL }
         if (compactValue != null && compactValue !is Boolean) {
             throw DikcizAutomationRequestException(
                 "validation_failed", "compact must be a boolean",
@@ -570,6 +710,7 @@ internal object DikcizCompactSnapshot {
         }
         val compact = compactValue == true
         val since = request.opt("sinceFingerprint")
+            .takeUnless { it == JSONObject.NULL }
         if (since == null) return compact to null
         if (!compact) {
             throw DikcizAutomationRequestException(

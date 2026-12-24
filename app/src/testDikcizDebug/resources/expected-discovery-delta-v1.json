@@ -15,6 +15,13 @@
     "frecency_sequence.failureSnapshot",
     "frecency_sequence step findAct",
     "frecency_sequence result checkpoints",
-    "frecency_sequence result lastActionVerified"
+    "frecency_sequence result lastActionVerified",
+    "compact element hintCut"
+  ],
+  "descriptions": [
+    "frecency_snapshot",
+    "frecency_accessibility_snapshot",
+    "frecency_sequence",
+    "frecency_find_act"
   ]
 }

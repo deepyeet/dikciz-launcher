@@ -182,9 +182,11 @@ internal object DikcizFindAct {
             }
             val all = DikcizCompactSnapshot.elements(first.nodes, first.app)
             if (request.expectFingerprint != null) {
-                val print = DikcizCompactSnapshot.fingerprint(
-                    first.app, first.window, all,
-                    DikcizCompactSnapshot.sensitiveOmitted(first.nodes),
+                // B1: comparable with the compact snapshot the
+                // caller took it from (same capped BFS source,
+                // order-insensitive fingerprint).
+                val print = DikcizCompactSnapshot.compactFingerprint(
+                    first.app, first.window, first.nodes,
                 )
                 if (print != request.expectFingerprint) {
                     status = "changed"
@@ -348,10 +350,13 @@ internal object DikcizFindAct {
             b.state.filter { it != CompactState.FOCUSED }.toSet() &&
             a.hasText == b.hasText
 
-    private fun compactOf(read: FindTreeRead.Complete): JSONObject =
-        DikcizCompactSnapshot.render(
-            read.app, read.window, read.nodes, sourceComplete = true,
+    private fun compactOf(read: FindTreeRead.Complete): JSONObject {
+        val (source, complete) =
+            DikcizCompactSnapshot.compactSource(read.nodes)
+        return DikcizCompactSnapshot.render(
+            read.app, read.window, source, sourceComplete = complete,
         )
+    }
 
     private fun result(
         request: FindActRequest,

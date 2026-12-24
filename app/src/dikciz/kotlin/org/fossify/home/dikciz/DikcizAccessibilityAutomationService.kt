@@ -796,6 +796,31 @@ internal object DikcizAccessibilityAutomation {
     }
 
     /**
+     * B2: window title read before the capture walk (not a
+     * second reading after it), bounded to 80 chars and dropped
+     * when it references a hidden app the caller may not see.
+     */
+    private fun boundedWindowTitle(
+        activeService: DikcizAccessibilityAutomationService,
+        root: AccessibilityNodeInfo,
+        redactHidden: Boolean,
+    ): String? {
+        val title = runCatching {
+            activeService.windows
+                .firstOrNull { it.id == root.windowId }
+                ?.title?.toString()
+        }.getOrNull()?.ifEmpty { null } ?: return null
+        if (redactHidden &&
+            isDikcizPackage(root.packageName?.toString()) &&
+            hiddenAppTexts.isNotEmpty() &&
+            dikcizTextReferencesHidden(listOf(title), hiddenAppTexts)
+        ) {
+            return null
+        }
+        return DikcizCompactSnapshot.boundedWindow(title)
+    }
+
+    /**
      * PA3 compact accessibility snapshot: the same capture walk,
      * cap and redaction as [snapshot] for the same caller (CS-1),
      * rendered capped with no field content. The full JSON is
@@ -827,15 +852,13 @@ internal object DikcizAccessibilityAutomation {
                 MESSAGE_SNAPSHOT_LIMIT,
             )
         }
+        val windowTitle = boundedWindowTitle(
+            activeService, root, redactHidden,
+        )
         val collected = mutableListOf<SnapshotNode>()
         val full = captureSnapshot(
             root, redactDock, redactAgentCards, redactHidden, collected,
         )
-        val windowTitle = runCatching {
-            activeService.windows
-                .firstOrNull { it.id == root.windowId }
-                ?.title?.toString()
-        }.getOrNull()?.ifEmpty { null }
         return DikcizCompactSnapshot.render(
             app = root.packageName?.toString()?.ifEmpty { null },
             window = windowTitle,
@@ -885,6 +908,9 @@ internal object DikcizAccessibilityAutomation {
         } else {
             null
         }
+        val windowTitle = boundedWindowTitle(
+            activeService, root, redactHidden,
+        )
         val nodes = mutableListOf<SnapshotNode>()
         val handles = mutableMapOf<Int, String>()
         val stack = ArrayDeque<AccessibilityPendingNode>()
@@ -950,11 +976,6 @@ internal object DikcizAccessibilityAutomation {
                 }
             children.asReversed().forEach(stack::addLast)
         }
-        val windowTitle = runCatching {
-            activeService.windows
-                .firstOrNull { it.id == root.windowId }
-                ?.title?.toString()
-        }.getOrNull()?.ifEmpty { null }
         return FindTreeRead.Complete(
             app = root.packageName?.toString()?.ifEmpty { null },
             window = windowTitle,
@@ -2095,10 +2116,13 @@ internal object DikcizAccessibilityAutomation {
 
     /**
      * Compact/find-act node view of one captured node. Redacted
-     * and password nodes are sensitive and carry no text or
-     * description; a non-sensitive field's text is carried only
-     * so the pure layer can derive hasText -- it is never
-     * rendered, hashed or matched.
+     * and password nodes are sensitive and carry no text,
+     * description or hint. Text/description are bounded to the
+     * full document's 512 chars (B3) so compact hashes and
+     * fingerprints never cover characters the full answer for
+     * the same caller did not show; a non-sensitive field's
+     * text is carried only so the pure layer can derive
+     * hasText -- it is never rendered, hashed or matched.
      */
     private fun AccessibilityNodeInfo.toSnapshotNode(
         index: Int,
@@ -2110,15 +2134,27 @@ internal object DikcizAccessibilityAutomation {
             index = index,
             parent = parent,
             semanticId = null,
-            viewId = viewIdResourceName,
-            className = className?.toString(),
-            text = if (sensitive) null else text?.toString(),
-            contentDescription = if (redacted) {
+            viewId = viewIdResourceName
+                ?.take(MAXIMUM_METADATA_CHARACTERS),
+            className = className?.toString()
+                ?.take(MAXIMUM_METADATA_CHARACTERS),
+            text = if (sensitive) {
+                null
+            } else {
+                text?.toString()?.take(MAXIMUM_METADATA_CHARACTERS)
+            },
+            contentDescription = if (sensitive) {
                 null
             } else {
                 contentDescription?.toString()
+                    ?.take(MAXIMUM_METADATA_CHARACTERS)
             },
-            hint = hintText?.toString(),
+            hint = if (sensitive) {
+                null
+            } else {
+                hintText?.toString()
+                    ?.take(MAXIMUM_METADATA_CHARACTERS)
+            },
             showingHint = isShowingHintText,
             clickable = isClickable,
             longClickable = isLongClickable,

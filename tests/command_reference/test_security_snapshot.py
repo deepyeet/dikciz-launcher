@@ -68,6 +68,27 @@ def test_registry_covers_every_documented_command_type():
     assert len(documented) == 195
     assert documented | expected_types == set(BY_TYPE)
     assert len(CELLS) == 350 + len(expected_types)
+    # B7: tools/fields/descriptions in the delta are asserted
+    # against the MCP registration source, so a typo or a
+    # missing field fails here instead of at capture. Tool
+    # description changes diff in tools/list too, so every
+    # changed-description tool must be listed.
+    mcp = (ROOT / "app/src/dikciz/kotlin/org/fossify/home/dikciz"
+           / "DikcizMcpControlPlane.kt").read_text()
+    for tool in delta["tools"] + delta["descriptions"]:
+        assert f'"{tool}"' in mcp, tool
+    for field in delta["fields"]:
+        tool, _, rest = field.partition(".")
+        if not rest:
+            tool, _, rest = field.partition(" ")
+        assert tool in mcp, field
+        token = rest.split()[-1]
+        assert token in mcp or token in (
+            ROOT / "app/src/dikciz/kotlin/org/fossify/home/dikciz"
+            / "DikcizCompactSnapshot.kt").read_text(), field
+    # Both snapshot schemas expose compact/sinceFingerprint.
+    assert mcp.count("compactArgument()") >= 3
+    assert mcp.count("sinceFingerprintArgument()") >= 3
 
 
 def test_partition_disjoint():

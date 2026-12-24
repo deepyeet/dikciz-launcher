@@ -597,24 +597,18 @@ internal fun DikcizHomeActivity.executeAutomationCommand(command: DikcizAutomati
             )
             .put(DikcizDeviceInspection.KEY_INSTANCE_ID, DikcizControlPlaneRuntime.runtimeInstanceId)
         DikcizAutomationControlPlane.TYPE_ACCESSIBILITY_SNAPSHOT ->
-            if (command.request.optBoolean(
-                    DikcizAutomationControlPlane.KEY_COMPACT,
-                )
-            ) {
-                compactAccessibilitySnapshot(command)
-            } else {
-                accessibilitySnapshot()
-            }
+            DikcizCompactSnapshot.snapshotAnswer(
+                command.request,
+                full = { accessibilitySnapshot() },
+                compact = { compactAccessibilitySnapshot(command) },
+            )
         DikcizAutomationControlPlane.TYPE_ACCESSIBILITY_ACTION -> accessibilityAction(command)
         DikcizAutomationControlPlane.TYPE_SNAPSHOT ->
-            if (command.request.optBoolean(
-                    DikcizAutomationControlPlane.KEY_COMPACT,
-                )
-            ) {
-                compactSemanticSnapshot(command)
-            } else {
-                automationSnapshot()
-            }
+            DikcizCompactSnapshot.snapshotAnswer(
+                command.request,
+                full = { automationSnapshot() },
+                compact = { compactSemanticSnapshot(command) },
+            )
         DikcizAutomationControlPlane.TYPE_UI_DUMP -> automationSnapshot()
 
         DikcizAutomationControlPlane.TYPE_CONFIG_GET -> automationConfigurationDocument()

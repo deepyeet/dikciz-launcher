@@ -706,4 +706,223 @@ class DikcizCompactSnapshotTest {
             DikcizCompactSnapshot.validateArgs(JSONObject()),
         )
     }
+
+    @Test
+    fun fingerprintComparableAcrossBfsAndDfsAndCaps() {
+        // B1: one nested tree; compact capture collects BFS
+        // (capped), find-act walks DFS (complete). The compact
+        // fingerprint and find-act's compactFingerprint over the
+        // DFS list must agree, including past the 256 cap.
+        // Tree: root -> 30 containers -> 30 buttons each.
+        val dfs = mutableListOf<SnapshotNode>()
+        dfs += node(0)
+        var next = 1
+        for (container in 0 until 30) {
+            val containerIndex = next++
+            dfs += node(containerIndex, parent = 0)
+            for (button in 0 until 30) {
+                dfs += node(
+                    next++, parent = containerIndex,
+                    text = "B$container-$button", clickable = true,
+                )
+            }
+        }
+        // Compact side: BFS subset, rendered as capture does.
+        val (source, complete) =
+            DikcizCompactSnapshot.compactSource(dfs)
+        assertEquals(256, source.size)
+        assertFalse(complete)
+        val compactPrint = render(
+            source, sourceComplete = complete,
+        ).getString("fingerprint")
+        // Find-act side: complete DFS list.
+        assertEquals(
+            compactPrint,
+            DikcizCompactSnapshot.compactFingerprint(
+                "com.example.messenger", "Chats", dfs,
+            ),
+        )
+        // Order-insensitive even without the subset: shuffled
+        // elements hash identically; duplicates still count.
+        val elements = DikcizCompactSnapshot.elements(source, null)
+        assertEquals(
+            DikcizCompactSnapshot.fingerprint(
+                "a", "w", elements, false,
+            ),
+            DikcizCompactSnapshot.fingerprint(
+                "a", "w", elements.reversed(), false,
+            ),
+        )
+        assertNotEquals(
+            DikcizCompactSnapshot.fingerprint(
+                "a", "w", elements, false,
+            ),
+            DikcizCompactSnapshot.fingerprint(
+                "a", "w", elements + elements.first(), false,
+            ),
+        )
+        // sourceComplete and null-vs-empty window are tracked.
+        assertNotEquals(
+            DikcizCompactSnapshot.fingerprint(
+                "a", null, elements, false, sourceComplete = true,
+            ),
+            DikcizCompactSnapshot.fingerprint(
+                "a", "", elements, false, sourceComplete = true,
+            ),
+        )
+        assertNotEquals(
+            DikcizCompactSnapshot.fingerprint(
+                "a", "w", elements, false, sourceComplete = true,
+            ),
+            DikcizCompactSnapshot.fingerprint(
+                "a", "w", elements, false, sourceComplete = false,
+            ),
+        )
+    }
+
+    @Test
+    fun oversizedWindowAndAppStayWithinCap() {
+        // B2: render defends the 8,192-byte cap for arbitrary
+        // app/window inputs and bounds the rendered window.
+        val answer = render(
+            listOf(node(0, text = "Send", clickable = true)),
+            app = "a".repeat(5_000),
+            window = "w".repeat(20_000),
+        )
+        assertTrue(
+            answer.toString().toByteArray(Charsets.UTF_8).size <=
+                DikcizCompactSnapshot.MAX_BYTES,
+        )
+        assertEquals(80, answer.getString("window").length)
+        assertEquals(
+            255, answer.getString("foregroundPackage").length,
+        )
+        // Fingerprint is over the bounded values: an even
+        // longer title with the same 80-char head is unchanged.
+        val again = render(
+            listOf(node(0, text = "Send", clickable = true)),
+            app = "a".repeat(9_000),
+            window = "w".repeat(30_000),
+            since = answer.getString("fingerprint"),
+        )
+        assertTrue(again.getBoolean("unchanged"))
+    }
+
+    @Test
+    fun hintCutAnnouncedAndBlankDockSlotSensitive() {
+        // B5: hint cut carries hintCut; blank dock slot in the
+        // semantic adapter announces sensitiveOmitted.
+        val answer = render(
+            listOf(
+                node(
+                    0, className = "android.widget.EditText",
+                    hint = "h".repeat(200), editable = true,
+                    clickable = true,
+                ),
+            ),
+        )
+        val field = elementsOf(answer).single()
+        assertEquals(80, field.getString("hint").length)
+        assertTrue(field.getBoolean("hintCut"))
+
+        val snapshot = JSONObject().put(
+            "nodes",
+            JSONArray().put(
+                JSONObject()
+                    .put("semanticId", "launcher:dock:0")
+                    .put("role", "button")
+                    .put("className", "android.widget.ImageView")
+                    .put("enabled", true)
+                    .put("checked", JSONObject.NULL)
+                    .put("clickable", true)
+                    .put("visible", true)
+                    .put("contentDescription", JSONObject.NULL)
+                    .put("text", JSONObject.NULL),
+            ),
+        )
+        val semantic = DikcizCompactSnapshot.render(
+            "eu.psyb0t.dikciz.launcher", "page-1",
+            DikcizCompactSnapshot.semanticNodes(snapshot), true,
+        )
+        assertTrue(semantic.getBoolean("sensitiveOmitted"))
+        assertEquals(0, elementsOf(semantic).size)
+    }
+
+    @Test
+    fun nonCompactGoldenByteIdenticalBothTools() {
+        // B4 / CS-2 golden: without compact:true (absent,
+        // false, or explicit null) both snapshot tools return
+        // the invented full document byte for byte and never
+        // take the compact branch.
+        val fullAccessibility = JSONObject()
+            .put("nodeCount", 2)
+            .put("packageName", "com.example.messenger")
+            .put("snapshotId", "snap-1")
+            .put("truncated", false)
+            .put("filtered", false)
+            .put("windowId", 7)
+            .put(
+                "nodes",
+                JSONArray()
+                    .put(JSONObject().put("nodeId", "0").put("text", "Chats"))
+                    .put(JSONObject().put("nodeId", "0.0").put("text", "Send")),
+            )
+        val fullSemantic = JSONObject()
+            .put("screen", "home")
+            .put("selectedPageId", "page-1")
+            .put(
+                "nodes",
+                JSONArray().put(
+                    JSONObject()
+                        .put("semanticId", "launcher:page-search")
+                        .put("text", "Search"),
+                ),
+            )
+        for (request in listOf(
+            JSONObject(),
+            JSONObject().put("compact", false),
+            JSONObject().put("compact", JSONObject.NULL),
+            JSONObject()
+                .put("compact", JSONObject.NULL)
+                .put("sinceFingerprint", JSONObject.NULL),
+        )) {
+            assertEquals(
+                false to null,
+                DikcizCompactSnapshot.validateArgs(request),
+            )
+            for (full in listOf(fullAccessibility, fullSemantic)) {
+                var compactTaken = false
+                val answer = DikcizCompactSnapshot.snapshotAnswer(
+                    request,
+                    full = { JSONObject(full.toString()) },
+                    compact = {
+                        compactTaken = true
+                        JSONObject()
+                    },
+                )
+                assertFalse(compactTaken)
+                assertEquals(full.toString(), answer.toString())
+            }
+        }
+        // compact:true takes the compact branch.
+        var compactTaken = false
+        DikcizCompactSnapshot.snapshotAnswer(
+            JSONObject().put("compact", true),
+            full = { JSONObject() },
+            compact = {
+                compactTaken = true
+                JSONObject()
+            },
+        )
+        assertTrue(compactTaken)
+        // Recorded CS-2 exception (IF-06): _fields projection
+        // of a non-compact accessibility snapshot always keeps
+        // truncated, a key the full answer already had.
+        val projected = DikcizFieldProjection.project(
+            JSONObject(fullAccessibility.toString()),
+            listOf("nodeCount"),
+        )
+        assertTrue(projected.has("truncated"))
+        assertTrue(projected.getBoolean("_projected"))
+    }
 }
