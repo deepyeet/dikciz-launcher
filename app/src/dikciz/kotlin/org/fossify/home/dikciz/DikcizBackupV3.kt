@@ -302,6 +302,7 @@ internal object DikcizBackupV3 {
 
     fun decodeBase64(value: String): ByteArray = try {
         Base64.getMimeDecoder().decode(value)
+        // detekt: malformed base64 refuses the archive
     } catch (ignored: IllegalArgumentException) {
         DikcizNativeCommands.invalid("Invalid backup file bytes")
     }

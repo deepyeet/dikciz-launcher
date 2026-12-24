@@ -233,6 +233,7 @@ class DikcizBackupV3Test {
         try {
             DikcizBackupV3.parsePayload(unknown)
             fail("unknown v3 field must be refused")
+            // detekt: expected refusal asserted by reaching catch
         } catch (expected: DikcizAutomationRequestException) {
             // expected
         }
@@ -339,6 +340,7 @@ class DikcizBackupV3Test {
             try {
                 DikcizBackupManifest.parse(JSONArray(bad))
                 fail("manifest must refuse $bad")
+                // detekt: expected refusal asserted by reaching catch
             } catch (expected: DikcizAutomationRequestException) {
                 // expected
             }
@@ -399,6 +401,7 @@ class DikcizBackupV3Test {
                 sealed, "wrong horse battery!".toCharArray(),
             )
             fail("wrong passphrase must fail")
+            // detekt: expected refusal asserted by reaching catch
         } catch (expected: DikcizAutomationRequestException) {
             // expected
         }
@@ -408,6 +411,7 @@ class DikcizBackupV3Test {
         try {
             DikcizBackupCodec.decrypt(flipped, password)
             fail("bit flip must fail")
+            // detekt: expected refusal asserted by reaching catch
         } catch (expected: DikcizAutomationRequestException) {
             // expected
         }
@@ -416,6 +420,7 @@ class DikcizBackupV3Test {
                 sealed.copyOf(sealed.size / 2), password,
             )
             fail("truncated archive must fail")
+            // detekt: expected refusal asserted by reaching catch
         } catch (expected: DikcizAutomationRequestException) {
             // expected
         }

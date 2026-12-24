@@ -451,6 +451,7 @@ class DikcizBackupRestoreTest {
                     JSONObject().put("replaceHistory", true),
                 )
                 fail("crash at $point must propagate")
+                // detekt: simulated crash asserted by reaching catch
             } catch (expected: SimulatedCrash) {
                 // process death simulated
             } finally {

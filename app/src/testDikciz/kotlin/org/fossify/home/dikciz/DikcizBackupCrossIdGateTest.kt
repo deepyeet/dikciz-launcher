@@ -399,6 +399,7 @@ class DikcizBackupCrossIdGateTest {
                     .put("passphrase", "wrong passphrase!!"),
             )
             fail("wrong passphrase must fail")
+            // detekt: expected refusal asserted by reaching catch
         } catch (expected: DikcizAutomationRequestException) {
             // expected
         }
@@ -417,6 +418,7 @@ class DikcizBackupCrossIdGateTest {
                     .put("passphrase", PASSPHRASE),
             )
             fail("bit flip must fail")
+            // detekt: expected refusal asserted by reaching catch
         } catch (expected: DikcizAutomationRequestException) {
             // expected
         }

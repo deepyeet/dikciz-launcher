@@ -56,6 +56,7 @@ internal object DikcizBackupCodec {
                 bytes.copyOfRange(MAGIC.size, MAGIC.size + SALT_BYTES),
                 bytes.copyOfRange(MAGIC.size + SALT_BYTES, offset),
             ).doFinal(bytes, offset, bytes.size - offset)
+            // detekt: auth failure is reported uniformly; detail would aid probing
         } catch (ignored: java.security.GeneralSecurityException) {
             DikcizNativeCommands.failure(
                 "backup_decryption_failed",

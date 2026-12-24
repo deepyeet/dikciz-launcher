@@ -139,9 +139,7 @@
       "location": "filesDir",
       "name": "app-graph-v1.json",
       "class": "HISTORY",
-      "future": true,
-      "reviewBy": "2027-06-30",
-      "note": "arrives with AG-W"
+      "note": "HISTORY class; file arrives with AG-W, name already referenced by backup v3"
     },
     {
       "location": "filesDir/control",
@@ -604,6 +602,24 @@
       "name": "root",
       "class": "OUT",
       "note": "restore staging root"
+    },
+    {
+      "location": "filesDir/backup-work",
+      "name": "v3.json",
+      "class": "OUT",
+      "note": "staged v3 sections for crash-safe restore"
+    },
+    {
+      "location": "filesDir/backup-work/rollback",
+      "name": "history",
+      "class": "OUT",
+      "note": "pre-restore history snapshot"
+    },
+    {
+      "location": "filesDir/backup-work/rollback",
+      "name": "history-manifest.json",
+      "class": "OUT",
+      "note": "pre-restore history presence manifest"
     }
   ],
   "notStores": [
