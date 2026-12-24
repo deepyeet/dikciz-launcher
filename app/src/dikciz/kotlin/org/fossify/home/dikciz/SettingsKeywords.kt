@@ -47,8 +47,7 @@ internal object SettingsKeywords {
         "settings:logging" to "logs logging retention",
         "settings:reset" to "reset erase factory start over",
         "settings:safe-mode" to "safe mode restart recovery",
-        "settings:screen:learned" to
-            "learn history pinned demoted forget",
+        "settings:screen:learned" to "learn",
         "settings:item:reset-learned" to "forget clear history learn",
         "settings:item:usage-access" to "usage access permission recency",
         "settings:item:dynamic-frequent" to "frequent dynamic widget",
