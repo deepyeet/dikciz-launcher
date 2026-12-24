@@ -48,7 +48,8 @@ internal class DikcizBackupSettings(
         views["backups:preset-full"] = presetFull
         views["backups:preset-share"] = presetShare
         val includeHistory = CheckBox(context).apply {
-            text = "Include usage history"
+            text = "Include usage history: what you open " +
+                "and when, and which apps follow each other"
             isChecked = true
         }
         form.addView(includeHistory)

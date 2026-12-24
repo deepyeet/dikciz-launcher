@@ -84,7 +84,9 @@ internal object DikcizBackupV3 {
         "pins", "boosts", "exclusions", "hidden", "archived",
         "tempPins", "demotions", "dontLearn", "aliases", "tags",
         "notes", "smartGroups", "savedSearches",
-        "negativeSignals", "freezeStartedAtEpochMilliseconds",
+        "negativeSignals", "graphSearchEnabled",
+        "queryPriorEnabled", "graphSurfacesEnabled",
+        "freezeStartedAtEpochMilliseconds",
         "freezeUntilEpochMilliseconds", "freezeLabel",
         "unlockPageRules",
     )

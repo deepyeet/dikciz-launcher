@@ -241,6 +241,79 @@ class DikcizSurfCfgTest {
         )
     }
 
+
+    @Test
+    fun learningSwitchesNotInProfileThemeOrStarter() {
+        // F4: profile capture/switch and theme copy do
+        // not carry or change the AG-W switches; the
+        // starter defaults them off.
+        val on = DikcizFrecencyConfiguration(
+            graphSearchEnabled = true,
+            queryPriorEnabled = true,
+            graphSurfacesEnabled = true,
+        )
+        val configuration = configuration(
+            frecency = on,
+            profiles = DikcizProfilesConfiguration(
+                activeProfileId = "work",
+                profiles = listOf(
+                    DikcizLayoutProfile(
+                        id = "work", title = "work",
+                        pageIds = listOf("home"),
+                        homePageId = "home",
+                        selectedPageId = "home",
+                    ),
+                    DikcizLayoutProfile(
+                        id = "home", title = "home",
+                        pageIds = listOf("home"),
+                        homePageId = "home",
+                        selectedPageId = "home",
+                    ),
+                ),
+            ),
+        )
+        val captured = DikcizProfiles.captureCurrent(
+            configuration, "desk", "Desk",
+        )
+        assertFalse(
+            captured.toJson().toString()
+                .contains("graphSearchEnabled"),
+        )
+        assertFalse(
+            captured.toJson().toString()
+                .contains("queryPriorEnabled"),
+        )
+        assertFalse(
+            captured.toJson().toString()
+                .contains("graphSurfacesEnabled"),
+        )
+        val switched = DikcizProfiles.applySwitch(
+            configuration, "home",
+        ) ?: error("profile switch must resolve")
+        assertEquals(on, switched.frecency)
+        val themed = configuration.applyTheme(
+            DikcizTheme(
+                id = "test", title = "Test",
+                launcherBackground =
+                    DikcizLauncherBackground(),
+                widgetStyle = DikcizStyle(),
+            ),
+        )
+        assertEquals(on, themed.frecency)
+        val starter = DikcizStarter.applyFreshStarter(
+            configuration(),
+        )
+        assertFalse(starter.frecency.graphSearchEnabled)
+        assertFalse(starter.frecency.queryPriorEnabled)
+        assertFalse(starter.frecency.graphSurfacesEnabled)
+        val starterJson = with(DikcizFrecencyCodec) {
+            starter.frecency.toJson()
+        }
+        assertFalse(starterJson.has("graphSearchEnabled"))
+        assertFalse(starterJson.has("queryPriorEnabled"))
+        assertFalse(starterJson.has("graphSurfacesEnabled"))
+    }
+
     @Test
     fun dockReasonIconSizeFollowsShowReasons() {
         val entry = DikcizSurfaceCoordinator.PlanEntry(

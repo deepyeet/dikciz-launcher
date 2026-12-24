@@ -222,6 +222,57 @@ class DikcizBackupV3Test {
         )
     }
 
+
+    @Test
+    fun learningSwitchesDoNotTravelInShareButDoInFull() {
+        // F4 / IF-13: all three on.
+        val source = configuration()
+        val frecency = source.getJSONObject("launcher")
+            .getJSONObject("frecency")
+        frecency.put("graphSearchEnabled", true)
+        frecency.put("queryPriorEnabled", true)
+        frecency.put("graphSurfacesEnabled", true)
+        val keys = listOf(
+            "graphSearchEnabled", "queryPriorEnabled",
+            "graphSurfacesEnabled",
+        )
+        val share = DikcizBackupV3.shareConfiguration(source)
+        keys.forEach { key ->
+            assertFalse(key, share.toString().contains(key))
+        }
+        val full = DikcizBackupV3.fullConfiguration(source)
+        val fullFrecency = full.getJSONObject("launcher")
+            .getJSONObject("frecency")
+        keys.forEach { key ->
+            assertTrue(key, fullFrecency.getBoolean(key))
+        }
+        // Shared layout from a switches-on phone changes
+        // nothing here: recipient's own values survive,
+        // in both directions.
+        val liveOn = configuration()
+        val liveFrecency = liveOn.getJSONObject("launcher")
+            .getJSONObject("frecency")
+        keys.forEach { liveFrecency.put(it, true) }
+        val mergedOn = DikcizBackupV3.mergeLiveLearning(
+            liveOn, share,
+        ).getJSONObject("launcher")
+            .getJSONObject("frecency")
+        keys.forEach { key ->
+            assertTrue(key, mergedOn.getBoolean(key))
+        }
+        val mergedOff = DikcizBackupV3.mergeLiveLearning(
+            configuration(), share,
+        ).getJSONObject("launcher")
+            .getJSONObject("frecency")
+        keys.forEach { key ->
+            assertFalse(key, mergedOff.has(key))
+        }
+        // Even a hostile share staged config carrying
+        // the keys cannot switch learning on here when
+        // live values are off/absent is covered by the
+        // allowlist above; merge only takes live values.
+    }
+
     @Test
     fun shareRestoreMergesLiveLearningBack() {
         val live = configuration()
