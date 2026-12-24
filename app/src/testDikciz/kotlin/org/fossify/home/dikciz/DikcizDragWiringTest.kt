@@ -1,5 +1,7 @@
 package org.fossify.home.dikciz
 
+import android.view.MotionEvent
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -128,5 +130,79 @@ class DikcizDragWiringTest {
             "DikcizDragController.kt", "beginExternalDrag",
         )
         assertTrue(begin.contains("transferDragSession"))
+    }
+
+    @Test
+    fun popupShortcutDragKeepsWindowAndOwnsStream() {
+        // B3: drag start hides the popup, never dismisses
+        // it; dismissal happens after the drop, restore
+        // after a cancel; activity dispatch never consumes
+        // a source-owned stream; detach cancels a stuck
+        // drag instead of leaving it for the next tap.
+        val host = source("AppMenuHost.kt")
+        val install = host.substring(
+            host.indexOf("onShortcutDragInstall"),
+        )
+        val installBlock = install.substring(
+            0, install.indexOf("override fun onQuickAction"),
+        )
+        assertTrue(installBlock.contains("ownsTouchStream = true"))
+        assertTrue(installBlock.contains("hideForDrag()"))
+        assertTrue(installBlock.contains("restoreAfterDrag()"))
+        val started = installBlock.substring(
+            installBlock.indexOf("onDragStarted"),
+            installBlock.indexOf("onDragEnded"),
+        )
+        assertTrue(
+            "drag start must not dismiss the popup window",
+            !started.contains("dismissAll"),
+        )
+        val route = functionBody(
+            "DikcizDragController.kt", "routeDragTouch",
+        )
+        assertTrue(route.contains("sourceOwnsTouch"))
+        val sourceInstall = functionBody(
+            "DikcizDragController.kt", "installExternalDragSource",
+        )
+        assertTrue(
+            sourceInstall.contains("addOnAttachStateChangeListener"),
+        )
+        assertTrue(sourceInstall.contains("onDragEnded(true)"))
+        assertTrue(sourceInstall.contains("onDragEnded(false)"))
+    }
+
+    @Test
+    fun htmlDragRequiresFingerDown() {
+        // B3: pointer-count proof. After release the count
+        // is zero, so a late JS startAppDrag is refused;
+        // showHtmlAppDrag checks it, openAppMenu does not
+        // need it.
+        var count = 0
+        count = nextActivityPointerCount(
+            count, MotionEvent.ACTION_DOWN,
+        )
+        assertEquals(1, count)
+        count = nextActivityPointerCount(
+            count, MotionEvent.ACTION_MOVE,
+        )
+        assertEquals(1, count)
+        count = nextActivityPointerCount(
+            count, MotionEvent.ACTION_POINTER_DOWN,
+        )
+        assertEquals(2, count)
+        count = nextActivityPointerCount(
+            count, MotionEvent.ACTION_POINTER_UP,
+        )
+        assertEquals(1, count)
+        count = nextActivityPointerCount(
+            count, MotionEvent.ACTION_UP,
+        )
+        assertEquals(0, count)
+        count = nextActivityPointerCount(
+            1, MotionEvent.ACTION_CANCEL,
+        )
+        assertEquals(0, count)
+        val drag = functionBody("AppMenuHost.kt", "showHtmlAppDrag")
+        assertTrue(drag.contains("activityPointerCount"))
     }
 }

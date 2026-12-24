@@ -213,6 +213,22 @@ internal class AppActionSheetController(
         }
     }
 
+    /**
+     * Shortcut drag in flight (P2.3 review B3): hide the
+     * popup content without dismissing the window. The
+     * touch stream belongs to this window; dismissing it
+     * mid-stream synthesizes ACTION_CANCEL to the dragged
+     * row and kills the drag. The host dismisses (drop) or
+     * restores (cancel) from the drag-ended callback.
+     */
+    fun hideForDrag() {
+        popupView?.alpha = 0f
+    }
+
+    fun restoreAfterDrag() {
+        popupView?.alpha = 1f
+    }
+
     fun dismissAll(restoreFocus: Boolean = true) {
         // The popup dismiss listener restores focus unless
         // suppressed here (replacement/action routing).

@@ -84,6 +84,16 @@ internal class DikcizDragState {
 
     /** Resize frame overlay view (P2.3-T3b), if shown. */
     var resizeFrameView: android.view.View? = null
+
+    /**
+     * Pointers currently down in the activity window,
+     * tracked in dispatchTouchEvent. Synthetic cancels
+     * dispatched straight to a widget view bypass activity
+     * dispatch and do not clear this, which is what makes
+     * it finger-down proof for HTML startAppDrag
+     * (P2.3 review B3).
+     */
+    var activityPointerCount: Int = 0
 }
 
 /** An app/shortcut being dragged in from another surface. */
@@ -99,6 +109,16 @@ internal class ExternalDrag(
     var lastRawY: Float = 0f
     var combineTargetID: String? = null
     var combineHoverSinceMs: Long = 0L
+
+    /**
+     * Popup shortcut drag (P2.3 review B3): the touch
+     * stream belongs to the popup window, not the
+     * activity, so the source row's listener owns
+     * MOVE/UP/CANCEL and activity dispatch must never
+     * consume them (a later unrelated tap's UP would
+     * otherwise commit a stale drag).
+     */
+    var sourceOwnsTouch: Boolean = false
 }
 
 /** Press on a content widget that may become a hold-drag. */

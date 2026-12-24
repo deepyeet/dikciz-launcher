@@ -105,10 +105,25 @@ internal fun DikcizHomeActivity.appMenuController(): AppActionSheetController {
                     },
                     // Hold+release in the popup: stay open.
                     onHoldRelease = {},
+                    // P2.3 review B3: the popup window owns
+                    // this touch stream. Hide it while
+                    // dragging; dismiss only after the drop,
+                    // restore after a cancel. Dismissing at
+                    // drag start synthesized ACTION_CANCEL
+                    // and killed the drag immediately.
+                    ownsTouchStream = true,
                     onDragStarted = {
-                        appActionSheetController?.dismissAll(
-                            restoreFocus = false,
-                        )
+                        appActionSheetController?.hideForDrag()
+                    },
+                    onDragEnded = { finished ->
+                        if (finished) {
+                            appActionSheetController?.dismissAll(
+                                restoreFocus = false,
+                            )
+                        } else {
+                            appActionSheetController
+                                ?.restoreAfterDrag()
+                        }
                     },
                 )
             }
@@ -458,6 +473,15 @@ internal fun DikcizHomeActivity.showHtmlAppDrag(
     bounds: AppAnchorBounds,
     supersedesWidgetEdit: Boolean = false,
 ): Boolean {
+    // Finger-down proof (P2.3 review B3): the shared
+    // 1000ms since-touch gate is not enough for a drag —
+    // a JS timer firing after release would begin a drag
+    // with no finger down, and the next tap's UP would
+    // commit it. openAppMenu keeps the old gate; a popup
+    // after release is harmless.
+    if (dragState.activityPointerCount <= 0) {
+        return false
+    }
     val catalogue = launchableApps()
     val keys = catalogue.map { it.targetKey().serializedKey() }.toSet() +
         catalogue.map { it.componentString }

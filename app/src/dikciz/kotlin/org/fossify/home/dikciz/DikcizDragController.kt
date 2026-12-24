@@ -353,6 +353,9 @@ internal fun DikcizHomeActivity.beginExternalDrag(
     // a second ticket that can never be granted. A refusal
     // before the transfer leaves the tile drag untouched.
     transferSession: Boolean = false,
+    // Popup shortcut rows (P2.3 review B3): the source
+    // window owns the touch stream; see ExternalDrag.
+    sourceOwnsTouch: Boolean = false,
 ): Boolean {
     if (dragState.externalDrag != null) return false
     dragBlockedState()?.let { blocked ->
@@ -382,6 +385,7 @@ internal fun DikcizHomeActivity.beginExternalDrag(
     if (!sessionBegun) {
         return false
     }
+    drag.sourceOwnsTouch = sourceOwnsTouch
     dragState.externalDrag = drag
     val root = findViewById<FrameLayout>(R.id.dikciz_home_root)
     val icon: Drawable? = runCatching {
@@ -681,6 +685,14 @@ internal fun DikcizHomeActivity.installExternalDragSource(
     onTap: () -> Unit,
     onHoldRelease: () -> Unit,
     onDragStarted: () -> Unit = {},
+    // Popup-window sources (P2.3 review B3): this listener
+    // owns the whole stream; the host hides (never
+    // dismisses) its window in onDragStarted and dismisses
+    // it in onDragEnded, after UP/CANCEL has been handled
+    // here. Dismissing mid-stream synthesizes ACTION_CANCEL
+    // and kills the drag the moment it starts.
+    ownsTouchStream: Boolean = false,
+    onDragEnded: (Boolean) -> Unit = {},
 ) {
     DikcizAccessibilityActions.installActions(
         view,
@@ -752,6 +764,7 @@ internal fun DikcizHomeActivity.installExternalDragSource(
                         application, surface,
                         event.rawX, event.rawY,
                         shortcutId, shortcutLabel,
+                        sourceOwnsTouch = ownsTouchStream,
                     )
                 ) {
                     dragging = true
@@ -774,6 +787,7 @@ internal fun DikcizHomeActivity.installExternalDragSource(
                     dragging -> {
                         dragging = false
                         finishExternalDrag()
+                        onDragEnded(true)
                         true
                     }
                     cancelled -> false
@@ -796,12 +810,35 @@ internal fun DikcizHomeActivity.installExternalDragSource(
                 if (dragging) {
                     dragging = false
                     cancelExternalDrag()
+                    onDragEnded(false)
                 }
                 cancelled = true
                 true
             }
             else -> false
         }
+    }
+    if (ownsTouchStream) {
+        // Window-loss cleanup (P2.3 review B3): if the
+        // popup window is removed mid-drag by something
+        // other than our own onDragEnded dismissal, no
+        // CANCEL may reach the row. Detach cancels the
+        // drag instead of leaving it stuck for the next
+        // tap. After a normal UP/CANCEL, dragging is
+        // already false when dismissal detaches the row.
+        view.addOnAttachStateChangeListener(
+            object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) = Unit
+
+                override fun onViewDetachedFromWindow(v: View) {
+                    if (dragging) {
+                        dragging = false
+                        cancelled = true
+                        cancelExternalDrag()
+                    }
+                }
+            },
+        )
     }
 }
 
@@ -839,6 +876,24 @@ internal fun DikcizHomeActivity.addExternalTileToHome(
 }
 
 /**
+ * Activity-window pointer count after [actionMasked]
+ * (P2.3 review B3). Pure so the finger-down proof for
+ * HTML startAppDrag is unit-testable: a JS timer firing
+ * after release sees zero and cannot begin a drag that
+ * the next tap's UP would commit.
+ */
+internal fun nextActivityPointerCount(
+    current: Int,
+    actionMasked: Int,
+): Int = when (actionMasked) {
+    MotionEvent.ACTION_DOWN -> 1
+    MotionEvent.ACTION_POINTER_DOWN -> current + 1
+    MotionEvent.ACTION_POINTER_UP -> (current - 1).coerceAtLeast(0)
+    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> 0
+    else -> current
+}
+
+/**
  * Dispatch routing for drags the activity owns: external
  * drags and whole-widget holds. Called first from
  * dispatchTouchEvent; returns true when consumed.
@@ -846,6 +901,14 @@ internal fun DikcizHomeActivity.addExternalTileToHome(
 internal fun DikcizHomeActivity.routeDragTouch(
     event: MotionEvent,
 ): Boolean {
+    if (dragState.externalDrag?.sourceOwnsTouch == true) {
+        // Popup-window stream (P2.3 review B3): the source
+        // row's listener owns MOVE/UP/CANCEL. Activity
+        // dispatch consuming them would let the next
+        // unrelated tap's UP commit this drag at a stale
+        // position.
+        return false
+    }
     if (dragState.externalDrag != null) {
         when (event.actionMasked) {
             MotionEvent.ACTION_MOVE ->

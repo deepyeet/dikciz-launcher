@@ -2134,6 +2134,13 @@ class DikcizHomeActivity : Activity() {
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        // Finger-down proof for HTML startAppDrag (P2.3
+        // review B3): synthetic cancels dispatched straight
+        // to a widget view bypass this, real UP/CANCEL do
+        // not.
+        dragState.activityPointerCount = nextActivityPointerCount(
+            dragState.activityPointerCount, event.actionMasked,
+        )
         // Order stability: any owner touch restarts the idle
         // clock, so a held order can never apply mid-aim.
         if (event.actionMasked == MotionEvent.ACTION_DOWN ||
