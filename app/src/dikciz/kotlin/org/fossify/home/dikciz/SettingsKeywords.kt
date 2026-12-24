@@ -10,7 +10,7 @@ internal object SettingsKeywords {
         "settings:screen:home-grid" to "pages layout columns rows",
         "settings:screen:search-predictions" to
             "suggestions ranking frecency learn",
-        "settings:screen:appearance" to "dark light colour color icon",
+        "settings:screen:appearance" to "colour color icon labels",
         "settings:screen:gestures-dock" to
             "swipe taskbar dock gestures double tap",
         "settings:screen:apps" to "hide hidden archive",
