@@ -3945,10 +3945,8 @@ internal fun DikcizHomeActivity.showHomeReturnPicker(
  * [settingsBack] is accepted for existing reopen callers: Back
  * from a dialog returns to the host screen, not a root dialog.
  */
-internal fun DikcizHomeActivity.showSettingsDialog(
-    @Suppress("UNUSED_PARAMETER") settingsBack: SettingsBack =
-        SettingsBack.Clear,
-) {
+@Suppress("UNUSED_PARAMETER")
+internal fun DikcizHomeActivity.showSettingsDialog(settingsBack: SettingsBack = SettingsBack.Clear) {
     openSettingsHost()
 }
 

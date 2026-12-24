@@ -612,7 +612,10 @@ internal object SettingsRegistry {
             return byId("settings:page:")
         }
         return rows
-            .filter { it.id.endsWith(":") && id.startsWith(it.id) }
+            .filter {
+                it.id.endsWith(":") && it.id != "settings:" &&
+                    id.startsWith(it.id)
+            }
             .maxByOrNull { it.id.length }
     }
 }
