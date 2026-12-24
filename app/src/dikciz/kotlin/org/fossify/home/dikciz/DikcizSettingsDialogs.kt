@@ -2203,8 +2203,8 @@ internal fun DikcizHomeActivity.showCachedPage(
     dismissWidgetEditActions()
     pendingHtmlContentFits.clear()
     clearWidgetResizeState()
-    activeWidgetMove?.let(::cancelWidgetMove)
-    activeWidgetMove = null
+    dragState.activeWidgetMove?.let(::cancelWidgetMove)
+    dragState.activeWidgetMove = null
     widgetContainer.dropPreviewCell = null
     widgetContainer.isGridGuideVisible = false
     clearPendingWidgetMove()
@@ -2298,7 +2298,7 @@ internal fun DikcizHomeActivity.showWidgetEditActions(requestedWidget: HomeWidge
     if (selectedPageOrWidgetIsLocked(widget.id)) {
         return
     }
-    activeWidgetResize?.let(::finishWidgetResize)
+    dragState.activeWidgetResize?.let(::finishWidgetResize)
     clearPendingWidgetMove()
     dismissWidgetEditActions()
     val actionsView = LinearLayout(this).apply {
@@ -2331,7 +2331,7 @@ internal fun DikcizHomeActivity.showWidgetEditActions(requestedWidget: HomeWidge
     actionsPopup.setOnDismissListener {
         clearDismissedWidgetEdit(actionsPopup, widget.id)
     }
-    activeWidgetEdit = ActiveWidgetEdit(widget.id, widgetView, actionsView, actionsPopup)
+    dragState.activeWidgetEdit = ActiveWidgetEdit(widget.id, widgetView, actionsView, actionsPopup)
     val popupPlacement = showWidgetEditActionsPopup(actionsPopup, actionsView, widgetView)
     dikcizLogger.debug(
         EVENT_WIDGET_EDIT_ACTIONS_SHOWN,
@@ -6644,69 +6644,6 @@ internal fun DikcizHomeActivity.showEditHtmlWidgetDialog(pageID: String, widget:
 
 internal fun DikcizHomeActivity.showGridFailureMessage(failure: DikcizGridFailure) {
     Toast.makeText(this, gridFailureMessageResourceID(failure), Toast.LENGTH_LONG).show()
-}
-
-internal fun DikcizHomeActivity.showWidgetCombinePreview(
-    activeMove: ActiveWidgetMove,
-    page: HomePage,
-    pointer: Pair<Int, Int>,
-): Boolean {
-    val source = page.findWidget(activeMove.widgetID) ?: return false
-    val target = page.widgetAtCell(pointer.first, pointer.second, activeMove.widgetID)
-        ?: return false
-    if (page.locked || source.locked || target.locked) {
-        return false
-    }
-    if (groupedComponents(source, target) == null) {
-        return false
-    }
-    if (activeMove.combineHoverTargetID != target.id) {
-        clearWidgetCombinePreview(activeMove)
-        activeMove.combineHoverTargetID = target.id
-        val armMerge = Runnable {
-            if (activeWidgetMove === activeMove && activeMove.combineHoverTargetID == target.id) {
-                activeMove.combineTargetID = target.id
-                activeMove.widgetView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                automationViews[widgetSemanticID(target.id)]?.animate()
-                    ?.scaleX(WIDGET_COMBINE_TARGET_SCALE)?.scaleY(WIDGET_COMBINE_TARGET_SCALE)
-                    ?.setDuration(WIDGET_FEEDBACK_DURATION_MILLISECONDS)?.start()
-            }
-        }
-        activeMove.combineHoverRunnable = armMerge
-        mainHandler.postDelayed(armMerge, WIDGET_COMBINE_HOVER_MILLISECONDS)
-    }
-    clearWidgetSwapPreview(activeMove)
-    activeMove.targetCell = activeMove.initialCell
-    widgetContainer.dropPreviewCell = target.cell
-    activeMove.targetFailure = null
-    setWidgetMoveRejected(activeMove, false)
-    return true
-}
-
-internal fun DikcizHomeActivity.showWidgetSwapPreview(
-    activeMove: ActiveWidgetMove,
-    page: HomePage,
-    pointer: Pair<Int, Int>,
-): Boolean {
-    val source = page.findWidget(activeMove.widgetID) ?: return false
-    val target = page.widgetAtCell(pointer.first, pointer.second, activeMove.widgetID)
-        ?: return false
-    if (page.locked || source.locked || target.locked) {
-        return false
-    }
-    if (!canSwapWidgetCells(source, target)) {
-        return false
-    }
-    if (activeMove.swapPartnerID != target.id) {
-        clearWidgetSwapPreview(activeMove)
-        activeMove.swapPartnerID = target.id
-        translateWidgetToCell(target.id, target.cell, activeMove.initialCell)
-    }
-    activeMove.targetFailure = null
-    setWidgetMoveRejected(activeMove, false)
-    activeMove.targetCell = target.cell
-    applyWidgetMovePreview(activeMove)
-    return true
 }
 
 internal fun DikcizHomeActivity.showStorageAccessRequirement() {
