@@ -3,7 +3,9 @@
 Updated for the 0.97 cleanup: the Scripts runtime is gone, so the
 denial matrix is widget-only (no scriptGrant cell field). The
 catalogue is 195 captured tools / 350 captured registry cells
-(PA4 adds findAct in code, pending capture; 0.105.0 added
+(F5: complete expected delta to 196 tools / 351 cells in
+expected-discovery-delta-v1.json + EXPECTED-DISCOVERY-DELTA.md;
+0.105.0 added
 frecency_tasker_persist; 0.104.0 added frecency_batch)
 Tasker write tools); FT-7 (0.103.0) corrected the stale counts.
 """
@@ -65,27 +67,58 @@ def test_registry_covers_every_documented_command_type():
     expected_types = set(delta["commandTypes"])
     assert not (documented & expected_types), (
         "delta types already captured; empty the delta list")
-    assert len(documented) == 195
+    assert len(documented) == delta["capture"]["tools"] == 195
     assert documented | expected_types == set(BY_TYPE)
-    assert len(CELLS) == 350 + len(expected_types)
-    # B7: tools/fields/descriptions in the delta are asserted
-    # against the MCP registration source, so a typo or a
-    # missing field fails here instead of at capture. Tool
-    # description changes diff in tools/list too, so every
-    # changed-description tool must be listed.
-    mcp = (ROOT / "app/src/dikciz/kotlin/org/fossify/home/dikciz"
-           / "DikcizMcpControlPlane.kt").read_text()
+    assert len(CELLS) == delta["expected"]["registryCells"] == 351
+    assert delta["capture"]["registryCells"] == 350
+    assert delta["expected"]["tools"] == 196
+    # F5: every difference has a unit + discovery-change
+    # line, and every unit line has a difference. List A
+    # is capture-visible; List B answer-only.
+    listed = (
+        set(delta["tools"]) | set(delta["commandTypes"])
+        | set(delta["fields"]) | set(delta["answerOnly"])
+        | {"description:" + tool
+           for tool in delta["descriptions"]}
+    )
+    assert listed == set(delta["units"]), (
+        listed ^ set(delta["units"]))
+    for entry in delta["units"].values():
+        assert entry["unit"]
+        assert entry["discoveryChange"]
+    expected_doc = (ROOT / "EXPECTED-DISCOVERY-DELTA.md").read_text()
+    for name in (
+        delta["tools"] + delta["fields"]
+        + delta["descriptions"] + delta["answerOnly"]
+    ):
+        assert name in expected_doc, name
+    # Tools/fields/descriptions asserted against the
+    # registration sources (MCP + native definitions), so
+    # a typo fails here instead of at capture.
+    source_dir = (
+        ROOT / "app/src/dikciz/kotlin/org/fossify/home/dikciz")
+    mcp = (source_dir / "DikcizMcpControlPlane.kt").read_text()
+    sources = mcp + "".join(
+        (source_dir / name).read_text()
+        for name in (
+            "DikcizBackups.kt", "DikcizBridgeCommands.kt",
+            "DikcizCompactSnapshot.kt",
+            "DikcizAutomationControlPlane.kt",
+            "SettingsRegistry.kt", "DikcizDragController.kt",
+        )
+    )
     for tool in delta["tools"] + delta["descriptions"]:
-        assert f'"{tool}"' in mcp, tool
+        assert f'"{tool}"' in sources, tool
     for field in delta["fields"]:
         tool, _, rest = field.partition(".")
         if not rest:
             tool, _, rest = field.partition(" ")
-        assert tool in mcp, field
+        assert tool in sources, field
         token = rest.split()[-1]
-        assert token in mcp or token in (
-            ROOT / "app/src/dikciz/kotlin/org/fossify/home/dikciz"
-            / "DikcizCompactSnapshot.kt").read_text(), field
+        assert token in sources, field
+    for answer in delta["answerOnly"]:
+        token = answer.split()[-1].strip("<>:")
+        assert token.split(":")[0] in sources, answer
     # Both snapshot schemas expose compact/sinceFingerprint.
     assert mcp.count("compactArgument()") >= 3
     assert mcp.count("sinceFingerprintArgument()") >= 3

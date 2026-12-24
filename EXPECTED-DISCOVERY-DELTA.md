@@ -1,0 +1,97 @@
+# Expected discovery delta
+
+Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capture: 196 tools, 351 registry cells. The captured file is unchanged until the post-install capture; this list is the complete expected difference, with no remainder in either direction.
+
+## List A — capture-visible
+
+### New tool / command type
+
+- `frecency_find_act` / `findAct` — PA4.
+
+### Input fields
+
+| Field | Unit | Discovery-change line |
+|---|---|---|
+| `frecency_snapshot.compact` | PA3 | discovery change: frecency_snapshot.compact, frecency_snapshot.sinceFingerprint, frecency_accessibility_snapshot.compact, frecency_accessibility_snapshot.sinceFingerprint |
+| `frecency_snapshot.sinceFingerprint` | PA3 | discovery change: frecency_snapshot.compact, frecency_snapshot.sinceFingerprint, frecency_accessibility_snapshot.compact, frecency_accessibility_snapshot.sinceFingerprint |
+| `frecency_accessibility_snapshot.compact` | PA3 | discovery change: frecency_snapshot.compact, frecency_snapshot.sinceFingerprint, frecency_accessibility_snapshot.compact, frecency_accessibility_snapshot.sinceFingerprint |
+| `frecency_accessibility_snapshot.sinceFingerprint` | PA3 | discovery change: frecency_snapshot.compact, frecency_snapshot.sinceFingerprint, frecency_accessibility_snapshot.compact, frecency_accessibility_snapshot.sinceFingerprint |
+| `frecency_sequence.failureSnapshot` | PA5 | discovery change: frecency_sequence.failureSnapshot, frecency_sequence step findAct, result fields checkpoints, lastActionVerified |
+| `frecency_sequence step findAct` | PA5 | discovery change: frecency_sequence.failureSnapshot, frecency_sequence step findAct, result fields checkpoints, lastActionVerified |
+| `frecency_find_act.packageName` | PA4 | discovery change: new tool frecency_find_act; new permission name command.findAct |
+| `frecency_find_act.find` | PA4 | discovery change: new tool frecency_find_act; new permission name command.findAct |
+| `frecency_find_act.action` | PA4 | discovery change: new tool frecency_find_act; new permission name command.findAct |
+| `frecency_find_act.expect` | PA4 | discovery change: new tool frecency_find_act; new permission name command.findAct |
+| `frecency_find_act.expectFingerprint` | PA4 | discovery change: new tool frecency_find_act; new permission name command.findAct |
+| `frecency_find_act.timeoutMs` | PA4 | discovery change: new tool frecency_find_act; new permission name command.findAct |
+| `frecency_chrome_set.dockShowReasons` | SURF-CFG | discovery change in gate report: dockShowReasons chrome switch |
+| `frecency_chrome_set.topSearchBar` | P4 | discovery change in gate report: topSearchBar chrome switch |
+| `frecency_frecency_update.newInstallBoostEnabled` | SURF-CFG | discovery change in gate report: newInstallBoostEnabled frecency switch |
+| `frecency_widget_manage.ranking` | SURF-CFG/P4 | discovery change in gate report: suggestions widget ranking dynamic |
+| `frecency_widget_manage.layoutMode` | P4 | discovery change in gate report: suggestions widget layoutMode grid |
+| `frecency_widget_manage.maxCount` | P4 | discovery change in gate report: suggestions widget maxCount 1 to 12 with layoutMode grid |
+| `frecency_frecency_update.graphSearchEnabled` | AG-W | discovery change: graphSearchEnabled/queryPriorEnabled/graphSurfacesEnabled frecency switches |
+| `frecency_frecency_update.queryPriorEnabled` | AG-W | discovery change: graphSearchEnabled/queryPriorEnabled/graphSurfacesEnabled frecency switches |
+| `frecency_frecency_update.graphSurfacesEnabled` | AG-W | discovery change: graphSearchEnabled/queryPriorEnabled/graphSurfacesEnabled frecency switches |
+| `frecency_backup_create.preset` | P3b | discovery change: backup v3 preset/includeHistory/includeWallpaper and replaceHistory |
+| `frecency_backup_create.includeHistory` | P3b | discovery change: backup v3 preset/includeHistory/includeWallpaper and replaceHistory |
+| `frecency_backup_create.includeWallpaper` | P3b | discovery change: backup v3 preset/includeHistory/includeWallpaper and replaceHistory |
+| `frecency_backup_restore.replaceHistory` | P3b | discovery change: backup v3 preset/includeHistory/includeWallpaper and replaceHistory |
+| `frecency_app_shortcuts.userSerial` | P2.2 | discovery change: userSerial on frecency_app_shortcuts/shortcut_launch/shortcut_pin |
+| `frecency_shortcut_launch.userSerial` | P2.2 | discovery change: userSerial on frecency_app_shortcuts/shortcut_launch/shortcut_pin |
+| `frecency_shortcut_pin.userSerial` | P2.2 | discovery change: userSerial on frecency_app_shortcuts/shortcut_launch/shortcut_pin |
+
+### Changed descriptions
+
+| Tool | Unit | Discovery-change line |
+|---|---|---|
+| `frecency_snapshot` | PA3 | discovery change: descriptions of frecency_snapshot, frecency_accessibility_snapshot, frecency_sequence, frecency_find_act; compact element hintCut |
+| `frecency_accessibility_snapshot` | PA3 | discovery change: descriptions of frecency_snapshot, frecency_accessibility_snapshot, frecency_sequence, frecency_find_act; compact element hintCut |
+| `frecency_sequence` | PA5 | discovery change: descriptions of frecency_snapshot, frecency_accessibility_snapshot, frecency_sequence, frecency_find_act; compact element hintCut |
+| `frecency_find_act` | PA4 | discovery change: descriptions of frecency_snapshot, frecency_accessibility_snapshot, frecency_sequence, frecency_find_act; compact element hintCut |
+| `frecency_widget_get` | SURF-CFG/P4 | discovery change in gate report: widget get reports ranking/layoutMode/maxCount |
+| `frecency_widget_manage` | SURF-CFG/P4 | discovery change in gate report: widget manage ranking/layoutMode/maxCount |
+| `frecency_chrome_get` | SURF-CFG/P4 | discovery change in gate report: chrome get dockShowReasons/topSearchBar |
+| `frecency_chrome_set` | SURF-CFG/P4 | discovery change in gate report: chrome set dockShowReasons/topSearchBar |
+| `frecency_frecency_get` | SURF-CFG/AG-W | discovery change: frecency get reports newInstallBoostEnabled and AG-W switches |
+| `frecency_frecency_update` | SURF-CFG/AG-W | discovery change: frecency update newInstallBoostEnabled and AG-W switches |
+| `frecency_backup_create` | P3b | discovery change: backup v3 preset/includeHistory/includeWallpaper and replaceHistory |
+| `frecency_backup_restore` | P3b | discovery change: backup v3 preset/includeHistory/includeWallpaper and replaceHistory |
+| `frecency_app_shortcuts` | P2.2 | discovery change: userSerial on frecency_app_shortcuts/shortcut_launch/shortcut_pin |
+
+## List B — answer-only (not a capture deviation)
+
+| Answer field / ID | Unit |
+|---|---|
+| `compact answer compact` | PA3 |
+| `compact answer unchanged` | PA3 |
+| `compact answer foregroundPackage` | PA3 |
+| `compact answer fingerprint` | PA3 |
+| `compact answer window` | PA3 |
+| `compact answer elements` | PA3 |
+| `compact answer sensitiveOmitted` | PA3 |
+| `compact answer sourceTruncated` | PA3 |
+| `compact answer truncated` | PA3 |
+| `compact answer omitted` | PA3 |
+| `compact element id` | PA3 |
+| `compact element role` | PA3 |
+| `compact element semanticId` | PA3 |
+| `compact element viewId` | PA3 |
+| `compact element text` | PA3 |
+| `compact element contentDescription` | PA3 |
+| `compact element textCut` | PA3 |
+| `compact element textHash` | PA3 |
+| `compact element hint` | PA3 |
+| `compact element hintCut` | PA3 |
+| `compact element hasText` | PA3 |
+| `frecency_sequence result checkpoints` | PA5 |
+| `frecency_sequence result lastActionVerified` | PA5 |
+| `settings:screen: IDs` | P3a |
+| `settings:item: IDs` | P3a/F2 |
+| `drag:target:remove` | P2.3 |
+| `drag:target:uninstall` | P2.3 |
+| `drag:target:app-info` | P2.3 |
+| `widget:<id>:resize-frame` | P2.3 |
+| `widget:<id>:resize-handle:<handle>` | P2.3 |
+
+At capture: review the live diff against List A only. Any List A difference not listed here, and any listed List A difference absent from the capture, is a finding. List B appearing in answers is expected and must not be treated as a capture deviation.

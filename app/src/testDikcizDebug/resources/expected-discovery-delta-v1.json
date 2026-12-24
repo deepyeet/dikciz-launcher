@@ -1,6 +1,15 @@
 {
   "version": 1,
-  "note": "Discovery changes landed in code but not yet captured from a phone. Emptied at the post-install capture; never hand-edit the captured snapshot.",
+  "note": "Discovery changes landed in code but not yet captured from a phone. Emptied at the post-install capture; never hand-edit the captured snapshot. List A is capture-visible (tools, inputs, descriptions). List B is answer-only and is not a deviation at capture.",
+  "capture": {
+    "commit": "53e6ac5c",
+    "tools": 195,
+    "registryCells": 350
+  },
+  "expected": {
+    "tools": 196,
+    "registryCells": 351
+  },
   "tools": [
     "frecency_find_act"
   ],
@@ -14,14 +23,368 @@
     "frecency_accessibility_snapshot.sinceFingerprint",
     "frecency_sequence.failureSnapshot",
     "frecency_sequence step findAct",
-    "frecency_sequence result checkpoints",
-    "frecency_sequence result lastActionVerified",
-    "compact element hintCut"
+    "frecency_find_act.packageName",
+    "frecency_find_act.find",
+    "frecency_find_act.action",
+    "frecency_find_act.expect",
+    "frecency_find_act.expectFingerprint",
+    "frecency_find_act.timeoutMs",
+    "frecency_chrome_set.dockShowReasons",
+    "frecency_chrome_set.topSearchBar",
+    "frecency_frecency_update.newInstallBoostEnabled",
+    "frecency_widget_manage.ranking",
+    "frecency_widget_manage.layoutMode",
+    "frecency_widget_manage.maxCount",
+    "frecency_frecency_update.graphSearchEnabled",
+    "frecency_frecency_update.queryPriorEnabled",
+    "frecency_frecency_update.graphSurfacesEnabled",
+    "frecency_backup_create.preset",
+    "frecency_backup_create.includeHistory",
+    "frecency_backup_create.includeWallpaper",
+    "frecency_backup_restore.replaceHistory",
+    "frecency_app_shortcuts.userSerial",
+    "frecency_shortcut_launch.userSerial",
+    "frecency_shortcut_pin.userSerial"
   ],
   "descriptions": [
     "frecency_snapshot",
     "frecency_accessibility_snapshot",
     "frecency_sequence",
-    "frecency_find_act"
-  ]
+    "frecency_find_act",
+    "frecency_widget_get",
+    "frecency_widget_manage",
+    "frecency_chrome_get",
+    "frecency_chrome_set",
+    "frecency_frecency_get",
+    "frecency_frecency_update",
+    "frecency_backup_create",
+    "frecency_backup_restore",
+    "frecency_app_shortcuts"
+  ],
+  "answerOnly": [
+    "compact answer compact",
+    "compact answer unchanged",
+    "compact answer foregroundPackage",
+    "compact answer fingerprint",
+    "compact answer window",
+    "compact answer elements",
+    "compact answer sensitiveOmitted",
+    "compact answer sourceTruncated",
+    "compact answer truncated",
+    "compact answer omitted",
+    "compact element id",
+    "compact element role",
+    "compact element semanticId",
+    "compact element viewId",
+    "compact element text",
+    "compact element contentDescription",
+    "compact element textCut",
+    "compact element textHash",
+    "compact element hint",
+    "compact element hintCut",
+    "compact element hasText",
+    "frecency_sequence result checkpoints",
+    "frecency_sequence result lastActionVerified",
+    "settings:screen: IDs",
+    "settings:item: IDs",
+    "drag:target:remove",
+    "drag:target:uninstall",
+    "drag:target:app-info",
+    "widget:<id>:resize-frame",
+    "widget:<id>:resize-handle:<handle>"
+  ],
+  "units": {
+    "frecency_find_act": {
+      "unit": "PA4",
+      "discoveryChange": "discovery change: new tool frecency_find_act; new permission name command.findAct"
+    },
+    "findAct": {
+      "unit": "PA4",
+      "discoveryChange": "discovery change: new tool frecency_find_act; new permission name command.findAct"
+    },
+    "frecency_snapshot.compact": {
+      "unit": "PA3",
+      "discoveryChange": "discovery change: frecency_snapshot.compact, frecency_snapshot.sinceFingerprint, frecency_accessibility_snapshot.compact, frecency_accessibility_snapshot.sinceFingerprint"
+    },
+    "frecency_snapshot.sinceFingerprint": {
+      "unit": "PA3",
+      "discoveryChange": "discovery change: frecency_snapshot.compact, frecency_snapshot.sinceFingerprint, frecency_accessibility_snapshot.compact, frecency_accessibility_snapshot.sinceFingerprint"
+    },
+    "frecency_accessibility_snapshot.compact": {
+      "unit": "PA3",
+      "discoveryChange": "discovery change: frecency_snapshot.compact, frecency_snapshot.sinceFingerprint, frecency_accessibility_snapshot.compact, frecency_accessibility_snapshot.sinceFingerprint"
+    },
+    "frecency_accessibility_snapshot.sinceFingerprint": {
+      "unit": "PA3",
+      "discoveryChange": "discovery change: frecency_snapshot.compact, frecency_snapshot.sinceFingerprint, frecency_accessibility_snapshot.compact, frecency_accessibility_snapshot.sinceFingerprint"
+    },
+    "frecency_sequence.failureSnapshot": {
+      "unit": "PA5",
+      "discoveryChange": "discovery change: frecency_sequence.failureSnapshot, frecency_sequence step findAct, result fields checkpoints, lastActionVerified"
+    },
+    "frecency_sequence step findAct": {
+      "unit": "PA5",
+      "discoveryChange": "discovery change: frecency_sequence.failureSnapshot, frecency_sequence step findAct, result fields checkpoints, lastActionVerified"
+    },
+    "frecency_find_act.packageName": {
+      "unit": "PA4",
+      "discoveryChange": "discovery change: new tool frecency_find_act; new permission name command.findAct"
+    },
+    "frecency_find_act.find": {
+      "unit": "PA4",
+      "discoveryChange": "discovery change: new tool frecency_find_act; new permission name command.findAct"
+    },
+    "frecency_find_act.action": {
+      "unit": "PA4",
+      "discoveryChange": "discovery change: new tool frecency_find_act; new permission name command.findAct"
+    },
+    "frecency_find_act.expect": {
+      "unit": "PA4",
+      "discoveryChange": "discovery change: new tool frecency_find_act; new permission name command.findAct"
+    },
+    "frecency_find_act.expectFingerprint": {
+      "unit": "PA4",
+      "discoveryChange": "discovery change: new tool frecency_find_act; new permission name command.findAct"
+    },
+    "frecency_find_act.timeoutMs": {
+      "unit": "PA4",
+      "discoveryChange": "discovery change: new tool frecency_find_act; new permission name command.findAct"
+    },
+    "frecency_chrome_set.dockShowReasons": {
+      "unit": "SURF-CFG",
+      "discoveryChange": "discovery change in gate report: dockShowReasons chrome switch"
+    },
+    "frecency_chrome_set.topSearchBar": {
+      "unit": "P4",
+      "discoveryChange": "discovery change in gate report: topSearchBar chrome switch"
+    },
+    "frecency_frecency_update.newInstallBoostEnabled": {
+      "unit": "SURF-CFG",
+      "discoveryChange": "discovery change in gate report: newInstallBoostEnabled frecency switch"
+    },
+    "frecency_widget_manage.ranking": {
+      "unit": "SURF-CFG/P4",
+      "discoveryChange": "discovery change in gate report: suggestions widget ranking dynamic"
+    },
+    "frecency_widget_manage.layoutMode": {
+      "unit": "P4",
+      "discoveryChange": "discovery change in gate report: suggestions widget layoutMode grid"
+    },
+    "frecency_widget_manage.maxCount": {
+      "unit": "P4",
+      "discoveryChange": "discovery change in gate report: suggestions widget maxCount 1 to 12 with layoutMode grid"
+    },
+    "frecency_frecency_update.graphSearchEnabled": {
+      "unit": "AG-W",
+      "discoveryChange": "discovery change: graphSearchEnabled/queryPriorEnabled/graphSurfacesEnabled frecency switches"
+    },
+    "frecency_frecency_update.queryPriorEnabled": {
+      "unit": "AG-W",
+      "discoveryChange": "discovery change: graphSearchEnabled/queryPriorEnabled/graphSurfacesEnabled frecency switches"
+    },
+    "frecency_frecency_update.graphSurfacesEnabled": {
+      "unit": "AG-W",
+      "discoveryChange": "discovery change: graphSearchEnabled/queryPriorEnabled/graphSurfacesEnabled frecency switches"
+    },
+    "frecency_backup_create.preset": {
+      "unit": "P3b",
+      "discoveryChange": "discovery change: backup v3 preset/includeHistory/includeWallpaper and replaceHistory"
+    },
+    "frecency_backup_create.includeHistory": {
+      "unit": "P3b",
+      "discoveryChange": "discovery change: backup v3 preset/includeHistory/includeWallpaper and replaceHistory"
+    },
+    "frecency_backup_create.includeWallpaper": {
+      "unit": "P3b",
+      "discoveryChange": "discovery change: backup v3 preset/includeHistory/includeWallpaper and replaceHistory"
+    },
+    "frecency_backup_restore.replaceHistory": {
+      "unit": "P3b",
+      "discoveryChange": "discovery change: backup v3 preset/includeHistory/includeWallpaper and replaceHistory"
+    },
+    "frecency_app_shortcuts.userSerial": {
+      "unit": "P2.2",
+      "discoveryChange": "discovery change: userSerial on frecency_app_shortcuts/shortcut_launch/shortcut_pin"
+    },
+    "frecency_shortcut_launch.userSerial": {
+      "unit": "P2.2",
+      "discoveryChange": "discovery change: userSerial on frecency_app_shortcuts/shortcut_launch/shortcut_pin"
+    },
+    "frecency_shortcut_pin.userSerial": {
+      "unit": "P2.2",
+      "discoveryChange": "discovery change: userSerial on frecency_app_shortcuts/shortcut_launch/shortcut_pin"
+    },
+    "description:frecency_snapshot": {
+      "unit": "PA3",
+      "discoveryChange": "discovery change: descriptions of frecency_snapshot, frecency_accessibility_snapshot, frecency_sequence, frecency_find_act; compact element hintCut"
+    },
+    "description:frecency_accessibility_snapshot": {
+      "unit": "PA3",
+      "discoveryChange": "discovery change: descriptions of frecency_snapshot, frecency_accessibility_snapshot, frecency_sequence, frecency_find_act; compact element hintCut"
+    },
+    "description:frecency_sequence": {
+      "unit": "PA5",
+      "discoveryChange": "discovery change: descriptions of frecency_snapshot, frecency_accessibility_snapshot, frecency_sequence, frecency_find_act; compact element hintCut"
+    },
+    "description:frecency_find_act": {
+      "unit": "PA4",
+      "discoveryChange": "discovery change: descriptions of frecency_snapshot, frecency_accessibility_snapshot, frecency_sequence, frecency_find_act; compact element hintCut"
+    },
+    "description:frecency_widget_get": {
+      "unit": "SURF-CFG/P4",
+      "discoveryChange": "discovery change in gate report: widget get reports ranking/layoutMode/maxCount"
+    },
+    "description:frecency_widget_manage": {
+      "unit": "SURF-CFG/P4",
+      "discoveryChange": "discovery change in gate report: widget manage ranking/layoutMode/maxCount"
+    },
+    "description:frecency_chrome_get": {
+      "unit": "SURF-CFG/P4",
+      "discoveryChange": "discovery change in gate report: chrome get dockShowReasons/topSearchBar"
+    },
+    "description:frecency_chrome_set": {
+      "unit": "SURF-CFG/P4",
+      "discoveryChange": "discovery change in gate report: chrome set dockShowReasons/topSearchBar"
+    },
+    "description:frecency_frecency_get": {
+      "unit": "SURF-CFG/AG-W",
+      "discoveryChange": "discovery change: frecency get reports newInstallBoostEnabled and AG-W switches"
+    },
+    "description:frecency_frecency_update": {
+      "unit": "SURF-CFG/AG-W",
+      "discoveryChange": "discovery change: frecency update newInstallBoostEnabled and AG-W switches"
+    },
+    "description:frecency_backup_create": {
+      "unit": "P3b",
+      "discoveryChange": "discovery change: backup v3 preset/includeHistory/includeWallpaper and replaceHistory"
+    },
+    "description:frecency_backup_restore": {
+      "unit": "P3b",
+      "discoveryChange": "discovery change: backup v3 preset/includeHistory/includeWallpaper and replaceHistory"
+    },
+    "description:frecency_app_shortcuts": {
+      "unit": "P2.2",
+      "discoveryChange": "discovery change: userSerial on frecency_app_shortcuts/shortcut_launch/shortcut_pin"
+    },
+    "compact answer compact": {
+      "unit": "PA3",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "compact answer unchanged": {
+      "unit": "PA3",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "compact answer foregroundPackage": {
+      "unit": "PA3",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "compact answer fingerprint": {
+      "unit": "PA3",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "compact answer window": {
+      "unit": "PA3",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "compact answer elements": {
+      "unit": "PA3",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "compact answer sensitiveOmitted": {
+      "unit": "PA3",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "compact answer sourceTruncated": {
+      "unit": "PA3",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "compact answer truncated": {
+      "unit": "PA3",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "compact answer omitted": {
+      "unit": "PA3",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "compact element id": {
+      "unit": "PA3",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "compact element role": {
+      "unit": "PA3",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "compact element semanticId": {
+      "unit": "PA3",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "compact element viewId": {
+      "unit": "PA3",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "compact element text": {
+      "unit": "PA3",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "compact element contentDescription": {
+      "unit": "PA3",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "compact element textCut": {
+      "unit": "PA3",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "compact element textHash": {
+      "unit": "PA3",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "compact element hint": {
+      "unit": "PA3",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "compact element hintCut": {
+      "unit": "PA3",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "compact element hasText": {
+      "unit": "PA3",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "frecency_sequence result checkpoints": {
+      "unit": "PA5",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "frecency_sequence result lastActionVerified": {
+      "unit": "PA5",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "settings:screen: IDs": {
+      "unit": "P3a",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "settings:item: IDs": {
+      "unit": "P3a/F2",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "drag:target:remove": {
+      "unit": "P2.3",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "drag:target:uninstall": {
+      "unit": "P2.3",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "drag:target:app-info": {
+      "unit": "P2.3",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "widget:<id>:resize-frame": {
+      "unit": "P2.3",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "widget:<id>:resize-handle:<handle>": {
+      "unit": "P2.3",
+      "discoveryChange": "answer-only; not a capture deviation"
+    }
+  }
 }
