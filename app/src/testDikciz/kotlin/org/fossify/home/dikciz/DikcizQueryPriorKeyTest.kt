@@ -53,6 +53,7 @@ class DikcizQueryPriorKeyTest {
             val masked = try {
                 Base64.getDecoder()
                     .decode(text.removePrefix("wrapped:"))
+            // detekt: rethrown as damaged-file signal
             } catch (_: IllegalArgumentException) {
                 throw DamagedQueryKeyFileException("bad base64")
             }

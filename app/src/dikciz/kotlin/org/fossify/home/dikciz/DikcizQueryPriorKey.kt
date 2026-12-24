@@ -43,14 +43,20 @@ internal class DikcizQueryPriorKey(
         if (keyFile.isFile) {
             val text = runCatching { keyFile.readText() }
                 .getOrNull() ?: return null
+            // detekt: typed failures rotate; other Keystore
+            // errors are transient and destroy nothing
             val raw = try {
                 backend.unwrap(text)
+            // detekt: typed failure handled by rotation/transient split
             } catch (_: MissingQueryKeyAliasException) {
                 return rotate()
+            // detekt: typed failure handled by rotation/transient split
             } catch (_: DamagedQueryKeyFileException) {
                 return rotate()
+            // detekt: typed failure handled by rotation/transient split
             } catch (_: BadQueryKeyCiphertextException) {
                 return rotate()
+            // detekt: typed failure handled by rotation/transient split
             } catch (_: Exception) {
                 // Transient Keystore failure: inactive,
                 // keep key file and memory untouched.
@@ -185,6 +191,7 @@ internal class AndroidQueryKeyWrapBackend : QueryKeyWrapBackend {
         )
         return try {
             cipher.doFinal(data)
+        // detekt: rethrown as typed rotation signal
         } catch (_: AEADBadTagException) {
             throw BadQueryKeyCiphertextException()
         }

@@ -885,6 +885,7 @@ internal class DikcizGraphWiring(
         }
         val finished = try {
             latch.await(surfaceWaitMs, TimeUnit.MILLISECONDS)
+        // detekt: interrupt restored below; zero signal
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
             false
