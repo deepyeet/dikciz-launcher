@@ -68,8 +68,6 @@
     <string name="dikciz_settings_power_intro">Automation and power tools. Changes here can grant access to this phone; most rows ask first or need a real touch.</string>
     <!-- P3a-T4 consumer screens -->
     <string name="dikciz_settings_section_behaviour">Behaviour</string>
-    <string name="dikciz_settings_section_gestures">Gestures</string>
-    <string name="dikciz_settings_section_learned">Learned</string>
     <string name="dikciz_settings_group_auto_sort">Sort groups by use</string>
     <string name="dikciz_settings_group_auto_sort_subtitle">Group members reorder by frecency and prediction</string>
     <string name="dikciz_settings_calendar_chip">Next calendar event</string>
