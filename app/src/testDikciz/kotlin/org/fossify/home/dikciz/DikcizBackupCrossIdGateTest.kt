@@ -326,9 +326,25 @@ class DikcizBackupCrossIdGateTest {
             secondPayload.getJSONObject("omitted")
                 .getInt("documentUris"),
         )
-        assertEquals(
+        assertSemanticEquals(
             semantic(first.getString("path")),
             semantic(second.getString("path")),
+        )
+    }
+
+    private fun assertSemanticEquals(first: String, second: String) {
+        if (first == second) return
+        val index = first.indices.firstOrNull {
+            it >= second.length || first[it] != second[it]
+        } ?: second.length
+        val from = maxOf(0, index - 120)
+        fail(
+            "S2 != S1 at $index\nS1: " +
+                first.substring(from, minOf(first.length, index + 200)) +
+                "\nS2: " +
+                second.substring(
+                    from, minOf(second.length, index + 200),
+                ),
         )
     }
 
@@ -349,7 +365,7 @@ class DikcizBackupCrossIdGateTest {
             target, "io.github.deepyeet.frecency",
             JSONObject().put("preset", "share"),
         )
-        assertEquals(
+        assertSemanticEquals(
             semantic(first.getString("path")),
             semantic(second.getString("path")),
         )
