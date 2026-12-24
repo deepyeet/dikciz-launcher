@@ -1296,14 +1296,24 @@ internal class FrecencySettingsHost(
     }
 
     private fun signingCertSha256(): String? = runCatching {
-        val info = activity.packageManager.getPackageInfo(
-            activity.packageName,
-            PackageManager.GET_SIGNING_CERTIFICATES,
-        )
-        val cert = info.signingInfo?.apkContentsSigners
-            ?.firstOrNull() ?: return null
+        val certBytes = if (Build.VERSION.SDK_INT >= 28) {
+            val info = activity.packageManager.getPackageInfo(
+                activity.packageName,
+                PackageManager.GET_SIGNING_CERTIFICATES,
+            )
+            info.signingInfo?.apkContentsSigners
+                ?.firstOrNull()?.toByteArray()
+        } else {
+            @Suppress("DEPRECATION")
+            val info = activity.packageManager.getPackageInfo(
+                activity.packageName,
+                PackageManager.GET_SIGNATURES,
+            )
+            @Suppress("DEPRECATION")
+            info.signatures?.firstOrNull()?.toByteArray()
+        } ?: return null
         MessageDigest.getInstance("SHA-256")
-            .digest(cert.toByteArray())
+            .digest(certBytes)
             .joinToString(":") { "%02X".format(it) }
     }.getOrNull()
 

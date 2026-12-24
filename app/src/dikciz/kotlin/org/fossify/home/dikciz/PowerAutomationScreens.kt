@@ -102,6 +102,13 @@ internal fun DikcizHomeActivity.policyDialogButton(
                 MotionEvent.ACTION_UP -> {
                     if (!qualifies || armedDownTime != event.downTime) {
                         armedDownTime = -1L
+                    } else {
+                        // Armed real touch: dispatch the
+                        // click ourselves and consume the
+                        // UP so it fires exactly once.
+                        view.isPressed = false
+                        view.performClick()
+                        return@setOnTouchListener true
                     }
                 }
                 MotionEvent.ACTION_CANCEL -> armedDownTime = -1L

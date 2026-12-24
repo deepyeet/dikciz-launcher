@@ -188,7 +188,7 @@ def test_duplicate_and_future_rows(tmp_path):
 
 def test_real_registry_is_location_keyed_and_deduped():
     data = json.loads(
-        (ROOT / "app/src/testDikcizDebug/resources"
+        (ROOT / "app/src/testDikciz/resources"
          / "private-store-fates-v1.json").read_text()
     )
     keys = [(e["location"], e["name"]) for e in data["stores"]]

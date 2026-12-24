@@ -21,17 +21,12 @@
     <string name="dikciz_settings_screen_learned">What Frecency learned</string>
     <string name="dikciz_settings_screen_learned_subtitle">Pinned, demoted and not-learned apps</string>
 
-    <string name="dikciz_settings_search_hint">Search settings</string>
-    <string name="dikciz_settings_search_none">No setting found</string>
     <string name="dikciz_settings_back">Back</string>
-    <string name="dikciz_settings_unavailable_safe_mode">Unavailable in safe mode</string>
 
     <string name="dikciz_settings_section_pages">Pages</string>
     <string name="dikciz_settings_section_grid">Grid</string>
-    <string name="dikciz_settings_section_home_behaviour">Home behaviour</string>
     <string name="dikciz_settings_section_search">Search</string>
     <string name="dikciz_settings_section_ranking">Ranking</string>
-    <string name="dikciz_settings_section_context">Context signals</string>
     <string name="dikciz_settings_section_appearance">Appearance</string>
     <string name="dikciz_settings_section_gestures">Gestures</string>
     <string name="dikciz_settings_section_dock">Dock and taskbar</string>
@@ -50,7 +45,6 @@
     <string name="dikciz_settings_row_grid_subtitle">Columns, rows and spacing for every page</string>
     <string name="dikciz_settings_row_automation_access">Automation access</string>
     <string name="dikciz_settings_row_automation_access_subtitle">Grants and system access for automation</string>
-    <string name="dikciz_settings_row_full_access">Full device access setup</string>
     <string name="dikciz_settings_row_remote_auth">Remote access</string>
     <string name="dikciz_settings_row_control_ports">Control ports</string>
     <string name="dikciz_settings_row_tsnet">Tsnet</string>

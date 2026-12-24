@@ -4,7 +4,7 @@
 P3B-D0 found ~25 private stores that no disposition table named.
 This check stops that recurring: it collects every store the
 dikciz sources can create and requires each one to appear in
-app/src/testDikcizDebug/resources/private-store-fates-v1.json
+app/src/testDikciz/resources/private-store-fates-v1.json
 with a fate class from E6-ADJUDICATION-WINDOW section 2.2
 (IN / FULL / HISTORY / NAME / OUT), or in its notStores list
 with a reason (bundled assets and the like). A NAME store must
@@ -110,7 +110,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCES = ROOT / "app/src/dikciz/kotlin"
 REGISTRY = (
     ROOT
-    / "app/src/testDikcizDebug/resources/private-store-fates-v1.json"
+    / "app/src/testDikciz/resources/private-store-fates-v1.json"
 )
 
 CLASSES = {"IN", "FULL", "HISTORY", "NAME", "OUT"}
