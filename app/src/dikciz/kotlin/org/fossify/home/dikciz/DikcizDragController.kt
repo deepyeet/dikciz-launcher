@@ -364,6 +364,11 @@ internal fun DikcizHomeActivity.beginExternalDrag(
     // Popup shortcut rows (P2.3 review B3): the source
     // window owns the touch stream; see ExternalDrag.
     sourceOwnsTouch: Boolean = false,
+    // Stored on the drag so clearExternalDrag can restore
+    // a hidden source surface on any clear path, including
+    // session cancelAll where the source listener never
+    // sees UP/CANCEL (P2.3 re-review popup alpha).
+    onDragEnded: (Boolean) -> Unit = {},
 ): Boolean {
     if (dragState.externalDrag != null) return false
     // One top-target rule (P2.3 review): a locked selected
@@ -407,6 +412,7 @@ internal fun DikcizHomeActivity.beginExternalDrag(
     // the widget lifted.
     clearWholeWidgetHold()
     drag.sourceOwnsTouch = sourceOwnsTouch
+    drag.onDragEnded = onDragEnded
     dragState.externalDrag = drag
     val root = findViewById<FrameLayout>(R.id.dikciz_home_root)
     val icon: Drawable? = runCatching {
@@ -588,6 +594,17 @@ internal fun DikcizHomeActivity.clearExternalDrag() {
     widgetContainer.isGridGuideVisible = false
     widgetContainer.dropPreviewCell = null
     hideDragTopTargets()
+    // Restore a source surface hidden for this drag
+    // (popup alpha) on every clear path: drop, touch
+    // cancel, detach, and session cancelAll
+    // (Home-while-home, screen-off/onStop, page change)
+    // where the source listener never runs its own
+    // ended callback (P2.3 re-review). Always `false`:
+    // restore is idempotent and must never dismiss a
+    // popup that may already have been replaced; the
+    // drop dismissal remains the source listener's
+    // onDragEnded(true) after UP is handled.
+    drag.onDragEnded(false)
 }
 
 /** Why a drop changed nothing, said out loud (T3c/T5). */
@@ -832,6 +849,7 @@ internal fun DikcizHomeActivity.installExternalDragSource(
                         event.rawX, event.rawY,
                         shortcutId, shortcutLabel,
                         sourceOwnsTouch = ownsTouchStream,
+                        onDragEnded = onDragEnded,
                     )
                 ) {
                     dragging = true
@@ -1505,6 +1523,22 @@ internal fun DikcizHomeActivity.finishWidgetMoveAcrossPages(
         // legal cell or fail inside the save transaction.
         endHomeMoveSession()
         activeMove.targetFailure?.let { showGridFailureMessage(it) }
+        renderConfiguration()
+        return
+    }
+    if (activeMove.combineHoverTargetID != null && components == null) {
+        // Quick drop inside the combine hover window
+        // (P2.3 re-review B1-R): the finger is on a combine
+        // target that has not armed yet, the preview has
+        // cleared targetFailure and reset targetCell to the
+        // origin cell, so falling through would save a plain
+        // move to the origin coordinates on this page (or
+        // fail on the target sitting there). Refuse like
+        // the external planner's CombinePending. Top
+        // targets returned above, so Remove/Uninstall/App
+        // info are unaffected by a stale hover.
+        endHomeMoveSession()
+        showDropRejection(DropRejection.Collision, null)
         renderConfiguration()
         return
     }

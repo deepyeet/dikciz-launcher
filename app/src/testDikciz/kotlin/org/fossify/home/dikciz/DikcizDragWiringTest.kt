@@ -169,6 +169,64 @@ class DikcizDragWiringTest {
         )
         assertTrue(sourceInstall.contains("onDragEnded(true)"))
         assertTrue(sourceInstall.contains("onDragEnded(false)"))
+        // Popup alpha residual (re-review): the ended
+        // callback is stored on the drag and invoked from
+        // clearExternalDrag, so session cancelAll
+        // (Home/screen-off/page change) and detach restore
+        // the hidden popup even though the row listener
+        // never sees UP/CANCEL. Clear always passes false
+        // (restore, never dismiss a replaced popup).
+        assertTrue(sourceInstall.contains("onDragEnded = onDragEnded"))
+        val begin = functionBody(
+            "DikcizDragController.kt", "beginExternalDrag",
+        )
+        assertTrue(begin.contains("drag.onDragEnded = onDragEnded"))
+        val clear = functionBody(
+            "DikcizDragController.kt", "clearExternalDrag",
+        )
+        assertTrue(clear.contains("drag.onDragEnded(false)"))
+        assertTrue(
+            "clear must restore, never dismiss",
+            !clear.contains("drag.onDragEnded(true)"),
+        )
+    }
+
+    @Test
+    fun crossPageQuickDropOnUnarmedCombineTargetRefuses() {
+        // B1-R: finger-up inside the 350ms combine hover
+        // window cross-page must refuse, not save a plain
+        // move to the origin cell's coordinates on the
+        // target page. The refusal sits after top-target
+        // handling (Remove/Uninstall/App info unaffected
+        // by a stale hover) and before any save starts.
+        val finish = functionBody(
+            "DikcizDragController.kt",
+            "finishWidgetMoveAcrossPages",
+        )
+        val refusal = finish.indexOf(
+            "activeMove.combineHoverTargetID != null && " +
+                "components == null",
+        )
+        assertTrue("unarmed-combine refusal present", refusal >= 0)
+        val topTarget = finish.indexOf("if (topTarget != null)")
+        assertTrue(
+            "refusal after top-target handling",
+            topTarget >= 0 && refusal > topTarget,
+        )
+        val save = finish.indexOf("dragState.isWidgetDropPending = true")
+        assertTrue(
+            "refusal before the save starts",
+            save >= 0 && refusal < save,
+        )
+        val refusalBlock = finish.substring(refusal, save)
+        assertTrue(refusalBlock.contains("endHomeMoveSession()"))
+        assertTrue(
+            refusalBlock.contains(
+                "showDropRejection(DropRejection.Collision, null)",
+            ),
+        )
+        assertTrue(refusalBlock.contains("renderConfiguration()"))
+        assertTrue(refusalBlock.contains("return"))
     }
 
     @Test

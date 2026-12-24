@@ -139,6 +139,18 @@ internal class ExternalDrag(
      * otherwise commit a stale drag).
      */
     var sourceOwnsTouch: Boolean = false
+
+    /**
+     * Source-surface drag-ended callback (popup shortcut
+     * rows). clearExternalDrag invokes it with `false`
+     * on every clear — drop, touch cancel, session
+     * cancelAll (Home/screen-off/page change) and detach —
+     * so a popup hidden for the drag is never left at
+     * alpha 0 intercepting touches (P2.3 re-review).
+     * Restore is idempotent; the drop dismissal stays
+     * with the source listener's own `true` call after UP.
+     */
+    var onDragEnded: (Boolean) -> Unit = {}
 }
 
 /** Press on a content widget that may become a hold-drag. */
