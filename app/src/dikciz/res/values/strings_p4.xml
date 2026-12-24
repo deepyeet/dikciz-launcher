@@ -27,7 +27,6 @@
     <string name="dikciz_p4_walkthrough_adopt_missing">No existing Frecency folder was found. Nothing was written.</string>
     <string name="dikciz_p4_walkthrough_demo_title">Search forgives typos</string>
     <string name="dikciz_p4_walkthrough_demo_body">Type a few letters, even wrong ones, and Frecency still finds the app. Try it with %1$s: search for "%2$s".</string>
-    <string name="dikciz_p4_walkthrough_demo_try">Try search</string>
     <string name="dikciz_p4_walkthrough_continue">Continue</string>
     <string name="dikciz_p4_walkthrough_style_title">Make it yours</string>
     <string name="dikciz_p4_walkthrough_style_body">Pick a theme now or later in Settings. Usage access is optional: it lets the taskbar and Frequent grid learn from apps you open outside Frecency. Without it, Frecency learns from launches here only.</string>

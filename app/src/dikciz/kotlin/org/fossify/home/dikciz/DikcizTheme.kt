@@ -433,14 +433,22 @@ internal fun dynamicThemesFor(
         ),
         DikcizDynamicThemes.systemPalette(night),
     )
-    fun dynamicColor(resource: Int): String? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            "#%06X".format(
-                context.getColor(resource) and 0xFFFFFF,
-            )
-        } else {
-            null
+    // Material You colours by name, API 31+ only: the
+    // android.R.color.system_* constants are inlined and
+    // lint refuses them below their API level, and a name
+    // lookup keeps pre-31 devices on the System palette.
+    fun dynamicColor(name: String): String? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return null
         }
+        val resource = context.resources.getIdentifier(
+            name, "color", "android",
+        )
+        if (resource == 0) return null
+        return "#%06X".format(
+            context.getColor(resource) and 0xFFFFFF,
+        )
+    }
     val materialYou = DikcizDynamicThemes.theme(
         DikcizDynamicThemes.MATERIAL_YOU_ID,
         context.getString(
@@ -451,30 +459,30 @@ internal fun dynamicThemesFor(
             night = night,
             background = dynamicColor(
                 if (night) {
-                    android.R.color.system_neutral1_900
+                    "system_neutral1_900"
                 } else {
-                    android.R.color.system_neutral1_50
+                    "system_neutral1_50"
                 },
             ),
             surface = dynamicColor(
                 if (night) {
-                    android.R.color.system_neutral2_800
+                    "system_neutral2_800"
                 } else {
-                    android.R.color.system_neutral2_50
+                    "system_neutral2_50"
                 },
             ),
             border = dynamicColor(
                 if (night) {
-                    android.R.color.system_accent1_200
+                    "system_accent1_200"
                 } else {
-                    android.R.color.system_accent1_700
+                    "system_accent1_700"
                 },
             ),
             text = dynamicColor(
                 if (night) {
-                    android.R.color.system_neutral1_50
+                    "system_neutral1_50"
                 } else {
-                    android.R.color.system_neutral1_900
+                    "system_neutral1_900"
                 },
             ),
         ),
