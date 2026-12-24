@@ -130,7 +130,7 @@
     <string name="dikciz_settings_signing_cert_subtitle">Tap to copy</string>
     <string name="dikciz_settings_signing_cert_copied">Signing certificate copied</string>
     <string name="dikciz_settings_privacy">Privacy</string>
-    <string name="dikciz_settings_privacy_body">Frecency keeps your layout, usage history and learned order on this phone. Nothing is sent anywhere unless you turn on automation access or share a file yourself. Backups you export contain what you choose; learned history is included only when you ask for it.</string>
+    <string name="dikciz_settings_privacy_body">Nothing is sent anywhere unless you turn on automation access or share a file yourself. What Frecency learns about which apps follow each other is included in backups only with usage history, never in a shared layout; turning both graph switches off deletes it from this phone, and turning the search switch on again rebuilds it from launch history. The surfaces switch on its own starts empty. Remembered search picks stay only on this phone, are never in a backup, and are deleted when that switch is turned off.</string>
     <string name="dikciz_settings_licenses">Open-source licenses</string>
     <string name="dikciz_settings_crash_report">Crash report</string>
     <string name="dikciz_settings_crash_report_subtitle">See exactly what would be shared, then save or share it</string>

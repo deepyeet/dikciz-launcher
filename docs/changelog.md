@@ -11,6 +11,37 @@ nav_order: 10
 
 ### Added
 
+- **Compact snapshots, find-and-act, sequences
+  (PA3-PA5)**: both snapshots accept `compact:true`
+  with a fingerprint/`sinceFingerprint` unchanged
+  answer; field text never appears. New
+  `frecency_find_act` finds exactly one element in
+  another app and acts with a required postcondition,
+  or acts on nothing; launcher and
+  permission/installer packages are refused.
+  Sequences may include `findAct` steps; anything
+  but `verified` stops the sequence. Full access
+  includes finding and tapping things in other apps.
+  The single tap command can also press buttons in
+  Android's permission and install dialogs;
+  find-and-act cannot. Discovery capture for the new
+  tool and fields is still owed after install; the
+  expected difference is recorded in
+  `EXPECTED-DISCOVERY-DELTA.md`.
+
+- **New, and off until you turn it on**: "Learn which
+  apps follow each other", "Remember your picks in
+  search", "Use this in the taskbar and Frequent".
+  In a simulation, the last one made no measurable
+  difference to how often the right app is one tap
+  away. With it on, "After …" needs at least three
+  real starts, so you will see it less often.
+
+  **Before you go back to an older version**: once
+  you have turned on one of these switches, older
+  versions refuse the configuration. Make a backup
+  before you install.
+
 - **Settings screens (P3a)**: Settings is now eight
   screens — Home and grid, Search and predictions
   (including What Frecency learned), Appearance,

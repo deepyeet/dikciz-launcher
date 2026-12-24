@@ -30,8 +30,8 @@ class DikcizHomeDecompositionTest {
         val activity = source("DikcizHomeActivity.kt")
         val lines = activity.count { it == '\n' } + 1
         assertTrue(
-            "DikcizHomeActivity.kt is $lines lines, ceiling 16000",
-            lines <= 16_000,
+            "DikcizHomeActivity.kt is $lines lines, ceiling 15000",
+            lines <= 15_000,
         )
     }
 
