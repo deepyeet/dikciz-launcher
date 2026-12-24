@@ -11102,16 +11102,7 @@ class DikcizHomeActivity : Activity() {
         val chrome = DikcizProfiles.effectiveChrome(configuration)
         dockView.dockHeightDp = chrome.dockHeightDp
         dockView.showReasons = chrome.dockShowReasons
-        // B1: rendered colours from the effective style.
-        val chromeStyle = (activeTheme?.widgetStyle
-            ?: DikcizStyle())
-            .mergedWith(configuration.styleDefaults.widget)
-        dockView.textColorArgb = DikcizRenderedText.dockArgb(
-            chromeStyle.text?.color,
-            configuration.launcherBackground
-                ?.takeIf { it.wallpaper == null }?.color,
-        )
-        refreshTopSearchBar(chrome, chromeStyle)
+        refreshChromeColours(chrome, configuration)
         val suggestionsEnabled =
             configuration.frecency.suggestionsEnabled
         val hasCategoriesWidget = configuration.pages.any { page ->

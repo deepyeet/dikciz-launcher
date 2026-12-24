@@ -58,3 +58,23 @@ internal fun DikcizHomeActivity.refreshTopSearchBar(
     )
     registerAutomationView("launcher:top-search-bar", view)
 }
+
+/**
+ * B1 chrome colours: dock reason + top bar from the
+ * effective style (theme merged with style defaults).
+ * Extracted from the activity for its line ceiling.
+ */
+internal fun DikcizHomeActivity.refreshChromeColours(
+    chrome: DikcizChromeConfiguration,
+    configuration: HomeConfiguration,
+) {
+    val chromeStyle = (activeTheme?.widgetStyle
+        ?: DikcizStyle())
+        .mergedWith(configuration.styleDefaults.widget)
+    dockView.textColorArgb = DikcizRenderedText.dockArgb(
+        chromeStyle.text?.color,
+        configuration.launcherBackground
+            ?.takeIf { it.wallpaper == null }?.color,
+    )
+    refreshTopSearchBar(chrome, chromeStyle)
+}
