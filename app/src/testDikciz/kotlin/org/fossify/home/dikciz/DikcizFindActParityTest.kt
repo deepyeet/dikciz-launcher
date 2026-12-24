@@ -100,6 +100,7 @@ class DikcizFindActParityTest {
                             request(action), ports, "exec:parity",
                         )
                         fail("expected refusal $refusal for $action")
+                    // detekt: expected refusal is the assertion
                     } catch (expected: DikcizAutomationRequestException) {
                         assertEquals(
                             "$refusal for $action",

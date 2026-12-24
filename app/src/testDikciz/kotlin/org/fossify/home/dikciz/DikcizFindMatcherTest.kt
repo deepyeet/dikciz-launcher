@@ -250,6 +250,7 @@ class DikcizFindMatcherTest {
             try {
                 request(json)
                 fail("expected validation failure: $json")
+            // detekt: expected refusal is the assertion
             } catch (expected: DikcizAutomationRequestException) {
                 assertEquals("validation_failed", expected.code)
             }

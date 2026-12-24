@@ -403,6 +403,7 @@ class DikcizFindActTest {
         try {
             run(ports)
             fail("expected refusal")
+        // detekt: expected refusal is the assertion
         } catch (expected: DikcizAutomationRequestException) {
             assertEquals("policy_requirement_unmet", expected.code)
         }
@@ -444,6 +445,7 @@ class DikcizFindActTest {
         try {
             run(ports)
             fail("expected refusal")
+        // detekt: expected refusal is the assertion
         } catch (expected: DikcizAutomationRequestException) {
             assertEquals("policy_requirement_unmet", expected.code)
         }

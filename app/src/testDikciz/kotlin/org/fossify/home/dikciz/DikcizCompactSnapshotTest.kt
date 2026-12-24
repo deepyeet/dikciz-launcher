@@ -449,6 +449,7 @@ class DikcizCompactSnapshotTest {
             try {
                 DikcizCompactSnapshot.validateArgs(bad)
                 fail("expected validation failure for $bad")
+            // detekt: expected refusal is the assertion
             } catch (expected: DikcizAutomationRequestException) {
                 assertEquals("validation_failed", expected.code)
             }

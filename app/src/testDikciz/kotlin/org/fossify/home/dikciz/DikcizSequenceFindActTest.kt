@@ -59,6 +59,7 @@ class DikcizSequenceFindActTest {
                 bad,
             ))
             fail("expected validation failure")
+        // detekt: expected refusal is the assertion
         } catch (expected: DikcizAutomationRequestException) {
             assertEquals("validation_failed", expected.code)
         }
@@ -81,6 +82,7 @@ class DikcizSequenceFindActTest {
                     .put("failureSnapshot", "tiny"),
             )
             fail("expected validation failure")
+        // detekt: expected refusal is the assertion
         } catch (expected: DikcizAutomationRequestException) {
             assertEquals("validation_failed", expected.code)
         }
