@@ -676,6 +676,7 @@ class DikcizBackupRestoreTest {
         try {
             preview(target, backup.getString("path"))
             fail("over-capacity preview must refuse")
+            // detekt: expected refusal asserted by code below
         } catch (expected: DikcizAutomationRequestException) {
             assertEquals(
                 "backup_document_capacity", expected.code,
@@ -703,6 +704,7 @@ class DikcizBackupRestoreTest {
         try {
             restore(target, preview)
             fail("over-capacity restore must refuse")
+            // detekt: expected refusal asserted by code below
         } catch (expected: DikcizAutomationRequestException) {
             assertEquals(
                 "backup_document_capacity", expected.code,
@@ -730,6 +732,7 @@ class DikcizBackupRestoreTest {
         try {
             preview(target, backup.getString("path"))
             fail("unavailable document store must refuse")
+            // detekt: expected refusal asserted by code below
         } catch (expected: DikcizAutomationRequestException) {
             assertEquals(
                 "backup_documents_unavailable", expected.code,
@@ -816,6 +819,7 @@ class DikcizBackupRestoreTest {
         try {
             preview(target2, backup.getString("path"))
             fail("damaged marker must refuse recovery")
+            // detekt: expected refusal asserted by code below
         } catch (expected: DikcizAutomationRequestException) {
             assertEquals(
                 "backup_recovery_failed", expected.code,
