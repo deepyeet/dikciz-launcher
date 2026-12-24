@@ -608,7 +608,7 @@ class DikcizCompactSnapshotTest {
             fun string(key: String): String? =
                 if (raw.isNull(key)) null else raw.optString(key).ifEmpty { null }
             node(
-                index = raw.getInt("index"),
+                index = raw.optInt("index", position),
                 parent = if (raw.has("parent")) raw.getInt("parent") else null,
                 semanticId = string("semanticId"),
                 viewId = string("viewId"),
