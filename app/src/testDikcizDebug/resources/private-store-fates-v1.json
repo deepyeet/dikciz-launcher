@@ -113,32 +113,38 @@
     {
       "location": "filesDir",
       "name": "frecency-events.json",
-      "class": "HISTORY"
+      "class": "HISTORY",
+      "clearedByReset": true
     },
     {
       "location": "filesDir",
       "name": "frecency-signals.json",
-      "class": "HISTORY"
+      "class": "HISTORY",
+      "clearedByReset": true
     },
     {
       "location": "filesDir",
       "name": "frecency-seasonal.json",
-      "class": "HISTORY"
+      "class": "HISTORY",
+      "clearedByReset": true
     },
     {
       "location": "filesDir",
       "name": "frecency-dock-stability.json",
-      "class": "HISTORY"
+      "class": "HISTORY",
+      "clearedByReset": true
     },
     {
       "location": "filesDir/control",
       "name": "share-pair-ranking.json",
-      "class": "HISTORY"
+      "class": "HISTORY",
+      "clearedByReset": true
     },
     {
       "location": "filesDir",
       "name": "app-graph-v1.json",
       "class": "HISTORY",
+      "clearedByReset": true,
       "note": "HISTORY class; file arrives with AG-W, name already referenced by backup v3"
     },
     {
@@ -365,6 +371,7 @@
       "location": "filesDir",
       "name": "frecency-dock-row.json",
       "class": "OUT",
+      "clearedByReset": true,
       "note": "derived cache"
     },
     {
@@ -493,6 +500,7 @@
       "location": "filesDir/frecency",
       "name": "surface-state-v1.json",
       "class": "OUT",
+      "clearedByReset": true,
       "note": "B3 surface state; rebuilt within days, never exported"
     },
     {
@@ -631,6 +639,7 @@
       "location": "filesDir/frecency",
       "name": "query-prior-v1.json",
       "class": "OUT",
+      "clearedByReset": true,
       "note": "query prior buckets (E6 AG-W name); pre-ruled OUT, deleted by reset learned history when present"
     }
   ],

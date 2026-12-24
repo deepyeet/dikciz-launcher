@@ -20,6 +20,7 @@ internal object LearnedReset {
         "frecency-dock-stability.json",
         "control/share-pair-ranking.json",
         "app-graph-v1.json",
+        "frecency-dock-row.json",
         "frecency/surface-state-v1.json",
         "frecency/query-prior-v1.json",
         "query-memory",
@@ -29,11 +30,17 @@ internal object LearnedReset {
     /**
      * Deletes every store present under [filesDir]. Returns
      * the names that could not be deleted; empty means the
-     * reset is complete.
+     * reset is complete. The in-memory holders go first
+     * (P3a review B1): deleting the files alone left the
+     * adopted surface state and dock row in memory, and the
+     * debounced writer / next persist rewrote them back.
      */
-    fun clearAll(filesDir: File): List<String> =
-        storePaths.filter { path ->
+    fun clearAll(filesDir: File): List<String> {
+        DikcizSurfaceStateHolder.clearForReset()
+        DikcizDockRowState.clear()
+        return storePaths.filter { path ->
             val file = File(filesDir, path)
             file.exists() && !file.delete()
         }
+    }
 }

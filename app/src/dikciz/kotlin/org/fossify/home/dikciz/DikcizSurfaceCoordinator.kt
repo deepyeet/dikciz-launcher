@@ -1029,6 +1029,13 @@ internal class DikcizSurfaceFreshTracker {
             commit.eligible, commit.nowMs,
         )
     }
+
+    /** Forget watermark/eligible (reset learned, B1). */
+    @Synchronized
+    fun clear() {
+        watermarkMs = Long.MIN_VALUE
+        previousEligible = null
+    }
 }
 
 /**
@@ -1065,6 +1072,11 @@ internal class DikcizSurfacePendingPrunes {
         packages.clear()
         return result
     }
+
+    @Synchronized
+    fun clear() {
+        packages.clear()
+    }
 }
 
 internal object DikcizSurfaceStateHolder {
@@ -1073,7 +1085,11 @@ internal object DikcizSurfaceStateHolder {
 
     private val pendingPrunes = DikcizSurfacePendingPrunes()
 
-    private val mainHandler = Handler(Looper.getMainLooper())
+    // Lazy: adoptInMemory/clearForReset must not need a
+    // Looper (unit tests, reset before first adopt).
+    private val mainHandler by lazy {
+        Handler(Looper.getMainLooper())
+    }
     private var debouncer: DikcizSurfaceWriteDebouncer? = null
 
     val freshTracker = DikcizSurfaceFreshTracker()
@@ -1091,13 +1107,38 @@ internal object DikcizSurfaceStateHolder {
         }
     }
 
+    /** Currently adopted state, or null before load/reset. */
+    fun adoptedState(): DikcizSurfaceStateStore.State? = adopted
+
+    /** Adopt in memory only; [adopt] also schedules the write. */
+    fun adoptInMemory(state: DikcizSurfaceStateStore.State) {
+        synchronized(this) { adopted = state }
+    }
+
+    /**
+     * Reset learned history (P3a review B1): forget the
+     * adopted state, cancel the pending debounced write so
+     * it cannot rewrite the pre-reset file, and clear the
+     * fresh tracker / pending prunes. The next [state] load
+     * re-reads from disk (file deleted by the reset).
+     */
+    fun clearForReset() {
+        val writer = synchronized(this) {
+            adopted = null
+            debouncer
+        }
+        writer?.cancel()
+        pendingPrunes.clear()
+        freshTracker.clear()
+    }
+
     /** Adopt an applied plan's state and schedule its write. */
     fun adopt(
         context: Context,
         state: DikcizSurfaceStateStore.State,
         executor: Executor,
     ) {
-        synchronized(this) { adopted = state }
+        adoptInMemory(state)
         val appContext = context.applicationContext
         val writer = synchronized(this) {
             debouncer ?: DikcizSurfaceWriteDebouncer(

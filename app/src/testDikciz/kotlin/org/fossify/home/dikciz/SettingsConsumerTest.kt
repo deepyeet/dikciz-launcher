@@ -1,8 +1,10 @@
 package org.fossify.home.dikciz
 
 import java.io.File
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -54,8 +56,49 @@ class SettingsConsumerTest {
             }
     }
 
+    /** Reset list derived from the fates file, not the code. */
+    private fun fatesClearedByReset(): Set<String> {
+        val stream = javaClass.getResourceAsStream(
+            "/private-store-fates-v1.json",
+        ) ?: error("private-store-fates-v1.json missing")
+        val stores = JSONObject(
+            stream.bufferedReader().use { it.readText() },
+        ).getJSONArray("stores")
+        return (0 until stores.length())
+            .map { stores.getJSONObject(it) }
+            .filter { it.optBoolean("clearedByReset") }
+            .map { store ->
+                val location = store.getString("location")
+                assertTrue(
+                    "clearedByReset outside filesDir: $location",
+                    location == "filesDir" ||
+                        location.startsWith("filesDir/"),
+                )
+                val dir = location.removePrefix("filesDir")
+                    .trim('/')
+                listOf(dir, store.getString("name"))
+                    .filter { it.isNotEmpty() }
+                    .joinToString("/")
+            }
+            .toSet()
+    }
+
     @Test
     fun resetLearnedClearsEveryStoreAndNamesFailures() {
+        // B1: the fates file is the source of truth (IF-11);
+        // LearnedReset may only add the AG-W candidate names
+        // whose fates rows are still name-TBD.
+        val derived = fatesClearedByReset()
+        assertTrue(
+            "surface + dock-row must be clearedByReset",
+            "frecency/surface-state-v1.json" in derived &&
+                "frecency-dock-row.json" in derived,
+        )
+        assertEquals(
+            setOf("query-memory", "query-memory-salt"),
+            LearnedReset.storePaths.toSet() - derived,
+        )
+        assertTrue(derived.all { it in LearnedReset.storePaths })
         val dir = createTempDir("learned-reset")
         try {
             LearnedReset.storePaths.forEach { path ->
@@ -63,6 +106,18 @@ class SettingsConsumerTest {
                 file.parentFile?.mkdirs()
                 file.writeText("{}")
             }
+            // In-memory holders hold pre-reset state (B1).
+            DikcizSurfaceStateHolder.adoptInMemory(
+                DikcizSurfaceStateStore.State(savedAtMs = 1L),
+            )
+            DikcizDockRowState.publish(
+                DikcizDockMode.Predictive,
+                listOf("com.example.app"),
+            )
+            DikcizDockRowState.publishDisplayed(
+                DikcizDockMode.Predictive,
+                listOf("com.example.app/.Main"),
+            )
             // Pins/layout are config files, not learned stores.
             val config = File(dir, "config.json")
             config.writeText("{}")
@@ -71,6 +126,10 @@ class SettingsConsumerTest {
             LearnedReset.storePaths.forEach { path ->
                 assertFalse(path, File(dir, path).exists())
             }
+            assertNull(DikcizSurfaceStateHolder.adoptedState())
+            assertTrue(DikcizDockRowState.predictivePackages.isEmpty())
+            assertTrue(DikcizDockRowState.displayedKeys.isEmpty())
+            assertNull(DikcizDockRowState.displayedMode)
             assertTrue(config.exists())
             // A store that cannot be deleted is named.
             val stuck = File(dir, "frecency-events.json")

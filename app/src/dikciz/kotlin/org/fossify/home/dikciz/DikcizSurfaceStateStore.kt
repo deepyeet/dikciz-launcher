@@ -543,6 +543,14 @@ internal class DikcizSurfaceWriteDebouncer(
         }
     }
 
+    /** Drop any pending write (reset learned history, B1). */
+    @Synchronized
+    fun cancel() {
+        pending = null
+        cancelPending?.invoke()
+        cancelPending = null
+    }
+
     companion object {
         const val DELAY_MS = 2_000L
     }

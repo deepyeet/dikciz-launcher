@@ -338,6 +338,30 @@ class DikcizSurfaceStateStoreTest {
     }
 
     @Test
+    fun writeDebounceCancelDropsPendingWrite() {
+        // B1: reset cancels the pending write so the
+        // pre-reset state cannot rewrite the deleted file.
+        val scheduled = mutableListOf<() -> Unit>()
+        val cancelled = mutableListOf<Int>()
+        val written = mutableListOf<DikcizSurfaceStateStore.State>()
+        val debouncer = DikcizSurfaceWriteDebouncer(
+            schedule = { _, action ->
+                val index = scheduled.size
+                scheduled += action
+                val cancel: () -> Unit = { cancelled += index }
+                cancel
+            },
+            write = { written += it },
+        )
+        debouncer.offer(state(now - 1_000L))
+        debouncer.cancel()
+        assertEquals(listOf(0), cancelled)
+        // Even if the scheduled action still runs, no write.
+        scheduled[0]()
+        assertTrue(written.isEmpty())
+    }
+
+    @Test
     fun surfaceStateIsExcludedFromBackup() {
         assertTrue(
             DikcizBackups.isVolatileArchivePath(
