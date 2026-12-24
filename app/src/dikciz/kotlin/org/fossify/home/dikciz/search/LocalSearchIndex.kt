@@ -78,6 +78,62 @@ internal class LocalSearchIndex(context: Context) : SQLiteOpenHelper(
         transaction { removeCollection(writableDatabase, collection) }
     }
 
+    /**
+     * P3b backup export: every owner document (collections
+     * outside [excludedCollections], which are derived
+     * built-ins), ordered by collection then ID. Rows only,
+     * never the database file or its index.
+     */
+    @Synchronized
+    fun ownerDocuments(
+        excludedCollections: Set<String>,
+    ): List<Pair<String, Document>> =
+        readableDatabase.rawQuery(
+            "SELECT collection,identifier,title,body,aliases," +
+                "uri,payload,read_only FROM documents " +
+                "ORDER BY collection,identifier",
+            emptyArray(),
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    val collection = cursor.getString(0)
+                    if (collection in excludedCollections) continue
+                    add(
+                        collection to Document(
+                            cursor.getString(1),
+                            cursor.getString(2),
+                            cursor.getString(3),
+                            cursor.getString(4),
+                            cursor.getString(5),
+                            cursor.getString(6),
+                            cursor.getInt(7) != 0,
+                        ),
+                    )
+                }
+            }
+        }
+
+    /**
+     * P3b restore: add-or-replace by collection and ID in
+     * one transaction. Documents already on the phone are
+     * never deleted by a restore (WINDOW §2.3). Idempotent,
+     * so crash recovery may repeat it.
+     */
+    @Synchronized
+    fun restoreDocuments(
+        documents: List<Pair<String, Document>>,
+    ) {
+        if (documents.isEmpty()) return
+        transaction {
+            documents.forEach { (collection, document) ->
+                put(writableDatabase, collection, document)
+            }
+            check(count() <= MAXIMUM_TOTAL_DOCUMENTS) {
+                "Search index capacity exceeded"
+            }
+        }
+    }
+
     @Synchronized
     fun collections(): List<Pair<String, Int>> = readableDatabase.rawQuery(
         "SELECT collection,COUNT(*) FROM documents GROUP BY collection ORDER BY collection", emptyArray(),

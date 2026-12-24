@@ -3880,7 +3880,7 @@ internal class HomeConfigStore(
     private fun preservedProviderId(widgetJson: JSONObject): Int? {
         if (widgetJson.optString(TYPE_KEY) != PROVIDER_WIDGET_TYPE) return null
         val value = widgetJson.opt(APP_WIDGET_ID_KEY) as? Number ?: return null
-        return value.toInt().takeIf { it >= MINIMUM_APP_WIDGET_ID }
+        return value.toInt().takeIf { it > MINIMUM_APP_WIDGET_ID }
     }
 
     private fun quarantinedPageRecord(
@@ -4974,7 +4974,10 @@ internal class HomeConfigStore(
             "manual", "widgetChanged",
         )
         private const val MINIMUM_COMPONENT_CHARACTERS = 1
-        private const val MINIMUM_APP_WIDGET_ID = 1
+        // 0 is the disconnected state after a cross-device
+        // restore: the widget renders a "Tap to reconnect"
+        // tile until the owner rebinds it (P3b, WINDOW §2.5).
+        private const val MINIMUM_APP_WIDGET_ID = 0
         private const val MINIMUM_AUTOMATION_ALARM_INTERVAL_MILLISECONDS = 60_000L
         private const val MINIMUM_AUTOMATION_INTERVAL_MILLISECONDS = 0L
         private const val MINIMUM_CONFIG_BYTES = 1_024
