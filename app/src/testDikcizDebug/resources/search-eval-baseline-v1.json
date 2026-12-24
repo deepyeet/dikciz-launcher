@@ -2,7 +2,7 @@
  "summary": {
   "knownFailByTargetAdd": {
    "P5b-Add5": 114,
-   "P5b-Add3": 2
+   "P5b-Add3": 3
   },
   "devMinusHeldOutGap": 0.0223,
   "top1ByCategory": {
@@ -13,7 +13,7 @@
    "synthetic-typo-heldout": 0.75,
    "cap-invariant": 1
   },
-  "knownFailCount": 116,
+  "knownFailCount": 117,
   "devWindowTop1": 0.7723,
   "capViolations": 0,
   "latency512P95Us": 1130,
@@ -43,7 +43,7 @@
    "top1AnchorChurn": 0,
    "peakSlotChurn": 0.2
   },
-  "desiredPassCount": 441,
+  "desiredPassCount": 440,
   "latency512MedianUs": 713,
   "mrrOverall": 0.8155,
   "recallAt5": 0.937,
@@ -671,12 +671,17 @@
    "id": "garb-c2-19-oiu"
   },
   {
+   "reason": "production anchor is none: last launch 1Password at minute 42 is 19 min old at query minute 61 and Slack setForeground at 60 is not a launcher start; co-open term only, KeePassDX frecency prior keeps it above 1Password",
+   "targetAdd": "P5b-Add3",
+   "id": "rep-06-graph-slack-1pass"
+  },
+  {
    "reason": "AG-W1 graph is search-only; bar snapshot does not consume it, Gallery frecency alone below bar cut",
    "targetAdd": "P5b-Add3",
    "id": "rep-07-graph-msg-gallery"
   },
   {
-   "reason": "AG-W1 graph prior real but capped at 6 inside prior 12; Notion frecency prior still keeps it above Spotify on oti (text 53 vs 52)",
+   "reason": "production anchor is none (last launch Spotify minute 42, Maps setForeground minute 60 is not a launcher start); Spotify gets the co-open term only, Notion frecency prior still keeps it above Spotify on oti (text 53 vs 52)",
    "targetAdd": "P5b-Add3",
    "id": "rep-08-graph-maps-spotify"
   },

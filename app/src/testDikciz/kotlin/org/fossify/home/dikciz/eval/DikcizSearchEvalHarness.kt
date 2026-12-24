@@ -235,7 +235,19 @@ internal object ShippedProductionEvalAdapter : DikcizSearchEvalAdapter {
         }
     }
 
-    /** AG-W1 graph affinity per package for one query. */
+    /**
+     * AG-W1 graph affinity per package for one query,
+     * under production rules (review B3): the anchor is
+     * the owner's last launcher start at most 15 min
+     * old, never the foreground app — an app started
+     * outside the launcher is exactly what §3.10/§12
+     * decided not to use, so `setForeground` in the
+     * corpus does not create an anchor. Co-open is the
+     * last 5 distinct apps started within 30 min.
+     * Replay launches carry no source, so weight 1.0
+     * (deliberate pick) is the adapter's stated
+     * assumption.
+     */
     private fun graphAffinities(
         context: ReplayContext,
     ): Map<String, Double> {
@@ -248,19 +260,14 @@ internal object ShippedProductionEvalAdapter : DikcizSearchEvalAdapter {
             )
         }
         val nowMs = baseMs + context.nowMin * 60_000L
-        // The corpus encodes the anchor as the foreground
-        // app (setForeground); production derives it from
-        // the owner's last start within 15 min (§12.2).
         val last = context.launchHistory.last()
-        val anchor = when {
-            context.foregroundPackage != null ->
-                "${context.foregroundPackage}/.Main"
-            context.nowMin - last.second <= 15 ->
-                "${last.first}/.Main"
-            else -> null
+        val anchor = if (context.nowMin - last.second in 0..15) {
+            "${last.first}/.Main"
+        } else {
+            null
         }
         val coOpen = context.launchHistory.asReversed()
-            .filter { context.nowMin - it.second <= 30 }
+            .filter { context.nowMin - it.second in 0..30 }
             .map { "${it.first}/.Main" }
             .distinct()
             .filter { it != anchor }

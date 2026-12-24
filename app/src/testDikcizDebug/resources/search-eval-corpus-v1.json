@@ -3718,11 +3718,11 @@
     "allStepAssertionsPass": true
    },
    "baselineExpectation": {
-    "status": "PASS",
-    "reason": "AG-W1 graph prior real in replay adapter: Slack anchor lifts 1Password over KeePassDX",
-    "targetAdd": null
+    "status": "KNOWN_FAIL",
+    "reason": "production anchor is none: last launch 1Password at minute 42 is 19 min old at query minute 61 and Slack setForeground at 60 is not a launcher start; co-open term only, KeePassDX frecency prior keeps it above 1Password",
+    "targetAdd": "P5b-Add3"
    },
-   "gateClass": "BLOCKING_NOW",
+   "gateClass": "P5B_GATE",
    "jsParityRequired": false,
    "replay": {
     "barSize": 5,
@@ -3966,7 +3966,7 @@
    },
    "baselineExpectation": {
     "status": "KNOWN_FAIL",
-    "reason": "AG-W1 graph prior real but capped at 6 inside prior 12; Notion frecency prior still keeps it above Spotify on oti (text 53 vs 52)",
+    "reason": "production anchor is none (last launch Spotify minute 42, Maps setForeground minute 60 is not a launcher start); Spotify gets the co-open term only, Notion frecency prior still keeps it above Spotify on oti (text 53 vs 52)",
     "targetAdd": "P5b-Add3"
    },
    "gateClass": "P5B_GATE",
