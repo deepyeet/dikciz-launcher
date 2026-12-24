@@ -313,7 +313,12 @@ private fun DikcizHomeActivity.openWorkProfileAppInfo(
     if (handle != null) {
         intent.putExtra(Intent.EXTRA_USER, handle)
     }
-    runCatching { startActivity(intent) }
+    // R2-1: work-profile AppInfo bypasses the runner and
+    // recordLaunchEvent; a successful Settings start ends
+    // the graph session like the personal-profile path.
+    if (runCatching { startActivity(intent) }.isSuccess) {
+        DikcizGraphSessionHooks.notifyUnknownStart()
+    }
 }
 
 private fun DikcizHomeActivity.confirmWorkProfileUninstall(
@@ -344,7 +349,12 @@ private fun DikcizHomeActivity.confirmWorkProfileUninstall(
             if (handle != null) {
                 intent.putExtra(Intent.EXTRA_USER, handle)
             }
-            runCatching { startActivity(intent) }
+            // R2-1: as openWorkProfileAppInfo — a
+            // successful installer start ends the graph
+            // session.
+            if (runCatching { startActivity(intent) }.isSuccess) {
+                DikcizGraphSessionHooks.notifyUnknownStart()
+            }
         }
         .create()
     showActiveDialog(

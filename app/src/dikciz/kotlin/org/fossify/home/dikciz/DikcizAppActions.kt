@@ -83,6 +83,35 @@ internal object DikcizAppActionOutcome {
 }
 
 /**
+ * R2-1: AppInfo/Uninstall start a Settings/installer
+ * activity that bypasses recordLaunchEvent, so the start
+ * ends the graph session — the owner's starts either side
+ * of it never link across it. Hooked once, centrally, in
+ * [DikcizAppActionRunner.run] so every caller (typed
+ * action, TYPE_APP_ACTION command, app menu/drag/settings
+ * UI) is covered; rejected/not-permitted outcomes start
+ * nothing and end nothing. Uninstall dispatch is named
+ * explicitly: it is not a "successful" outcome (removal
+ * is observed, not dispatched), but the confirmation
+ * activity did start.
+ */
+internal object DikcizAppActionSession {
+    val SESSION_ENDING_OUTCOMES = setOf(
+        DikcizAppActionOutcome.APP_INFO_OPENED,
+        DikcizAppActionOutcome.APP_INFO_REQUESTED,
+        DikcizAppActionOutcome.UNINSTALL_REQUESTED,
+    )
+
+    fun notifyIfSessionEnding(
+        outcome: String,
+        notify: () -> Unit =
+            DikcizGraphSessionHooks::notifyUnknownStart,
+    ) {
+        if (outcome in SESSION_ENDING_OUTCOMES) notify()
+    }
+}
+
+/**
  * Observed uninstall result. Android gives no result for
  * ACTION_DELETE without an activity-result round trip, so the
  * honest signal is the package disappearing. Still-present
@@ -159,6 +188,10 @@ internal class DikcizAppActionRunner(
             DikcizAppActionType.Uninstall -> runUninstall(component.packageName)
             DikcizAppActionType.ForceStop -> return runForceStop(action, component)
         }
+        // R2-1 central hook: see DikcizAppActionSession.
+        // ForceStop starts no activity, so its early
+        // return above needs no hook.
+        DikcizAppActionSession.notifyIfSessionEnding(outcome)
         return report(DikcizAppActionResult(action, component, outcome))
     }
 

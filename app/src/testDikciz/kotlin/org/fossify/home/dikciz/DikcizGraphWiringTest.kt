@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz
 
+import java.io.File
 import java.util.concurrent.Executor
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -1119,5 +1120,122 @@ class DikcizGraphWiringTest {
         wiring.flush(t0 + 60_000)
         assertEquals(restored, files.graph)
         DikcizGraphSessionHooks.notifyUnknownStart()
+    }
+
+    @Test
+    fun appInfoBetweenOwnerStartsFormsNoLink() {
+        // R2-1 / A-2 seam: the production decision every
+        // DikcizAppActionRunner caller traverses
+        // (typed action, TYPE_APP_ACTION, UI), with its
+        // default notify into the registered wiring —
+        // not a direct hooks-registry call. An AppInfo
+        // start between owner A and owner C must form no
+        // A->C link; a rejected AppInfo (nothing
+        // started) must not end the session either, so
+        // the control link does form.
+        var notified = 0
+        for (outcome in listOf(
+            DikcizAppActionOutcome.APP_INFO_OPENED,
+            DikcizAppActionOutcome.APP_INFO_REQUESTED,
+            DikcizAppActionOutcome.UNINSTALL_REQUESTED,
+        )) {
+            DikcizAppActionSession.notifyIfSessionEnding(
+                outcome,
+            ) { notified += 1 }
+        }
+        assertEquals(3, notified)
+        for (outcome in listOf(
+            DikcizAppActionOutcome.ANDROID_REJECTED,
+            DikcizAppActionOutcome.UNINSTALL_NOT_PERMITTED,
+            DikcizAppActionOutcome.TARGET_UNAVAILABLE,
+            DikcizAppActionOutcome.SHORTCUT_ADDED,
+            DikcizAppActionOutcome.FORCE_STOPPED,
+            DikcizAppActionOutcome.LAUNCHED,
+        )) {
+            DikcizAppActionSession.notifyIfSessionEnding(
+                outcome,
+            ) { notified += 1 }
+        }
+        assertEquals(3, notified)
+
+        val wiring = wiring()
+        DikcizGraphSessionHooks.register(wiring)
+        wiring.applyFlags(
+            GraphFlags(true, false, true), t0,
+        )
+        repeat(3) { index ->
+            launch(wiring, a, t0 + index * 120_000)
+            launch(wiring, c, t0 + index * 120_000 + 60_000)
+        }
+        fun gammaEvidence(atMs: Long): Double =
+            wiring.surfaceFollow(
+                a, 0L,
+                mapOf("com.example.gamma" to c),
+                atMs,
+            )!!.evidenceByPackage
+                .getValue("com.example.gamma")
+        val evidenceBefore = gammaEvidence(t0 + 400_000)
+        assertTrue(evidenceBefore > 0.0)
+        launch(wiring, a, t0 + 500_000)
+        DikcizAppActionSession.notifyIfSessionEnding(
+            DikcizAppActionOutcome.APP_INFO_OPENED,
+        )
+        launch(wiring, c, t0 + 560_000)
+        val evidenceAfterAppInfo = gammaEvidence(t0 + 560_000)
+        assertTrue(
+            "evidence $evidenceBefore -> " +
+                "$evidenceAfterAppInfo across AppInfo",
+            evidenceAfterAppInfo <= evidenceBefore + 1e-9,
+        )
+        // Control: rejected AppInfo starts nothing, the
+        // session survives, and A->C evidence grows.
+        launch(wiring, a, t0 + 640_000)
+        DikcizAppActionSession.notifyIfSessionEnding(
+            DikcizAppActionOutcome.ANDROID_REJECTED,
+        )
+        launch(wiring, c, t0 + 700_000)
+        assertTrue(
+            gammaEvidence(t0 + 700_000) >
+                evidenceAfterAppInfo,
+        )
+    }
+
+    @Test
+    fun appActionSessionHookIsCentralInRunner() {
+        // R2-1 source pins (no Robolectric in this
+        // suite): the hook lives in the runner every
+        // caller funnels through, the typed-action
+        // duplicate is gone, and both work-profile
+        // starts notify on success (3 notify sites in
+        // AppMenuHost: shortcut + work AppInfo +
+        // work uninstall).
+        fun source(name: String): String {
+            val candidates = listOf(
+                "app/src/dikciz/kotlin/org/fossify/home/" +
+                    "dikciz/$name",
+                "src/dikciz/kotlin/org/fossify/home/" +
+                    "dikciz/$name",
+                "../app/src/dikciz/kotlin/org/fossify/" +
+                    "home/dikciz/$name",
+            ).map(::File)
+            return candidates.firstOrNull { it.isFile }
+                ?.readText()
+                ?: error("source not found: $name")
+        }
+        assertTrue(
+            source("DikcizAppActions.kt").contains(
+                "DikcizAppActionSession" +
+                    ".notifyIfSessionEnding(outcome)",
+            ),
+        )
+        assertFalse(
+            source("DikcizAutomationRuntime.kt")
+                .contains("APP_INFO_OPENED"),
+        )
+        assertEquals(
+            3,
+            source("AppMenuHost.kt")
+                .split("notifyUnknownStart()").size - 1,
+        )
     }
 }

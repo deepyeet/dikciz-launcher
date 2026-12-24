@@ -625,19 +625,11 @@ internal class DikcizAutomationRuntime(
         if (action.action == DikcizAppActionType.Launch) {
             return AutomationActionExecution(configuration, launchComponent(component))
         }
+        // R2-1: AppInfo/Uninstall session-end is hooked
+        // centrally in DikcizAppActionRunner, covering
+        // this typed-action caller and the command/UI
+        // callers alike; no duplicate hook here.
         val result = appActionRunner.run(action.action, application)
-        // R-1 audit: AppInfo/Uninstall start a Settings /
-        // installer activity through the runner; that
-        // intervening start ends the graph session too.
-        // Uninstall dispatch is not a "successful" outcome
-        // (removal is observed, not dispatched), so it is
-        // named explicitly.
-        if (result.outcome == DikcizAppActionOutcome.APP_INFO_OPENED ||
-            result.outcome == DikcizAppActionOutcome.APP_INFO_REQUESTED ||
-            result.outcome == DikcizAppActionOutcome.UNINSTALL_REQUESTED
-        ) {
-            DikcizGraphSessionHooks.notifyUnknownStart()
-        }
         if (result.isSuccessful) {
             return AutomationActionExecution(configuration, OUTCOME_EXECUTED)
         }
