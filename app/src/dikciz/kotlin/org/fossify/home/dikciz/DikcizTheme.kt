@@ -433,59 +433,66 @@ internal fun dynamicThemesFor(
         ),
         DikcizDynamicThemes.systemPalette(night),
     )
-    // Material You colours by name, API 31+ only: the
-    // android.R.color.system_* constants are inlined and
-    // lint refuses them below their API level, and a name
-    // lookup keeps pre-31 devices on the System palette.
-    fun dynamicColor(name: String): String? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            return null
-        }
-        val resource = context.resources.getIdentifier(
-            name, "color", "android",
-        )
-        if (resource == 0) return null
-        return "#%06X".format(
-            context.getColor(resource) and 0xFFFFFF,
-        )
-    }
     val materialYou = DikcizDynamicThemes.theme(
         DikcizDynamicThemes.MATERIAL_YOU_ID,
         context.getString(
             org.fossify.home.R.string
                 .dikciz_p4_theme_material_you,
         ),
-        DikcizDynamicThemes.materialYouPalette(
-            night = night,
-            background = dynamicColor(
-                if (night) {
-                    "system_neutral1_900"
-                } else {
-                    "system_neutral1_50"
-                },
-            ),
-            surface = dynamicColor(
-                if (night) {
-                    "system_neutral2_800"
-                } else {
-                    "system_neutral2_50"
-                },
-            ),
-            border = dynamicColor(
-                if (night) {
-                    "system_accent1_200"
-                } else {
-                    "system_accent1_700"
-                },
-            ),
-            text = dynamicColor(
-                if (night) {
-                    "system_neutral1_50"
-                } else {
-                    "system_neutral1_900"
-                },
-            ),
-        ),
+        // Pre-API-31 devices fall back to the System
+        // palette (NEXT-QUEUE-V3 section 9.5).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            materialYouPaletteApi31(context, night)
+        } else {
+            DikcizDynamicThemes.systemPalette(night)
+        },
     )
     return listOf(system, materialYou)
+}
+
+/**
+ * Material You palette from the platform dynamic colours
+ * (API 31+). The `android.R.color.system_*` constants only
+ * exist from API 31, so they stay behind RequiresApi;
+ * a palette that fails the contrast checker falls back to
+ * the System palette inside `materialYouPalette`.
+ */
+@androidx.annotation.RequiresApi(Build.VERSION_CODES.S)
+private fun materialYouPaletteApi31(
+    context: Context,
+    night: Boolean,
+): DikcizDynamicThemes.Palette {
+    fun dynamicColor(resource: Int): String =
+        "#%06X".format(context.getColor(resource) and 0xFFFFFF)
+    return DikcizDynamicThemes.materialYouPalette(
+        night = night,
+        background = dynamicColor(
+            if (night) {
+                android.R.color.system_neutral1_900
+            } else {
+                android.R.color.system_neutral1_50
+            },
+        ),
+        surface = dynamicColor(
+            if (night) {
+                android.R.color.system_neutral2_800
+            } else {
+                android.R.color.system_neutral2_50
+            },
+        ),
+        border = dynamicColor(
+            if (night) {
+                android.R.color.system_accent1_200
+            } else {
+                android.R.color.system_accent1_700
+            },
+        ),
+        text = dynamicColor(
+            if (night) {
+                android.R.color.system_neutral1_50
+            } else {
+                android.R.color.system_neutral1_900
+            },
+        ),
+    )
 }
