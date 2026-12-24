@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "note": "Discovery changes landed in code but not yet captured from a phone. Emptied at the post-install capture; never hand-edit the captured snapshot.",
+  "tools": [
+    "frecency_find_act"
+  ],
+  "commandTypes": [
+    "findAct"
+  ],
+  "fields": [
+    "frecency_snapshot.compact",
+    "frecency_snapshot.sinceFingerprint",
+    "frecency_accessibility_snapshot.compact",
+    "frecency_accessibility_snapshot.sinceFingerprint"
+  ]
+}

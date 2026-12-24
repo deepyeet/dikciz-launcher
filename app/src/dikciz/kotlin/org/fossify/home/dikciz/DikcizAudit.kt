@@ -115,6 +115,9 @@ internal object DikcizAuditProjection {
         "patch", "record", "subscription", "policy", "fields",
         // Tasker variables: names only, values may carry secrets.
         "variables",
+        // PA4 find-act: searched/expected values never enter the
+        // projection; field names only.
+        "find", "expect",
     )
     private val DOCUMENT_FIELDS = setOf(
         "config", "from", "to", "fromDocument", "toDocument", "document",
@@ -162,6 +165,19 @@ internal object DikcizAuditProjection {
                     })
                 key in NESTED_OBJECT_FIELDS && value is JSONObject ->
                     fields.put(key, projection(type, value))
+                // PA4: action object contributes its type only;
+                // entered text never enters the projection.
+                key == "action" && type == "findAct" &&
+                    value is JSONObject ->
+                    fields.put(key, JSONObject().put(
+                        "type",
+                        value.optString("type").takeIf {
+                            it in setOf(
+                                "tap", "longPress", "setText",
+                                "scrollForward", "scrollBackward",
+                            )
+                        } ?: JSONObject.NULL,
+                    ))
                 key in FIELD_NAMES_ONLY && value is JSONObject ->
                     fields.put(key, JSONObject().put(
                         "fields",

@@ -1046,6 +1046,9 @@ internal class DikcizAutomationControlPlane(
         if (command.type == DikcizSequence.TYPE) {
             return sequence(command, actor)
         }
+        if (command.type == DikcizFindActRequest.TYPE) {
+            return findAct(command, actor)
+        }
         if (command.type == TYPE_BATCH) {
             return batch(command, actor)
         }
@@ -1491,50 +1494,8 @@ internal class DikcizAutomationControlPlane(
         while (true) {
             command.access?.requireCurrent()
             checks++
-            val sections = context?.let {
-                DikcizStateSnapshot.sectionsFor(
-                    it, actor,
-                    listOf("device", "launcher", "foreground", "notifications"),
-                )
-            } ?: JSONObject()
-            val semantic = runCatching {
-                callOnMain {
-                    DikcizActorContext.withActor(actor) { target.snapshot() }
-                }
-            }.getOrNull()
-            val packageName = postcondition.optString("packageName")
-            val installed = if (packageName.isNotEmpty() && context != null) {
-                runCatching {
-                    context.packageManager.getPackageInfo(packageName, 0)
-                    true
-                }.getOrDefault(false)
-            } else {
-                null
-            }
-            val accessibilityTexts = if (
-                postcondition.optString("kind") == "accessibilityNodePresent" &&
-                context != null &&
-                DikcizAccessibilityAutomation.isEnabled(context)
-            ) {
-                runCatching {
-                    listOf(
-                        DikcizAccessibilityAutomation.snapshot(
-                            redactDock =
-                                !DikcizActorPipeline.mayReadUsage(actor),
-                            redactAgentCards =
-                                !DikcizActorPipeline
-                                    .mayReadAgentCardsOnScreen(actor),
-                            redactHidden =
-                                !DikcizActorPipeline.maySeeHidden(actor),
-                        ).toString(),
-                    )
-                }.getOrNull()
-            } else {
-                null
-            }
-            last = DikcizVerifiedAction.evaluate(
-                postcondition, sections, semantic, installed,
-                accessibilityTexts, revisionAtStart,
+            last = observePostcondition(
+                postcondition, actor, revisionAtStart,
             )
             if (last.holds && last.verifiable) {
                 return verifiedResult(
@@ -1591,6 +1552,131 @@ internal class DikcizAutomationControlPlane(
             "elapsedMilliseconds",
             SystemClock.elapsedRealtime() - startedAt,
         )
+
+    /**
+     * One postcondition observation, shared by verifiedAction
+     * polling and PA4 find-act expect checks (identical sources
+     * and honesty rules).
+     */
+    private fun observePostcondition(
+        postcondition: JSONObject,
+        actor: DikcizActor,
+        revisionAtStart: String?,
+    ): DikcizVerifiedAction.Observation {
+        val context = target.hostContext()
+        val sections = context?.let {
+            DikcizStateSnapshot.sectionsFor(
+                it, actor,
+                listOf("device", "launcher", "foreground", "notifications"),
+            )
+        } ?: JSONObject()
+        val semantic = runCatching {
+            callOnMain {
+                DikcizActorContext.withActor(actor) { target.snapshot() }
+            }
+        }.getOrNull()
+        val packageName = postcondition.optString("packageName")
+        val installed = if (packageName.isNotEmpty() && context != null) {
+            runCatching {
+                context.packageManager.getPackageInfo(packageName, 0)
+                true
+            }.getOrDefault(false)
+        } else {
+            null
+        }
+        val accessibilityTexts = if (
+            postcondition.optString("kind") == "accessibilityNodePresent" &&
+            context != null &&
+            DikcizAccessibilityAutomation.isEnabled(context)
+        ) {
+            runCatching {
+                listOf(
+                    DikcizAccessibilityAutomation.snapshot(
+                        redactDock =
+                            !DikcizActorPipeline.mayReadUsage(actor),
+                        redactAgentCards =
+                            !DikcizActorPipeline
+                                .mayReadAgentCardsOnScreen(actor),
+                        redactHidden =
+                            !DikcizActorPipeline.maySeeHidden(actor),
+                    ).toString(),
+                )
+            }.getOrNull()
+        } else {
+            null
+        }
+        return DikcizVerifiedAction.evaluate(
+            postcondition, sections, semantic, installed,
+            accessibilityTexts, revisionAtStart,
+        )
+    }
+
+    /**
+     * PA4 find-and-act: parse (step 1), then the step sequence
+     * over runtime ports. The outer dispatch already ran the
+     * command.findAct pipeline check; authorize() adds the
+     * inner-action and screen-read checks.
+     */
+    internal fun findAct(
+        command: DikcizAutomationCommand,
+        actor: DikcizActor,
+    ): JSONObject {
+        val request = DikcizFindActRequest.parse(
+            command.request,
+            target.hostContext()?.packageName,
+        )
+        return DikcizFindActRuntime(
+            actor = actor,
+            access = command.access,
+            executionId = command.executionId,
+            hostContext = { target.hostContext() },
+            observe = { expect, revisionAtStart ->
+                observePostcondition(expect, actor, revisionAtStart)
+            },
+            revisionAtStart = {
+                target.hostContext()?.let { context ->
+                    DikcizStateSnapshot.sectionsFor(
+                        context, actor, listOf("launcher"),
+                    ).optJSONObject("launcher")
+                        ?.optString("configRevision")
+                        ?.takeIf { it.isNotEmpty() }
+                }
+            },
+        ).execute(request)
+    }
+
+    /**
+     * PA5 sequence pre-check for a findAct step: all three
+     * permissions plus postcondition read authority, before any
+     * step executes. Throws the same refusal as the tool.
+     */
+    internal fun precheckFindActStep(
+        rawRequest: JSONObject,
+        actor: DikcizActor,
+        access: DikcizRemoteAccess?,
+        executionId: String,
+    ) {
+        val request = DikcizFindActRequest.parse(
+            rawRequest,
+            target.hostContext()?.packageName,
+        )
+        DikcizActorPipeline.requireCommand(
+            actor, DikcizFindActRequest.TYPE, rawRequest,
+            recordAudit = false,
+            policyMode = DikcizPolicy.Mode.PRECHECK,
+            executionId = executionId,
+        )
+        DikcizFindActRuntime(
+            actor = actor,
+            access = access,
+            executionId = executionId,
+            hostContext = { target.hostContext() },
+            observe = { expect, revisionAtStart ->
+                observePostcondition(expect, actor, revisionAtStart)
+            },
+            revisionAtStart = { null },
+        ).authorize(request)
+    }
 
     private fun waitForAutomationView(command: DikcizAutomationCommand): JSONObject {
         val semanticID = command.request.getString(KEY_SEMANTIC_ID)
@@ -2141,6 +2227,10 @@ internal class DikcizAutomationControlPlane(
             TYPE_SELECT_PAGE -> request.requireBoundedString(KEY_PAGE_ID, MAXIMUM_SEMANTIC_ID_CHARACTERS)
             DikcizVerifiedAction.TYPE -> DikcizVerifiedAction.validate(request)
             DikcizSequence.TYPE -> DikcizSequence.validate(request)
+            DikcizFindActRequest.TYPE -> DikcizFindActRequest.parse(
+                request,
+                target.hostContext()?.packageName,
+            )
             TYPE_BATCH -> DikcizBatch.validate(request)
             DikcizLayoutApply.TYPE -> DikcizLayoutApply.validate(request)
             TYPE_ADD_WIDGET -> validateAddWidget(request)
@@ -3424,6 +3514,10 @@ internal class DikcizAutomationControlPlane(
             DikcizSequence.TYPE to setOf(
                 KEY_REQUEST_ID, KEY_TYPE, "steps",
             ),
+            DikcizFindActRequest.TYPE to setOf(
+                KEY_REQUEST_ID, KEY_TYPE,
+                "packageName", "find", "action", "expect",
+            ),
             TYPE_BATCH to setOf(
                 KEY_REQUEST_ID, KEY_TYPE, DikcizBatch.KEY_CALLS,
             ),
@@ -3601,6 +3695,11 @@ internal class DikcizAutomationControlPlane(
             ),
             DikcizSequence.TYPE to setOf(
                 KEY_REQUEST_ID, KEY_TYPE, "steps", "continueOnError",
+            ),
+            DikcizFindActRequest.TYPE to setOf(
+                KEY_REQUEST_ID, KEY_TYPE,
+                "packageName", "find", "action", "expect",
+                "expectFingerprint", "timeoutMs",
             ),
             TYPE_BATCH to setOf(
                 KEY_REQUEST_ID, KEY_TYPE,

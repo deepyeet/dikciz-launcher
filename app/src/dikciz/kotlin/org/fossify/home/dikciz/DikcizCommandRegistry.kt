@@ -428,6 +428,9 @@ internal object DikcizCommandRegistry {
         cell("undoList", "", "CONFIG", false, true, true, "standard", "standard", "config"),
         cell("undoPreview", "", "CONFIG", false, true, true, "standard", "standard", "config"),
         cell("verifiedAction", "", "WRAPPER", false, false, false, "standard", "standard", "wrapper"),
+        // PA4: wrapper like verifiedAction; the inner
+        // accessibilityAction check carries inputInjection policy.
+        cell("findAct", "", "WRAPPER", false, false, false, "standard", "standard", "wrapper"),
         cell("sequence", "", "WRAPPER", false, false, false, "standard", "standard", "wrapper"),
         // T2-1 batch: read-only wrapper (inners are selector-cell
         // read-only and re-checked individually); safeMode=false
