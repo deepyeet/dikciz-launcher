@@ -375,6 +375,13 @@ class DikcizP4FullTest {
         // No Muse branding in starter/introduction (ST-F4).
         assertFalse(ui.contains("Muse"))
         assertFalse(source("DikcizStarter.kt").contains("Muse"))
+        // B3: theme picker returns to Style on dismiss.
+        assertTrue(ui.contains("SettingsBack.To"))
+        assertTrue(ui.contains("returnToStyle"))
+        assertTrue(
+            source("DikcizSettingsDialogs.kt")
+                .contains("onDismiss: () -> Unit"),
+        )
         // Restricted-settings help path (T6).
         assertTrue(
             ui.contains(

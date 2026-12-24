@@ -5377,7 +5377,10 @@ internal fun DikcizHomeActivity.showLoggingSettings(settingsBack: SettingsBack =
     )
 }
 
-internal fun DikcizHomeActivity.showThemePicker(settingsBack: SettingsBack = SettingsBack.Clear) {
+internal fun DikcizHomeActivity.showThemePicker(
+    settingsBack: SettingsBack = SettingsBack.Clear,
+    onDismiss: () -> Unit = {},
+) {
     val configuration = homeConfiguration ?: return
     val catalog = try {
         dikcizThemeStore.loadCatalog()
@@ -5457,6 +5460,7 @@ internal fun DikcizHomeActivity.showThemePicker(settingsBack: SettingsBack = Set
     showActiveDialog(dialog, settingsBack = settingsBack) {
         clearThemeAutomationViews()
         publishAutomationUIRendered()
+        onDismiss()
     }
 }
 

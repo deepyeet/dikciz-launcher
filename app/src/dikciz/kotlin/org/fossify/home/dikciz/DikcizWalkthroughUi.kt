@@ -350,11 +350,39 @@ private fun DikcizHomeActivity.renderWalkthrough(
             listOf(
                 R.string.dikciz_p4_walkthrough_style_theme to {
                     // Starter already written; theme applies
-                    // to it and survives completion.
+                    // to it and survives completion. B3: the
+                    // picker must return here on every exit
+                    // (apply, Close, Back) — loading the
+                    // config disables maybeShowWalkthrough,
+                    // so without this the walkthrough was
+                    // abandoned over an unloaded home until
+                    // the next cold start. Once-guard: apply
+                    // and Back both dismiss and pop.
                     homeConfiguration = runCatching {
                         homeConfigStore.loadOrCreate()
                     }.getOrNull() ?: homeConfiguration
-                    showThemePicker()
+                    var returned = false
+                    fun returnToStyle() {
+                        if (returned || isFinishing ||
+                            isDestroyed
+                        ) {
+                            return
+                        }
+                        returned = true
+                        renderWalkthrough(state)
+                    }
+                    showThemePicker(
+                        settingsBack = SettingsBack.To {
+                            returnToStyle()
+                        },
+                        onDismiss = {
+                            mainHandler.post {
+                                if (activeDialog == null) {
+                                    returnToStyle()
+                                }
+                            }
+                        },
+                    )
                 },
                 R.string.dikciz_p4_walkthrough_style_usage to {
                     runCatching {
