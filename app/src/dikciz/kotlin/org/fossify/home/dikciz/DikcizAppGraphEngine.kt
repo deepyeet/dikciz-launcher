@@ -7,9 +7,9 @@ import kotlin.math.roundToLong
 
 /**
  * App-graph engine, phase 1 (AG1; FRECENT §4, NEXT-UNITS
- * §4.6). Pure Kotlin, no Android imports, zero permissions,
- * no call sites yet: AG-W wires it into surfaces and the
- * search prior. Until then this code is inert.
+ * §4.6), wired into search and surfaces by AG-W
+ * (DikcizGraphWiring owns it; off by default). Pure
+ * Kotlin, no Android imports, zero permissions.
  *
  * Model: directed transition weights between serialized
  * [AppTargetKey]s (bare `pkg/cls` personal, `pkg/cls#u<serial>`

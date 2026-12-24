@@ -41,3 +41,88 @@ internal object DikcizGraphLaunchPolicy {
         }
     }
 }
+
+/**
+ * Who a launcher-UI start/pick belongs to (review A-2).
+ * An actor context alone is not enough: an accessibility
+ * click dispatched by the system into the launcher's own
+ * drawer arrives with no actor context, so "no actor"
+ * cannot simply mean owner. The automation surfaces arm
+ * [DikcizAutomationUiSuppression] before acting on the
+ * launcher's own UI; while armed, starts and picks are
+ * automation. The owner's own TalkBack is not armed —
+ * only Frecency's automation service arms it — so owner
+ * accessibility use still counts as the owner. A real
+ * owner tap inside the short click window is
+ * conservatively not learned and ends the session.
+ */
+internal object DikcizLaunchOriginClassifier {
+    fun launchOrigin(
+        actorKind: DikcizActorKind?,
+        clickSuppressed: Boolean,
+    ): LaunchOrigin =
+        if (isOwnerActor(actorKind) && !clickSuppressed) {
+            LaunchOrigin.OWNER
+        } else {
+            LaunchOrigin.AUTOMATION
+        }
+
+    fun searchPickOrigin(
+        actorKind: DikcizActorKind?,
+        clickSuppressed: Boolean,
+        automationTypedQuery: Boolean,
+    ): LaunchOrigin =
+        if (isOwnerActor(actorKind) && !clickSuppressed &&
+            !automationTypedQuery
+        ) {
+            LaunchOrigin.OWNER
+        } else {
+            LaunchOrigin.AUTOMATION
+        }
+
+    private fun isOwnerActor(kind: DikcizActorKind?): Boolean =
+        kind == null ||
+            kind == DikcizActorKind.OwnerUi ||
+            kind == DikcizActorKind.Gesture
+}
+
+/**
+ * Armed by automation acting on the launcher's own UI:
+ * a short click window (accessibility click/gesture,
+ * whose performClick arrives actor-less) and a
+ * typed-query flag (automation set the drawer search
+ * text; the query stays in the field after any window,
+ * so the flag lasts until the drawer closes). Times are
+ * elapsed-realtime milliseconds supplied by callers.
+ */
+internal object DikcizAutomationUiSuppression {
+    const val CLICK_WINDOW_MS = 5_000L
+
+    @Volatile
+    private var clickSuppressedUntilMs = Long.MIN_VALUE
+
+    @Volatile
+    private var typedQuery = false
+
+    fun armClick(nowElapsedMs: Long) {
+        clickSuppressedUntilMs = nowElapsedMs + CLICK_WINDOW_MS
+    }
+
+    fun armTypedQuery() {
+        typedQuery = true
+    }
+
+    fun clearTypedQuery() {
+        typedQuery = false
+    }
+
+    fun clickSuppressed(nowElapsedMs: Long): Boolean =
+        nowElapsedMs <= clickSuppressedUntilMs
+
+    fun typedQueryActive(): Boolean = typedQuery
+
+    fun resetForTests() {
+        clickSuppressedUntilMs = Long.MIN_VALUE
+        typedQuery = false
+    }
+}

@@ -934,7 +934,7 @@ internal fun DikcizHomeActivity.pushDrawerSearchInputs() {
 internal fun DikcizHomeActivity.createGraphWiring():
     DikcizGraphWiring {
     val appContext = applicationContext
-    return DikcizGraphWiring(
+    val wiring = DikcizGraphWiring(
         executor = graphExecutor,
         files = FileGraphStoreFiles(appContext.filesDir),
         keyProvider = KeystoreQueryKeyProvider(
@@ -949,6 +949,8 @@ internal fun DikcizHomeActivity.createGraphWiring():
             )
         },
     )
+    DikcizGraphSessionHooks.register(wiring)
+    return wiring
 }
 
 /**
@@ -998,43 +1000,55 @@ internal fun DikcizHomeActivity.graphLaunchLogRecords():
  * Push the current configuration into the graph wiring:
  * switches, blocked set (explicit hidden + don't-learn;
  * archived keeps its graph per §12.5 test 6 and is
- * filtered from surfaces by the hidden set), Safe Mode,
- * and forget/clear-picks for newly hidden, don't-learn,
- * demoted or archived packages. Idempotent and ordered:
- * everything enqueues on the graph executor before the
- * caller's own graph call.
+ * filtered from surfaces by the hidden set), demoted +
+ * archived clear-picks, Safe Mode. Reconcile runs on
+ * every sync, not only on a config diff in this process
+ * (reviews A-1/A-5): stale files under an off switch are
+ * deleted and exclusions changed while the process was
+ * dead are pruned from RAM and disk. Synchronized: sync
+ * is called from main and dock threads. Idempotent and
+ * ordered: everything enqueues on the graph executor
+ * before the caller's own graph call.
  */
 internal fun DikcizHomeActivity.syncGraphWiring() {
-    val frecency = homeConfiguration?.frecency ?: return
-    val nowMs = System.currentTimeMillis()
-    graphWiring.setEnabled(!isSafeMode)
-    graphWiring.updateBlockedKeys(
-        frecency.explicitHiddenPackages +
-            frecency.dontLearnPackages,
-    )
-    graphWiring.applyFlags(
-        GraphFlags(
-            graphSearch = frecency.graphSearchEnabled,
-            queryPrior = frecency.queryPriorEnabled,
-            graphSurfaces = frecency.graphSurfacesEnabled,
-        ),
-        nowMs,
-    )
-    val previous = lastSyncedGraphFrecency
-    if (previous != null) {
-        val newlyBlocked =
-            (frecency.explicitHiddenPackages +
-                frecency.dontLearnPackages) -
-                (previous.explicitHiddenPackages +
-                    previous.dontLearnPackages)
-        newlyBlocked.forEach { graphWiring.forget(it, nowMs) }
-        val newlyDemoted = frecency.demotions.keys -
-            previous.demotions.keys
-        val newlyArchived = frecency.archivedPackages -
-            previous.archivedPackages
-        (newlyDemoted + newlyArchived).forEach {
-            graphWiring.clearPicks(it, nowMs)
+    synchronized(graphSyncLock) {
+        val frecency = homeConfiguration?.frecency ?: return
+        val nowMs = System.currentTimeMillis()
+        val previous = lastSyncedGraphFrecency
+        graphWiring.setEnabled(!isSafeMode)
+        graphWiring.reconcileExclusions(
+            blockedKeys = frecency.explicitHiddenPackages +
+                frecency.dontLearnPackages,
+            demotedOrArchived = frecency.demotions.keys +
+                frecency.archivedPackages,
+            nowMs = nowMs,
+        )
+        graphWiring.applyFlags(
+            GraphFlags(
+                graphSearch = frecency.graphSearchEnabled,
+                queryPrior = frecency.queryPriorEnabled,
+                graphSurfaces = frecency.graphSurfacesEnabled,
+            ),
+            nowMs,
+        )
+        // A-6: a switch going off or an exclusion change
+        // empties the drawer's copy at once; the next
+        // drawer open re-prepares what remains on.
+        val switchesOff = !frecency.graphSearchEnabled &&
+            !frecency.queryPriorEnabled
+        val exclusionsChanged = previous != null &&
+            (previous.explicitHiddenPackages +
+                previous.dontLearnPackages !=
+                frecency.explicitHiddenPackages +
+                frecency.dontLearnPackages ||
+                previous.demotions.keys +
+                previous.archivedPackages !=
+                frecency.demotions.keys +
+                frecency.archivedPackages)
+        if (switchesOff || exclusionsChanged) {
+            appDrawer.searchPriorSnapshot =
+                SearchPriorSnapshot.EMPTY
         }
+        lastSyncedGraphFrecency = frecency
     }
-    lastSyncedGraphFrecency = frecency
 }

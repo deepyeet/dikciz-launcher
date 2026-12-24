@@ -153,6 +153,21 @@ internal object DikcizBackupRestore {
     fun rollbackHistory(filesDir: File, rollbackDir: File) {
         val manifestFile = File(rollbackDir, "history-manifest.json")
         if (!manifestFile.isFile) return
+        // IF-01: in-memory stores stop writing, then drop
+        // RAM, around the file replacement (review A-3).
+        DikcizGraphSessionHooks.notifyStoresReplacing()
+        try {
+            rollbackHistoryFiles(filesDir, rollbackDir)
+        } finally {
+            DikcizGraphSessionHooks.notifyStoresReplaced()
+        }
+    }
+
+    private fun rollbackHistoryFiles(
+        filesDir: File,
+        rollbackDir: File,
+    ) {
+        val manifestFile = File(rollbackDir, "history-manifest.json")
         val present = JSONObject(
             manifestFile.readText(Charsets.UTF_8),
         ).getJSONArray("present")
@@ -176,6 +191,15 @@ internal object DikcizBackupRestore {
      * equals the first (X-1). Idempotent.
      */
     fun applyHistory(filesDir: File, stageDir: File) {
+        DikcizGraphSessionHooks.notifyStoresReplacing()
+        try {
+            applyHistoryFiles(filesDir, stageDir)
+        } finally {
+            DikcizGraphSessionHooks.notifyStoresReplaced()
+        }
+    }
+
+    private fun applyHistoryFiles(filesDir: File, stageDir: File) {
         for (name in DikcizBackupV3.HISTORY_FILES) {
             val staged = File(stageDir, "history/$name")
             val target = File(filesDir, name)

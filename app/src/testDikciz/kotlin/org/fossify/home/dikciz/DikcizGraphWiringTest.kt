@@ -21,21 +21,29 @@ class DikcizGraphWiringTest {
         var graph: String? = null
         var query: String? = null
         var graphWrites = 0
+        var failGraphDelete = false
+        var failQueryDelete = false
         override fun readGraph(): String? = graph
         override fun writeGraph(text: String) {
             graph = text
             graphWrites += 1
         }
-        override fun deleteGraph() {
+        override fun deleteGraph(): Boolean {
+            if (failGraphDelete) return false
             graph = null
+            return true
         }
+        override fun graphExists(): Boolean = graph != null
         override fun readQuery(): String? = query
         override fun writeQuery(text: String) {
             query = text
         }
-        override fun deleteQuery() {
+        override fun deleteQuery(): Boolean {
+            if (failQueryDelete) return false
             query = null
+            return true
         }
+        override fun queryExists(): Boolean = query != null
     }
 
     private class FakeKey(
@@ -43,18 +51,29 @@ class DikcizGraphWiringTest {
         var rotated: Boolean = false,
     ) : QueryKeyProvider {
         var deleted = false
+        var loadCount = 0
+        var deleteCount = 0
+        var failDelete = false
+        private var seed = 1
         override fun loadOrCreate():
-            QueryKeyProvider.KeyMaterial? =
-            if (available) {
-                QueryKeyProvider.KeyMaterial(
-                    ByteArray(32) { (it + 1).toByte() },
-                    rotated,
-                )
-            } else {
-                null
-            }
-        override fun delete() {
+            QueryKeyProvider.KeyMaterial? {
+            loadCount += 1
+            if (!available) return null
+            val material = QueryKeyProvider.KeyMaterial(
+                ByteArray(32) { (it + seed).toByte() },
+                rotated,
+            )
+            rotated = false
+            return material
+        }
+        override fun delete(): Boolean {
+            deleteCount += 1
+            if (failDelete) return false
             deleted = true
+            // Next mint is a fresh key, signalling rotation.
+            seed += 100
+            rotated = true
+            return true
         }
     }
 
@@ -69,12 +88,17 @@ class DikcizGraphWiringTest {
         files: FakeFiles = FakeFiles(),
         key: FakeKey = FakeKey(),
         log: List<GraphLaunchRecord> = emptyList(),
+        logs: MutableList<String>? = null,
+        executor: Executor = direct,
+        surfaceWaitMs: Long = 2_000L,
     ): DikcizGraphWiring = DikcizGraphWiring(
-        executor = direct,
+        executor = executor,
         files = files,
         keyProvider = key,
         launcherPackage = "com.example.launcher",
         launchLog = { log },
+        log = { message -> logs?.add(message) },
+        surfaceWaitMs = surfaceWaitMs,
     )
 
     private fun launch(
@@ -145,7 +169,7 @@ class DikcizGraphWiringTest {
     fun automationStartNotLearnedAndEndsSession() {
         val wiring = wiring()
         wiring.applyFlags(
-            GraphFlags(true, false, false), t0,
+            GraphFlags(true, false, true), t0,
         )
         // Habit A -> C three times.
         repeat(3) { index ->
@@ -163,14 +187,37 @@ class DikcizGraphWiringTest {
         )
         val afterAgent = prepare(wiring, t0 + 570_000)
         assertFalse(afterAgent.graphByKey.containsKey(b))
+        val evidenceBefore = wiring.surfaceFollow(
+            a, 0L,
+            mapOf(
+                "com.example.beta" to b,
+                "com.example.gamma" to c,
+            ),
+            t0 + 570_000,
+        )!!.evidenceByPackage
         launch(wiring, c, t0 + 620_000)
         val follow = wiring.surfaceFollow(
             a, 0L,
-            mapOf("com.example.gamma" to c),
+            mapOf(
+                "com.example.beta" to b,
+                "com.example.gamma" to c,
+            ),
             t0 + 620_000,
+        )!!
+        // No A->C evidence formed across agent B (decay
+        // only), and B itself carries no evidence from A.
+        assertTrue(
+            follow.evidenceByPackage
+                .getValue("com.example.gamma") <=
+                evidenceBefore.getValue("com.example.gamma") +
+                1e-9,
         )
-        // Surface switch is off here: null, today stands.
-        assertNull(follow)
+        assertEquals(
+            0.0,
+            follow.evidenceByPackage
+                .getValue("com.example.beta"),
+            0.0,
+        )
     }
 
     @Test
@@ -255,7 +302,9 @@ class DikcizGraphWiringTest {
     @Test
     fun keyUnavailableKeepsQueryMemoryInactive() {
         val files = FakeFiles()
-        val wiring = wiring(files, FakeKey(available = false))
+        val key = FakeKey(available = false)
+        val logs = mutableListOf<String>()
+        val wiring = wiring(files, key, logs = logs)
         wiring.applyFlags(
             GraphFlags(false, true, false), t0,
         )
@@ -266,6 +315,23 @@ class DikcizGraphWiringTest {
             prepare(wiring, t0).queryAffinities("alp")
                 .isEmpty(),
         )
+        // A-4 latch: repeated syncs neither retry the
+        // key load nor log again; a flag toggle retries.
+        repeat(5) {
+            wiring.applyFlags(
+                GraphFlags(false, true, false), t0 + it,
+            )
+        }
+        assertEquals(1, key.loadCount)
+        assertEquals(
+            1,
+            logs.count { it.contains("key unavailable") },
+        )
+        wiring.applyFlags(GraphFlags.OFF, t0 + 10)
+        wiring.applyFlags(
+            GraphFlags(false, true, false), t0 + 11,
+        )
+        assertEquals(2, key.loadCount)
     }
 
     @Test
@@ -325,9 +391,10 @@ class DikcizGraphWiringTest {
         assertFalse(snapshot.graphByKey.containsKey(b))
         // Reset: files gone.
         var result: ClearResult? = null
-        wiring.clearAll { result = it }
+        wiring.clearAll(t0 + 420_000) { result = it }
         assertTrue(result!!.graphCleared)
         assertTrue(result!!.queryCleared)
+        assertTrue(result!!.keyCleared)
         assertNull(files.graph)
         assertNull(files.query)
     }
@@ -490,5 +557,411 @@ class DikcizGraphWiringTest {
         } catch (expected: HomeConfigException) {
             // Strict codec, as for every other switch.
         }
+    }
+
+    private fun seededGraphText(): String {
+        val engine = DikcizAppGraphEngine()
+        repeat(3) { index ->
+            engine.recordLaunch(a, t0 + index * 120_000, 1.0)
+            engine.recordLaunch(b, t0 + index * 120_000 + 60_000, 1.0)
+            engine.recordLaunch(h, t0 + index * 120_000 + 90_000, 1.0)
+        }
+        return engine.serialize(t0 + 400_000)
+    }
+
+    private fun seededQueryText(): String {
+        val store = DikcizQueryPriorStore(
+            ByteArray(32) { (it + 1).toByte() },
+        )
+        repeat(3) {
+            store.recordPick("beta", b, t0 + it)
+            store.recordPick("hidden", h, t0 + it)
+            store.recordPick("alpha", a, t0 + it)
+        }
+        return store.serialize(t0 + 400_000)
+    }
+
+    @Test
+    fun firstSyncOffDeletesPreExistingFilesAndKey() {
+        // A-1: MCP-off + process restart, restore with
+        // switches off, downgrade: first sync is OFF
+        // against OFF and must still delete everything.
+        val files = FakeFiles()
+        files.graph = seededGraphText()
+        files.query = seededQueryText()
+        val key = FakeKey()
+        val wiring = wiring(files, key)
+        wiring.applyFlags(GraphFlags.OFF, t0)
+        assertNull(files.graph)
+        assertNull(files.query)
+        assertTrue(key.deleted)
+    }
+
+    @Test
+    fun offInSafeModeDeletesAndExitDoesNotResurrect() {
+        val files = FakeFiles()
+        val key = FakeKey()
+        val wiring = wiring(files, key)
+        wiring.applyFlags(GraphFlags(true, true, false), t0)
+        launch(wiring, a, t0)
+        launch(wiring, b, t0 + 60_000)
+        wiring.onSearchPick("beta", b, LaunchOrigin.OWNER, t0)
+        wiring.flush(t0 + 120_000)
+        assertTrue(files.graph != null)
+        assertTrue(files.query != null)
+        wiring.setEnabled(false)
+        wiring.applyFlags(GraphFlags.OFF, t0 + 180_000)
+        assertNull(files.graph)
+        assertNull(files.query)
+        assertTrue(key.deleted)
+        wiring.setEnabled(true)
+        wiring.flush(t0 + 240_000)
+        assertNull(files.graph)
+        assertNull(files.query)
+    }
+
+    @Test
+    fun deleteFailureRetriesOnNextSyncAndLogsHonestly() {
+        val files = FakeFiles()
+        files.graph = seededGraphText()
+        files.query = seededQueryText()
+        files.failGraphDelete = true
+        val key = FakeKey()
+        key.failDelete = true
+        val logs = mutableListOf<String>()
+        val wiring = wiring(files, key, logs = logs)
+        wiring.applyFlags(GraphFlags.OFF, t0)
+        assertTrue(files.graph != null)
+        assertTrue(logs.any { it.contains("delete failed") })
+        assertFalse(logs.any { it.contains("deleted") })
+        files.failGraphDelete = false
+        key.failDelete = false
+        wiring.applyFlags(GraphFlags.OFF, t0 + 60_000)
+        assertNull(files.graph)
+        assertNull(files.query)
+        assertTrue(key.deleted)
+    }
+
+    @Test
+    fun restoreReplacedFileSurvivesFlushAndOffDeletesIt() {
+        // A-3/IF-01: start -> restore -> background ->
+        // file is still the restored one.
+        val files = FakeFiles()
+        val wiring = wiring(files)
+        wiring.applyFlags(GraphFlags(true, false, false), t0)
+        launch(wiring, a, t0)
+        launch(wiring, b, t0 + 60_000)
+        wiring.flush(t0 + 120_000)
+        val restored = seededGraphText()
+        wiring.onStoresReplacing()
+        files.graph = restored
+        wiring.onStoresReplaced()
+        wiring.flush(t0 + 180_000)
+        assertEquals(restored, files.graph)
+        // Restored switches off: restored graph deleted.
+        wiring.applyFlags(GraphFlags.OFF, t0 + 240_000)
+        assertNull(files.graph)
+    }
+
+    @Test
+    fun restoreThenOnLoadsRestoredGraphNotOldRam() {
+        val files = FakeFiles()
+        val wiring = wiring(files)
+        wiring.applyFlags(GraphFlags(true, false, false), t0)
+        launch(wiring, a, t0)
+        launch(wiring, c, t0 + 60_000)
+        wiring.flush(t0 + 120_000)
+        wiring.onStoresReplacing()
+        files.graph = seededGraphText()
+        wiring.onStoresReplaced()
+        wiring.applyFlags(
+            GraphFlags(true, false, false), t0 + 180_000,
+        )
+        launch(wiring, a, t0 + 240_000)
+        val snapshot = prepare(wiring, t0 + 300_000)
+        assertTrue((snapshot.graphByKey[b] ?: 0.0) > 0.0)
+    }
+
+    @Test
+    fun exclusionsPrunedOnFirstSyncFromDisk() {
+        // A-5: hidden + archived changed while process
+        // dead; first sync prunes both files at once,
+        // other apps remain.
+        val files = FakeFiles()
+        files.graph = seededGraphText()
+        files.query = seededQueryText()
+        val wiring = wiring(files)
+        wiring.reconcileExclusions(
+            blockedKeys = setOf("com.example.hidden"),
+            demotedOrArchived = setOf("com.example.beta"),
+            nowMs = t0 + 400_000,
+        )
+        wiring.applyFlags(GraphFlags(true, true, false), t0 + 400_000)
+        assertFalse(files.graph!!.contains("hidden"))
+        assertFalse(files.query!!.contains("hidden"))
+        assertFalse(files.query!!.contains("beta"))
+        assertTrue(files.graph!!.contains("beta"))
+        assertTrue(files.query!!.contains("alpha"))
+    }
+
+    @Test
+    fun exclusionsPruneFilesWhenStoreNotLoaded() {
+        // A-5: Safe Mode / key unavailable must not leave
+        // a blocked key on disk.
+        val files = FakeFiles()
+        files.graph = seededGraphText()
+        files.query = seededQueryText()
+        val wiring = wiring(files, FakeKey(available = false))
+        wiring.applyFlags(GraphFlags(true, true, false), t0 + 400_000)
+        wiring.setEnabled(false)
+        wiring.reconcileExclusions(
+            blockedKeys = setOf("com.example.hidden"),
+            demotedOrArchived = setOf("com.example.beta"),
+            nowMs = t0 + 460_000,
+        )
+        assertFalse(files.graph!!.contains("hidden"))
+        assertFalse(files.query!!.contains("hidden"))
+        assertFalse(files.query!!.contains("beta"))
+    }
+
+    @Test
+    fun partialSwitchOffAndForgetClearSnapshot() {
+        // A-6.
+        val wiring = wiring()
+        wiring.applyFlags(GraphFlags(true, true, false), t0)
+        repeat(3) { index ->
+            launch(wiring, a, t0 + index * 120_000)
+            launch(wiring, b, t0 + index * 120_000 + 60_000)
+            wiring.onSearchPick(
+                "beta", b, LaunchOrigin.OWNER, t0 + index,
+            )
+        }
+        launch(wiring, a, t0 + 390_000)
+        assertFalse(prepare(wiring, t0 + 400_000).isEmpty)
+        wiring.applyFlags(
+            GraphFlags(false, true, false), t0 + 410_000,
+        )
+        assertTrue(wiring.snapshot.isEmpty)
+        wiring.applyFlags(GraphFlags(true, true, false), t0 + 420_000)
+        launch(wiring, a, t0 + 430_000)
+        assertFalse(prepare(wiring, t0 + 440_000).isEmpty)
+        wiring.forget(b, t0 + 450_000)
+        assertTrue(wiring.snapshot.isEmpty)
+    }
+
+    @Test
+    fun unknownStartBeforeLoadEndsSessionAcrossBootstrap() {
+        // A-2: automation start before first sync; the
+        // bootstrap tail must not link across it.
+        val log = listOf(
+            GraphLaunchRecord(a, DikcizLaunchSource.Search, t0),
+            GraphLaunchRecord(
+                c, DikcizLaunchSource.Search, t0 + 60_000,
+            ),
+            GraphLaunchRecord(
+                a, DikcizLaunchSource.Search, t0 + 120_000,
+            ),
+            GraphLaunchRecord(
+                c, DikcizLaunchSource.Search, t0 + 180_000,
+            ),
+        )
+        val wiring = wiring(log = log)
+        wiring.onUnknownStart()
+        wiring.applyFlags(
+            GraphFlags(true, false, true), t0 + 240_000,
+        )
+        val evidenceBefore = wiring.surfaceFollow(
+            a, 0L, mapOf("com.example.gamma" to c), t0 + 240_000,
+        )!!.evidenceByPackage.getValue("com.example.gamma")
+        launch(wiring, c, t0 + 300_000)
+        val evidenceAfter = wiring.surfaceFollow(
+            a, 0L, mapOf("com.example.gamma" to c), t0 + 300_000,
+        )!!.evidenceByPackage.getValue("com.example.gamma")
+        assertTrue(evidenceAfter <= evidenceBefore + 1e-9)
+    }
+
+    @Test
+    fun clearAllDeletesKeyAndRebuildsFreshStore() {
+        // A-4 Reset.
+        val files = FakeFiles()
+        val key = FakeKey()
+        val wiring = wiring(files, key)
+        wiring.applyFlags(GraphFlags(true, true, false), t0)
+        repeat(3) {
+            wiring.onSearchPick(
+                "beta", b, LaunchOrigin.OWNER, t0 + it,
+            )
+        }
+        wiring.flush(t0 + 60_000)
+        assertTrue(files.query != null)
+        var result: ClearResult? = null
+        wiring.clearAll(t0 + 120_000) { result = it }
+        assertTrue(result!!.keyCleared)
+        assertTrue(key.deleted)
+        assertNull(files.graph)
+        // Fresh store under fresh key: old affinity gone,
+        // new picks learn.
+        assertTrue(
+            prepare(wiring, t0 + 130_000)
+                .queryAffinities("bet").isEmpty(),
+        )
+        repeat(3) {
+            wiring.onSearchPick(
+                "beta", b, LaunchOrigin.OWNER, t0 + 140_000 + it,
+            )
+        }
+        assertTrue(
+            (prepare(wiring, t0 + 150_000)
+                .queryAffinities("bet")[b] ?: 0.0) > 0.0,
+        )
+        // Graph does not bootstrap-resurrect after Reset.
+        wiring.flush(t0 + 160_000)
+        assertNull(files.graph)
+    }
+
+    @Test
+    fun surfaceFollowQueuedSyncDecidesInsideExecutor() {
+        // B1 cold start: sync enqueues applyFlags, then
+        // surfaceFollow must see surfaces on, not stale OFF.
+        val queue = mutableListOf<Runnable>()
+        val queued = Executor { queue += it }
+        val wiring = wiring(executor = queued)
+        wiring.applyFlags(GraphFlags(false, false, true), t0)
+        var follow: SurfaceGraphFollow? = null
+        val caller = Thread {
+            follow = wiring.surfaceFollow(
+                a, 0L, mapOf("com.example.beta" to b), t0,
+            )
+        }
+        caller.start()
+        // Drain until the follow task has run.
+        val deadline = System.currentTimeMillis() + 5_000
+        while (caller.isAlive &&
+            System.currentTimeMillis() < deadline
+        ) {
+            val tasks = queue.toList()
+            queue.clear()
+            tasks.forEach { it.run() }
+            Thread.sleep(5)
+        }
+        caller.join(1_000)
+        assertFalse(caller.isAlive)
+        assertTrue(follow != null)
+        assertEquals(
+            0.0,
+            follow!!.signalByPackage.getValue("com.example.beta"),
+            0.0,
+        )
+    }
+
+    @Test
+    fun surfaceFollowTimeoutReturnsTotalZeros() {
+        // B1/GS-2: no silent fallback to today's signal.
+        val never = Executor { }
+        val wiring = wiring(executor = never, surfaceWaitMs = 50)
+        val follow = wiring.surfaceFollow(
+            a, 0L,
+            mapOf(
+                "com.example.beta" to b,
+                "com.example.gamma" to c,
+            ),
+            t0,
+        )!!
+        assertEquals(2, follow.signalByPackage.size)
+        assertTrue(follow.signalByPackage.values.all { it == 0.0 })
+        assertTrue(follow.evidenceByPackage.values.all { it == 0.0 })
+    }
+
+    @Test
+    fun privacyByteScanFilesAndBackupFates() {
+        // A-8 test 9 seam: no query text or key material
+        // in files/logs; query/key/tmp never in HISTORY.
+        val files = FakeFiles()
+        val logs = mutableListOf<String>()
+        val wiring = wiring(files, logs = logs)
+        wiring.applyFlags(GraphFlags(true, true, false), t0)
+        repeat(3) { index ->
+            launch(wiring, a, t0 + index * 120_000)
+            launch(wiring, b, t0 + index * 120_000 + 60_000)
+            wiring.onSearchPick(
+                "secretquery", b, LaunchOrigin.OWNER, t0 + index,
+            )
+        }
+        wiring.flush(t0 + 400_000)
+        val keyHex = (1..32).joinToString("") {
+            "%02x".format(it)
+        }
+        for (text in listOf(files.graph!!, files.query!!) + logs) {
+            assertFalse(text.contains("secretquery"))
+            assertFalse(text.contains("\"sec\""))
+            assertFalse(text.lowercase().contains(keyHex))
+        }
+        assertTrue(
+            DikcizBackupV3.HISTORY_FILES
+                .contains("app-graph-v1.json"),
+        )
+        for (name in DikcizBackupV3.HISTORY_FILES) {
+            assertFalse(name.contains("query-prior"))
+        }
+    }
+
+    @Test
+    fun originClassifierAndSuppression() {
+        // A-2 pure seam.
+        DikcizAutomationUiSuppression.resetForTests()
+        assertEquals(
+            LaunchOrigin.OWNER,
+            DikcizLaunchOriginClassifier.launchOrigin(null, false),
+        )
+        assertEquals(
+            LaunchOrigin.AUTOMATION,
+            DikcizLaunchOriginClassifier.launchOrigin(null, true),
+        )
+        assertEquals(
+            LaunchOrigin.OWNER,
+            DikcizLaunchOriginClassifier.launchOrigin(
+                DikcizActorKind.OwnerUi, false,
+            ),
+        )
+        assertEquals(
+            LaunchOrigin.AUTOMATION,
+            DikcizLaunchOriginClassifier.launchOrigin(
+                DikcizActorKind.ScopedToken, false,
+            ),
+        )
+        assertEquals(
+            LaunchOrigin.AUTOMATION,
+            DikcizLaunchOriginClassifier.searchPickOrigin(
+                null, false, automationTypedQuery = true,
+            ),
+        )
+        DikcizAutomationUiSuppression.armClick(1_000)
+        assertTrue(
+            DikcizAutomationUiSuppression.clickSuppressed(2_000),
+        )
+        assertFalse(
+            DikcizAutomationUiSuppression.clickSuppressed(7_000),
+        )
+        DikcizAutomationUiSuppression.armTypedQuery()
+        assertTrue(DikcizAutomationUiSuppression.typedQueryActive())
+        DikcizAutomationUiSuppression.clearTypedQuery()
+        assertFalse(DikcizAutomationUiSuppression.typedQueryActive())
+        DikcizAutomationUiSuppression.resetForTests()
+    }
+
+    @Test
+    fun sessionHooksNotifyRegisteredWiring() {
+        val files = FakeFiles()
+        files.graph = seededGraphText()
+        val wiring = wiring(files)
+        DikcizGraphSessionHooks.register(wiring)
+        wiring.applyFlags(GraphFlags(true, false, false), t0)
+        DikcizGraphSessionHooks.notifyStoresReplacing()
+        val restored = seededGraphText()
+        files.graph = restored
+        DikcizGraphSessionHooks.notifyStoresReplaced()
+        wiring.flush(t0 + 60_000)
+        assertEquals(restored, files.graph)
+        DikcizGraphSessionHooks.notifyUnknownStart()
     }
 }

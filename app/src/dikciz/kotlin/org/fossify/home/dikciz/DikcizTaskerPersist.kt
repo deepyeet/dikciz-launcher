@@ -551,6 +551,7 @@ internal object DikcizTaskerPersist {
                 ?: return null
             return try {
                 context.startActivity(intent)
+                DikcizGraphSessionHooks.notifyUnknownStart()
                 packageName
             } catch (_: RuntimeException) {
                 null

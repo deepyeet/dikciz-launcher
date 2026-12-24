@@ -489,6 +489,7 @@ class DikcizHomeActivity : Activity() {
     internal val graphWiring by lazy { createGraphWiring() }
     internal var lastSyncedGraphFrecency:
         DikcizFrecencyConfiguration? = null
+    internal val graphSyncLock = Any()
     internal var cataloguePrewarmGeneration: Int? = null
     // Post-load rebinds by catalogue generation (package
     // events bind the pruned snapshot first, refill after).
@@ -8532,6 +8533,19 @@ class DikcizHomeActivity : Activity() {
             } else {
                 DikcizLaunchSource.Drawer
             }
+            // A-2: origin is derived, never hardcoded. An
+            // accessibility/semantic pick is automation and
+            // teaches neither graph, log nor query memory.
+            val pickOrigin =
+                DikcizLaunchOriginClassifier.searchPickOrigin(
+                    DikcizActorContext.current()?.effective?.kind,
+                    DikcizAutomationUiSuppression.clickSuppressed(
+                        SystemClock.elapsedRealtime(),
+                    ),
+                    DikcizAutomationUiSuppression
+                        .typedQueryActive(),
+                )
+            val learnPick = pickOrigin == LaunchOrigin.OWNER
             if (application.userSerialNumber !=
                 AppTargetKey.PERSONAL_USER_SERIAL
             ) {
@@ -8546,7 +8560,7 @@ class DikcizHomeActivity : Activity() {
                     rankShown = appDrawer.rankOf(application),
                 )
                 if (launched) {
-                    if (query.isNotBlank()) {
+                    if (learnPick && query.isNotBlank()) {
                         DikcizFrecencySignals.recordSearchSelection(
                             applicationContext,
                             application.component.packageName,
@@ -8555,42 +8569,45 @@ class DikcizHomeActivity : Activity() {
                     if (query.trim().length >= 2) {
                         graphWiring.onSearchPick(
                             query,
-                            application.targetKey()
-                                .serializedKey(),
-                            LaunchOrigin.OWNER,
+                            application.serializedTargetKey,
+                            pickOrigin,
                             System.currentTimeMillis(),
                         )
                     }
                     closeAppDrawer()
                 }
             } else {
-                if (query.isNotBlank()) {
-                    // Search-selection signal: package + day only,
-                    // never the query text.
-                    DikcizFrecencySignals.recordSearchSelection(
-                        applicationContext,
-                        application.component.packageName,
-                    )
-                }
-                recordLaunchEvent(
-                    application.component.packageName,
-                    source,
-                    queryLength = query.trim().length,
-                    rankShown = appDrawer.rankOf(application),
-                    graphKey = application.targetKey()
-                        .serializedKey(),
+                // A-9: launch first; a failed launch teaches
+                // nothing. recordLaunchEvent inside the
+                // runner classifies the start itself.
+                val launched = runAppActionFromUI(
+                    application, DikcizAppActionType.Launch,
                 )
-                if (query.trim().length >= 2) {
-                    // Query memory: owner pick in the
-                    // launcher's own app search only.
-                    graphWiring.onSearchPick(
-                        query,
-                        application.targetKey().serializedKey(),
-                        LaunchOrigin.OWNER,
-                        System.currentTimeMillis(),
+                if (launched) {
+                    recordLaunchEvent(
+                        application.component.packageName,
+                        source,
+                        queryLength = query.trim().length,
+                        rankShown = appDrawer.rankOf(application),
+                        graphKey = application.serializedTargetKey,
                     )
+                    if (learnPick && query.isNotBlank()) {
+                        // Search-selection signal: package +
+                        // day only, never the query text.
+                        DikcizFrecencySignals.recordSearchSelection(
+                            applicationContext,
+                            application.component.packageName,
+                        )
+                    }
+                    if (query.trim().length >= 2) {
+                        graphWiring.onSearchPick(
+                            query,
+                            application.serializedTargetKey,
+                            pickOrigin,
+                            System.currentTimeMillis(),
+                        )
+                    }
                 }
-                runAppActionFromUI(application, DikcizAppActionType.Launch)
             }
         }
         appDrawer.providerResultsProvider = { query ->
@@ -11251,7 +11268,14 @@ class DikcizHomeActivity : Activity() {
             System.currentTimeMillis(),
         ) { snapshot ->
             mainHandler.post {
-                if (appDrawer.isOpen) {
+                // A-6: a switch turned off while the
+                // snapshot was calculating must not be
+                // undone by the late callback.
+                val current = homeConfiguration?.frecency
+                val stillOn = current != null &&
+                    (current.graphSearchEnabled ||
+                        current.queryPriorEnabled)
+                if (appDrawer.isOpen && stillOn) {
                     appDrawer.searchPriorSnapshot = snapshot
                 }
             }
@@ -11283,6 +11307,7 @@ class DikcizHomeActivity : Activity() {
         if (!appDrawer.isOpen) {
             return
         }
+        DikcizAutomationUiSuppression.clearTypedQuery()
         appDrawer.close()
         registerDrawerSuggestionAutomationViews()
         launcherContent.importantForAccessibility = homeAccessibilityBeforeDrawer
@@ -11553,7 +11578,7 @@ class DikcizHomeActivity : Activity() {
     internal fun runAppActionFromUI(
         application: DikcizLaunchableApp,
         action: DikcizAppActionType,
-    ) {
+    ): Boolean {
         val result = appActionRunner.run(action, application)
         if (action !in setOf(DikcizAppActionType.Launch, DikcizAppActionType.AppInfo) || !result.isSuccessful) {
             Toast.makeText(this, appActionOutcomeMessage(result, application), Toast.LENGTH_LONG).show()
@@ -11565,6 +11590,7 @@ class DikcizHomeActivity : Activity() {
             closeAppDrawer()
         }
         publishAutomationUIRendered()
+        return result.isSuccessful
     }
 
     private fun appActionOutcomeMessage(
@@ -13353,9 +13379,17 @@ class DikcizHomeActivity : Activity() {
         graphKey: String? = null,
     ) {
         val actor = DikcizActorContext.current()
-        val automation = actor != null &&
-            actor.effective.kind != DikcizActorKind.OwnerUi &&
-            actor.effective.kind != DikcizActorKind.Gesture
+        // A-2: no actor is not proof of owner — an
+        // accessibility click on our own UI arrives
+        // actor-less. The suppression window armed by
+        // the automation service decides.
+        val automation =
+            DikcizLaunchOriginClassifier.launchOrigin(
+                actor?.effective?.kind,
+                DikcizAutomationUiSuppression.clickSuppressed(
+                    SystemClock.elapsedRealtime(),
+                ),
+            ) == LaunchOrigin.AUTOMATION
         // AG-W: sync switches first (ordered on the graph
         // executor), then record. Automation starts are
         // never learned and end the graph session, so the
