@@ -290,6 +290,47 @@ class SettingsHostTest {
     }
 
     @Test
+    fun hostRowsCoveredUnderModalDialog() {
+        // B3: covered host rows are unlisted/untappable;
+        // dialog-internal views stay reachable; no dialog
+        // or host closed means nothing is covered.
+        fun covered(
+            hostOpen: Boolean = true,
+            dialogShowing: Boolean = true,
+            id: String = "settings:item:undo",
+            inDialog: Boolean = false,
+        ) = SettingsModalGate.isHostRowCovered(
+            hostOpen, dialogShowing, id, inDialog,
+        )
+        assertTrue(covered())
+        assertTrue(covered(id = "settings:safe-mode"))
+        assertFalse(covered(inDialog = true))
+        assertFalse(covered(dialogShowing = false))
+        assertFalse(covered(hostOpen = false))
+        assertFalse(covered(id = "launcher:dock"))
+        assertFalse(SettingsModalGate.mayActivateOrReveal(true))
+        assertTrue(SettingsModalGate.mayActivateOrReveal(false))
+        // Wiring: snapshot + lookup filter covered rows,
+        // activate/reveal refuse under a dialog.
+        val activity = File(
+            sourceRoot(),
+            "org/fossify/home/dikciz/DikcizHomeActivity.kt",
+        ).readText()
+        assertTrue(
+            activity.contains("isSettingsHostRowCoveredByDialog"),
+        )
+        val host = File(
+            sourceRoot(),
+            "org/fossify/home/dikciz/FrecencySettingsHost.kt",
+        ).readText()
+        assertEquals(
+            2,
+            Regex("SettingsModalGate\\.mayActivateOrReveal")
+                .findAll(host).count(),
+        )
+    }
+
+    @Test
     fun applicationPreferencesOpensHost() {
         val manifest = listOf(
             File("app/src/dikciz/AndroidManifest.xml"),

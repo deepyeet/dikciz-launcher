@@ -6227,6 +6227,7 @@ class DikcizHomeActivity : Activity() {
             automationViews
                 .plus(providerAutomationViews.mapValues { (_, providerView) -> providerView.view })
                 .toSortedMap()
+                .filter { (semanticID, view) -> !isSettingsHostRowCoveredByDialog(semanticID, view) }
                 .forEach { (semanticID, view) ->
                     put(describeAutomationView(semanticID, view))
                 }
@@ -7803,7 +7804,7 @@ class DikcizHomeActivity : Activity() {
         if (refreshProviderViews) {
             refreshProviderAutomationViews()
         }
-        automationViews[semanticID]?.let { view -> return view }
+        automationViews[semanticID]?.let { view -> return view.takeUnless { isSettingsHostRowCoveredByDialog(semanticID, it) } }
         val providerView = providerAutomationViews[semanticID] ?: return null
         if (providerView.isCurrent()) {
             return providerView.view

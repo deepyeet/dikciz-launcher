@@ -876,3 +876,26 @@ internal object SettingsRegistry {
             .maxByOrNull { it.id.length }
     }
 }
+
+/**
+ * Modal gate (P3a review B3): while a dialog is showing
+ * over the settings host, host rows are covered — neither
+ * listed in the snapshot nor tappable/activatable/
+ * revealable. Dialog-internal views (same `settings:` IDs
+ * re-registered by the dialog, e.g. `settings:policy`
+ * inside the automation dialog) stay reachable. Pure so
+ * the rule is unit-testable without Android views.
+ */
+internal object SettingsModalGate {
+    fun isHostRowCovered(
+        hostOpen: Boolean,
+        dialogShowing: Boolean,
+        semanticID: String,
+        viewInDialog: Boolean,
+    ): Boolean = hostOpen && dialogShowing &&
+        semanticID.startsWith("settings:") && !viewInDialog
+
+    /** ST-5 activate/reveal never replace an open dialog. */
+    fun mayActivateOrReveal(dialogShowing: Boolean): Boolean =
+        !dialogShowing
+}

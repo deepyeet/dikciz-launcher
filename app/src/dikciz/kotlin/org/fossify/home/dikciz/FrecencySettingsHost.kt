@@ -165,6 +165,13 @@ internal class FrecencySettingsHost(
         val row = SettingsRegistry.resolve(rowId)
             ?: return RowResult.NotFound
         if (!isOpen) return RowResult.NotFound
+        // B3: never navigate/replace under a modal dialog.
+        if (!SettingsModalGate.mayActivateOrReveal(
+                activity.activeDialog?.isShowing == true,
+            )
+        ) {
+            return RowResult.NotFound
+        }
         if (activity.isSafeMode) return RowResult.RefusedSafeMode
         if (rowId in NEVER_AUTO_OPEN) return RowResult.NotFound
         navigateTo(row.screen)
@@ -192,6 +199,12 @@ internal class FrecencySettingsHost(
     fun reveal(rowId: String): Boolean {
         val row = SettingsRegistry.resolve(rowId) ?: return false
         if (!isOpen || rowId in NEVER_AUTO_OPEN) return false
+        if (!SettingsModalGate.mayActivateOrReveal(
+                activity.activeDialog?.isShowing == true,
+            )
+        ) {
+            return false
+        }
         navigateTo(row.screen)
         if (!row.rendered &&
             rowId.startsWith("settings:automation:")

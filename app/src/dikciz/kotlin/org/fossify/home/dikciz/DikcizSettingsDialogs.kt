@@ -705,6 +705,26 @@ internal fun DikcizHomeActivity.requireSettingsOwner(
     }
 }
 
+/**
+ * B3 modal gate: is this registered view a settings-host
+ * row covered by the showing dialog? Dialog-internal
+ * views live under the dialog decor; host rows live under
+ * the activity decor.
+ */
+internal fun DikcizHomeActivity.isSettingsHostRowCoveredByDialog(
+    semanticID: String,
+    view: View,
+): Boolean {
+    val dialog = activeDialog?.takeIf { it.isShowing }
+    return SettingsModalGate.isHostRowCovered(
+        hostOpen = settingsHostHolder?.isOpen == true,
+        dialogShowing = dialog != null,
+        semanticID = semanticID,
+        viewInDialog = dialog != null &&
+            view.rootView === dialog.window?.decorView,
+    )
+}
+
 internal fun DikcizHomeActivity.clearSettingsAutomationViews() {
     automationViews.keys
         .filter { semanticID -> semanticID.startsWith(SEMANTIC_SETTINGS_PREFIX) }
