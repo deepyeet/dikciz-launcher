@@ -58,6 +58,44 @@ nav_order: 10
   by older builds until switched back. Existing
   configurations are not changed by this release.
 
+- **Drag and resize everywhere (P2.3)**: home widgets
+  can be dragged whole, resized from a frame, combined
+  by dropping onto another widget, and moved across
+  pages (the drag survives the page turn; an unarmed
+  combine hover refuses rather than dropping plain).
+  Category tiles, popup shortcuts, Frequent/drawer
+  cells and HTML widgets are drag sources to Home;
+  Remove / Uninstall / App info stay reachable as top
+  targets during a drag, and blocked drops say why
+  (locked page offers Unlock). One drag at a time;
+  cancelling never commits. TalkBack move actions and
+  resize-frame semantics included. Physical-device
+  Gate 0 checks (quick-drop onto a cross-page combine
+  target, Home/screen-off mid-popup-shortcut-drag)
+  are still owed.
+- **Backup v3 and staged restore (P3b)**: full backups
+  now carry the config tree, search documents (never
+  the raw database) and optional usage history, with
+  a re-enrolment manifest of fixed IDs and counts
+  only — never secrets, tokens or first-run
+  timestamps. Share backups are allowlist-only (no
+  history, documents, manifest or learning data;
+  wallpaper only on explicit opt-in). Restore is
+  staged and crash-safe with a history choice and
+  widget reconnect; v1/v2 backups still read, newer
+  formats are refused with an update message. The
+  whole private folder is closed to file tools, and
+  every private store has a registered backup fate.
+- **Everyday-words catalog cleaned (AN-PR1a)**: the
+  app-alias catalog shrinks from 852 to 572 packages,
+  every remaining entry confirmed by at least one of
+  five provenance sources; 81 wrong package IDs
+  corrected, 280 entries removed, and the crowding
+  words `security` and `messaging` taken out. Search
+  order violations and lost first results are zero in
+  the gate harness. The catalog stays off for new
+  users.
+
 ## [0.113.0] - 2026-12-24
 
 ### Added
