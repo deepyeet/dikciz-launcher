@@ -57,7 +57,11 @@ class SettingsConsumerTest {
             }
     }
 
-    /** Reset list derived from the fates file, not the code. */
+    /**
+     * Reset list derived from the fates file, not the
+     * code. Files are paths relative to filesDir; the
+     * Keystore entry is "keystore:<alias>".
+     */
     private fun fatesClearedByReset(): Set<String> {
         val stream = javaClass.getResourceAsStream(
             "/private-store-fates-v1.json",
@@ -70,25 +74,31 @@ class SettingsConsumerTest {
             .filter { it.optBoolean("clearedByReset") }
             .map { store ->
                 val location = store.getString("location")
-                assertTrue(
-                    "clearedByReset outside filesDir: $location",
-                    location == "filesDir" ||
-                        location.startsWith("filesDir/"),
-                )
-                val dir = location.removePrefix("filesDir")
-                    .trim('/')
-                listOf(dir, store.getString("name"))
-                    .filter { it.isNotEmpty() }
-                    .joinToString("/")
+                if (location == "keystore") {
+                    "keystore:" + store.getString("name")
+                } else {
+                    assertTrue(
+                        "clearedByReset outside filesDir: " +
+                            location,
+                        location == "filesDir" ||
+                            location.startsWith("filesDir/"),
+                    )
+                    val dir = location
+                        .removePrefix("filesDir").trim('/')
+                    listOf(dir, store.getString("name"))
+                        .filter { it.isNotEmpty() }
+                        .joinToString("/")
+                }
             }
             .toSet()
     }
 
     @Test
     fun resetLearnedClearsEveryStoreAndNamesFailures() {
-        // B1: the fates file is the source of truth (IF-11);
-        // LearnedReset may only add the AG-W candidate names
-        // whose fates rows are still name-TBD.
+        // F3: fates is the source of truth; one deleter
+        // per file. LearnedReset deletes its paths, AG-W
+        // alone deletes graph/query/key/Keystore, and the
+        // old guessed names are gone everywhere.
         val derived = fatesClearedByReset()
         assertTrue(
             "surface + dock-row must be clearedByReset",
@@ -96,10 +106,25 @@ class SettingsConsumerTest {
                 "frecency-dock-row.json" in derived,
         )
         assertEquals(
-            setOf("query-memory", "query-memory-salt"),
-            LearnedReset.storePaths.toSet() - derived,
+            LearnedReset.storePaths.toSet(),
+            derived - LearnedReset.agwStorePaths.toSet() -
+                setOf(
+                    "keystore:" +
+                        LearnedReset.AGW_KEYSTORE_ALIAS,
+                ),
         )
-        assertTrue(derived.all { it in LearnedReset.storePaths })
+        assertEquals(
+            LearnedReset.agwStorePaths.toSet() + setOf(
+                "keystore:" + LearnedReset.AGW_KEYSTORE_ALIAS,
+            ),
+            derived - LearnedReset.storePaths.toSet(),
+        )
+        assertTrue(
+            LearnedReset.storePaths.none {
+                it in LearnedReset.agwStorePaths ||
+                    it.contains("query")
+            },
+        )
         val dir = createTempDir("learned-reset")
         try {
             LearnedReset.storePaths.forEach { path ->
@@ -121,6 +146,11 @@ class SettingsConsumerTest {
                 listOf("com.example.app/.Main"),
                 DikcizLearnedEpoch.current(),
             )
+            // AG-W files: LearnedReset must not delete
+            // them itself (one deleter per file, F3).
+            LearnedReset.agwStorePaths.forEach { path ->
+                File(dir, path).writeText("{}")
+            }
             // Pins/layout are config files, not learned stores.
             val config = File(dir, "config.json")
             config.writeText("{}")
@@ -134,6 +164,9 @@ class SettingsConsumerTest {
             assertTrue(DikcizDockRowState.displayedKeys.isEmpty())
             assertNull(DikcizDockRowState.displayedMode)
             assertTrue(config.exists())
+            LearnedReset.agwStorePaths.forEach { path ->
+                assertTrue(path, File(dir, path).exists())
+            }
             // A store that cannot be deleted is named.
             val stuck = File(dir, "frecency-events.json")
             stuck.mkdirs()
@@ -143,6 +176,118 @@ class SettingsConsumerTest {
                 LearnedReset.clearAll(dir),
             )
         } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+
+    @Test
+    fun resetOrderGraphFirstAndTimeoutNamed() {
+        val dir = createTempDir("learned-reset-order")
+        try {
+            (LearnedReset.storePaths +
+                LearnedReset.agwStorePaths).forEach { path ->
+                val file = File(dir, path)
+                file.parentFile?.mkdirs()
+                file.writeText("{}")
+            }
+            val epochBefore = DikcizLearnedEpoch.current()
+            var graphSawEpoch = -1L
+            val result = LearnedReset.reset(dir) {
+                graphSawEpoch = DikcizLearnedEpoch.current()
+                LearnedReset.agwStorePaths.forEach {
+                    File(dir, it).delete()
+                }
+                ClearResult(true, true, true)
+            }
+            assertEquals(epochBefore, graphSawEpoch)
+            assertTrue(result.complete)
+            assertTrue(
+                DikcizLearnedEpoch.current() > epochBefore,
+            )
+            (LearnedReset.storePaths +
+                LearnedReset.agwStorePaths).forEach {
+                assertFalse(it, File(dir, it).exists())
+            }
+            // Timeout: graph part named incomplete, the
+            // rest still deleted, AG-W files remain for
+            // the marked later deletion.
+            (LearnedReset.storePaths +
+                LearnedReset.agwStorePaths).forEach { path ->
+                val file = File(dir, path)
+                file.parentFile?.mkdirs()
+                file.writeText("{}")
+            }
+            val timedOut = LearnedReset.reset(dir) { null }
+            assertFalse(timedOut.graphCleared)
+            assertFalse(timedOut.complete)
+            assertTrue(timedOut.failedPaths.isEmpty())
+            LearnedReset.storePaths.forEach {
+                assertFalse(it, File(dir, it).exists())
+            }
+            LearnedReset.agwStorePaths.forEach {
+                assertTrue(it, File(dir, it).exists())
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun restoreAnnouncementsDropPlannedWrites() {
+        val dir = createTempDir("learned-restore-epoch")
+        try {
+            LearnedReset.clearAll(dir)
+            val plannedEpoch = DikcizLearnedEpoch.current()
+            DikcizSurfaceStateHolder.adoptInMemory(
+                DikcizSurfaceStateStore.State(savedAtMs = 1L),
+            )
+            DikcizDockRowState.publishDisplayed(
+                DikcizDockMode.Predictive,
+                listOf("com.example.old/.Main"),
+                plannedEpoch,
+            )
+            val stability = File(
+                dir, "frecency-dock-stability.json",
+            )
+            val dockRow = File(dir, "frecency-dock-row.json")
+            stability.writeText("restored-stability")
+            dockRow.writeText("restored-dock-row")
+            LearnedReset.onStoresReplacing()
+            assertNull(DikcizSurfaceStateHolder.adoptedState())
+            assertTrue(
+                DikcizDockRowState.displayedKeys.isEmpty(),
+            )
+            assertFalse(
+                DikcizDockStabilityState.writeTo(
+                    dir,
+                    DikcizDockStabilityState.State(
+                        order = listOf("com.example.old"),
+                    ),
+                    plannedEpoch,
+                ),
+            )
+            assertFalse(
+                DikcizDockRowState.persistTo(
+                    dir, plannedEpoch,
+                ),
+            )
+            LearnedReset.onStoresReplaced()
+            assertFalse(
+                DikcizDockStabilityState.writeTo(
+                    dir,
+                    DikcizDockStabilityState.State(
+                        order = listOf("com.example.old"),
+                    ),
+                    plannedEpoch,
+                ),
+            )
+            assertEquals(
+                "restored-stability", stability.readText(),
+            )
+            assertEquals("restored-dock-row", dockRow.readText())
+        } finally {
+            LearnedReset.clearAll(dir)
             dir.deleteRecursively()
         }
     }

@@ -786,7 +786,7 @@ internal object DikcizLaunchEventLog {
     ) {
         if (packageName in dontLearn) return
         if (!DikcizFrecencyCodec.isValidPackage(packageName)) return
-        synchronized(lock) {
+        DikcizLearnedEpoch.withLock { synchronized(lock) {
             runCatching {
                 val events = readLocked(context).toMutableList()
                 val previous = events.lastOrNull()?.packageName
@@ -803,7 +803,7 @@ internal object DikcizLaunchEventLog {
                 )
                 writeLocked(context, prune(events, nowMilliseconds))
             }
-        }
+        } }
     }
 
     fun read(context: Context): List<DikcizLaunchEvent> =

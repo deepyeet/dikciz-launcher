@@ -50,41 +50,72 @@ internal object DikcizLearnedEpoch {
 }
 
 /**
- * Reset learned history (P3a-T4): one call clears every
- * learned store. The list is the HISTORY class of
- * private-store-fates-v1.json plus derived surface state and
- * the query-prior candidates (pre-ruled OUT; deleted when
- * present so the reset is complete whichever name AG-W
- * lands). Pins, hidden apps and layout are config, not
- * learned stores, and are untouched.
+ * Reset learned history (P3a-T4 + F3/IF-15): AG-W is the
+ * sole deleter of the graph, query memory, wrapped key
+ * file and Keystore entry; this object deletes the other
+ * learned stores and invalidates P3a's in-memory holders.
+ * Pins, hidden apps and layout are config, not learned
+ * stores, and are untouched.
  */
 internal object LearnedReset {
-    /** Relative to filesDir. */
+    /** Relative to filesDir; deleted by this object. */
     val storePaths: List<String> = listOf(
         "frecency-events.json",
         "frecency-signals.json",
         "frecency-seasonal.json",
         "frecency-dock-stability.json",
         "control/share-pair-ranking.json",
-        "app-graph-v1.json",
         "frecency-dock-row.json",
         "frecency/surface-state-v1.json",
-        "frecency/query-prior-v1.json",
-        "query-memory",
-        "query-memory-salt",
     )
 
+    /** Relative to filesDir; deleted only by AG-W. */
+    val agwStorePaths: List<String> = listOf(
+        "app-graph-v1.json",
+        "query-prior-v1.json",
+        "query-prior-key-v1.json",
+    )
+
+    const val AGW_KEYSTORE_ALIAS =
+        "dikciz-query-prior-wrap-v1"
+
+    data class Result(
+        val failedPaths: List<String>,
+        val graphResult: ClearResult?,
+    ) {
+        /** Null graphResult means it did not finish in time. */
+        val graphCleared: Boolean =
+            graphResult?.let {
+                it.graphCleared && it.queryCleared &&
+                    it.keyCleared
+            } ?: false
+        val complete: Boolean =
+            failedPaths.isEmpty() && graphCleared
+    }
+
     /**
-     * Deletes every store present under [filesDir]. Returns
-     * the names that could not be deleted; empty means the
-     * reset is complete. The epoch bump, the in-memory
-     * holder clears and the deletes run under the epoch
-     * lock (P3a review B1 + re-review): deleting the files
-     * alone left the adopted surface state and dock row in
-     * memory for the debounced writer / next persist to
-     * rewrite, and an unguarded clear still lost to a
-     * write already queued on the dock executor or a
-     * pre-reset refresh applying afterwards.
+     * Full reset order (F3): [graphClear] first, outside
+     * the epoch lock and (by the caller's construction)
+     * not on the main thread, waiting at most the caller's
+     * bound; then the epoch bump, holder clears and file
+     * deletes under the lock. A surface update that began
+     * before the bump and still knew the old graph is
+     * discarded by its captured epoch. Nobody waits for
+     * the graph thread while holding the lock, and the
+     * graph thread never needs the epoch lock.
+     */
+    fun reset(
+        filesDir: File,
+        graphClear: () -> ClearResult?,
+    ): Result {
+        val graphResult = graphClear()
+        return Result(clearAll(filesDir), graphResult)
+    }
+
+    /**
+     * Epoch part of reset: bump, empty P3a memories and
+     * delete [storePaths]. Returns names that could not
+     * be deleted. AG-W files are never touched here.
      */
     fun clearAll(filesDir: File): List<String> =
         DikcizLearnedEpoch.withLock {
@@ -96,4 +127,24 @@ internal object LearnedReset {
                 file.exists() && !file.delete()
             }
         }
+
+    /**
+     * Restore announcements (IF-16): both "being replaced"
+     * and "were replaced" raise the epoch and empty P3a's
+     * memories, without deleting files. A stability or
+     * dock-row write planned before the restore therefore
+     * drops on its epoch check and cannot replace the
+     * restored files.
+     */
+    fun onStoresReplacing() = invalidateForRestore()
+
+    fun onStoresReplaced() = invalidateForRestore()
+
+    private fun invalidateForRestore() {
+        DikcizLearnedEpoch.withLock {
+            DikcizLearnedEpoch.bumpLocked()
+            DikcizSurfaceStateHolder.clearForReset()
+            DikcizDockRowState.clearForReset()
+        }
+    }
 }

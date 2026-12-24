@@ -9979,7 +9979,7 @@ class DikcizHomeActivity : Activity() {
         val surfaceTaskbarOnlyState: DikcizSurfaceStateStore.State? = null,
         val frequentColumns: Map<String, Int> = emptyMap(),
         // Learned epoch at scan start; reset drops stale results.
-        val learnedEpoch: Long = DikcizLearnedEpoch.current(),
+        val learnedEpoch: Long,
     )
 
     private fun markHomeVisible() {

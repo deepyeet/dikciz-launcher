@@ -1035,6 +1035,158 @@ class DikcizGraphWiringTest {
         assertEquals(query2, files2.query)
     }
 
+
+    @Test
+    fun resetPendingZeroFollowAndLaterDeletion() {
+        val files = FakeFiles()
+        val key = FakeKey()
+        val queue = mutableListOf<Runnable>()
+        val wiring = wiring(
+            files, key, executor = Executor { queue += it },
+        )
+        fun drain() {
+            while (queue.isNotEmpty()) {
+                queue.removeAt(0).run()
+            }
+        }
+        wiring.applyFlags(GraphFlags(true, true, true), t0)
+        drain()
+        launch(wiring, a, t0)
+        launch(wiring, b, t0 + 60_000)
+        wiring.onSearchPick(
+            "beta", b, LaunchOrigin.OWNER, t0,
+        )
+        wiring.flush(t0 + 120_000)
+        drain()
+        assertTrue(files.graph != null)
+        assertTrue(files.query != null)
+        // Clear requested; graph thread has not run it.
+        var result: ClearResult? = null
+        wiring.clearAll(t0 + 180_000) { result = it }
+        assertTrue(wiring.snapshot.graphByKey.isEmpty())
+        val follow = wiring.surfaceFollow(
+            a, 0L, mapOf("com.example.beta" to b),
+            t0 + 180_000,
+        )!!
+        assertEquals(
+            0.0,
+            follow.evidenceByPackage
+                .getValue("com.example.beta"),
+            0.0,
+        )
+        // Switch sync during pending must not reload old.
+        wiring.applyFlags(GraphFlags(true, true, true), t0)
+        drain()
+        assertEquals(ClearResult(true, true, true), result)
+        assertNull(files.graph)
+        assertNull(files.query)
+        assertTrue(key.deleted)
+        // Background flush does not resurrect; search
+        // has no link and no pick.
+        wiring.flush(t0 + 240_000)
+        drain()
+        assertNull(files.graph)
+        var snapshot = SearchPriorSnapshot.EMPTY
+        wiring.prepareSearch(t0 + 240_000) { snapshot = it }
+        drain()
+        assertTrue(snapshot.graphByKey.isEmpty())
+        assertTrue(
+            snapshot.queryAffinities("bet").isEmpty(),
+        )
+    }
+
+    @Test
+    fun restoreAnnouncementsInvalidateP3aMemories() {
+        val wiring = wiring()
+        LearnedReset.clearAll(createTempDir("restore-epoch"))
+        val epochBefore = DikcizLearnedEpoch.current()
+        DikcizSurfaceStateHolder.adoptInMemory(
+            DikcizSurfaceStateStore.State(savedAtMs = 1L),
+        )
+        DikcizDockRowState.publishDisplayed(
+            DikcizDockMode.Predictive,
+            listOf("com.example.old/.Main"),
+            epochBefore,
+        )
+        wiring.onStoresReplacing()
+        assertTrue(
+            DikcizLearnedEpoch.current() > epochBefore,
+        )
+        assertNull(DikcizSurfaceStateHolder.adoptedState())
+        assertTrue(DikcizDockRowState.displayedKeys.isEmpty())
+        val epochMiddle = DikcizLearnedEpoch.current()
+        wiring.onStoresReplaced()
+        assertTrue(
+            DikcizLearnedEpoch.current() > epochMiddle,
+        )
+    }
+
+    @Test
+    fun randomOrdersResetRestoreUpdateStartSwitching() {
+        val files = FakeFiles()
+        val key = FakeKey()
+        val wiring = wiring(files, key)
+        val random = kotlin.random.Random(97001)
+        var now = t0
+        wiring.applyFlags(GraphFlags(true, true, true), now)
+        repeat(1_000) {
+            now += 1_000
+            when (random.nextInt(6)) {
+                0 -> {
+                    var result: ClearResult? = null
+                    wiring.clearAll(now) { result = it }
+                    assertTrue(result!!.graphCleared)
+                    assertTrue(
+                        prepare(wiring, now)
+                            .queryAffinities("bet")
+                            .isEmpty(),
+                    )
+                }
+                1 -> {
+                    wiring.onStoresReplacing()
+                    wiring.onStoresReplaced()
+                    wiring.applyFlags(
+                        GraphFlags(true, true, true), now,
+                    )
+                }
+                2 -> wiring.surfaceFollow(
+                    a, 0L,
+                    mapOf("com.example.beta" to b), now,
+                )
+                3 -> {
+                    launch(
+                        wiring,
+                        if (random.nextBoolean()) a else b,
+                        now,
+                    )
+                    wiring.onSearchPick(
+                        "beta", b, LaunchOrigin.OWNER, now,
+                    )
+                }
+                4 -> wiring.applyFlags(
+                    GraphFlags(
+                        random.nextBoolean(),
+                        random.nextBoolean(),
+                        random.nextBoolean(),
+                    ),
+                    now,
+                )
+                else -> wiring.flush(now)
+            }
+        }
+        wiring.applyFlags(GraphFlags(true, true, true), now)
+        var result: ClearResult? = null
+        wiring.clearAll(now + 1_000) { result = it }
+        assertEquals(ClearResult(true, true, true), result)
+        wiring.flush(now + 2_000)
+        assertNull(files.graph)
+        assertNull(files.query)
+        assertTrue(
+            prepare(wiring, now + 2_000)
+                .queryAffinities("bet").isEmpty(),
+        )
+    }
+
     @Test
     fun drawerPriorPolicyPartialOffAndFreeze() {
         // R-2: either switch on -> off clears the drawer

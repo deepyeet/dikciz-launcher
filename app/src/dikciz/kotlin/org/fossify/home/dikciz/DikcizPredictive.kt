@@ -671,7 +671,7 @@ internal object DikcizSharePairStore {
         ) {
             return
         }
-        synchronized(lock) {
+        DikcizLearnedEpoch.withLock { synchronized(lock) {
             runCatching {
                 val pairs = readLocked(context).toMutableList()
                 val index = pairs.indexOfFirst {
@@ -694,7 +694,7 @@ internal object DikcizSharePairStore {
                 }
                 writeLocked(context, prune(pairs))
             }
-        }
+        } }
     }
 
     fun read(context: Context): List<DikcizShareRanking.Pair> =

@@ -611,6 +611,7 @@ class DikcizSurfaceCoordinatorTest {
                 eligible = setOf("com.gone", "com.a"),
                 nowMs = now,
             ),
+            learnedEpoch = DikcizLearnedEpoch.current(),
         )
         val pruned = pending.withoutPackage("com.gone")
         assertEquals(

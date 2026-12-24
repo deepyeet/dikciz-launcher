@@ -995,7 +995,7 @@ internal object DikcizSeasonalMemory {
     ) {
         if (packageName in dontLearn || month !in 0..11) return
         if (!DikcizFrecencyCodec.isValidPackage(packageName)) return
-        synchronized(lock) {
+        DikcizLearnedEpoch.withLock { synchronized(lock) {
             runCatching {
                 val all = readLocked(context).toMutableMap()
                 val months = (all[packageName] ?: emptyMap())
@@ -1012,7 +1012,7 @@ internal object DikcizSeasonalMemory {
                 }
                 writeLocked(context, pruned)
             }
-        }
+        } }
     }
 
     fun read(context: Context): Map<String, Map<Int, Int>> =

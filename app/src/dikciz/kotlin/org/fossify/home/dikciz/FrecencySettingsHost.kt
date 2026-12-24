@@ -10,6 +10,8 @@ import android.os.Build
 import android.widget.Toast
 import java.io.File
 import java.security.MessageDigest
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
@@ -1141,21 +1143,68 @@ internal class FrecencySettingsHost(
             ),
             role = DikcizButtonRole.Destructive,
             onConfirm = {
-                val failed = LearnedReset.clearAll(activity.filesDir)
-                val message = if (failed.isEmpty()) {
-                    activity.getString(
-                        R.string.dikciz_settings_reset_learned_done,
-                    )
-                } else {
-                    activity.getString(
-                        R.string.dikciz_settings_reset_learned_failed,
-                        failed.joinToString(),
-                    )
-                }
-                Toast.makeText(
-                    activity, message, Toast.LENGTH_LONG,
-                ).show()
-                render()
+                // F3 order: AG-W clearAll first, off the
+                // main thread and outside the epoch lock,
+                // waiting at most 2 s; then epoch/holders/
+                // files. A timeout stays marked in the
+                // wiring and is deleted when its task runs.
+                Thread({
+                    val result = LearnedReset.reset(
+                        activity.filesDir,
+                    ) {
+                        val latch = CountDownLatch(1)
+                        var graphResult: ClearResult? = null
+                        activity.graphWiring.clearAll(
+                            System.currentTimeMillis(),
+                        ) {
+                            graphResult = it
+                            latch.countDown()
+                        }
+                        val finished = try {
+                            latch.await(2, TimeUnit.SECONDS)
+                        } catch (_: InterruptedException) {
+                            Thread.currentThread().interrupt()
+                            false
+                        }
+                        if (finished) graphResult else null
+                    }
+                    activity.mainHandler.post {
+                        val parts = mutableListOf<String>()
+                        if (!result.graphCleared) {
+                            parts += activity.getString(
+                                R.string
+                                    .dikciz_settings_reset_learned_graph_pending,
+                            )
+                        }
+                        if (result.failedPaths.isNotEmpty()) {
+                            parts += activity.getString(
+                                R.string
+                                    .dikciz_settings_reset_learned_failed,
+                                result.failedPaths
+                                    .joinToString(),
+                            )
+                        }
+                        val message = if (parts.isEmpty()) {
+                            activity.getString(
+                                R.string
+                                    .dikciz_settings_reset_learned_done,
+                            )
+                        } else {
+                            parts.joinToString(". ")
+                        }
+                        if (!activity.isFinishing &&
+                            !activity.isDestroyed
+                        ) {
+                            Toast.makeText(
+                                activity, message,
+                                Toast.LENGTH_LONG,
+                            ).show()
+                            render()
+                        }
+                    }
+                }, "dikciz-reset-learned").apply {
+                    isDaemon = true
+                }.start()
             },
         )
         showHostDialog(dialog, DikcizButtonRole.Destructive)

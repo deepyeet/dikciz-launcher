@@ -95,10 +95,11 @@
     <string name="dikciz_settings_learned_empty">Nothing here</string>
     <string name="dikciz_settings_learned_remove">Remove</string>
     <string name="dikciz_settings_reset_learned">Reset learned history</string>
-    <string name="dikciz_settings_reset_learned_subtitle">Clear usage history, order, app graph and search picks</string>
-    <string name="dikciz_settings_reset_learned_confirm">Reset learned history? Usage history, learned order, the app graph and search picks are cleared. Pins, hidden apps and your layout stay.</string>
+    <string name="dikciz_settings_reset_learned_subtitle">Clear usage history, app order, which apps follow each other, and your remembered search picks</string>
+    <string name="dikciz_settings_reset_learned_confirm">Reset learned history? This clears usage history, app order, which apps follow each other, and your remembered search picks. Pins, hidden apps and your layout stay.</string>
     <string name="dikciz_settings_reset_learned_done">Learned history cleared</string>
     <string name="dikciz_settings_reset_learned_failed">Could not clear: %1$s</string>
+    <string name="dikciz_settings_reset_learned_graph_pending">What Frecency learned about app order could not be deleted yet</string>
     <string name="dikciz_settings_gesture_swipe_up">Swipe up</string>
     <string name="dikciz_settings_gesture_swipe_down">Swipe down</string>
     <string name="dikciz_settings_gesture_swipe_left">Swipe left</string>

@@ -2761,7 +2761,7 @@ internal object DikcizFrecencySignals {
 
     private fun record(context: Context, kind: String, packageName: String) {
         if (!DikcizFrecencyCodec.isValidPackage(packageName)) return
-        synchronized(lock) {
+        DikcizLearnedEpoch.withLock { synchronized(lock) {
             runCatching {
                 val document = readDocument(context)
                 val byPackage = document.optJSONObject(kind) ?: JSONObject()
@@ -2773,7 +2773,7 @@ internal object DikcizFrecencySignals {
                 document.put(kind, prune(byPackage))
                 writeDocument(context, document)
             }
-        }
+        } }
     }
 
     /** kind -> package -> epochDay -> count, pruned to [windowDays]. */

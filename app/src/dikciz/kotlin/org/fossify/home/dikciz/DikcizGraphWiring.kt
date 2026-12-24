@@ -252,6 +252,18 @@ internal class DikcizGraphWiring(
      */
     @Volatile private var storesReplacing = false
 
+    /**
+     * F3: a Reset clear has been requested but its graph
+     * task has not finished. Set synchronously in
+     * [clearAll] before enqueue, so a search/surface read
+     * or a switch sync that interleaves with a hung graph
+     * thread cannot adopt or reload the pre-Reset graph.
+     * Cleared by the clear task itself, whenever it runs:
+     * a timed-out Reset therefore stays marked and is
+     * deleted at that next opportunity.
+     */
+    @Volatile private var resetPending = false
+
     private var blocked: Set<String> = emptySet()
     private var clearPicksKeys: Set<String> = emptySet()
     private var exclusionsReconciled = false
@@ -352,6 +364,13 @@ internal class DikcizGraphWiring(
             queryDeletionPending = true
             queryKeyUnavailable = false
             snapshot = SearchPriorSnapshot.EMPTY
+        }
+        if (resetPending) {
+            // The queued clear decides file state under
+            // these newest flags; loading or deleting here
+            // could resurrect or race it.
+            snapshot = SearchPriorSnapshot.EMPTY
+            return
         }
         // Off-deletion is the owner's explicit off being
         // honoured, not new learning: it runs in Safe
@@ -648,9 +667,14 @@ internal class DikcizGraphWiring(
     override fun onStoresReplacing() {
         storesReplacing = true
         snapshot = SearchPriorSnapshot.EMPTY
+        // IF-16: P3a memories/epoch too, no file deletes.
+        LearnedReset.onStoresReplacing()
     }
 
     override fun onStoresReplaced() {
+        // IF-16: again after replacement, synchronously,
+        // so a write planned during the window drops.
+        LearnedReset.onStoresReplaced()
         executor.execute {
             // Drop RAM and dirty state; the next sync
             // with the restored config loads the restored
@@ -694,7 +718,7 @@ internal class DikcizGraphWiring(
                 return@execute
             }
             if (!enabled || storesReplacing ||
-                !flags.graphRecording
+                resetPending || !flags.graphRecording
             ) {
                 return@execute
             }
@@ -734,7 +758,7 @@ internal class DikcizGraphWiring(
         executor.execute {
             lastNowMs = atMs
             if (!enabled || storesReplacing ||
-                !flags.queryPrior
+                resetPending || !flags.queryPrior
             ) {
                 return@execute
             }
@@ -763,7 +787,7 @@ internal class DikcizGraphWiring(
         executor.execute {
             lastNowMs = nowMs
             val result = if (!enabled || storesReplacing ||
-                !flags.anyOn
+                resetPending || !flags.anyOn
             ) {
                 SearchPriorSnapshot.EMPTY
             } else {
@@ -876,6 +900,15 @@ internal class DikcizGraphWiring(
         keyByPackage: Map<String, String>,
         nowMs: Long,
     ): SurfaceGraphFollow? {
+        if (resetPending) {
+            // F3: never adopt the pre-Reset graph, and do
+            // not wait out a hung graph thread for it.
+            return if (enabled && flags.graphSurfaces) {
+                zeroFollow(keyByPackage)
+            } else {
+                null
+            }
+        }
         val latch = CountDownLatch(1)
         var result: SurfaceGraphFollow? = null
         var decided = false
@@ -884,7 +917,7 @@ internal class DikcizGraphWiring(
                 lastNowMs = nowMs
                 result = if (!enabled || !flags.graphSurfaces) {
                     null
-                } else if (storesReplacing) {
+                } else if (storesReplacing || resetPending) {
                     zeroFollow(keyByPackage)
                 } else {
                     runCatching {
@@ -1036,7 +1069,12 @@ internal class DikcizGraphWiring(
         nowMs: Long,
         done: (ClearResult) -> Unit = {},
     ) {
+        // Synchronous mark + snapshot drop (F3), before
+        // the task can be delayed behind a hung thread.
+        resetPending = true
+        snapshot = SearchPriorSnapshot.EMPTY
         executor.execute {
+          try {
             lastNowMs = nowMs
             // R-4: a Reset queued before a restore must
             // not delete the restored stores. Report
@@ -1074,6 +1112,9 @@ internal class DikcizGraphWiring(
                 loadQuery(nowMs)
             }
             done(ClearResult(graphOk, queryOk, keyOk))
+          } finally {
+            resetPending = false
+          }
         }
     }
 
@@ -1114,7 +1155,7 @@ internal class DikcizGraphWiring(
     }
 
     private fun persist(nowMs: Long, force: Boolean = false) {
-        if (storesReplacing || !enabled) return
+        if (storesReplacing || resetPending || !enabled) return
         if (!force && nowMs - lastWriteMs < WRITE_THROTTLE_MS) {
             return
         }
