@@ -1,7 +1,9 @@
 package org.fossify.home.dikciz
 
 import android.app.AlertDialog
+import android.text.Editable
 import android.text.InputType
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -44,6 +46,8 @@ internal class FrecencySettingsHost(
     private var titleInputs = linkedMapOf<String, EditText>()
     private var gridInputs = linkedMapOf<DikcizGridSetting, EditText>()
     private var pendingRestore: List<String>? = null
+    private var searchQuery: String = ""
+    private var searchField: EditText? = null
 
     var isOpen: Boolean = false
         private set
@@ -90,6 +94,7 @@ internal class FrecencySettingsHost(
         isOpen = false
         rootView?.visibility = View.GONE
         stack.clear()
+        searchQuery = ""
         activity.clearSettingsAutomationViews()
         activity.publishAutomationUIRendered()
     }
@@ -110,6 +115,11 @@ internal class FrecencySettingsHost(
         if (!isOpen) return false
         if (activity.activeDialog?.isShowing == true) {
             activity.activeDialog?.cancel()
+            return true
+        }
+        if (searchQuery.isNotEmpty()) {
+            searchQuery = ""
+            render()
             return true
         }
         if (hasUnsavedInput()) {
@@ -259,6 +269,14 @@ internal class FrecencySettingsHost(
             activity.standardPadding(),
         )
         column.addView(header(screen))
+        if (screen == SettingsScreenId.ROOT) {
+            column.addView(searchFieldView())
+            if (searchQuery.isNotBlank()) {
+                renderSearchResults(column)
+                activity.publishAutomationUIRendered()
+                return
+            }
+        }
         if (screen == SettingsScreenId.POWER_AUTOMATION) {
             column.addView(introText())
         }
@@ -683,6 +701,118 @@ internal class FrecencySettingsHost(
             )
         }
         confirmation.show()
+    }
+
+    private fun searchFieldView(): EditText {
+        val field = EditText(activity).apply {
+            hint = activity.getString(
+                R.string.dikciz_settings_search_label,
+            )
+            contentDescription = hint
+            setText(searchQuery)
+            setSelection(searchQuery.length)
+            minHeight = activity.densityPixels(MIN_TOUCH_DP)
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(
+                    s: CharSequence?, start: Int, count: Int,
+                    after: Int,
+                ) = Unit
+
+                override fun onTextChanged(
+                    s: CharSequence?, start: Int, before: Int,
+                    count: Int,
+                ) = Unit
+
+                override fun afterTextChanged(s: Editable?) {
+                    val query = s?.toString().orEmpty()
+                    if (query != searchQuery) {
+                        searchQuery = query
+                        render()
+                        searchField?.requestFocus()
+                        searchField?.setSelection(
+                            searchField?.text?.length ?: 0,
+                        )
+                    }
+                }
+            })
+        }
+        searchField = field
+        activity.registerAutomationView(
+            "settings:item:search", field,
+        )
+        return field
+    }
+
+    private fun indexedRows(): List<IndexedSettingsRow> =
+        SettingsRegistry.rows
+            .filter { it.rendered }
+            .map { row ->
+                IndexedSettingsRow(
+                    rowId = row.id,
+                    screen = row.screen,
+                    title = activity.getString(row.title),
+                    section = row.section?.let {
+                        activity.getString(it)
+                    },
+                    screenTitle = activity.getString(row.screen.title),
+                    keywords = SettingsKeywords.forRow(row.id),
+                    guarded = row.guarded,
+                )
+            }
+
+    private fun renderSearchResults(column: LinearLayout) {
+        val hits = SettingsSearch.search(searchQuery, indexedRows())
+        if (hits.isEmpty()) {
+            column.addView(TextView(activity).apply {
+                text = activity.getString(
+                    R.string.dikciz_settings_search_no_results,
+                )
+                contentDescription = text
+                setTextColor(
+                    activity.getColor(R.color.dikciz_muted_foreground),
+                )
+            })
+            return
+        }
+        val indexed = indexedRows().associateBy { it.rowId }
+        hits.forEach { hit ->
+            val row = indexed[hit.rowId] ?: return@forEach
+            val path = if (row.screen == SettingsScreenId.ROOT) {
+                row.title
+            } else {
+                activity.getString(
+                    R.string.dikciz_settings_search_path,
+                    row.screenTitle,
+                    row.section ?: row.title,
+                )
+            }
+            column.addView(
+                activity.createSettingsNavRow(
+                    title = row.title,
+                    subtitle = listOfNotNull(
+                        path, row.unavailableReason,
+                    ).joinToString(" — "),
+                ) {
+                    // A tap opens the screen and marks the row.
+                    // It never switches, deletes or confirms.
+                    searchQuery = ""
+                    val target = SettingsRegistry.byId(hit.rowId)
+                    if (target?.kind == RowKind.OPEN_SCREEN) {
+                        navigateTo(target.target ?: hit.screen)
+                    } else {
+                        navigateTo(hit.screen)
+                        focusRow(hit.rowId)
+                    }
+                }.also {
+                    activity.registerAutomationView(
+                        "settings:item:search-result:" +
+                            hit.rowId.removePrefix("settings:"),
+                        it,
+                    )
+                },
+                activity.panelRouteLayoutParameters(),
+            )
+        }
     }
 
     companion object {
