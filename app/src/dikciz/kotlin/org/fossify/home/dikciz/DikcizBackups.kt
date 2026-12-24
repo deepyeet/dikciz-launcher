@@ -95,7 +95,7 @@ internal object DikcizBackups {
 
     /**
      * Production search-document port. Built-in derived
-     * collections (docs/tools/files in DikcizSearch) are not
+     * collections (docs/tools/files/tools@scoped) are not
      * owner data and never enter a backup.
      */
     private class LocalSearchDocumentStore(
@@ -105,7 +105,9 @@ internal object DikcizBackups {
 
         override fun ownerDocuments():
             List<DikcizBackupV3.SearchDocument> =
-            index.ownerDocuments(BUILT_IN_COLLECTIONS).map {
+            index.ownerDocuments(
+                DikcizBackupV3.BUILT_IN_COLLECTIONS,
+            ).map {
                 DikcizBackupV3.SearchDocument(
                     it.first, it.second.id, it.second.title,
                     it.second.text, it.second.aliases,
@@ -144,10 +146,6 @@ internal object DikcizBackups {
                         "preview again.",
                 )
             }
-        }
-
-        private companion object {
-            val BUILT_IN_COLLECTIONS = setOf("docs", "tools", "files")
         }
     }
 

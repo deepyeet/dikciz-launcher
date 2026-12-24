@@ -107,6 +107,24 @@ internal object DikcizBackupV3 {
     )
     private val ALLOWED_URI_SCHEMES =
         setOf("https", "http", "mailto", "tel", "geo")
+
+    /**
+     * Built-in derived search collections (DikcizSearch
+     * docs/tools/files plus the scoped tool catalogue
+     * tools@scoped): never exported, never restorable.
+     * Exporting tools@scoped would carry which tools a
+     * scoped client's grant could see; restoring into any
+     * of them would poison collections the normal index
+     * command protects (review B2).
+     */
+    val BUILT_IN_COLLECTIONS =
+        setOf("docs", "tools", "files", "tools@scoped")
+
+    // Same shape rules the normal index command enforces
+    // (DikcizSearch COLLECTION_ID / ID).
+    private val COLLECTION_ID = Regex("[a-z][a-z0-9_.-]{0,63}")
+    private val DOCUMENT_ID =
+        Regex("[A-Za-z0-9][A-Za-z0-9_.:/#-]{0,255}")
     private const val MAXIMUM_DOCUMENTS = 10000
     private const val MAXIMUM_HISTORY_FILES = 16
 
@@ -354,7 +372,7 @@ internal object DikcizBackupV3 {
      * (DikcizSearch.documentJson), so it is tool-call
      * adjacent. Omissions are counted, never silent.
      * Built-in derived collections are not owner data and
-     * are excluded by the caller.
+     * are excluded here (and refused on parse).
      */
     fun sanitizeDocuments(
         documents: List<SearchDocument>,
@@ -362,6 +380,9 @@ internal object DikcizBackupV3 {
         var uris = 0
         var payloads = 0
         val kept = documents
+            // Built-in derived collections are not owner
+            // data, whatever the caller handed us (B2).
+            .filter { it.collection !in BUILT_IN_COLLECTIONS }
             .sortedWith(compareBy({ it.collection }, { it.id }))
             .map { document ->
                 val uri = document.uri.trim()
@@ -433,8 +454,9 @@ internal object DikcizBackupV3 {
                 payload = "{}",
                 readOnly = row.getBoolean("readOnly"),
             )
-            if (document.collection.isEmpty() ||
-                document.id.isEmpty() ||
+            if (document.collection in BUILT_IN_COLLECTIONS ||
+                !COLLECTION_ID.matches(document.collection) ||
+                !DOCUMENT_ID.matches(document.id) ||
                 !seen.add(document.collection to document.id) ||
                 document.uri.isNotEmpty() &&
                 !uriAllowed(document.uri)
@@ -456,20 +478,79 @@ internal object DikcizBackupV3 {
     fun fullConfiguration(configuration: JSONObject): JSONObject =
         copyJson(configuration).also { stripFirstRunKeys(it) }
 
+    // Share allowlist (WINDOW §2.3, review B1): select,
+    // don't subtract. Only these root/launcher/home/frecency
+    // keys may travel; unknown namespaces (preserved verbatim
+    // by HomeConfigStore), searchProviders enablement,
+    // profiles, categories and logging are dropped, so the
+    // recipient gets defaults for them and nothing unaudited
+    // reaches a stranger.
+    private val SHARE_ROOT_KEYS = listOf("version", "limits")
+    private val SHARE_HOME_KEYS = setOf(
+        "background", "homePageId", "selectedPageId",
+        "selectedThemeId", "styleDefaults", "nativeGrid",
+        "pages",
+    )
+
+    // Structural frecency preferences only; every learning
+    // key (LEARNING_KEYS) and any future personal key stays
+    // out until explicitly added here.
+    private val SHARE_FRECENCY_KEYS = setOf(
+        "version", "weights", "halfLifeDays", "windowDays",
+        "preset", "hysteresisMargin", "churnBudgetPerDay",
+        "suggestionsEnabled", "dockVariableSlotEnabled",
+        "chargingContext", "bluetoothContext", "calendarChip",
+        "unlockPageAutoSelect", "coldStartGrace",
+        "seasonalReactivation", "providerConditionalRanking",
+        "catalogAliasesEnabled",
+    )
+
+    private fun selectKeys(
+        source: JSONObject,
+        keys: Set<String>,
+    ): JSONObject = JSONObject().apply {
+        keys.forEach { key ->
+            if (source.has(key)) put(key, source.opt(key))
+        }
+    }
+
     /**
-     * Share-preset configuration: learning section and HTML
+     * Share-preset configuration: an allowlist selection
+     * (home/chrome/frecency-structural/gestures), HTML
      * widget state removed; layout, grid, dock, style,
      * themes and gesture mappings stay (F2: a gesture grants
-     * nothing by itself).
+     * nothing by itself). Page/widget definition files have
+     * no launcher namespace; for them only first-run keys
+     * and widget state are stripped, as before.
      */
     fun shareConfiguration(configuration: JSONObject): JSONObject {
         val copy = fullConfiguration(configuration)
-        val launcher = copy.optJSONObject("launcher") ?: return copy
-        launcher.optJSONObject("frecency")?.let { frecency ->
-            LEARNING_KEYS.forEach(frecency::remove)
+        val launcher = copy.optJSONObject("launcher")
+            ?: return copy.also { stripWidgetState(it) }
+        val selectedLauncher = JSONObject()
+        launcher.optJSONObject("home")?.let { home ->
+            selectedLauncher.put(
+                "home", selectKeys(home, SHARE_HOME_KEYS),
+            )
         }
-        stripWidgetState(copy)
-        return copy
+        for (key in listOf("chrome", "gestures")) {
+            if (launcher.has(key)) {
+                selectedLauncher.put(key, launcher.opt(key))
+            }
+        }
+        launcher.optJSONObject("frecency")?.let { frecency ->
+            selectedLauncher.put(
+                "frecency",
+                selectKeys(frecency, SHARE_FRECENCY_KEYS),
+            )
+        }
+        val selected = JSONObject()
+        SHARE_ROOT_KEYS.forEach { key ->
+            if (copy.has(key)) selected.put(key, copy.opt(key))
+        }
+        selected.put("launcher", selectedLauncher)
+        stripWidgetState(selected)
+        return selected
     }
 
     private fun stripFirstRunKeys(value: Any?) {
@@ -696,6 +777,21 @@ internal object DikcizBackupV3 {
         .put("sha256", DikcizBackupCodec.digest(data))
         .put("data", Base64.getEncoder().encodeToString(data))
 
+    // Known widget-library package files
+    // (DikcizHtmlWidgetLibrary PACKAGE_FILE_NAMES).
+    private val SHARE_PACKAGE_FILES = setOf(
+        "index.html", "style.css", "script.js", "widget.json",
+    )
+    private val SHARE_FONT_EXTENSIONS = setOf("otf", "ttc", "ttf")
+    private val SHARE_WALLPAPER_EXTENSIONS =
+        setOf("jpg", "jpeg", "png", "webp")
+
+    /**
+     * Definition shapes only (review B1): a stray file
+     * inside a shared root (pages/<id>/notes.txt,
+     * themes/x/extra, an extra file in a used package)
+     * never travels to a stranger.
+     */
     private fun sharePathAllowed(
         path: String,
         usedPackages: Set<String>,
@@ -703,16 +799,25 @@ internal object DikcizBackupV3 {
     ): Boolean {
         val parts = path.split('/')
         val name = parts.last()
-        return when (parts.first()) {
-            "config.json" -> true
-            ".bundled-starter" -> false
-            "pages" -> name != "state.json" &&
-                name != ".dikciz-widget" &&
-                "items" !in parts
-            "widget-library" ->
-                parts.getOrNull(1) in usedPackages
-            "themes", "fonts" -> true
-            "wallpapers" -> includeWallpaper
+        val extension = name.substringAfterLast('.', "")
+            .lowercase()
+        return when {
+            path == "config.json" -> true
+            parts.size == 3 && parts[0] == "pages" &&
+                name == "page.json" -> true
+            parts.size == 4 && parts[0] == "pages" &&
+                parts[2] == "widgets" &&
+                extension == "json" -> true
+            parts.size == 2 && parts[0] == "themes" &&
+                extension == "json" -> true
+            parts.size == 2 && parts[0] == "fonts" &&
+                extension in SHARE_FONT_EXTENSIONS -> true
+            parts.size == 3 && parts[0] == "widget-library" &&
+                parts[1] in usedPackages &&
+                name in SHARE_PACKAGE_FILES -> true
+            includeWallpaper && parts.size == 2 &&
+                parts[0] == "wallpapers" &&
+                extension in SHARE_WALLPAPER_EXTENSIONS -> true
             else -> false
         }
     }

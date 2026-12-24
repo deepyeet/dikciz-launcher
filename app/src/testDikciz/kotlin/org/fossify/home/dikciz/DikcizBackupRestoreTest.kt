@@ -226,6 +226,14 @@ class DikcizBackupRestoreTest {
             "notes", "n1", "MARKER-DOC", "body", "",
             "intent://evil", """{"tool":"MARKER-PAYLOAD"}""", true,
         )
+        // Built-in derived collections never enter (B2),
+        // including the scoped tool catalogue.
+        documents.documents += DikcizBackupV3.SearchDocument(
+            "tools@scoped", "t1", "MARKER-SCOPED", "body",
+        )
+        documents.documents += DikcizBackupV3.SearchDocument(
+            "tools", "t2", "MARKER-TOOLS", "body",
+        )
         val backup = create(environment)
         val payload = decryptedPayload(backup.getString("path"))
         for (marker in listOf(
@@ -234,6 +242,7 @@ class DikcizBackupRestoreTest {
             "MARKER-AUDITKEY", "MARKER-TSNET", "MARKER-SURFACE",
             "MARKER-LASTGOOD", "MARKER-CITY", "MARKER-CONFIRM",
             "MARKER-PAYLOAD", "intent://evil",
+            "MARKER-SCOPED", "MARKER-TOOLS", "tools@scoped",
         )) {
             assertFalse("archive leaked $marker",
                 payload.contains(marker))

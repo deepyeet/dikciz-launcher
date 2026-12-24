@@ -23,7 +23,16 @@ class DikcizBackupV3Test {
 
     private fun configuration(): JSONObject = JSONObject(
         """
-        {"version":4,"launcher":{
+        {"version":4,
+         "futureNs":{"secret":"MARKER-UNKNOWN-ROOT"},
+         "logging":{"level":"MARKER-LOGGING"},
+         "launcher":{
+          "futureLauncher":{"x":"MARKER-UNKNOWN-LAUNCHER"},
+          "searchProviders":{"version":1,"providers":[
+            {"id":"contacts","kind":"contacts","enabled":true,
+             "title":"MARKER-PROVIDER"}]},
+          "profiles":{"version":1,"x":"MARKER-PROFILE"},
+          "categories":{"version":1,"x":"MARKER-CATEGORY"},
           "home":{"selectedPageId":"home","pages":[
             {"id":"home","widgets":[
               {"id":"w1","type":"html","html":"<div>lib-a</div>",
@@ -50,11 +59,25 @@ class DikcizBackupV3Test {
     private fun files(): JSONArray = JSONArray()
         .put(fileRow("config.json", configuration().toString()))
         .put(fileRow("pages/home/page.json", "{}"))
+        .put(fileRow("pages/home/widgets/w1.json", "{}"))
         .put(fileRow("pages/home/widgets/w1/state.json", "STATE-MARKER"))
         .put(fileRow("pages/home/widgets/w1/items/a.json", "ITEM-MARKER"))
+        // Stray in-root files (review B1): definition shapes
+        // only, none of these may travel in a share.
+        .put(fileRow("pages/home/notes.txt", "STRAY-NOTES"))
+        .put(
+            fileRow(
+                "pages/home/widgets/w1/private.json",
+                "STRAY-PRIVATE",
+            ),
+        )
         .put(fileRow("widget-library/lib-a/index.html", "<div>lib-a</div>"))
+        .put(fileRow("widget-library/lib-a/extra.txt", "STRAY-PKG"))
         .put(fileRow("widget-library/lib-unused/index.html", "UNUSED"))
         .put(fileRow("themes/t.json", "{}"))
+        .put(fileRow("themes/x/extra", "STRAY-THEME"))
+        .put(fileRow("fonts/ok.ttf", "font"))
+        .put(fileRow("fonts/evil.txt", "STRAY-FONT"))
         .put(fileRow("wallpapers/photo.jpg", "WALLPAPER-MARKER"))
         .put(fileRow(".bundled-starter", "starter"))
 
@@ -158,6 +181,16 @@ class DikcizBackupV3Test {
             "WALLPAPER-MARKER", "DOC-MARKER", "com.secret.pin",
             "com.secret.demoted", "SecretName", "secret query",
             "UNUSED",
+            // B1: unknown namespaces, provider enablement,
+            // profiles/categories, logging, stray in-root
+            // files — in both the expanded document and the
+            // config.json row.
+            "MARKER-UNKNOWN-ROOT", "MARKER-UNKNOWN-LAUNCHER",
+            "MARKER-PROVIDER", "MARKER-PROFILE",
+            "MARKER-CATEGORY", "MARKER-LOGGING",
+            "searchProviders", "profiles", "categories",
+            "STRAY-NOTES", "STRAY-PRIVATE", "STRAY-PKG",
+            "STRAY-THEME", "STRAY-FONT",
         )) {
             assertFalse("share leaked $marker", text.contains(marker))
         }
@@ -174,7 +207,9 @@ class DikcizBackupV3Test {
         assertEquals(
             listOf(
                 "config.json", "pages/home/page.json",
+                "pages/home/widgets/w1.json",
                 "widget-library/lib-a/index.html", "themes/t.json",
+                "fonts/ok.ttf",
             ),
             paths(parsed.files),
         )
@@ -288,6 +323,71 @@ class DikcizBackupV3Test {
         assertEquals("", kept[1].uri)
         assertEquals("{}", kept[1].payload)
         assertEquals(DikcizBackupV3.Omitted(1, 1), omitted)
+    }
+
+    @Test
+    fun builtInCollectionsNeverExportedOrRestored() {
+        // Review B2: docs/tools/files/tools@scoped are
+        // derived, not owner data — dropped on export,
+        // refused on parse, with the normal index shape
+        // rules applied to everything else.
+        val documents = DikcizBackupV3.BUILT_IN_COLLECTIONS
+            .map { collection ->
+                DikcizBackupV3.SearchDocument(
+                    collection, "x1", "MARKER-$collection", "body",
+                )
+            } + DikcizBackupV3.SearchDocument(
+            "notes", "n1", "OwnerDoc", "body",
+        )
+        val (kept, _) = DikcizBackupV3.sanitizeDocuments(
+            documents,
+        )
+        assertEquals(listOf("notes"), kept.map { it.collection })
+
+        fun payloadWith(
+            document: DikcizBackupV3.SearchDocument,
+        ): JSONObject = DikcizBackupV3.buildPayload(
+            DikcizBackupV3.PayloadInput(
+                DikcizBackupV3.Preset.FULL, false, 1L, "u",
+                "pkg", "1", configuration(), files(),
+                JSONArray(), listOf(document), emptyList(),
+                DikcizBackupV3.Omitted(0, 0),
+            ),
+        )
+        for (bad in listOf(
+            DikcizBackupV3.SearchDocument(
+                "tools", "x", "Spoofed", "body",
+            ),
+            DikcizBackupV3.SearchDocument(
+                "tools@scoped", "x", "Spoofed", "body",
+            ),
+            DikcizBackupV3.SearchDocument(
+                "docs", "x", "Spoofed", "body",
+            ),
+            DikcizBackupV3.SearchDocument(
+                "files", "x", "Spoofed", "body",
+            ),
+            DikcizBackupV3.SearchDocument(
+                "Bad Collection", "x", "Spoofed", "body",
+            ),
+            DikcizBackupV3.SearchDocument(
+                "notes", "bad id!", "Spoofed", "body",
+            ),
+            DikcizBackupV3.SearchDocument(
+                "notes", "", "Spoofed", "body",
+            ),
+        )) {
+            try {
+                DikcizBackupV3.parsePayload(payloadWith(bad))
+                fail(
+                    "document must refuse: " +
+                        "${bad.collection}/${bad.id}",
+                )
+                // detekt: expected refusal asserted by reaching catch
+            } catch (expected: DikcizAutomationRequestException) {
+                // expected
+            }
+        }
     }
 
     @Test
