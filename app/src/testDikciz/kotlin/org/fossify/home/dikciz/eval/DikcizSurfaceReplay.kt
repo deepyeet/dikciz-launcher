@@ -395,8 +395,21 @@ internal data class SurfaceTraceMetrics(
     val newInstallsTotal: Int,
     val labelsChecked: Int,
     val labelsWrong: Int,
+    /** §13.5: one-tap per surface (a launch on both counts for both). */
+    val barOneTap: Int = 0,
+    val frequentOneTap: Int = 0,
+    /** "After {App}" labels shown, per surface (§13.5 report). */
+    val afterLabelsBar: Int = 0,
+    val afterLabelsFrequent: Int = 0,
 ) {
     val oneTapRate: Double get() = ratio(oneTap, launches)
+    val barOneTapRate: Double get() = ratio(barOneTap, launches)
+    val frequentOneTapRate: Double
+        get() = ratio(frequentOneTap, launches)
+    val afterLabels: Int get() = afterLabelsBar + afterLabelsFrequent
+    /** Moves per return, reported without limit (§13.5). */
+    val changesPerReturn: Double
+        get() = ratio(barMoves + frequentMoves, commits)
     val samePlaceRate: Double get() = ratio(samePlace, launches)
     val duplicatesPerReturn: Double get() = ratio(duplicates, commits)
     val newInstallRate: Double
@@ -421,6 +434,20 @@ private data class SurfaceCommitResult(
     /** AG-W2 graph signals/evidence for the label audit. */
     val graphSignals: Map<String, SurfaceSignal>? = null,
     val graphEvidence: Map<String, Double> = emptyMap(),
+)
+
+/** One recorded graph start, for evidence recomputation. */
+private data class GraphStart(
+    val pkg: String,
+    val weight: Double,
+    val atMs: Long,
+)
+
+private data class LabelAudit(
+    val checked: Int,
+    val wrong: Int,
+    val afterBar: Int,
+    val afterFrequent: Int,
 )
 
 internal object DikcizSurfaceReplay {
@@ -457,6 +484,13 @@ internal object DikcizSurfaceReplay {
         var protectedCovered = 0
         var labelsChecked = 0
         var labelsWrong = 0
+        var barOneTap = 0
+        var frequentOneTap = 0
+        var afterLabelsBar = 0
+        var afterLabelsFrequent = 0
+        // Graph starts in order, for the independent
+        // evidence recomputation in the label audit (B2).
+        val graphStarts = mutableListOf<GraphStart>()
         val newSeen = mutableSetOf<String>()
         var previousBar: List<String?>? = null
         var previousFrequent: List<String?>? = null
@@ -561,9 +595,13 @@ internal object DikcizSurfaceReplay {
                     design == SurfaceDesign.FRECENCY_ONLY ||
                     design == SurfaceDesign.GRAPH)
             ) {
-                val audit = auditLabels(frame, options, result)
-                labelsChecked += audit.first
-                labelsWrong += audit.second
+                val audit = auditLabels(
+                    frame, options, result, graphStarts,
+                )
+                labelsChecked += audit.checked
+                labelsWrong += audit.wrong
+                afterLabelsBar += audit.afterBar
+                afterLabelsFrequent += audit.afterFrequent
             }
 
             // The launch itself: one tap away, and same place as
@@ -571,6 +609,8 @@ internal object DikcizSurfaceReplay {
             val launched = frame.launchedPackage
             val onBar = launched in barSet
             val onFrequent = frame.home && launched in frequentSet
+            if (onBar) barOneTap += 1
+            if (onFrequent) frequentOneTap += 1
             if (onBar || onFrequent) {
                 oneTap += 1
                 val position = if (onBar) {
@@ -595,6 +635,9 @@ internal object DikcizSurfaceReplay {
                         "$launched/.Main",
                         snapshot.timeMs,
                         weight,
+                    )
+                    graphStarts += GraphStart(
+                        launched, weight, snapshot.timeMs,
                     )
                 }
             }
@@ -629,6 +672,10 @@ internal object DikcizSurfaceReplay {
             newInstallsTotal = newInstallsTotal,
             labelsChecked = labelsChecked,
             labelsWrong = labelsWrong,
+            barOneTap = barOneTap,
+            frequentOneTap = frequentOneTap,
+            afterLabelsBar = afterLabelsBar,
+            afterLabelsFrequent = afterLabelsFrequent,
         )
     }
 
@@ -858,16 +905,19 @@ internal object DikcizSurfaceReplay {
     }
 
     /**
-     * G-13: every shown label recomputed independently from
-     * §6.1 and compared with [DikcizWhyLabels]. Returns
-     * (checked, wrong). The recomputation below is written
-     * from the amendment text, not by calling the label code.
+     * G-13/GS-3: every shown label recomputed independently
+     * from §6.1 and compared with [DikcizWhyLabels]; for
+     * the graph design the direct evidence is also
+     * recomputed from the list of starts (§13.4.6), not
+     * read from the production evidence map, so a wrong
+     * evidence computation cannot pass both sides (B2).
      */
     private fun auditLabels(
         frame: SurfaceFrame,
         options: SurfaceReplayOptions,
         result: SurfaceCommitResult,
-    ): Pair<Int, Int> {
+        graphStarts: List<GraphStart>,
+    ): LabelAudit {
         val snapshot = frame.snapshot
         val shown = (result.bar + result.frequent)
             .filterNotNull().toSet()
@@ -886,6 +936,17 @@ internal object DikcizSurfaceReplay {
             .maxOfOrNull { frequentUtility[it] ?: 0.0 } ?: 0.0
         var checked = 0
         var wrong = 0
+        var afterBar = 0
+        var afterFrequent = 0
+        val independentEvidence = if (
+            result.graphSignals != null
+        ) {
+            recomputeEvidence(
+                graphStarts, snapshot.anchor, snapshot.timeMs,
+            )
+        } else {
+            emptyMap()
+        }
 
         fun check(
             pkg: String,
@@ -893,7 +954,7 @@ internal object DikcizSurfaceReplay {
             weights: SurfaceWeights,
             utility: Double,
             cut: Double,
-        ) {
+        ): WhyReason {
             val ageMs = snapshot.lastUsedAllMs[pkg]
                 ?.let { snapshot.timeMs - it }
             val input = WhyInput(
@@ -910,13 +971,29 @@ internal object DikcizSurfaceReplay {
                 followLabelAllowed =
                     result.graphSignals == null ||
                         DikcizGraphFollow.mayNameAnchor(
-                            result.graphEvidence[pkg] ?: 0.0,
+                            independentEvidence[pkg] ?: 0.0,
                         ),
             )
             val actual = DikcizWhyLabels.reason(input)
             val expected = expectedReason(input)
             checked += 1
             if (actual != expected) wrong += 1
+            if (result.graphSignals != null) {
+                // Production evidence must agree with the
+                // recomputation where it can name the
+                // anchor; below that, cap eviction of weak
+                // edges is legitimate and cannot flip the
+                // label gate.
+                val produced = result.graphEvidence[pkg] ?: 0.0
+                val recomputed = independentEvidence[pkg] ?: 0.0
+                val gateDiffers =
+                    DikcizGraphFollow.mayNameAnchor(produced) !=
+                        DikcizGraphFollow.mayNameAnchor(recomputed)
+                val valueDiffers = recomputed >=
+                    DikcizGraphFollow.MIN_LABEL_EVIDENCE &&
+                    kotlin.math.abs(produced - recomputed) > 1e-6
+                if (gateDiffers || valueDiffers) wrong += 1
+            }
             // A shown label must have copy at the compact tier.
             val copyAge = if (place == WhyPlace.FREQUENT_NEW) {
                 snapshot.newInstallCandidates
@@ -934,6 +1011,7 @@ internal object DikcizSurfaceReplay {
             ) {
                 wrong += 1
             }
+            return actual
         }
 
         result.bar.forEachIndexed { index, pkg ->
@@ -944,13 +1022,16 @@ internal object DikcizSurfaceReplay {
                     WhyPlace.RECENCY
                 else -> WhyPlace.SMART
             }
-            check(
-                pkg,
-                place,
-                result.taskbarWeights,
-                taskbarUtility[pkg] ?: 0.0,
-                cutTaskbar,
-            )
+            if (check(
+                    pkg,
+                    place,
+                    result.taskbarWeights,
+                    taskbarUtility[pkg] ?: 0.0,
+                    cutTaskbar,
+                ) == WhyReason.AFTER_APP
+            ) {
+                afterBar += 1
+            }
         }
         result.frequent.forEachIndexed { index, pkg ->
             if (pkg == null) return@forEachIndexed
@@ -961,16 +1042,130 @@ internal object DikcizSurfaceReplay {
                 pkg == result.newInstall -> WhyPlace.FREQUENT_NEW
                 else -> WhyPlace.FREQUENT
             }
-            check(
-                pkg,
-                place,
-                result.frequentWeights,
-                frequentUtility[pkg] ?: 0.0,
-                cutFrequent,
+            if (check(
+                    pkg,
+                    place,
+                    result.frequentWeights,
+                    frequentUtility[pkg] ?: 0.0,
+                    cutFrequent,
+                ) == WhyReason.AFTER_APP
+            ) {
+                afterFrequent += 1
+            }
+        }
+        return LabelAudit(checked, wrong, afterBar, afterFrequent)
+    }
+
+    /**
+     * Direct next-evidence anchor->candidate recomputed
+     * from the starts alone: session tail (self-launch
+     * refreshes, gap 1..15 min links, after2 from the
+     * second tail), decayed edge weights capped at the
+     * engine maximum, the 12-out-edge cap with weakest
+     * eviction, half-life decay to [nowMs]. Written from
+     * §12/§13, not by calling the engine. Only the
+     * anchor's out-edges are modelled; node-cap eviction
+     * cannot fire in these traces (< 128 apps).
+     */
+    private fun recomputeEvidence(
+        starts: List<GraphStart>,
+        anchor: String?,
+        nowMs: Long,
+    ): Map<String, Double> {
+        if (anchor == null) return emptyMap()
+        class Edge(
+            var next: Double,
+            var after2: Double,
+            var lastUpdatedMs: Long,
+        )
+        val edges = mutableMapOf<String, Edge>()
+        fun decayed(edge: Edge, atMs: Long): Pair<Double, Double> {
+            val factor = decayFactor(atMs - edge.lastUpdatedMs)
+            return edge.next * factor to edge.after2 * factor
+        }
+        fun addEdge(
+            target: String,
+            nextDelta: Double,
+            after2Delta: Double,
+            atMs: Long,
+        ) {
+            val edge = edges.getOrPut(target) {
+                Edge(0.0, 0.0, atMs)
+            }
+            val (next, after2) = decayed(edge, atMs)
+            edge.next = minOf(
+                DikcizAppGraphEngine.MAX_EDGE_WEIGHT,
+                next + nextDelta,
+            )
+            edge.after2 = minOf(
+                DikcizAppGraphEngine.MAX_EDGE_WEIGHT,
+                after2 + after2Delta,
+            )
+            edge.lastUpdatedMs = maxOf(edge.lastUpdatedMs, atMs)
+            while (edges.size >
+                DikcizAppGraphEngine.MAX_OUT_EDGES_PER_SOURCE
+            ) {
+                val victim = edges.entries
+                    .filter { it.key != target }
+                    .minWithOrNull(
+                        compareBy<Map.Entry<String, Edge>> { entry ->
+                            val (n, a2) = decayed(entry.value, atMs)
+                            n + a2
+                        }.thenBy { it.value.lastUpdatedMs }
+                            .thenByDescending { it.key },
+                    ) ?: break
+                edges.remove(victim.key)
+            }
+        }
+        var prev1: GraphStart? = null
+        var prev2: GraphStart? = null
+        for (start in starts) {
+            val tail1 = prev1
+            if (tail1 != null && start.atMs < tail1.atMs) continue
+            if (tail1 != null && tail1.pkg == start.pkg) {
+                prev1 = start
+                continue
+            }
+            if (tail1 != null &&
+                start.atMs - tail1.atMs in
+                1..DikcizAppGraphEngine.SESSION_GAP_MS
+            ) {
+                if (tail1.pkg == anchor) {
+                    addEdge(start.pkg, start.weight, 0.0, start.atMs)
+                }
+                val tail2 = prev2
+                if (tail2 != null && tail2.pkg == anchor &&
+                    tail2.pkg != start.pkg &&
+                    tail2.pkg != tail1.pkg &&
+                    start.atMs - tail2.atMs in
+                    1..DikcizAppGraphEngine.SESSION_GAP_MS
+                ) {
+                    addEdge(
+                        start.pkg, 0.0,
+                        DikcizAppGraphEngine.AFTER2_FACTOR *
+                            start.weight,
+                        start.atMs,
+                    )
+                }
+            }
+            prev2 = tail1
+            prev1 = start
+        }
+        return edges.mapValues { (_, edge) ->
+            decayed(edge, nowMs).first
+        }
+    }
+
+    private fun decayFactor(elapsedMs: Long): Double =
+        if (elapsedMs <= 0L) {
+            1.0
+        } else {
+            Math.pow(
+                0.5,
+                elapsedMs.toDouble() /
+                    DikcizAppGraphEngine.HALF_LIFE_MS.toDouble(),
             )
         }
-        return checked to wrong
-    }
 
     /** §6.1, restated: place rules, removal test, fallback. */
     private fun expectedReason(input: WhyInput): WhyReason {
@@ -1205,7 +1400,20 @@ internal data class SurfaceGateResult(
 
 internal object DikcizSurfaceGates {
 
-    fun evaluate(result: SurfaceSplitResult): List<SurfaceGateResult> {
+    fun evaluate(result: SurfaceSplitResult): List<SurfaceGateResult> =
+        evaluateFor(result, SurfaceDesign.DESIGN)
+
+    /**
+     * §13.5.3: the same G-1..G-10/G-13 gate set for any
+     * design, so the GRAPH design is evaluated against
+     * the whole gate, not only G-14 (review B2). Variant
+     * invariants stay DESIGN-only: variants are not run
+     * for other designs.
+     */
+    fun evaluateFor(
+        result: SurfaceSplitResult,
+        design: SurfaceDesign,
+    ): List<SurfaceGateResult> {
         val gates = mutableListOf<SurfaceGateResult>()
         fun pairedGate(
             id: String,
@@ -1216,7 +1424,7 @@ internal object DikcizSurfaceGates {
             frequentOnly: Boolean = false,
         ) {
             val difference = result.paired(
-                SurfaceDesign.DESIGN,
+                design,
                 against,
                 pick,
             )
@@ -1249,17 +1457,17 @@ internal object DikcizSurfaceGates {
             { it.oneTapRate },
             0.03,
         )
-        val design = result.byDesign.getValue(SurfaceDesign.DESIGN)
-        val barMoves = design.sumOf { it.barMoves }
-        val frequentMoves = design.sumOf { it.frequentMoves }
+        val designMetrics = result.byDesign.getValue(design)
+        val barMoves = designMetrics.sumOf { it.barMoves }
+        val frequentMoves = designMetrics.sumOf { it.frequentMoves }
         gates += SurfaceGateResult(
             id = "G-4",
             description = "apps that move while staying = 0",
             value = "taskbar $barMoves, frequent $frequentMoves",
             pass = barMoves == 0 && frequentMoves == 0,
         )
-        val maxCounted = design.maxOf { it.maxCountedChanges }
-        val maxVisible = design.maxOf { it.maxVisibleCountedChanges }
+        val maxCounted = designMetrics.maxOf { it.maxCountedChanges }
+        val maxVisible = designMetrics.maxOf { it.maxVisibleCountedChanges }
         gates += SurfaceGateResult(
             id = "G-5",
             description = "counted Frequent changes <= 2 every return",
@@ -1267,8 +1475,8 @@ internal object DikcizSurfaceGates {
             pass = maxCounted <= 2 && maxVisible <= 2,
             frequentOnly = true,
         )
-        val protectedTotal = design.sumOf { it.protectedCommits }
-        val protectedCovered = design.sumOf { it.protectedCovered }
+        val protectedTotal = designMetrics.sumOf { it.protectedCommits }
+        val protectedCovered = designMetrics.sumOf { it.protectedCovered }
         gates += SurfaceGateResult(
             id = "G-6",
             description = "protected recent apps on the bar, 100%",
@@ -1284,12 +1492,12 @@ internal object DikcizSurfaceGates {
             frequentOnly = true,
         )
         val (barConsistency, barReturns) = result.pooled(
-            SurfaceDesign.DESIGN,
+            design,
             { it.barReturnsSame },
             { it.barReturns },
         )
         val (frequentConsistency, frequentReturns) = result.pooled(
-            SurfaceDesign.DESIGN,
+            design,
             { it.frequentReturnsSame },
             { it.frequentReturns },
         )
@@ -1307,7 +1515,7 @@ internal object DikcizSurfaceGates {
             pass = barReturns >= 200 && frequentReturns >= 200 &&
                 barConsistency >= 0.40 && frequentConsistency >= 0.30,
         )
-        val duplicates = result.meanRate(SurfaceDesign.DESIGN) {
+        val duplicates = result.meanRate(design) {
             it.duplicatesPerReturn
         }
         gates += SurfaceGateResult(
@@ -1318,7 +1526,7 @@ internal object DikcizSurfaceGates {
             frequentOnly = true,
         )
         val (newRate, newTotal) = result.pooled(
-            SurfaceDesign.DESIGN,
+            design,
             { it.newInstallsSeen },
             { it.newInstallsTotal },
         )
@@ -1332,8 +1540,8 @@ internal object DikcizSurfaceGates {
         )
         // G-11 (benchmark) and G-12 (locked search metrics) are
         // asserted in their own tests; G-13 is the label audit.
-        val labelsChecked = design.sumOf { it.labelsChecked }
-        val labelsWrong = design.sumOf { it.labelsWrong }
+        val labelsChecked = designMetrics.sumOf { it.labelsChecked }
+        val labelsWrong = designMetrics.sumOf { it.labelsWrong }
         gates += SurfaceGateResult(
             id = "G-13",
             description = "label truth, 0 wrong on recomputation",
@@ -1341,7 +1549,12 @@ internal object DikcizSurfaceGates {
             pass = labelsWrong == 0 && labelsChecked > 0,
         )
         // Variants: G-4/G-5/G-6/G-13 also hold (§10.4).
-        for ((name, metrics) in result.variants) {
+        val variants = if (design == SurfaceDesign.DESIGN) {
+            result.variants
+        } else {
+            emptyMap()
+        }
+        for ((name, metrics) in variants) {
             val variantBarMoves = metrics.sumOf { it.barMoves }
             val variantFrequentMoves = metrics.sumOf { it.frequentMoves }
             val variantMax = max(
