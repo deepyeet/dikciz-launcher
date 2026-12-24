@@ -23,8 +23,14 @@ import org.junit.Test
 class DikcizLat1EqualityTest {
 
     private companion object {
-        const val DEV_EXPLAIN = "3e6b8a828908e949a71227fae69d30bdc3f789a6ad4645d3dd2673a9b196976a"
-        const val DEV_HOT = "b58a1cc75d3a083cc4c2b4d34d0ea92e464d21e9507b9599b630ea3860b9157c"
+        // DEV pair regenerated 2026-12-24 (integration
+        // phase1): AN-PR1a catalog 852 -> 572 packages
+        // intentionally changes dev-corpus ranked output;
+        // AN branched before this pin existed. CORE512 and
+        // RANDOM pins are unchanged, proving the scoring
+        // engine itself is still bit-exact.
+        const val DEV_EXPLAIN = "3954dc0920da0554e709e0896c66f7f1445087052d037074a59f57933d58193b"
+        const val DEV_HOT = "d43393fbad03cbaa8ce70a7d38a1a47920c04c997242c71facd17b720e97f43b"
         const val CORE512_EXPLAIN = "4dddebbc845c2e2d5cf7cd37d480a40aafd060460380e340152707d62596bdca"
         const val CORE512_HOT = "3a7e02116f7974b782407f180dbc21bba46a7c37d08a3fb5a758a4428f8a9515"
         const val RANDOM_EXPLAIN = "e631f00f28833b539c91fa81cff41462285a160321758e15559ba7e7f9b3a752"
