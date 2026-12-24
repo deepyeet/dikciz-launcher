@@ -1901,7 +1901,7 @@ internal class DikcizAutomationControlPlane(
                         KEY_COMPONENT, KEY_DISPLAY_STYLE, KEY_COMPONENTS, KEY_SHOW_TITLE,
                         KEY_SHOW_WHY_LABELS, KEY_MAX_COUNT, KEY_AUTO_SORT,
                         KEY_TOP_COUNT, KEY_SHOW_SEARCH, KEY_RANKING,
-                        KEY_SIZE, KEY_OPTIONS,
+                        KEY_LAYOUT_MODE, KEY_SIZE, KEY_OPTIONS,
                     ),
                     "widgetManage patch",
                 )
@@ -1911,7 +1911,7 @@ internal class DikcizAutomationControlPlane(
                     KEY_COMPONENT, KEY_DISPLAY_STYLE, KEY_COMPONENTS, KEY_SHOW_TITLE,
                     KEY_SHOW_WHY_LABELS, KEY_MAX_COUNT, KEY_AUTO_SORT,
                     KEY_TOP_COUNT, KEY_SHOW_SEARCH, KEY_RANKING,
-                    KEY_SIZE, KEY_OPTIONS,
+                    KEY_LAYOUT_MODE, KEY_SIZE, KEY_OPTIONS,
                 ).filter(request::has)
                 if (patchFields.isEmpty()) {
                     throw DikcizAutomationRequestException(ERROR_VALIDATION_FAILED, "patch requires at least one field to change")
@@ -1939,6 +1939,17 @@ internal class DikcizAutomationControlPlane(
                     throw DikcizAutomationRequestException(
                         ERROR_VALIDATION_FAILED,
                         "ranking must be \"dynamic\" or null",
+                    )
+                }
+                if (request.has(KEY_LAYOUT_MODE) &&
+                    !request.isNull(KEY_LAYOUT_MODE) &&
+                    request.opt(KEY_LAYOUT_MODE) !=
+                    DikcizSuggestionsLayoutMode.Grid
+                        .persistedValue
+                ) {
+                    throw DikcizAutomationRequestException(
+                        ERROR_VALIDATION_FAILED,
+                        "layoutMode must be \"grid\" or null",
                     )
                 }
                 if (request.has(KEY_TOP_COUNT) &&
@@ -1973,13 +1984,14 @@ internal class DikcizAutomationControlPlane(
                         DikcizSuggestionsWidgetCodec
                             .MINIMUM_MAX_COUNT.toLong()..
                         DikcizSuggestions
-                            .MAXIMUM_WIDGET_SUGGESTIONS.toLong()
+                            .MAXIMUM_GRID_WIDGET_SUGGESTIONS
+                            .toLong()
                     ) {
                         throw DikcizAutomationRequestException(
                             ERROR_VALIDATION_FAILED,
                             "maxCount must be null (Auto) or " +
                                 "${DikcizSuggestionsWidgetCodec.MINIMUM_MAX_COUNT} through " +
-                                "${DikcizSuggestions.MAXIMUM_WIDGET_SUGGESTIONS}",
+                                "${DikcizSuggestions.MAXIMUM_GRID_WIDGET_SUGGESTIONS} (above 8 needs layoutMode grid)",
                         )
                     }
                 }
@@ -2391,7 +2403,7 @@ internal class DikcizAutomationControlPlane(
         val fields = listOf(
             KEY_DOCK_MODE, KEY_DOCK_COUNT, KEY_DOCK_HEIGHT_DP,
             KEY_DOCK_SHOW_LABELS, KEY_DOCK_SHOW_REASONS,
-            KEY_REMEMBER_LAST_PAGE,
+            KEY_TOP_SEARCH_BAR, KEY_REMEMBER_LAST_PAGE,
             KEY_GROUP_AUTO_SORT, KEY_PAGE_INDICATOR_MODE,
             KEY_CHROME_SHORTCUTS,
         )
@@ -2400,7 +2412,7 @@ internal class DikcizAutomationControlPlane(
                 ERROR_VALIDATION_FAILED,
                 "chromeSet requires at least one of dockMode, dockCount, " +
                     "dockHeightDp, dockShowLabels, dockShowReasons, " +
-                    "rememberLastPage, groupAutoSort, " +
+                    "topSearchBar, rememberLastPage, groupAutoSort, " +
                     "pageIndicatorMode, chromeShortcuts",
             )
         }
@@ -2436,8 +2448,8 @@ internal class DikcizAutomationControlPlane(
             )
         }
         for (booleanKey in listOf(
-            KEY_DOCK_SHOW_REASONS, KEY_REMEMBER_LAST_PAGE,
-            KEY_GROUP_AUTO_SORT,
+            KEY_DOCK_SHOW_REASONS, KEY_TOP_SEARCH_BAR,
+            KEY_REMEMBER_LAST_PAGE, KEY_GROUP_AUTO_SORT,
         )) {
             if (request.has(booleanKey) && request.opt(booleanKey) !is Boolean) {
                 throw DikcizAutomationRequestException(
@@ -3163,6 +3175,8 @@ internal class DikcizAutomationControlPlane(
         const val KEY_DOCK_SHOW_LABELS = DikcizChromeCodec.DOCK_SHOW_LABELS_KEY
         const val KEY_DOCK_SHOW_REASONS =
             DikcizChromeCodec.DOCK_SHOW_REASONS_KEY
+        const val KEY_TOP_SEARCH_BAR =
+            DikcizChromeCodec.TOP_SEARCH_BAR_KEY
         const val KEY_REMEMBER_LAST_PAGE = DikcizChromeCodec.REMEMBER_LAST_PAGE_KEY
         const val KEY_GROUP_AUTO_SORT = DikcizChromeCodec.GROUP_AUTO_SORT_KEY
         const val KEY_PAGE_INDICATOR_MODE = DikcizChromeCodec.PAGE_INDICATOR_MODE_KEY
@@ -3175,6 +3189,8 @@ internal class DikcizAutomationControlPlane(
         const val KEY_MAX_COUNT = "maxCount"
         const val KEY_RANKING =
             DikcizSuggestionsWidgetCodec.RANKING_KEY
+        const val KEY_LAYOUT_MODE =
+            DikcizSuggestionsWidgetCodec.LAYOUT_MODE_KEY
         const val KEY_SIZE = DikcizWidgetOptionsCodec.SIZE_KEY
         const val KEY_OPTIONS = DikcizWidgetOptionsCodec.OPTIONS_KEY
         const val KEY_OFFSET = "offset"
@@ -3479,7 +3495,7 @@ internal class DikcizAutomationControlPlane(
                 KEY_COMPONENTS, KEY_PACKAGE_ID, KEY_SHOW_TITLE,
                 KEY_SHOW_WHY_LABELS, KEY_MAX_COUNT, KEY_AUTO_SORT,
                 KEY_TOP_COUNT, KEY_SHOW_SEARCH, KEY_RANKING,
-                KEY_SIZE, KEY_OPTIONS,
+                KEY_LAYOUT_MODE, KEY_SIZE, KEY_OPTIONS,
             ),
             TYPE_THEME_APPLY to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_THEME_ID),
             TYPE_LAUNCHER_CATALOGUE to setOf(KEY_REQUEST_ID, KEY_TYPE),
@@ -3505,6 +3521,7 @@ internal class DikcizAutomationControlPlane(
                 KEY_DOCK_HEIGHT_DP,
                 KEY_DOCK_SHOW_LABELS,
                 KEY_DOCK_SHOW_REASONS,
+                KEY_TOP_SEARCH_BAR,
                 KEY_REMEMBER_LAST_PAGE,
                 KEY_GROUP_AUTO_SORT,
                 KEY_PAGE_INDICATOR_MODE,

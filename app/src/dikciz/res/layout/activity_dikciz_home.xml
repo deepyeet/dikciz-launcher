@@ -65,6 +65,24 @@
         android:orientation="vertical"
         android:visibility="gone" />
 
+    <TextView
+        android:id="@+id/dikciz_top_search_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp"
+        android:layout_marginEnd="@dimen/dikciz_page_chrome_inset"
+        android:layout_marginStart="@dimen/dikciz_page_chrome_inset"
+        android:layout_marginTop="@dimen/dikciz_page_chrome_inset"
+        android:background="@color/dikciz_widget_background"
+        android:clickable="true"
+        android:focusable="true"
+        android:hint="@string/dikciz_p4_top_search_hint"
+        android:minHeight="48dp"
+        android:padding="12dp"
+        android:textColor="@color/dikciz_foreground"
+        android:textColorHint="@color/dikciz_muted_foreground"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/dikciz_page_area_row"
         android:layout_width="match_parent"

@@ -310,6 +310,9 @@ internal class DikcizSuggestionsWidgetView(
     /** Unified options (0.75.0): icon size in dp, null = auto. */
     var iconSizeDp: Int? = null
 
+    /** Shape A grid (P4-T1b): 48dp icons, 12sp labels. */
+    var gridLayout: Boolean = false
+
     init {
         orientation = VERTICAL
         gravity = Gravity.CENTER
@@ -405,6 +408,7 @@ internal class DikcizSuggestionsWidgetView(
                     showLabels = showLabels,
                     iconSizeDp = iconSizeDp,
                     whyTier = lastTier ?: WhyTier.REGULAR,
+                    gridLayout = gridLayout,
                 )
                 cells += cell
                 rowView.addView(
@@ -441,6 +445,7 @@ internal fun suggestionCell(
     showLabels: Boolean = true,
     iconSizeDp: Int? = null,
     whyTier: WhyTier = WhyTier.REGULAR,
+    gridLayout: Boolean = false,
 ): View {
     if (entry.placeholder) {
         return View(context).apply {
@@ -519,7 +524,8 @@ internal fun suggestionCell(
             showMetadata = dikcizSuggestionWhyLabelVisible(
                 showWhyLabels, whyText,
             ),
-            iconDpOverride = iconSizeDp,
+            iconDpOverride = iconSizeDp
+                ?: if (gridLayout) GRID_ICON_DP else null,
         )
         minimumHeight = geometry.cellHeightPx +
             densityPixels(4) * 2
@@ -537,9 +543,13 @@ internal fun suggestionCell(
         if (showLabels) addView(
             TextView(context).apply {
                 text = entry.label
-                textSize = LauncherDesignTokens.metrics(
+                textSize = if (gridLayout) {
+                    GRID_LABEL_SP
+                } else {
+                    LauncherDesignTokens.metrics(
                         LauncherSurface.FrequentWidget,
                     ).labelSp
+                }
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
                 maxLines = 1
@@ -587,3 +597,7 @@ internal fun suggestionCell(
 /** Cache entries before per-widget binding. */
 internal fun dikcizSuggestionSemanticID(index: Int): String =
     "launcher:suggestion:cache:$index"
+
+/** Shape A grid geometry (P4-T1b, section 9.3). */
+internal const val GRID_ICON_DP = 48
+internal const val GRID_LABEL_SP = 12f

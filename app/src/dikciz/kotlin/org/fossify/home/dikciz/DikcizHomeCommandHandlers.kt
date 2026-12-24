@@ -1204,7 +1204,7 @@ internal fun DikcizHomeActivity.applyLayoutOperation(
                 "displayStyle", "components", "showTitle",
                 "showWhyLabels", "maxCount", "autoSort",
                 "topCount", "showSearch", "ranking",
-                "size", "options",
+                "layoutMode", "size", "options",
             ).filter(operation::has)
             val isUnlockOnly = patchFields == listOf("locked") &&
                 !operation.getBoolean("locked")
@@ -1748,9 +1748,28 @@ internal fun DikcizHomeActivity.patchWidgetFields(
         ) {
             return widget.maxCount
         }
+        val effectiveLayout =
+            if (request.has(
+                    DikcizAutomationControlPlane.KEY_LAYOUT_MODE,
+                )
+            ) {
+                try {
+                    DikcizSuggestionsWidgetCodec.parseLayoutMode(
+                        request, "widgetManage patch",
+                    )
+                } catch (exception: HomeConfigException) {
+                    throw launcherFailure(
+                        "validation_failed",
+                        exception.message.orEmpty(),
+                        cause = exception,
+                    )
+                }
+            } else {
+                widget.layoutMode
+            }
         return try {
             DikcizSuggestionsWidgetCodec.parseMaxCount(
-                request, "widgetManage patch",
+                request, "widgetManage patch", effectiveLayout,
             )
         } catch (exception: HomeConfigException) {
             throw launcherFailure(
@@ -1772,6 +1791,12 @@ internal fun DikcizHomeActivity.patchWidgetFields(
         }
         if (request.has(DikcizAutomationControlPlane.KEY_RANKING)) {
             rejectField("ranking", type)
+        }
+        if (request.has(
+                DikcizAutomationControlPlane.KEY_LAYOUT_MODE,
+            )
+        ) {
+            rejectField("layoutMode", type)
         }
     }
     if (request.has(DikcizAutomationControlPlane.KEY_AUTO_SORT) &&
@@ -1912,6 +1937,27 @@ internal fun DikcizHomeActivity.patchWidgetFields(
                     }
                 } else {
                     widget.ranking
+                },
+                layoutMode = if (
+                    request.has(
+                        DikcizAutomationControlPlane
+                            .KEY_LAYOUT_MODE,
+                    )
+                ) {
+                    try {
+                        DikcizSuggestionsWidgetCodec
+                            .parseLayoutMode(
+                                request, "widgetManage patch",
+                            )
+                    } catch (exception: HomeConfigException) {
+                        throw launcherFailure(
+                            "validation_failed",
+                            exception.message.orEmpty(),
+                            cause = exception,
+                        )
+                    }
+                } else {
+                    widget.layoutMode
                 },
             )
         }
@@ -2449,6 +2495,11 @@ internal fun DikcizHomeActivity.chromeSetAutomation(command: DikcizAutomationCom
                     request.getBoolean(DikcizAutomationControlPlane.KEY_DOCK_SHOW_REASONS)
                 } else {
                     current.dockShowReasons
+                },
+                topSearchBar = if (request.has(DikcizAutomationControlPlane.KEY_TOP_SEARCH_BAR)) {
+                    request.getBoolean(DikcizAutomationControlPlane.KEY_TOP_SEARCH_BAR)
+                } else {
+                    current.topSearchBar
                 },
                 rememberLastPage = if (request.has(DikcizAutomationControlPlane.KEY_REMEMBER_LAST_PAGE)) {
                     request.getBoolean(DikcizAutomationControlPlane.KEY_REMEMBER_LAST_PAGE)

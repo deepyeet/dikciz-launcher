@@ -127,7 +127,7 @@ internal object DikcizDynamicFrequent {
         if (state == null) return null
         if (state.cells.isEmpty()) return null
         if (state.cells.size > DikcizSuggestions
-                .MAXIMUM_WIDGET_SUGGESTIONS
+                .MAXIMUM_GRID_WIDGET_SUGGESTIONS
         ) {
             return null
         }

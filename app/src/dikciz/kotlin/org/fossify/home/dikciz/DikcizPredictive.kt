@@ -54,6 +54,12 @@ internal object DikcizSuggestions {
     /** Widget capacity cap: past 8 the fallback dilutes prediction. */
     const val MAXIMUM_WIDGET_SUGGESTIONS = 8
 
+    /**
+     * Shape A grid cap (P4-T1b): 4 x 3, confirmed by the
+     * T1a production-code evidence at N = 12.
+     */
+    const val MAXIMUM_GRID_WIDGET_SUGGESTIONS = 12
+
     /** Raw transition observations needed before one may speak. */
     const val MINIMUM_TRANSITION_OBSERVATIONS = 3
 
@@ -792,6 +798,7 @@ internal fun dikcizSuggestionWidgetCapacity(
     columnSpan: Int,
     rowSpan: Int,
     columns: Int? = null,
+    layoutMode: DikcizSuggestionsLayoutMode? = null,
 ): Int {
     // Unified options.columns (0.75.0) overrides the
     // span-derived per-row count; the total cap still holds.
@@ -799,9 +806,26 @@ internal fun dikcizSuggestionWidgetCapacity(
         DikcizWidgetOptionsCodec.MINIMUM_COLUMNS,
         DikcizWidgetOptionsCodec.MAXIMUM_COLUMNS,
     ) ?: (columnSpan / 2).coerceIn(1, 6)
-    val rows = rowSpan.coerceIn(1, 2)
-    return (perRow * rows)
-        .coerceAtMost(DikcizSuggestions.MAXIMUM_WIDGET_SUGGESTIONS)
+    // Shape A grid (P4-T1b) is three rows deep; the shipped
+    // layout stays two, so existing widgets never grow.
+    val grid = layoutMode == DikcizSuggestionsLayoutMode.Grid
+    val rows = rowSpan.coerceIn(1, if (grid) 3 else 2)
+    return (perRow * rows).coerceAtMost(
+        if (grid) {
+            DikcizSuggestions.MAXIMUM_GRID_WIDGET_SUGGESTIONS
+        } else {
+            DikcizSuggestions.MAXIMUM_WIDGET_SUGGESTIONS
+        },
+    )
+}
+
+/** Owner-cap ceiling for a layout: 12 grid, 8 shipped. */
+internal fun dikcizSuggestionMaxCountCap(
+    layoutMode: DikcizSuggestionsLayoutMode?,
+): Int = if (layoutMode == DikcizSuggestionsLayoutMode.Grid) {
+    DikcizSuggestions.MAXIMUM_GRID_WIDGET_SUGGESTIONS
+} else {
+    DikcizSuggestions.MAXIMUM_WIDGET_SUGGESTIONS
 }
 
 internal fun dikcizSuggestionWidgetColumns(
@@ -841,6 +865,7 @@ internal object DikcizSuggestionsWidgetCodec {
     const val SHOW_WHY_LABELS_KEY = "showWhyLabels"
     const val MAX_COUNT_KEY = "maxCount"
     const val RANKING_KEY = "ranking"
+    const val LAYOUT_MODE_KEY = "layoutMode"
     const val MINIMUM_MAX_COUNT = 1
 
     fun parseShowWhyLabels(json: JSONObject, context: String): Boolean {
@@ -854,7 +879,11 @@ internal object DikcizSuggestionsWidgetCodec {
         return value
     }
 
-    fun parseMaxCount(json: JSONObject, context: String): Int? {
+    fun parseMaxCount(
+        json: JSONObject,
+        context: String,
+        layoutMode: DikcizSuggestionsLayoutMode? = null,
+    ): Int? {
         if (!json.has(MAX_COUNT_KEY) || json.isNull(MAX_COUNT_KEY)) {
             return null
         }
@@ -867,13 +896,11 @@ internal object DikcizSuggestionsWidgetCodec {
             )
         }
         val count = value.toLong()
-        if (count !in MINIMUM_MAX_COUNT.toLong()..
-            DikcizSuggestions.MAXIMUM_WIDGET_SUGGESTIONS.toLong()
-        ) {
+        val cap = dikcizSuggestionMaxCountCap(layoutMode)
+        if (count !in MINIMUM_MAX_COUNT.toLong()..cap.toLong()) {
             throw HomeConfigException(
                 "$context.$MAX_COUNT_KEY must be " +
-                    "$MINIMUM_MAX_COUNT through " +
-                    "${DikcizSuggestions.MAXIMUM_WIDGET_SUGGESTIONS}",
+                    "$MINIMUM_MAX_COUNT through $cap",
             )
         }
         return count.toInt()
@@ -896,15 +923,33 @@ internal object DikcizSuggestionsWidgetCodec {
             )
     }
 
+    fun parseLayoutMode(
+        json: JSONObject,
+        context: String,
+    ): DikcizSuggestionsLayoutMode? {
+        if (!json.has(LAYOUT_MODE_KEY) ||
+            json.isNull(LAYOUT_MODE_KEY)
+        ) {
+            return null
+        }
+        val value = json.opt(LAYOUT_MODE_KEY) as? String
+            ?: throw HomeConfigException(
+                "$context.$LAYOUT_MODE_KEY must be \"grid\" or null",
+            )
+        return DikcizSuggestionsLayoutMode
+            .fromPersistedValue(value)
+            ?: throw HomeConfigException(
+                "$context.$LAYOUT_MODE_KEY must be \"grid\" or null",
+            )
+    }
+
     fun validate(widget: SuggestionsHomeWidget, context: String) {
         val maxCount = widget.maxCount ?: return
-        if (maxCount !in MINIMUM_MAX_COUNT..
-            DikcizSuggestions.MAXIMUM_WIDGET_SUGGESTIONS
-        ) {
+        val cap = dikcizSuggestionMaxCountCap(widget.layoutMode)
+        if (maxCount !in MINIMUM_MAX_COUNT..cap) {
             throw HomeConfigException(
                 "$context.$MAX_COUNT_KEY must be " +
-                    "$MINIMUM_MAX_COUNT through " +
-                    "${DikcizSuggestions.MAXIMUM_WIDGET_SUGGESTIONS}",
+                    "$MINIMUM_MAX_COUNT through $cap",
             )
         }
     }
@@ -917,6 +962,10 @@ internal object DikcizSuggestionsWidgetCodec {
         // by older builds.
         widget.ranking?.let {
             json.put(RANKING_KEY, it.persistedValue)
+        }
+        // Same default-never-written rule for Shape A.
+        widget.layoutMode?.let {
+            json.put(LAYOUT_MODE_KEY, it.persistedValue)
         }
     }
 }

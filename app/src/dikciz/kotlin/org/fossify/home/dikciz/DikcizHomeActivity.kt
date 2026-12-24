@@ -182,6 +182,7 @@ class DikcizHomeActivity : Activity() {
     }
     private lateinit var bottomChromeRow: LinearLayout
     internal lateinit var dockView: DikcizDockView
+    internal lateinit var topSearchBarView: android.widget.TextView
     /** Live placed suggestions widgets by widget id (0.68.0). */
     internal val suggestionsWidgetViews =
         mutableMapOf<String, DikcizSuggestionsWidgetView>()
@@ -879,6 +880,10 @@ class DikcizHomeActivity : Activity() {
             openRequestedPolicyConfirmation()
             return
         }
+        // P4-T4b: fresh-install introduction defers the
+        // home load until it resolves (existing config
+        // measured before any load-or-create).
+        if (maybeShowWalkthrough()) return
         if (homeConfiguration == null && isLauncherHomeIntent()) {
             hasPendingDefaultHomePageSelection = true
         }
@@ -1264,6 +1269,7 @@ class DikcizHomeActivity : Activity() {
             openRequestedPolicyConfirmation()
             return
         }
+        if (maybeShowWalkthrough()) return
         if (isLauncherHomeIntent()) {
             resetSurfacesForHomeReturn()
         }
@@ -2284,6 +2290,7 @@ class DikcizHomeActivity : Activity() {
 
     private fun bindViews() {
         bottomChromeRow = findViewById(R.id.dikciz_bottom_chrome_row)
+        bindTopSearchBar()
         dockView = findViewById(R.id.dikciz_dock)
         // Keep the accessibility layer's dock bounds current for
         // screenshot masking and dock long-press gesture gating.
@@ -7774,6 +7781,11 @@ class DikcizHomeActivity : Activity() {
                     widget.ranking?.persistedValue
                         ?: JSONObject.NULL,
                 )
+                .put(
+                    DikcizAutomationControlPlane.KEY_LAYOUT_MODE,
+                    widget.layoutMode?.persistedValue
+                        ?: JSONObject.NULL,
+                )
             is QuarantinedHomeWidget -> document
                 .put("kind", "widget")
                 .put("headline", widget.plainHeadline)
@@ -11086,6 +11098,7 @@ class DikcizHomeActivity : Activity() {
         val chrome = DikcizProfiles.effectiveChrome(configuration)
         dockView.dockHeightDp = chrome.dockHeightDp
         dockView.showReasons = chrome.dockShowReasons
+        refreshTopSearchBar(chrome)
         val suggestionsEnabled =
             configuration.frecency.suggestionsEnabled
         val hasCategoriesWidget = configuration.pages.any { page ->
@@ -11305,7 +11318,7 @@ class DikcizHomeActivity : Activity() {
                         frecency, drawer = false,
                         limit = maxOf(
                             DikcizSuggestions
-                                .MAXIMUM_WIDGET_SUGGESTIONS,
+                                .MAXIMUM_GRID_WIDGET_SUGGESTIONS,
                             if (chrome.dockMode ==
                                 DikcizDockMode.Predictive
                             ) {
@@ -12094,7 +12107,7 @@ class DikcizHomeActivity : Activity() {
         }
     }
 
-    private fun openAppDrawer(source: String) {
+    internal fun openAppDrawer(source: String) {
         if (isSafeMode || appDrawer.isOpen) {
             return
         }

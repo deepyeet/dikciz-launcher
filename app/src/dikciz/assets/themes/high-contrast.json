@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "title": "High Contrast",
+  "background": {
+    "color": "#000000"
+  },
+  "widgetStyle": {
+    "background": {
+      "color": "#000000",
+      "opacity": 1
+    },
+    "border": {
+      "color": "#FFFF00",
+      "radius": 16,
+      "widths": {
+        "all": 2
+      }
+    },
+    "margin": {
+      "all": 4
+    },
+    "padding": {
+      "all": 8
+    },
+    "text": {
+      "color": "#FFFFFF",
+      "font": {
+        "source": "system",
+        "id": "sans-serif"
+      },
+      "sizeSp": 16
+    }
+  }
+}

@@ -122,7 +122,11 @@ internal class HomeConfigStore(
         // it is Tier-0 quarantined background work after the first
         // frame (P1-T2), never a cold-start load dependency.
         if (!configurationFile.exists()) {
-            saveBundledStarter()
+            // Fresh install only (P4-T3): the section 9.1
+            // starter. An existing configuration, pristine
+            // older starter included, is never transformed
+            // into it; reconcile below keeps the old shape.
+            saveFreshStarter()
         } else if (mode == ConfigParseMode.STRICT ||
             runCatching { loadConfigurationTree(ConfigParseMode.QUARANTINE) }
                 .getOrNull()?.quarantineReport?.isEmpty != false
@@ -270,6 +274,44 @@ internal class HomeConfigStore(
             packagedDigest = bundledStarterDigest(),
             seededDigest = recorded?.digest,
             isPristine = recorded?.isPristine ?: false,
+        )
+    }
+
+    /** Whether a saved configuration already exists. */
+    fun hasExistingConfiguration(): Boolean =
+        configurationFile.isFile
+
+    /**
+     * Walkthrough WriteStarter (P4-T4b): write the fresh
+     * starter only if no configuration exists at apply
+     * time, checked and written under the configuration
+     * lock. Returns true when written; an existing
+     * configuration is a no-op, never an overwrite.
+     */
+    fun writeFreshStarterIfAbsent(): Boolean =
+        withConfigurationLock {
+            requireSharedStorageAccess()
+            ensureConfigurationDirectory()
+            if (configurationFile.exists()) {
+                false
+            } else {
+                saveFreshStarter()
+                true
+            }
+        }
+
+    private fun saveFreshStarter() {
+        val bundled = parseConfiguration(
+            readBundledConfiguration(),
+        )
+        save(
+            DikcizStarter.applyFreshStarter(bundled),
+            DikcizUndoContext.system(
+                "freshStarterSeed", skipJournalReason = "seed",
+            ),
+        )
+        writeStarterIdentity(
+            bundledStarterDigest(), isPristine = true,
         )
     }
 
@@ -2140,6 +2182,8 @@ internal class HomeConfigStore(
         limits: DikcizLimits,
     ): SuggestionsHomeWidget {
         requireOnlyKeys(SUGGESTIONS_WIDGET_KEYS, context)
+        val layoutMode = DikcizSuggestionsWidgetCodec
+            .parseLayoutMode(this, context)
         return SuggestionsHomeWidget(
             id = requireIdentifier(ID_KEY, context, limits),
             title = requireTitle(TITLE_KEY, context, limits),
@@ -2150,7 +2194,7 @@ internal class HomeConfigStore(
             showWhyLabels = DikcizSuggestionsWidgetCodec
                 .parseShowWhyLabels(this, context),
             maxCount = DikcizSuggestionsWidgetCodec
-                .parseMaxCount(this, context),
+                .parseMaxCount(this, context, layoutMode),
             columns = DikcizWidgetOptionsCodec
                 .parsePersistedColumns(this, context),
             iconSizeDp = DikcizWidgetOptionsCodec
@@ -2159,6 +2203,7 @@ internal class HomeConfigStore(
                 .parsePersistedShowLabels(this, context),
             ranking = DikcizSuggestionsWidgetCodec
                 .parseRanking(this, context),
+            layoutMode = layoutMode,
         )
     }
 
@@ -5067,6 +5112,7 @@ internal class HomeConfigStore(
                 DikcizSuggestionsWidgetCodec.SHOW_WHY_LABELS_KEY,
                 DikcizSuggestionsWidgetCodec.MAX_COUNT_KEY,
                 DikcizSuggestionsWidgetCodec.RANKING_KEY,
+                DikcizSuggestionsWidgetCodec.LAYOUT_MODE_KEY,
                 DikcizWidgetOptionsCodec.COLUMNS_KEY,
                 DikcizWidgetOptionsCodec.ICON_SIZE_DP_KEY,
                 DikcizWidgetOptionsCodec.SHOW_LABELS_KEY,

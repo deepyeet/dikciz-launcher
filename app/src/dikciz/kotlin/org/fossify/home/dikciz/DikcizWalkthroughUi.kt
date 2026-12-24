@@ -1,0 +1,447 @@
+package org.fossify.home.dikciz
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import android.text.InputType
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import java.util.concurrent.Executors
+import org.fossify.home.R
+import org.json.JSONObject
+
+/**
+ * P4-T4b introduction screens over the T4a machine, and
+ * P4-T6 restricted-settings help.
+ *
+ * Shown only on a genuinely fresh install: progress in
+ * private preferences (never the config, so a restored
+ * backup cannot resurrect it), existing config measured
+ * before any load-or-create, and the home load deferred
+ * until the walkthrough resolves — the starter is
+ * written only on Start fresh / Skip, never before a
+ * restore, and conditionally (create-if-absent) so it
+ * can never overwrite a restored or adopted home.
+ * Existing users resolve to Done and never see this.
+ */
+internal object DikcizWalkthroughStore {
+    private const val PREFS = "walkthrough"
+    private const val KEY_PROGRESS = "progress"
+    private const val KEY_INTENT = "intent"
+
+    fun progress(context: Context): String? =
+        prefs(context).getString(KEY_PROGRESS, null)
+
+    fun intent(context: Context): WalkthroughIntent? =
+        WalkthroughIntent.fromPersistedValue(
+            prefs(context).getString(KEY_INTENT, null),
+        )
+
+    fun persistIntent(context: Context, intent: WalkthroughIntent) {
+        prefs(context).edit()
+            .putString(KEY_INTENT, intent.persistedValue)
+            .apply()
+    }
+
+    fun persistProgress(
+        context: Context,
+        state: WalkthroughState,
+    ) {
+        prefs(context).edit()
+            .putString(KEY_PROGRESS, state.persistedValue)
+            .remove(KEY_INTENT)
+            .apply()
+    }
+
+    private fun prefs(context: Context) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+}
+
+/** Restore generation: Skip drops late restore callbacks. */
+internal object DikcizWalkthroughRestore {
+    @Volatile
+    var generation: Int = 0
+}
+
+private val walkthroughWorker =
+    Executors.newSingleThreadExecutor { task ->
+        Thread(task, "dikciz-walkthrough").apply {
+            isDaemon = true
+        }
+    }
+
+/**
+ * True when the introduction is showing and the caller
+ * must defer the home load. Completion recreates the
+ * activity, which then loads normally with progress Done.
+ */
+internal fun DikcizHomeActivity.maybeShowWalkthrough(): Boolean {
+    if (isSafeMode || homeConfiguration != null) return false
+    val existing = homeConfigStore.hasExistingConfiguration()
+    val resumed = DikcizWalkthroughMachine.resume(
+        DikcizWalkthroughStore.progress(this),
+        DikcizWalkthroughStore.intent(this),
+        existing,
+    )
+    applyWalkthroughTransition(resumed, render = false)
+    if (resumed.next == WalkthroughState.Done) return false
+    renderWalkthrough(resumed.next)
+    return true
+}
+
+private fun DikcizHomeActivity.walkthroughContext() =
+    WalkthroughContext(
+        installedAppCount = launchableApps().size,
+        existingConfig =
+            homeConfigStore.hasExistingConfiguration(),
+    )
+
+private fun DikcizHomeActivity.walkthroughEvent(
+    state: WalkthroughState,
+    event: WalkthroughEvent,
+) {
+    val transition = DikcizWalkthroughMachine.transition(
+        state, event, walkthroughContext(),
+    )
+    applyWalkthroughTransition(transition, render = true)
+}
+
+private fun DikcizHomeActivity.applyWalkthroughTransition(
+    transition: WalkthroughTransition,
+    render: Boolean,
+) {
+    // Caller contract (T4a): cancel/quiesce, persist
+    // intent, conditional starter write, persist
+    // progress, render.
+    for (effect in transition.effects) {
+        when (effect) {
+            WalkthroughEffect.CancelInflightRestore,
+            WalkthroughEffect.CancelInflightAdopt,
+            -> DikcizWalkthroughRestore.generation += 1
+            WalkthroughEffect.WriteStarter -> Unit
+        }
+    }
+    transition.intent?.let {
+        DikcizWalkthroughStore.persistIntent(this, it)
+    }
+    if (WalkthroughEffect.WriteStarter in transition.effects) {
+        runCatching { homeConfigStore.writeFreshStarterIfAbsent() }
+    }
+    DikcizWalkthroughStore.persistProgress(this, transition.next)
+    if (!render) return
+    if (transition.next == WalkthroughState.Done) {
+        recreate()
+    } else {
+        renderWalkthrough(transition.next)
+    }
+}
+
+private fun DikcizHomeActivity.walkthroughDialog(
+    title: Int,
+    body: String,
+    buttons: List<Pair<Int, () -> Unit>>,
+    extra: (LinearLayout) -> Unit = {},
+) {
+    val form = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        val padding = densityPixels(16)
+        setPadding(padding, padding, padding, padding)
+        addView(TextView(this@walkthroughDialog).apply {
+            text = body
+            contentDescription = body
+        })
+        extra(this)
+        for ((label, action) in buttons) {
+            addView(Button(this@walkthroughDialog).apply {
+                text = getString(label)
+                contentDescription = text
+                isAllCaps = false
+                setOnClickListener { action() }
+            })
+        }
+    }
+    val dialog = DikcizDialogs.builder(this)
+        .setTitle(title)
+        .setView(ScrollView(this).apply { addView(form) })
+        .setCancelable(false)
+        .create()
+    activeDialog?.dismiss()
+    activeDialog = dialog
+    dialog.show()
+}
+
+private fun DikcizHomeActivity.renderWalkthrough(
+    state: WalkthroughState,
+) {
+    when (state) {
+        WalkthroughState.Welcome -> walkthroughDialog(
+            R.string.dikciz_p4_walkthrough_welcome_title,
+            getString(R.string.dikciz_p4_walkthrough_welcome_body),
+            listOf(
+                R.string.dikciz_p4_walkthrough_start_fresh to {
+                    walkthroughEvent(
+                        state, WalkthroughEvent.StartFresh,
+                    )
+                },
+                R.string.dikciz_p4_walkthrough_restore to {
+                    walkthroughEvent(
+                        state, WalkthroughEvent.RestoreBackup,
+                    )
+                },
+                R.string.dikciz_p4_walkthrough_adopt to {
+                    walkthroughEvent(
+                        state, WalkthroughEvent.AdoptFolder,
+                    )
+                },
+                R.string.dikciz_p4_walkthrough_skip to {
+                    walkthroughEvent(state, WalkthroughEvent.Skip)
+                },
+            ),
+        )
+        WalkthroughState.Restore -> renderWalkthroughRestore(state)
+        WalkthroughState.Checklist -> walkthroughDialog(
+            R.string.dikciz_p4_walkthrough_checklist_title,
+            getString(
+                R.string.dikciz_p4_walkthrough_checklist_body,
+            ),
+            listOf(
+                R.string.dikciz_p4_walkthrough_checklist_done to {
+                    walkthroughEvent(
+                        state, WalkthroughEvent.ChecklistDone,
+                    )
+                },
+                R.string.dikciz_p4_walkthrough_skip to {
+                    walkthroughEvent(state, WalkthroughEvent.Skip)
+                },
+            ),
+        )
+        WalkthroughState.Adopt -> walkthroughDialog(
+            R.string.dikciz_p4_walkthrough_adopt_title,
+            getString(R.string.dikciz_p4_walkthrough_adopt_body),
+            listOf(
+                R.string.dikciz_p4_walkthrough_adopt_check to {
+                    if (homeConfigStore
+                            .hasExistingConfiguration()
+                    ) {
+                        walkthroughEvent(
+                            state,
+                            WalkthroughEvent.AdoptGrantedValid,
+                        )
+                    } else {
+                        Toast.makeText(
+                            this,
+                            R.string
+                                .dikciz_p4_walkthrough_adopt_missing,
+                            Toast.LENGTH_LONG,
+                        ).show()
+                        walkthroughEvent(
+                            state,
+                            WalkthroughEvent
+                                .AdoptDeniedOrInvalid,
+                        )
+                    }
+                },
+                R.string.dikciz_p4_walkthrough_skip to {
+                    walkthroughEvent(state, WalkthroughEvent.Skip)
+                },
+            ),
+        )
+        WalkthroughState.Demo -> {
+            val demoApp = launchableApps()
+                .firstOrNull { it.label.length >= 4 }
+            val label = demoApp?.label ?: "Settings"
+            val typo = label.drop(1).lowercase()
+            walkthroughDialog(
+                R.string.dikciz_p4_walkthrough_demo_title,
+                getString(
+                    R.string.dikciz_p4_walkthrough_demo_body,
+                    label, typo,
+                ),
+                listOf(
+                    R.string.dikciz_p4_walkthrough_continue to {
+                        walkthroughEvent(
+                            state, WalkthroughEvent.DemoDone,
+                        )
+                    },
+                    R.string.dikciz_p4_walkthrough_skip to {
+                        walkthroughEvent(
+                            state, WalkthroughEvent.Skip,
+                        )
+                    },
+                ),
+            )
+        }
+        WalkthroughState.Style -> walkthroughDialog(
+            R.string.dikciz_p4_walkthrough_style_title,
+            getString(R.string.dikciz_p4_walkthrough_style_body),
+            listOf(
+                R.string.dikciz_p4_walkthrough_style_theme to {
+                    // Starter already written; theme applies
+                    // to it and survives completion.
+                    homeConfiguration = runCatching {
+                        homeConfigStore.loadOrCreate()
+                    }.getOrNull() ?: homeConfiguration
+                    showThemePicker()
+                },
+                R.string.dikciz_p4_walkthrough_style_usage to {
+                    runCatching {
+                        startActivity(
+                            Intent(
+                                Settings
+                                    .ACTION_USAGE_ACCESS_SETTINGS,
+                            ),
+                        )
+                    }
+                },
+                R.string.dikciz_p4_restricted_button to {
+                    showRestrictedSettingsHelp()
+                },
+                R.string.dikciz_p4_walkthrough_done to {
+                    walkthroughEvent(
+                        state, WalkthroughEvent.StyleDone,
+                    )
+                },
+                R.string.dikciz_p4_walkthrough_skip to {
+                    walkthroughEvent(state, WalkthroughEvent.Skip)
+                },
+            ),
+        )
+        WalkthroughState.Done -> Unit
+    }
+}
+
+private fun DikcizHomeActivity.renderWalkthroughRestore(
+    state: WalkthroughState,
+) {
+    lateinit var pathInput: EditText
+    lateinit var passwordInput: EditText
+    walkthroughDialog(
+        R.string.dikciz_p4_walkthrough_restore_title,
+        getString(R.string.dikciz_p4_walkthrough_restore_body),
+        listOf(
+            R.string.dikciz_p4_walkthrough_restore_pick to {
+                startWalkthroughRestore(
+                    state,
+                    pathInput.text.toString(),
+                    passwordInput.text.toString(),
+                )
+                passwordInput.text.clear()
+            },
+            R.string.dikciz_dialog_cancel to {
+                DikcizWalkthroughRestore.generation += 1
+                walkthroughEvent(
+                    state, WalkthroughEvent.RestoreCancelled,
+                )
+            },
+            R.string.dikciz_p4_walkthrough_skip to {
+                walkthroughEvent(state, WalkthroughEvent.Skip)
+            },
+        ),
+    ) { form ->
+        pathInput = EditText(this).apply {
+            hint = "Archive path"
+            contentDescription = hint
+            maxLines = 3
+        }
+        passwordInput = EditText(this).apply {
+            hint = "Backup passphrase"
+            contentDescription = hint
+            inputType = InputType.TYPE_CLASS_TEXT or
+                InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        form.addView(pathInput)
+        form.addView(passwordInput)
+    }
+}
+
+// detekt: UI boundary - any restore failure returns to Welcome with a toast, nothing written by this screen
+@Suppress("TooGenericExceptionCaught")
+private fun DikcizHomeActivity.startWalkthroughRestore(
+    state: WalkthroughState,
+    path: String,
+    passphrase: String,
+) {
+    val generation = DikcizWalkthroughRestore.generation
+    walkthroughWorker.execute {
+        val error = try {
+            val preview = DikcizUiCommands.execute(
+                "walkthrough:restore",
+                DikcizBackups.TYPE_PREVIEW,
+                JSONObject()
+                    .put("path", path)
+                    .put("passphrase", passphrase),
+            )
+            DikcizUiCommands.execute(
+                "walkthrough:restore",
+                DikcizBackups.TYPE_RESTORE,
+                JSONObject()
+                    .put("previewId", preview.getString("previewId"))
+                    .put("sha256", preview.getString("sha256"))
+                    .put("confirm", true)
+                    .put("activateAutomation", false),
+            )
+            null
+        } catch (exception: Exception) {
+            exception
+        }
+        mainHandler.post {
+            if (generation !=
+                DikcizWalkthroughRestore.generation ||
+                isFinishing || isDestroyed
+            ) {
+                // Skipped meanwhile: late callback dropped.
+                // A restore that completed anyway keeps its
+                // config; the conditional starter no-ops.
+                return@post
+            }
+            if (error == null) {
+                walkthroughEvent(
+                    state, WalkthroughEvent.RestoreDone,
+                )
+            } else {
+                Toast.makeText(
+                    this,
+                    R.string
+                        .dikciz_p4_walkthrough_restore_failed,
+                    Toast.LENGTH_LONG,
+                ).show()
+                walkthroughEvent(
+                    state, WalkthroughEvent.RestoreFailed,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * P4-T6: Android's restricted-settings block for
+ * sideloaded apps, explained where the gated features
+ * live, with a direct path to App info. No permission
+ * is requested here (ST-F3).
+ */
+internal fun DikcizHomeActivity.showRestrictedSettingsHelp() {
+    val dialog = DikcizDialogs.builder(this)
+        .setTitle(R.string.dikciz_p4_restricted_title)
+        .setMessage(R.string.dikciz_p4_restricted_body)
+        .setPositiveButton(
+            R.string.dikciz_p4_restricted_open_app_info,
+        ) { _, _ ->
+            runCatching {
+                startActivity(
+                    Intent(
+                        Settings
+                            .ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:$packageName"),
+                    ),
+                )
+            }
+        }
+        .setNegativeButton(R.string.dikciz_dialog_cancel, null)
+        .create()
+    dialog.show()
+}

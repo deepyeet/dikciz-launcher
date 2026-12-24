@@ -2592,7 +2592,7 @@ internal class DikcizMcpControlPlane private constructor(
             ),
             ToolDefinition(
                 "frecency_chrome_get", "Read Frecency chrome settings",
-                "Read the native chrome configuration: dockMode (static, recents, frecency or predictive), dockCount, dockHeightDp, dockShowLabels, dockShowReasons, rememberLastPage, groupAutoSort, " +
+                "Read the native chrome configuration: dockMode (static, recents, frecency or predictive), dockCount, dockHeightDp, dockShowLabels, dockShowReasons, topSearchBar, rememberLastPage, groupAutoSort, " +
                     "pageIndicatorMode (auto, compact, overlay, autoHide or hidden), the ordered chromeShortcuts " +
                     "mini-shortcut row, and usageAccessAvailable for the recents/frecency/predictive dock. " +
                     "Returns configuration only, never the dock app list or usage data.",
@@ -2603,7 +2603,7 @@ internal class DikcizMcpControlPlane private constructor(
                 "Partially update the native chrome configuration; at least one field is required and omitted fields keep their values. " +
                     "dockMode static hides the native dock row (page dock widgets only), recents shows most recently foregrounded apps, " +
                     "frecency ranks by frequency plus recency, predictive puts next-app suggestions first and fills remaining slots from the frecency ranking (computed even with no suggestions widget placed; hidden/excluded/dont-learn never appear); the dynamic modes need Android usage access for their ranking and exclude Frecency itself. " +
-                    "dockCount is 1 to 16 (the row scrolls horizontally past the screen width). dockHeightDp is the dock row height, 48 to 96, default 64; icons match the frequent-apps grid (48dp at the default height) with no pill background. dockShowLabels shows text labels under bottom chrome shortcut icons only (default false; toggle tiles always label; the frequent/recents dock row never labels). dockShowReasons (default true) shows the short reason line under each taskbar (recents) icon and speaks it with the app name; false hides both, leaving order and the changed-slot tap cooldown unchanged, and is written to the saved config, which older builds then refuse. rememberLastPage chooses the home-return page: true (default, Original page) returns Home to the page you left, across app launches and process death; false (Chosen page) reselects the page marked as home. groupAutoSort (default true) is the global default for in-group member order: pins first, then frecency plus next-app prediction, hysteresis-stable; a group widget autoSort field overrides it per group. pageIndicatorMode auto is the full rail, compact shrinks it in layout, overlay floats it over the page, " +
+                    "dockCount is 1 to 16 (the row scrolls horizontally past the screen width). dockHeightDp is the dock row height, 48 to 96, default 64; icons match the frequent-apps grid (48dp at the default height) with no pill background. dockShowLabels shows text labels under bottom chrome shortcut icons only (default false; toggle tiles always label; the frequent/recents dock row never labels). dockShowReasons (default true) shows the short reason line under each taskbar (recents) icon and speaks it with the app name; false hides both, leaving order and the changed-slot tap cooldown unchanged, and is written to the saved config, which older builds then refuse. topSearchBar (default false; on for fresh installs) shows a search bar above the pages that opens app search; true is written to the saved config, which older builds then refuse. rememberLastPage chooses the home-return page: true (default, Original page) returns Home to the page you left, across app launches and process death; false (Chosen page) reselects the page marked as home. groupAutoSort (default true) is the global default for in-group member order: pins first, then frecency plus next-app prediction, hysteresis-stable; a group widget autoSort field overrides it per group. pageIndicatorMode auto is the full rail, compact shrinks it in layout, overlay floats it over the page, " +
                     "autoHide (default) floats it over the page taking no layout space and fades it after page changes, hidden removes it. Both axes use the same mode; a rail appears only when its axis has at least two pages. chromeShortcuts replaces the whole bottom mini-shortcut row " +
                     "(0 to 8 entries; empty hides the row unless page indicators are also hidden, in which case one launcher-control pill stays as a touch path to settings): each entry is {kind:app, component, label?} with a component from " +
                     "frecency_app_catalogue, {kind:action, action:appDrawer|pageSearch|assistant|launcherControl, label?}, " +
@@ -2615,6 +2615,7 @@ internal class DikcizMcpControlPlane private constructor(
                     ToolArgument(DikcizAutomationControlPlane.KEY_DOCK_HEIGHT_DP, "Dock row height in dp, 48 to 96, default 64.", SCHEMA_TYPE_INTEGER, false, minimum = DikcizChromeConfiguration.MINIMUM_DOCK_HEIGHT_DP, maximum = DikcizChromeConfiguration.MAXIMUM_DOCK_HEIGHT_DP),
                     ToolArgument(DikcizAutomationControlPlane.KEY_DOCK_SHOW_LABELS, "Show text labels under dock icons.", SCHEMA_TYPE_BOOLEAN, false),
                     ToolArgument(DikcizAutomationControlPlane.KEY_DOCK_SHOW_REASONS, "Show the reason line under taskbar icons (default true); false is saved and older builds refuse that config.", SCHEMA_TYPE_BOOLEAN, false),
+                    ToolArgument(DikcizAutomationControlPlane.KEY_TOP_SEARCH_BAR, "Show a search bar above the pages (default false); true is saved and older builds refuse that config.", SCHEMA_TYPE_BOOLEAN, false),
                     ToolArgument(DikcizAutomationControlPlane.KEY_REMEMBER_LAST_PAGE, "Home-return page: true (default) is the Original page you left, false is the Chosen home page.", SCHEMA_TYPE_BOOLEAN, false),
                     ToolArgument(DikcizAutomationControlPlane.KEY_GROUP_AUTO_SORT, "Global default: auto-sort group members by frecency and prediction (default true).", SCHEMA_TYPE_BOOLEAN, false),
                     ToolArgument(DikcizAutomationControlPlane.KEY_PAGE_INDICATOR_MODE, "Page indicator mode: auto, compact, overlay, autoHide or hidden.", SCHEMA_TYPE_STRING, false, maximumLength = 32),
@@ -2876,6 +2877,7 @@ internal class DikcizMcpControlPlane private constructor(
                     displayStyleArgument(), groupComponentsArgument(), packageIDArgument(),
                     showTitleArgument(), showWhyLabelsArgument(),
                     maxCountArgument(), rankingArgument(),
+                    layoutModeArgument(),
                     topCountArgument(),
                     showSearchArgument(),
                     autoSortArgument(),
@@ -3087,12 +3089,22 @@ internal class DikcizMcpControlPlane private constructor(
 
         private fun maxCountArgument(): ToolArgument = ToolArgument(
             DikcizAutomationControlPlane.KEY_MAX_COUNT,
-            "Suggestions widget maximum shown count for widgetManage patch: 1 to 8, or null for Auto (span-derived capacity).",
+            "Suggestions widget maximum shown count for widgetManage patch: 1 to 8 (1 to 12 with layoutMode grid), or null for Auto (span-derived capacity).",
             SCHEMA_TYPE_INTEGER,
             false,
             minimum = DikcizSuggestionsWidgetCodec.MINIMUM_MAX_COUNT,
-            maximum = DikcizSuggestions.MAXIMUM_WIDGET_SUGGESTIONS,
+            maximum = DikcizSuggestions
+                .MAXIMUM_GRID_WIDGET_SUGGESTIONS,
         )
+
+        private fun layoutModeArgument(): ToolArgument =
+            ToolArgument(
+                DikcizAutomationControlPlane.KEY_LAYOUT_MODE,
+                "Suggestions widget layout for widgetManage patch: \"grid\" is the Shape A 4 x 3 grid (up to 12 cells, 48dp icons, one-line labels), null restores the shipped layout (the default, never written). Older builds refuse a saved grid configuration.",
+                SCHEMA_TYPE_STRING,
+                false,
+                maximumLength = 32,
+            )
 
         private fun rankingArgument(): ToolArgument =
             ToolArgument(

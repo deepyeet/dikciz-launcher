@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- P4 first run, Shape A grid, top search bar, themes,
+         restricted-settings help (NEXT-QUEUE-V3 section 9). -->
+    <string name="dikciz_p4_grid_layout">Grid layout (up to 4 × 3)</string>
+    <string name="dikciz_p4_grid_layout_hint">Twelve cells with 48dp icons and one-line labels. Saved as layoutMode "grid"; older builds will not accept a configuration that uses it until this is switched off.</string>
+    <string name="dikciz_p4_top_search_bar">Search bar at the top</string>
+    <string name="dikciz_p4_top_search_bar_subtitle">A search field above your pages; tapping it opens app search. Saved only while on, and older builds will not accept that configuration until it is switched off.</string>
+    <string name="dikciz_p4_top_search_hint">Search apps</string>
+    <string name="dikciz_p4_suggested">Suggested</string>
+    <string name="dikciz_p4_walkthrough_welcome_title">Welcome to Frecency</string>
+    <string name="dikciz_p4_walkthrough_welcome_body">Your apps, ranked by how you actually use them. Start fresh, restore a backup, or adopt an existing Frecency folder. Nothing is written until you choose.</string>
+    <string name="dikciz_p4_walkthrough_start_fresh">Start fresh</string>
+    <string name="dikciz_p4_walkthrough_restore">Restore a backup</string>
+    <string name="dikciz_p4_walkthrough_adopt">Adopt a folder</string>
+    <string name="dikciz_p4_walkthrough_skip">Skip</string>
+    <string name="dikciz_p4_walkthrough_restore_title">Restore a backup</string>
+    <string name="dikciz_p4_walkthrough_restore_body">Pick a Frecency backup file. Cancelling writes nothing and returns here. Authorizations are never restored: you will get a checklist of what to set up again.</string>
+    <string name="dikciz_p4_walkthrough_restore_pick">Choose backup file</string>
+    <string name="dikciz_p4_walkthrough_restore_failed">That backup could not be restored. Nothing was written.</string>
+    <string name="dikciz_p4_walkthrough_checklist_title">Set up again</string>
+    <string name="dikciz_p4_walkthrough_checklist_body">Your home is restored. Tokens, permissions and automation access are never in a backup, so re-enable only what you want in Settings. Usage history, if it was included, is already back.</string>
+    <string name="dikciz_p4_walkthrough_checklist_done">Done</string>
+    <string name="dikciz_p4_walkthrough_adopt_title">Adopt a folder</string>
+    <string name="dikciz_p4_walkthrough_adopt_body">If a Frecency folder already exists on this device, grant storage access and Frecency will use it exactly as it is. If no folder is found, nothing is written.</string>
+    <string name="dikciz_p4_walkthrough_adopt_check">Check for my folder</string>
+    <string name="dikciz_p4_walkthrough_adopt_missing">No existing Frecency folder was found. Nothing was written.</string>
+    <string name="dikciz_p4_walkthrough_demo_title">Search forgives typos</string>
+    <string name="dikciz_p4_walkthrough_demo_body">Type a few letters, even wrong ones, and Frecency still finds the app. Try it with %1$s: search for "%2$s".</string>
+    <string name="dikciz_p4_walkthrough_demo_try">Try search</string>
+    <string name="dikciz_p4_walkthrough_continue">Continue</string>
+    <string name="dikciz_p4_walkthrough_style_title">Make it yours</string>
+    <string name="dikciz_p4_walkthrough_style_body">Pick a theme now or later in Settings. Usage access is optional: it lets the taskbar and Frequent grid learn from apps you open outside Frecency. Without it, Frecency learns from launches here only.</string>
+    <string name="dikciz_p4_walkthrough_style_theme">Choose a theme</string>
+    <string name="dikciz_p4_walkthrough_style_usage">Usage access (optional)</string>
+    <string name="dikciz_p4_walkthrough_done">Done</string>
+    <string name="dikciz_p4_restricted_title">Restricted settings</string>
+    <string name="dikciz_p4_restricted_button">Android says "restricted setting"?</string>
+    <string name="dikciz_p4_restricted_body">Apps installed outside an app store cannot turn on accessibility, notification access, or some permissions until you allow it once:\n\n1. Open Android Settings, then Apps, then Frecency.\n2. Tap the menu (three dots) at the top right.\n3. Tap "Allow restricted settings" and confirm.\n4. Come back here and turn the feature on.\n\nThis is an Android protection for sideloaded apps. Frecency cannot lift it for you, and it only needs doing once per install.</string>
+    <string name="dikciz_p4_restricted_open_app_info">Open Frecency app info</string>
+    <string name="dikciz_p4_theme_system">System</string>
+    <string name="dikciz_p4_theme_material_you">Material You</string>
+</resources>

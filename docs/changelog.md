@@ -35,6 +35,29 @@ nav_order: 10
   default) versus **Chosen page** (the page marked as
   home); the saved key and behaviour are unchanged.
 
+- **First run, Shape A grid, themes (P4)**: fresh
+  installs get a skippable introduction (start fresh,
+  restore a backup, or adopt an existing folder; the
+  starter is written only on Start fresh or Skip and
+  never over an existing home), a native Frequent grid
+  widget (`layoutMode: "grid"`, 4 x 3, why-labels shown,
+  dynamic ranking still off for new users), a top
+  search bar (`chrome.topSearchBar`, on for fresh
+  installs, off by default for existing homes),
+  everyday-word search off, and no Shizuku/Termux
+  tiles. Before any history the grid shows everyday
+  installed apps labelled Suggested, display only.
+  New opt-in themes: Light, OLED Black, Warm Paper,
+  Slate, High Contrast, plus System and Material You
+  (Android 12+; System before that), all passing WCAG
+  AA contrast checks; the default theme is unchanged
+  and colours are proposed pending owner pick.
+  Privileged settings gains restricted-settings help
+  for sideloaded installs. Saved `layoutMode: "grid"`
+  or `topSearchBar: true` configurations are refused
+  by older builds until switched back. Existing
+  configurations are not changed by this release.
+
 ## [0.113.0] - 2026-12-24
 
 ### Added

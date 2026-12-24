@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "title": "Slate",
+  "background": {
+    "color": "#232A33"
+  },
+  "widgetStyle": {
+    "background": {
+      "color": "#2E3742",
+      "opacity": 1
+    },
+    "border": {
+      "color": "#93A7BC",
+      "radius": 16,
+      "widths": {
+        "all": 2
+      }
+    },
+    "margin": {
+      "all": 4
+    },
+    "padding": {
+      "all": 8
+    },
+    "text": {
+      "color": "#EDF2F7",
+      "font": {
+        "source": "bundled",
+        "id": "inter"
+      },
+      "sizeSp": 16
+    }
+  }
+}

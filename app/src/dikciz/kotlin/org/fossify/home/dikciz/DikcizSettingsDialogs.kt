@@ -1383,6 +1383,12 @@ internal fun DikcizHomeActivity.showPrivilegedSettings(settingsBack: SettingsBac
             )
         })
         addView(policyDialogButton(
+            getString(R.string.dikciz_p4_restricted_button),
+            "policy:privileged:restricted-settings-help",
+        ) {
+            showRestrictedSettingsHelp()
+        })
+        addView(policyDialogButton(
             "Request Shizuku permission",
             "policy:privileged:shizuku:request-permission",
         ) {
@@ -4029,6 +4035,31 @@ internal fun DikcizHomeActivity.showSettingsDialog(settingsBack: SettingsBack = 
             },
             panelRouteLayoutParameters(),
         )
+        // Top search bar (P4-T2): same chrome field MCP
+        // chromeSet topSearchBar writes.
+        addView(
+            createSettingsSwitchRow(
+                title = getString(
+                    R.string.dikciz_p4_top_search_bar,
+                ),
+                subtitle = getString(
+                    R.string.dikciz_p4_top_search_bar_subtitle,
+                ),
+                checked = configuration.chrome.topSearchBar,
+                semanticID = "settings:top-search-bar",
+            ) { enabled ->
+                val saved = updateConfiguration { current ->
+                    current.copy(
+                        chrome = current.chrome.copy(
+                            topSearchBar = enabled,
+                        ),
+                    )
+                }
+                if (saved) refreshDock(userInitiated = true)
+                saved
+            },
+            panelRouteLayoutParameters(),
+        )
         addView(
             createSettingsSectionHeading(
                 getString(R.string.dikciz_settings_search),
@@ -5559,11 +5590,20 @@ internal fun DikcizHomeActivity.showEditSuggestionsWidgetDialog(
         isChecked =
             widget.ranking == DikcizSuggestionsRanking.Dynamic
     }
+    // Shape A grid (P4-T1b): same layoutMode field MCP
+    // widgetManage patch writes.
+    val gridLayoutInput = Switch(this).apply {
+        text = getString(R.string.dikciz_p4_grid_layout)
+        contentDescription = text
+        isChecked = widget.layoutMode ==
+            DikcizSuggestionsLayoutMode.Grid
+    }
     // Auto (null) derives the count from the span; an
     // explicit cap only ever lowers it.
     val countOptions: List<Int?> = listOf(null) +
         (DikcizSuggestionsWidgetCodec.MINIMUM_MAX_COUNT..
-            DikcizSuggestions.MAXIMUM_WIDGET_SUGGESTIONS).toList()
+            dikcizSuggestionMaxCountCap(widget.layoutMode))
+            .toList()
     val countButtons = countOptions.associateWith { count ->
         RadioButton(this).apply {
             id = View.generateViewId()
@@ -5574,6 +5614,7 @@ internal fun DikcizHomeActivity.showEditSuggestionsWidgetDialog(
                         widget.cell.columnSpan,
                         widget.cell.rowSpan,
                         widget.columns,
+                        widget.layoutMode,
                     ),
                 )
             } else {
@@ -5599,6 +5640,12 @@ internal fun DikcizHomeActivity.showEditSuggestionsWidgetDialog(
         addView(titleInput)
         addView(whyLabelsInput)
         addView(dynamicRankingInput)
+        addView(gridLayoutInput)
+        addView(TextView(this@showEditSuggestionsWidgetDialog).apply {
+            text = getString(R.string.dikciz_p4_grid_layout_hint)
+            contentDescription = text
+            setTextColor(getColor(R.color.dikciz_muted_foreground))
+        })
         addView(TextView(this@showEditSuggestionsWidgetDialog).apply {
             text = getString(
                 R.string
@@ -5641,7 +5688,15 @@ internal fun DikcizHomeActivity.showEditSuggestionsWidgetDialog(
                                 title = titleInput.text.toString(),
                                 showWhyLabels =
                                     whyLabelsInput.isChecked,
-                                maxCount = maxCount,
+                                maxCount = maxCount?.coerceAtMost(
+                                    dikcizSuggestionMaxCountCap(
+                                        if (gridLayoutInput.isChecked) {
+                                            DikcizSuggestionsLayoutMode.Grid
+                                        } else {
+                                            null
+                                        },
+                                    ),
+                                ),
                                 columns = optionsControls.columns(),
                                 iconSizeDp =
                                     optionsControls.iconSizeDp(),
@@ -5651,6 +5706,13 @@ internal fun DikcizHomeActivity.showEditSuggestionsWidgetDialog(
                                     dynamicRankingInput.isChecked
                                 ) {
                                     DikcizSuggestionsRanking.Dynamic
+                                } else {
+                                    null
+                                },
+                                layoutMode = if (
+                                    gridLayoutInput.isChecked
+                                ) {
+                                    DikcizSuggestionsLayoutMode.Grid
                                 } else {
                                     null
                                 },

@@ -1485,6 +1485,7 @@ internal fun DikcizHomeActivity.dynamicFrequentSpecs():
                         widget.cell.columnSpan,
                         widget.cell.rowSpan,
                         widget.columns,
+                        widget.layoutMode,
                     ),
                     widget.maxCount,
                 ),
@@ -1705,6 +1706,8 @@ internal fun DikcizHomeActivity.bindSuggestionsWidgetsImpl() {
         view.showWhyLabels = widget.showWhyLabels
         view.showLabels = widget.showLabels
         view.iconSizeDp = widget.iconSizeDp
+        view.gridLayout =
+            widget.layoutMode == DikcizSuggestionsLayoutMode.Grid
         view.setEntries(
             suggestionsEntriesForWidget(widget, view),
             dikcizSuggestionWidgetColumns(
@@ -1807,15 +1810,29 @@ internal fun DikcizHomeActivity.suggestionsEntriesForWidget(
     val capacity = dikcizSuggestionWidgetEffectiveCount(
         dikcizSuggestionWidgetCapacity(
             widget.cell.columnSpan, widget.cell.rowSpan,
-            widget.columns,
+            widget.columns, widget.layoutMode,
         ),
         widget.maxCount,
     )
-    return lastSuggestionEntries
+    val ranked = lastSuggestionEntries
         .filter { entry ->
             entry.key.substringBefore('/') !in blocked
         }
         .take(capacity)
+        .mapIndexed { index, entry ->
+            suggestionsWidgetEntryImpl(entry, widget, index, anchor)
+        }
+    if (ranked.isNotEmpty() ||
+        widget.layoutMode != DikcizSuggestionsLayoutMode.Grid
+    ) {
+        return ranked
+    }
+    // First day (P4-T3, section 9.2): before any history
+    // the grid shows everyday installed apps labelled
+    // Suggested. Display only: never saved as pins, never
+    // in config, backup or learning data. The taskbar
+    // gets no such fillers.
+    return firstDaySuggestionEntries(widget, capacity, blocked)
         .mapIndexed { index, entry ->
             suggestionsWidgetEntryImpl(entry, widget, index, anchor)
         }

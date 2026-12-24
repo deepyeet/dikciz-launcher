@@ -1,6 +1,8 @@
 package org.fossify.home.dikciz
 
 import android.content.Context
+import android.content.res.Configuration
+import android.os.Build
 import android.util.AtomicFile
 import java.io.File
 import java.nio.charset.StandardCharsets
@@ -58,7 +60,12 @@ internal class DikcizThemeStore(
                 }
             }
             .toList()
-        return DikcizThemeCatalog(themes, rejectedThemeCount)
+        // P4-T5b: System and Material You are synthesized,
+        // never files, and only ever opt-in from the picker.
+        return DikcizThemeCatalog(
+            themes + dynamicThemesFor(context),
+            rejectedThemeCount,
+        )
     }
 
     private fun ensureThemeDirectory() {
@@ -268,4 +275,209 @@ private fun HomeWidget.withoutStyleOverride(): HomeWidget {
         is CategoriesHomeWidget -> copy(style = null)
         is QuarantinedHomeWidget -> this
     }
+}
+
+/**
+ * P4-T5b dynamic themes: System follows the device
+ * light/dark setting; Material You (Android 12+, API 31)
+ * derives from the system dynamic palette and falls back
+ * to System before that, and whenever the derived colours
+ * would fail the T5a contrast checker. Proposed colours:
+ * the owner picks from screenshots later; every palette
+ * here passes WCAG AA for text and the 10sp reason line
+ * (4.5:1) and icons/borders (3:1), pinned by test.
+ */
+internal object DikcizDynamicThemes {
+    const val SYSTEM_ID = "system"
+    const val MATERIAL_YOU_ID = "material-you"
+
+    data class Palette(
+        val background: String,
+        val surface: String,
+        val border: String,
+        val text: String,
+    )
+
+    val SYSTEM_DARK = Palette(
+        "#101318", "#1C2532", "#6E8BAD", "#F5F7FA",
+    )
+    val SYSTEM_LIGHT = Palette(
+        "#EEF1F6", "#FFFFFF", "#3D5A80", "#141A24",
+    )
+
+    fun systemPalette(night: Boolean): Palette =
+        if (night) SYSTEM_DARK else SYSTEM_LIGHT
+
+    fun theme(
+        id: String,
+        title: String,
+        palette: Palette,
+    ): DikcizTheme = DikcizTheme(
+        id = id,
+        title = title,
+        launcherBackground = DikcizLauncherBackground(
+            color = palette.background,
+        ),
+        widgetStyle = DikcizStyle(
+            background = DikcizBackgroundStyle(
+                color = palette.surface, opacity = 1.0,
+            ),
+            border = DikcizBorderStyle(
+                color = palette.border,
+                radiusDP = 16,
+                widths = DikcizBoxEdges(all = 2),
+            ),
+            margin = DikcizBoxEdges(all = 4),
+            padding = DikcizBoxEdges(all = 8),
+            text = DikcizTextStyle(
+                color = palette.text,
+                font = DikcizFontSelection(
+                    id = "inter",
+                    source = DikcizFontSource.Bundled,
+                ),
+                sizeSP = 16,
+            ),
+        ),
+    )
+
+    /** Every rendered pair, for the T5a checker. */
+    fun pairs(palette: Palette): List<ThemeColorPair> {
+        fun pair(
+            name: String,
+            foreground: String,
+            background: String,
+            kind: ThemePairKind,
+            sizeSp: Float = 16f,
+        ) = ThemeColorPair(
+            name = name,
+            foregroundArgb =
+                DikcizThemeContrast.parseHexColor(foreground),
+            backgroundArgb =
+                DikcizThemeContrast.parseHexColor(background),
+            kind = kind,
+            sizeSp = sizeSp,
+        )
+        return listOf(
+            pair(
+                "text-on-surface", palette.text,
+                palette.surface, ThemePairKind.Text,
+            ),
+            pair(
+                "text-on-background", palette.text,
+                palette.background, ThemePairKind.Text,
+            ),
+            pair(
+                "reason-on-surface", palette.text,
+                palette.surface, ThemePairKind.ReasonLine,
+                sizeSp = 10f,
+            ),
+            pair(
+                "reason-on-background", palette.text,
+                palette.background, ThemePairKind.ReasonLine,
+                sizeSp = 10f,
+            ),
+            pair(
+                "border-on-surface", palette.border,
+                palette.surface, ThemePairKind.Icon,
+            ),
+            pair(
+                "border-on-background", palette.border,
+                palette.background, ThemePairKind.Icon,
+            ),
+        )
+    }
+
+    fun passesContrast(palette: Palette): Boolean =
+        DikcizThemeContrast.checkTheme(
+            "dynamic", pairs(palette),
+        ).isEmpty()
+
+    /**
+     * Material You palette from resolved dynamic colours,
+     * or the System palette when unavailable (pre-API 31
+     * passes nulls) or when the result fails contrast.
+     */
+    fun materialYouPalette(
+        night: Boolean,
+        background: String?,
+        surface: String?,
+        border: String?,
+        text: String?,
+    ): Palette {
+        if (background == null || surface == null ||
+            border == null || text == null
+        ) {
+            return systemPalette(night)
+        }
+        val candidate = Palette(
+            background, surface, border, text,
+        )
+        return if (passesContrast(candidate)) {
+            candidate
+        } else {
+            systemPalette(night)
+        }
+    }
+}
+
+internal fun dynamicThemesFor(
+    context: Context,
+): List<DikcizTheme> {
+    val night = context.resources.configuration.uiMode and
+        Configuration.UI_MODE_NIGHT_MASK ==
+        Configuration.UI_MODE_NIGHT_YES
+    val system = DikcizDynamicThemes.theme(
+        DikcizDynamicThemes.SYSTEM_ID,
+        context.getString(
+            org.fossify.home.R.string.dikciz_p4_theme_system,
+        ),
+        DikcizDynamicThemes.systemPalette(night),
+    )
+    fun dynamicColor(resource: Int): String? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            "#%06X".format(
+                context.getColor(resource) and 0xFFFFFF,
+            )
+        } else {
+            null
+        }
+    val materialYou = DikcizDynamicThemes.theme(
+        DikcizDynamicThemes.MATERIAL_YOU_ID,
+        context.getString(
+            org.fossify.home.R.string
+                .dikciz_p4_theme_material_you,
+        ),
+        DikcizDynamicThemes.materialYouPalette(
+            night = night,
+            background = dynamicColor(
+                if (night) {
+                    android.R.color.system_neutral1_900
+                } else {
+                    android.R.color.system_neutral1_50
+                },
+            ),
+            surface = dynamicColor(
+                if (night) {
+                    android.R.color.system_neutral2_800
+                } else {
+                    android.R.color.system_neutral2_50
+                },
+            ),
+            border = dynamicColor(
+                if (night) {
+                    android.R.color.system_accent1_200
+                } else {
+                    android.R.color.system_accent1_700
+                },
+            ),
+            text = dynamicColor(
+                if (night) {
+                    android.R.color.system_neutral1_50
+                } else {
+                    android.R.color.system_neutral1_900
+                },
+            ),
+        ),
+    )
+    return listOf(system, materialYou)
 }
