@@ -63,8 +63,10 @@ class SettingsSearchTest {
         assertEquals("settings:automation", topId("mcp"))
         assertEquals("settings:hidden-apps", topId("hide"))
         assertEquals("settings:reset", topId("reset"))
+        // "swipe" lands on the first gesture row itself
+        // (title prefix beats the screen keyword).
         assertEquals(
-            "settings:screen:gestures-dock", topId("swipe"),
+            "settings:item:gesture-swipe-up", topId("swipe"),
         )
         assertEquals(
             "settings:screen:learned", topId("learn"),
