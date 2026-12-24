@@ -420,6 +420,92 @@ internal object DikcizDynamicThemes {
     }
 }
 
+/**
+ * Rendered text colours (SURF-P4 review B1): the colour a
+ * surface actually draws, derived from the same theme
+ * tokens the T5a checker proves. Pure, so the contrast
+ * test pins rendered colour, not just palette tokens.
+ *
+ * The Frequent/grid widget and the top search bar sit on
+ * the themed widget surface, so they draw the effective
+ * style text colour. The taskbar sits on the wallpaper
+ * (theme backgrounds never paint the home surface), so
+ * its reason line keeps white-with-shadow there; only an
+ * explicit launcher background colour — a known backdrop
+ * — lets it adopt the theme text colour, and only while
+ * that colour keeps WCAG AA against the backdrop.
+ */
+internal object DikcizRenderedText {
+    const val WHITE_ARGB: Int = 0xFFFFFFFF.toInt()
+    const val BLACK_ARGB: Int = 0xFF000000.toInt()
+    private const val HINT_ALPHA = 0xB3
+    private const val ALPHA_SHIFT = 24
+    private const val RGB_MASK = 0x00FFFFFF
+
+    /** Style text colour as ARGB, or [fallbackArgb]. */
+    fun argb(color: String?, fallbackArgb: Int): Int =
+        color?.let {
+            runCatching {
+                DikcizThemeContrast.parseHexColor(it)
+            }.getOrNull()
+        } ?: fallbackArgb
+
+    /** Shadow that separates [textArgb] from its backdrop. */
+    fun shadowArgb(textArgb: Int): Int =
+        if (LauncherDesignTokens.contrastRatio(
+                textArgb, BLACK_ARGB,
+            ) >= LauncherDesignTokens.contrastRatio(
+                textArgb, WHITE_ARGB,
+            )
+        ) {
+            BLACK_ARGB
+        } else {
+            WHITE_ARGB
+        }
+
+    /** Hint colour: text softened over its own surface. */
+    fun hintArgb(textArgb: Int, surfaceArgb: Int): Int =
+        DikcizThemeContrast.compositeOver(
+            (HINT_ALPHA shl ALPHA_SHIFT) or
+                (textArgb and RGB_MASK),
+            surfaceArgb,
+        )
+
+    /**
+     * Taskbar reason colour. [explicitBackgroundColor] is
+     * the launcher background colour only when it actually
+     * paints (no wallpaper file); null means the backdrop
+     * is the unknown wallpaper and white stands.
+     */
+    fun dockArgb(
+        themeTextColor: String?,
+        explicitBackgroundColor: String?,
+    ): Int {
+        val background = explicitBackgroundColor?.let {
+            runCatching {
+                DikcizThemeContrast.parseHexColor(it)
+            }.getOrNull()
+        } ?: return WHITE_ARGB
+        val themeText = argb(themeTextColor, WHITE_ARGB)
+        if (LauncherDesignTokens.contrastRatio(
+                themeText, background,
+            ) >= DikcizThemeContrast.NORMAL_TEXT_RATIO
+        ) {
+            return themeText
+        }
+        return if (LauncherDesignTokens.contrastRatio(
+                BLACK_ARGB, background,
+            ) >= LauncherDesignTokens.contrastRatio(
+                WHITE_ARGB, background,
+            )
+        ) {
+            BLACK_ARGB
+        } else {
+            WHITE_ARGB
+        }
+    }
+}
+
 internal fun dynamicThemesFor(
     context: Context,
 ): List<DikcizTheme> {

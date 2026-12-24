@@ -10,10 +10,18 @@ import org.fossify.home.R
  * by default for existing homes. Tapping it opens the
  * app drawer search, the same surface swipe-up reaches;
  * it holds no query of its own.
+ *
+ * Colours come from the effective widget style (B1):
+ * surface, text and hint follow the active theme, so a
+ * light theme draws a light bar with dark text instead
+ * of the fixed dark resources. No theme keeps the
+ * shipped dark resources exactly.
  */
 internal fun DikcizHomeActivity.bindTopSearchBar() {
     val view: TextView = findViewById(R.id.dikciz_top_search_bar)
     topSearchBarView = view
+    view.contentDescription =
+        getString(R.string.dikciz_p4_top_search_hint)
     view.setOnClickListener {
         openAppDrawer("topSearchBar")
     }
@@ -21,14 +29,32 @@ internal fun DikcizHomeActivity.bindTopSearchBar() {
 
 internal fun DikcizHomeActivity.refreshTopSearchBar(
     chrome: DikcizChromeConfiguration,
+    style: DikcizStyle = DikcizStyle(),
 ) {
     val view = topSearchBarView ?: return
     val visible = chrome.topSearchBar && !isSafeMode
     view.visibility =
         if (visible) View.VISIBLE else View.GONE
-    if (visible) {
-        registerAutomationView(
-            "launcher:top-search-bar", view,
-        )
+    if (!visible) {
+        automationViews.remove("launcher:top-search-bar")
+        return
     }
+    val surface = DikcizRenderedText.argb(
+        style.background?.color,
+        getColor(R.color.dikciz_widget_background),
+    )
+    val text = DikcizRenderedText.argb(
+        style.text?.color,
+        getColor(R.color.dikciz_foreground),
+    )
+    view.setBackgroundColor(surface)
+    view.setTextColor(text)
+    view.setHintTextColor(
+        if (style.text?.color == null) {
+            getColor(R.color.dikciz_muted_foreground)
+        } else {
+            DikcizRenderedText.hintArgb(text, surface)
+        },
+    )
+    registerAutomationView("launcher:top-search-bar", view)
 }

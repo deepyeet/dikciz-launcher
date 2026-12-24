@@ -258,6 +258,79 @@ class DikcizP4FullTest {
     }
 
     @Test
+    fun renderedTextColourFollowsThemeTokens() {
+        // B1: surfaces draw the token the checker proves.
+        val light = DikcizDynamicThemes.SYSTEM_LIGHT
+        val rendered = DikcizRenderedText.argb(
+            light.text, DikcizRenderedText.WHITE_ARGB,
+        )
+        assertEquals(
+            DikcizThemeContrast.parseHexColor(light.text),
+            rendered,
+        )
+        assertTrue(rendered != DikcizRenderedText.WHITE_ARGB)
+        assertTrue(
+            LauncherDesignTokens.contrastRatio(
+                rendered,
+                DikcizThemeContrast.parseHexColor(
+                    light.surface,
+                ),
+            ) >= DikcizThemeContrast.NORMAL_TEXT_RATIO,
+        )
+        // Hint softened over its surface still passes AA.
+        val surface = DikcizThemeContrast.parseHexColor(
+            light.surface,
+        )
+        assertTrue(
+            LauncherDesignTokens.contrastRatio(
+                DikcizRenderedText.hintArgb(rendered, surface),
+                surface,
+            ) >= DikcizThemeContrast.NORMAL_TEXT_RATIO,
+        )
+        // Shadow separates both polarities.
+        assertEquals(
+            DikcizRenderedText.BLACK_ARGB,
+            DikcizRenderedText.shadowArgb(
+                DikcizRenderedText.WHITE_ARGB,
+            ),
+        )
+        assertEquals(
+            DikcizRenderedText.WHITE_ARGB,
+            DikcizRenderedText.shadowArgb(rendered),
+        )
+        // Taskbar: wallpaper backdrop keeps white; a known
+        // light backdrop adopts the dark theme text; white
+        // theme text on that backdrop falls back to black.
+        assertEquals(
+            DikcizRenderedText.WHITE_ARGB,
+            DikcizRenderedText.dockArgb(light.text, null),
+        )
+        assertEquals(
+            rendered,
+            DikcizRenderedText.dockArgb(
+                light.text, light.background,
+            ),
+        )
+        assertEquals(
+            DikcizRenderedText.BLACK_ARGB,
+            DikcizRenderedText.dockArgb(
+                "#FFFFFF", light.background,
+            ),
+        )
+        // No hardcoded white text left on themed surfaces.
+        for (name in listOf(
+            "DikcizSuggestionStripView.kt",
+            "DikcizDockView.kt",
+        )) {
+            assertFalse(source(name).contains("Color.WHITE"))
+            assertTrue(source(name).contains("textColorArgb"))
+        }
+        val topBar = source("DikcizTopSearchBar.kt")
+        assertTrue(topBar.contains("setHintTextColor"))
+        assertTrue(topBar.contains("setBackgroundColor"))
+    }
+
+    @Test
     fun walkthroughAndRestrictedHelpWiringPins() {
         val ui = source("DikcizWalkthroughUi.kt")
         // Progress in private prefs, never the config.

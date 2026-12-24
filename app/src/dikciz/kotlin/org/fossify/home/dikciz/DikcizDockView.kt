@@ -1,7 +1,6 @@
 package org.fossify.home.dikciz
 
 import android.content.Context
-import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.util.AttributeSet
@@ -110,6 +109,22 @@ internal class DikcizDockView @JvmOverloads constructor(
             }
         }
 
+    /**
+     * Rendered reason/variable colour (B1), set by the
+     * host from [DikcizRenderedText.dockArgb]: white over
+     * the wallpaper, theme text over a known explicit
+     * launcher background. Changing it rebuilds the row.
+     */
+    var textColorArgb: Int = DikcizRenderedText.WHITE_ARGB
+        set(value) {
+            if (field == value) return
+            field = value
+            if (entries.isNotEmpty()) {
+                forceRebuild = true
+                setEntries(entries)
+            }
+        }
+
 
     private var renderedHeightDp: Int = dockHeightDp
 
@@ -176,7 +191,7 @@ internal class DikcizDockView @JvmOverloads constructor(
             if (entry.dividerBefore) {
                 row.addView(
                     View(context).apply {
-                        setBackgroundColor(DIVIDER_COLOR)
+                        setBackgroundColor(dividerColorArgb())
                         importantForAccessibility =
                             View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     },
@@ -233,10 +248,15 @@ internal class DikcizDockView @JvmOverloads constructor(
                             R.string.dikciz_suggestion_entry_state,
                         )
                         textSize = VARIABLE_TEXT_SP
-                        setTextColor(Color.WHITE)
+                        setTextColor(textColorArgb)
                         gravity = Gravity.CENTER
                         maxLines = 1
-                        setShadowLayer(4f, 0f, 1f, Color.BLACK)
+                        setShadowLayer(
+                            4f, 0f, 1f,
+                            DikcizRenderedText.shadowArgb(
+                                textColorArgb,
+                            ),
+                        )
                         importantForAccessibility =
                             View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     },
@@ -251,13 +271,18 @@ internal class DikcizDockView @JvmOverloads constructor(
                     TextView(context).apply {
                         this.text = text
                         textSize = VARIABLE_TEXT_SP
-                        setTextColor(Color.WHITE)
+                        setTextColor(textColorArgb)
                         gravity = Gravity.CENTER
                         maxLines = 1
                         ellipsize =
                             android.text.TextUtils.TruncateAt.END
                         includeFontPadding = false
-                        setShadowLayer(4f, 0f, 1f, Color.BLACK)
+                        setShadowLayer(
+                            4f, 0f, 1f,
+                            DikcizRenderedText.shadowArgb(
+                                textColorArgb,
+                            ),
+                        )
                         importantForAccessibility =
                             View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     },
@@ -345,6 +370,11 @@ internal class DikcizDockView @JvmOverloads constructor(
                 ?: entry.icon,
         )
 
+    /** Hairline in the rendered text colour, softened. */
+    private fun dividerColorArgb(): Int =
+        (DIVIDER_ALPHA shl ALPHA_SHIFT) or
+            (textColorArgb and RGB_MASK)
+
     private fun densityPixels(valueDP: Int): Int {
         return LauncherDesignTokens.dpToPx(
             valueDP, resources.displayMetrics.density,
@@ -353,9 +383,9 @@ internal class DikcizDockView @JvmOverloads constructor(
 
     internal companion object {
         private const val NO_SIZE = 0
-        // Literal ARGB: Color.argb in a companion initializer
-        // breaks JVM unit tests on the Android stub.
-        private const val DIVIDER_COLOR: Int = 0x66FFFFFF
+        private const val DIVIDER_ALPHA: Int = 0x66
+        private const val ALPHA_SHIFT: Int = 24
+        private const val RGB_MASK: Int = 0x00FFFFFF
         private const val MINIMUM_BUTTON_WIDTH_DP = 52
         private val VARIABLE_TEXT_SP: Float =
             LauncherDesignTokens.metrics(

@@ -298,7 +298,7 @@ class DikcizHomeActivity : Activity() {
     // key + current hash so a changed unit asks again.
     private val dismissedActivationCards = mutableSetOf<String>()
     internal var providerAutomationRenderTokenSequence = INITIAL_PROVIDER_AUTOMATION_RENDER_TOKEN
-    private var activeTheme: DikcizTheme? = null
+    internal var activeTheme: DikcizTheme? = null
 
     /**
      * The live configuration. Every assignment is a load, save, or
@@ -4692,7 +4692,7 @@ class DikcizHomeActivity : Activity() {
         }.also { view -> registerAutomationView(widgetSemanticID(widget.id), view) }
     }
 
-    private fun selectedWidgetStyle(widget: HomeWidget): DikcizStyle {
+    internal fun selectedWidgetStyle(widget: HomeWidget): DikcizStyle {
         val configuration = homeConfiguration ?: return widget.style ?: DikcizStyle()
         return (activeTheme?.widgetStyle ?: DikcizStyle())
             .mergedWith(configuration.styleDefaults.widget)
@@ -10192,6 +10192,10 @@ class DikcizHomeActivity : Activity() {
             showWhyLabels = widget.showWhyLabels
             showLabels = widget.showLabels
             iconSizeDp = widget.iconSizeDp
+            textColorArgb = DikcizRenderedText.argb(
+                selectedWidgetStyle(widget).text?.color,
+                DikcizRenderedText.WHITE_ARGB,
+            )
             // Background/empty/gap long-press opens the same
             // edit actions as the frame and move zone; cells
             // keep the app sheet (with its Edit widget entry).
@@ -11098,7 +11102,16 @@ class DikcizHomeActivity : Activity() {
         val chrome = DikcizProfiles.effectiveChrome(configuration)
         dockView.dockHeightDp = chrome.dockHeightDp
         dockView.showReasons = chrome.dockShowReasons
-        refreshTopSearchBar(chrome)
+        // B1: rendered colours from the effective style.
+        val chromeStyle = (activeTheme?.widgetStyle
+            ?: DikcizStyle())
+            .mergedWith(configuration.styleDefaults.widget)
+        dockView.textColorArgb = DikcizRenderedText.dockArgb(
+            chromeStyle.text?.color,
+            configuration.launcherBackground
+                ?.takeIf { it.wallpaper == null }?.color,
+        )
+        refreshTopSearchBar(chrome, chromeStyle)
         val suggestionsEnabled =
             configuration.frecency.suggestionsEnabled
         val hasCategoriesWidget = configuration.pages.any { page ->

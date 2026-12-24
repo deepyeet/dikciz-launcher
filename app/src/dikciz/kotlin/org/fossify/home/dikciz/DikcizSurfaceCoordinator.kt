@@ -1708,6 +1708,10 @@ internal fun DikcizHomeActivity.bindSuggestionsWidgetsImpl() {
         view.iconSizeDp = widget.iconSizeDp
         view.gridLayout =
             widget.layoutMode == DikcizSuggestionsLayoutMode.Grid
+        view.textColorArgb = DikcizRenderedText.argb(
+            selectedWidgetStyle(widget).text?.color,
+            DikcizRenderedText.WHITE_ARGB,
+        )
         view.setEntries(
             suggestionsEntriesForWidget(widget, view),
             dikcizSuggestionWidgetColumns(

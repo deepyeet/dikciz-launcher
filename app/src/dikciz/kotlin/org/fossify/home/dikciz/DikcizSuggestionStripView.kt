@@ -1,7 +1,6 @@
 package org.fossify.home.dikciz
 
 import android.content.Context
-import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.util.AttributeSet
@@ -67,6 +66,13 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
 
     var entries: List<Entry> = emptyList()
         private set
+
+    /**
+     * Rendered label/why colour (B1). The drawer strip
+     * keeps the default: the drawer surface is fixed dark.
+     * A themed host sets the effective style text colour.
+     */
+    var textColorArgb: Int = DikcizRenderedText.WHITE_ARGB
 
     private val row = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -178,12 +184,17 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
                 TextView(context).apply {
                     text = entry.label
                     textSize = LABEL_TEXT_SP
-                    setTextColor(Color.WHITE)
+                    setTextColor(textColorArgb)
                     gravity = Gravity.CENTER
                     maxLines = 1
                     ellipsize = android.text.TextUtils.TruncateAt.END
                     includeFontPadding = false
-                    setShadowLayer(4f, 0f, 1f, Color.BLACK)
+                    setShadowLayer(
+                    4f, 0f, 1f,
+                        DikcizRenderedText.shadowArgb(
+                            textColorArgb,
+                        ),
+                    )
                     importantForAccessibility =
                         View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 },
@@ -196,12 +207,17 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
                 TextView(context).apply {
                     text = entry.why
                     textSize = WHY_TEXT_SP
-                    setTextColor(Color.WHITE)
+                    setTextColor(textColorArgb)
                     gravity = Gravity.CENTER
                     maxLines = 1
                     ellipsize = android.text.TextUtils.TruncateAt.END
                     includeFontPadding = false
-                    setShadowLayer(4f, 0f, 1f, Color.BLACK)
+                    setShadowLayer(
+                    4f, 0f, 1f,
+                        DikcizRenderedText.shadowArgb(
+                            textColorArgb,
+                        ),
+                    )
                     importantForAccessibility =
                         View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 },
@@ -313,6 +329,13 @@ internal class DikcizSuggestionsWidgetView(
     /** Shape A grid (P4-T1b): 48dp icons, 12sp labels. */
     var gridLayout: Boolean = false
 
+    /**
+     * Rendered label/why/empty colour (B1): the binder
+     * sets the effective widget style text colour, so a
+     * light theme draws dark text on its light surface.
+     */
+    var textColorArgb: Int = DikcizRenderedText.WHITE_ARGB
+
     init {
         orientation = VERTICAL
         gravity = Gravity.CENTER
@@ -382,10 +405,15 @@ internal class DikcizSuggestionsWidgetView(
                     bindWidgetLongPress()
                     text = emptyText
                     textSize = 12f
-                    setTextColor(Color.WHITE)
+                    setTextColor(textColorArgb)
                     alpha = 0.75f
                     gravity = Gravity.CENTER
-                    setShadowLayer(4f, 0f, 1f, Color.BLACK)
+                    setShadowLayer(
+                    4f, 0f, 1f,
+                        DikcizRenderedText.shadowArgb(
+                            textColorArgb,
+                        ),
+                    )
                 },
                 LayoutParams(
                     LayoutParams.MATCH_PARENT,
@@ -409,6 +437,7 @@ internal class DikcizSuggestionsWidgetView(
                     iconSizeDp = iconSizeDp,
                     whyTier = lastTier ?: WhyTier.REGULAR,
                     gridLayout = gridLayout,
+                    textColorArgb = textColorArgb,
                 )
                 cells += cell
                 rowView.addView(
@@ -446,6 +475,7 @@ internal fun suggestionCell(
     iconSizeDp: Int? = null,
     whyTier: WhyTier = WhyTier.REGULAR,
     gridLayout: Boolean = false,
+    textColorArgb: Int = DikcizRenderedText.WHITE_ARGB,
 ): View {
     if (entry.placeholder) {
         return View(context).apply {
@@ -550,13 +580,18 @@ internal fun suggestionCell(
                         LauncherSurface.FrequentWidget,
                     ).labelSp
                 }
-                setTextColor(Color.WHITE)
+                setTextColor(textColorArgb)
                 gravity = Gravity.CENTER
                 maxLines = 1
                 ellipsize =
                     android.text.TextUtils.TruncateAt.END
                 includeFontPadding = false
-                setShadowLayer(4f, 0f, 1f, Color.BLACK)
+                setShadowLayer(
+                    4f, 0f, 1f,
+                        DikcizRenderedText.shadowArgb(
+                            textColorArgb,
+                        ),
+                    )
                 importantForAccessibility =
                     View.IMPORTANT_FOR_ACCESSIBILITY_NO
             },
@@ -575,13 +610,18 @@ internal fun suggestionCell(
                     textSize = LauncherDesignTokens.metrics(
                         LauncherSurface.FrequentWidget,
                     ).metadataSp
-                    setTextColor(Color.WHITE)
+                    setTextColor(textColorArgb)
                     gravity = Gravity.CENTER
                     maxLines = 1
                     ellipsize =
                         android.text.TextUtils.TruncateAt.END
                     includeFontPadding = false
-                    setShadowLayer(4f, 0f, 1f, Color.BLACK)
+                    setShadowLayer(
+                    4f, 0f, 1f,
+                        DikcizRenderedText.shadowArgb(
+                            textColorArgb,
+                        ),
+                    )
                     importantForAccessibility =
                         View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 },
