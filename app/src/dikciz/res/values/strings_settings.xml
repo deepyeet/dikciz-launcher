@@ -78,7 +78,7 @@
     <string name="dikciz_settings_suggestions_subtitle">Suggest the likely next app on Home and in the drawer</string>
     <string name="dikciz_settings_provider_ranking">Search provider ranking</string>
     <string name="dikciz_settings_provider_ranking_subtitle">Let the kind of search promote matching providers</string>
-    <string name="dikciz_settings_negative_signals">Learn from corrections</string>
+    <string name="dikciz_settings_negative_signals">Corrections count</string>
     <string name="dikciz_settings_negative_signals_subtitle">Skipping or correcting a suggestion lowers it</string>
     <string name="dikciz_settings_cold_start">New-app grace period</string>
     <string name="dikciz_settings_cold_start_subtitle">Apps with little history are not buried</string>
