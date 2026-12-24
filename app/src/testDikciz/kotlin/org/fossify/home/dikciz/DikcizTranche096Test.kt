@@ -96,13 +96,20 @@ class DikcizTranche096Test {
 
     @Test
     fun backupsIgnoreRemovedAssistantSection() {
-        val backups = kotlin("DikcizBackups.kt")
+        // P3b moved the legacy-root exclusion into
+        // DikcizBackupV3.isLegacyIgnoredPath; same invariant.
         assertTrue(
-            backups.contains(
-                "path.startsWith(\"apps/\") || " +
-                    "path.startsWith(\"assistant/\")",
+            DikcizBackupV3.isLegacyIgnoredPath("apps/x.json"),
+        )
+        assertTrue(
+            DikcizBackupV3.isLegacyIgnoredPath(
+                "assistant/x.json",
             ),
         )
+        assertFalse(
+            DikcizBackupV3.isLegacyIgnoredPath("pages/x.json"),
+        )
+        val backups = kotlin("DikcizBackups.kt")
         assertFalse(backups.contains("assistantFiles"))
     }
 }

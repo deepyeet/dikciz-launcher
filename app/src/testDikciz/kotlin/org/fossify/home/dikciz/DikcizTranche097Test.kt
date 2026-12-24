@@ -112,11 +112,14 @@ class DikcizTranche097Test {
         val store = kotlin("HomeConfigStore.kt")
         assertTrue(store.contains("AUTOMATION_NAMESPACE_KEY,"))
         assertTrue(store.contains("SCRIPTS_NAMESPACE_KEY,"))
-        val backups = kotlin("DikcizBackups.kt")
+        // P3b: legacy-root exclusion lives in
+        // DikcizBackupV3.isLegacyIgnoredPath.
         assertTrue(
-            backups.contains(
-                "path.startsWith(\"scripts/\") || " +
-                    "path.startsWith(\"automation/\")",
+            DikcizBackupV3.isLegacyIgnoredPath("scripts/x.json"),
+        )
+        assertTrue(
+            DikcizBackupV3.isLegacyIgnoredPath(
+                "automation/x.json",
             ),
         )
     }
