@@ -226,6 +226,7 @@ class DikcizSequenceFindActTest {
                 sleep = {},
                 timeoutCode = "timeout",
             )
+        // detekt: precheck refusal is the asserted outcome
         } catch (expected: DikcizAutomationRequestException) {
             JSONObject().put("precheckError", expected.code)
         }

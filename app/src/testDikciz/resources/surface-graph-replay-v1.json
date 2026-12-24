@@ -1,0 +1,36 @@
+{
+  "agw83001": {
+    "codeCommit": "3b275a56",
+    "duplicatesPerReturnGraph": 7.246376811594203e-05,
+    "duplicatesPerReturnToday": 0.0018747444019553705,
+    "g14Pass": true,
+    "gateScope": "incomplete: G-14 overall, label check",
+    "labelsChecked": 200729,
+    "labelsWrong": 0,
+    "oneTapGraph": 0.6602661750137401,
+    "oneTapToday": 0.6627355705866869,
+    "pairedHalfWidth": 0.0034,
+    "pairedLower": -0.0059,
+    "pairedMean": -0.0025,
+    "seeds": "83001-83010",
+    "status": "spent, not to be rerun"
+  },
+  "dev81001": {
+    "codeCommit": "3b275a56",
+    "duplicatesPerReturnGraph": 0.0005640959386549974,
+    "duplicatesPerReturnToday": 0.001544282360176843,
+    "g14Pass": true,
+    "gateScope": "complete: G-1..G-14",
+    "labelsChecked": 196173,
+    "labelsWrong": 0,
+    "oneTapGraph": 0.6547494142532995,
+    "oneTapToday": 0.6557390427577662,
+    "pairedHalfWidth": 0.0035,
+    "pairedLower": -0.0045,
+    "pairedMean": -0.001,
+    "seeds": "81001-81010",
+    "status": "recorded"
+  },
+  "note": "AG-W2 graph follow replay. Constants frozen (1.5, 2.0, 15 minutes, 0.55; three trace families, 14 days, eight cells). DEV 81001-81010 complete gate recorded. Seeds 83001-83010 spent on an incomplete gate and never rerun. One new block 85001-85010 runs once under the complete gate (G-1..G-10, G-11 with graph and wait, G-12, G-13, G-14 overall and per surface, After labels, changes per return mean and maximum) on the integrated commit; its block is added with status spent after that run.",
+  "schema": 1
+}

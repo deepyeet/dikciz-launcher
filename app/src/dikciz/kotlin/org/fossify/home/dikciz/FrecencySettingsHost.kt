@@ -1162,6 +1162,8 @@ internal class FrecencySettingsHost(
                         }
                         val finished = try {
                             latch.await(2, TimeUnit.SECONDS)
+                        // detekt: interrupt means not finished;
+                        // reset reports incomplete, never success
                         } catch (_: InterruptedException) {
                             Thread.currentThread().interrupt()
                             false

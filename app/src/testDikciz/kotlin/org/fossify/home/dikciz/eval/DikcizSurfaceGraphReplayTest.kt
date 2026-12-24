@@ -14,11 +14,12 @@ import org.junit.Test
  * G-14 pooled and on both surfaces, changes per return
  * and "After {App}" label counts with/without graph
  * reported. Held-out seeds 83001-83010 were spent on
- * the incomplete gate (pooled G-14 + label parity);
- * the recorded aggregates cannot recompute the full
- * gate, so any further held-out run needs an E6 ruling
- * — this test stays property-gated and routine gates
- * must not set the property.
+ * the incomplete gate and are never rerun. E6 final
+ * ruling: one new block 85001-85010, run once under
+ * the complete gate on the integrated commit, behind
+ * the agw.graph.heldOut property; routine gates must
+ * not set it. G-11/G-12 are asserted in their own
+ * tests in the same run.
  */
 class DikcizSurfaceGraphReplayTest {
 
@@ -112,9 +113,42 @@ class DikcizSurfaceGraphReplayTest {
     }
 
     /**
-     * Seeds 83001-83010: spent once on the incomplete
-     * gate; do not rerun without an E6 ruling (B2).
-     * Property-gated so routine gates skip it.
+     * F8a ordinary record check: the spent incomplete
+     * block stays recorded and marked, and no code path
+     * in this test runs the old seeds.
+     */
+    @Test
+    fun replayRecordMarksSpentIncompleteBlock() {
+        val text = javaClass.classLoader
+            ?.getResourceAsStream("surface-graph-replay-v1.json")
+            ?.bufferedReader()?.readText()
+            ?: error("surface-graph-replay-v1.json missing")
+        val record = org.json.JSONObject(text)
+        val spent = record.getJSONObject("agw83001")
+        assertEquals("83001-83010", spent.getString("seeds"))
+        assertEquals(
+            "incomplete: G-14 overall, label check",
+            spent.getString("gateScope"),
+        )
+        assertEquals(
+            "spent, not to be rerun",
+            spent.getString("status"),
+        )
+        val dev = record.getJSONObject("dev81001")
+        assertEquals("81001-81010", dev.getString("seeds"))
+        for (block in listOf(spent, dev)) {
+            assertTrue(block.has("codeCommit"))
+            assertTrue(block.has("gateScope"))
+            assertTrue(block.has("status"))
+        }
+        // The only held-out range this test can run.
+        assertEquals(85001..85010, HELD_OUT_SEEDS)
+    }
+
+    /**
+     * Seeds 85001-85010: run once, complete gate, on
+     * the integrated commit. Property-gated so routine
+     * gates skip it (the one allowed skipped test).
      */
     @Test
     fun heldOutGraphGatesOnce() {
@@ -123,10 +157,14 @@ class DikcizSurfaceGraphReplayTest {
         )
         assertGraphGates(
             DikcizSurfaceSplits.runSplit(
-                "agw83001", 83001..83010,
+                "agw85001", HELD_OUT_SEEDS,
                 variantOptions = emptyMap(),
             ),
-            "agw83001",
+            "agw85001",
         )
+    }
+
+    companion object {
+        val HELD_OUT_SEEDS = 85001..85010
     }
 }
