@@ -2642,6 +2642,20 @@ internal fun DikcizHomeActivity.frecencyGetAutomation(): JSONObject {
             "newInstallBoostEnabled",
             configuration.newInstallBoostEnabled,
         )
+        // AG-W switches, always reported; stored JSON
+        // omits them while off.
+        .put(
+            "graphSearchEnabled",
+            configuration.graphSearchEnabled,
+        )
+        .put(
+            "queryPriorEnabled",
+            configuration.queryPriorEnabled,
+        )
+        .put(
+            "graphSurfacesEnabled",
+            configuration.graphSurfacesEnabled,
+        )
         .put(
             "frozen",
             DikcizFreeze.isFrozen(

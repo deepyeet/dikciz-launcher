@@ -25,6 +25,7 @@ import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIELD_COMPONENT_PACK
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIELD_ERROR_CLASS
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIELD_ERROR_SUMMARY
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIELD_REASON
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_GRAPH_WIRING
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.REASON_ACTIVITY_UNAVAILABLE
 
 /**
@@ -38,6 +39,12 @@ internal fun DikcizHomeActivity.pruneDisplayedPackage(packageName: String) {
     // Search inputs lose the package now, not when the
     // serial loader removal lands (AN-W1a).
     searchWiring.prunePackage(packageName)
+    // AG-W: uninstalled apps are removed from the graph
+    // and query memory at once (bare package = all
+    // profiles).
+    graphWiring.forget(
+        packageName, System.currentTimeMillis(),
+    )
     lastFrecencyScores = lastFrecencyScores - packageName
     lastFrecencyPins = lastFrecencyPins - packageName
     lastContextByPackage =
@@ -538,6 +545,7 @@ internal fun DikcizHomeActivity.launchExplicitComponent(
         recordLaunchEvent(
             component.packageName, source,
             rankShown = rankShown,
+            graphKey = component.flattenToString(),
         )
         dikcizLogger.info(
             EVENT_EXPLICIT_APP_LAUNCH_STARTED,
@@ -584,6 +592,7 @@ internal fun DikcizHomeActivity.launchExplicitComponent(
             recordLaunchEvent(
                 component.packageName, source,
                 rankShown = rankShown,
+                graphKey = component.flattenToString(),
             )
             return true
         }
@@ -914,4 +923,118 @@ internal fun DikcizHomeActivity.pushDrawerSearchInputs() {
     )
     appDrawer.catalogAliasesByPackage = catalog
     appDrawer.newInstallDecayByPackage = newInstall
+}
+
+/**
+ * AG-W wiring for this activity: graph + query memory
+ * on the serial graph executor, files at the filesDir
+ * root (P3b collector names), query key wrapped by
+ * the Android Keystore with no fallback.
+ */
+internal fun DikcizHomeActivity.createGraphWiring():
+    DikcizGraphWiring {
+    val appContext = applicationContext
+    return DikcizGraphWiring(
+        executor = graphExecutor,
+        files = FileGraphStoreFiles(appContext.filesDir),
+        keyProvider = KeystoreQueryKeyProvider(
+            appContext.filesDir,
+        ),
+        launcherPackage = packageName,
+        launchLog = { graphLaunchLogRecords() },
+        log = { message ->
+            dikcizLogger.info(
+                EVENT_GRAPH_WIRING,
+                mapOf(FIELD_REASON to message),
+            )
+        },
+    )
+}
+
+/**
+ * Bootstrap rows from the launcher's own launch log:
+ * package rows mapped to graph keys through the
+ * current catalogue (personal copy first), hidden /
+ * don't-learn / launcher / unmapped rows skipped. The
+ * log only ever held owner starts.
+ */
+internal fun DikcizHomeActivity.graphLaunchLogRecords():
+    List<GraphLaunchRecord> {
+    val frecency = homeConfiguration?.frecency
+    val keyByPackage = mutableMapOf<String, String>()
+    for (app in lastCatalogueSnapshot.orEmpty()) {
+        val existing = keyByPackage[app.packageName]
+        if (existing == null ||
+            app.userSerialNumber ==
+            AppTargetKey.PERSONAL_USER_SERIAL
+        ) {
+            keyByPackage[app.packageName] =
+                app.targetKey().serializedKey()
+        }
+    }
+    return DikcizLaunchEventLog.read(applicationContext)
+        .mapNotNull { event ->
+            if (event.packageName == packageName) {
+                return@mapNotNull null
+            }
+            if (frecency != null &&
+                (event.packageName in
+                    frecency.explicitHiddenPackages ||
+                    event.packageName in
+                    frecency.dontLearnPackages)
+            ) {
+                return@mapNotNull null
+            }
+            val key = keyByPackage[event.packageName]
+                ?: return@mapNotNull null
+            GraphLaunchRecord(
+                key, event.source,
+                event.timestampMilliseconds,
+            )
+        }
+}
+
+/**
+ * Push the current configuration into the graph wiring:
+ * switches, blocked set (explicit hidden + don't-learn;
+ * archived keeps its graph per §12.5 test 6 and is
+ * filtered from surfaces by the hidden set), Safe Mode,
+ * and forget/clear-picks for newly hidden, don't-learn,
+ * demoted or archived packages. Idempotent and ordered:
+ * everything enqueues on the graph executor before the
+ * caller's own graph call.
+ */
+internal fun DikcizHomeActivity.syncGraphWiring() {
+    val frecency = homeConfiguration?.frecency ?: return
+    val nowMs = System.currentTimeMillis()
+    graphWiring.setEnabled(!isSafeMode)
+    graphWiring.updateBlockedKeys(
+        frecency.explicitHiddenPackages +
+            frecency.dontLearnPackages,
+    )
+    graphWiring.applyFlags(
+        GraphFlags(
+            graphSearch = frecency.graphSearchEnabled,
+            queryPrior = frecency.queryPriorEnabled,
+            graphSurfaces = frecency.graphSurfacesEnabled,
+        ),
+        nowMs,
+    )
+    val previous = lastSyncedGraphFrecency
+    if (previous != null) {
+        val newlyBlocked =
+            (frecency.explicitHiddenPackages +
+                frecency.dontLearnPackages) -
+                (previous.explicitHiddenPackages +
+                    previous.dontLearnPackages)
+        newlyBlocked.forEach { graphWiring.forget(it, nowMs) }
+        val newlyDemoted = frecency.demotions.keys -
+            previous.demotions.keys
+        val newlyArchived = frecency.archivedPackages -
+            previous.archivedPackages
+        (newlyDemoted + newlyArchived).forEach {
+            graphWiring.clearPicks(it, nowMs)
+        }
+    }
+    lastSyncedGraphFrecency = frecency
 }

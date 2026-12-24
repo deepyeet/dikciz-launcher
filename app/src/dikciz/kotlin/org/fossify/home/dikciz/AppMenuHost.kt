@@ -592,6 +592,7 @@ internal fun DikcizHomeActivity.launchWorkAppFromUI(
             target.packageName, source,
             queryLength = queryLength,
             rankShown = rankShown,
+            graphKey = target.serializedKey(),
         )
     } else {
         Toast.makeText(

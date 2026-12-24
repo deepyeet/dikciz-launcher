@@ -151,6 +151,19 @@ internal class DikcizAppGraphEngine(
         prev1 = TailEntry(key, nowMs)
     }
 
+    /**
+     * End the session without recording (AG-W1): an
+     * automation start came in between, so the next owner
+     * start must not link across it. Edges are untouched.
+     */
+    fun endSession() {
+        prev1 = null
+        prev2 = null
+    }
+
+    /** Every admitted node key (snapshot construction). */
+    fun nodeKeys(): Set<String> = nodeLastSeenMs.keys.toSet()
+
     private fun addEdge(
         source: String,
         target: String,
@@ -420,6 +433,19 @@ internal class DikcizAppGraphEngine(
         val edge = outEdges[source]?.get(target) ?: return 0.0
         return decayed(edge.nextWeight, edge, nowMs)
     }
+
+    /**
+     * Decayed weight of the direct link anchor ->
+     * candidate (AG-W2 evidence). No damping, reading
+     * only. Two starts at full weight decay below 2.0
+     * at once, so an evidence gate of 2.0 always rests
+     * on at least three starts.
+     */
+    fun nextEvidence(
+        candidate: String,
+        anchor: String,
+        nowMs: Long,
+    ): Double = decayedNextWeight(anchor, candidate, nowMs)
 
     /** Decayed 2-hop weight `source -> target` (explain/tests). */
     fun decayedAfter2Weight(

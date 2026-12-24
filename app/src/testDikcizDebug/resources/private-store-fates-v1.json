@@ -139,7 +139,7 @@
       "location": "filesDir",
       "name": "app-graph-v1.json",
       "class": "HISTORY",
-      "note": "HISTORY class; file arrives with AG-W, name already referenced by backup v3"
+      "note": "HISTORY class; AG-W graph at filesDir root, named by backup v3 collector"
     },
     {
       "location": "filesDir/control",
@@ -521,19 +521,15 @@
     },
     {
       "location": "filesDir",
-      "name": "query-memory (AG-W, name TBD)",
+      "name": "query-prior-v1.json",
       "class": "OUT",
-      "future": true,
-      "reviewBy": "2027-06-30",
-      "note": "query prior buckets; pre-ruled OUT, rename this row when AG-W names the file"
+      "note": "AG-W1 query prior buckets; OUT, never exported"
     },
     {
       "location": "filesDir",
-      "name": "query-memory-salt (AG-W, name TBD)",
+      "name": "query-prior-key-v1.json",
       "class": "OUT",
-      "future": true,
-      "reviewBy": "2027-06-30",
-      "note": "query prior device salt; never leaves device, rename this row when AG-W names the store"
+      "note": "AG-W1 query key wrapped by Android Keystore; OUT, never exported"
     },
     {
       "location": "configTree/pages/widgets",
@@ -626,6 +622,12 @@
       "name": "history-manifest.json",
       "class": "OUT",
       "note": "pre-restore history presence manifest"
+    },
+    {
+      "location": "keystore",
+      "name": "dikciz-query-prior-wrap-v1",
+      "class": "OUT",
+      "note": "Android Keystore AES key wrapping query-prior-key-v1.json; device-bound, deleted with the switch off"
     }
   ],
   "notStores": [

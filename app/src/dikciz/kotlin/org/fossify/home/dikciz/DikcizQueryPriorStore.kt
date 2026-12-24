@@ -142,6 +142,81 @@ internal class DikcizQueryPriorStore(
             .coerceIn(0.0, 1.0)
     }
 
+    /**
+     * Affinities for the current [query] prefix, at most
+     * [MAX_TARGETS_PER_BUCKET] entries (AG-W1 snapshot:
+     * one hash, one bucket lookup per letter).
+     */
+    fun affinitiesFor(
+        query: String,
+        nowMs: Long,
+    ): Map<String, Double> {
+        if (!saltUsable || nowMs < 0L) return emptyMap()
+        val normalized = normalize(query)
+        if (normalized.length < MIN_PREFIX_LENGTH) {
+            return emptyMap()
+        }
+        val prefix = normalized.substring(
+            0, min(normalized.length, MAX_PREFIX_LENGTH),
+        )
+        return bucketAffinities(bucketHash(prefix), nowMs)
+    }
+
+    /**
+     * Immutable bucket-hash -> affinities copy for a
+     * search snapshot read off the owning thread. The
+     * caller hashes the typed prefix with the same salt
+     * (memory only) and looks up one bucket.
+     */
+    fun exportAffinities(
+        nowMs: Long,
+    ): Map<String, Map<String, Double>> {
+        if (!saltUsable || nowMs < 0L) return emptyMap()
+        val result = HashMap<String, Map<String, Double>>()
+        for (hash in buckets.keys) {
+            val affinities = bucketAffinities(hash, nowMs)
+            if (affinities.isNotEmpty()) result[hash] = affinities
+        }
+        return result
+    }
+
+    private fun bucketAffinities(
+        hash: String,
+        nowMs: Long,
+    ): Map<String, Double> {
+        val bucket = buckets[hash] ?: return emptyMap()
+        val total = bucket.entries.values.sumOf {
+            decayed(it, nowMs)
+        }
+        if (total < MIN_TOTAL_SUPPORT) return emptyMap()
+        val result = HashMap<String, Double>()
+        for ((target, entry) in bucket.entries) {
+            if (!isLearnable(target)) continue
+            val count = decayed(entry, nowMs)
+            if (count <= 0.0) continue
+            result[target] = (count /
+                max(MIN_SUPPORT, total + 1.0)).coerceIn(0.0, 1.0)
+        }
+        return result
+    }
+
+    /**
+     * Bucket hash for a raw [query], or null below the
+     * minimum prefix. Internal: the hash is only ever a
+     * map key in memory, never logged or serialized
+     * outside the store file itself.
+     */
+    fun bucketHashFor(query: String): String? {
+        if (!saltUsable) return null
+        val normalized = normalize(query)
+        if (normalized.length < MIN_PREFIX_LENGTH) return null
+        return bucketHash(
+            normalized.substring(
+                0, min(normalized.length, MAX_PREFIX_LENGTH),
+            ),
+        )
+    }
+
     /** Decayed pick count for a prefix/target (explain/tests). */
     fun decayedCount(
         query: String,

@@ -4173,6 +4173,89 @@ internal fun DikcizHomeActivity.showSettingsDialog(settingsBack: SettingsBack = 
             },
             panelRouteLayoutParameters(),
         )
+        // AG-W switches: same frecency fields MCP
+        // frecencyUpdate writes, default off. Turning
+        // both graph switches off deletes the graph;
+        // turning query memory off deletes it and its key
+        // (syncGraphWiring applies both).
+        addView(
+            createSettingsSwitchRow(
+                title = getString(
+                    R.string.dikciz_settings_graph_search,
+                ),
+                subtitle = getString(
+                    R.string
+                        .dikciz_settings_graph_search_subtitle,
+                ),
+                checked =
+                    configuration.frecency.graphSearchEnabled,
+                semanticID = "settings:graph-search",
+            ) { enabled ->
+                val saved = updateConfiguration { current ->
+                    current.copy(
+                        frecency = current.frecency.copy(
+                            graphSearchEnabled = enabled,
+                        ),
+                    )
+                }
+                if (saved) syncGraphWiring()
+                saved
+            },
+            panelRouteLayoutParameters(),
+        )
+        addView(
+            createSettingsSwitchRow(
+                title = getString(
+                    R.string.dikciz_settings_query_prior,
+                ),
+                subtitle = getString(
+                    R.string
+                        .dikciz_settings_query_prior_subtitle,
+                ),
+                checked =
+                    configuration.frecency.queryPriorEnabled,
+                semanticID = "settings:query-prior",
+            ) { enabled ->
+                val saved = updateConfiguration { current ->
+                    current.copy(
+                        frecency = current.frecency.copy(
+                            queryPriorEnabled = enabled,
+                        ),
+                    )
+                }
+                if (saved) syncGraphWiring()
+                saved
+            },
+            panelRouteLayoutParameters(),
+        )
+        addView(
+            createSettingsSwitchRow(
+                title = getString(
+                    R.string.dikciz_settings_graph_surfaces,
+                ),
+                subtitle = getString(
+                    R.string
+                        .dikciz_settings_graph_surfaces_subtitle,
+                ),
+                checked =
+                    configuration.frecency.graphSurfacesEnabled,
+                semanticID = "settings:graph-surfaces",
+            ) { enabled ->
+                val saved = updateConfiguration { current ->
+                    current.copy(
+                        frecency = current.frecency.copy(
+                            graphSurfacesEnabled = enabled,
+                        ),
+                    )
+                }
+                if (saved) {
+                    syncGraphWiring()
+                    refreshDock(userInitiated = true)
+                }
+                saved
+            },
+            panelRouteLayoutParameters(),
+        )
         addView(createSettingsSectionHeading(getString(R.string.dikciz_settings_themes)))
         addView(
             createSettingsNavRow(
