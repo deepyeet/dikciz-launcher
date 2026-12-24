@@ -280,6 +280,7 @@ class DikcizHomeActivity : Activity() {
     internal val automationViews = mutableMapOf<String, View>()
     internal var appActionSheetController: AppActionSheetController? = null
     internal var appMenuContextHolder: AppMenuHost? = null
+    internal var settingsHostHolder: FrecencySettingsHost? = null
     internal val cachedPageAutomationViews =
         mutableMapOf<String, MutableMap<String, View>>()
     internal val cachedPageCanvases = mutableMapOf<String, DikcizPageGridLayout>()
@@ -648,6 +649,7 @@ class DikcizHomeActivity : Activity() {
         DikcizLegacyChatCleanup.runOnce(applicationContext)
         setContentView(R.layout.activity_dikciz_home)
         bindViews()
+        restoreSettingsHostState(savedInstanceState)
         refreshSystemBackCallback()
         DikcizForegroundActivity.attach(application)
         DikcizBackups.attach(applicationContext)
@@ -914,6 +916,7 @@ class DikcizHomeActivity : Activity() {
         openRequestedDeviceAccessSetup()
         openRequestedPolicyConfirmation()
         openRequestedShortcutSurface()
+        openSettingsFromIntent(intent)
     }
 
     /**
@@ -1328,7 +1331,7 @@ class DikcizHomeActivity : Activity() {
         }
         mainHandler.post {
             if (!isFinishing && !isDestroyed) {
-                showPolicySettings(focusConfirmationId = confirmationId)
+                openPolicyConfirmation(confirmationId)
             }
         }
     }
@@ -2205,6 +2208,11 @@ class DikcizHomeActivity : Activity() {
         return super.dispatchTouchEvent(event)
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        saveSettingsHostState(outState)
+    }
+
     // Android 12 and earlier still dispatch Back through this override.
     @SuppressLint("GestureBackNavigation")
     @Deprecated("Android 13 and newer use the system Back callback.")
@@ -2217,6 +2225,7 @@ class DikcizHomeActivity : Activity() {
     }
 
     private fun handleLauncherBack(): Boolean {
+        if (settingsHostHolder?.back() == true) return true
         if (appDrawer.isOpen) {
             closeAppDrawer()
             return true
@@ -2291,7 +2300,7 @@ class DikcizHomeActivity : Activity() {
         // via closeAppDrawer) in one press instead of the IME
         // consuming the first press; at root, default priority
         // leaves IME/dialog Back behaviour untouched.
-        val overlay = appDrawer.isOpen ||
+        val overlay = settingsHostHolder?.isOpen == true || appDrawer.isOpen ||
             categoriesWidgetViews.values.any {
                 it.isExpanded && it.isShown
             }

@@ -4360,7 +4360,11 @@ internal fun DikcizHomeActivity.findAutomationView(command: DikcizAutomationComm
         return JSONObject().put(KEY_FOUND, false)
             .put(KEY_SEMANTIC_ID, "policy:redacted")
     }
-    val view = automationViewForSemanticID(semanticID, refreshProviderViews = true)
+    var view = automationViewForSemanticID(semanticID, refreshProviderViews = true)
+    if (view == null && settingsHostHolder?.reveal(semanticID) == true) {
+        // ST-5: the host navigated to the row's screen.
+        view = automationViewForSemanticID(semanticID, refreshProviderViews = true)
+    }
     if (view == null) {
         return JSONObject().put(KEY_FOUND, false).put(KEY_SEMANTIC_ID, semanticID)
     }
@@ -4380,6 +4384,26 @@ internal fun DikcizHomeActivity.tapAutomationView(command: DikcizAutomationComma
             ),
         )
         throw automationFailure(MESSAGE_SAFE_MODE_READ_ONLY)
+    }
+    if (automationViewForSemanticID(semanticID) == null) {
+        // ST-5: settings open, row on another screen — the host
+        // navigates and does what a tap on the row does, under
+        // the same gates checked above.
+        when (settingsHostHolder?.activate(semanticID)) {
+            RowResult.Activated -> {
+                dikcizLogger.debug(
+                    EVENT_AUTOMATION_TAPPED,
+                    mapOf(FIELD_SEMANTIC_ID to loggableSemanticID(semanticID)),
+                )
+                val node = automationViewForSemanticID(semanticID)
+                    ?.let { describeAutomationView(semanticID, it) }
+                    ?: JSONObject().put(KEY_SEMANTIC_ID, semanticID)
+                return JSONObject().put(KEY_NODE, node)
+            }
+            RowResult.RefusedSafeMode ->
+                throw automationFailure(MESSAGE_SAFE_MODE_READ_ONLY)
+            else -> Unit
+        }
     }
     val view = requireAutomationView(semanticID)
     val wasHandled = tapAutomationWidget(semanticID) || tapAutomationControl(view)
@@ -4479,6 +4503,9 @@ internal fun DikcizHomeActivity.longPressAutomationView(command: DikcizAutomatio
         )
     }
     requireRealOwnerTouchSemantic(semanticID)
+    if (automationViewForSemanticID(semanticID) == null) {
+        settingsHostHolder?.reveal(semanticID)
+    }
     val view = requireAutomationView(semanticID)
     val pageInsertionTarget = pageInsertionTargetForSemanticID(semanticID)
     if (pageInsertionTarget != null) {
@@ -4519,6 +4546,9 @@ internal fun DikcizHomeActivity.scrollAutomationPage(command: DikcizAutomationCo
 internal fun DikcizHomeActivity.scrollToAutomationView(command: DikcizAutomationCommand): JSONObject {
     val semanticID = command.request.getString(DikcizAutomationControlPlane.KEY_SEMANTIC_ID)
     requireRealOwnerTouchSemantic(semanticID)
+    if (automationViewForSemanticID(semanticID) == null) {
+        settingsHostHolder?.reveal(semanticID)
+    }
     val view = requireAutomationView(semanticID)
     DikcizOperationsActivity.current()?.let { it.scrollTo(view); return it.scrollState() }
     val setup = DikcizDeviceAccessActivity.current()
@@ -4552,6 +4582,9 @@ internal fun DikcizHomeActivity.setAutomationText(command: DikcizAutomationComma
     requireHiddenTapAuthority(semanticID)
     requireRealOwnerTouchSemantic(semanticID)
     val text = command.request.getString(DikcizAutomationControlPlane.KEY_TEXT)
+    if (automationViewForSemanticID(semanticID) == null) {
+        settingsHostHolder?.reveal(semanticID)
+    }
     val input = automationViewForSemanticID(semanticID) as? EditText
     if (input != null) {
         input.setText(text)
@@ -4896,7 +4929,9 @@ internal fun DikcizHomeActivity.launchAutomationApp(command: DikcizAutomationCom
 }
 
 internal fun DikcizHomeActivity.openAutomationSetupCommand(): JSONObject {
-    showAutomationSettings()
+    openSettingsHost(
+        SettingsScreenId.POWER_AUTOMATION, "settings:automation",
+    )
     dikcizLogger.info(EVENT_AUTOMATION_SETUP_OPENED)
     return JSONObject().put(KEY_OPENED, true)
 }

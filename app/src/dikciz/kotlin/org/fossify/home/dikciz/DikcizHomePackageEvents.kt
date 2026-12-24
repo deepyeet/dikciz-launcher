@@ -422,6 +422,7 @@ internal fun DikcizHomeActivity.notifyHtmlWidgetsPackageChange() {
  * a no-op: nothing is open yet.
  */
 internal fun DikcizHomeActivity.resetSurfacesForHomeReturn() {
+    settingsHostHolder?.closeFromHome()
     if (appDrawerInitialized() && appDrawer.isOpen) {
         closeAppDrawer()
     } else if (appDrawerInitialized()) {
