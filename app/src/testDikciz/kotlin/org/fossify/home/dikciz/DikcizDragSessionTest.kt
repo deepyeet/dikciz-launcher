@@ -69,6 +69,61 @@ class DikcizDragSessionTest {
     }
 
     @Test
+    fun transferHandsDragToNewOwnerWithoutFreeingSession() {
+        // P2.3 review B2: category tile lift. Exactly one
+        // drag throughout; the old cancel never runs, the
+        // new cancel runs exactly once, old ticket is stale.
+        val session = DikcizDragSession()
+        var categoryCancels = 0
+        var externalCancels = 0
+        val category = session.tryBegin(
+            DragOwner.CATEGORY_TILE, "widget",
+        ) { categoryCancels++ }!!
+        val external = session.transfer(
+            category, DragOwner.EXTERNAL_APP, "app",
+        ) { externalCancels++ }
+        assertNotNull(external)
+        assertEquals(DragOwner.EXTERNAL_APP, session.active)
+        assertEquals(0, categoryCancels)
+        // Nobody else can begin during the transferred drag.
+        assertNull(session.tryBegin(DragOwner.HOME_ITEM, "w") {})
+        // Stale category ticket cannot end or commit it.
+        session.end(category)
+        session.commitStarted(category)
+        assertEquals(DragOwner.EXTERNAL_APP, session.active)
+        assertTrue(!session.isCommitting)
+        session.cancelAll(DragCancelReason.SystemCancel)
+        assertEquals(0, categoryCancels)
+        assertEquals(1, externalCancels)
+        assertNull(session.active)
+    }
+
+    @Test
+    fun transferRefusedChangesNothing() {
+        val session = DikcizDragSession()
+        var cancels = 0
+        val ticket = session.tryBegin(
+            DragOwner.CATEGORY_TILE, "widget",
+        ) { cancels++ }!!
+        // Wrong ticket: refused, owner unchanged.
+        val other = DikcizDragSession()
+        val foreign = other.tryBegin(DragOwner.HOME_ITEM, "x") {}!!
+        assertNull(
+            session.transfer(foreign, DragOwner.EXTERNAL_APP, "app") {},
+        )
+        assertEquals(DragOwner.CATEGORY_TILE, session.active)
+        // Committing: refused, owner unchanged.
+        session.commitStarted(ticket)
+        assertNull(
+            session.transfer(ticket, DragOwner.EXTERNAL_APP, "app") {},
+        )
+        assertEquals(DragOwner.CATEGORY_TILE, session.active)
+        session.end(ticket)
+        assertEquals(0, cancels)
+        assertNull(session.active)
+    }
+
+    @Test
     fun staleTicketDoesNothing() {
         val session = DikcizDragSession()
         val first = session.tryBegin(DragOwner.HOME_ITEM, "a") {}!!

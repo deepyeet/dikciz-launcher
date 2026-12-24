@@ -9775,6 +9775,10 @@ class DikcizHomeActivity : Activity() {
                         surface = InteractionSurface.CategoryTile,
                         rawX = rawX,
                         rawY = rawY,
+                        // The tile drag holds the session;
+                        // transfer it (P2.3 review B2) or the
+                        // lift can never begin.
+                        transferSession = true,
                     )
                 }
             }

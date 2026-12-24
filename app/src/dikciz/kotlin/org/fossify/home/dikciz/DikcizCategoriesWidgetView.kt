@@ -128,7 +128,14 @@ internal class DikcizCategoriesWidgetView(context: Context) :
     var onDragSessionBegin: (() -> Boolean)? = null
     var onDragSessionEnd: (() -> Unit)? = null
 
-    /** Top-edge lift to Home (P2.3-T4b); true takes over. */
+    /**
+     * Top-edge lift to Home (P2.3-T4b); true takes over.
+     * Taking over includes the drag session: the host
+     * transfers the tile's ticket to the Home drag
+     * (P2.3 review B2), so this view must not end the
+     * session after a successful lift. False leaves the
+     * tile drag (and its session) exactly as it was.
+     */
     var onLiftToHome: ((DikcizCategoryTileEntry, Float, Float) -> Boolean)? = null
     var onRendered: () -> Unit = {}
     var onExpandedChanged: () -> Unit = {}
@@ -1014,6 +1021,11 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         // Cleared on the next down.
         var cancelled = false
         var sessionHeld = false
+        // A refused lift (blocked state) must not retry on
+        // every MOVE at the top edge — that spams the
+        // blocked notice. Re-arm only after the finger
+        // leaves the lift zone.
+        var liftRefused = false
         var highlighted: DropTarget? = null
 
         fun clearHighlight() {
@@ -1058,6 +1070,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                     armed = false
                     dragging = false
                     cancelled = false
+                    liftRefused = false
                     false
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -1080,24 +1093,32 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                     if (dragging && onLiftToHome != null) {
                         val location = IntArray(2)
                         getLocationOnScreen(location)
-                        if (event.rawY < location[1] + dp(24) &&
-                            onLiftToHome?.invoke(entry, event.rawX, event.rawY) == true
-                        ) {
-                            // Home owns the drag now; this tile
-                            // commits nothing (DR-1).
-                            view.translationX = 0f
-                            view.translationY = 0f
-                            view.alpha = 1f
-                            clearHighlight()
-                            armed = false
-                            dragging = false
-                            cancelled = true
-                            if (sessionHeld) {
+                        val inLiftZone =
+                            event.rawY < location[1] + dp(24)
+                        if (!inLiftZone) {
+                            liftRefused = false
+                        } else if (!liftRefused) {
+                            if (onLiftToHome?.invoke(
+                                    entry, event.rawX, event.rawY,
+                                ) == true
+                            ) {
+                                // Home owns the drag now,
+                                // session included (transferred,
+                                // P2.3 review B2); this tile
+                                // commits nothing (DR-1) and
+                                // must not end the session.
+                                view.translationX = 0f
+                                view.translationY = 0f
+                                view.alpha = 1f
+                                clearHighlight()
+                                armed = false
+                                dragging = false
+                                cancelled = true
                                 sessionHeld = false
-                                onDragSessionEnd?.invoke()
+                                parent?.requestDisallowInterceptTouchEvent(false)
+                                return@setOnTouchListener true
                             }
-                            parent?.requestDisallowInterceptTouchEvent(false)
-                            return@setOnTouchListener true
+                            liftRefused = true
                         }
                     }
                     if (dragging) {

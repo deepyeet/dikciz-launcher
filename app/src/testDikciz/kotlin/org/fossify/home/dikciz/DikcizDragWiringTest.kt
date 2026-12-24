@@ -102,4 +102,31 @@ class DikcizDragWiringTest {
         assertTrue(update.contains("previewPageID"))
         assertTrue(update.contains("DikcizGridLayoutEngine.place"))
     }
+
+    @Test
+    fun categoryLiftTransfersSessionAndDoesNotEndIt() {
+        // B2: the lift transfers the tile's session ticket
+        // to the external drag; the tile view must not end
+        // the session after a successful lift, and a
+        // refused lift latches instead of spamming notices.
+        val activity = source("DikcizHomeActivity.kt")
+        assertTrue(activity.contains("transferSession = true"))
+        val categories = source("DikcizCategoriesWidgetView.kt")
+        val lift = categories.substring(
+            categories.indexOf("inLiftZone"),
+        )
+        val liftBlock = lift.substring(
+            0, lift.indexOf("if (dragging) {"),
+        )
+        assertTrue(liftBlock.contains("sessionHeld = false"))
+        assertTrue(
+            "lift must not end the transferred session",
+            !liftBlock.contains("onDragSessionEnd"),
+        )
+        assertTrue(categories.contains("liftRefused"))
+        val begin = functionBody(
+            "DikcizDragController.kt", "beginExternalDrag",
+        )
+        assertTrue(begin.contains("transferDragSession"))
+    }
 }

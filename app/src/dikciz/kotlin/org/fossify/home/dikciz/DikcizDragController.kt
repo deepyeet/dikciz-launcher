@@ -348,6 +348,11 @@ internal fun DikcizHomeActivity.beginExternalDrag(
     rawY: Float,
     shortcutId: String? = null,
     shortcutLabel: String? = null,
+    // Category lift (P2.3 review B2): the tile drag already
+    // holds the session; transfer it instead of asking for
+    // a second ticket that can never be granted. A refusal
+    // before the transfer leaves the tile drag untouched.
+    transferSession: Boolean = false,
 ): Boolean {
     if (dragState.externalDrag != null) return false
     dragBlockedState()?.let { blocked ->
@@ -363,11 +368,18 @@ internal fun DikcizHomeActivity.beginExternalDrag(
         surface = surface,
         edgeTracker = DikcizEdgeHoverTracker(dragTuning()),
     )
-    if (!beginDragSession(
+    val sessionBegun = if (transferSession) {
+        transferDragSession(
             DragOwner.EXTERNAL_APP,
             application.targetKey().serializedKey(),
         ) { cancelExternalDrag() }
-    ) {
+    } else {
+        beginDragSession(
+            DragOwner.EXTERNAL_APP,
+            application.targetKey().serializedKey(),
+        ) { cancelExternalDrag() }
+    }
+    if (!sessionBegun) {
         return false
     }
     dragState.externalDrag = drag

@@ -136,3 +136,22 @@ internal fun DikcizHomeActivity.endDragSession() {
     dragState.externalTicket?.let(dragState.session::end)
     dragState.externalTicket = null
 }
+
+/**
+ * Transfers the session held in the external slot (e.g. a
+ * category tile drag) to a new owner in the same slot
+ * (P2.3 review B2). False changes nothing: the current
+ * owner keeps dragging.
+ */
+internal fun DikcizHomeActivity.transferDragSession(
+    owner: DragOwner,
+    itemId: String,
+    onCancel: (DragCancelReason) -> Unit = {},
+): Boolean {
+    val current = dragState.externalTicket ?: return false
+    val next = dragState.session.transfer(
+        current, owner, itemId, onCancel,
+    ) ?: return false
+    dragState.externalTicket = next
+    return true
+}

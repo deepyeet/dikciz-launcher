@@ -79,6 +79,30 @@ internal class DikcizDragSession {
     }
 
     /**
+     * Hands the drag from [ticket]'s owner to a new owner
+     * without ever freeing the session (P2.3 review B2:
+     * category tile lift to Home). The old ticket goes
+     * stale, the old cancel callback is discarded without
+     * running, and exactly one drag exists throughout.
+     * Returns the new ticket, or null — changing nothing —
+     * when [ticket] is not current or a drop is committing.
+     */
+    fun transfer(
+        ticket: Ticket,
+        owner: DragOwner,
+        itemId: String,
+        onCancel: (DragCancelReason) -> Unit,
+    ): Ticket? {
+        if (current !== ticket || committing) {
+            return null
+        }
+        val next = Ticket(owner, itemId, ++nextGeneration)
+        current = next
+        this.onCancel = onCancel
+        return next
+    }
+
+    /**
      * The drop is being saved; no new drag until [end].
      * Only the current ticket may commit.
      */
