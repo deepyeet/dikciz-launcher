@@ -345,6 +345,9 @@ class SettingsHostTest {
         )
         listOf(
             "settings:item:suggestions",
+            "settings:item:graph-search",
+            "settings:item:query-memory",
+            "settings:item:graph-surfaces",
             "settings:item:group-auto-sort",
             "settings:item:dock-labels",
             "settings:item:dock-count",

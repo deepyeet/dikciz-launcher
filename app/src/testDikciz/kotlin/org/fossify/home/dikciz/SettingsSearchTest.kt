@@ -68,8 +68,23 @@ class SettingsSearchTest {
         assertEquals(
             "settings:item:gesture-swipe-up", topId("swipe"),
         )
+        // F2 collision, changed on purpose: the AG-W
+        // title begins with "Learn", so it wins "learn";
+        // "What Frecency learned" stays in the first 3.
         assertEquals(
-            "settings:screen:learned", topId("learn"),
+            "settings:item:graph-search", topId("learn"),
+        )
+        assertTrue(
+            SettingsSearch.search("learn", indexed())
+                .take(3)
+                .any { it.rowId == "settings:screen:learned" },
+        )
+        assertTrue(
+            SettingsSearch.search("taskbar", indexed())
+                .take(3)
+                .any {
+                    it.rowId == "settings:item:graph-surfaces"
+                },
         )
         assertTrue(SettingsSearch.search("zzzz", indexed()).isEmpty())
         assertTrue(SettingsSearch.search("", indexed()).isEmpty())
@@ -90,6 +105,70 @@ class SettingsSearchTest {
                 hits.take(3).any { it.rowId == row.rowId },
             )
         }
+    }
+
+    @Test
+    fun agwRowsExactTextsAndNoOldDialogRows() {
+        // F2 / E6-FINAL-RULINGS section 2.1 exact texts;
+        // old dialog semantic IDs are gone (IF-08).
+        val texts = stringTexts()
+        fun textOf(rowId: String): String {
+            val row = SettingsRegistry.byId(rowId)
+                ?: error("missing $rowId")
+            assertTrue(rowId, row.guarded)
+            assertEquals(RowKind.SWITCH, row.kind)
+            return texts[row.summary] ?: error("no summary")
+        }
+        assertEquals(
+            "Search uses what you usually open next. " +
+                "What it learns is included in backups " +
+                "with usage history. To delete it from " +
+                "this phone, turn off this switch and " +
+                "“Use this in the taskbar and " +
+                "Frequent”. Turning this switch on " +
+                "again rebuilds it from your launch " +
+                "history.",
+            textOf("settings:item:graph-search"),
+        )
+        assertEquals(
+            "Only on this phone, never in a backup. " +
+                "Turning it off deletes it.",
+            textOf("settings:item:query-memory"),
+        )
+        assertEquals(
+            "The taskbar and Frequent use what you " +
+                "usually open next. Works without the " +
+                "switch for search. What it learns is " +
+                "included in backups with usage " +
+                "history. To delete it from this " +
+                "phone, turn off this switch and " +
+                "“Learn which apps follow each " +
+                "other”. On its own, this switch " +
+                "starts empty and learns as you go.",
+            textOf("settings:item:graph-surfaces"),
+        )
+        listOf(
+            "settings:graph-search",
+            "settings:query-prior",
+            "settings:graph-surfaces",
+        ).forEach { id ->
+            assertTrue(id, SettingsRegistry.byId(id) == null)
+        }
+        // IF-10 / IF-07 texts.
+        val fullAccess = SettingsRegistry
+            .byId("settings:automation:full-access")
+        assertEquals(
+            "Includes finding and tapping things " +
+                "in other apps.",
+            texts[fullAccess?.summary],
+        )
+        val dynamic = SettingsRegistry
+            .byId("settings:item:dynamic-frequent")
+        assertEquals(
+            "Long-press the Frequent widget and " +
+                "choose Edit",
+            texts[dynamic?.summary],
+        )
     }
 
     @Test

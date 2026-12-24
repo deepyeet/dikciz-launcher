@@ -141,6 +141,7 @@ internal object SettingsRegistry {
         @StringRes title: Int,
         @StringRes summary: Int?,
         configKey: String,
+        guarded: Boolean = false,
     ) = SettingsRow(
         id = id,
         screen = screen,
@@ -148,6 +149,7 @@ internal object SettingsRegistry {
         title = title,
         summary = summary,
         kind = RowKind.SWITCH,
+        guarded = guarded,
         configKey = configKey,
     )
 
@@ -334,6 +336,36 @@ internal object SettingsRegistry {
             title = R.string.dikciz_settings_usage_access,
             summary = R.string.dikciz_settings_usage_access_subtitle,
             kind = RowKind.CHOICE,
+            guarded = true,
+        ),
+        // AG-W learning switches (F2, IF-08/IF-09):
+        // exactly one row per key, guarded, configKey so
+        // automation needs config-write authority.
+        switchRow(
+            "settings:item:graph-search",
+            SettingsScreenId.SEARCH_PREDICTIONS,
+            R.string.dikciz_settings_section_ranking,
+            R.string.dikciz_settings_graph_search,
+            R.string.dikciz_settings_graph_search_subtitle,
+            "frecency.graphSearchEnabled",
+            guarded = true,
+        ),
+        switchRow(
+            "settings:item:query-memory",
+            SettingsScreenId.SEARCH_PREDICTIONS,
+            R.string.dikciz_settings_section_ranking,
+            R.string.dikciz_settings_query_prior,
+            R.string.dikciz_settings_query_prior_subtitle,
+            "frecency.queryPriorEnabled",
+            guarded = true,
+        ),
+        switchRow(
+            "settings:item:graph-surfaces",
+            SettingsScreenId.SEARCH_PREDICTIONS,
+            R.string.dikciz_settings_section_ranking,
+            R.string.dikciz_settings_graph_surfaces,
+            R.string.dikciz_settings_graph_surfaces_subtitle,
+            "frecency.graphSurfacesEnabled",
             guarded = true,
         ),
         SettingsRow(
@@ -556,6 +588,7 @@ internal object SettingsRegistry {
             SettingsScreenId.POWER_AUTOMATION,
             R.string.dikciz_settings_section_access,
             R.string.dikciz_automation_full_access_setup,
+            R.string.dikciz_settings_full_access_subtitle,
             guarded = true,
         ),
         dialogRow(

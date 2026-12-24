@@ -51,6 +51,12 @@ internal object SettingsKeywords {
         "settings:item:reset-learned" to "forget clear history learn",
         "settings:item:usage-access" to "usage access permission recency",
         "settings:item:dynamic-frequent" to "frequent dynamic widget",
+        "settings:item:graph-search" to
+            "learn next follow predict order history",
+        "settings:item:query-memory" to
+            "learn picks remember typed history",
+        "settings:item:graph-surfaces" to
+            "taskbar dock Frequent suggestions after",
         "settings:item:undo" to "undo revert restore layout",
         "settings:item:crash-report" to "crash report bug share",
         "settings:item:signing-cert" to "signing certificate sha fingerprint",

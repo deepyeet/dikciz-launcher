@@ -45,6 +45,7 @@
     <string name="dikciz_settings_row_grid_subtitle">Columns, rows and spacing for every page</string>
     <string name="dikciz_settings_row_automation_access">Automation access</string>
     <string name="dikciz_settings_row_automation_access_subtitle">Grants and system access for automation</string>
+    <string name="dikciz_settings_full_access_subtitle">Includes finding and tapping things in other apps.</string>
     <string name="dikciz_settings_row_remote_auth">Remote access</string>
     <string name="dikciz_settings_row_control_ports">Control ports</string>
     <string name="dikciz_settings_row_tsnet">Tsnet</string>
@@ -87,7 +88,7 @@
     <string name="dikciz_settings_usage_access_granted">Usage access is on</string>
     <string name="dikciz_settings_usage_access_off">Usage access is off. Tap to open Android settings.</string>
     <string name="dikciz_settings_dynamic_frequent">Dynamic Frequent widget</string>
-    <string name="dikciz_settings_dynamic_frequent_subtitle">Each Frequent widget has its own dynamic switch in its widget settings</string>
+    <string name="dikciz_settings_dynamic_frequent_subtitle">Long-press the Frequent widget and choose Edit</string>
     <string name="dikciz_settings_learned_pinned">Pinned apps</string>
     <string name="dikciz_settings_learned_demoted">Demoted apps</string>
     <string name="dikciz_settings_learned_not_learned">Not learned from</string>

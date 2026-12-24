@@ -550,6 +550,12 @@ internal class FrecencySettingsHost(
             configuration.frecency.unlockPageAutoSelect
         "frecency.dockVariableSlotEnabled" ->
             configuration.frecency.dockVariableSlotEnabled
+        "frecency.graphSearchEnabled" ->
+            configuration.frecency.graphSearchEnabled
+        "frecency.queryPriorEnabled" ->
+            configuration.frecency.queryPriorEnabled
+        "frecency.graphSurfacesEnabled" ->
+            configuration.frecency.graphSurfacesEnabled
         else -> false
     }
 
@@ -636,6 +642,21 @@ internal class FrecencySettingsHost(
                         dockVariableSlotEnabled = enabled,
                     ),
                 )
+                "frecency.graphSearchEnabled" -> current.copy(
+                    frecency = current.frecency.copy(
+                        graphSearchEnabled = enabled,
+                    ),
+                )
+                "frecency.queryPriorEnabled" -> current.copy(
+                    frecency = current.frecency.copy(
+                        queryPriorEnabled = enabled,
+                    ),
+                )
+                "frecency.graphSurfacesEnabled" -> current.copy(
+                    frecency = current.frecency.copy(
+                        graphSurfacesEnabled = enabled,
+                    ),
+                )
                 else -> current
             }
         }
@@ -653,6 +674,17 @@ internal class FrecencySettingsHost(
                 "frecency.catalogAliasesEnabled" -> {
                     activity.pushDrawerSearchInputs()
                     activity.pushCategoriesSearchInputs()
+                }
+                // AG-W: same apply path as MCP/undo —
+                // syncGraphWiring reconciles files/RAM
+                // (both graph switches off deletes the
+                // graph; query off deletes memory + key).
+                "frecency.graphSearchEnabled",
+                "frecency.queryPriorEnabled",
+                -> activity.syncGraphWiring()
+                "frecency.graphSurfacesEnabled" -> {
+                    activity.syncGraphWiring()
+                    activity.refreshDock(userInitiated = true)
                 }
             }
         }
