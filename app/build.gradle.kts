@@ -8,6 +8,7 @@ plugins {
     alias(libs.plugins.android)
     alias(libs.plugins.ksp)
     alias(libs.plugins.detekt)
+    alias(libs.plugins.kover)
 }
 
 val keystorePropertiesFile: File = rootProject.file("keystore.properties")
@@ -270,6 +271,20 @@ tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     )) {
         System.getProperty(name)?.let { value ->
             systemProperty(name, value)
+        }
+    }
+}
+
+// 5A.3: coverage reports only. No verify rules / thresholds: a
+// coverage floor is a separate owner decision, not a tooling
+// side effect. Reports: ./gradlew :app:koverHtmlReportDikcizDebug
+// (and koverXmlReportDikcizDebug). Kover instruments JVM unit
+// tests only; it adds no APK runtime dependency.
+kover {
+    reports {
+        total {
+            html { onCheck = false }
+            xml { onCheck = false }
         }
     }
 }
