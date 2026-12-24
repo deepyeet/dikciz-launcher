@@ -796,6 +796,56 @@ internal object DikcizAccessibilityAutomation {
     }
 
     /**
+     * PA3 compact accessibility snapshot: the same capture walk,
+     * cap and redaction as [snapshot] for the same caller (CS-1),
+     * rendered capped with no field content. The full JSON is
+     * built and discarded; only the collected nodes render.
+     */
+    @Synchronized
+    fun compactSnapshot(
+        redactDock: Boolean = !DikcizActorPipeline.mayReadUsage(DikcizActorContext.current()),
+        redactAgentCards: Boolean =
+            !DikcizActorPipeline.mayReadAgentCardsOnScreen(
+                DikcizActorContext.current(),
+            ),
+        redactHidden: Boolean =
+            !DikcizActorPipeline.maySeeHidden(DikcizActorContext.current()),
+        actor: DikcizActor? = DikcizActorContext.current(),
+        sinceFingerprint: String? = null,
+    ): JSONObject {
+        DikcizPrivileged.requireAccessibility(actor)
+        val activeService = requireService()
+        val root = activeService.rootInActiveWindow
+            ?: throw DikcizAccessibilityAutomationException(
+                ERROR_WINDOW_UNAVAILABLE,
+                MESSAGE_WINDOW_UNAVAILABLE,
+            )
+        pruneExpiredSnapshots()
+        if (snapshots.size >= MAXIMUM_SNAPSHOT_COUNT) {
+            throw DikcizAccessibilityAutomationException(
+                ERROR_SNAPSHOT_LIMIT,
+                MESSAGE_SNAPSHOT_LIMIT,
+            )
+        }
+        val collected = mutableListOf<SnapshotNode>()
+        val full = captureSnapshot(
+            root, redactDock, redactAgentCards, redactHidden, collected,
+        )
+        val windowTitle = runCatching {
+            activeService.windows
+                .firstOrNull { it.id == root.windowId }
+                ?.title?.toString()
+        }.getOrNull()?.ifEmpty { null }
+        return DikcizCompactSnapshot.render(
+            app = root.packageName?.toString()?.ifEmpty { null },
+            window = windowTitle,
+            nodes = collected,
+            sourceComplete = !full.optBoolean(KEY_TRUNCATED),
+            sinceFingerprint = sinceFingerprint,
+        )
+    }
+
+    /**
      * Display screenshot. With [maskDock] the dock row's pixels are
      * painted out when a Frecency window is foreground, so a
      * screenshot holder without usage authority cannot read the
@@ -1555,6 +1605,7 @@ internal object DikcizAccessibilityAutomation {
         redactDock: Boolean,
         redactAgentCards: Boolean,
         redactHidden: Boolean,
+        collect: MutableList<SnapshotNode>? = null,
     ): JSONObject {
         val hiddenTexts = if (redactHidden &&
             isDikcizPackage(root.packageName?.toString())
@@ -1644,17 +1695,22 @@ internal object DikcizAccessibilityAutomation {
             ) {
                 isFiltered = true
             }
-            nodes.put(
-                pending.node.toDocument(
-                    pending.id,
-                    dockRedacted || agentCardsRedacted || hiddenRedacted,
+            val redacted =
+                dockRedacted || agentCardsRedacted || hiddenRedacted
+            collect?.add(
+                pending.node.toSnapshotNode(
+                    index = nodes.length(),
+                    parent = pending.parentIndex,
+                    redacted = redacted,
                 ),
             )
+            nodes.put(pending.node.toDocument(pending.id, redacted))
             nodeFingerprints[pending.id] = pending.node.fingerprint()
             if (pending.depth == MAXIMUM_NODE_DEPTH) {
                 isTruncated = isTruncated || pending.node.childCount > NO_CHILDREN
                 continue
             }
+            val currentIndex = nodes.length() - 1
             repeat(pending.node.childCount) { index ->
                 val child = pending.node.getChild(index) ?: return@repeat
                 queue.add(
@@ -1665,6 +1721,7 @@ internal object DikcizAccessibilityAutomation {
                         dockRedacted,
                         agentCardsRedacted,
                         hiddenRedacted,
+                        parentIndex = currentIndex,
                     ),
                 )
             }
@@ -1769,6 +1826,47 @@ internal object DikcizAccessibilityAutomation {
     private fun pruneExpiredSnapshots() {
         val now = SystemClock.elapsedRealtime()
         snapshots.entries.removeIf { entry -> entry.value.expiresAtElapsedMilliseconds < now }
+    }
+
+    /**
+     * Compact/find-act node view of one captured node. Redacted
+     * and password nodes are sensitive and carry no text or
+     * description; a non-sensitive field's text is carried only
+     * so the pure layer can derive hasText -- it is never
+     * rendered, hashed or matched.
+     */
+    private fun AccessibilityNodeInfo.toSnapshotNode(
+        index: Int,
+        parent: Int?,
+        redacted: Boolean,
+    ): SnapshotNode {
+        val sensitive = redacted || isPassword
+        return SnapshotNode(
+            index = index,
+            parent = parent,
+            semanticId = null,
+            viewId = viewIdResourceName,
+            className = className?.toString(),
+            text = if (sensitive) null else text?.toString(),
+            contentDescription = if (redacted) {
+                null
+            } else {
+                contentDescription?.toString()
+            },
+            hint = hintText?.toString(),
+            showingHint = isShowingHintText,
+            clickable = isClickable,
+            longClickable = isLongClickable,
+            editable = isEditable,
+            scrollable = isScrollable,
+            checkable = isCheckable,
+            enabled = isEnabled,
+            checked = isChecked,
+            selected = isSelected,
+            focused = isFocused,
+            sensitive = sensitive,
+            visible = isVisibleToUser,
+        )
     }
 
     private fun AccessibilityNodeInfo.toDocument(
@@ -1964,6 +2062,7 @@ internal object DikcizAccessibilityAutomation {
         val dockRedacted: Boolean = false,
         val agentCardsRedacted: Boolean = false,
         val hiddenRedacted: Boolean = false,
+        val parentIndex: Int? = null,
     )
 
     private data class AccessibilitySnapshotDescriptor(

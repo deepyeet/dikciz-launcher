@@ -499,6 +499,50 @@ internal fun DikcizHomeActivity.describeAutomationView(semanticID: String, view:
         )
 }
 
+/**
+ * PA3 compact semantic snapshot: rendered from the finished,
+ * redacted full snapshot for this caller (CS-1), window = page
+ * ID. Without compact the handler above is byte-identical to
+ * before (CS-2).
+ */
+internal fun DikcizHomeActivity.compactSemanticSnapshot(
+    command: DikcizAutomationCommand,
+): JSONObject {
+    val (_, since) = DikcizCompactSnapshot.validateArgs(command.request)
+    val full = automationSnapshot()
+    val window = full.optString(KEY_SELECTED_PAGE_ID)
+        .ifEmpty { full.optString(KEY_SCREEN) }
+        .ifEmpty { null }
+    return DikcizCompactSnapshot.render(
+        app = packageName,
+        window = window,
+        nodes = DikcizCompactSnapshot.semanticNodes(full),
+        sourceComplete = true,
+        sinceFingerprint = since,
+    )
+}
+
+/** PA3 compact accessibility snapshot; same gates as full. */
+internal fun DikcizHomeActivity.compactAccessibilitySnapshot(
+    command: DikcizAutomationCommand,
+): JSONObject {
+    val (_, since) = DikcizCompactSnapshot.validateArgs(command.request)
+    return try {
+        DikcizAccessibilityAutomation.compactSnapshot(
+            redactDock = !actorMayReadUsage(),
+            redactAgentCards = !actorMayReadAgentCardsOnScreen(),
+            redactHidden = !actorMaySeeHidden(),
+            sinceFingerprint = since,
+        )
+    } catch (exception: DikcizAccessibilityAutomationException) {
+        throw DikcizAutomationRequestException(
+            exception.code,
+            exception.message.orEmpty(),
+            cause = exception,
+        )
+    }
+}
+
 internal fun DikcizHomeActivity.executeAutomationCommand(command: DikcizAutomationCommand): JSONObject {
     if (isSafeMode && command.type != DikcizAutomationControlPlane.TYPE_TAP &&
         DikcizCommandRegistry.cellFor(
@@ -552,11 +596,26 @@ internal fun DikcizHomeActivity.executeAutomationCommand(command: DikcizAutomati
                 command.request.optBoolean(DikcizAutomationControlPlane.KEY_SAFE_MODE),
             )
             .put(DikcizDeviceInspection.KEY_INSTANCE_ID, DikcizControlPlaneRuntime.runtimeInstanceId)
-        DikcizAutomationControlPlane.TYPE_ACCESSIBILITY_SNAPSHOT -> accessibilitySnapshot()
+        DikcizAutomationControlPlane.TYPE_ACCESSIBILITY_SNAPSHOT ->
+            if (command.request.optBoolean(
+                    DikcizAutomationControlPlane.KEY_COMPACT,
+                )
+            ) {
+                compactAccessibilitySnapshot(command)
+            } else {
+                accessibilitySnapshot()
+            }
         DikcizAutomationControlPlane.TYPE_ACCESSIBILITY_ACTION -> accessibilityAction(command)
-        DikcizAutomationControlPlane.TYPE_SNAPSHOT,
-        DikcizAutomationControlPlane.TYPE_UI_DUMP,
-        -> automationSnapshot()
+        DikcizAutomationControlPlane.TYPE_SNAPSHOT ->
+            if (command.request.optBoolean(
+                    DikcizAutomationControlPlane.KEY_COMPACT,
+                )
+            ) {
+                compactSemanticSnapshot(command)
+            } else {
+                automationSnapshot()
+            }
+        DikcizAutomationControlPlane.TYPE_UI_DUMP -> automationSnapshot()
 
         DikcizAutomationControlPlane.TYPE_CONFIG_GET -> automationConfigurationDocument()
         DikcizAutomationControlPlane.TYPE_AUTOMATION_STATUS -> {

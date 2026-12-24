@@ -647,4 +647,60 @@ class DikcizCompactSnapshotTest {
             elementsOf(answer).any { it.optString("role") == "field" },
         )
     }
+
+    @Test
+    fun projectionAndAckKeepTruncationScalars() {
+        // IF-06: _fields/_ack must never drop these.
+        val result = JSONObject()
+            .put("compact", true)
+            .put("truncated", true)
+            .put("omitted", 14)
+            .put("sourceTruncated", true)
+            .put("sensitiveOmitted", true)
+            .put("status", "ambiguous")
+            .put("acted", false)
+            .put("checkpoints", 2)
+            .put("lastActionVerified", false)
+            .put("elements", JSONArray())
+        val projected = DikcizFieldProjection.project(
+            result, listOf("compact"),
+        )
+        for (key in listOf(
+            "truncated", "omitted", "sourceTruncated",
+            "sensitiveOmitted", "status", "acted",
+            "checkpoints", "lastActionVerified",
+        )) {
+            assertTrue("projected keeps $key", projected.has(key))
+        }
+        val ack = DikcizSlimAck.slim(result)
+        val fields = ack.getJSONObject("fields")
+        for (key in listOf(
+            "truncated", "omitted", "sourceTruncated",
+            "sensitiveOmitted", "status", "acted",
+            "checkpoints", "lastActionVerified",
+        )) {
+            assertTrue("ack keeps $key", fields.has(key))
+        }
+    }
+
+    @Test
+    fun compactArgsAreOptionalKeysOnBothSnapshots() {
+        for (type in listOf(
+            DikcizAutomationControlPlane.TYPE_SNAPSHOT,
+            DikcizAutomationControlPlane.TYPE_ACCESSIBILITY_SNAPSHOT,
+        )) {
+            val allowed = DikcizAutomationControlPlane.COMMAND_KEYS
+                .getValue(type)
+            assertTrue(allowed.contains("compact"))
+            assertTrue(allowed.contains("sinceFingerprint"))
+            val required = DikcizAutomationControlPlane
+                .COMMAND_REQUIRED_KEYS.getValue(type)
+            assertFalse(required.contains("compact"))
+        }
+        // Without compact, validation is a no-op (CS-2 path).
+        assertEquals(
+            false to null,
+            DikcizCompactSnapshot.validateArgs(JSONObject()),
+        )
+    }
 }

@@ -2265,6 +2265,10 @@ internal class DikcizAutomationControlPlane(
                 request.requireBoundedString(KEY_COMPONENT, MAXIMUM_COMPONENT_CHARACTERS)
             }
             TYPE_HOME_GET -> Unit
+            // PA3: compact args validate after the pipeline
+            // PRECHECK authorization in handleVerifiedCommand.
+            TYPE_SNAPSHOT, TYPE_ACCESSIBILITY_SNAPSHOT ->
+                DikcizCompactSnapshot.validateArgs(request)
             TYPE_CHROME_GET -> Unit
             TYPE_CHROME_SET -> {
                 validateChromeSet(request)
@@ -3145,6 +3149,8 @@ internal class DikcizAutomationControlPlane(
         const val KEY_SOURCE_WIDGET_ADDRESS = "sourceWidgetAddress"
         const val KEY_SNAPSHOT_ID = "snapshotId"
         const val KEY_SNAPSHOT = "snapshot"
+        const val KEY_COMPACT = "compact"
+        const val KEY_SINCE_FINGERPRINT = "sinceFingerprint"
         const val KEY_TEXT = "text"
         const val KEY_TIMEOUT_MILLISECONDS = "timeoutMilliseconds"
         const val KEY_TYPE = "type"
@@ -3388,6 +3394,8 @@ internal class DikcizAutomationControlPlane(
             TYPE_INTENT to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_INTENT_TYPE, KEY_ACTION),
             TYPE_ACCESSIBILITY_ACTION to ACCESSIBILITY_ACTION_REQUIRED_KEYS,
             TYPE_APP_CATALOGUE to APP_CATALOGUE_REQUIRED_KEYS,
+            TYPE_SNAPSHOT to setOf(KEY_REQUEST_ID, KEY_TYPE),
+            TYPE_ACCESSIBILITY_SNAPSHOT to setOf(KEY_REQUEST_ID, KEY_TYPE),
             TYPE_ADD_WIDGET to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_WIDGET_TYPE),
             TYPE_PAGE_MANAGE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_ACTION),
             TYPE_WIDGET_MANAGE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_ACTION),
@@ -3438,11 +3446,11 @@ internal class DikcizAutomationControlPlane(
             DikcizDeviceInspection.TYPE_PACKAGE_INFO to setOf(KEY_REQUEST_ID, KEY_TYPE, DikcizDeviceInspection.KEY_PACKAGE_NAME),
             DikcizDeviceInspection.TYPE_RESTART to DikcizRestartCommandKeys.ALLOWED,
             DikcizDeviceInspection.TYPE_LAUNCHER_HANDOFF to setOf(KEY_REQUEST_ID, KEY_TYPE, DikcizDeviceInspection.KEY_PACKAGE_NAME),
-            TYPE_ACCESSIBILITY_SNAPSHOT to setOf(KEY_REQUEST_ID, KEY_TYPE),
+            TYPE_ACCESSIBILITY_SNAPSHOT to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_COMPACT, KEY_SINCE_FINGERPRINT),
             TYPE_APP_CATALOGUE to APP_CATALOGUE_REQUIRED_KEYS + setOf(KEY_QUERY, KEY_OFFSET, KEY_LIMIT, KEY_SORT, KEY_WINDOW_DAYS, KEY_INCLUDE_HIDDEN),
             TYPE_APP_ACTION to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_ACTION, KEY_COMPONENT),
             TYPE_ACCESSIBILITY_ACTION to ACCESSIBILITY_ACTION_REQUIRED_KEYS + KEY_TEXT,
-            TYPE_SNAPSHOT to setOf(KEY_REQUEST_ID, KEY_TYPE),
+            TYPE_SNAPSHOT to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_COMPACT, KEY_SINCE_FINGERPRINT),
             TYPE_CONFIG_GET to setOf(KEY_REQUEST_ID, KEY_TYPE),
             TYPE_CONFIG_REPLACE to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_CONFIG, KEY_EXPECTED_REVISION, KEY_ALLOW_WITHOUT_UNDO, KEY_DISCARD_QUARANTINED),
             TYPE_CONFIG_SEED to setOf(KEY_REQUEST_ID, KEY_TYPE, KEY_CONFIG, KEY_EXPECTED_REVISION, KEY_ALLOW_WITHOUT_UNDO, KEY_DISCARD_QUARANTINED),
