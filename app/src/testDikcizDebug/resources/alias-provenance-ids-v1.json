@@ -1,0 +1,2807 @@
+{
+ "catalogPackages": 572,
+ "corrections": {
+  "com.adaway": "org.adaway",
+  "com.aida64.app": "com.finalwire.aida64",
+  "com.airtable.app": "com.formagrid.airtable",
+  "com.amtrak.amtrak": "com.amtrak.rider",
+  "com.atomicwallet.app": "io.atomicwallet",
+  "com.august.app": "com.august.luna",
+  "com.avg.vpn": "com.avg.android.vpn",
+  "com.betterment.app": "com.betterment",
+  "com.blink.android": "com.immediasemi.android.blink",
+  "com.brainly": "co.brainly",
+  "com.briarproject.briar.android": "org.briarproject.briar.android",
+  "com.carrotweather.app": "com.grailr.carrotweather",
+  "com.ccleaner": "com.piriform.ccleaner",
+  "com.character.ai": "ai.character.app",
+  "com.clickup.app": "co.mangotechnologies.clickup",
+  "com.coursera.android": "org.coursera.android",
+  "com.cyberghost.vpn": "de.mobileconcepts.cyberghost",
+  "com.deluge.app": "org.deluge.trireme",
+  "com.devcheck.app": "flar2.devcheck",
+  "com.digipom.easyvoicerecorder": "com.digipom.easyvoicerecorder.pro",
+  "com.dnsfilter.app": "dnsfilter.android",
+  "com.edx.mobile": "org.edx.mobile",
+  "com.enpass.app": "io.enpass.app",
+  "com.everydollar.app": "com.everydollar.android",
+  "com.exodusmovement.exodus": "exodusmovement.exodus",
+  "com.filen.app": "io.filen.app",
+  "com.flipboard.app": "flipboard.app",
+  "com.flixbus.app": "de.flixbus.app",
+  "com.funimation.now": "com.Funimation.FunimationNow",
+  "com.gaiagps.gaiagps": "com.trailbehind.android.gaiagps.pro",
+  "com.happn.app": "com.ftw_and_co.happn",
+  "com.hinge.app": "co.hinge.app",
+  "com.hotstar.android": "in.startv.hotstar",
+  "com.inoreader.app": "com.innologica.inoreader",
+  "com.interactivebrokers.ibkr": "com.ibkr.gt.app",
+  "com.ipvanish.android": "com.ixolit.ipvanish",
+  "com.ivpn.app": "net.ivpn.client",
+  "com.kahoot.play": "no.mobitroll.kahoot.android",
+  "com.keepass2android.keepass2android": "keepass2android.keepass2android",
+  "com.keeper": "com.callpod.android_apps.keeper",
+  "com.khanacademy.android": "org.khanacademy.android",
+  "com.klm.mobile.android": "com.afklm.mobile.android.gomobile.klm",
+  "com.komoot.android": "de.komoot.android",
+  "com.kuwo.player": "cn.kuwo.player",
+  "com.lantern.lantern": "org.getlantern.lantern",
+  "com.loseit": "com.fitnow.loseit",
+  "com.lyft.android": "me.lyft.android",
+  "com.netbird.client": "io.netbird.client",
+  "com.nhl.app": "com.nhl.gc1112.free",
+  "com.nordpass.android": "com.nordpass.android.app.password.manager",
+  "com.oneplus.weather": "net.oneplus.weather",
+  "com.oura.app": "com.ouraring.oura",
+  "com.photomath": "com.microblink.photomath",
+  "com.quillbot.app": "com.quillbot.mobile",
+  "com.replika.app": "ai.replika.app",
+  "com.reuters.reuters": "com.thomsonreuters.reuters",
+  "com.roboform": "com.siber.roboform",
+  "com.rome2rio.rome2rio": "com.rome2rio.www.rome2rio",
+  "com.simplex.app": "chat.simplex.app",
+  "com.sleepcycle": "com.northcube.sleepcycle",
+  "com.smartnews.android": "jp.gocro.smartnews.android",
+  "com.sofascore.app": "com.sofascore.results",
+  "com.strongapp.strong": "io.strongapp.strong",
+  "com.tandem.app": "net.tandem",
+  "com.thescore.app": "com.fivemobile.thescore",
+  "com.tmobile.scamshield": "com.tmobile.services.nameid",
+  "com.ventusky.app": "cz.ackee.ventusky",
+  "com.wealthfront.app": "com.wealthfront",
+  "com.weibo": "com.sina.weibo",
+  "com.wire.android": "com.wire",
+  "com.wrike.app": "com.wrike",
+  "com.wsj.reader": "wsj.reader_sp",
+  "com.wunderground.android": "com.wunderground.android.weather",
+  "com.xai.grok": "ai.x.grok",
+  "com.yandex.mail": "ru.yandex.mail",
+  "com.yandex.translate": "ru.yandex.translate",
+  "com.yandex.yandexmaps": "ru.yandex.yandexmaps",
+  "com.youtube.kids": "com.google.android.apps.youtube.kids",
+  "com.zara": "com.inditex.zara",
+  "org.amaze.filemanager": "com.amaze.filemanager",
+  "org.nextcloud.client": "com.nextcloud.client"
+ },
+ "meaning": "Confirmed means: the ID appears in at least one of these lists. It does not mean that the app is available today or that the words fit.",
+ "packages": {
+  "ai.character.app": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "ai.perplexity.app.android": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "ai.replika.app": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "ai.x.grok": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "app.organicmaps": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S2b-wikidata-P3597",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "au.com.shiftyjelly.pocketcasts": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "ch.protonmail.android": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "ch.protonvpn.android": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S2b-wikidata-P3597",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "chat.simplex.app": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "cn.kuwo.player": [
+   "S4-arcticons"
+  ],
+  "co.brainly": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "co.hinge.app": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "co.mangotechnologies.clickup": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.Funimation.FunimationNow": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.HoYoverse.hkrpgoversea": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.Slack": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.UCMobile.intl": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.aa.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.accuweather.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.acorns.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.actionlauncher.playstore": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.activision.callofduty.shooter": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.adguard.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.adguard.vpn": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.adidas.app": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.adobe.lrmobile": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.adobe.reader": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.adobe.scan.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.afklm.mobile.android.gomobile.klm": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.agilebits.onepassword": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.aimp.player": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.airbnb.android": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.alaskaairlines.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.alibaba.aliexpresshd": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.alltrails.alltrails": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.ally.MobileBanking": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.alphainventor.filemanager": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.amaze.filemanager": [
+   "S1-fdroid",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.amazon.avod.thirdpartyclient": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.amazon.clouddrive.photos": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.amazon.dee.app": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.amazon.kindle": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.amazon.mShop.android": [
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.amazon.mShop.android.shopping": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.amazon.mp3": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.americanexpress.android.acctsvcs.us": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.amtrak.rider": [
+   "S4-arcticons"
+  ],
+  "com.android.browser": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.android.chrome": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.android.settings": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.android.vending": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.anthropic.claude": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.anydesk.anydeskandroid": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.anydo": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.aol.mobile.aolapp": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.apple.android.music": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.apple.atve.androidtv.appletv": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.arlo.app": [
+   "S4-arcticons"
+  ],
+  "com.artifex.mupdf.viewer.app": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S2b-wikidata-P3597",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.asana.app": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.aspiro.tidal": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.astrill.astrillvpn": [
+   "S4-arcticons"
+  ],
+  "com.atlassian.android.jira.core": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.audible.application": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.august.luna": [
+   "S4-arcticons"
+  ],
+  "com.authy.authy": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.autonavi.minimap": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.avast.android.mobilesecurity": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.avg.android.vpn": [
+   "S4-arcticons"
+  ],
+  "com.azirevpn.android": [
+   "S4-arcticons"
+  ],
+  "com.babbel.mobile.android.en": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.badoo.mobile": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.baidu.BaiduMap": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.baidu.input": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.bambuna.podcastaddict": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.bandcamp.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.barclays.android.barclaysmobilebanking": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.basecamp.bc3": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.bbc.sounds": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.bbva.bbvacontigo": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.beemdevelopment.aegis": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S2b-wikidata-P3597",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.beeper.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.bereal.ft": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.bestbuy.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.betterment": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.bilibili.app.in": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.binance.dev": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.bitdefender.security": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.bitdefender.vpn": [
+   "S4-arcticons"
+  ],
+  "com.bittorrent.client": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.bloomberg.android.plus": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.booking": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.box.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.brave.browser": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.bumble.app": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.bunq.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.buzzfeed.android": [
+   "S4-arcticons"
+  ],
+  "com.callpod.android_apps.keeper": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.calm.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.camerasideas.instashot": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.chase.sig.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.chegg": [
+   "S3-lawnicons"
+  ],
+  "com.chipotle.ordering": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.cisco.webex.meetings": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.citi.citimobile": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.citymapper.app.release": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.cleanmaster.mguard": [
+   "S4-arcticons"
+  ],
+  "com.cloudflare.onedotonedotonedotone": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.clubhouse.app": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.cnn.mobile.android.phone": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.coinbase.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.costco.app.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.cpuid.cpu_z": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.creditkarma.mobile": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.crunchyroll.crunchyroid": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.cxinventor.file.explorer": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.dailymotion.dailymotion": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.dashlane": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.deepl.mobiletranslator": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.deepseek.chat": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.delta.mobile.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.didiglobal.passenger": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.digipom.easyvoicerecorder.pro": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.discord": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.discoverfinancial.mobile": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.disney.disneyplus": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.dropbox.android": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.dts.freefireth": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.duckduckgo.mobile.android": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S2b-wikidata-P3597",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.duolingo": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.duosecurity.duomobile": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.ea.gp.apexlegendsmobilefps": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.ebay.mobile": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.ecobee.athenamobile": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.economist.lamarr": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.ecosia.android": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.emirates.ek.android": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.epicgames.fortnite": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.eset.ems2.gp": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.espn.score_center": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.estrongs.android.pop": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.etoro.openbook": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.etrade.mobilepro.activity": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.etsy.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.evernote": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.everydollar.android": [
+   "S4-arcticons"
+  ],
+  "com.expedia.bookings": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.experian.android": [
+   "S4-arcticons"
+  ],
+  "com.expressvpn.vpn": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.facebook.katana": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.facebook.orca": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.fastmail.app": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.fidelity.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.finalwire.aida64": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.fitbit.FitbitMobile": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.fitnow.loseit": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.fivemobile.thescore": [
+   "S4-arcticons"
+  ],
+  "com.flickr.android": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.flipkart.android": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.flyersoft.moonreader": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.formagrid.airtable": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.foxit.mobile.pdf.lite": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.fsck.k9": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S2b-wikidata-P3597",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.ft.news": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.ftw_and_co.happn": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.gaana": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.garmin.android.apps.connectmobile": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.gau.go.launcherex": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.gemini.android.app": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.ghisler.android.TotalCommander": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.github.android": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.google.android.GoogleCamera": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.apps.authenticator2": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.apps.bard": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.apps.books": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.apps.chromecast.app": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.apps.docs": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.apps.docs.editors.docs": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.apps.docs.editors.sheets": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.apps.docs.editors.slides": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.apps.fitness": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.apps.googlevoice": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.google.android.apps.kids.familylink": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.apps.magazines": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.apps.maps": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.apps.messaging": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.apps.nbu.files": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.apps.nexuslauncher": [
+   "S2a-wikidata-P3418",
+   "S5-uadng"
+  ],
+  "com.google.android.apps.photos": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.apps.podcasts": [
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.apps.recorder": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.apps.tachyon": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.apps.tasks": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.apps.translate": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.apps.walletnfcrel": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.apps.weather": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.apps.youtube.kids": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.apps.youtube.music": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.calculator": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.calendar": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.contacts": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.deskclock": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.dialer": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.gm": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.inputmethod.latin": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.keep": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.music": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.play.games": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.google.android.youtube": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.grabtaxi.passenger": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.grailr.carrotweather": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.grammarly.android.keyboard": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.grubhub.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.habitrpg.android.habitica": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.hbo.hbonow": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.hellotalk": [
+   "S2a-wikidata-P3418",
+   "S4-arcticons"
+  ],
+  "com.here.app.maps": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.hidemyass.hidemyassprovpn": [
+   "S4-arcticons"
+  ],
+  "com.hm.goe": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.hulu.plus": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.ibkr.gt.app": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.icedrive.app": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.ichi2.anki": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S2b-wikidata-P3597",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.immediasemi.android.blink": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.inditex.zara": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.ing.mobile": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.innologica.inoreader": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.instacart.client": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.instagram.android": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.instagram.barcelona": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.intsig.camscanner": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.iqiyi.i18n": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.italki.app": [
+   "S4-arcticons"
+  ],
+  "com.ixolit.ipvanish": [
+   "S4-arcticons"
+  ],
+  "com.jb.gokeyboard": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.jetblue.JetBlueAndroid": [
+   "S4-arcticons"
+  ],
+  "com.jingdong.app.mall": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.jrtstudio.AnotherMusicPlayer": [
+   "S4-arcticons"
+  ],
+  "com.jrummy.root.browserfree": [
+   "S3-lawnicons"
+  ],
+  "com.kakao.talk": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.kakao.taxi": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.kaspersky.passwordmanager": [
+   "S4-arcticons"
+  ],
+  "com.kayak.android": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.king.candycrushsaga": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.king.candycrushsodasaga": [
+   "S2a-wikidata-P3418",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.kiwibrowser.browser": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.kraken.invest.app": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.kugou.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.kunzisoft.keepass.free": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.lastpass.authenticator": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.lastpass.lpandroid": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.lazada.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.ledger.live": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.linkedin.android": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.lonelycatgames.Xplore": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.lookout": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.lowes.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.lufthansa.android.lufthansa": [
+   "S4-arcticons"
+  ],
+  "com.mapquest.android.ace": [
+   "S4-arcticons"
+  ],
+  "com.mapswithme.maps.pro": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.maxmpz.audioplayer": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.mcdonalds.app": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.media.bestrecorder.audiorecorder": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.memrise.android.memrisecompanion": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.mi.android.globalFileexplorer": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.mi.globalbrowser": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.miHoYo.GenshinImpact": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.microblink.photomath": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.microsoft.copilot": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.microsoft.emmx": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.microsoft.launcher": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.microsoft.office.officehubrow": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.microsoft.office.officelens": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.microsoft.office.onenote": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.microsoft.office.outlook": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.microsoft.rdc.androidx": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.microsoft.skydrive": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.microsoft.teams": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.microsoft.todos": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.microsoft.translator": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.microsoft.xboxone.smartglass": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.mint": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.miui.calculator": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.miui.gallery": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.miui.home": [
+   "S5-uadng"
+  ],
+  "com.miui.player": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.miui.securitycenter": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.miui.weather2": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.mojang.minecraftpe": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.monday.monday": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.moonactive.coinmaster": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.mx.browser": [
+   "S4-arcticons"
+  ],
+  "com.mxtech.videoplayer.ad": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.my.mail": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.myfitnesspal.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.naver.whale": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.nbaimd.gametime.nba2011": [
+   "S2a-wikidata-P3418",
+   "S4-arcticons"
+  ],
+  "com.nest.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.netease.cloudmusic": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.netflix.mediaclient": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.newsblur": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S2b-wikidata-P3597",
+   "S4-arcticons"
+  ],
+  "com.nexon.bluearchive": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.nextcloud.client": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S2b-wikidata-P3597",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.nhl.gc1112.free": [
+   "S4-arcticons"
+  ],
+  "com.nianticlabs.pokemongo": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.nike.omega": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.nike.plusgps": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.nintendo.znca": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.nordpass.android.app.password.manager": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.nordvpn.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.northcube.sleepcycle": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.notebloc.app": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.nytimes.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.offsec.nethunter": [
+   "S4-arcticons"
+  ],
+  "com.okcupid.okcupid": [
+   "S2a-wikidata-P3418",
+   "S4-arcticons"
+  ],
+  "com.okta.android.auth": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.oneplus.calculator": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.oneplus.camera": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.oneplus.deskclock": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.oneplus.gallery": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.oneplus.security": [
+   "S5-uadng"
+  ],
+  "com.openai.chatgpt": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.opentable": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.opera.browser": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.opera.mini.native": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.ouraring.oura": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.overdrive.mobile.android.mediaconsole": [
+   "S4-arcticons"
+  ],
+  "com.owncloud.android": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S2b-wikidata-P3597",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.pandora.android": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.paypal.android.p2pmobile": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.pcloud.pcloud": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.peacocktv.peacockandroid": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.philips.lighting.hue2": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.pinterest": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.piriform.ccleaner": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.pizzahut.android": [
+   "S4-arcticons"
+  ],
+  "com.plarium.raidlegends": [
+   "S2a-wikidata-P3418"
+  ],
+  "com.playrix.township": [
+   "S2a-wikidata-P3418",
+   "S4-arcticons"
+  ],
+  "com.plexapp.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.podcast.podcasts": [
+   "S4-arcticons"
+  ],
+  "com.politico.android": [
+   "S4-arcticons"
+  ],
+  "com.privateinternetaccess.android": [
+   "S1-fdroid",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.psiphon3.subscription": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.public.app": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.quad9.aegis": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S4-arcticons"
+  ],
+  "com.quillbot.mobile": [
+   "S4-arcticons"
+  ],
+  "com.quizlet.quizletandroid": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.qwant.liberty": [
+   "S2a-wikidata-P3418",
+   "S4-arcticons"
+  ],
+  "com.radio.fmradio": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.readdle.spark": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.reddit.frontpage": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.replit.app": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.resilio.sync": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.revolut.revolut": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.ringapp": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.robinhood.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.roblox.client": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.rome2rio.www.rome2rio": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.runtastic.android": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.ryanair.cheapflights": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.samsung.android.app.contacts": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.samsung.android.app.notes": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.samsung.android.calendar": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.samsung.android.dialer": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.samsung.android.email.provider": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.samsung.android.honeyboard": [
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.samsung.android.lool": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.samsung.android.oneconnect": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.samsung.android.samsungpass": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.samsung.android.weather": [
+   "S5-uadng"
+  ],
+  "com.santander.app": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.schwab.mobile": [
+   "S4-arcticons"
+  ],
+  "com.scopely.monopolygo": [
+   "S2a-wikidata-P3418",
+   "S4-arcticons"
+  ],
+  "com.seafile.seadroid2": [
+   "S1-fdroid",
+   "S2b-wikidata-P3597",
+   "S4-arcticons"
+  ],
+  "com.server.auditor.ssh.client": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.shopee.id": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.shopify.mobile": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.siber.roboform": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.simplemobiletools.calculator": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.simplemobiletools.calendar.pro": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.simplemobiletools.clock": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.simplemobiletools.contacts.pro": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.simplemobiletools.notes.pro": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.sina.weibo": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.skype.raider": [
+   "S2a-wikidata-P3418",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.snapchat.android": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.sofascore.results": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.sofi.mobile": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.sonelli.juicessh": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.sonyericsson.album": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.sonyericsson.organizer": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.sonyliv": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.sophos.smsec": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.soundcloud.android": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.southwestairlines.mobile": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.speedsoftware.explorer": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.splendapps.voicerec": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.spotify.music": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.squareup.cash": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.standardnotes": [
+   "S1-fdroid",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.starbucks.mobilecard": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.starlingbank.android": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.startpage.app": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.strava": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.strongvpn": [
+   "S4-arcticons"
+  ],
+  "com.supercell.clashofclans": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.supercell.clashroyale": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.surfshark.vpnclient.android": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.sygic.aura": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.tacobell.ordering": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.tailscale.ipn": [
+   "S1-fdroid",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.taobao.taobao": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.target.ui": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.teamviewer.teamviewer.market.mobile": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.tencent.ig": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.tencent.mm": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.tencent.mobileqq": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.tencent.qqlive": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.tencent.qqmusic": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.termux": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S2b-wikidata-P3597",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.teslacoilsw.launcher": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.teslacoilsw.launcher.prime": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.thomsonreuters.reuters": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.ticktick.task": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.tinder": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.tmobile.services.nameid": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.todoist": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.tomtom.gplay.navapp": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.touchtype.swiftkey": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.tplink.iot": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.trailbehind.android.gaiagps.pro": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.transferwise.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.trello": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.trendmicro.tmmspersonal": [
+   "S4-arcticons"
+  ],
+  "com.tripadvisor.tripadvisor": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.truecaller": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.tumblr": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.tunnelbear.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.tuya.smart": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.twitter.android": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.twofasapp": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.udemy.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.usaa.mobile.android.usaa": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.utorrent.client": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.vanguard": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.venmo": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.viber.voip": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.vimeo.android.videoapp": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.vivaldi.browser": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.vmware.view.client.android": [
+   "S4-arcticons"
+  ],
+  "com.vsco.cam": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.walmart.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.waze": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.wbd.stream": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.wealthfront": [
+   "S4-arcticons"
+  ],
+  "com.wealthsimple.trade": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.weather.Weather": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.wendys.nutritiontool": [
+   "S4-arcticons"
+  ],
+  "com.wf.wellsfargomobile": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.whatsapp": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.whoop.android": [
+   "S4-arcticons"
+  ],
+  "com.windscribe.vpn": [
+   "S1-fdroid",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.windyty.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.wire": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.wireguard.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.withings.wiscale2": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.wolfram.android.alpha": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.wrike": [
+   "S3-lawnicons"
+  ],
+  "com.wunderground.android.weather": [
+   "S4-arcticons"
+  ],
+  "com.x8bit.bitwarden": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.xodo.pdf.reader": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.yahoo.mobile.client.android.mail": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.yahoo.mobile.client.android.weather": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.yandex.browser": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.yelp.android": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.youku.phone": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.yubico.yubioath": [
+   "S1-fdroid",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.zellepay.zelle": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.zerotier.one": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.zhiliaoapp.musically": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "com.zoho.mail": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.zoho.notebook": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "com.zoho.vault": [
+   "S4-arcticons"
+  ],
+  "com.zynga.words": [
+   "S3-lawnicons"
+  ],
+  "cz.ackee.ventusky": [
+   "S4-arcticons"
+  ],
+  "de.danoeh.antennapod": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S2b-wikidata-P3597",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "de.flixbus.app": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "de.komoot.android": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "de.mobileconcepts.cyberghost": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "dnsfilter.android": [
+   "S1-fdroid",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "eu.faircode.email": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S2b-wikidata-P3597",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "exodusmovement.exodus": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "flar2.devcheck": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "flipboard.app": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "fm.castbox.audiobook.radio.podcast": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "im.vector.app": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S2b-wikidata-P3597",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "in.startv.hotstar": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "io.atomicwallet": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "io.enpass.app": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "io.filen.app": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "io.homeassistant.companion.android": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "io.metamask": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "io.netbird.client": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "io.strongapp.strong": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "is.xyz.mpv": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S2b-wikidata-P3597",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "jackpal.androidterm": [
+   "S2b-wikidata-P3597",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "jp.gocro.smartnews.android": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "jp.naver.line.android": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "keepass2android.keepass2android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "md.obsidian": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "me.ash.reader": [
+   "S1-fdroid",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "me.lyft.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "net.ivpn.client": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S2b-wikidata-P3597",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "net.mullvad.mullvadvpn": [
+   "S1-fdroid",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "net.oneplus.weather": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "net.openvpn.openvpn": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "net.osmand.plus": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S2b-wikidata-P3597",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "net.superblock.pushover": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "net.tandem": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "net.thunderbird.android": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S2b-wikidata-P3597",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "no.mobitroll.kahoot.android": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "notion.id": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.adaway": [
+   "S1-fdroid",
+   "S2b-wikidata-P3597",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.blokada.alarm": [
+   "S4-arcticons"
+  ],
+  "org.briarproject.briar.android": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S2b-wikidata-P3597",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.coursera.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.deluge.trireme": [
+   "S1-fdroid",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.dslul.openboard.inputmethod.latin": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.edx.mobile": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.fdroid.fdroid": [
+   "S1-fdroid",
+   "S2b-wikidata-P3597",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.fedorahosted.freeotp": [
+   "S1-fdroid",
+   "S2b-wikidata-P3597",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.fossify.calculator": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.fossify.calendar": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S2b-wikidata-P3597",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.fossify.camera": [
+   "S1-fdroid",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.fossify.clock": [
+   "S1-fdroid",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.fossify.contacts": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S2b-wikidata-P3597",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.fossify.filemanager": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S2b-wikidata-P3597",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.fossify.gallery": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S2b-wikidata-P3597",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.fossify.home": [
+   "S1-fdroid",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.fossify.keyboard": [
+   "S1-fdroid",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.fossify.messages": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S2b-wikidata-P3597",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.fossify.notes": [
+   "S1-fdroid",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.fossify.paint": [
+   "S1-fdroid",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.fossify.phone": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S2b-wikidata-P3597",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.fossify.voicerecorder": [
+   "S1-fdroid",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.geometerplus.zlibrary.ui.android": [
+   "S4-arcticons"
+  ],
+  "org.getlantern.lantern": [
+   "S2a-wikidata-P3418",
+   "S4-arcticons"
+  ],
+  "org.joinmastodon.android": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S2b-wikidata-P3597",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.khanacademy.android": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.kman.AquaMail": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.ligi.passandroid": [
+   "S1-fdroid",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.lineageos.aperture": [
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "org.mozilla.firefox": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.mozilla.focus": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.proninyaroslav.libretorrent": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S2b-wikidata-P3597",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.quantumbadger.redreader": [
+   "S1-fdroid",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.tasks": [
+   "S1-fdroid",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.telegram.messenger": [
+   "S2a-wikidata-P3418",
+   "S2b-wikidata-P3597",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.telegram.messenger.web": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.thoughtcrime.securesms": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.torproject.torbrowser": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.transdroid.full": [
+   "S1-fdroid",
+   "S2b-wikidata-P3597",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "org.videolan.vlc": [
+   "S1-fdroid",
+   "S2a-wikidata-P3418",
+   "S2b-wikidata-P3597",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "pl.solidexplorer2": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "ru.yandex.mail": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "ru.yandex.translate": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "ru.yandex.yandexmaps": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons",
+   "S5-uadng"
+  ],
+  "tunein.player": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "tv.twitch.android.app": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "us.zoom.videomeetings": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "wsj.reader_sp": [
+   "S3-lawnicons",
+   "S4-arcticons"
+  ],
+  "xyz.blueskyweb.app": [
+   "S2a-wikidata-P3418",
+   "S3-lawnicons",
+   "S4-arcticons"
+  ]
+ },
+ "schemaVersion": 1,
+ "sources": {
+  "S1-fdroid": {
+   "downloadedUtc": "2026-12-23T17:07Z",
+   "licence": "Index generated from fdroiddata metadata (AGPL-3.0 repo) plus per-app metadata under their own licences; no licence grant on the index file itself found. Package IDs only, as facts.",
+   "repoTimestampUtc": "2026-12-20T20:13:50Z",
+   "sha256": "2e29fa42ff2289f5c637581b6f7e1a86e9a1d31ce226375088c706b12184a4e6",
+   "url": "https://f-droid.org/repo/index-v2.json"
+  },
+  "S2a-wikidata-P3418": {
+   "downloadedUtc": "2026-12-23T17:07Z",
+   "licence": "CC0 1.0 (Wikidata structured data)",
+   "property": "P3418 (Google Play Store app ID)",
+   "querySha256": "c1b972c34eefcbed0bfadeb78bdbf7116afc8dffd472e4b7daba375664bb6a5b",
+   "sha256": "443900f6128a2477fbe7b731041534120fd5168674370e532e329e3daa15f01e",
+   "url": "https://query.wikidata.org/sparql"
+  },
+  "S2b-wikidata-P3597": {
+   "downloadedUtc": "2026-12-23T17:07Z",
+   "licence": "CC0 1.0 (Wikidata structured data)",
+   "property": "P3597 (F-Droid package)",
+   "querySha256": "c1b972c34eefcbed0bfadeb78bdbf7116afc8dffd472e4b7daba375664bb6a5b",
+   "sha256": "443900f6128a2477fbe7b731041534120fd5168674370e532e329e3daa15f01e",
+   "url": "https://query.wikidata.org/sparql"
+  },
+  "S3-lawnicons": {
+   "branch": "develop",
+   "commit": "20f80683d4aaa15fd082e26c38212c44c1e5c8a1",
+   "downloadedUtc": "2026-12-23T17:59:46Z",
+   "licence": "Apache-2.0",
+   "path": "app/assets/appfilter.xml",
+   "repo": "LawnchairLauncher/lawnicons",
+   "sha256": "159204504f3360d51b5cb94fc276b5c6cf73c2dccac77903731c7fd96e77241b",
+   "url": "https://raw.githubusercontent.com/LawnchairLauncher/lawnicons/20f80683d4aaa15fd082e26c38212c44c1e5c8a1/app/assets/appfilter.xml"
+  },
+  "S4-arcticons": {
+   "branch": "main",
+   "commit": "459a0113a626fa22c74929e544ef93844b2dba51",
+   "downloadedUtc": "2026-12-23T17:59:46Z",
+   "licence": "GPL-3.0 (code); CC BY-SA 4.0 (icons, README)",
+   "path": "newicons/appfilter.xml",
+   "repo": "Arcticons-Team/Arcticons",
+   "sha256": "dec901181f513b1e3f8225ebb97bb123d8d29d15e4580afcaf1ba56de0316dbc",
+   "url": "https://raw.githubusercontent.com/Arcticons-Team/Arcticons/459a0113a626fa22c74929e544ef93844b2dba51/newicons/appfilter.xml"
+  },
+  "S5-uadng": {
+   "branch": "main",
+   "commit": "a2165755c874a1813b3a8bd4fc1ff4212609cc02",
+   "downloadedUtc": "2026-12-23T17:59:46Z",
+   "licence": "GPL-3.0",
+   "path": "resources/assets/uad_lists.json",
+   "repo": "Universal-Debloater-Alliance/universal-android-debloater-next-generation",
+   "sha256": "bf4afd3107a6fe3c8dcce4835b563dcc9a7257b962cb0c9a8b75aad1749a3015",
+   "url": "https://raw.githubusercontent.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation/a2165755c874a1813b3a8bd4fc1ff4212609cc02/resources/assets/uad_lists.json"
+  }
+ }
+}

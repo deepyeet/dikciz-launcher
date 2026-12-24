@@ -16,7 +16,7 @@
   "knownFailCount": 117,
   "devWindowTop1": 0.7723,
   "capViolations": 0,
-  "latency512P95Us": 711,
+  "latency512P95Us": 1130,
   "heldOutCases": 212,
   "garbage": {
    "c3Violations": 0,
@@ -44,8 +44,8 @@
    "peakSlotChurn": 0.2
   },
   "desiredPassCount": 440,
-  "latency512MedianUs": 694,
-  "mrrOverall": 0.8146,
+  "latency512MedianUs": 713,
+  "mrrOverall": 0.8155,
   "recallAt5": 0.937,
   "heldOutWindowTop1": 0.75,
   "totalCases": 557,
@@ -941,5 +941,5 @@
    "id": "win-16-vsm"
   }
  ],
- "recordedAtCommit": "155b1d1"
+ "recordedAtCommit": "86cef6a"
 }
