@@ -598,8 +598,10 @@ class DikcizCompactSnapshotTest {
     fun fixtureMessengerScreenCapsAndReportsSize() {
         val stream = javaClass.getResourceAsStream(
             "/compact-snapshot-fixtures-v1.json",
-        ) ?: fail("fixture missing")
-        val document = JSONObject(stream.bufferedReader().readText())
+        ) ?: error("fixture missing")
+        val document = JSONObject(
+            String(stream.readAllBytes(), Charsets.UTF_8),
+        )
         val array = document.getJSONArray("nodes")
         val nodes = (0 until array.length()).map { position ->
             val raw = array.getJSONObject(position)
