@@ -45,11 +45,11 @@ internal class DikcizQueryPriorKey(
                 .getOrNull() ?: return null
             val raw = try {
                 backend.unwrap(text)
-            } catch (e: MissingQueryKeyAliasException) {
+            } catch (_: MissingQueryKeyAliasException) {
                 return rotate()
-            } catch (e: DamagedQueryKeyFileException) {
+            } catch (_: DamagedQueryKeyFileException) {
                 return rotate()
-            } catch (e: BadQueryKeyCiphertextException) {
+            } catch (_: BadQueryKeyCiphertextException) {
                 return rotate()
             } catch (_: Exception) {
                 // Transient Keystore failure: inactive,

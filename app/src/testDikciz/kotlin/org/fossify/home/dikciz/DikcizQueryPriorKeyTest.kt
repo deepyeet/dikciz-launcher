@@ -53,7 +53,7 @@ class DikcizQueryPriorKeyTest {
             val masked = try {
                 Base64.getDecoder()
                     .decode(text.removePrefix("wrapped:"))
-            } catch (e: IllegalArgumentException) {
+            } catch (_: IllegalArgumentException) {
                 throw DamagedQueryKeyFileException("bad base64")
             }
             // Seed is not recoverable from the fake format;
