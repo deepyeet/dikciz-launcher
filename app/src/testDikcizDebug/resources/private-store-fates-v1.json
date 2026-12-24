@@ -484,6 +484,12 @@
       "note": "removed feature"
     },
     {
+      "location": "shared_prefs",
+      "name": "walkthrough",
+      "class": "OUT",
+      "note": "P4 first-run progress/intent; restored marker would suppress or replay first-run elsewhere"
+    },
+    {
       "location": "filesDir/frecency",
       "name": "surface-state-v1.json",
       "class": "OUT",

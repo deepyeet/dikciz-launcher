@@ -76,7 +76,7 @@ PINNED_COUNTS = {
     "UnusedResources": 53,
     "UseCompatLoadingForDrawables": 52,
     "UseRequiresApi": 4,
-    "UseSwitchCompatOrMaterialCode": 5,
+    "UseSwitchCompatOrMaterialCode": 0,
 }
 
 ALLOWED_IGNORES = {
