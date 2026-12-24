@@ -107,7 +107,12 @@ internal object DikcizDynamicFrequent {
         val fresh: Boolean,
         val usageAccess: Boolean,
         val anchorLabel: String?,
-        /** AG-W2 label gate per package; absent = allowed. */
+        /**
+         * AG-W2 label gate per package. Empty map = graph
+         * off, allowed; coordinator passes a total map
+         * when the graph calculation is in force, so an
+         * absent package there is denied by construction.
+         */
         val followLabelAllowedByPackage:
             Map<String, Boolean> = emptyMap(),
     )

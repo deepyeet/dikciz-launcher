@@ -606,12 +606,16 @@ internal object DikcizSurfaceCoordinator {
                 fresh = input.fresh,
                 usageAccess = input.usageAccess,
                 anchorLabel = anchorLabel,
+                // B1/GS-2: total over eligible when the
+                // graph calculation is in force; a package
+                // absent from the evidence map is denied,
+                // never defaulted to allowed.
                 followLabelAllowedByPackage =
                     input.graphFollow?.let { follow ->
-                        follow.evidenceByPackage.mapValues {
-                            (_, evidence) ->
+                        input.eligible.associateWith { pkg ->
                             DikcizGraphFollow.mayNameAnchor(
-                                evidence,
+                                follow.evidenceByPackage[pkg]
+                                    ?: 0.0,
                             )
                         }
                     } ?: emptyMap(),
@@ -631,14 +635,17 @@ internal object DikcizSurfaceCoordinator {
             val component = input.components[pkg]
             SurfaceSignal(
                 frecency = frecencySignal[pkg] ?: 0.0,
-                // AG-W2: graph signal replaces today's
-                // follow lift whole, or not at all.
-                follow = input.graphFollow
-                    ?.signalByPackage?.get(pkg)
-                    ?: DikcizSurfaceSignals.normalizeLift(
-                        component?.followLift ?: 0.0,
-                        caps.followLift,
-                    ),
+                // AG-W2/GS-2: graph signal replaces
+                // today's follow lift whole, or not at
+                // all. A package absent from a non-null
+                // graph map gets 0.0, never today's lift
+                // mixed into the graph calculation (B1).
+                follow = input.graphFollow?.let { follow ->
+                    follow.signalByPackage[pkg] ?: 0.0
+                } ?: DikcizSurfaceSignals.normalizeLift(
+                    component?.followLift ?: 0.0,
+                    caps.followLift,
+                ),
                 time = DikcizSurfaceSignals.normalizeLift(
                     component?.hourLift ?: 0.0, caps.hourLift,
                 ),

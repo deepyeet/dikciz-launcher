@@ -40,6 +40,9 @@ class DikcizSurfaceCoordinatorTest {
         fresh: Boolean = true,
         usageAccess: Boolean = true,
         anchorPackage: String? = null,
+        graphFollow: SurfaceGraphFollow? = null,
+        frequentWidgets:
+            List<DikcizDynamicFrequent.WidgetSpec> = emptyList(),
     ) = DikcizSurfaceCoordinator.Input(
         visibleSlots = visibleSlots,
         dockCount = dockCount,
@@ -54,6 +57,8 @@ class DikcizSurfaceCoordinatorTest {
         usageAccess = usageAccess,
         anchorPackage = anchorPackage,
         nowMs = now,
+        frequentWidgets = frequentWidgets,
+        graphFollow = graphFollow,
     )
 
     @Test
@@ -771,5 +776,46 @@ class DikcizSurfaceCoordinatorTest {
         )
         assertEquals(listOf("com.pin", "com.a", "com.c"), plan.order)
         assertEquals("com.c", plan.variablePackage)
+    }
+
+    @Test
+    fun graphFollowPartialMapIsTotalNotMixed() {
+        // B1/GS-2: a package absent from a non-null graph
+        // map gets 0.0 follow, never today's lift; absent
+        // evidence denies the Frequent "After" label.
+        val eligible = setOf("com.anchor", "com.p1", "com.p2")
+        val follow = SurfaceGraphFollow(
+            signalByPackage = mapOf("com.p1" to 1.0),
+            evidenceByPackage = emptyMap(),
+        )
+        val input = input(
+            eligible = eligible,
+            components = eligible.associateWith {
+                components(1.0, follow = 10.0)
+            },
+            anchorPackage = "com.anchor",
+            graphFollow = follow,
+            frequentWidgets = listOf(
+                DikcizDynamicFrequent.WidgetSpec("w1", 4, 4),
+            ),
+        )
+        val (signals, rank) =
+            DikcizSurfaceCoordinator.signalsAndRank(input)
+        assertEquals(1.0, signals.getValue("com.p1").follow, 0.0)
+        assertEquals(0.0, signals.getValue("com.p2").follow, 0.0)
+        assertEquals(0.0, signals.getValue("com.anchor").follow, 0.0)
+        val plan = DikcizSurfaceCoordinator.commitFrequent(
+            input = input,
+            signals = signals,
+            frecencyRank = rank,
+            anchors = emptySet(),
+            taskbarVisible = emptySet(),
+            shownOnTaskbarSurface = emptySet(),
+            previous = DikcizSurfaceStateStore.State(),
+        )
+        val reasons = plan.widgets.values
+            .flatMap { it.cells }
+            .mapNotNull { it.reason?.reason }
+        assertFalse(WhyReason.AFTER_APP in reasons)
     }
 }
