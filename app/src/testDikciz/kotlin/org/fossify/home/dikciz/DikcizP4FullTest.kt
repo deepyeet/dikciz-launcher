@@ -366,6 +366,28 @@ class DikcizP4FullTest {
     }
 
     @Test
+    fun dynamicThemeIDsWinOverSameNamedFiles() {
+        fun theme(id: String) = DikcizTheme(
+            id = id,
+            title = id,
+            launcherBackground =
+                DikcizLauncherBackground(color = "#000000"),
+            widgetStyle = DikcizStyle(),
+        )
+        val merged = dikcizThemeCatalogThemes(
+            listOf(
+                theme("system"), theme("custom"),
+                theme("material-you"),
+            ),
+            listOf(theme("system"), theme("material-you")),
+        )
+        assertEquals(
+            listOf("custom", "system", "material-you"),
+            merged.map { it.id },
+        )
+    }
+
+    @Test
     fun walkthroughAndRestrictedHelpWiringPins() {
         val ui = source("DikcizWalkthroughUi.kt")
         // Progress in private prefs, never the config.
@@ -395,6 +417,14 @@ class DikcizP4FullTest {
         val store = source("HomeConfigStore.kt")
         assertTrue(store.contains("saveFreshStarter()"))
         assertTrue(store.contains("reconcileBundledStarter"))
+        // N6: fresh shape is not a pristine bundled starter.
+        assertTrue(store.contains("isPristine = false"))
+        // N1: intent/progress durable via commit().
+        assertTrue(ui.contains(".commit()"))
+        assertFalse(ui.contains(".apply()"))
+        // N4: restore copy matches the path form.
+        assertFalse(strings.contains("Choose backup file"))
+        assertTrue(strings.contains("Restore from this file"))
     }
 
     private fun candidate(packageName: String) =

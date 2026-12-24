@@ -63,7 +63,9 @@ internal class DikcizThemeStore(
         // P4-T5b: System and Material You are synthesized,
         // never files, and only ever opt-in from the picker.
         return DikcizThemeCatalog(
-            themes + dynamicThemesFor(context),
+            dikcizThemeCatalogThemes(
+                themes, dynamicThemesFor(context),
+            ),
             rejectedThemeCount,
         )
     }
@@ -225,6 +227,22 @@ internal class DikcizThemeStore(
             DikcizStyleCodec.THEME_WIDGET_STYLE_KEY,
         )
     }
+}
+
+/**
+ * Catalog merge (N10): synthesized System/Material You
+ * win over same-named user theme files
+ * (`system.json`/`material-you.json`), which would
+ * otherwise shadow them in first-match resolution and
+ * duplicate in the picker.
+ */
+internal fun dikcizThemeCatalogThemes(
+    fileThemes: List<DikcizTheme>,
+    dynamicThemes: List<DikcizTheme>,
+): List<DikcizTheme> {
+    val dynamicIDs = dynamicThemes.map { it.id }.toSet()
+    return fileThemes.filter { it.id !in dynamicIDs } +
+        dynamicThemes
 }
 
 internal fun HomeConfiguration.applyTheme(theme: DikcizTheme): HomeConfiguration {

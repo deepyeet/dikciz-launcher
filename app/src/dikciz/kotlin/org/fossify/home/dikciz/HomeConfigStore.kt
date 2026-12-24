@@ -310,8 +310,13 @@ internal class HomeConfigStore(
                 "freshStarterSeed", skipJournalReason = "seed",
             ),
         )
+        // N6: the fresh shape differs from the bundled
+        // asset, so it is not a pristine bundled starter:
+        // marking it pristine would let a future bundled
+        // config.json change reconcile it back to the old
+        // bundled shape, transforming an existing config.
         writeStarterIdentity(
-            bundledStarterDigest(), isPristine = true,
+            bundledStarterDigest(), isPristine = false,
         )
     }
 

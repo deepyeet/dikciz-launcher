@@ -45,9 +45,12 @@ internal object DikcizWalkthroughStore {
         )
 
     fun persistIntent(context: Context, intent: WalkthroughIntent) {
+        // N1: durable before the starter write, as the
+        // machine contract assumes; apply() could lose
+        // the intent in a kill window.
         prefs(context).edit()
             .putString(KEY_INTENT, intent.persistedValue)
-            .apply()
+            .commit()
     }
 
     fun persistProgress(
@@ -57,7 +60,7 @@ internal object DikcizWalkthroughStore {
         prefs(context).edit()
             .putString(KEY_PROGRESS, state.persistedValue)
             .remove(KEY_INTENT)
-            .apply()
+            .commit()
     }
 
     private fun prefs(context: Context) =
@@ -194,7 +197,18 @@ private fun DikcizHomeActivity.applyWalkthroughTransition(
         DikcizWalkthroughStore.persistIntent(this, it)
     }
     if (WalkthroughEffect.WriteStarter in transition.effects) {
-        runCatching { homeConfigStore.writeFreshStarterIfAbsent() }
+        // N2: surface a failed starter write instead of
+        // swallowing it; Done -> recreate -> load-or-create
+        // still seeds, so progress may advance.
+        runCatching {
+            homeConfigStore.writeFreshStarterIfAbsent()
+        }.onFailure {
+            Toast.makeText(
+                this,
+                R.string.dikciz_p4_walkthrough_starter_failed,
+                Toast.LENGTH_LONG,
+            ).show()
+        }
     }
     DikcizWalkthroughStore.persistProgress(this, transition.next)
     if (!render) return

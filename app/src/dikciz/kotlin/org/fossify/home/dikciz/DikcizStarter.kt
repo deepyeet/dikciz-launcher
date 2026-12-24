@@ -209,12 +209,11 @@ internal fun DikcizHomeActivity.firstDaySuggestionEntries(
                 key = candidate.component,
                 label = candidate.label,
                 why = suggested,
+                // N8: grid cells render 48dp icons; fetch
+                // at that size, not the 40dp strip size.
                 icon = appIconCache.icon(
                     application.component,
-                    densityPixels(
-                        DikcizHomeActivity
-                            .SUGGESTION_ICON_SIZE_DP,
-                    ),
+                    densityPixels(GRID_ICON_DP),
                 ),
                 semanticID = dikcizSuggestionSemanticID(
                     widget.id, index,
