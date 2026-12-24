@@ -271,7 +271,7 @@ class DikcizSurfCfgTest {
         // the same config field, so the two surfaces
         // cannot drift apart.
         val dialogs = source("FrecencySettingsHost.kt") +
-            source("HomeAppearanceScreens.kt")
+            source("DikcizSettingsDialogs.kt")
         val handlers = source("DikcizHomeCommandHandlers.kt")
         val mcp = source("DikcizMcpControlPlane.kt")
         assertTrue(dialogs.contains("dockShowReasons = enabled"))
