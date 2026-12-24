@@ -1,6 +1,7 @@
 package org.fossify.home.dikciz
 
 import java.io.File
+import java.util.concurrent.Executor
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -113,10 +114,12 @@ class SettingsConsumerTest {
             DikcizDockRowState.publish(
                 DikcizDockMode.Predictive,
                 listOf("com.example.app"),
+                DikcizLearnedEpoch.current(),
             )
             DikcizDockRowState.publishDisplayed(
                 DikcizDockMode.Predictive,
                 listOf("com.example.app/.Main"),
+                DikcizLearnedEpoch.current(),
             )
             // Pins/layout are config files, not learned stores.
             val config = File(dir, "config.json")
@@ -142,6 +145,246 @@ class SettingsConsumerTest {
         } finally {
             dir.deleteRecursively()
         }
+    }
+
+/**
+     * B1 re-review write path: a debounced surface write
+     * already handed to the executor when reset deletes
+     * the file must drop on its epoch check, not recreate
+     * the pre-reset file (cancel only drops unstarted
+     * work). A stale adopt/load after the reset is
+     * rejected; a fresh adopt still writes.
+     */
+    @Test
+    fun resetEpochDropsQueuedSurfaceWriteAndStaleAdopt() {
+        val dir = createTempDir("learned-reset-epoch")
+        try {
+            LearnedReset.clearAll(dir)
+            val scheduled = mutableListOf<() -> Unit>()
+            val schedule: (Long, () -> Unit) -> () -> Unit =
+                { _, action ->
+                    scheduled += action
+                    val cancel: () -> Unit = {}
+                    cancel
+                }
+            val queued = mutableListOf<Runnable>()
+            val executor = Executor { queued += it }
+            val written =
+                mutableListOf<DikcizSurfaceStateStore.State>()
+            val surfaceFile = File(
+                dir, DikcizSurfaceStateStore.RELATIVE_PATH,
+            )
+            val sink: (DikcizSurfaceStateStore.State) -> Unit =
+                { state ->
+                    written += state
+                    surfaceFile.parentFile?.mkdirs()
+                    surfaceFile.writeText(
+                        DikcizSurfaceStateStore.encode(state),
+                    )
+                }
+            val preReset = DikcizSurfaceStateStore.State(
+                savedAtMs = 1_800_000_000_000L,
+            )
+            val epochBefore = DikcizLearnedEpoch.current()
+            assertTrue(
+                DikcizSurfaceStateHolder.adoptWith(
+                    preReset, epochBefore, schedule, executor, sink,
+                ),
+            )
+            assertEquals(
+                preReset, DikcizSurfaceStateHolder.adoptedState(),
+            )
+            // Debounce elapses: the write is queued on the
+            // executor but has not run when reset lands.
+            assertEquals(1, scheduled.size)
+            scheduled[0]()
+            assertEquals(1, queued.size)
+            surfaceFile.parentFile?.mkdirs()
+            surfaceFile.writeText("{}")
+            assertEquals(
+                emptyList<String>(), LearnedReset.clearAll(dir),
+            )
+            assertFalse(surfaceFile.exists())
+            assertNull(DikcizSurfaceStateHolder.adoptedState())
+            // The queued pre-reset write now runs: dropped.
+            queued.forEach { it.run() }
+            queued.clear()
+            assertTrue(written.isEmpty())
+            assertFalse(surfaceFile.exists())
+            // A pre-reset plan adopting after the reset, and
+            // a load that started before it, are rejected.
+            assertFalse(
+                DikcizSurfaceStateHolder.adoptWith(
+                    preReset, epochBefore, schedule, executor, sink,
+                ),
+            )
+            assertEquals(1, scheduled.size)
+            assertEquals(
+                DikcizSurfaceStateStore.State(),
+                DikcizSurfaceStateHolder.adoptLoaded(
+                    preReset, epochBefore,
+                ),
+            )
+            assertNull(DikcizSurfaceStateHolder.adoptedState())
+            // A fresh adopt after the reset writes normally.
+            val fresh = DikcizSurfaceStateStore.State(
+                savedAtMs = 1_800_000_060_000L,
+            )
+            assertTrue(
+                DikcizSurfaceStateHolder.adoptWith(
+                    fresh, DikcizLearnedEpoch.current(),
+                    schedule, executor, sink,
+                ),
+            )
+            assertEquals(2, scheduled.size)
+            scheduled[1]()
+            queued.forEach { it.run() }
+            assertEquals(listOf(fresh), written)
+            assertTrue(surfaceFile.exists())
+        } finally {
+            LearnedReset.clearAll(dir)
+            dir.deleteRecursively()
+        }
+    }
+
+    /**
+     * B1 re-review, dock row + stability: stale publish,
+     * queued persist, stability write and restore after a
+     * reset must not republish or recreate the cleared
+     * files; fresh ones still work.
+     */
+    @Test
+    fun resetEpochDropsDockRowAndStabilityWriteBack() {
+        val dir = createTempDir("learned-reset-dock-epoch")
+        try {
+            LearnedReset.clearAll(dir)
+            val epochBefore = DikcizLearnedEpoch.current()
+            assertTrue(
+                DikcizDockRowState.publish(
+                    DikcizDockMode.Predictive,
+                    listOf("com.example.app"), epochBefore,
+                ),
+            )
+            assertTrue(
+                DikcizDockRowState.publishDisplayed(
+                    DikcizDockMode.Predictive,
+                    listOf("com.example.app/.Main"), epochBefore,
+                ),
+            )
+            assertTrue(
+                DikcizDockRowState.persistTo(dir, epochBefore),
+            )
+            assertTrue(
+                DikcizDockStabilityState.writeTo(
+                    dir,
+                    DikcizDockStabilityState.State(
+                        order = listOf("com.example.app"),
+                    ),
+                    epochBefore,
+                ),
+            )
+            val dockFile = File(dir, "frecency-dock-row.json")
+            val stabilityFile =
+                File(dir, "frecency-dock-stability.json")
+            assertTrue(dockFile.exists())
+            assertTrue(stabilityFile.exists())
+            assertEquals(
+                emptyList<String>(), LearnedReset.clearAll(dir),
+            )
+            assertFalse(dockFile.exists())
+            assertFalse(stabilityFile.exists())
+            // Stale publish/persist/write after the reset.
+            assertFalse(
+                DikcizDockRowState.publish(
+                    DikcizDockMode.Predictive,
+                    listOf("com.example.app"), epochBefore,
+                ),
+            )
+            assertFalse(
+                DikcizDockRowState.publishDisplayed(
+                    DikcizDockMode.Predictive,
+                    listOf("com.example.app/.Main"), epochBefore,
+                ),
+            )
+            assertTrue(
+                DikcizDockRowState.predictivePackages.isEmpty(),
+            )
+            assertTrue(DikcizDockRowState.displayedKeys.isEmpty())
+            assertFalse(
+                DikcizDockRowState.persistTo(dir, epochBefore),
+            )
+            assertFalse(
+                DikcizDockStabilityState.writeTo(
+                    dir,
+                    DikcizDockStabilityState.State(
+                        order = listOf("com.example.app"),
+                    ),
+                    epochBefore,
+                ),
+            )
+            assertFalse(dockFile.exists())
+            assertFalse(stabilityFile.exists())
+            // A restore that started before the reset does
+            // not reload a not-yet-deleted pre-reset file;
+            // a current-epoch restore still loads it.
+            dockFile.writeText(
+                "{\"mode\":\"predictive\"," +
+                    "\"keys\":[\"com.example.app/.Main\"]}",
+            )
+            assertFalse(
+                DikcizDockRowState.restoreFrom(dir, epochBefore),
+            )
+            assertTrue(DikcizDockRowState.displayedKeys.isEmpty())
+            assertTrue(
+                DikcizDockRowState.restoreFrom(
+                    dir, DikcizLearnedEpoch.current(),
+                ),
+            )
+            assertEquals(
+                listOf("com.example.app/.Main"),
+                DikcizDockRowState.displayedKeys,
+            )
+            // Fresh publish + persist after the reset works.
+            DikcizDockRowState.clear()
+            assertTrue(
+                DikcizDockRowState.publishDisplayed(
+                    DikcizDockMode.Recents,
+                    listOf("com.example.fresh/.Main"),
+                    DikcizLearnedEpoch.current(),
+                ),
+            )
+            assertTrue(
+                DikcizDockRowState.persistTo(
+                    dir, DikcizLearnedEpoch.current(),
+                ),
+            )
+            assertTrue(
+                dockFile.readText().contains("com.example.fresh"),
+            )
+        } finally {
+            LearnedReset.clearAll(dir)
+            dir.deleteRecursively()
+        }
+    }
+
+    /** Result-epoch wiring the unit tests cannot reach. */
+    @Test
+    fun dockResultEpochGateIsWired() {
+        val activity = source("DikcizHomeActivity.kt")
+        assertTrue(
+            activity.contains(
+                "val learnedEpoch = DikcizLearnedEpoch.current()",
+            ),
+        )
+        assertTrue(
+            activity.contains(
+                "isCurrent(result.learnedEpoch)) return",
+            ),
+        )
+        val coordinator = source("DikcizSurfaceCoordinator.kt")
+        assertTrue(
+            coordinator.contains("result.learnedEpoch"),
+        )
     }
 
     @Test

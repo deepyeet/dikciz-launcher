@@ -778,7 +778,6 @@ internal object DikcizChromeCodec {
 internal object DikcizDockRowState {
     private const val FILE_NAME = "frecency-dock-row.json"
     private const val MAXIMUM_KEYS = 16
-    private val lock = Any()
 
     @Volatile
     var predictivePackages: Set<String> = emptySet()
@@ -799,46 +798,99 @@ internal object DikcizDockRowState {
     var displayedKeys: List<String> = emptyList()
         private set
 
-    fun publish(mode: DikcizDockMode, packages: Collection<String>) {
+    // Every mutation and the persist/restore file access
+    // run under the learned-epoch lock (P3a re-review B1):
+    // publish/persist/restore carry the epoch captured at
+    // scan/queue/load start and drop when a reset has
+    // bumped it, so a pre-reset refresh or queued persist
+    // cannot republish or rewrite the cleared row, and
+    // clear/publish cannot tear mode against keys while
+    // persist encodes them.
+    fun publish(
+        mode: DikcizDockMode,
+        packages: Collection<String>,
+        capturedEpoch: Long,
+    ): Boolean = DikcizLearnedEpoch.withLock {
+        if (!DikcizLearnedEpoch.isCurrent(capturedEpoch)) {
+            return@withLock false
+        }
         predictivePackages = if (mode == DikcizDockMode.Predictive) {
             packages.filter { it.isNotBlank() }.toSet()
         } else {
             emptySet()
         }
+        true
     }
 
-    fun publishDisplayed(mode: DikcizDockMode, keys: List<String>) {
+    fun publishDisplayed(
+        mode: DikcizDockMode,
+        keys: List<String>,
+        capturedEpoch: Long,
+    ): Boolean = DikcizLearnedEpoch.withLock {
+        if (!DikcizLearnedEpoch.isCurrent(capturedEpoch)) {
+            return@withLock false
+        }
         if (mode == DikcizDockMode.Static || keys.isEmpty()) {
-            clearDisplayed()
-            return
+            clearDisplayedLocked()
+            return@withLock true
         }
         displayedMode = mode
         displayedKeys = keys.filter { it.isNotBlank() }
             .distinct().take(MAXIMUM_KEYS)
+        true
     }
 
-    fun clearDisplayed() {
+    private fun clearDisplayedLocked() {
         displayedMode = null
         displayedKeys = emptyList()
     }
 
-    fun clear() {
+    fun clearDisplayed() {
+        DikcizLearnedEpoch.withLock { clearDisplayedLocked() }
+    }
+
+    /**
+     * Clear without a reset (static mode / Safe Mode).
+     * Returns the epoch captured with the clear, for a
+     * queued persist of the cleared row.
+     */
+    fun clear(): Long = DikcizLearnedEpoch.withLock {
         predictivePackages = emptySet()
-        clearDisplayed()
+        clearDisplayedLocked()
+        DikcizLearnedEpoch.current()
     }
 
-    /** Drop a removed package from the seeded row/predictive set. */
-    fun invalidatePackage(packageName: String) {
-        predictivePackages = predictivePackages - packageName
-        displayedKeys = displayedKeys.withoutPackage(
-            packageName,
-        ) { dikcizComponentKeyPackage(it) }
-        if (displayedKeys.isEmpty()) {
-            displayedMode = null
+    /**
+     * Reset learned history: clear under the epoch lock.
+     * The caller ([LearnedReset.clearAll]) holds the lock
+     * and already bumped the epoch; stale publishes and
+     * queued persists drop on their epoch check.
+     */
+    fun clearForReset() {
+        clear()
+    }
+
+    /**
+     * Drop a removed package from the seeded row/predictive
+     * set. Returns the epoch captured with the prune, for
+     * a queued persist of the pruned row.
+     */
+    fun invalidatePackage(packageName: String): Long =
+        DikcizLearnedEpoch.withLock {
+            predictivePackages = predictivePackages - packageName
+            displayedKeys = displayedKeys.withoutPackage(
+                packageName,
+            ) { dikcizComponentKeyPackage(it) }
+            if (displayedKeys.isEmpty()) {
+                displayedMode = null
+            }
+            DikcizLearnedEpoch.current()
         }
-    }
 
-    fun encodeDisplayed(): String = JSONObject()
+    fun encodeDisplayed(): String =
+        DikcizLearnedEpoch.withLock { encodeDisplayedLocked() }
+
+    private fun encodeDisplayedLocked(): String = JSONObject()
         .put("mode", displayedMode?.persistedValue ?: JSONObject.NULL)
         .put("keys", JSONArray(displayedKeys))
         .toString()
@@ -860,38 +912,61 @@ internal object DikcizDockRowState {
 
     /** Load the persisted row into process state if not held. */
     fun restore(context: Context) {
-        if (displayedKeys.isNotEmpty()) return
-        synchronized(lock) {
-            if (displayedKeys.isNotEmpty()) return
+        restoreFrom(
+            context.filesDir, DikcizLearnedEpoch.current(),
+        )
+    }
+
+    internal fun restoreFrom(
+        filesDir: File,
+        capturedEpoch: Long,
+    ): Boolean {
+        if (displayedKeys.isNotEmpty()) return false
+        return DikcizLearnedEpoch.withLock {
+            if (displayedKeys.isNotEmpty() ||
+                !DikcizLearnedEpoch.isCurrent(capturedEpoch)
+            ) {
+                return@withLock false
+            }
             val decoded = runCatching {
-                val file = File(context.filesDir, FILE_NAME)
+                val file = File(filesDir, FILE_NAME)
                 if (!file.isFile) null else decodeDisplayed(file.readText())
-            }.getOrNull() ?: return
+            }.getOrNull() ?: return@withLock false
             displayedMode = decoded.first
             displayedKeys = decoded.second
             if (decoded.first == DikcizDockMode.Predictive) {
                 predictivePackages = decoded.second
                     .map { it.substringBefore('/') }.toSet()
             }
+            true
         }
     }
 
-    fun persist(context: Context) {
-        synchronized(lock) {
-            runCatching {
-                val file = File(context.filesDir, FILE_NAME)
-                if (displayedKeys.isEmpty()) {
-                    file.delete()
-                    return@runCatching
-                }
-                val temporary = File(context.filesDir, "$FILE_NAME.tmp")
-                temporary.writeText(encodeDisplayed())
-                if (!temporary.renameTo(file)) {
-                    file.writeText(encodeDisplayed())
-                    temporary.delete()
-                }
+    fun persist(context: Context, capturedEpoch: Long) {
+        persistTo(context.filesDir, capturedEpoch)
+    }
+
+    internal fun persistTo(
+        filesDir: File,
+        capturedEpoch: Long,
+    ): Boolean = DikcizLearnedEpoch.withLock {
+        if (!DikcizLearnedEpoch.isCurrent(capturedEpoch)) {
+            return@withLock false
+        }
+        runCatching {
+            val file = File(filesDir, FILE_NAME)
+            if (displayedKeys.isEmpty()) {
+                file.delete()
+                return@runCatching
+            }
+            val temporary = File(filesDir, "$FILE_NAME.tmp")
+            temporary.writeText(encodeDisplayedLocked())
+            if (!temporary.renameTo(file)) {
+                file.writeText(encodeDisplayedLocked())
+                temporary.delete()
             }
         }
+        true
     }
 }
 

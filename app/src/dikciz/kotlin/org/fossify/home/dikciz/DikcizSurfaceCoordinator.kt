@@ -1094,77 +1094,149 @@ internal object DikcizSurfaceStateHolder {
 
     val freshTracker = DikcizSurfaceFreshTracker()
 
-    /** Load once; call off the main thread (dock executor). */
+    /**
+     * Load once; call off the main thread (dock executor).
+     * The epoch is captured before the read (P3a re-review
+     * B1): a load that started before a reset must not
+     * assign the pre-reset file it read after the reset
+     * nulled [adopted], and its caller plans from fresh
+     * state instead. A load starting after the reset reads
+     * the deleted file, so it is fresh either way.
+     */
     fun state(context: Context, nowMs: Long):
         DikcizSurfaceStateStore.State {
         adopted?.let { return it }
+        val capturedEpoch = DikcizLearnedEpoch.current()
         val loaded = DikcizSurfaceStateStore.read(context, nowMs)
-        synchronized(this) {
-            if (adopted == null) {
+        return adoptLoaded(loaded, capturedEpoch)
+    }
+
+    /**
+     * Assign a loaded state unless a reset intervened or
+     * another load/adopt won. Returns the adopted state,
+     * or fresh state when the load is stale (never the
+     * stale load itself).
+     */
+    internal fun adoptLoaded(
+        loaded: DikcizSurfaceStateStore.State,
+        capturedEpoch: Long,
+    ): DikcizSurfaceStateStore.State =
+        DikcizLearnedEpoch.withLock {
+            if (adopted == null &&
+                DikcizLearnedEpoch.isCurrent(capturedEpoch)
+            ) {
                 adopted = pendingPrunes.applyTo(loaded)
             }
-            return adopted!!
+            adopted ?: DikcizSurfaceStateStore.State()
         }
-    }
 
     /** Currently adopted state, or null before load/reset. */
     fun adoptedState(): DikcizSurfaceStateStore.State? = adopted
 
-    /** Adopt in memory only; [adopt] also schedules the write. */
+    /** Seed adopted state in memory only (tests). */
     fun adoptInMemory(state: DikcizSurfaceStateStore.State) {
-        synchronized(this) { adopted = state }
+        DikcizLearnedEpoch.withLock { adopted = state }
     }
 
     /**
-     * Reset learned history (P3a review B1): forget the
-     * adopted state, cancel the pending debounced write so
-     * it cannot rewrite the pre-reset file, and clear the
-     * fresh tracker / pending prunes. The next [state] load
-     * re-reads from disk (file deleted by the reset).
+     * Reset learned history (P3a review B1 + re-review):
+     * forget the adopted state, cancel the pending
+     * debounced write, and clear the fresh tracker /
+     * pending prunes. Runs under the epoch lock (the
+     * caller, [LearnedReset.clearAll], already holds it
+     * and bumped the epoch); the debouncer is dropped so
+     * the next adopt rebuilds it, and any write already
+     * handed to the executor drops on its epoch check.
+     * The next [state] load re-reads from disk (file
+     * deleted by the reset).
      */
     fun clearForReset() {
-        val writer = synchronized(this) {
+        val writer = DikcizLearnedEpoch.withLock {
             adopted = null
-            debouncer
+            debouncer.also { debouncer = null }
         }
         writer?.cancel()
         pendingPrunes.clear()
         freshTracker.clear()
     }
 
-    /** Adopt an applied plan's state and schedule its write. */
+    /**
+     * Adopt an applied plan's state and schedule its
+     * write, unless [capturedEpoch] predates a reset —
+     * a pre-reset plan applying afterwards must not
+     * re-adopt or rewrite its state. Returns whether the
+     * state was adopted.
+     */
     fun adopt(
         context: Context,
         state: DikcizSurfaceStateStore.State,
         executor: Executor,
-    ) {
-        adoptInMemory(state)
+        capturedEpoch: Long,
+    ): Boolean {
         val appContext = context.applicationContext
-        val writer = synchronized(this) {
+        return adoptWith(
+            state = state,
+            capturedEpoch = capturedEpoch,
+            schedule = { delayMs, action ->
+                // One Runnable instance for post and
+                // remove: SAM conversion of the lambda
+                // would create a different instance each
+                // time and the cancel would miss (lint
+                // ImplicitSamInstance, found at B3 gate).
+                val runnable = Runnable { action() }
+                mainHandler.postDelayed(runnable, delayMs)
+                val cancel: () -> Unit = {
+                    mainHandler.removeCallbacks(runnable)
+                }
+                cancel
+            },
+            executor = executor,
+            sink = { toWrite ->
+                DikcizSurfaceStateStore.write(appContext, toWrite)
+            },
+        )
+    }
+
+    /**
+     * [adopt] with injected scheduler/executor/sink so the
+     * write path is unit-testable without a Looper or
+     * Context. The debouncer is built once (first adopt,
+     * or first after a reset dropped it) and captures
+     * that adopt's scheduler/executor/sink, as before.
+     * The executor write re-checks the epoch under the
+     * epoch lock at execution time: a write queued before
+     * a reset and landing after the delete drops instead
+     * of recreating the pre-reset file.
+     */
+    internal fun adoptWith(
+        state: DikcizSurfaceStateStore.State,
+        capturedEpoch: Long,
+        schedule: (delayMs: Long, action: () -> Unit) -> () -> Unit,
+        executor: Executor,
+        sink: (DikcizSurfaceStateStore.State) -> Unit,
+    ): Boolean {
+        val writer = DikcizLearnedEpoch.withLock {
+            if (!DikcizLearnedEpoch.isCurrent(capturedEpoch)) {
+                return@withLock null
+            }
+            adopted = state
             debouncer ?: DikcizSurfaceWriteDebouncer(
-                schedule = { delayMs, action ->
-                    // One Runnable instance for post and
-                    // remove: SAM conversion of the lambda
-                    // would create a different instance each
-                    // time and the cancel would miss (lint
-                    // ImplicitSamInstance, found at B3 gate).
-                    val runnable = Runnable { action() }
-                    mainHandler.postDelayed(runnable, delayMs)
-                    val cancel: () -> Unit = {
-                        mainHandler.removeCallbacks(runnable)
-                    }
-                    cancel
-                },
-                write = { toWrite ->
+                schedule = schedule,
+                write = { toWrite, writeEpoch ->
                     executor.execute {
-                        DikcizSurfaceStateStore.write(
-                            appContext, toWrite,
-                        )
+                        DikcizLearnedEpoch.withLock {
+                            if (DikcizLearnedEpoch
+                                    .isCurrent(writeEpoch)
+                            ) {
+                                sink(toWrite)
+                            }
+                        }
                     }
                 },
             ).also { debouncer = it }
-        }
-        writer.offer(state)
+        } ?: return false
+        writer.offer(state, capturedEpoch)
+        return true
     }
 
     /**
@@ -1177,16 +1249,19 @@ internal object DikcizSurfaceStateHolder {
         packageName: String,
         executor: Executor,
     ) {
+        val capturedEpoch = DikcizLearnedEpoch.current()
         // Atomic against the first load's assignment: a
         // prune before it is remembered for the loaded
         // state, never dropped.
-        val current = synchronized(this) {
+        val current = DikcizLearnedEpoch.withLock {
             adopted.also {
                 if (it == null) pendingPrunes.record(packageName)
             }
         } ?: return
         val pruned = current.withoutPackage(packageName)
-        if (pruned != current) adopt(context, pruned, executor)
+        if (pruned != current) {
+            adopt(context, pruned, executor, capturedEpoch)
+        }
     }
 }
 
@@ -1208,6 +1283,14 @@ internal fun DikcizHomeActivity.adoptSurfaceResult(
     result: DikcizHomeActivity.DockRefreshResult,
     fullAdoption: Boolean = true,
 ) {
+    // A result planned before a learned reset adopts
+    // nothing after it (P3a re-review B1): not the
+    // surface state, fresh watermark, Frequent columns
+    // or cooldown. The holder adopt below re-checks the
+    // epoch under its lock for the write path.
+    if (!DikcizLearnedEpoch.isCurrent(result.learnedEpoch)) {
+        return
+    }
     val adoption = DikcizSurfaceCoordinator.adoptionFor(
         fullState = result.surfaceState,
         taskbarOnlyState = result.surfaceTaskbarOnlyState,
@@ -1218,6 +1301,7 @@ internal fun DikcizHomeActivity.adoptSurfaceResult(
     adoption.state?.let { state ->
         DikcizSurfaceStateHolder.adopt(
             applicationContext, state, dockExecutor,
+            result.learnedEpoch,
         )
     }
     // Fresh is consumed at full adoption, never at plan
@@ -1309,18 +1393,27 @@ internal fun DikcizHomeActivity.applyTaskbarOnlyResult(
 private fun DikcizHomeActivity.applyTaskbarOnlyResultOrThrow(
     result: DikcizHomeActivity.DockRefreshResult,
 ) {
+    // Planned before a learned reset: drop whole, as in
+    // the full apply (P3a re-review B1).
+    if (!DikcizLearnedEpoch.isCurrent(result.learnedEpoch)) {
+        return
+    }
     adoptSurfaceResult(result, fullAdoption = false)
     result.dockMode?.let { mode ->
         DikcizDockRowState.publish(
             mode,
             result.entries.map { it.key.substringBefore('/') },
+            result.learnedEpoch,
         )
         DikcizDockRowState.publishDisplayed(
             mode, result.entries.map { it.key },
+            result.learnedEpoch,
         )
         runCatching {
             dockExecutor.execute {
-                DikcizDockRowState.persist(applicationContext)
+                DikcizDockRowState.persist(
+                    applicationContext, result.learnedEpoch,
+                )
             }
         }
     }

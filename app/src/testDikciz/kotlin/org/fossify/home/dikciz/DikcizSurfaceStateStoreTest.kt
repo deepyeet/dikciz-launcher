@@ -320,12 +320,12 @@ class DikcizSurfaceStateStoreTest {
                 val cancel: () -> Unit = { cancelled += index }
                 cancel
             },
-            write = { written += it },
+            write = { state, _ -> written += state },
         )
         val first = state(now - 2_000L)
         val second = state(now - 1_000L)
-        debouncer.offer(first)
-        debouncer.offer(second)
+        debouncer.offer(first, DikcizLearnedEpoch.current())
+        debouncer.offer(second, DikcizLearnedEpoch.current())
         assertEquals(2, scheduled.size)
         assertTrue(
             scheduled.all {
@@ -351,9 +351,11 @@ class DikcizSurfaceStateStoreTest {
                 val cancel: () -> Unit = { cancelled += index }
                 cancel
             },
-            write = { written += it },
+            write = { state, _ -> written += state },
         )
-        debouncer.offer(state(now - 1_000L))
+        debouncer.offer(
+            state(now - 1_000L), DikcizLearnedEpoch.current(),
+        )
         debouncer.cancel()
         assertEquals(listOf(0), cancelled)
         // Even if the scheduled action still runs, no write.

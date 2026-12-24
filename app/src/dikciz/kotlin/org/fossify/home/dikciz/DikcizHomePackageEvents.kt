@@ -46,7 +46,8 @@ internal fun DikcizHomeActivity.pruneDisplayedPackage(packageName: String) {
         lastFrecencyScores, lastFrecencyPins,
     )
     DikcizFrequentOrderCache.invalidatePackage(packageName)
-    DikcizDockRowState.invalidatePackage(packageName)
+    val prunedEpoch =
+        DikcizDockRowState.invalidatePackage(packageName)
     // Surface state prunes with the displayed row (CT-4);
     // the guarded refresh that follows refills the slot.
     DikcizSurfaceStateHolder.prunePackage(
@@ -54,7 +55,9 @@ internal fun DikcizHomeActivity.pruneDisplayedPackage(packageName: String) {
     )
     runCatching {
         dockExecutor.execute {
-            DikcizDockRowState.persist(applicationContext)
+            DikcizDockRowState.persist(
+                applicationContext, prunedEpoch,
+            )
         }
     }
     displayedCategoryOrder.keys.toList().forEach { key ->

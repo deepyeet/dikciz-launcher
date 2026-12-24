@@ -931,11 +931,31 @@ internal object DikcizDockStabilityState {
         }.getOrElse { State() }
     }
 
-    fun write(context: Context, state: State) {
+    /**
+     * Write unless [capturedEpoch] predates a learned
+     * reset (P3a re-review B1): this write is queued on
+     * the dock executor at adoption, and a reset landing
+     * before it runs must not see the pre-reset order
+     * recreated after its delete. The check and write
+     * run under the epoch lock, serialized against the
+     * reset's bump + delete.
+     */
+    fun write(context: Context, state: State, capturedEpoch: Long) {
+        writeTo(context.filesDir, state, capturedEpoch)
+    }
+
+    internal fun writeTo(
+        filesDir: File,
+        state: State,
+        capturedEpoch: Long,
+    ): Boolean = DikcizLearnedEpoch.withLock {
+        if (!DikcizLearnedEpoch.isCurrent(capturedEpoch)) {
+            return@withLock false
+        }
         synchronized(lock) {
             runCatching {
-                val file = File(context.filesDir, FILE_NAME)
-                val temporary = File(context.filesDir, "$FILE_NAME.tmp")
+                val file = File(filesDir, FILE_NAME)
+                val temporary = File(filesDir, "$FILE_NAME.tmp")
                 val text = JSONObject()
                     .put("order", JSONArray(state.order))
                     .put("epochDay", state.epochDay)
@@ -953,5 +973,6 @@ internal object DikcizDockStabilityState {
                 }
             }
         }
+        true
     }
 }

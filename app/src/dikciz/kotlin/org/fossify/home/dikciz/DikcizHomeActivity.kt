@@ -9883,9 +9883,10 @@ class DikcizHomeActivity : Activity() {
         // CT-2 split state (taskbar only, previous
         // Frequent) and Frequent columns for full
         // adoption; neither is taken by a split.
-        val surfaceTaskbarOnlyState:
-            DikcizSurfaceStateStore.State? = null,
+        val surfaceTaskbarOnlyState: DikcizSurfaceStateStore.State? = null,
         val frequentColumns: Map<String, Int> = emptyMap(),
+        // Learned epoch at scan start; reset drops stale results.
+        val learnedEpoch: Long = DikcizLearnedEpoch.current(),
     )
 
     private fun markHomeVisible() {
@@ -9960,10 +9961,11 @@ class DikcizHomeActivity : Activity() {
     /**
      * Adopt a computed refresh: publish scores/pins/dock row,
      * rebind dock, Frequent/suggestions, categories and group
-     * previews. Only called at an adoption boundary (return,
-     * off-screen, idle, first fill, owner-initiated change).
+     * previews. Only at an adoption boundary (return, off-screen,
+     * idle, first fill, owner change); pre-reset results drop (B1).
      */
     private fun applyDockRefreshResult(result: DockRefreshResult) {
+        if (!DikcizLearnedEpoch.isCurrent(result.learnedEpoch)) return
         runCatching {
             if (result.scores.isNotEmpty()) {
                 lastFrecencyScores = result.scores
@@ -9975,26 +9977,25 @@ class DikcizHomeActivity : Activity() {
             result.stabilityState?.let { state ->
                 dockExecutor.execute {
                     DikcizDockStabilityState.write(
-                        applicationContext, state,
+                        applicationContext, state, result.learnedEpoch,
                     )
                 }
             }
             result.dockMode?.let { mode ->
                 DikcizDockRowState.publish(
                     mode,
-                    result.entries.map {
-                        it.key.substringBefore('/')
-                    },
+                    result.entries.map { it.key.substringBefore('/') },
+                    result.learnedEpoch,
                 )
                 // Remember the adopted row so a recreated
                 // activity seeds it synchronously (0.91.0).
                 DikcizDockRowState.publishDisplayed(
-                    mode,
-                    result.entries.map { it.key },
+                    mode, result.entries.map { it.key },
+                    result.learnedEpoch,
                 )
                 runCatching {
                     dockExecutor.execute {
-                        DikcizDockRowState.persist(applicationContext)
+                        DikcizDockRowState.persist(applicationContext, result.learnedEpoch)
                     }
                 }
             }
@@ -10216,10 +10217,10 @@ class DikcizHomeActivity : Activity() {
             bindSuggestionsWidgets()
             bindCategoriesWidgets(adoptNewOrder = true)
             dockVariablePackage = null
-            DikcizDockRowState.clear()
+            val clearedEpoch = DikcizDockRowState.clear()
             runCatching {
                 dockExecutor.execute {
-                    DikcizDockRowState.persist(applicationContext)
+                    DikcizDockRowState.persist(applicationContext, clearedEpoch)
                 }
             }
             if (!isActivityStarted && !isSafeMode) {
@@ -10334,6 +10335,7 @@ class DikcizHomeActivity : Activity() {
         chrome: DikcizChromeConfiguration,
         dockViewportDp: Int,
     ): DockRefreshResult {
+        val learnedEpoch = DikcizLearnedEpoch.current() // B1 guard
         val frecency = homeConfiguration?.frecency
             ?: DikcizFrecencyConfiguration()
         // Hidden and excluded packages never reach the dock or
@@ -10448,8 +10450,8 @@ class DikcizHomeActivity : Activity() {
                 surfaceState = frequent?.state,
                 surfaceFreshCommit = frequent?.freshCommit,
                 frequentEntries = frequent?.entries ?: emptyMap(),
-                frequentColumns =
-                    frequent?.columnsByWidget ?: emptyMap(),
+                frequentColumns = frequent?.columnsByWidget ?: emptyMap(),
+                learnedEpoch = learnedEpoch,
             )
         }
         val rankedPackages: List<String>
@@ -10706,7 +10708,7 @@ class DikcizHomeActivity : Activity() {
             surfaceFreshCommit = pendingSurfaceFresh,
             frequentEntries = pendingFrequentEntries,
             surfaceTaskbarOnlyState = pendingTaskbarOnlyState,
-            frequentColumns = pendingFrequentColumns,
+            frequentColumns = pendingFrequentColumns, learnedEpoch = learnedEpoch,
         )
     }
 
