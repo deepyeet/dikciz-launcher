@@ -35,9 +35,9 @@ import android.widget.PopupWindow
 import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
-import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.widget.SwitchCompat
 import androidx.core.view.ViewCompat
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -2761,13 +2761,13 @@ internal fun DikcizHomeActivity.showAppearanceDialog(
 }
 
 internal fun DikcizHomeActivity.showWidgetLocksDialog(page: HomePage) {
-    val widgetLockInputs = linkedMapOf<String, Switch>()
+    val widgetLockInputs = linkedMapOf<String, SwitchCompat>()
     val list = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
     }
     page.widgets.forEach { widget ->
-        val input = Switch(this).apply {
+        val input = SwitchCompat(this).apply {
             isChecked = widget.locked
             text = widgetReferenceLabel(page, widget)
             contentDescription = this@showWidgetLocksDialog.getString(
@@ -3141,8 +3141,8 @@ internal fun DikcizHomeActivity.createSettingsSwitchRow(
     onChanged: (Boolean) -> Boolean,
 ): LinearLayout {
     var reverting = false
-    lateinit var switch: Switch
-    switch = Switch(this).apply {
+    lateinit var switch: SwitchCompat
+    switch = SwitchCompat(this).apply {
         text = title
         contentDescription = "$title. $subtitle"
         isChecked = checked
@@ -4575,7 +4575,7 @@ internal fun DikcizHomeActivity.showRemoteAccessAuthSettings(settingsBack: Setti
         contentDescription = hint
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
     }
-    val authEnabled = Switch(this).apply {
+    val authEnabled = SwitchCompat(this).apply {
         text = getString(R.string.dikciz_remote_auth_enabled)
         contentDescription = text
         isEnabled = initialStatus.configured && initialStatus.valid
@@ -4891,7 +4891,7 @@ internal fun DikcizHomeActivity.showControlPortsSettings(settingsBack: SettingsB
         inputType = InputType.TYPE_CLASS_NUMBER
         setText(initialStatus.mcpPort.toString())
     }
-    val keepaliveSwitch = Switch(this).apply {
+    val keepaliveSwitch = SwitchCompat(this).apply {
         text = getString(R.string.dikciz_control_keepalive_toggle)
         contentDescription = text
         isChecked = initialStatus.keepaliveEnabled &&
@@ -5573,7 +5573,7 @@ internal fun DikcizHomeActivity.showEditSuggestionsWidgetDialog(
         setText(widget.title)
         setSelectAllOnFocus(true)
     }
-    val whyLabelsInput = Switch(this).apply {
+    val whyLabelsInput = SwitchCompat(this).apply {
         text = getString(
             R.string.dikciz_dialog_suggestions_show_why_labels,
         )
@@ -5582,7 +5582,7 @@ internal fun DikcizHomeActivity.showEditSuggestionsWidgetDialog(
     }
     // Dynamic Frequent for this widget only (SURF-CFG):
     // same ranking field MCP widgetManage patch writes.
-    val dynamicRankingInput = Switch(this).apply {
+    val dynamicRankingInput = SwitchCompat(this).apply {
         text = getString(
             R.string.dikciz_dialog_suggestions_dynamic_ranking,
         )
@@ -5781,7 +5781,7 @@ internal fun DikcizHomeActivity.showEditCategoriesWidgetDialog(
         setText(widget.title)
         setSelectAllOnFocus(true)
     }
-    val showSearchInput = Switch(this).apply {
+    val showSearchInput = SwitchCompat(this).apply {
         text = getString(
             R.string.dikciz_dialog_categories_show_search,
         )
