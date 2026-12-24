@@ -94,6 +94,19 @@ internal class DikcizDragState {
      * (P2.3 review B3).
      */
     var activityPointerCount: Int = 0
+
+    /**
+     * Views that own their own hold gestures (drawer/dock/
+     * Frequent/popup drag sources, P2.3 review B4). A
+     * whole-widget hold candidate must never be created
+     * for a content widget underneath one of these: its
+     * hold+release popup would be hijacked by the resize
+     * frame. Weak keys: recycled cells drop out.
+     */
+    val externalDragSourceViews: MutableSet<android.view.View> =
+        java.util.Collections.newSetFromMap(
+            java.util.WeakHashMap(),
+        )
 }
 
 /** An app/shortcut being dragged in from another surface. */

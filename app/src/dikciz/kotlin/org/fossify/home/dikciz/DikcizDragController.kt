@@ -385,6 +385,12 @@ internal fun DikcizHomeActivity.beginExternalDrag(
     if (!sessionBegun) {
         return false
     }
+    // An external drag beginning (e.g. HTML cell) clears
+    // any whole-widget hold candidate for the widget
+    // underneath, restoring its scale (P2.3 review B4);
+    // otherwise the candidate outlived the drag and left
+    // the widget lifted.
+    clearWholeWidgetHold()
     drag.sourceOwnsTouch = sourceOwnsTouch
     dragState.externalDrag = drag
     val root = findViewById<FrameLayout>(R.id.dikciz_home_root)
@@ -694,6 +700,9 @@ internal fun DikcizHomeActivity.installExternalDragSource(
     ownsTouchStream: Boolean = false,
     onDragEnded: (Boolean) -> Unit = {},
 ) {
+    // Owns its hold gesture: no whole-widget candidate
+    // underneath it (P2.3 review B4).
+    dragState.externalDragSourceViews += view
     DikcizAccessibilityActions.installActions(
         view,
         listOf(
@@ -1006,6 +1015,61 @@ internal fun DikcizHomeActivity.routeWholeWidgetHoldTouch(
     return false
 }
 
+/** Raw point inside a shown view's screen bounds. */
+internal fun rawPointInsideView(
+    view: View,
+    rawX: Float,
+    rawY: Float,
+): Boolean {
+    if (!view.isShown || view.width <= 0 || view.height <= 0) {
+        return false
+    }
+    val location = IntArray(2)
+    view.getLocationOnScreen(location)
+    return rawX >= location[0] &&
+        rawX <= location[0] + view.width &&
+        rawY >= location[1] &&
+        rawY <= location[1] + view.height
+}
+
+/**
+ * True when something else owns the hold at this point
+ * (P2.3 review B4): the open drawer, the dock, a
+ * registered drag source (Frequent/dock/drawer cells), a
+ * category tile, or an expanded category surface. The
+ * candidate hit-tests content widget bounds only, so
+ * without this it hijacked hold+release on every cell
+ * sitting over a content widget.
+ */
+internal fun DikcizHomeActivity.wholeWidgetHoldSuppressed(
+    rawX: Float,
+    rawY: Float,
+): Boolean {
+    if (appDrawerInitialized() && appDrawer.isOpen) {
+        return true
+    }
+    if (dockViewInitialized() &&
+        rawPointInsideView(dockView, rawX, rawY)
+    ) {
+        return true
+    }
+    if (dragState.externalDragSourceViews.any { view ->
+            rawPointInsideView(view, rawX, rawY)
+        }
+    ) {
+        return true
+    }
+    return categoriesWidgetViews.values.any { categories ->
+        categories.isShown && (
+            (categories.isExpanded &&
+                rawPointInsideView(categories, rawX, rawY)) ||
+                categories.tileViews.any { (_, tile) ->
+                    rawPointInsideView(tile, rawX, rawY)
+                }
+            )
+    }
+}
+
 internal fun DikcizHomeActivity.beginWholeWidgetHoldCandidate(
     event: MotionEvent,
 ) {
@@ -1017,6 +1081,9 @@ internal fun DikcizHomeActivity.beginWholeWidgetHoldCandidate(
         dragState.activeWidgetResize != null ||
         dragState.externalDrag != null
     ) {
+        return
+    }
+    if (wholeWidgetHoldSuppressed(event.rawX, event.rawY)) {
         return
     }
     val page = homeConfiguration?.selectedPage() ?: return
@@ -1051,6 +1118,14 @@ internal fun DikcizHomeActivity.beginWholeWidgetHoldCandidate(
         )
         val runnable = Runnable {
             if (dragState.wholeWidgetHold !== hold) return@Runnable
+            if (dragState.externalDrag != null ||
+                dragState.session.active != null
+            ) {
+                // Another drag took the gesture (HTML cell);
+                // never lift/cancel the widget underneath it.
+                clearWholeWidgetHold()
+                return@Runnable
+            }
             hold.held = true
             val blocked = dragBlockedState(widget)
             if (blocked != null) {
@@ -1069,10 +1144,15 @@ internal fun DikcizHomeActivity.beginWholeWidgetHoldCandidate(
             // Content gets a cancel at hold time so a
             // long-press inside the widget does not also
             // fire; declared gesture zones never got here.
+            // Coordinates are view-local: raw screen values
+            // miss the pressed child in hit-testing.
+            val viewLocation = IntArray(2)
+            view.getLocationOnScreen(viewLocation)
             val cancel = MotionEvent.obtain(
                 hold.downAtMs, SystemClock.elapsedRealtime(),
                 MotionEvent.ACTION_CANCEL,
-                hold.downRawX, hold.downRawY, 0,
+                hold.downRawX - viewLocation[0],
+                hold.downRawY - viewLocation[1], 0,
             )
             view.dispatchTouchEvent(cancel)
             cancel.recycle()

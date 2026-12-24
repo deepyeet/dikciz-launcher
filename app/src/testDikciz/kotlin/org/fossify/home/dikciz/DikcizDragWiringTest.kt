@@ -205,4 +205,34 @@ class DikcizDragWiringTest {
         val drag = functionBody("AppMenuHost.kt", "showHtmlAppDrag")
         assertTrue(drag.contains("activityPointerCount"))
     }
+
+    @Test
+    fun wholeWidgetHoldNeverHijacksCellsOverWidgets() {
+        // B4: candidate creation is suppressed over the
+        // drawer, dock, registered drag sources and
+        // category tiles; beginning an external drag
+        // clears any candidate; the hold-time cancel uses
+        // view-local coordinates.
+        val suppressed = functionBody(
+            "DikcizDragController.kt", "wholeWidgetHoldSuppressed",
+        )
+        assertTrue(suppressed.contains("appDrawer.isOpen"))
+        assertTrue(suppressed.contains("dockView"))
+        assertTrue(suppressed.contains("externalDragSourceViews"))
+        assertTrue(suppressed.contains("tileViews"))
+        val candidate = functionBody(
+            "DikcizDragController.kt",
+            "beginWholeWidgetHoldCandidate",
+        )
+        assertTrue(candidate.contains("wholeWidgetHoldSuppressed"))
+        assertTrue(candidate.contains("hold.downRawX - viewLocation[0]"))
+        val install = functionBody(
+            "DikcizDragController.kt", "installExternalDragSource",
+        )
+        assertTrue(install.contains("externalDragSourceViews +="))
+        val begin = functionBody(
+            "DikcizDragController.kt", "beginExternalDrag",
+        )
+        assertTrue(begin.contains("clearWholeWidgetHold()"))
+    }
 }
