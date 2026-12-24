@@ -583,7 +583,9 @@ class DikcizHomeActivity : Activity() {
         mutableSetOf<String>()
     /** Incumbent dock variable-slot package + when it last changed. */
     private var dockVariablePackage: String? = null
-    private var dockVariableChangedAtMilliseconds = 0L
+    internal var dockVariableChangedAtMilliseconds = 0L
+    internal var touchDownSinceStart = false
+    internal val taskbarSlotChangedAt = mutableMapOf<Int, Long>()
     /**
      * Last computed frecency scores/pins (dock refresh, drawer
      * open). Group-dialog ordering reads this cache instead of
@@ -2140,6 +2142,9 @@ class DikcizHomeActivity : Activity() {
             event.actionMasked == MotionEvent.ACTION_UP ||
             event.actionMasked == MotionEvent.ACTION_CANCEL
         ) {
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                touchDownSinceStart = true
+            }
             homeLastTouchMilliseconds = SystemClock.elapsedRealtime()
             DikcizRuntimeState.homeLastTouchMilliseconds =
                 homeLastTouchMilliseconds
@@ -10891,9 +10896,12 @@ class DikcizHomeActivity : Activity() {
         val pins: Map<String, Int> = emptyMap(),
         val dockMode: DikcizDockMode? = null,
         val stabilityState: DikcizDockStabilityState.State? = null,
+        val surfaceState: DikcizSurfaceStateStore.State? = null,
+        val surfaceFreshCommit: DikcizSurfaceFreshCommit? = null,
     )
 
     private fun markHomeVisible() {
+        touchDownSinceStart = false
         val now = SystemClock.elapsedRealtime()
         homeVisibleSinceMilliseconds = now
         // A touch is imminent on return; the idle clock
@@ -10911,6 +10919,7 @@ class DikcizHomeActivity : Activity() {
      * first frame. No-op when nothing is held.
      */
     private fun applyPendingDockRefreshAtReturn() {
+        dockView.refreshReasonAges()
         val pending = pendingDockRefresh ?: return
         pendingDockRefresh = null
         mainHandler.removeCallbacks(pendingOrderIdleRunnable)
@@ -11008,6 +11017,7 @@ class DikcizHomeActivity : Activity() {
                 dockVariableChangedAtMilliseconds =
                     System.currentTimeMillis()
             }
+            adoptSurfaceResult(result)
             dockView.setEntries(result.entries)
             registerDockAutomationViews()
             lastSuggestionEntries = result.suggestionEntries
@@ -11057,14 +11067,16 @@ class DikcizHomeActivity : Activity() {
     private fun dockRefreshDecision(
         result: DockRefreshResult,
         userInitiated: Boolean,
-    ): DikcizHomeOrderStability.Decision {
+    ): DikcizSurfaceCoordinator.Landing {
         // First fill of an empty dock always applies: the
         // categories-only guard below held the recovery scan
         // for 45s after a blank row was adopted, so the dock
         // stayed gone after Back/a fresh launch (0.91.0).
         if (dockView.entries.isEmpty() && result.entries.isNotEmpty()) {
-            return DikcizHomeOrderStability.Decision.ApplyNow
+            return DikcizSurfaceCoordinator.Landing.ApplyNow
         }
+        taskbarLandingDecision(result, userInitiated)
+            ?.let { return it }
         val now = SystemClock.elapsedRealtime()
         val surfaces = listOf(
             dockView.entries.map { it.key } to
@@ -11085,7 +11097,7 @@ class DikcizHomeActivity : Activity() {
                     userInitiated = userInitiated,
                 ) == DikcizHomeOrderStability.Decision.HoldPending
             ) {
-                return DikcizHomeOrderStability.Decision.HoldPending
+                return DikcizSurfaceCoordinator.Landing.HoldPending
             }
         }
         // Categories-only change: fresh scores would reorder
@@ -11101,9 +11113,9 @@ class DikcizHomeActivity : Activity() {
                 homeLastTouchMilliseconds,
             )
         ) {
-            return DikcizHomeOrderStability.Decision.HoldPending
+            return DikcizSurfaceCoordinator.Landing.HoldPending
         }
-        return DikcizHomeOrderStability.Decision.ApplyNow
+        return DikcizSurfaceCoordinator.Landing.ApplyNow
     }
 
     /**
@@ -11212,6 +11224,7 @@ class DikcizHomeActivity : Activity() {
             return
         }
         dockRefreshInFlight = true
+        val dockViewportDp = dockViewportWidthDp()
         val generation = ++dockRefreshGeneration
         // A package event during the scan prunes displayed
         // state synchronously; this result would resurrect
@@ -11222,7 +11235,7 @@ class DikcizHomeActivity : Activity() {
             // hides or keeps the row and clears the in-flight flag,
             // it never crashes Home or wedges refresh forever.
             val result = try {
-                dockRefreshResult(chrome)
+                dockRefreshResult(chrome, dockViewportDp)
             } catch (exception: RuntimeException) {
                 dikcizLogger.warn(
                     EVENT_DOCK_REFRESHED,
@@ -11261,14 +11274,20 @@ class DikcizHomeActivity : Activity() {
                     // pending for the next return/off-screen/
                     // idle boundary; the cached order stays.
                     when (dockRefreshDecision(result, userInitiated)) {
-                        DikcizHomeOrderStability.Decision.ApplyNow -> {
+                        DikcizSurfaceCoordinator.Landing.ApplyNow -> {
                             pendingDockRefresh = null
                             mainHandler.removeCallbacks(
                                 pendingOrderIdleRunnable,
                             )
                             applyDockRefreshResult(result)
                         }
-                        DikcizHomeOrderStability.Decision.HoldPending -> {
+                        DikcizSurfaceCoordinator.Landing.ApplyTaskbarOnly -> {
+                            // CT-2 split: taskbar now, side effects held.
+                            applyTaskbarOnlyResult(result)
+                            pendingDockRefresh = result
+                            schedulePendingOrderIdleApply()
+                        }
+                        DikcizSurfaceCoordinator.Landing.HoldPending -> {
                             pendingDockRefresh = result
                             schedulePendingOrderIdleApply()
                         }
@@ -11291,6 +11310,7 @@ class DikcizHomeActivity : Activity() {
 
     private fun dockRefreshResult(
         chrome: DikcizChromeConfiguration,
+        dockViewportDp: Int,
     ): DockRefreshResult {
         val frecency = homeConfiguration?.frecency
             ?: DikcizFrecencyConfiguration()
@@ -11304,7 +11324,7 @@ class DikcizHomeActivity : Activity() {
         // One breakdown scan feeds dock ranking, suggestions
         // and the group-order cache whenever either surface
         // needs scores.
-        val needsScores = chrome.dockMode ==
+        val publishScores = chrome.dockMode ==
             DikcizDockMode.Frecency ||
             chrome.dockMode == DikcizDockMode.Predictive ||
             frecency.suggestionsEnabled ||
@@ -11313,8 +11333,12 @@ class DikcizHomeActivity : Activity() {
                     it is CategoriesHomeWidget && it.enabled
                 }
             } == true
+        // Taskbar scores publish only under publishScores.
+        val needsScores = publishScores ||
+            chrome.dockMode == DikcizDockMode.Recents
         val breakdowns: List<DikcizFrecencyBreakdown>
         var usageAvailable = false
+        var detailedUsage: DikcizDetailedUsage? = null
         // Fresh scores/pins stay local to the scan and publish
         // only when the result is adopted (0.87.0); writing
         // the shared cache here let a page-switch categories
@@ -11326,11 +11350,16 @@ class DikcizHomeActivity : Activity() {
                 frecency, applications,
             )
             breakdowns = ranked
+            detailedUsage = detailed
             usageAvailable = detailed.available
-            freshScores = breakdowns.associate {
-                it.packageName to it.score
+            freshScores = if (publishScores) {
+                breakdowns.associate { it.packageName to it.score }
+            } else {
+                emptyMap()
             }
-            freshPins = breakdowns.mapNotNull { breakdown ->
+            freshPins = if (!publishScores) {
+                emptyMap()
+            } else breakdowns.mapNotNull { breakdown ->
                 val index = breakdown.pinIndex
                     ?: breakdown.tempPinIndex?.let {
                         DikcizFrecencyConfiguration.MAXIMUM_PINS + it
@@ -11389,6 +11418,10 @@ class DikcizHomeActivity : Activity() {
         var variablePackage: String? = null
         var pendingStabilityState:
             DikcizDockStabilityState.State? = null
+        var taskbarEntries =
+            emptyMap<String, DikcizSurfaceCoordinator.PlanEntry>()
+        var pendingSurfaceState: DikcizSurfaceStateStore.State? = null
+        var pendingSurfaceFresh: DikcizSurfaceFreshCommit? = null
         if (chrome.dockMode == DikcizDockMode.Frecency) {
             // Pins render without usage; non-pins need a positive
             // score (score floor). See dockPackages.
@@ -11532,24 +11565,17 @@ class DikcizHomeActivity : Activity() {
                 nowMilliseconds = System.currentTimeMillis(),
             )
         } else {
-            val usage = DikcizAppUsage.dockSamples(applicationContext)
-            usageAvailable = usage.available
-            rankedPackages = if (usage.available) {
-                DikcizDockRanking.rank(
-                    samples = usage.samples,
-                    mode = chrome.dockMode,
-                    // Rank past the dock count: unlaunchable packages are
-                    // filtered while building entries, and filtering
-                    // after taking dockCount left slots empty even when
-                    // more eligible apps existed.
-                    count = chrome.dockCount +
-                        MAXIMUM_DOCK_CANDIDATE_OVERSCAN,
-                    nowMilliseconds = System.currentTimeMillis(),
-                    excludedPackages = blocked,
-                ).map { it.packageName }
-            } else {
-                emptyList()
+            val plan = taskbarPlan(
+                chrome, frecency, applications, blocked,
+                breakdowns, detailedUsage, usageAvailable,
+                dockViewportDp,
+            )
+            rankedPackages = plan.entries.map { it.packageName }
+            taskbarEntries = plan.entries.associateBy {
+                it.packageName
             }
+            pendingSurfaceState = plan.state
+            pendingSurfaceFresh = plan.freshCommit
         }
         val entries = rankedPackages.asSequence()
             .mapNotNull { packageName ->
@@ -11557,6 +11583,7 @@ class DikcizHomeActivity : Activity() {
                     dockEntry(
                         packageName, chrome.dockHeightDp,
                         isVariable = packageName == variablePackage,
+                        planEntry = taskbarEntries[packageName],
                     )
                 }.getOrNull()
             }
@@ -11578,12 +11605,7 @@ class DikcizHomeActivity : Activity() {
                         val component = ComponentName
                             .unflattenFromString(entry.key)
                         if (component != null &&
-                            (!entry.isVariable || !ownerFinger ||
-                                DikcizDockVariableSlot
-                                    .variableTapAccepted(
-                                        dockVariableChangedAtMilliseconds,
-                                        System.currentTimeMillis(),
-                                    ))
+                            dockTapAccepted(entry, index, ownerFinger)
                         ) {
                             launchExplicitComponent(
                                 component,
@@ -11611,6 +11633,8 @@ class DikcizHomeActivity : Activity() {
             pins = freshPins,
             dockMode = chrome.dockMode,
             stabilityState = pendingStabilityState,
+            surfaceState = pendingSurfaceState,
+            surfaceFreshCommit = pendingSurfaceFresh,
         )
     }
 
@@ -11620,6 +11644,7 @@ class DikcizHomeActivity : Activity() {
         packageName: String,
         dockHeightDp: Int,
         isVariable: Boolean = false,
+        planEntry: DikcizSurfaceCoordinator.PlanEntry? = null,
     ): DikcizDockView.Entry? {
         val component = DikcizAppCatalogue.launchComponent(
             packageManager, this.packageName, packageName,
@@ -11633,19 +11658,17 @@ class DikcizHomeActivity : Activity() {
             label = label,
             icon = appIconCache.icon(
                 component,
-                densityPixels(
-                    DikcizDockView.iconSizeDp(dockHeightDp),
-                ),
+                densityPixels(dockEntryIconDp(dockHeightDp, planEntry)),
             ) ?: appIconCache.packageIcon(
                 packageName,
-                densityPixels(
-                    DikcizDockView.iconSizeDp(dockHeightDp),
-                ),
+                densityPixels(dockEntryIconDp(dockHeightDp, planEntry)),
             ),
             // Placeholder; refreshDock assigns the opaque slot index once
             // filtering settles which entries actually render.
             semanticID = SEMANTIC_DOCK,
             isVariable = isVariable,
+            reason = planEntry?.reason,
+            dividerBefore = planEntry?.dividerBefore == true,
             onSelected = {
                 launchExplicitComponent(
                     component, DikcizLaunchSource.Dock,

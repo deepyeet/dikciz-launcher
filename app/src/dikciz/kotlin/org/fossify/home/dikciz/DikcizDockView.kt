@@ -28,9 +28,12 @@ import org.fossify.home.R
  * height) instead of deriving from the row height. The row
  * scrolls horizontally when entries exceed the width, so a
  * larger dock count stays dense instead of shrinking targets.
- * This frequent/recents row never shows app labels (owner
- * decision 2026-12-18): chrome `dockShowLabels` scopes to the
- * bottom chrome shortcut row only.
+ * This row never shows app labels (owner decision
+ * 2026-12-18): chrome `dockShowLabels` scopes to the bottom
+ * chrome shortcut row only. In recents (taskbar) mode each
+ * icon instead carries a short reason line under it, shown
+ * by default (SURF-T, amendment §6); the row height never
+ * changes to fit it (§4.5).
  *
  * The row hides itself when it has no entries (static mode,
  * usage access missing, or nothing resumed yet) instead of
@@ -55,6 +58,14 @@ internal class DikcizDockView @JvmOverloads constructor(
          * stable anchor, whatever the label setting.
          */
         val isVariable: Boolean = false,
+        /**
+         * Taskbar reason (recents mode only): rendered under
+         * the icon and spoken after the app name, only while
+         * the reason line fits the row height (WL-3).
+         */
+        val reason: DikcizDockReason? = null,
+        /** 1dp hairline before this entry (smart section). */
+        val dividerBefore: Boolean = false,
     )
 
     /** Cells parallel to the last [setEntries] call, for semantic registration. */
@@ -85,6 +96,10 @@ internal class DikcizDockView @JvmOverloads constructor(
 
     private var renderedHeightDp: Int = dockHeightDp
 
+    /** Reason texts as rendered, for age-refresh change checks. */
+    private var renderedReasonTexts: List<String> = emptyList()
+    private var forceRebuild: Boolean = false
+
     init {
         isHorizontalScrollBarEnabled = false
         isFillViewport = true
@@ -114,7 +129,7 @@ internal class DikcizDockView @JvmOverloads constructor(
         // identical cells made the row flash and re-layout even
         // when nothing changed, so a render-identical refresh only
         // rebinds callbacks onto the retained cells.
-        if (buttons.size == newEntries.size &&
+        if (!forceRebuild && buttons.size == newEntries.size &&
             renderedHeightDp == dockHeightDp &&
             dikcizDockRenderUnchanged(
                 entries.map(::renderIdentity),
@@ -134,8 +149,26 @@ internal class DikcizDockView @JvmOverloads constructor(
         }
         entries = newEntries
         renderedHeightDp = dockHeightDp
+        forceRebuild = false
+        renderedReasonTexts = newEntries.map {
+            (reasonText(it) ?: "") + "\u0000" +
+                entryContentDescription(it)
+        }
         row.removeAllViews()
         buttons = newEntries.map { entry ->
+            if (entry.dividerBefore) {
+                row.addView(
+                    View(context).apply {
+                        setBackgroundColor(DIVIDER_COLOR)
+                        importantForAccessibility =
+                            View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    },
+                    LinearLayout.LayoutParams(
+                        densityPixels(1),
+                        densityPixels(dockHeightDp),
+                    ),
+                )
+            }
             val cell = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
@@ -144,14 +177,7 @@ internal class DikcizDockView @JvmOverloads constructor(
                 background = context.getDrawable(
                     R.drawable.dikciz_drawer_row,
                 )
-                contentDescription = if (entry.isVariable) {
-                    context.getString(
-                        R.string.dikciz_dock_variable_entry_description,
-                        entry.label,
-                    )
-                } else {
-                    entry.label
-                }
+                contentDescription = entryContentDescription(entry)
                 ViewCompat.setStateDescription(
                     this,
                     context.getString(R.string.dikciz_dock_entry_state),
@@ -166,7 +192,7 @@ internal class DikcizDockView @JvmOverloads constructor(
                 DikcizAccessibilityActions.installAppActionsAction(this)
             }
             val iconSize = densityPixels(
-                iconSizeDp(dockHeightDp),
+                iconSizeDpForEntry(dockHeightDp, entry),
             )
             cell.addView(
                 ImageButton(context).apply {
@@ -201,6 +227,29 @@ internal class DikcizDockView @JvmOverloads constructor(
                     ),
                 )
             }
+            reasonText(entry)?.let { text ->
+                cell.addView(
+                    TextView(context).apply {
+                        this.text = text
+                        textSize = VARIABLE_TEXT_SP
+                        setTextColor(Color.WHITE)
+                        gravity = Gravity.CENTER
+                        maxLines = 1
+                        ellipsize =
+                            android.text.TextUtils.TruncateAt.END
+                        includeFontPadding = false
+                        setShadowLayer(4f, 0f, 1f, Color.BLACK)
+                        importantForAccessibility =
+                            View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    },
+                    LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        densityPixels(
+                            DikcizWhyLabelFormatter.REASON_LINE_DP,
+                        ),
+                    ),
+                )
+            }
             row.addView(
                 cell,
                 LinearLayout.LayoutParams(
@@ -213,17 +262,66 @@ internal class DikcizDockView @JvmOverloads constructor(
         visibility = if (newEntries.isEmpty()) View.GONE else View.VISIBLE
     }
 
+    /**
+     * Reason line text at the current row height, or null
+     * when the entry has no reason or the line is dropped
+     * for a short row (§4.5). Compact copy under 72dp cells.
+     */
+    private fun reasonText(entry: Entry): String? {
+        val reason = entry.reason ?: return null
+        if (!DikcizWhyLabelFormatter.reasonShown(dockHeightDp)) {
+            return null
+        }
+        return DikcizWhyLabelFormatter.format(
+            context, reason,
+            DikcizWhyLabelFormatter.tierForCellWidth(
+                buttonWidthDp(dockHeightDp),
+            ),
+            System.currentTimeMillis(),
+        )
+    }
+
+    private fun entryContentDescription(entry: Entry): String =
+        if (entry.isVariable) {
+            context.getString(
+                R.string.dikciz_dock_variable_entry_description,
+                entry.label,
+            )
+        } else {
+            DikcizWhyLabelFormatter.contentDescription(
+                context, entry.label, entry.reason,
+                dockHeightDp, System.currentTimeMillis(),
+            )
+        }
+
+    /**
+     * Ages refresh on return (§6.1): reason texts and spoken
+     * descriptions recompute from the stored last-used
+     * instants without changing membership or order. A
+     * no-op when nothing age-based is shown.
+     */
+    fun refreshReasonAges() {
+        if (entries.none { it.reason != null }) return
+        val currentTexts = entries.map {
+            (reasonText(it) ?: "") + "\u0000" +
+                entryContentDescription(it)
+        }
+        if (currentTexts == renderedReasonTexts) return
+        forceRebuild = true
+        setEntries(entries)
+    }
+
     private fun renderIdentity(entry: Entry): DikcizDockRenderIdentity =
-        DikcizDockRenderIdentity(
-            key = entry.key,
-            label = entry.label +
-                if (entry.isVariable) "\u0000variable" else "",
-            semanticID = entry.semanticID,
-            // Icon drawables are fresh wrappers around the cached
-            // bitmap; the bitmap instance is the render identity.
-            // A non-bitmap icon has no provable identity, so it
-            // compares by wrapper and always rebuilds.
-            iconToken = (entry.icon as? BitmapDrawable)?.bitmap ?: entry.icon,
+        dikcizDockRenderIdentity(
+            entry = entry,
+            reasonText = reasonText(entry),
+            // Spoken description is part of identity: an
+            // anchor or usage-access change under identical
+            // visible copy must rebuild, not keep stale
+            // TalkBack text.
+            contentDescription = entryContentDescription(entry),
+            iconToken = (entry.icon as? BitmapDrawable)?.bitmap
+                ?: entry.icon,
         )
 
     private fun densityPixels(valueDP: Int): Int {
@@ -234,6 +332,9 @@ internal class DikcizDockView @JvmOverloads constructor(
 
     internal companion object {
         private const val NO_SIZE = 0
+        // Literal ARGB: Color.argb in a companion initializer
+        // breaks JVM unit tests on the Android stub.
+        private const val DIVIDER_COLOR: Int = 0x66FFFFFF
         private const val MINIMUM_BUTTON_WIDTH_DP = 52
         private val VARIABLE_TEXT_SP: Float =
             LauncherDesignTokens.metrics(
@@ -261,5 +362,44 @@ internal class DikcizDockView @JvmOverloads constructor(
             return minOf(GRID_ICON_DP, dockHeightDp - 12)
                 .coerceAtLeast(24)
         }
+
+        /**
+         * Icon edge for one entry: taskbar entries reserve
+         * the reason line (§4.5); every other entry keeps
+         * today's size exactly (rollback modes unchanged).
+         */
+        fun iconSizeDpForEntry(
+            dockHeightDp: Int,
+            entry: Entry,
+        ): Int = if (entry.reason == null) {
+            iconSizeDp(dockHeightDp)
+        } else {
+            DikcizWhyLabelFormatter
+                .iconSizeDpWithReason(dockHeightDp)
+                ?: iconSizeDp(dockHeightDp)
+        }
     }
 }
+
+/**
+ * Render identity for one dock entry, spoken description
+ * included. Icon drawables are fresh wrappers around the
+ * cached bitmap; the bitmap instance is the identity. A
+ * non-bitmap icon has no provable identity, so it compares
+ * by wrapper and always rebuilds.
+ */
+internal fun dikcizDockRenderIdentity(
+    entry: DikcizDockView.Entry,
+    reasonText: String?,
+    contentDescription: String,
+    iconToken: Any?,
+): DikcizDockRenderIdentity = DikcizDockRenderIdentity(
+    key = entry.key,
+    label = entry.label +
+        (if (entry.isVariable) "\u0000variable" else "") +
+        "\u0000" + (reasonText ?: "") +
+        "\u0000" + contentDescription +
+        (if (entry.dividerBefore) "\u0000divider" else ""),
+    semanticID = entry.semanticID,
+    iconToken = iconToken,
+)

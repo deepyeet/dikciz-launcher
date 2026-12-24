@@ -1,0 +1,1095 @@
+package org.fossify.home.dikciz
+
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import java.util.Calendar
+import java.util.concurrent.Executor
+
+/**
+ * Taskbar coordinator (SURF-T, amendment §11.5): builds the
+ * pure ranker's inputs off the main thread, runs §4.3 for
+ * `dockMode: "recents"`, and decides adoption/cooldown
+ * under §8. It reuses the shipped dock pipeline —
+ * `refreshDock`, `dockRefreshDecision`, `pendingDockRefresh`,
+ * `dikcizScanLanding` in the activity — and builds no second
+ * pipeline. The other three dock modes keep their code paths
+ * byte for byte; they are the rollback (G-1).
+ *
+ * Existing keys only: no config or MCP schema change. Reason
+ * labels show by default with no switch until SURF-CFG (§9);
+ * another dock mode is the way out.
+ */
+internal object DikcizSurfaceCoordinator {
+
+    /** Usage-session lookback cap for last-used (§4.2). */
+    const val USAGE_LOOKBACK_MS = 24L * 60 * 60 * 1000
+
+    /** Foreground sessions shorter than this do not count (§4.2). */
+    const val MINIMUM_SESSION_MS = 5_000L
+
+    /** One rendered taskbar slot, in bar order. */
+    internal data class PlanEntry(
+        val packageName: String,
+        val place: WhyPlace,
+        val reason: DikcizDockReason,
+        /** 1dp hairline before the smart section (§4.1). */
+        val dividerBefore: Boolean = false,
+    )
+
+    internal data class Plan(
+        val entries: List<PlanEntry>,
+        /** State to adopt only when this plan is applied. */
+        val state: DikcizSurfaceStateStore.State,
+        val protectedApps: List<String>,
+        val visibleSlots: Int,
+        /**
+         * Fresh watermark to record only when this plan is
+         * adopted (held/dropped plans never consume fresh).
+         */
+        val freshCommit: DikcizSurfaceFreshCommit? = null,
+    )
+
+    /**
+     * Everything one commit needs, already eligibility-
+     * filtered by [eligiblePackages]: hidden packages never
+     * enter any field (§3.4).
+     */
+    // detekt: one flat commit-input record; splitting it would scatter the §4.3 inputs
+    @Suppress("LongParameterList")
+    internal data class Input(
+        val visibleSlots: Int,
+        val dockCount: Int,
+        val pins: List<String>,
+        val eligible: Set<String>,
+        val labels: Map<String, String>,
+        val lastUsedMs: Map<String, Long>,
+        val components: Map<String, DikcizSurfaceComponents>,
+        /** Stable frecency order for the scrolled overflow (G-4). */
+        val overflowOrder: List<String>,
+        val previousState: DikcizSurfaceStateStore.State,
+        val fresh: Boolean,
+        val usageAccess: Boolean,
+        val anchorPackage: String?,
+        val nowMs: Long,
+    )
+
+    /**
+     * §3.4 eligibility, personal profile only: launchable
+     * personal packages minus the shipped dock scan's blocked
+     * set (hidden incl. archived, excluded, the launcher
+     * itself), minus `dontLearn` unless pinned. Frozen-by-
+     * archive and Android-archived apps are not launchable /
+     * are in the hidden set, so the shipped filter covers
+     * them; this calls that filter's result, it does not copy
+     * a second one.
+     */
+    fun eligiblePackages(
+        personalPackages: Collection<String>,
+        blocked: Set<String>,
+        dontLearn: Set<String>,
+        pins: List<String>,
+    ): Set<String> {
+        val pinned = pins.toSet()
+        return personalPackages
+            .filter { it !in blocked }
+            .filter { it !in dontLearn || it in pinned }
+            .toSet()
+    }
+
+    /**
+     * Pin packages in anchor order: permanent pins in config
+     * order, then unexpired temporary pins in config order
+     * (§3.4), distinct. Pins are stored as components or
+     * packages; the taskbar is package-keyed.
+     */
+    fun pinPackages(
+        configuration: DikcizFrecencyConfiguration,
+        nowMs: Long,
+    ): List<String> {
+        val permanent = configuration.pins.map {
+            it.substringBefore('/')
+        }
+        val temporary = configuration.activeTempPins(nowMs).map {
+            it.pin.substringBefore('/')
+        }
+        return (permanent + temporary)
+            .filter { DikcizFrecencyCodec.isValidPackage(it) }
+            .distinct()
+    }
+
+    /**
+     * V (§2.2 G-3): slots fully visible without scrolling,
+     * from the dock view's real cell width, capped by
+     * `dockCount`. At least 1 so a narrow window still
+     * commits a managed bar.
+     */
+    fun visibleSlots(
+        viewportWidthDp: Int,
+        dockHeightDp: Int,
+        dockCount: Int,
+    ): Int {
+        val cell = DikcizDockView.buttonWidthDp(dockHeightDp)
+        val fits = if (cell > 0) viewportWidthDp / cell else 0
+        return fits.coerceIn(1, dockCount.coerceAtLeast(1))
+    }
+
+    /**
+     * §4.2 last-used: the later of the last launcher launch
+     * and the end of the last qualifying usage session.
+     * Usage sessions arrive pre-capped to the 24 h lookback;
+     * launcher launches keep their age (reason labels speak
+     * in days). Only eligible packages appear.
+     */
+    fun lastUsedMs(
+        eligible: Set<String>,
+        launchEvents: List<DikcizLaunchEvent>,
+        usageSessionEndsMs: Map<String, Long>,
+        nowMs: Long,
+    ): Map<String, Long> {
+        val result = mutableMapOf<String, Long>()
+        for (event in launchEvents) {
+            val pkg = event.packageName
+            if (pkg !in eligible) continue
+            val at = event.timestampMilliseconds
+            if (at in 1..nowMs && at > (result[pkg] ?: 0L)) {
+                result[pkg] = at
+            }
+        }
+        for ((pkg, end) in usageSessionEndsMs) {
+            if (pkg !in eligible) continue
+            if (end in (nowMs - USAGE_LOOKBACK_MS)..nowMs &&
+                end > (result[pkg] ?: 0L)
+            ) {
+                result[pkg] = end
+            }
+        }
+        return result
+    }
+
+    /** One raw usage event for the pure session extractor. */
+    internal data class UsageEventSample(
+        val packageName: String,
+        val eventType: Int,
+        val timestampMs: Long,
+    )
+
+    /**
+     * §4.2 sessions from a chronological event stream: a
+     * resumed activity paired with its next paused/stopped
+     * event for the same package; sessions of at least 5 s
+     * contribute their end time. Brief chains (notification
+     * hops under 5 s, rep-16) never move last-used. An
+     * unclosed session contributes nothing — no invented
+     * times (rep-21).
+     */
+    fun usageSessionEndsMs(
+        events: List<UsageEventSample>,
+        nowMs: Long,
+    ): Map<String, Long> {
+        val openSince = mutableMapOf<String, Long>()
+        val ends = mutableMapOf<String, Long>()
+        for (event in events) {
+            if (event.timestampMs > nowMs) continue
+            when (event.eventType) {
+                UsageEvents.Event.ACTIVITY_RESUMED ->
+                    openSince[event.packageName] = event.timestampMs
+                UsageEvents.Event.ACTIVITY_PAUSED,
+                UsageEvents.Event.ACTIVITY_STOPPED,
+                -> {
+                    val start = openSince.remove(event.packageName)
+                        ?: continue
+                    if (event.timestampMs - start >=
+                        MINIMUM_SESSION_MS &&
+                        event.timestampMs >
+                        (ends[event.packageName] ?: 0L)
+                    ) {
+                        ends[event.packageName] = event.timestampMs
+                    }
+                }
+            }
+        }
+        return ends.filterValues {
+            it >= nowMs - USAGE_LOOKBACK_MS
+        }
+    }
+
+    /**
+     * Read the last 24 h of usage events off the main
+     * thread. Empty without usage access or on any platform
+     * failure; the taskbar then runs on launcher launches
+     * only (K6).
+     */
+    // detekt: platform probe - any UsageStats runtime failure degrades to no usage sessions, never crashes the dock scan
+    @Suppress("TooGenericExceptionCaught")
+    fun readUsageSessionEndsMs(
+        context: Context,
+        nowMs: Long,
+    ): Map<String, Long> {
+        if (DikcizDeviceAccess.state(
+                context,
+                DikcizDeviceAccessRequirement.UsageAccess,
+            ) != DikcizDeviceAccessState.Granted
+        ) {
+            return emptyMap()
+        }
+        val manager = context.getSystemService(
+            UsageStatsManager::class.java,
+        ) ?: return emptyMap()
+        return try {
+            val samples = mutableListOf<UsageEventSample>()
+            val stream = manager.queryEvents(
+                nowMs - USAGE_LOOKBACK_MS, nowMs,
+            )
+            val event = UsageEvents.Event()
+            var processed = 0
+            while (stream.hasNextEvent() &&
+                processed < MAXIMUM_USAGE_EVENTS
+            ) {
+                stream.getNextEvent(event)
+                processed += 1
+                val type = event.eventType
+                if (type != UsageEvents.Event.ACTIVITY_RESUMED &&
+                    type != UsageEvents.Event.ACTIVITY_PAUSED &&
+                    type != UsageEvents.Event.ACTIVITY_STOPPED
+                ) {
+                    continue
+                }
+                val pkg = event.packageName ?: continue
+                samples += UsageEventSample(pkg, type, event.timeStamp)
+            }
+            usageSessionEndsMs(samples, nowMs)
+        // detekt: usage probe failures degrade to launcher-only
+        } catch (_: SecurityException) {
+            emptyMap()
+        // detekt: usage probe failures degrade to launcher-only
+        } catch (_: RuntimeException) {
+            emptyMap()
+        // detekt: usage probe failures degrade to launcher-only
+        } catch (_: OutOfMemoryError) {
+            emptyMap()
+        }
+    }
+
+    private const val MAXIMUM_USAGE_EVENTS = 200_000
+
+    /**
+     * Usage-session ends for one scan, gated on the
+     * detailed query's availability — the same flag the
+     * reason labels carry as `usageAccess`. Unavailable
+     * detailed usage means no session-derived ages, so
+     * "opened from here" copy stays true (§6.1/§6.2).
+     */
+    fun usageSessionEndsForScan(
+        detailedAvailable: Boolean,
+        read: () -> Map<String, Long>,
+    ): Map<String, Long> =
+        if (detailedAvailable) read() else emptyMap()
+
+    /**
+     * Signals without usage access (RP1 gap 2): day counts
+     * from the launcher's own launch log, so smart slots
+     * still rank instead of reading an empty breakdown.
+     * With usage access the caller passes the detailed usage
+     * signals instead, exactly as the breakdown path does.
+     */
+    fun launcherLaunchSignals(
+        launchEvents: List<DikcizLaunchEvent>,
+        windowDays: Int,
+        nowMs: Long,
+    ): Map<String, DikcizAppSignals> {
+        val begin = nowMs - windowDays.coerceIn(1, 90) *
+            DikcizFrecencyScoring.DAY_MILLISECONDS
+        val byPackage = mutableMapOf<String, MutableMap<Long, Int>>()
+        for (event in launchEvents) {
+            val at = event.timestampMilliseconds
+            if (at < begin || at > nowMs) continue
+            val day = at / DikcizFrecencyScoring.DAY_MILLISECONDS
+            val days = byPackage.getOrPut(event.packageName) {
+                mutableMapOf()
+            }
+            days[day] = (days[day] ?: 0) + 1
+        }
+        return byPackage.mapValues { (pkg, days) ->
+            DikcizAppSignals(pkg, launchesByDay = days)
+        }
+    }
+
+    /** Anchor (§3.2): last used eligible app, never dontLearn. */
+    fun anchorPackage(
+        lastUsedMs: Map<String, Long>,
+        dontLearn: Set<String>,
+    ): String? = lastUsedMs.entries
+        .filter { it.key !in dontLearn }
+        .maxWithOrNull(
+            compareBy<Map.Entry<String, Long>> { it.value }
+                .thenBy { it.key },
+        )?.key
+
+    /**
+     * One §4.3 commit plus rendering order and reasons.
+     * Managed sections live in slots `0..V-1`; empty slots
+     * are absent from the entry list, not placeholders
+     * (§4.1). Slots `V..dockCount-1` are the scrolled
+     * overflow: pins that did not fit, then stable frecency
+     * order (G-4), carrying no guarantee.
+     */
+    fun plan(input: Input): Plan {
+        val caps = DikcizSurfaceSignalAccessor.surfaceComponentCaps
+        val frecencySignal = DikcizSurfaceSignals.normalizeFrecency(
+            input.components.mapValues { it.value.baseFrecency },
+        )
+        val signals = input.eligible.associateWith { pkg ->
+            val component = input.components[pkg]
+            SurfaceSignal(
+                frecency = frecencySignal[pkg] ?: 0.0,
+                follow = DikcizSurfaceSignals.normalizeLift(
+                    component?.followLift ?: 0.0, caps.followLift,
+                ),
+                time = DikcizSurfaceSignals.normalizeLift(
+                    component?.hourLift ?: 0.0, caps.hourLift,
+                ),
+                burst = DikcizSurfaceSignals.normalizeLift(
+                    component?.burst ?: 0.0, caps.burst,
+                ),
+            )
+        }
+        val weights = SurfaceWeights.TASKBAR
+        val utility = input.eligible.associateWith { pkg ->
+            DikcizSurfaceSignals.utility(
+                signals.getValue(pkg), weights,
+                input.components[pkg]?.demotion ?: 1.0,
+            )
+        }
+        val frecencyRank = input.eligible
+            .sortedWith(
+                compareByDescending<String> {
+                    input.components[it]?.baseFrecency ?: 0.0
+                }.thenBy { it },
+            )
+            .mapIndexed { index, pkg -> pkg to index }
+            .toMap()
+        // Hidden/excluded/dontLearn/uninstalled packages
+        // never persist (§3.4): sanitize carried state
+        // before the ranker and the committed state after
+        // it, capping homes at the decoder bound.
+        val previous = input.previousState.sanitized(
+            input.eligible, input.lastUsedMs,
+        )
+        val commit = DikcizTaskbarRanker.commit(
+            prev = previous.taskbarFor(input.visibleSlots),
+            input = TaskbarInput(
+                visibleSlots = input.visibleSlots,
+                pins = input.pins,
+                eligible = input.eligible,
+                lastUsedMs = input.lastUsedMs,
+                utility = utility,
+                frecencyRank = frecencyRank,
+                fresh = input.fresh,
+            ),
+        )
+        val anchors = commit.anchors
+        val managed = mutableListOf<Pair<String, WhyPlace>>()
+        anchors.forEach { managed += it to WhyPlace.ANCHOR }
+        commit.state.recency.filterNotNull().forEach {
+            managed += it to WhyPlace.RECENCY
+        }
+        val smartStart = managed.size
+        commit.state.smart.filterNotNull().forEach {
+            managed += it to WhyPlace.SMART
+        }
+        // Overflow (G-4): pins that did not fit, then stable
+        // frecency order, capped at the scrolled slots
+        // dockCount - V. A sparse managed bar does not pull
+        // extra overflow into the visible slots.
+        val onBar = managed.map { it.first }.toSet()
+        val overflowPins = input.pins
+            .filter { it in input.eligible && it !in onBar }
+        val overflow = (overflowPins +
+            input.overflowOrder.filter {
+                it in input.eligible && it !in onBar &&
+                    it !in overflowPins
+            })
+            .distinct()
+            .take(
+                (input.dockCount - input.visibleSlots)
+                    .coerceAtLeast(0),
+            )
+        val placed = managed + overflow.map { pkg ->
+            pkg to if (pkg in overflowPins) {
+                WhyPlace.ANCHOR
+            } else {
+                WhyPlace.SMART
+            }
+        }
+        // Removal-test cut (§6.1 rule 4): highest utility
+        // among eligible apps shown on neither surface. The
+        // dynamic Frequent is not live in SURF-T, so "neither"
+        // is off this bar; SURF-F revisits the cut.
+        val shown = placed.map { it.first }.toSet()
+        val cut = input.eligible
+            .filter { it !in shown }
+            .maxOfOrNull { utility[it] ?: 0.0 } ?: 0.0
+        val anchorLabel = input.anchorPackage
+            ?.takeIf { it in input.eligible }
+            ?.let { input.labels[it] }
+        val entries = placed.mapIndexed { index, (pkg, place) ->
+            val ageMs = input.lastUsedMs[pkg]
+                ?.let { (input.nowMs - it).coerceAtLeast(0L) }
+            val reason = DikcizWhyLabels.reason(
+                WhyInput(
+                    place = place,
+                    ageMs = ageMs,
+                    utility = utility[pkg] ?: 0.0,
+                    signal = signals[pkg]
+                        ?: SurfaceSignal(0.0, 0.0, 0.0, 0.0),
+                    weights = weights,
+                    demotion = input.components[pkg]?.demotion
+                        ?: 1.0,
+                    bestOffSurface = cut,
+                    frecencyRank = frecencyRank[pkg],
+                    anchorNameable = anchorLabel != null,
+                ),
+            )
+            PlanEntry(
+                packageName = pkg,
+                place = place,
+                reason = DikcizDockReason(
+                    reason = reason,
+                    lastUsedMs = input.lastUsedMs[pkg],
+                    anchorLabel = anchorLabel,
+                    usageAccess = input.usageAccess,
+                ),
+                dividerBefore = index == smartStart &&
+                    smartStart > 0 &&
+                    commit.state.smart.any { it != null },
+            )
+        }
+        return Plan(
+            entries = entries,
+            state = previous.withTaskbar(
+                input.visibleSlots, commit.state, input.nowMs,
+            ).sanitized(input.eligible, input.lastUsedMs),
+            protectedApps = commit.protectedApps,
+            visibleSlots = input.visibleSlots,
+        )
+    }
+
+    /**
+     * Build the full input from shipped-path data. Runs on
+     * the dock executor (L-4: no catalogue, usage or
+     * launch-log read on the main thread). [breakdowns] and
+     * [detailed] come from the same `frecencyBreakdowns`
+     * scan the other modes use.
+     */
+    // detekt: one flat scan-input record, same rationale as Input
+    @Suppress("LongParameterList")
+    internal data class ScanData(
+        val personalPackages: List<String>,
+        val labels: Map<String, String>,
+        val blocked: Set<String>,
+        val configuration: DikcizFrecencyConfiguration,
+        val detailed: DikcizDetailedUsage,
+        val overflowOrder: List<String>,
+        val visibleSlots: Int,
+        val dockCount: Int,
+        val previousState: DikcizSurfaceStateStore.State,
+        val fresh: Boolean,
+        val nowMs: Long,
+    )
+
+    fun inputFromScan(
+        context: Context,
+        scan: ScanData,
+    ): Input {
+        val pins = pinPackages(scan.configuration, scan.nowMs)
+        val eligible = eligiblePackages(
+            scan.personalPackages, scan.blocked,
+            scan.configuration.dontLearnPackages, pins,
+        )
+        val events = runCatching {
+            DikcizLaunchEventLog.read(context)
+        }.getOrElse { emptyList() }
+        // Session ends gate on the same availability the
+        // labels report (§6.1): if the detailed query
+        // failed, ages are launcher-only and copy says
+        // "opened from here", never usage-derived "used".
+        val usageEnds = usageSessionEndsForScan(
+            scan.detailed.available,
+        ) { readUsageSessionEndsMs(context, scan.nowMs) }
+        val lastUsed = lastUsedMs(
+            eligible, events, usageEnds, scan.nowMs,
+        )
+        val anchor = anchorPackage(
+            lastUsed, scan.configuration.dontLearnPackages,
+        )
+        val signals = if (scan.detailed.available) {
+            scan.detailed.current
+        } else {
+            launcherLaunchSignals(
+                events, scan.configuration.windowDays, scan.nowMs,
+            )
+        }
+        val calendar = Calendar.getInstance()
+        val components = DikcizSurfaceSignalAccessor
+            .surfaceComponents(
+                packages = eligible,
+                anchorPackage = anchor,
+                nowMs = DikcizFreeze.effectiveNow(
+                    scan.configuration, scan.nowMs,
+                ),
+                signalsByPackage = signals,
+                configuration = scan.configuration,
+                events = events,
+                hourOfDay = calendar.get(Calendar.HOUR_OF_DAY),
+                hourOf = { at ->
+                    Calendar.getInstance().apply {
+                        timeInMillis = at
+                    }.get(Calendar.HOUR_OF_DAY)
+                },
+            )
+        return Input(
+            visibleSlots = scan.visibleSlots,
+            dockCount = scan.dockCount,
+            pins = pins,
+            eligible = eligible,
+            labels = scan.labels,
+            lastUsedMs = lastUsed,
+            components = components,
+            overflowOrder = scan.overflowOrder,
+            previousState = scan.previousState,
+            fresh = scan.fresh,
+            usageAccess = scan.detailed.available,
+            anchorPackage = anchor,
+            nowMs = scan.nowMs,
+        )
+    }
+
+    /**
+     * [plan] with `fresh` decided by [tracker] from the
+     * built input (the activity passes `fresh = false` as a
+     * placeholder). Planning does not consume `fresh`: the
+     * watermark record rides the plan and is recorded only
+     * on adoption, so a held, dropped or superseded plan
+     * leaves the one allowed smart swap for the next
+     * adopted commit (§4.3 step 7).
+     */
+    fun planWithFresh(
+        input: Input,
+        maxInstallMs: Long,
+        tracker: DikcizSurfaceFreshTracker,
+    ): Plan {
+        val maxLastUsed = input.lastUsedMs.values.maxOrNull() ?: 0L
+        val fresh = tracker.isFresh(
+            maxLastUsed, maxInstallMs, input.eligible,
+            input.previousState.savedAtMs,
+        )
+        return plan(input.copy(fresh = fresh)).copy(
+            freshCommit = DikcizSurfaceFreshCommit(
+                maxLastUsedMs = maxLastUsed,
+                maxInstallMs = maxInstallMs,
+                eligible = input.eligible,
+                nowMs = input.nowMs,
+            ),
+        )
+    }
+
+    /** How one dock result lands (§8 CT-2/L-2). */
+    enum class Landing {
+        /** Adopt everything now. */
+        ApplyNow,
+
+        /**
+         * Adopt the taskbar entries/state now; hold the
+         * score/suggestion/category side effects in
+         * `pendingDockRefresh` for the next return/idle
+         * boundary, so Frequent still commits once per
+         * return while the bar itself updates on landing.
+         */
+        ApplyTaskbarOnly,
+
+        /** Hold the whole result pending. */
+        HoldPending,
+    }
+
+    /**
+     * §8 L-2 landing for a changed taskbar result while
+     * Home is visible: after an ACTION_DOWN since onStart
+     * the whole result holds; untouched, the taskbar
+     * applies now — split from its score/suggestion side
+     * effects when those changed (the default
+     * configuration, where decayed scores differ on
+     * essentially every scan), whole when they did not.
+     */
+    fun landingDecision(
+        touchDownSinceStart: Boolean,
+        sideEffectsChanged: Boolean,
+    ): Landing = when {
+        touchDownSinceStart -> Landing.HoldPending
+        sideEffectsChanged -> Landing.ApplyTaskbarOnly
+        else -> Landing.ApplyNow
+    }
+
+    /**
+     * §8 L-2 landing for a taskbar result: while Home is
+     * visible, a CT-2 result applies only if no ACTION_DOWN
+     * happened since onStart; otherwise it is held through
+     * `pendingDockRefresh` for the next return. Off-screen
+     * (CT-0) and user-initiated (CT-3) results apply.
+     */
+    fun landingAppliesNow(
+        homeVisible: Boolean,
+        touchDownSinceStart: Boolean,
+        userInitiated: Boolean,
+        entriesChanged: Boolean,
+    ): Boolean =
+        !entriesChanged || !homeVisible || userInitiated ||
+            !touchDownSinceStart
+
+    /**
+     * §4.5/L-3 cooldown slots: indices whose app changes
+     * while Home is visible. A slot that was empty or held
+     * another app counts; identical slots do not.
+     */
+    fun changedSlots(
+        displayedPackages: List<String>,
+        candidatePackages: List<String>,
+    ): Set<Int> = candidatePackages.indices.filter { index ->
+        displayedPackages.getOrNull(index) !=
+            candidatePackages[index]
+    }.toSet()
+
+    /** 700 ms mis-tap cooldown, reusing the shipped guard. */
+    fun tapAccepted(changedAtMs: Long, nowMs: Long): Boolean =
+        DikcizDockVariableSlot.variableTapAccepted(
+            changedAtMs, nowMs,
+        )
+}
+
+/**
+ * Fresh-use tracking for §4.3 `fresh`: a new use (last-used
+ * past the watermark) or a new install (install time past
+ * the watermark, or an eligible package gained since the
+ * last commit) since the last commit. The watermark starts
+ * at the persisted state's save time, so a process restart
+ * does not manufacture freshness. Without fresh, the smart
+ * section cannot swap (TB-I5).
+ */
+/**
+ * One plan's fresh-watermark record, carried on the plan
+ * and the dock result like the surface state and recorded
+ * only when that result is adopted.
+ */
+internal data class DikcizSurfaceFreshCommit(
+    val maxLastUsedMs: Long,
+    val maxInstallMs: Long,
+    val eligible: Set<String>,
+    val nowMs: Long,
+) {
+    /** CT-4: a removed package leaves the eligible set too. */
+    fun withoutPackage(
+        packageName: String,
+    ): DikcizSurfaceFreshCommit =
+        copy(eligible = eligible - packageName)
+}
+
+internal class DikcizSurfaceFreshTracker {
+    private var watermarkMs: Long = Long.MIN_VALUE
+    private var previousEligible: Set<String>? = null
+
+    @Synchronized
+    fun isFresh(
+        maxLastUsedMs: Long,
+        maxInstallMs: Long,
+        eligible: Set<String>,
+        persistedSavedAtMs: Long,
+    ): Boolean {
+        if (watermarkMs == Long.MIN_VALUE) {
+            watermarkMs = persistedSavedAtMs
+        }
+        val gained = previousEligible?.let { previous ->
+            eligible.any { it !in previous }
+        } ?: false
+        return gained ||
+            maxLastUsedMs > watermarkMs ||
+            maxInstallMs > watermarkMs
+    }
+
+    @Synchronized
+    fun recordCommit(
+        maxLastUsedMs: Long,
+        maxInstallMs: Long,
+        eligible: Set<String>,
+        nowMs: Long,
+    ) {
+        watermarkMs = maxOf(
+            watermarkMs, maxLastUsedMs, maxInstallMs, nowMs,
+        )
+        previousEligible = eligible
+    }
+
+    /** Record an adopted plan's fresh commit. */
+    fun recordAdopted(commit: DikcizSurfaceFreshCommit) {
+        recordCommit(
+            commit.maxLastUsedMs, commit.maxInstallMs,
+            commit.eligible, commit.nowMs,
+        )
+    }
+}
+
+/**
+ * Adopted surface state for the process: loaded once off
+ * the main thread, replaced only when a plan is applied
+ * (a held pending result never becomes the baseline, the
+ * shipped stability-state rule), pruned synchronously with
+ * Unit A's package prune (CT-4), and written debounced
+ * 2 s after the last change (§8).
+ */
+/**
+ * CT-4 prunes that arrive before the first state load:
+ * remembered and applied to the loaded state once, so a
+ * removal before the first scan cannot resurrect the
+ * package from the state file. Cleared on application —
+ * a later reinstall in the same process is legitimate.
+ */
+internal class DikcizSurfacePendingPrunes {
+    private val packages = mutableSetOf<String>()
+
+    @Synchronized
+    fun record(packageName: String) {
+        packages += packageName
+    }
+
+    @Synchronized
+    fun applyTo(
+        state: DikcizSurfaceStateStore.State,
+    ): DikcizSurfaceStateStore.State {
+        var result = state
+        for (packageName in packages) {
+            result = result.withoutPackage(packageName)
+        }
+        packages.clear()
+        return result
+    }
+}
+
+internal object DikcizSurfaceStateHolder {
+    @Volatile
+    private var adopted: DikcizSurfaceStateStore.State? = null
+
+    private val pendingPrunes = DikcizSurfacePendingPrunes()
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var debouncer: DikcizSurfaceWriteDebouncer? = null
+
+    val freshTracker = DikcizSurfaceFreshTracker()
+
+    /** Load once; call off the main thread (dock executor). */
+    fun state(context: Context, nowMs: Long):
+        DikcizSurfaceStateStore.State {
+        adopted?.let { return it }
+        val loaded = DikcizSurfaceStateStore.read(context, nowMs)
+        synchronized(this) {
+            if (adopted == null) {
+                adopted = pendingPrunes.applyTo(loaded)
+            }
+            return adopted!!
+        }
+    }
+
+    /** Adopt an applied plan's state and schedule its write. */
+    fun adopt(
+        context: Context,
+        state: DikcizSurfaceStateStore.State,
+        executor: Executor,
+    ) {
+        synchronized(this) { adopted = state }
+        val appContext = context.applicationContext
+        val writer = synchronized(this) {
+            debouncer ?: DikcizSurfaceWriteDebouncer(
+                schedule = { delayMs, action ->
+                    // One Runnable instance for post and
+                    // remove: SAM conversion of the lambda
+                    // would create a different instance each
+                    // time and the cancel would miss (lint
+                    // ImplicitSamInstance, found at B3 gate).
+                    val runnable = Runnable { action() }
+                    mainHandler.postDelayed(runnable, delayMs)
+                    val cancel: () -> Unit = {
+                        mainHandler.removeCallbacks(runnable)
+                    }
+                    cancel
+                },
+                write = { toWrite ->
+                    executor.execute {
+                        DikcizSurfaceStateStore.write(
+                            appContext, toWrite,
+                        )
+                    }
+                },
+            ).also { debouncer = it }
+        }
+        writer.offer(state)
+    }
+
+    /**
+     * CT-4: drop a removed package from adopted state at
+     * once, together with Unit A's displayed prune. The
+     * refill commit is the guarded rerun that follows.
+     */
+    fun prunePackage(
+        context: Context,
+        packageName: String,
+        executor: Executor,
+    ) {
+        // Atomic against the first load's assignment: a
+        // prune before it is remembered for the loaded
+        // state, never dropped.
+        val current = synchronized(this) {
+            adopted.also {
+                if (it == null) pendingPrunes.record(packageName)
+            }
+        } ?: return
+        val pruned = current.withoutPackage(packageName)
+        if (pruned != current) adopt(context, pruned, executor)
+    }
+}
+
+
+/**
+ * Adopt an applied result's surface state and arm the
+ * 700 ms cooldown on taskbar slots whose app changed
+ * while Home is visible (§4.5/L-3). Called from
+ * `applyDockRefreshResult` before the entries render, so
+ * the displayed row is still the previous one. Extracted
+ * here for the activity line ceiling (§11.5).
+ */
+internal fun DikcizHomeActivity.adoptSurfaceResult(
+    result: DikcizHomeActivity.DockRefreshResult,
+) {
+    result.surfaceState?.let { state ->
+        DikcizSurfaceStateHolder.adopt(
+            applicationContext, state, dockExecutor,
+        )
+    }
+    // Fresh is consumed at adoption, never at plan time.
+    result.surfaceFreshCommit?.let { commit ->
+        DikcizSurfaceStateHolder.freshTracker
+            .recordAdopted(commit)
+    }
+    if (!isActivityStarted ||
+        result.dockMode != DikcizDockMode.Recents
+    ) {
+        return
+    }
+    val changedAt = System.currentTimeMillis()
+    DikcizSurfaceCoordinator.changedSlots(
+        dockView.entries.map { it.key.substringBefore('/') },
+        result.entries.map { it.key.substringBefore('/') },
+    ).forEach { taskbarSlotChangedAt[it] = changedAt }
+}
+
+/**
+ * Taskbar landing (§8 L-2), or null to fall through to the
+ * shipped order-stability decision: a CT-2 result's
+ * taskbar applies while visible only with no ACTION_DOWN
+ * since onStart; when its score/suggestion side effects
+ * changed (the default configuration) adoption splits —
+ * taskbar now, side effects held pending so Frequent
+ * commits once per return. After a touch the whole
+ * result holds. User-initiated (CT-3) and off-screen
+ * (CT-0) results keep the shipped decision.
+ */
+internal fun DikcizHomeActivity.taskbarLandingDecision(
+    result: DikcizHomeActivity.DockRefreshResult,
+    userInitiated: Boolean,
+): DikcizSurfaceCoordinator.Landing? {
+    if (result.dockMode != DikcizDockMode.Recents ||
+        !isActivityStarted || userInitiated ||
+        dockView.entries.map { it.key } ==
+        result.entries.map { it.key }
+    ) {
+        return null
+    }
+    return DikcizSurfaceCoordinator.landingDecision(
+        touchDownSinceStart = touchDownSinceStart,
+        sideEffectsChanged =
+            result.scores != lastFrecencyScores ||
+                result.suggestionEntries.map { it.key } !=
+                lastSuggestionEntries.map { it.key },
+    )
+}
+
+/**
+ * Split CT-2 adoption: render and adopt only the taskbar
+ * (entries, surface state, fresh record, cooldown, dock
+ * row seed). Scores/pins, suggestions, categories and
+ * group previews stay on the previous commit; the caller
+ * holds the full result pending for the next return/idle
+ * boundary, where applying it again is idempotent for
+ * the taskbar (same entries, no cooldown re-arm).
+ */
+internal fun DikcizHomeActivity.applyTaskbarOnlyResult(
+    result: DikcizHomeActivity.DockRefreshResult,
+) {
+    // Same decorative-dock boundary as the full apply:
+    // a render failure keeps the row and the held result.
+    runCatching { applyTaskbarOnlyResultOrThrow(result) }
+}
+
+private fun DikcizHomeActivity.applyTaskbarOnlyResultOrThrow(
+    result: DikcizHomeActivity.DockRefreshResult,
+) {
+    adoptSurfaceResult(result)
+    result.dockMode?.let { mode ->
+        DikcizDockRowState.publish(
+            mode,
+            result.entries.map { it.key.substringBefore('/') },
+        )
+        DikcizDockRowState.publishDisplayed(
+            mode, result.entries.map { it.key },
+        )
+        runCatching {
+            dockExecutor.execute {
+                DikcizDockRowState.persist(applicationContext)
+            }
+        }
+    }
+    dockView.setEntries(result.entries)
+    registerDockAutomationViews()
+    publishAutomationUIRendered()
+}
+
+/**
+ * CT-4 prune of a held pending result: entries,
+ * suggestions, scores and pins, and — so a later pending
+ * apply cannot resurrect it — its surface state and
+ * fresh-commit eligible set.
+ */
+internal fun DikcizHomeActivity.DockRefreshResult
+    .withoutPackage(
+        packageName: String,
+    ): DikcizHomeActivity.DockRefreshResult = copy(
+    entries = entries.withoutPackage(packageName) {
+        dikcizComponentKeyPackage(it.key)
+    },
+    suggestionEntries = suggestionEntries
+        .withoutPackage(packageName) {
+            dikcizComponentKeyPackage(it.key)
+        },
+    scores = scores - packageName,
+    pins = pins - packageName,
+    surfaceState = surfaceState?.withoutPackage(packageName),
+    surfaceFreshCommit = surfaceFreshCommit
+        ?.withoutPackage(packageName),
+)
+
+
+/** Dock viewport width in dp for V (G-3), captured on main. */
+internal fun DikcizHomeActivity.dockViewportWidthDp(): Int {
+    val density = resources.displayMetrics.density
+    val widthPx = if (dockView.width > 0) {
+        dockView.width
+    } else {
+        resources.displayMetrics.widthPixels
+    }
+    return (widthPx / density).toInt()
+}
+
+/**
+ * Build and commit the taskbar plan for one dock scan
+ * (dock executor). Personal profile only; overflow order
+ * is the shipped frecency dock order; install freshness
+ * rides AN-W1a's snapshot facts.
+ */
+internal fun DikcizHomeActivity.taskbarPlan(
+    chrome: DikcizChromeConfiguration,
+    frecency: DikcizFrecencyConfiguration,
+    applications: List<DikcizLaunchableApp>,
+    blocked: Set<String>,
+    breakdowns: List<DikcizFrecencyBreakdown>,
+    detailed: DikcizDetailedUsage?,
+    usageAvailable: Boolean,
+    dockViewportDp: Int,
+): DikcizSurfaceCoordinator.Plan {
+    val nowMs = System.currentTimeMillis()
+    val personal = applications.filter {
+        it.userSerialNumber ==
+            AppTargetKey.PERSONAL_USER_SERIAL
+    }
+    val maxInstallMs = searchWiring.snapshot.newInstallFacts
+        .maxOfOrNull { it.firstInstallMs } ?: 0L
+    val input = DikcizSurfaceCoordinator.inputFromScan(
+        applicationContext,
+        DikcizSurfaceCoordinator.ScanData(
+            personalPackages = personal.map { it.packageName },
+            labels = personal.associate {
+                it.packageName to it.label
+            },
+            blocked = blocked,
+            configuration = frecency,
+            detailed = detailed ?: DikcizDetailedUsage(
+                false, "usage_access_required",
+                emptyMap(), emptyMap(), false,
+            ),
+            overflowOrder = DikcizFrecencyScoring.dockPackages(
+                breakdowns, usageAvailable,
+            ),
+            visibleSlots = DikcizSurfaceCoordinator.visibleSlots(
+                dockViewportDp, chrome.dockHeightDp,
+                chrome.dockCount,
+            ),
+            dockCount = chrome.dockCount,
+            previousState = DikcizSurfaceStateHolder.state(
+                applicationContext, nowMs,
+            ),
+            fresh = false,
+            nowMs = nowMs,
+        ),
+    )
+    return DikcizSurfaceCoordinator.planWithFresh(
+        input, maxInstallMs,
+        DikcizSurfaceStateHolder.freshTracker,
+    )
+}
+
+/**
+ * Mis-tap guard for one dock tap: the shipped variable
+ * slot (frecency mode) and any taskbar slot whose app
+ * changed while visible (§4.5) share the 700 ms cooldown.
+ * Owner finger only; automation taps are not the finger
+ * this protects.
+ */
+internal fun DikcizHomeActivity.dockTapAccepted(
+    entry: DikcizDockView.Entry,
+    index: Int,
+    ownerFinger: Boolean,
+): Boolean {
+    if (!ownerFinger) return true
+    val nowMs = System.currentTimeMillis()
+    if (entry.isVariable &&
+        !DikcizDockVariableSlot.variableTapAccepted(
+            dockVariableChangedAtMilliseconds, nowMs,
+        )
+    ) {
+        return false
+    }
+    return entry.reason == null ||
+        DikcizSurfaceCoordinator.tapAccepted(
+            taskbarSlotChangedAt[index] ?: 0L, nowMs,
+        )
+}
+
+
+/** Dock icon edge: reason entries reserve the line (§4.5). */
+internal fun dockEntryIconDp(
+    dockHeightDp: Int,
+    planEntry: DikcizSurfaceCoordinator.PlanEntry?,
+): Int = if (planEntry == null) {
+    DikcizDockView.iconSizeDp(dockHeightDp)
+} else {
+    DikcizWhyLabelFormatter.iconSizeDpWithReason(dockHeightDp)
+        ?: DikcizDockView.iconSizeDp(dockHeightDp)
+}

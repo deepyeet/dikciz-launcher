@@ -47,6 +47,11 @@ internal fun DikcizHomeActivity.pruneDisplayedPackage(packageName: String) {
     )
     DikcizFrequentOrderCache.invalidatePackage(packageName)
     DikcizDockRowState.invalidatePackage(packageName)
+    // Surface state prunes with the displayed row (CT-4);
+    // the guarded refresh that follows refills the slot.
+    DikcizSurfaceStateHolder.prunePackage(
+        applicationContext, packageName, dockExecutor,
+    )
     runCatching {
         dockExecutor.execute {
             DikcizDockRowState.persist(applicationContext)
@@ -57,19 +62,10 @@ internal fun DikcizHomeActivity.pruneDisplayedPackage(packageName: String) {
             displayedCategoryOrder[key].orEmpty()
                 .withoutPackage(packageName) { it }
     }
-    pendingDockRefresh = pendingDockRefresh?.let { pending ->
-        pending.copy(
-            entries = pending.entries.withoutPackage(
-                packageName,
-            ) { dikcizComponentKeyPackage(it.key) },
-            suggestionEntries = pending.suggestionEntries
-                .withoutPackage(packageName) {
-                    dikcizComponentKeyPackage(it.key)
-                },
-            scores = pending.scores - packageName,
-            pins = pending.pins - packageName,
-        )
-    }
+    // Includes the pending surface state/fresh commit, so
+    // a later pending apply cannot resurrect the package.
+    pendingDockRefresh = pendingDockRefresh
+        ?.withoutPackage(packageName)
     if (dockViewInitialized()) {
         val kept = dockView.entries.withoutPackage(
             packageName,
