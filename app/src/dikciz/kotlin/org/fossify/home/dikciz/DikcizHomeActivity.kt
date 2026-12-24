@@ -338,6 +338,10 @@ class DikcizHomeActivity : Activity() {
     private val configurationFileObservers = mutableListOf<ConfigurationFileObserver>()
     internal var pendingProviderWidget: PendingProviderWidget? = null
     internal var pendingProviderReconfiguration: ProviderHomeWidget? = null
+    // P3b: provider widget awaiting reconnect bind/configure,
+    // with its freshly allocated system ID.
+    internal var pendingProviderReconnect:
+        Pair<ProviderHomeWidget, Int>? = null
     internal var activeWidgetEdit: ActiveWidgetEdit? = null
     internal var activeWidgetResize: ActiveWidgetResize? = null
     private var activeWidgetResizeGesture: WidgetResizeGesture? = null
@@ -6897,6 +6901,24 @@ class DikcizHomeActivity : Activity() {
         style: DikcizStyle,
         isEnabled: Boolean,
     ) {
+        if (widget.appWidgetID == 0) {
+            // Disconnected by a cross-device restore (P3b):
+            // one tap rebinds the same provider in place.
+            container.addView(
+                android.widget.Button(this).apply {
+                    text = getString(
+                        R.string.dikciz_widget_reconnect,
+                        widget.title,
+                    )
+                    isAllCaps = false
+                    contentDescription = text
+                    setOnClickListener {
+                        beginProviderWidgetReconnect(widget)
+                    }
+                },
+            )
+            return
+        }
         val providerInfo = appWidgetManager.getAppWidgetInfo(widget.appWidgetID)
         if (providerInfo == null || providerInfo.provider.flattenToString() != widget.provider) {
             dikcizLogger.warn(
@@ -13618,7 +13640,138 @@ class DikcizHomeActivity : Activity() {
         }
     }
 
+    internal fun beginProviderWidgetReconnect(
+        widget: ProviderHomeWidget,
+    ) {
+        val providerInfo = appWidgetManager.installedProviders
+            .firstOrNull {
+                it.provider.flattenToString() == widget.provider
+            }
+        if (providerInfo == null) {
+            Toast.makeText(
+                this,
+                R.string.dikciz_unavailable_widget,
+                Toast.LENGTH_SHORT,
+            ).show()
+            return
+        }
+        val appWidgetID = appWidgetHost.allocateAppWidgetId()
+        pendingProviderReconnect = widget to appWidgetID
+        if (appWidgetManager.bindAppWidgetIdIfAllowed(
+                appWidgetID, providerInfo.provider,
+            )
+        ) {
+            continueProviderWidgetReconnect(providerInfo)
+            return
+        }
+        val bindIntent = Intent(
+            AppWidgetManager.ACTION_APPWIDGET_BIND,
+        ).apply {
+            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetID)
+            putExtra(
+                AppWidgetManager.EXTRA_APPWIDGET_PROVIDER,
+                providerInfo.provider,
+            )
+            putExtra(
+                AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE,
+                providerInfo.profile,
+            )
+        }
+        try {
+            startActivityForResult(
+                bindIntent, APP_WIDGET_BIND_REQUEST_CODE,
+            )
+        } catch (exception: ActivityNotFoundException) {
+            discardProviderReconnect()
+        } catch (exception: SecurityException) {
+            discardProviderReconnect()
+        }
+    }
+
+    private fun continueProviderWidgetReconnect(
+        providerInfo: AppWidgetProviderInfo,
+    ) {
+        val pending = pendingProviderReconnect ?: return
+        if (providerInfo.configure == null) {
+            persistProviderReconnect()
+            return
+        }
+        try {
+            appWidgetHost.startAppWidgetConfigureActivityForResult(
+                this,
+                pending.second,
+                NO_APP_WIDGET_INTENT_FLAGS,
+                APP_WIDGET_CONFIGURATION_REQUEST_CODE,
+                null,
+            )
+        } catch (exception: ActivityNotFoundException) {
+            discardProviderReconnect()
+        } catch (exception: SecurityException) {
+            discardProviderReconnect()
+        }
+    }
+
+    private fun persistProviderReconnect() {
+        val pending = pendingProviderReconnect ?: return
+        pendingProviderReconnect = null
+        val configuration = homeConfiguration ?: return
+        var updated = configuration
+        for (page in configuration.pages) {
+            if (page.widgets.any { it.id == pending.first.id }) {
+                updated = updated.replacePage(page.id) { current ->
+                    current.copy(
+                        widgets = current.widgets.map { widget ->
+                            if (widget is ProviderHomeWidget &&
+                                widget.id == pending.first.id
+                            ) {
+                                widget.copy(
+                                    appWidgetID = pending.second,
+                                )
+                            } else {
+                                widget
+                            }
+                        },
+                    )
+                }
+            }
+        }
+        homeConfigStore.save(
+            updated,
+            DikcizUndoContext.fromActor(
+                DikcizActor.ownerUi("widgetReconnect"),
+                "widgetReconnect",
+            ),
+            knownBefore = configuration,
+        )
+        homeConfiguration = updated
+        renderConfiguration()
+    }
+
+    private fun discardProviderReconnect() {
+        val pending = pendingProviderReconnect ?: return
+        pendingProviderReconnect = null
+        appWidgetHost.deleteAppWidgetId(pending.second)
+    }
+
     private fun handleAppWidgetBindResult(resultCode: Int) {
+        if (pendingProviderReconnect != null) {
+            if (resultCode == Activity.RESULT_OK) {
+                val widget = pendingProviderReconnect!!.first
+                val providerInfo = appWidgetManager
+                    .installedProviders.firstOrNull {
+                        it.provider.flattenToString() ==
+                            widget.provider
+                    }
+                if (providerInfo == null) {
+                    discardProviderReconnect()
+                } else {
+                    continueProviderWidgetReconnect(providerInfo)
+                }
+            } else {
+                discardProviderReconnect()
+            }
+            return
+        }
         if (resultCode == Activity.RESULT_OK) {
             continueProviderWidgetAddition()
             return
@@ -13650,6 +13803,14 @@ class DikcizHomeActivity : Activity() {
     }
 
     private fun handleAppWidgetConfigurationResult(resultCode: Int) {
+        if (pendingProviderReconnect != null) {
+            if (resultCode == Activity.RESULT_OK) {
+                persistProviderReconnect()
+            } else {
+                discardProviderReconnect()
+            }
+            return
+        }
         if (resultCode == Activity.RESULT_OK) {
             persistPendingProviderWidget()
             return

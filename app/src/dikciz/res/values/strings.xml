@@ -214,6 +214,7 @@
     <string name="dikciz_new_page">New page</string>
     <string name="dikciz_page_not_empty">Only empty pages can be deleted here.</string>
     <string name="dikciz_unavailable_widget">Widget is unavailable</string>
+    <string name="dikciz_widget_reconnect">Tap to reconnect %1$s</string>
     <string name="dikciz_widget_picker_search">Filter widgets and apps</string>
     <string name="dikciz_widget_picker_title">Add widget</string>
     <string name="dikciz_widget_picker_apps_category">Apps</string>
