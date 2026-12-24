@@ -1278,7 +1278,7 @@ class DikcizHomeActivity : Activity() {
         }
         if (maybeShowWalkthrough()) return
         if (isLauncherHomeIntent()) {
-            resetSurfacesForHomeReturn()
+            resetSurfacesForHomeReturn(closeSettingsHost = true)
         }
         reselectHomePageSynchronously()
         reloadConfiguration(true, isLifecycleReload = true)
@@ -1294,6 +1294,7 @@ class DikcizHomeActivity : Activity() {
         openRequestedDeviceAccessSetup()
         openRequestedPolicyConfirmation()
         openRequestedShortcutSurface()
+        openSettingsFromIntent(intent)
     }
 
     private fun openRequestedShortcutSurface() {

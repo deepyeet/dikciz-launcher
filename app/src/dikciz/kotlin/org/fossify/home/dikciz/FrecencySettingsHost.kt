@@ -663,6 +663,24 @@ internal class FrecencySettingsHost(
     private fun backToHost(): SettingsBack =
         SettingsBack.To { render() }
 
+    /**
+     * Host-owned dialogs go through showActiveDialog (P3a
+     * review B2): bare show() left them untracked, so
+     * Home closed the host and left a destructive confirm
+     * floating over the home screen, and Back/modal gating
+     * never saw them. Back returns to the host screen.
+     */
+    private fun showHostDialog(
+        dialog: AlertDialog,
+        positiveRole: DikcizButtonRole? = null,
+    ) {
+        activity.showActiveDialog(
+            dialog,
+            settingsBack = backToHost(),
+            positiveRole = positiveRole,
+        )
+    }
+
     private fun openRowDialog(row: SettingsRow) {
         val back = backToHost()
         when (row.id) {
@@ -901,7 +919,9 @@ internal class FrecencySettingsHost(
                 positiveRole = DikcizButtonRole.Destructive,
             )
         }
-        confirmation.show()
+        showHostDialog(
+            confirmation, DikcizButtonRole.Destructive,
+        )
     }
 
     /**
@@ -1093,7 +1113,7 @@ internal class FrecencySettingsHost(
                 render()
             },
         )
-        dialog.show()
+        showHostDialog(dialog, DikcizButtonRole.Destructive)
     }
 
     private fun showGestureChooser(gesture: DikcizGesture) {
@@ -1168,7 +1188,8 @@ internal class FrecencySettingsHost(
                 // mode) need their target or authoring switch;
                 // they are set up in automation, not bypassed here.
             }
-            .show()
+            .create()
+            .also { showHostDialog(it) }
     }
 
     private fun showDockCountChooser() {
@@ -1194,7 +1215,8 @@ internal class FrecencySettingsHost(
                 dialog.dismiss()
                 render()
             }
-            .show()
+            .create()
+            .also { showHostDialog(it) }
     }
 
     private fun confirmUndo() {
@@ -1257,7 +1279,7 @@ internal class FrecencySettingsHost(
                 render()
             },
         )
-        dialog.show()
+        showHostDialog(dialog, DikcizButtonRole.Destructive)
     }
 
     private fun signingCertSha256(): String? = runCatching {
@@ -1297,7 +1319,8 @@ internal class FrecencySettingsHost(
             .setTitle(activity.getString(titleRes))
             .setMessage(body)
             .setPositiveButton(android.R.string.ok, null)
-            .show()
+            .create()
+            .also { showHostDialog(it) }
     }
 
     private fun showLicenses() {
@@ -1321,7 +1344,8 @@ internal class FrecencySettingsHost(
                     R.string.dikciz_settings_licenses, text,
                 )
             }
-            .show()
+            .create()
+            .also { showHostDialog(it) }
     }
 
     private fun showCrashReport() {
@@ -1364,7 +1388,8 @@ internal class FrecencySettingsHost(
                 )
             }
             .setNegativeButton(android.R.string.cancel, null)
-            .show()
+            .create()
+            .also { showHostDialog(it) }
     }
 
     private fun latestCrashReport(): String {
@@ -1559,13 +1584,21 @@ internal fun DikcizHomeActivity.openPolicyConfirmation(
     )
 }
 
-/** APPLICATION_PREFERENCES (Android Settings) opens the host. */
+/**
+ * APPLICATION_PREFERENCES (Android Settings) opens the host.
+ * The action is consumed (B2): openSettingsFromIntent runs
+ * on every onStart and onNewIntent, and an unconsumed
+ * preferences intent reopened settings at root after
+ * recents / lock-unlock returns and reset the screen after
+ * a usage-access return entered that way.
+ */
 internal fun DikcizHomeActivity.openSettingsFromIntent(
     intent: android.content.Intent?,
 ) {
     if (intent?.action ==
         android.content.Intent.ACTION_APPLICATION_PREFERENCES
     ) {
+        intent.action = null
         mainHandler.post {
             if (!isFinishing && !isDestroyed) openSettingsHost()
         }

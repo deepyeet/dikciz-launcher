@@ -219,6 +219,77 @@ class SettingsHostTest {
     }
 
     @Test
+    fun externalReturnKeepsSettingsHomeIntentCloses() {
+        // B2: resetSurfacesForHomeReturn runs on every
+        // onStart (external settings / grant / recents
+        // returns); only the Home-intent path may close the
+        // host, or the way back is lost.
+        val activity = File(
+            sourceRoot(),
+            "org/fossify/home/dikciz/DikcizHomeActivity.kt",
+        ).readText()
+        assertTrue(
+            activity.contains(
+                "resetSurfacesForHomeReturn(closeSettingsHost = true)",
+            ),
+        )
+        // onStart call stays the default (no close).
+        assertTrue(
+            activity.contains("resetSurfacesForHomeReturn()\n"),
+        )
+        val events = File(
+            sourceRoot(),
+            "org/fossify/home/dikciz/DikcizHomePackageEvents.kt",
+        ).readText()
+        assertTrue(events.contains("closeSettingsHost: Boolean = false"))
+        assertTrue(
+            events.contains(
+                "if (closeSettingsHost) settingsHostHolder?.closeFromHome()",
+            ),
+        )
+    }
+
+    @Test
+    fun applicationPreferencesIntentIsConsumedAndWarmHandled() {
+        // B2: consumed after handling (no reopen at root on
+        // recents/lock returns) and handled in onNewIntent
+        // for the warm case.
+        val host = File(
+            sourceRoot(),
+            "org/fossify/home/dikciz/FrecencySettingsHost.kt",
+        ).readText()
+        assertTrue(host.contains("intent.action = null"))
+        val activity = File(
+            sourceRoot(),
+            "org/fossify/home/dikciz/DikcizHomeActivity.kt",
+        ).readText()
+        val onNewIntent = activity
+            .substringAfter("override fun onNewIntent")
+            .substringBefore("private fun openRequestedShortcutSurface")
+        assertTrue(onNewIntent.contains("openSettingsFromIntent(intent)"))
+    }
+
+    @Test
+    fun hostDialogsAreTrackedActiveDialogs() {
+        // B2: no bare dialog.show() in the host — Home must
+        // close host dialogs too, not leave a destructive
+        // confirm floating over the home screen.
+        val host = File(
+            sourceRoot(),
+            "org/fossify/home/dikciz/FrecencySettingsHost.kt",
+        ).readText()
+        assertFalse(host.contains("dialog.show()"))
+        assertFalse(host.contains("confirmation.show()"))
+        assertTrue(host.contains("private fun showHostDialog("))
+        assertTrue(host.contains("activity.showActiveDialog("))
+        // closeFromHome dismisses the (now tracked) dialog.
+        val closeFromHome = host
+            .substringAfter("fun closeFromHome()")
+            .substringBefore("fun back()")
+        assertTrue(closeFromHome.contains("activeDialog?.dismiss()"))
+    }
+
+    @Test
     fun applicationPreferencesOpensHost() {
         val manifest = listOf(
             File("app/src/dikciz/AndroidManifest.xml"),

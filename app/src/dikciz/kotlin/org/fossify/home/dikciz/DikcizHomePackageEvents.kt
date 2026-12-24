@@ -421,8 +421,14 @@ internal fun DikcizHomeActivity.notifyHtmlWidgetsPackageChange() {
  * (drawer shortcut extra) opens fresh. Cold start is
  * a no-op: nothing is open yet.
  */
-internal fun DikcizHomeActivity.resetSurfacesForHomeReturn() {
-    settingsHostHolder?.closeFromHome()
+internal fun DikcizHomeActivity.resetSurfacesForHomeReturn(
+    closeSettingsHost: Boolean = false,
+) {
+    // B2: only a Home intent closes settings. This also runs
+    // on every onStart (return from Android Settings / grant
+    // / recents), where the dialog + host must survive so
+    // the way back is not lost.
+    if (closeSettingsHost) settingsHostHolder?.closeFromHome()
     if (appDrawerInitialized() && appDrawer.isOpen) {
         closeAppDrawer()
     } else if (appDrawerInitialized()) {
