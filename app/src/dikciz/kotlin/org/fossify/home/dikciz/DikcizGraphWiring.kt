@@ -62,6 +62,10 @@ internal interface GraphStoreFiles {
     fun writeQuery(text: String)
     fun deleteQuery(): Boolean
     fun queryExists(): Boolean
+    /** F3b: durable reset-pending marker (process death). */
+    fun writeResetMarker(): Boolean = false
+    fun resetMarkerExists(): Boolean = false
+    fun deleteResetMarker(): Boolean = true
 }
 
 internal class FileGraphStoreFiles(
@@ -75,6 +79,16 @@ internal class FileGraphStoreFiles(
     override fun writeQuery(text: String) = write(QUERY_FILE, text)
     override fun deleteQuery(): Boolean = delete(QUERY_FILE)
     override fun queryExists(): Boolean = exists(QUERY_FILE)
+    override fun writeResetMarker(): Boolean =
+        runCatching {
+            filesDir.mkdirs()
+            File(filesDir, RESET_MARKER_FILE).writeText("1")
+            true
+        }.getOrDefault(false)
+    override fun resetMarkerExists(): Boolean =
+        File(filesDir, RESET_MARKER_FILE).exists()
+    override fun deleteResetMarker(): Boolean =
+        delete(RESET_MARKER_FILE)
 
     private fun read(name: String): String? {
         val file = File(filesDir, name)
@@ -106,6 +120,7 @@ internal class FileGraphStoreFiles(
         const val GRAPH_FILE = "app-graph-v1.json"
         const val QUERY_FILE = "query-prior-v1.json"
         const val QUERY_KEY_FILE = "query-prior-key-v1.json"
+        const val RESET_MARKER_FILE = "reset-pending-v1.marker"
     }
 }
 
@@ -371,6 +386,28 @@ internal class DikcizGraphWiring(
             // could resurrect or race it.
             snapshot = SearchPriorSnapshot.EMPTY
             return
+        }
+        if (!storesReplacing && files.resetMarkerExists()) {
+            // F3b: a Reset timed out and the process died
+            // before the clear ran. Delete graph, query
+            // and key before any load; marker removed
+            // only when all three verifiably succeed.
+            dropRamStores()
+            val graphOk = runCatching { files.deleteGraph() }
+                .getOrDefault(false)
+            val queryOk = runCatching { files.deleteQuery() }
+                .getOrDefault(false)
+            val keyOk = runCatching { keyProvider.delete() }
+                .getOrDefault(false)
+            graphDeletionPending = !graphOk
+            queryDeletionPending = !(queryOk && keyOk)
+            graphBootstrapped = true
+            if (graphOk && queryOk && keyOk) {
+                files.deleteResetMarker()
+            } else {
+                snapshot = SearchPriorSnapshot.EMPTY
+                return
+            }
         }
         // Off-deletion is the owner's explicit off being
         // honoured, not new learning: it runs in Safe
@@ -1073,6 +1110,10 @@ internal class DikcizGraphWiring(
         // the task can be delayed behind a hung thread.
         resetPending = true
         snapshot = SearchPriorSnapshot.EMPTY
+        // F3b: durable marker first, so process death
+        // before the clear task runs cannot resurrect
+        // the deleted graph/picks on next startup.
+        files.writeResetMarker()
         executor.execute {
           try {
             lastNowMs = nowMs
@@ -1110,6 +1151,9 @@ internal class DikcizGraphWiring(
                 flags.queryPrior && keyOk
             ) {
                 loadQuery(nowMs)
+            }
+            if (graphOk && queryOk && keyOk) {
+                files.deleteResetMarker()
             }
             done(ClearResult(graphOk, queryOk, keyOk))
           } finally {

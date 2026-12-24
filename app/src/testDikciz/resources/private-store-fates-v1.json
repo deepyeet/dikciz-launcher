@@ -640,6 +640,13 @@
       "class": "OUT",
       "note": "Android Keystore AES key wrapping query-prior-key-v1.json; device-bound, new device mints its own; cleared by reset through AG-W clearAll",
       "clearedByReset": true
+    },
+    {
+      "location": "filesDir",
+      "name": "reset-pending-v1.marker",
+      "class": "OUT",
+      "note": "F3b durable reset-pending marker; OUT, never exported; removed when graph/query/key deletion verifiably succeeds",
+      "clearedByReset": true
     }
   ],
   "notStores": [

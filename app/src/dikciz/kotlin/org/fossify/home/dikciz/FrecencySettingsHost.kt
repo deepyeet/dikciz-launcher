@@ -1151,6 +1151,24 @@ internal class FrecencySettingsHost(
                 Thread({
                     val result = LearnedReset.reset(
                         activity.filesDir,
+                        epochClear = { dir ->
+                            // F3b: epoch bump + deletes on
+                            // the main thread, as E6
+                            // required; graph wait already
+                            // happened off-main above.
+                            val epochLatch = CountDownLatch(1)
+                            var failed: List<String> =
+                                emptyList()
+                            activity.mainHandler.post {
+                                failed = LearnedReset
+                                    .clearAll(dir)
+                                epochLatch.countDown()
+                            }
+                            epochLatch.await(
+                                5, TimeUnit.SECONDS,
+                            )
+                            failed
+                        },
                     ) {
                         val latch = CountDownLatch(1)
                         var graphResult: ClearResult? = null

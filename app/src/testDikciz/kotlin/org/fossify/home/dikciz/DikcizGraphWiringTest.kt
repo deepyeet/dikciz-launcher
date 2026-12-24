@@ -45,6 +45,16 @@ class DikcizGraphWiringTest {
             return true
         }
         override fun queryExists(): Boolean = query != null
+        var marker = false
+        override fun writeResetMarker(): Boolean {
+            marker = true
+            return true
+        }
+        override fun resetMarkerExists(): Boolean = marker
+        override fun deleteResetMarker(): Boolean {
+            marker = false
+            return true
+        }
     }
 
     private class FakeKey(
@@ -1460,5 +1470,71 @@ class DikcizGraphWiringTest {
             source("AppMenuHost.kt")
                 .split("notifyUnknownStart()").size - 1,
         )
+    }
+
+    @Test
+    fun resetMarkerSurvivesProcessDeath() {
+        val files = FakeFiles()
+        val key = FakeKey()
+        val queue = mutableListOf<Runnable>()
+        val wiring = wiring(
+            files, key, executor = Executor { queue += it },
+        )
+        fun drain() {
+            while (queue.isNotEmpty()) queue.removeAt(0).run()
+        }
+        wiring.applyFlags(GraphFlags(true, true, true), t0)
+        drain()
+        launch(wiring, a, t0)
+        launch(wiring, b, t0 + 60_000)
+        wiring.flush(t0 + 120_000)
+        drain()
+        assertTrue(files.graph != null)
+        // Clear requested, thread hung, process dies:
+        // queue (the clear task) is simply dropped.
+        wiring.clearAll(t0 + 180_000) {}
+        assertTrue(files.marker)
+        assertTrue(files.graph != null)
+        // New process: second wiring, same files. First
+        // sync deletes before any load; no resurrection.
+        val wiring2 = wiring(files, key)
+        wiring2.applyFlags(GraphFlags(true, true, true), t0)
+        assertNull(files.graph)
+        assertFalse(files.marker)
+        assertTrue(key.deleted)
+        var snapshot = SearchPriorSnapshot.EMPTY
+        wiring2.prepareSearch(t0) { snapshot = it }
+        assertTrue(snapshot.graphByKey.isEmpty())
+    }
+
+    @Test
+    fun resetDuringRestoreRefusesWhole() {
+        val dir = createTempDir("reset-during-restore")
+        try {
+            LearnedReset.storePaths.forEach { path ->
+                val file = File(dir, path)
+                file.parentFile?.mkdirs()
+                file.writeText("restored")
+            }
+            LearnedReset.onStoresReplacing()
+            try {
+                var graphCalled = false
+                val result = LearnedReset.reset(dir) {
+                    graphCalled = true
+                    ClearResult(true, true, true)
+                }
+                assertFalse(graphCalled)
+                assertFalse(result.complete)
+                LearnedReset.storePaths.forEach {
+                    assertEquals(
+                        "restored", File(dir, it).readText(),
+                    )
+                }
+            } finally {
+                LearnedReset.onStoresReplaced()
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 }

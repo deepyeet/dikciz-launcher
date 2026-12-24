@@ -104,12 +104,28 @@ internal object LearnedReset {
      * the graph thread while holding the lock, and the
      * graph thread never needs the epoch lock.
      */
+    @Volatile
+    var restoreInProgress: Boolean = false
+        private set
+
     fun reset(
         filesDir: File,
         graphClear: () -> ClearResult?,
+        epochClear: (File) -> List<String> = { clearAll(it) },
     ): Result {
+        // F3b: Reset during restore refuses whole; no
+        // graph clear, no epoch file deletes, restored
+        // files stay byte-identical.
+        if (restoreInProgress) {
+            return Result(
+                emptyList(), ClearResult(false, false, false),
+            )
+        }
         val graphResult = graphClear()
-        return Result(clearAll(filesDir), graphResult)
+        if (restoreInProgress) {
+            return Result(emptyList(), graphResult)
+        }
+        return Result(epochClear(filesDir), graphResult)
     }
 
     /**
@@ -136,9 +152,15 @@ internal object LearnedReset {
      * drops on its epoch check and cannot replace the
      * restored files.
      */
-    fun onStoresReplacing() = invalidateForRestore()
+    fun onStoresReplacing() {
+        restoreInProgress = true
+        invalidateForRestore()
+    }
 
-    fun onStoresReplaced() = invalidateForRestore()
+    fun onStoresReplaced() {
+        invalidateForRestore()
+        restoreInProgress = false
+    }
 
     private fun invalidateForRestore() {
         DikcizLearnedEpoch.withLock {
