@@ -52,6 +52,14 @@ internal class DikcizHtmlWidgetView(
         AppAnchorBounds,
         Boolean,
     ) -> Boolean = { _, _, _ -> false },
+    // P2.3-T4c: validated app-cell drag request; same
+    // guards as openAppMenu. Host begins the external drag
+    // and dispatch routing owns MOVE/UP from there.
+    private val onAppDragRequested: (
+        HtmlWidgetAppMenuBridge.Payload,
+        AppAnchorBounds,
+        Boolean,
+    ) -> Boolean = { _, _, _ -> false },
 ) : FrameLayout(context) {
     @Volatile
     private var lastUserTouchUptimeMs: Long = 0L
@@ -486,6 +494,9 @@ internal class DikcizHtmlWidgetView(
                         return
                     }
                     if (consumeAppMenu(payload)) {
+                        return
+                    }
+                    if (consumeAppDrag(payload)) {
                         return
                     }
                     commandBridge?.receive(payload)
@@ -937,10 +948,28 @@ internal class DikcizHtmlWidgetView(
      * on-screen bounds, malformed payload is a silent no-op
      * (debug log only). Never reaches the command registry.
      */
-    private fun consumeAppMenu(payload: String): Boolean {
+    private fun consumeAppMenu(payload: String): Boolean =
+        consumeAppCellMessage(
+            payload, APP_MENU_MESSAGE_TYPE, onAppMenuRequested,
+        )
+
+    private fun consumeAppDrag(payload: String): Boolean =
+        consumeAppCellMessage(
+            payload, APP_DRAG_MESSAGE_TYPE, onAppDragRequested,
+        )
+
+    private fun consumeAppCellMessage(
+        payload: String,
+        messageType: String,
+        handler: (
+            HtmlWidgetAppMenuBridge.Payload,
+            AppAnchorBounds,
+            Boolean,
+        ) -> Boolean,
+    ): Boolean {
         val document = runCatching { JSONObject(payload) }.getOrNull()
             ?: return false
-        if (document.optString(TYPE_KEY) != APP_MENU_MESSAGE_TYPE) {
+        if (document.optString(TYPE_KEY) != messageType) {
             return false
         }
         val parsed = HtmlWidgetAppMenuBridge.parse(
@@ -984,7 +1013,7 @@ internal class DikcizHtmlWidgetView(
             // releases the claim.
             val supersedesWidgetEdit =
                 appMenuGestureClaim.nativeFiredFor(gestureSeq)
-            if (onAppMenuRequested(
+            if (handler(
                     parsed, bounds, supersedesWidgetEdit,
                 )
             ) {
@@ -1107,6 +1136,7 @@ internal class DikcizHtmlWidgetView(
         const val CONSENT_OVERLAY_MARGIN_DP = 12
         const val CONTENT_HEIGHT_MESSAGE_TYPE = "htmlContentHeight"
         const val APP_MENU_MESSAGE_TYPE = "openAppMenu"
+        const val APP_DRAG_MESSAGE_TYPE = "startAppDrag"
         const val APP_MENU_PAYLOAD_KEY = "payload"
         const val EVENT_APP_MENU_REJECTED = "html_app_menu_rejected"
         const val REASON_APP_MENU_REJECTED = "app_menu_rejected"

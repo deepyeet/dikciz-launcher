@@ -112,7 +112,6 @@ import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_DRAWABLE
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.POPUP_PLACEMENT_ABOVE
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.POPUP_PLACEMENT_BELOW
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.WIDGET_COMBINE_TARGET_SCALE
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.WIDGET_COMBINE_HOVER_MILLISECONDS
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.WIDGET_FEEDBACK_DURATION_MILLISECONDS
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.PAGE_TRANSITION_DURATION_MILLISECONDS
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.HTML_WIDGET_PREVIEW_MIME
@@ -2207,14 +2206,26 @@ internal fun DikcizHomeActivity.showCachedPage(
     activeDialog?.dismiss()
     activeDialog = null
     settingsBackStack.clear()
-    dismissWidgetEditActions()
     pendingHtmlContentFits.clear()
-    clearWidgetResizeState()
-    activeWidgetMove?.let(::cancelWidgetMove)
-    activeWidgetMove = null
-    widgetContainer.dropPreviewCell = null
-    widgetContainer.isGridGuideVisible = false
-    clearPendingWidgetMove()
+    if (!dragState.dragPageTurnInProgress) {
+        // Page changed by something else: any drag ends
+        // cancelled, layout unchanged (P2.3-T3a, DR-1).
+        dismissWidgetEditActions()
+        dragState.session.cancelAll(DragCancelReason.PageChanged)
+        clearWidgetResizeState()
+        dragState.activeWidgetMove?.let(::cancelWidgetMove)
+        dragState.activeWidgetMove = null
+        widgetContainer.dropPreviewCell = null
+        widgetContainer.isGridGuideVisible = false
+        clearPendingWidgetMove()
+    }
+    // Drag edge page turn (P2.3 review B1): the in-progress
+    // drag owns this switch, so none of the teardown above
+    // may run — cancelling the move/resize/pending state
+    // here ended every cross-page drag at the first turn.
+    // The dragged view is lifted/restored and the guide
+    // re-asserted on the new canvas below, after the
+    // canvas switch.
     val previousCanvas = widgetContainer
     val previousPage = configuration.pages.firstOrNull { page ->
         cachedPageCanvases[page.id] === previousCanvas
@@ -2275,6 +2286,35 @@ internal fun DikcizHomeActivity.showCachedPage(
         views.keys.forEach(automationViews::remove)
     }
     cachedPageAutomationViews[selectedPage.id]?.let(automationViews::putAll)
+    if (dragState.dragPageTurnInProgress) {
+        // Re-assert drag visuals on the destination canvas
+        // (P2.3 review B1): the dragged view moves to the
+        // root overlay (or back home when the turn returns
+        // to its source page), and the grid guide/drop
+        // preview carry over instead of resetting.
+        dragState.activeWidgetMove?.let { activeMove ->
+            if (selectedPage.id == dragState.homeMoveSourcePageID) {
+                restoreDraggedViewHome(activeMove)
+                activeMove.widgetView.translationX =
+                    activeMove.initialTranslationX +
+                    activeMove.lastRawX - activeMove.initialRawX
+                activeMove.widgetView.translationY =
+                    activeMove.initialTranslationY +
+                    activeMove.lastRawY - activeMove.initialRawY
+                registerAutomationView(
+                    widgetSemanticID(activeMove.widgetID),
+                    activeMove.widgetView,
+                )
+            } else {
+                liftDraggedViewToOverlay(activeMove)
+            }
+            widgetContainer.isGridGuideVisible = true
+            widgetContainer.dropPreviewCell = activeMove.targetCell
+        }
+        if (dragState.externalDrag != null) {
+            widgetContainer.isGridGuideVisible = true
+        }
+    }
     refreshCachedHtmlWidgets(selectedPage, pageCanvas)
     // Page switch: rebind suggestions at current capacity/
     // enabled state and re-register automation views +
@@ -2291,40 +2331,41 @@ internal fun DikcizHomeActivity.showCachedPage(
 }
 
 internal fun DikcizHomeActivity.showWidgetEditActions(requestedWidget: HomeWidget, widgetView: View) {
-    if (lastGoodFallbackActive) {
-        // Read-only snapshot (B1): no edit affordances at all;
-        // the store gate backstops anything that slips past.
-        Toast.makeText(
-            this,
-            R.string.dikciz_last_good_read_only,
-            Toast.LENGTH_LONG,
-        ).show()
-        return
-    }
+    // P2.3-T3b: hold+release on a widget opens the resize
+    // frame with its toolbar (Style/Edit/Lock/Remove),
+    // replacing the edit sheet. Blocked states notice
+    // instead of staying silent (T5); quarantined widgets
+    // get no frame (DR-5).
     val widget = homeConfiguration?.selectedPage()?.findWidget(requestedWidget.id) ?: return
-    if (selectedPageOrWidgetIsLocked(widget.id)) {
+    if (widget is QuarantinedHomeWidget) {
+        showQuarantineItemDetails(widget)
         return
     }
-    activeWidgetResize?.let(::finishWidgetResize)
+    dragBlockedState(widget)?.let { blocked ->
+        showDragBlockedNotice(blocked, widget)
+        return
+    }
+    if (selectedPageOrWidgetIsLocked(widget.id)) {
+        showDragBlockedNotice(BlockedState.PageLocked, widget)
+        return
+    }
+    dragState.activeWidgetResize?.let { activeResize ->
+        if (activeResize.widgetID != widget.id) {
+            finishWidgetResize(activeResize)
+        }
+    }
     clearPendingWidgetMove()
     dismissWidgetEditActions()
+    beginWidgetResize(widget, widgetView)
+    showResizeFrameOverlay(widget, widgetView)
     val actionsView = LinearLayout(this).apply {
-        gravity = Gravity.END
-        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        orientation = LinearLayout.HORIZONTAL
         setPadding(standardPadding(), standardPadding(), standardPadding(), standardPadding())
-        minimumWidth = densityPixels(WIDGET_EDIT_MINIMUM_WIDTH_DP)
         background = android.graphics.drawable.GradientDrawable().apply {
             cornerRadius = densityPixels(WIDGET_EDIT_CORNER_RADIUS_DP).toFloat()
             setColor(DikcizUiStyle.BACKGROUND)
         }
-        addView(TextView(this@showWidgetEditActions).apply {
-            text = widget.title
-            textSize = 18f
-            setTextColor(DikcizUiStyle.FOREGROUND)
-            setPadding(standardPadding(), NO_PADDING, standardPadding(), standardPadding())
-            maxLines = 2
-            ellipsize = android.text.TextUtils.TruncateAt.END
-        })
         addView(createWidgetEditButtons(widget, widgetView))
     }
     val actionsPopup = PopupWindow(
@@ -2338,7 +2379,7 @@ internal fun DikcizHomeActivity.showWidgetEditActions(requestedWidget: HomeWidge
     actionsPopup.setOnDismissListener {
         clearDismissedWidgetEdit(actionsPopup, widget.id)
     }
-    activeWidgetEdit = ActiveWidgetEdit(widget.id, widgetView, actionsView, actionsPopup)
+    dragState.activeWidgetEdit = ActiveWidgetEdit(widget.id, widgetView, actionsView, actionsPopup)
     val popupPlacement = showWidgetEditActionsPopup(actionsPopup, actionsView, widgetView)
     dikcizLogger.debug(
         EVENT_WIDGET_EDIT_ACTIONS_SHOWN,
@@ -2424,6 +2465,10 @@ internal fun DikcizHomeActivity.showAppGroupContents(widget: AppGroupHomeWidget)
             dialog = { dialog },
             showGrid = { visible -> widgetContainer.isGridGuideVisible = visible },
             canDrop = { x, y -> appGroupDropCell(page.id, x, y) != null },
+            onDragSessionBegin = {
+                beginDragSession(DragOwner.GROUP_MEMBER, widget.id)
+            },
+            onDragSessionEnd = { endDragSession() },
         )
     }
     val contents = LinearLayout(this).apply {
@@ -6884,69 +6929,6 @@ internal fun DikcizHomeActivity.showEditHtmlWidgetDialog(pageID: String, widget:
 
 internal fun DikcizHomeActivity.showGridFailureMessage(failure: DikcizGridFailure) {
     Toast.makeText(this, gridFailureMessageResourceID(failure), Toast.LENGTH_LONG).show()
-}
-
-internal fun DikcizHomeActivity.showWidgetCombinePreview(
-    activeMove: ActiveWidgetMove,
-    page: HomePage,
-    pointer: Pair<Int, Int>,
-): Boolean {
-    val source = page.findWidget(activeMove.widgetID) ?: return false
-    val target = page.widgetAtCell(pointer.first, pointer.second, activeMove.widgetID)
-        ?: return false
-    if (page.locked || source.locked || target.locked) {
-        return false
-    }
-    if (groupedComponents(source, target) == null) {
-        return false
-    }
-    if (activeMove.combineHoverTargetID != target.id) {
-        clearWidgetCombinePreview(activeMove)
-        activeMove.combineHoverTargetID = target.id
-        val armMerge = Runnable {
-            if (activeWidgetMove === activeMove && activeMove.combineHoverTargetID == target.id) {
-                activeMove.combineTargetID = target.id
-                activeMove.widgetView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                automationViews[widgetSemanticID(target.id)]?.animate()
-                    ?.scaleX(WIDGET_COMBINE_TARGET_SCALE)?.scaleY(WIDGET_COMBINE_TARGET_SCALE)
-                    ?.setDuration(WIDGET_FEEDBACK_DURATION_MILLISECONDS)?.start()
-            }
-        }
-        activeMove.combineHoverRunnable = armMerge
-        mainHandler.postDelayed(armMerge, WIDGET_COMBINE_HOVER_MILLISECONDS)
-    }
-    clearWidgetSwapPreview(activeMove)
-    activeMove.targetCell = activeMove.initialCell
-    widgetContainer.dropPreviewCell = target.cell
-    activeMove.targetFailure = null
-    setWidgetMoveRejected(activeMove, false)
-    return true
-}
-
-internal fun DikcizHomeActivity.showWidgetSwapPreview(
-    activeMove: ActiveWidgetMove,
-    page: HomePage,
-    pointer: Pair<Int, Int>,
-): Boolean {
-    val source = page.findWidget(activeMove.widgetID) ?: return false
-    val target = page.widgetAtCell(pointer.first, pointer.second, activeMove.widgetID)
-        ?: return false
-    if (page.locked || source.locked || target.locked) {
-        return false
-    }
-    if (!canSwapWidgetCells(source, target)) {
-        return false
-    }
-    if (activeMove.swapPartnerID != target.id) {
-        clearWidgetSwapPreview(activeMove)
-        activeMove.swapPartnerID = target.id
-        translateWidgetToCell(target.id, target.cell, activeMove.initialCell)
-    }
-    activeMove.targetFailure = null
-    setWidgetMoveRejected(activeMove, false)
-    activeMove.targetCell = target.cell
-    applyWidgetMovePreview(activeMove)
-    return true
 }
 
 internal fun DikcizHomeActivity.showStorageAccessRequirement() {

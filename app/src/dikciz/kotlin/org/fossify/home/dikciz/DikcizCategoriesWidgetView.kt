@@ -119,6 +119,30 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         toCategoryId: String?,
     ) -> Unit = { _, _ -> }
     var onWidgetLongPressed: () -> Unit = {}
+
+    /**
+     * TalkBack "Add to Home" for a tile (DR-4): the same
+     * outcome as the top-edge lift without a finger drag.
+     */
+    var onAddToHome: ((DikcizCategoryTileEntry) -> Boolean)? = null
+
+    /**
+     * One-drag session gate (P2.3-T3a): called when a tile
+     * drag really starts; false refuses the drag. End is
+     * called on every release/cancel that began one.
+     */
+    var onDragSessionBegin: (() -> Boolean)? = null
+    var onDragSessionEnd: (() -> Unit)? = null
+
+    /**
+     * Top-edge lift to Home (P2.3-T4b); true takes over.
+     * Taking over includes the drag session: the host
+     * transfers the tile's ticket to the Home drag
+     * (P2.3 review B2), so this view must not end the
+     * session after a successful lift. False leaves the
+     * tile drag (and its session) exactly as it was.
+     */
+    var onLiftToHome: ((DikcizCategoryTileEntry, Float, Float) -> Boolean)? = null
     var onRendered: () -> Unit = {}
     var onExpandedChanged: () -> Unit = {}
 
@@ -976,10 +1000,20 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         // touch release-still (P2.2): the unified popup, which
         // opens editing-disabled in locked/safe mode (A-14),
         // never the widget actions and never silent.
-        DikcizAccessibilityActions.installAppActionsAction(tile) {
-            onTileMenu(entry, tile)
-            true
-        }
+        DikcizAccessibilityActions.installActions(
+            tile,
+            listOf(
+                LauncherAccessibilityActions.APP_ACTIONS_LABEL to {
+                    onTileMenu(entry, tile)
+                    true
+                },
+                context.getString(
+                    R.string.dikciz_drag_add_to_home,
+                ) to {
+                    onAddToHome?.invoke(entry) ?: false
+                },
+            ),
+        )
         return tile
     }
 
@@ -997,6 +1031,17 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         var downY = 0f
         var armed = false
         var dragging = false
+        // Set when the gesture is cancelled (system cancel
+        // or a second finger) so the remaining finger's
+        // release cannot launch, pop up or commit (P2.3-X1).
+        // Cleared on the next down.
+        var cancelled = false
+        var sessionHeld = false
+        // A refused lift (blocked state) must not retry on
+        // every MOVE at the top edge — that spams the
+        // blocked notice. Re-arm only after the finger
+        // leaves the lift zone.
+        var liftRefused = false
         var highlighted: DropTarget? = null
 
         fun clearHighlight() {
@@ -1020,6 +1065,9 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         }
 
         tile.setOnLongClickListener {
+            if (cancelled) {
+                return@setOnLongClickListener true
+            }
             // Locked/safe: still arm so release-still opens the
             // app popup (editing disabled there); drag-move
             // below stays gated on editingEnabled.
@@ -1037,16 +1085,57 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                     downY = event.rawY
                     armed = false
                     dragging = false
+                    cancelled = false
+                    liftRefused = false
                     false
                 }
                 MotionEvent.ACTION_MOVE -> {
+                    if (cancelled) {
+                        return@setOnTouchListener false
+                    }
                     if (editingEnabled && armed && !dragging &&
                         (abs(event.rawX - downX) > touchSlop ||
                             abs(event.rawY - downY) > touchSlop)
                     ) {
+                        if (onDragSessionBegin?.invoke() == false) {
+                            cancelled = true
+                            return@setOnTouchListener false
+                        }
+                        sessionHeld = true
                         dragging = true
                         parent?.requestDisallowInterceptTouchEvent(true)
                         view.bringToFront()
+                    }
+                    if (dragging && onLiftToHome != null) {
+                        val location = IntArray(2)
+                        getLocationOnScreen(location)
+                        val inLiftZone =
+                            event.rawY < location[1] + dp(24)
+                        if (!inLiftZone) {
+                            liftRefused = false
+                        } else if (!liftRefused) {
+                            if (onLiftToHome?.invoke(
+                                    entry, event.rawX, event.rawY,
+                                ) == true
+                            ) {
+                                // Home owns the drag now,
+                                // session included (transferred,
+                                // P2.3 review B2); this tile
+                                // commits nothing (DR-1) and
+                                // must not end the session.
+                                view.translationX = 0f
+                                view.translationY = 0f
+                                view.alpha = 1f
+                                clearHighlight()
+                                armed = false
+                                dragging = false
+                                cancelled = true
+                                sessionHeld = false
+                                parent?.requestDisallowInterceptTouchEvent(false)
+                                return@setOnTouchListener true
+                            }
+                            liftRefused = true
+                        }
                     }
                     if (dragging) {
                         view.translationX = event.rawX - downX
@@ -1072,7 +1161,16 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                         false
                     }
                 }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                MotionEvent.ACTION_UP,
+                MotionEvent.ACTION_CANCEL,
+                MotionEvent.ACTION_POINTER_DOWN,
+                -> {
+                    // A cancel or a second finger commits
+                    // nothing, whatever state the tile is in
+                    // (P2.3-X1); the pure decision table is
+                    // categoryTileReleaseOutcome. Cleanup is
+                    // identical for every ending: tile back in
+                    // place, highlight gone, intercept released.
                     val wasDragging = dragging
                     val wasArmed = armed
                     val target = if (wasDragging) {
@@ -1080,35 +1178,64 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                     } else {
                         null
                     }
+                    val outcome = if (cancelled) {
+                        CategoryTileReleaseOutcome.Nothing
+                    } else {
+                        categoryTileReleaseOutcome(
+                            event = when (event.actionMasked) {
+                                MotionEvent.ACTION_UP ->
+                                    CategoryTileReleaseEvent.Up
+                                MotionEvent.ACTION_POINTER_DOWN ->
+                                    CategoryTileReleaseEvent.SecondFinger
+                                else -> CategoryTileReleaseEvent.Cancel
+                            },
+                            dragging = wasDragging,
+                            held = wasArmed,
+                            overCategory = target != null,
+                            editingEnabled = editingEnabled,
+                        )
+                    }
                     view.translationX = 0f
                     view.translationY = 0f
                     view.alpha = 1f
                     clearHighlight()
                     armed = false
                     dragging = false
+                    if (sessionHeld) {
+                        sessionHeld = false
+                        onDragSessionEnd?.invoke()
+                    }
+                    if (event.actionMasked != MotionEvent.ACTION_UP) {
+                        cancelled = true
+                    }
                     parent?.requestDisallowInterceptTouchEvent(false)
-                    when {
-                        wasDragging && target != null -> {
-                            onMove(
-                                entry,
-                                if (target.section.isUngrouped) {
-                                    null
-                                } else {
-                                    target.section.categoryId
-                                },
-                            )
+                    when (outcome) {
+                        CategoryTileReleaseOutcome.MoveToCategory -> {
+                            // target is non-null here: the
+                            // decision required a chip under
+                            // the finger.
+                            target?.let { dropTarget ->
+                                onMove(
+                                    entry,
+                                    if (dropTarget.section.isUngrouped) {
+                                        null
+                                    } else {
+                                        dropTarget.section.categoryId
+                                    },
+                                )
+                            }
                             true
                         }
-                        wasDragging -> true
-                        wasArmed -> {
+                        CategoryTileReleaseOutcome.OpenAppPopup -> {
                             onTileMenu(entry, tile)
                             true
                         }
-                        event.actionMasked == MotionEvent.ACTION_UP -> {
+                        CategoryTileReleaseOutcome.Launch -> {
                             onLaunch(entry)
                             true
                         }
-                        else -> false
+                        CategoryTileReleaseOutcome.Nothing ->
+                            wasDragging || wasArmed
                     }
                 }
                 else -> false

@@ -20,6 +20,14 @@ internal interface AppActionCallbacks {
     fun iconFor(request: AppActionRequest): Drawable?
     fun onShortcut(request: AppActionRequest, shortcut: AppShortcutItem)
     fun onShortcutPin(request: AppActionRequest, shortcut: AppShortcutItem)
+
+    /** P2.3-T4c: install hold+move drag on a shortcut row. */
+    fun onShortcutDragInstall(
+        request: AppActionRequest,
+        shortcut: AppShortcutItem,
+        view: View,
+    ) {
+    }
     fun onQuickAction(request: AppActionRequest, item: AppQuickActionItem)
     fun onMoreAction(request: AppActionRequest, item: AppMoreActionItem)
 
@@ -72,6 +80,9 @@ internal class AppActionSheetController(
                     dismissAll(restoreFocus = false)
                     callbacks.onShortcutPin(request, shortcut)
                 }
+            },
+            onShortcutDragInstall = { shortcut, view ->
+                callbacks.onShortcutDragInstall(request, shortcut, view)
             },
             onQuickAction = { item ->
                 if (!item.enabled) {
@@ -200,6 +211,22 @@ internal class AppActionSheetController(
         if (currentRequest === request) {
             moreSheet?.updateWhy(whyText)
         }
+    }
+
+    /**
+     * Shortcut drag in flight (P2.3 review B3): hide the
+     * popup content without dismissing the window. The
+     * touch stream belongs to this window; dismissing it
+     * mid-stream synthesizes ACTION_CANCEL to the dragged
+     * row and kills the drag. The host dismisses (drop) or
+     * restores (cancel) from the drag-ended callback.
+     */
+    fun hideForDrag() {
+        popupView?.alpha = 0f
+    }
+
+    fun restoreAfterDrag() {
+        popupView?.alpha = 1f
     }
 
     fun dismissAll(restoreFocus: Boolean = true) {

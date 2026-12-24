@@ -240,7 +240,6 @@ import java.util.UUID
 
 internal fun DikcizHomeActivity.clearWidgetEditAutomationViews(widgetID: String) {
     listOf(
-        moveSemanticID(widgetID),
         resizeSemanticID(widgetID),
         htmlWidgetFitContentSemanticID(widgetID),
         appearanceActionSemanticID(widgetID),
