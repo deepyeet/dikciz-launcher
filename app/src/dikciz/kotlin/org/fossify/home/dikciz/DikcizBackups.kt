@@ -1024,12 +1024,27 @@ internal object DikcizBackups {
                 json = DikcizBackupV3.mergeLiveLearning(live, json)
             }
         }
-        DikcizBackupV3.invalidateProviderWidgets(
-            json, preRestore,
-        ) { appWidgetID, provider ->
-            session.hostOwns(appWidgetID, provider)
+        val invalidated =
+            DikcizBackupV3.invalidateProviderWidgets(
+                json, preRestore,
+            ) { appWidgetID, provider ->
+                session.hostOwns(appWidgetID, provider)
+            }
+        // Re-encode only when something actually changed:
+        // untouched files stay byte-identical, which X-1
+        // (S2 == S1) depends on.
+        val original = runCatching {
+            JSONObject(data.toString(Charsets.UTF_8))
+        }.getOrNull()
+        val changed = invalidated > 0 ||
+            original == null ||
+            DikcizCanonicalJson.canonicalize(json) !=
+            DikcizCanonicalJson.canonicalize(original)
+        return if (changed) {
+            json.toString().toByteArray(Charsets.UTF_8)
+        } else {
+            data
         }
-        return json.toString().toByteArray(Charsets.UTF_8)
     }
 
     // detekt: cleanup-rethrow - any restore failure must roll back before propagating
