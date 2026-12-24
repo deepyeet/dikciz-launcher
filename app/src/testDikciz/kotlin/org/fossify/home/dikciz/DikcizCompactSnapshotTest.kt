@@ -599,7 +599,7 @@ class DikcizCompactSnapshotTest {
         val stream = javaClass.getResourceAsStream(
             "/compact-snapshot-fixtures-v1.json",
         ) ?: fail("fixture missing")
-        val document = JSONObject(stream.readBytes().decodeToString())
+        val document = JSONObject(stream.bufferedReader().readText())
         val array = document.getJSONArray("nodes")
         val nodes = (0 until array.length()).map { position ->
             val raw = array.getJSONObject(position)
