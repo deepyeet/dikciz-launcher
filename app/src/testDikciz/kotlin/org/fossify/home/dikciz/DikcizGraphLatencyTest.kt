@@ -1,25 +1,33 @@
 package org.fossify.home.dikciz
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * AG-W1 latency budget (E6 adjudication §12.5.16):
- * both switches on, full graph (128 x 12) and full
- * query memory (256 buckets), class alone, in turns
- * with the base, one warm-up, five runs each.
- * Median(new) - median(base) <= 100 us per query.
- * The snapshot lookup shape is what the drawer runs:
- * one hash + bucket lookup per letter, then map
- * lookups per app inside the decorated sort.
+ * AG-W1 latency budget (E6 adjudication §12.5.16,
+ * review B4 shape): both switches on, full graph
+ * (128 x 12) and full query memory (256 buckets),
+ * tier-2 items so the prior arithmetic actually runs,
+ * a hit query bucket, and the drawer's production
+ * lookup shape — serialized key cached on the app
+ * record, one map lookup per prior, zero lambdas when
+ * the snapshot is empty. Median(on) - median(base)
+ * <= 100 us per query; the off-state delta against
+ * the pre-AGW drawer path is measured and reported
+ * (> 25 us needs explanation). All in-turn pairs are
+ * printed, not only the last.
  */
 class DikcizGraphLatencyTest {
 
     private data class Item(
         val label: String,
         val pkg: String,
+        /** Cached serialized target key, as in production. */
         val key: String,
     )
+
+    private enum class Mode { BASE, OFF, ON }
 
     @Test
     fun graphAndQueryPriorWithinBudget() {
@@ -30,11 +38,9 @@ class DikcizGraphLatencyTest {
             "com.example.app$it/.Main"
         }
         var at = t0
-        for (source in keys) {
+        for ((index, source) in keys.withIndex()) {
             for (offset in 1..12) {
-                val target = keys[
-                    (keys.indexOf(source) + offset) % 128
-                ]
+                val target = keys[(index + offset) % 128]
                 engine.recordLaunch(source, at, 1.0)
                 engine.recordLaunch(target, at + 1_000, 1.0)
                 at += 2_000
@@ -46,7 +52,9 @@ class DikcizGraphLatencyTest {
                 candidate, anchor, keys.take(5), at,
             )
         }.filterValues { it > 0.0 }
-        // Full query memory: 256 buckets.
+        // Full query memory: 256 buckets, plus a hit
+        // bucket for the measured query "app" (picks
+        // recorded under "apple", 3 targets).
         val salt = ByteArray(32) { (it + 3).toByte() }
         val store = DikcizQueryPriorStore(salt)
         for (index in 0 until 256) {
@@ -56,6 +64,9 @@ class DikcizGraphLatencyTest {
                 )
             }
         }
+        for (target in keys.subList(1, 4)) {
+            repeat(3) { store.recordPick("apple", target, t0) }
+        }
         val snapshot = SearchPriorSnapshot(
             graphByKey,
             QueryPriorView(
@@ -63,44 +74,58 @@ class DikcizGraphLatencyTest {
                 DikcizQueryPriorStore(salt),
             ),
         )
+        assertTrue(snapshot.hasGraph)
+        assertTrue(snapshot.queryAffinities("app").isNotEmpty())
+        // Tier 2: "app" is a substring, not a prefix, so
+        // the prior bonus arithmetic runs for every item.
         val items = (0 until 512).map { index ->
             Item(
-                label = "App $index",
+                label = "Zapp $index",
                 pkg = "com.example.app${index % 128}",
                 key = keys[index % 128],
             )
         }
-        fun rank(withPrior: Boolean): Int {
-            val queryAffinities = if (withPrior) {
-                snapshot.queryAffinities("app")
-            } else {
-                emptyMap()
+        fun rank(mode: Mode): Int {
+            val active = when (mode) {
+                Mode.BASE -> null
+                Mode.OFF -> SearchPriorSnapshot.EMPTY
+                Mode.ON -> snapshot
             }
+            val queryAffinities =
+                active?.queryAffinities("app") ?: emptyMap()
             return DikcizFrecencyScoring.rankSearchMatchingBy(
                 items, "app",
                 label = { it.label },
                 packageName = { it.pkg },
                 component = { it.key },
                 score = { 1.0 },
-                graphAffinity = {
-                    if (withPrior) {
-                        snapshot.graphByKey[it.key] ?: 0.0
-                    } else {
-                        0.0
+                // Drawer shape: conditional zero lambdas
+                // when empty, cached-key lookups when not.
+                graphAffinity = if (active?.hasGraph == true) {
+                    { item: Item ->
+                        active.graphByKey[item.key] ?: 0.0
                     }
+                } else {
+                    { 0.0 }
                 },
-                queryAffinity = {
-                    queryAffinities[it.key] ?: 0.0
+                queryAffinity = if (queryAffinities.isNotEmpty()) {
+                    { item: Item ->
+                        queryAffinities[item.key] ?: 0.0
+                    }
+                } else {
+                    { 0.0 }
                 },
             ).size
         }
-        fun medianPerQueryUs(withPrior: Boolean): Double {
+        assertEquals(512, rank(Mode.ON))
+        assertEquals(512, rank(Mode.OFF))
+        fun medianPerQueryUs(mode: Mode): Double {
             val runs = mutableListOf<Double>()
             // One warm-up, five counted runs.
             repeat(6) { run ->
                 val start = System.nanoTime()
                 var total = 0
-                repeat(200) { total += rank(withPrior) }
+                repeat(200) { total += rank(mode) }
                 val elapsedUs =
                     (System.nanoTime() - start) / 1_000.0
                 check(total > 0)
@@ -108,22 +133,37 @@ class DikcizGraphLatencyTest {
             }
             return runs.sorted()[runs.size / 2]
         }
-        // In turns with the base, same session.
-        var base = 0.0
-        var withPrior = 0.0
-        repeat(3) {
-            base = medianPerQueryUs(false)
-            withPrior = medianPerQueryUs(true)
+        // In turns with the base, same session; every
+        // pair reported, verdict on median pair delta.
+        val onDeltas = mutableListOf<Double>()
+        val offDeltas = mutableListOf<Double>()
+        repeat(5) { pair ->
+            val base = medianPerQueryUs(Mode.BASE)
+            val off = medianPerQueryUs(Mode.OFF)
+            val on = medianPerQueryUs(Mode.ON)
+            onDeltas += on - base
+            offDeltas += off - base
+            println(
+                "AGW_LATENCY pair=$pair baseUs=$base " +
+                    "offUs=$off onUs=$on " +
+                    "offDeltaUs=${off - base} " +
+                    "onDeltaUs=${on - base}",
+            )
         }
-        val delta = withPrior - base
+        val onDelta = onDeltas.sorted()[onDeltas.size / 2]
+        val offDelta = offDeltas.sorted()[offDeltas.size / 2]
         println(
-            "AGW_LATENCY baseUs=$base withPriorUs=$withPrior " +
-                "deltaUs=$delta",
+            "AGW_LATENCY medianOnDeltaUs=$onDelta " +
+                "medianOffDeltaUs=$offDelta",
         )
         assertTrue(
-            "median delta ${delta}us exceeds 100us budget " +
-                "(base ${base}us, with prior ${withPrior}us)",
-            delta <= 100.0,
+            "median on delta ${onDelta}us exceeds 100us budget",
+            onDelta <= 100.0,
+        )
+        assertTrue(
+            "median off delta ${offDelta}us exceeds 25us " +
+                "explanation threshold",
+            offDelta <= 25.0,
         )
     }
 }

@@ -33,6 +33,20 @@ internal data class DikcizLaunchableApp(
 ) {
     fun targetKey(): AppTargetKey =
         AppTargetKey(componentString, packageName, userSerialNumber)
+
+    /**
+     * Serialized target key, cached at construction so
+     * per-keystroke search ranking does no key building
+     * (review B4). Body property: not part of identity.
+     */
+    val serializedTargetKey: String =
+        if (userSerialNumber ==
+            AppTargetKey.PERSONAL_USER_SERIAL
+        ) {
+            componentString
+        } else {
+            "$componentString#u$userSerialNumber"
+        }
 }
 
 internal object DikcizAppCatalogue {

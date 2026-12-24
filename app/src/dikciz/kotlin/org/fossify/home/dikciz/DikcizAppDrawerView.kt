@@ -143,6 +143,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
      * the next letter on. Empty while switches are off,
      * so search is identical to before.
      */
+    @Volatile
     var searchPriorSnapshot: SearchPriorSnapshot =
         SearchPriorSnapshot.EMPTY
 
@@ -785,15 +786,29 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                             it.component.packageName
                         ] ?: 0.0
                     },
-                    graphAffinity = {
-                        searchPriorSnapshot.graphByKey[
-                            it.targetKey().serializedKey()
-                        ] ?: 0.0
+                    // B4: switches off / empty snapshot pay
+                    // no per-item key or map work at all.
+                    graphAffinity = if (
+                        searchPriorSnapshot.hasGraph
+                    ) {
+                        { app: DikcizLaunchableApp ->
+                            searchPriorSnapshot.graphByKey[
+                                app.serializedTargetKey
+                            ] ?: 0.0
+                        }
+                    } else {
+                        { 0.0 }
                     },
-                    queryAffinity = {
-                        queryAffinities[
-                            it.targetKey().serializedKey()
-                        ] ?: 0.0
+                    queryAffinity = if (
+                        queryAffinities.isNotEmpty()
+                    ) {
+                        { app: DikcizLaunchableApp ->
+                            queryAffinities[
+                                app.serializedTargetKey
+                            ] ?: 0.0
+                        }
+                    } else {
+                        { 0.0 }
                     },
                 )
             }
