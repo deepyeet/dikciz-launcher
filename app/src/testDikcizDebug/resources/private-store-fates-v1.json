@@ -489,9 +489,7 @@
       "location": "filesDir/frecency",
       "name": "surface-state-v1.json",
       "class": "OUT",
-      "future": true,
-      "reviewBy": "2027-06-30",
-      "note": "arrives with B3; rebuilt within days"
+      "note": "B3 surface state; rebuilt within days, never exported"
     },
     {
       "location": "filesDir",
