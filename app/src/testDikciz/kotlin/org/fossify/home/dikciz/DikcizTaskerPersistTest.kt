@@ -106,10 +106,10 @@ class DikcizTaskerPersistTest {
     // ---- registration ---------------------------------------------
 
     @Test
-    fun catalogueHas195ToolsAndExactlyOnePersistGrant() {
+    fun catalogueHas196ToolsAndExactlyOnePersistGrant() {
         val tools = DikcizMcpControlPlane.toolCatalogue()
             .getJSONArray("tools")
-        assertEquals(195, tools.length())
+        assertEquals(196, tools.length())
         val persist = (0 until tools.length())
             .map(tools::getJSONObject)
             .single { it.getString("name") == "frecency_tasker_persist" }
