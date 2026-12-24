@@ -144,7 +144,6 @@ internal object DikcizCompactSnapshot {
         nodes: List<SnapshotNode>,
         foregroundPackage: String? = null,
     ): List<CompactElement> {
-        val byIndex = nodes.associateBy { it.index }
         val children = HashMap<Int, MutableList<SnapshotNode>>()
         for (node in nodes) {
             node.parent?.let { parent ->
@@ -152,13 +151,12 @@ internal object DikcizCompactSnapshot {
             }
         }
         return nodes.filter(::isUsable).map { node ->
-            elementOf(node, byIndex, children, foregroundPackage)
+            elementOf(node, children, foregroundPackage)
         }
     }
 
     private fun elementOf(
         node: SnapshotNode,
-        byIndex: Map<Int, SnapshotNode>,
         children: Map<Int, List<SnapshotNode>>,
         foregroundPackage: String?,
     ): CompactElement {
