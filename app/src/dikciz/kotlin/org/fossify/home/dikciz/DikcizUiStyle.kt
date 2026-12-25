@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz
 
+import kotlin.math.roundToInt
 import android.app.AlertDialog
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -51,7 +52,7 @@ internal object DikcizUiStyle {
         alignStart: Boolean = role != DikcizButtonRole.Primary,
     ) {
         val density = view.resources.displayMetrics.density
-        fun dp(value: Int) = (value * density).toInt()
+        fun dp(value: Int) = (value * density).roundToInt()
         view.backgroundTintList = null
         val roundedSurface = GradientDrawable().apply {
             cornerRadius = dp(12).toFloat()
@@ -147,8 +148,8 @@ internal object DikcizUiStyle {
     private fun styleTree(view: View) {
         when (view) {
             is android.widget.Spinner -> {
-                view.minimumHeight = (48 * view.resources.displayMetrics.density).toInt()
-                view.minimumWidth = (48 * view.resources.displayMetrics.density).toInt()
+                view.minimumHeight = (48 * view.resources.displayMetrics.density).roundToInt()
+                view.minimumWidth = (48 * view.resources.displayMetrics.density).roundToInt()
             }
             is CompoundButton -> {
                 val callerColor = view.currentTextColor
@@ -160,7 +161,7 @@ internal object DikcizUiStyle {
                         FOREGROUND
                     },
                 )
-                view.minHeight = (48 * view.resources.displayMetrics.density).toInt()
+                view.minHeight = (48 * view.resources.displayMetrics.density).roundToInt()
                 view.isAllCaps = false
             }
             is Button -> {
@@ -168,7 +169,7 @@ internal object DikcizUiStyle {
                     // Panel-route / nav-row buttons carry their own
                     // surface, chevron and label colours; tree
                     // styling only guarantees the touch target.
-                    val minimum = (48 * view.resources.displayMetrics.density).toInt()
+                    val minimum = (48 * view.resources.displayMetrics.density).roundToInt()
                     if (view.minHeight < minimum) view.minHeight = minimum
                     if (view.minimumHeight < minimum) {
                         view.minimumHeight = minimum
@@ -196,16 +197,16 @@ internal object DikcizUiStyle {
                 }
             }
             is EditText -> {
-                val padding = (12 * view.resources.displayMetrics.density).toInt()
+                val padding = (12 * view.resources.displayMetrics.density).roundToInt()
                 view.setTextColor(FOREGROUND); view.setHintTextColor(MUTED)
                 view.textSize = 16f
                 view.setPadding(padding, padding, padding, padding)
                 view.backgroundTintList = null
                 view.background = GradientDrawable().apply {
                     cornerRadius = padding.toFloat(); setColor(SURFACE)
-                    setStroke((view.resources.displayMetrics.density).toInt().coerceAtLeast(1), EDGE)
+                    setStroke((view.resources.displayMetrics.density).roundToInt().coerceAtLeast(1), EDGE)
                 }
-                view.minHeight = (48 * view.resources.displayMetrics.density).toInt()
+                view.minHeight = (48 * view.resources.displayMetrics.density).roundToInt()
             }
             is TextView -> {
                 val callerColor = view.currentTextColor

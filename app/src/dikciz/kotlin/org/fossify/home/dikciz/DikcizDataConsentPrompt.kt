@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz
 
+import kotlin.math.roundToInt
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
@@ -546,7 +547,7 @@ internal object DikcizDataConsentPrompt {
         onLongClick: () -> Unit,
     ): View {
         val density = context.resources.displayMetrics.density
-        fun dp(value: Int): Int = (value * density).toInt()
+        fun dp(value: Int): Int = (value * density).roundToInt()
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(12), dp(14), dp(10))

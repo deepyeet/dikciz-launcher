@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz
 
+import kotlin.math.roundToInt
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -148,7 +149,7 @@ internal class DikcizStyleRenderer(
     }
 
     private fun densityPixels(valueDP: Int): Int {
-        return (valueDP * context.resources.displayMetrics.density).toInt()
+        return (valueDP * context.resources.displayMetrics.density).roundToInt()
     }
 
     private fun parseCssColor(color: String): Int {

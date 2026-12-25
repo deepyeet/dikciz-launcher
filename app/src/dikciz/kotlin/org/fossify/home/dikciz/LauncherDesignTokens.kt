@@ -40,7 +40,9 @@ internal data class TileMetrics(
 )
 
 internal object LauncherDesignTokens {
-    const val MINIMUM_TOUCH_DP = 48
+    // PL-1.2: size tokens live in the kit (UiSize); surface
+    // geometry below stays until PL-3/4/5 move each surface.
+    const val MINIMUM_TOUCH_DP = org.fossify.home.dikciz.ui.UiSize.TOUCH_TARGET_DP
 
     /** Baseline reserve math is stable up to this font scale. */
     const val FONT_SCALE_RESERVE_CLAMP = 1.3f
@@ -117,10 +119,10 @@ internal object LauncherDesignTokens {
 
     /** Uniform dp-to-px: round, never truncate (A-28). */
     fun dpToPx(dp: Int, density: Float): Int =
-        Math.round(dp * density)
+        org.fossify.home.dikciz.ui.UiSize.dp(dp, density)
 
     fun dpToPx(dp: Float, density: Float): Int =
-        Math.round(dp * density)
+        org.fossify.home.dikciz.ui.UiSize.dp(dp, density)
 
     /**
      * Pixel height reserved for a standard one-line label when

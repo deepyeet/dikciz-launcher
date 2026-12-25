@@ -1,5 +1,7 @@
 package org.fossify.home.dikciz
 
+import kotlin.math.roundToInt
+
 /**
  * The fixed-viewport native page grid.
  *
@@ -557,7 +559,7 @@ internal object DikcizGridLayoutEngine {
     }
 
     private fun scaled(valueDP: Int, densityScale: Float): Int {
-        return (valueDP * densityScale).toInt()
+        return (valueDP * densityScale).roundToInt()
     }
 
     private const val EDGE_COUNT = 2

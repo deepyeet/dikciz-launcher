@@ -547,7 +547,7 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
     }
 
     private fun densityPixels(dp: Int): Int {
-        return (dp * resources.displayMetrics.density).toInt()
+        return (dp * resources.displayMetrics.density).roundToInt()
     }
 
     private fun densityPixels(dp: Float): Float {

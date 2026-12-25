@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz
 
+import kotlin.math.roundToInt
 import android.app.Activity
 import android.app.AlertDialog
 import android.os.Handler
@@ -99,5 +100,5 @@ internal class DikcizOperationsTools(
         contentDescription = text; isAllCaps = false; DikcizUiStyle.button(this)
         setOnClickListener { action() }; views[id] = this
     }
-    private fun dp(value: Int) = (value * activity.resources.displayMetrics.density).toInt()
+    private fun dp(value: Int) = (value * activity.resources.displayMetrics.density).roundToInt()
 }

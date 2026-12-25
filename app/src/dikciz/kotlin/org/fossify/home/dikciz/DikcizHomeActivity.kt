@@ -4016,7 +4016,7 @@ class DikcizHomeActivity : Activity() {
         }
         agentCardsContainer.visibility = View.VISIBLE
         val density = resources.displayMetrics.density
-        fun dp(value: Int) = (value * density).toInt()
+        fun dp(value: Int) = (value * density).roundToInt()
         for (card in cards) {
             val cardId = card.optString("cardId")
             val container = LinearLayout(this).apply {

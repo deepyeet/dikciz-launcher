@@ -660,7 +660,7 @@ internal class DikcizHtmlWidgetView(
         if (activity.isFinishing || activity.isDestroyed) return
         consentOverlay?.let(::removeView)
         val margin = (CONSENT_OVERLAY_MARGIN_DP *
-            context.resources.displayMetrics.density).toInt()
+            context.resources.displayMetrics.density).roundToInt()
         val overlay = if (kind != null) {
             val request = DikcizDataConsentPrompt.Request(
                 kind = kind,

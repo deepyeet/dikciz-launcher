@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz
 
+import kotlin.math.roundToInt
 import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -61,7 +62,7 @@ internal class DikcizRemoteTokensSettings(
                 val item = rows.getJSONObject(position)
                 val id = item.getString(KEY_ID)
                 val entry = column().apply {
-                    val inset = (12 * resources.displayMetrics.density).toInt()
+                    val inset = (12 * resources.displayMetrics.density).roundToInt()
                     setPadding(inset, inset, inset, inset)
                     background = android.graphics.drawable.GradientDrawable().apply {
                         cornerRadius = inset.toFloat(); setColor(DikcizUiStyle.SURFACE)
@@ -76,7 +77,7 @@ internal class DikcizRemoteTokensSettings(
                 }
                 views["remote-tokens:$id:more"] = more
                 form.addView(entry, LinearLayout.LayoutParams(-1, -2).apply {
-                    topMargin = (12 * context.resources.displayMetrics.density).toInt()
+                    topMargin = (12 * context.resources.displayMetrics.density).roundToInt()
                 })
                 val label = TextView(context).apply {
                     text = item.getString(KEY_NAME) + " · " + (if (item.getBoolean(KEY_ENABLED)) "Enabled" else "Disabled") +
@@ -216,7 +217,7 @@ internal class DikcizRemoteTokensSettings(
         val checks = DikcizRemotePolicy.GRANTS.associate { grant ->
             grant.id to CheckBox(context).apply {
                 text = grant.title + "\n" + grant.id + "\n" + grant.description.substringBefore(" Operation scope")
-                minHeight = (48 * resources.displayMetrics.density).toInt()
+                minHeight = (48 * resources.displayMetrics.density).roundToInt()
                 isChecked = grant.id in chosen
                 form.addView(this)
             }
@@ -305,7 +306,7 @@ internal class DikcizRemoteTokensSettings(
 
     private fun column() = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
-        val padding = (16 * resources.displayMetrics.density).toInt()
+        val padding = (16 * resources.displayMetrics.density).roundToInt()
         setPadding(padding, 0, padding, 0)
     }
     private fun scroll(content: View) = ScrollView(context).apply { addView(content) }

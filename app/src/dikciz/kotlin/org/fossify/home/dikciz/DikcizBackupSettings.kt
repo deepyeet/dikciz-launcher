@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz
 
+import kotlin.math.roundToInt
 import android.app.AlertDialog
 import android.content.Context
 import android.os.Handler
@@ -322,7 +323,7 @@ internal class DikcizBackupSettings(
 
     private fun column() = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
-        val padding = (16 * resources.displayMetrics.density).toInt()
+        val padding = (16 * resources.displayMetrics.density).roundToInt()
         setPadding(padding, padding, padding, padding)
     }
 

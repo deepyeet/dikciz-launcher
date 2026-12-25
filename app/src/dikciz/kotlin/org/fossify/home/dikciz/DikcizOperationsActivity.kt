@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz
 
+import kotlin.math.roundToInt
 import android.app.Activity
 import android.app.AlertDialog
 import android.graphics.Rect
@@ -354,7 +355,7 @@ internal class DikcizOperationsActivity : Activity() {
         DikcizUiStyle.button(this)
         setOnClickListener { action() }
     }
-    private fun dp(value: Int) = (resources.displayMetrics.density * value).toInt()
+    private fun dp(value: Int) = (resources.displayMetrics.density * value).roundToInt()
 
     private fun updateTabs() {
         DikcizUiStyle.button(activityTab, !resourcesTab)

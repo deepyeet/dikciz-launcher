@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz
 
+import kotlin.math.roundToInt
 import android.content.Context
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
@@ -263,7 +264,7 @@ internal class DikcizLauncherControlView @JvmOverloads constructor(
     }
 
     private fun densityPixels(valueDP: Int): Int {
-        return (valueDP * resources.displayMetrics.density).toInt()
+        return (valueDP * resources.displayMetrics.density).roundToInt()
     }
 
     internal companion object {

@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz
 
+import kotlin.math.roundToInt
 import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Color
@@ -1018,7 +1019,7 @@ private fun isColorValue(value: String): Boolean = COLOR_VALUE_PATTERN.matches(v
 
 private fun formatDecimal(value: Double): String = String.format(Locale.ROOT, DECIMAL_FORMAT, value)
 
-private fun Context.densityPixels(valueDP: Int): Int = (valueDP * resources.displayMetrics.density).toInt()
+private fun Context.densityPixels(valueDP: Int): Int = (valueDP * resources.displayMetrics.density).roundToInt()
 
 private fun Int.contrastTextColor(): Int {
     val luminance = (COLOR_RED_WEIGHT * Color.red(this)) +

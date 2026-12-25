@@ -4,6 +4,7 @@ package org.fossify.home.dikciz
 // Mechanical move: bodies verbatim, receiver is the Activity;
 // no behavior change.
 
+import kotlin.math.roundToInt
 import android.app.AlertDialog
 import android.provider.Settings
 import android.text.Editable
@@ -555,7 +556,7 @@ internal fun DikcizHomeActivity.showNotificationPolicyPicker(initialQuery: Strin
         .filter { it !in known }
         .map { appLabelForPackage(it) to it }
     val allApps = launchable + extra
-    val iconSize = (40 * resources.displayMetrics.density).toInt()
+    val iconSize = (40 * resources.displayMetrics.density).roundToInt()
     val listContainer = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
     }
