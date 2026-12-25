@@ -221,11 +221,13 @@ internal fun DikcizHomeActivity.showAppearanceModePicker(
         org.fossify.home.dikciz.ui.UiMode.System to
             R.string.dikciz_settings_appearance_mode_system,
     )
+    val marked = org.fossify.home.dikciz.ui.UiTheme.markedMode(
+        mode = configuration.appearance.mode,
+        dark = org.fossify.home.dikciz.ui.UiTheme.current.dark,
+    )
     val choice = org.fossify.home.dikciz.ui.UiChoice(this).configure(
         options = modes.map { getString(it.second) },
-        selected = modes.indices.filter { index ->
-            modes[index].first == configuration.appearance.mode
-        }.toSet(),
+        selected = setOf(modes.indexOfFirst { it.first == marked }),
         multiple = false,
         onChosen = { index ->
             val mode = modes[index].first

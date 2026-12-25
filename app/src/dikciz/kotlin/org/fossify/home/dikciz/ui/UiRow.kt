@@ -281,6 +281,7 @@ internal class UiSwitchView(context: Context) : View(context) {
             trackHeight / 2f,
             paint,
         )
+        if (!checked) drawOffFrame(canvas, track)
         val thumbRadius = uiDp(13).toFloat()
         val inset = uiDp(3).toFloat()
         val centerX = if (checked) {
@@ -290,5 +291,21 @@ internal class UiSwitchView(context: Context) : View(context) {
         }
         paint.color = if (checked) thumbOn else thumbOff
         canvas.drawCircle(centerX, height / 2f, thumbRadius, paint)
+    }
+
+    /** Off has a 2dp frame inside the track edge (thumbOff). */
+    private fun drawOffFrame(canvas: Canvas, track: RectF) {
+        val stroke = uiDp(2).toFloat()
+        val frame = RectF(track).apply { inset(stroke / 2f, stroke / 2f) }
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = stroke
+        paint.color = thumbOff
+        canvas.drawRoundRect(
+            frame,
+            frame.height() / 2f,
+            frame.height() / 2f,
+            paint,
+        )
+        paint.style = Paint.Style.FILL
     }
 }

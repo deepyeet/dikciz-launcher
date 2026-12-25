@@ -86,6 +86,14 @@ internal object UiKitScenes {
         )
         column.addView(
             UiRow(context).configure(
+                title = "Haptics",
+                icon = UiIcon.Tune,
+                trailing = UiRowTrailing.Switch,
+                switchChecked = false,
+            ),
+        )
+        column.addView(
+            UiRow(context).configure(
                 title = "Light or dark",
                 icon = UiIcon.DarkMode,
                 trailing = UiRowTrailing.Value,

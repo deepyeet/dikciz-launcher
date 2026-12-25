@@ -53,6 +53,14 @@ internal object UiTheme {
         this.hapticsEnabled = hapticsEnabled
     }
 
+    /**
+     * The choice to mark as current. Existing installs have no
+     * appearance.mode: mark the lightness on screen. Display
+     * only; nothing is written until the owner chooses.
+     */
+    fun markedMode(mode: UiMode?, dark: Boolean): UiMode =
+        mode ?: if (dark) UiMode.Dark else UiMode.Light
+
     fun systemNight(context: Context): Boolean =
         context.resources.configuration.uiMode and
             Configuration.UI_MODE_NIGHT_MASK ==

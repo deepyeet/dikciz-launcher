@@ -15,12 +15,13 @@ internal fun View.uiSurfaceDrawable(
     cornerDp: Int = UiSize.CORNER_CARD_DP,
     stroke: Int? = null,
     ripple: Int? = null,
+    strokeDp: Int = 1,
 ): android.graphics.drawable.Drawable {
     val shape = GradientDrawable().apply {
         cornerRadius = uiDp(cornerDp).toFloat()
         setColor(fill)
         if (stroke != null) {
-            setStroke(uiDp(1).coerceAtLeast(1), stroke)
+            setStroke(uiDp(strokeDp).coerceAtLeast(1), stroke)
         }
     }
     if (ripple == null) return shape

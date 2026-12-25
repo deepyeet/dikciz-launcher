@@ -51,17 +51,14 @@ internal class UiButton(context: Context) : Button(context) {
             },
         )
         background = when {
-            !enabled && kind == UiButtonKind.Filled ->
-                uiSurfaceDrawable(
-                    fill = palette.surfaceStrong,
-                    cornerDp = UiSize.CORNER_DIALOG_DP,
-                )
-            !enabled && kind == UiButtonKind.Delete ->
-                uiSurfaceDrawable(
-                    fill = Color.TRANSPARENT,
-                    cornerDp = UiSize.CORNER_DIALOG_DP,
-                    stroke = palette.outline,
-                )
+            // Disabled looks the same for every kind: an
+            // empty frame (none for Text), never a fill.
+            !enabled -> uiSurfaceDrawable(
+                fill = Color.TRANSPARENT,
+                cornerDp = UiSize.CORNER_DIALOG_DP,
+                stroke = palette.divider
+                    .takeIf { kind != UiButtonKind.Text },
+            )
             kind == UiButtonKind.Filled -> uiSurfaceDrawable(
                 fill = palette.accent,
                 cornerDp = UiSize.CORNER_DIALOG_DP,
@@ -90,7 +87,7 @@ internal class UiButton(context: Context) : Button(context) {
                     intArrayOf(-android.R.attr.state_enabled),
                     intArrayOf(),
                 ),
-                intArrayOf(palette.onSurfaceMuted, currentTextColor),
+                intArrayOf(palette.outline, currentTextColor),
             ),
         )
         val horizontal = uiDp(UiSize.spacingDp[4])

@@ -1,9 +1,15 @@
 package org.fossify.home.dikciz.ui
 
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.StateListDrawable
 import android.text.InputType
 import android.view.Gravity
+import android.view.View
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -44,19 +50,27 @@ internal class UiChip(context: Context) : TextView(context) {
                 palette.onSurface
             },
         )
-        background = uiSurfaceDrawable(
-            fill = if (selected) {
-                palette.accentContainer
-            } else {
-                palette.surface
-            },
-            cornerDp = UiSize.CORNER_DIALOG_DP,
-            stroke = if (selected) null else palette.outline,
-            ripple = uiRippleColor(palette.accent),
+        // Drawn 32dp high inside the 48dp touch target.
+        val inset = uiDp(UiSize.spacingDp[1])
+        background = InsetDrawable(
+            uiSurfaceDrawable(
+                fill = if (selected) {
+                    palette.accentContainer
+                } else {
+                    palette.surface
+                },
+                cornerDp = UiSize.CORNER_SMALL_DP,
+                stroke = if (selected) null else palette.outline,
+                ripple = uiRippleColor(palette.accent),
+            ),
+            0,
+            inset,
+            0,
+            inset,
         )
-        val horizontal = uiDp(UiSize.spacingDp[3])
-        val vertical = uiDp(UiSize.spacingDp[1])
-        setPadding(horizontal, vertical, horizontal, vertical)
+        // After the background: an InsetDrawable sets padding.
+        val padding = uiDp(UiSize.spacingDp[3])
+        setPadding(padding, padding, padding, padding)
         minHeight = uiDp(UiSize.TOUCH_TARGET_DP)
         if (onClick != null) setOnClickListener { onClick() }
         return this
@@ -132,7 +146,7 @@ internal class UiState(context: Context) : LinearLayout(context) {
                 icon.imageView(
                     context,
                     tint = palette.onSurfaceMuted,
-                    sizeDp = UiSize.ICON_LARGE_DP,
+                    sizeDp = UiSize.ICON_SMALL_DP,
                 ),
             )
         }
@@ -158,6 +172,14 @@ internal class UiState(context: Context) : LinearLayout(context) {
             applyUiType(UiTypeRole.Body, color = palette.onSurfaceMuted)
             maxLines = Int.MAX_VALUE
             ellipsize = null
+            layoutParams = LayoutParams(
+                LayoutParams.MATCH_PARENT,
+                LayoutParams.WRAP_CONTENT,
+            ).apply {
+                if (icon != null) {
+                    topMargin = uiDp(UiSize.spacingDp[2])
+                }
+            }
         })
         if (buttonLabel != null) {
             addView(
@@ -167,6 +189,10 @@ internal class UiState(context: Context) : LinearLayout(context) {
                     UiButtonKind.Filled,
                     onClick = onButton,
                 ),
+                LayoutParams(
+                    LayoutParams.WRAP_CONTENT,
+                    LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = uiDp(UiSize.spacingDp[3]) },
             )
         }
         contentDescription = sentence
@@ -227,14 +253,6 @@ internal class UiChoice(context: Context) : LinearLayout(context) {
                     1f,
                 ).apply { marginStart = uiDp(UiSize.spacingDp[3]) }
             })
-            if (isSelected) {
-                row.addView(
-                    UiIcon.Check.imageView(
-                        context,
-                        tint = palette.accent,
-                    ),
-                )
-            }
             addView(row)
         }
         return this
@@ -242,27 +260,82 @@ internal class UiChoice(context: Context) : LinearLayout(context) {
 }
 
 /** Round (single) or square (multiple) choice mark. */
-internal class UiMark(context: Context) : android.view.View(context) {
+internal class UiMark(context: Context) : View(context) {
     private var selected: Boolean = false
     private var square: Boolean = false
+    private var palette: UiPalette = UiTheme.current
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     fun configure(selected: Boolean, square: Boolean): UiMark {
         this.selected = selected
         this.square = square
+        palette = UiTheme.current
         val size = uiDp(UiSize.spacingDp[4])
         layoutParams = LinearLayout.LayoutParams(size, size)
-        val palette = UiTheme.current
-        background = uiSurfaceDrawable(
-            fill = if (selected) palette.accent else Color.TRANSPARENT,
-            cornerDp = if (square) {
-                UiSize.CORNER_SMALL_DP
-            } else {
-                UiSize.CORNER_DIALOG_DP
-            },
-            stroke = if (selected) null else palette.outline,
-        )
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        invalidate()
         return this
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        if (square && selected) drawCheckedBox(canvas)
+        else drawRing(canvas)
+    }
+
+    /** 2dp ring or frame; a selected radio adds its dot. */
+    private fun drawRing(canvas: Canvas) {
+        val stroke = uiDp(RING_DP).toFloat()
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = stroke
+        paint.color = if (selected) palette.accent else palette.outline
+        val half = stroke / 2f
+        if (square) {
+            val corner = uiDp(UiSize.CORNER_SMALL_DP) - half
+            canvas.drawRoundRect(
+                half,
+                half,
+                width - half,
+                height - half,
+                corner,
+                corner,
+                paint,
+            )
+            return
+        }
+        canvas.drawCircle(width / 2f, height / 2f, width / 2f - half, paint)
+        if (!selected) return
+        paint.style = Paint.Style.FILL
+        canvas.drawCircle(width / 2f, height / 2f, uiDp(DOT_DP) / 2f, paint)
+    }
+
+    private fun drawCheckedBox(canvas: Canvas) {
+        paint.style = Paint.Style.FILL
+        paint.color = palette.accent
+        val corner = uiDp(UiSize.CORNER_SMALL_DP).toFloat()
+        canvas.drawRoundRect(
+            0f,
+            0f,
+            width.toFloat(),
+            height.toFloat(),
+            corner,
+            corner,
+            paint,
+        )
+        val check = context.getDrawable(UiIcon.Check.drawableRes)
+            ?.mutate() ?: return
+        val size = uiDp(CHECK_DP)
+        val left = (width - size) / 2
+        val top = (height - size) / 2
+        check.setTint(palette.onAccent)
+        check.setBounds(left, top, left + size, top + size)
+        check.draw(canvas)
+    }
+
+    private companion object {
+        const val RING_DP = 2
+        const val DOT_DP = 12
+        const val CHECK_DP = 16
     }
 }
 
@@ -274,6 +347,8 @@ internal class UiField(context: Context) : LinearLayout(context) {
     val input: EditText = EditText(context)
     private val labelView = TextView(context)
     private val errorView = TextView(context)
+    private var palette: UiPalette = UiTheme.current
+    private var hasError = false
 
     init {
         orientation = VERTICAL
@@ -288,7 +363,8 @@ internal class UiField(context: Context) : LinearLayout(context) {
         singleLine: Boolean = true,
     ): UiField {
         removeAllViews()
-        val palette = UiTheme.current
+        palette = UiTheme.current
+        hasError = error != null
         labelView.apply {
             text = label
             applyUiType(
@@ -297,6 +373,10 @@ internal class UiField(context: Context) : LinearLayout(context) {
             )
             maxLines = Int.MAX_VALUE
             ellipsize = null
+            layoutParams = LayoutParams(
+                LayoutParams.MATCH_PARENT,
+                LayoutParams.WRAP_CONTENT,
+            ).apply { bottomMargin = uiDp(UiSize.spacingDp[0]) }
         }
         addView(labelView)
         input.apply {
@@ -307,15 +387,7 @@ internal class UiField(context: Context) : LinearLayout(context) {
             contentDescription = label
             applyUiType(UiTypeRole.Row, color = palette.onSurface)
             setHintTextColor(palette.onSurfaceMuted)
-            background = uiSurfaceDrawable(
-                fill = palette.surface,
-                cornerDp = UiSize.CORNER_CARD_DP,
-                stroke = if (error != null) {
-                    palette.error
-                } else {
-                    palette.outline
-                },
-            )
+            background = strokeBackground()
             val padding = uiDp(UiSize.spacingDp[3])
             setPadding(padding, padding, padding, padding)
             minHeight = uiDp(UiSize.TOUCH_TARGET_DP)
@@ -327,6 +399,10 @@ internal class UiField(context: Context) : LinearLayout(context) {
             applyUiType(UiTypeRole.Body, color = palette.error)
             maxLines = Int.MAX_VALUE
             ellipsize = null
+            layoutParams = LayoutParams(
+                LayoutParams.MATCH_PARENT,
+                LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = uiDp(UiSize.spacingDp[0]) }
         }
         addView(errorView)
         return this
@@ -335,8 +411,41 @@ internal class UiField(context: Context) : LinearLayout(context) {
     fun setError(error: CharSequence?) {
         errorView.text = error
         errorView.visibility = if (error == null) GONE else VISIBLE
+        hasError = error != null
+        restroke()
         if (error != null) {
             announceForAccessibility(error)
         }
+    }
+
+    private fun restroke() {
+        val left = input.paddingLeft
+        val top = input.paddingTop
+        val right = input.paddingRight
+        val bottom = input.paddingBottom
+        input.background = strokeBackground()
+        input.setPadding(left, top, right, bottom)
+    }
+
+    /** Error 2dp wins; else focused 2dp accent, else 1dp. */
+    private fun strokeBackground(): Drawable {
+        fun box(stroke: Int, strokeDp: Int): Drawable = uiSurfaceDrawable(
+            fill = palette.surface,
+            cornerDp = UiSize.CORNER_CARD_DP,
+            stroke = stroke,
+            strokeDp = strokeDp,
+        )
+        if (hasError) return box(palette.error, EMPHASIS_STROKE_DP)
+        return StateListDrawable().apply {
+            addState(
+                intArrayOf(android.R.attr.state_focused),
+                box(palette.accent, EMPHASIS_STROKE_DP),
+            )
+            addState(intArrayOf(), box(palette.outline, 1))
+        }
+    }
+
+    private companion object {
+        const val EMPHASIS_STROKE_DP = 2
     }
 }
