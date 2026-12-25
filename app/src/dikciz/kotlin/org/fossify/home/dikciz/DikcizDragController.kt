@@ -410,10 +410,12 @@ internal fun DikcizHomeActivity.beginExternalDrag(
     drag.onDragEnded = onDragEnded
     dragState.externalDrag = drag
     val root = findViewById<FrameLayout>(R.id.dikciz_home_root)
-    val icon: Drawable? = runCatching {
-        packageManager.getActivityIcon(application.component)
-    }.getOrNull()
-    if (root != null && icon != null) {
+    // PL-3.2 dragged icon: same pipeline, work mark
+    // included, never a main-thread decode.
+    val icon: Drawable = appIconCache.icon(
+        application.targetKey(), densityPixels(56),
+    )
+    if (root != null) {
         val size = densityPixels(56)
         val preview = ImageView(this).apply {
             setImageDrawable(icon)

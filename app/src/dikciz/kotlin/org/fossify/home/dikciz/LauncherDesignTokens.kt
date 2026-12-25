@@ -56,6 +56,23 @@ internal object LauncherDesignTokens {
     /** Widest cell stride before the grid centres instead. */
     const val MAXIMUM_CELL_STRIDE_DP = 96
 
+    /**
+     * PL-3.3 chosen icon size; installed with the theme.
+     * Standard keeps every surface at its shipped size,
+     * Small/Large shift app-icon surfaces by 8dp (plan
+     * 1.4: 40/48/56). List/chrome/mini geometry is fixed.
+     */
+    @Volatile
+    var iconSize: IconSize = IconSize.Standard
+
+    /** PL-3.4 chosen app-name lines (1 or 2). */
+    @Volatile
+    var labelLines: Int = 2
+
+    /** System font scale; reason band grows with it. */
+    @Volatile
+    var fontScale: Float = 1f
+
     fun metrics(
         surface: LauncherSurface,
         preset: LauncherDensityPreset = LauncherDensityPreset.Standard,
@@ -68,11 +85,10 @@ internal object LauncherDesignTokens {
             // Bottom frecent centerpiece: largest icon, no
             // labels (owner 2026-12-18); metadata is the
             // variable-slot "Suggested" caption.
-            // Metadata is the variable-slot caption; 9sp
-            // because no label band is reserved in the row
-            // (pinned by DikcizWidgetRefresh052Test).
+            // Reason line 10sp (plan 1.3, PL-3.4); the
+            // band grows with the system font.
             LauncherSurface.FrequentDock -> TileMetrics(
-                iconDp = 48, labelSp = 0f, metadataSp = 9f,
+                iconDp = 48, labelSp = 0f, metadataSp = 10f,
                 iconLabelGapDp = 0, labelLines = 0,
             )
             // Fit-to-span widget: 48dp icons clip in common
@@ -102,17 +118,29 @@ internal object LauncherDesignTokens {
                 iconLabelGapDp = 2, labelLines = 1,
             )
         }
-        return when (preset) {
-            LauncherDensityPreset.Standard -> standard
-            LauncherDensityPreset.Compact -> standard.copy(
-                iconDp = max(16, standard.iconDp - 4),
-                labelSp = max(0f, standard.labelSp - 1f),
-                metadataSp = max(0f, standard.metadataSp - 1f),
+        val sized = when (surface) {
+            LauncherSurface.HomeTile,
+            LauncherSurface.FrequentDock,
+            LauncherSurface.FrequentWidget,
+            LauncherSurface.CategoriesTile,
+            -> standard.copy(
+                iconDp = (standard.iconDp +
+                    (iconSize.dp - IconSize.Standard.dp))
+                    .coerceAtLeast(24),
             )
-            LauncherDensityPreset.Comfortable -> standard.copy(
-                iconDp = standard.iconDp + 4,
-                labelSp = if (standard.labelSp == 0f) 0f else standard.labelSp + 1f,
-                metadataSp = if (standard.metadataSp == 0f) 0f else standard.metadataSp + 1f,
+            else -> standard
+        }
+        return when (preset) {
+            LauncherDensityPreset.Standard -> sized
+            LauncherDensityPreset.Compact -> sized.copy(
+                iconDp = max(16, sized.iconDp - 4),
+                labelSp = max(0f, sized.labelSp - 1f),
+                metadataSp = max(0f, sized.metadataSp - 1f),
+            )
+            LauncherDensityPreset.Comfortable -> sized.copy(
+                iconDp = sized.iconDp + 4,
+                labelSp = if (sized.labelSp == 0f) 0f else sized.labelSp + 1f,
+                metadataSp = if (sized.metadataSp == 0f) 0f else sized.metadataSp + 1f,
             )
         }
     }

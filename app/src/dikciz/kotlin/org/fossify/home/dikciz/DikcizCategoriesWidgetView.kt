@@ -935,16 +935,17 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                 }
         }
         bubble.addView(preview)
-        bubble.addView(TextView(context).apply {
-            gravity = Gravity.CENTER_HORIZONTAL
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            text = section.title
-            textSize = 12f
-            visibility = if (showLabels) VISIBLE else GONE
-            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
-            setPadding(0, dp(4), 0, 0)
-        })
+        bubble.addView(
+            org.fossify.home.dikciz.ui.UiLabel(context).apply {
+                visibility = if (showLabels) VISIBLE else GONE
+                configure(
+                    name = section.title,
+                    allowSecondLine =
+                        LauncherDesignTokens.labelLines >= 2,
+                )
+                setPadding(0, dp(4), 0, 0)
+            },
+        )
         bubble.addView(TextView(context).apply {
             gravity = Gravity.CENTER_HORIZONTAL
             text = section.entries.size.toString()
@@ -985,7 +986,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                     widthPx =
                         resources.displayMetrics.widthPixels,
                     showLabels = showLabels,
-                    labelLines = 1,
+                    labelLines = LauncherDesignTokens.labelLines,
                 ).labelHeightPx,
         ).apply {
             foreground = uiRowFeedbackDrawable()
@@ -997,19 +998,19 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 setImageDrawable(entry.icon)
             })
-            addView(TextView(context).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                visibility = if (showLabels) VISIBLE else GONE
-                maxLines = LauncherDesignTokens.metrics(
-                    LauncherSurface.CategoriesTile,
-                ).labelLines
-                ellipsize = TextUtils.TruncateAt.END
-                text = entry.label
-                textSize = LauncherDesignTokens.metrics(
-                    LauncherSurface.CategoriesTile,
-                ).labelSp
-                setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
-            })
+            addView(
+                org.fossify.home.dikciz.ui.UiLabel(context).apply {
+                    visibility = if (showLabels) VISIBLE else GONE
+                    configure(
+                        name = entry.label,
+                        allowSecondLine =
+                            LauncherDesignTokens.labelLines >= 2,
+                        sizeSp = LauncherDesignTokens.metrics(
+                            LauncherSurface.CategoriesTile,
+                        ).labelSp,
+                    )
+                },
+            )
         }
         tileViews += entry to tile
         attachTileTouch(tile, entry)
@@ -1271,9 +1272,10 @@ internal class DikcizCategoriesWidgetView(context: Context) :
 
     companion object {
         const val DEFAULT_COLUMNS = 4
-        val DEFAULT_ICON_DP: Int = LauncherDesignTokens.metrics(
-            LauncherSurface.CategoriesTile,
-        ).iconDp
+        val DEFAULT_ICON_DP: Int
+            get() = LauncherDesignTokens.metrics(
+                LauncherSurface.CategoriesTile,
+            ).iconDp
         const val ICON_LABEL_GAP_DP = 4
         // Same geometry as the original appGroup bubble.
         const val BUBBLE_PREVIEW_DP = 50

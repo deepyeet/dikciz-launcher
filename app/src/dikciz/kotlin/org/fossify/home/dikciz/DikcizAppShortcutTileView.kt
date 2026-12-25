@@ -43,8 +43,12 @@ internal class DikcizAppShortcutTileView(
 ) : ViewGroup(context) {
 
     init {
-        clipChildren = false
-        clipToPadding = false
+        // PL-3.4: nothing paints over a neighbour; the
+        // name uses the free space inside its own cell
+        // (icon plus half the free space each side, at
+        // most 96dp) and cell-edge clipping is back on.
+        clipChildren = true
+        clipToPadding = true
     }
 
     // A GONE label (unified options.showLabels=false,
@@ -90,16 +94,9 @@ internal class DikcizAppShortcutTileView(
         // belongs in is about twice the icon cap wide, so a
         // narrow cell does not truncate a label its slot
         // would have shown whole.
-        val labelWidth = if (
-            slotGeometry && maximumIconSidePixels != Int.MAX_VALUE
-        ) {
-            maxOf(
-                availableWidth,
-                maximumIconSidePixels * LABEL_WIDTH_ICON_MULTIPLE,
-            )
-        } else {
-            availableWidth
-        }
+        val labelCapPx = (MAXIMUM_LABEL_WIDTH_DP *
+            resources.displayMetrics.density).toInt()
+        val labelWidth = minOf(availableWidth, labelCapPx)
         label?.measure(
             MeasureSpec.makeMeasureSpec(labelWidth, MeasureSpec.AT_MOST),
             MeasureSpec.makeMeasureSpec(availableHeight, MeasureSpec.AT_MOST),
@@ -199,7 +196,7 @@ internal class DikcizAppShortcutTileView(
         const val SINGLE_CHILD = 1
         const val FIRST_CHILD_INDEX = 0
         const val HALF = 2
-        const val LABEL_WIDTH_ICON_MULTIPLE = 2
+        const val MAXIMUM_LABEL_WIDTH_DP = 96
         const val ICON_OVERFLOW_NUMERATOR = 3
         const val ICON_OVERFLOW_DENOMINATOR = 2
     }

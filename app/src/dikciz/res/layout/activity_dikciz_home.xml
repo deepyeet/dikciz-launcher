@@ -13,6 +13,13 @@
         android:scaleType="centerCrop"
         android:visibility="gone" />
 
+    <View
+        android:id="@+id/dikciz_wallpaper_gradient"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/dikciz_launcher_content"
         android:layout_width="match_parent"

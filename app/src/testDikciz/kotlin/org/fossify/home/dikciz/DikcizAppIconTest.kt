@@ -16,11 +16,6 @@ class DikcizAppIconTest {
         assertEquals(128, DikcizAppIcon.bucketSize(128))
     }
 
-    @Test
-    fun nativeSizesBucket() {
-        assertEquals(64, DikcizAppIconCache.bucketSize(47))
-        assertEquals(128, DikcizAppIconCache.bucketSize(125))
-        assertEquals(192, DikcizAppIconCache.bucketSize(150))
-        assertEquals(384, DikcizAppIconCache.bucketSize(300))
-    }
+    // PL-3.1: native icons render at the exact size,
+    // no bucketing (see Pl3IconsTextTest).
 }

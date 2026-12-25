@@ -191,6 +191,7 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
                 columns = 1,
                 widthPx = densityPixels(CELL_WIDTH_DP),
                 showMetadata = true,
+                labelLines = LauncherDesignTokens.labelLines,
             )
             cell.minimumHeight = geometry.cellHeightPx +
                 densityPixels(CELL_VERTICAL_PADDING_DP) * 2
@@ -206,19 +207,14 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
                 LinearLayout.LayoutParams(iconSize, iconSize),
             )
             cell.addView(
-                TextView(context).apply {
-                    text = entry.label
-                    textSize = LABEL_TEXT_SP
-                    setTextColor(textColorArgb)
-                    gravity = Gravity.CENTER
-                    maxLines = 1
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                    includeFontPadding = false
-                    setShadowLayer(
-                    4f, 0f, 1f,
-                        DikcizRenderedText.shadowArgb(
-                            textColorArgb,
-                        ),
+                org.fossify.home.dikciz.ui.UiLabel(context).apply {
+                    configure(
+                        name = entry.label,
+                        allowSecondLine =
+                            LauncherDesignTokens.labelLines >= 2,
+                        sizeSp = LABEL_TEXT_SP,
+                        color = textColorArgb,
+                        shadow = true,
                     )
                     importantForAccessibility =
                         View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -587,6 +583,7 @@ internal fun suggestionCell(
             showMetadata = dikcizSuggestionWhyLabelVisible(
                 showWhyLabels, whyText,
             ),
+            labelLines = LauncherDesignTokens.labelLines,
             iconDpOverride = iconSizeDp
                 ?: if (gridLayout) GRID_ICON_DP else null,
         )
@@ -604,27 +601,21 @@ internal fun suggestionCell(
             LinearLayout.LayoutParams(iconSize, iconSize),
         )
         if (showLabels) addView(
-            TextView(context).apply {
-                text = entry.label
-                textSize = if (gridLayout) {
-                    GRID_LABEL_SP
-                } else {
-                    LauncherDesignTokens.metrics(
-                        LauncherSurface.FrequentWidget,
-                    ).labelSp
-                }
-                setTextColor(textColorArgb)
-                gravity = Gravity.CENTER
-                maxLines = 1
-                ellipsize =
-                    android.text.TextUtils.TruncateAt.END
-                includeFontPadding = false
-                setShadowLayer(
-                    4f, 0f, 1f,
-                        DikcizRenderedText.shadowArgb(
-                            textColorArgb,
-                        ),
-                    )
+            org.fossify.home.dikciz.ui.UiLabel(context).apply {
+                configure(
+                    name = entry.label,
+                    allowSecondLine =
+                        LauncherDesignTokens.labelLines >= 2,
+                    sizeSp = if (gridLayout) {
+                        GRID_LABEL_SP
+                    } else {
+                        LauncherDesignTokens.metrics(
+                            LauncherSurface.FrequentWidget,
+                        ).labelSp
+                    },
+                    color = textColorArgb,
+                    shadow = true,
+                )
                 importantForAccessibility =
                     View.IMPORTANT_FOR_ACCESSIBILITY_NO
             },

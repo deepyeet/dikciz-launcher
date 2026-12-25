@@ -108,7 +108,7 @@ internal object DikcizSettingsCommands {
             TYPE_APPEARANCE_GET, "frecency_appearance_get",
             "Read appearance by scope: widgetDefault (default widget " +
                 "style), background (launcher background), mode " +
-                "(light/dark/system, reduceMotion, haptics), themeFile " +
+                "(light/dark/system, reduceMotion, haptics, iconSize small|standard|large, iconShape system|circle|roundedSquare|square, themedIcons, labelLines 1|2), themeFile " +
                 "(one theme document by themeId; explicit " +
                 "command.appearanceGet grant only, never bundle " +
                 "authority). launcher.read.v5 for the first two scopes.",
@@ -123,7 +123,7 @@ internal object DikcizSettingsCommands {
             "Write appearance by scope: widgetDefault, background or " +
                 "mode (launcher.edit.v6). document is the style/background " +
                 "object, or {mode light|dark|system, reduceMotion, " +
-                "haptics} for scope=mode; " +
+                "haptics, iconSize, iconShape, themedIcons, labelLines} for scope=mode; " +
                 "object; clear=true resets background to none or the " +
                 "widget default style to factory. scope=themeFile is " +
                 "refused: theme-file write has no undo pre-image this " +

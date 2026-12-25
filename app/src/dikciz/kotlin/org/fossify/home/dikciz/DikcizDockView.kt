@@ -401,8 +401,9 @@ internal class DikcizDockView @JvmOverloads constructor(
             ).metadataSp
 
         /** Frequent-apps grid icon edge; the dock matches it. */
-        val GRID_ICON_DP: Int =
-            LauncherDesignTokens.metrics(LauncherSurface.FrequentDock).iconDp
+        val GRID_ICON_DP: Int
+            get() = LauncherDesignTokens
+                .metrics(LauncherSurface.FrequentDock).iconDp
 
         /**
          * Cell width: icon plus breathing room, never below a

@@ -5,7 +5,8 @@ import org.json.JSONObject
 
 /**
  * `launcher.appearance` (plan 1.9): mode (PL-1.1),
- * reduceMotion and haptics (PL-1.3). Every key is added only
+ * reduceMotion and haptics (PL-1.3), iconSize/iconShape/
+ * themedIcons and labelLines (PL-3.3/3.4). Every key is added only
  * when changed, so an untouched configuration stays
  * byte-identical (P-3): mode absent keeps the existing
  * theme (new installs resolve to System), reduceMotion
@@ -16,6 +17,10 @@ internal data class DikcizAppearanceConfiguration(
     val mode: UiMode? = null,
     val reduceMotion: Boolean = false,
     val haptics: Boolean = true,
+    val iconSize: IconSize = IconSize.Standard,
+    val iconShape: IconShape = IconShape.System,
+    val themedIcons: Boolean = false,
+    val labelLines: Int = 2,
 ) {
     val isDefault: Boolean
         get() = this == DikcizAppearanceConfiguration()
@@ -26,7 +31,15 @@ internal object DikcizAppearanceCodec {
     private const val MODE_KEY = "mode"
     private const val REDUCE_MOTION_KEY = "reduceMotion"
     private const val HAPTICS_KEY = "haptics"
-    private val KEYS = setOf(MODE_KEY, REDUCE_MOTION_KEY, HAPTICS_KEY)
+    private const val ICON_SIZE_KEY = "iconSize"
+    private const val ICON_SHAPE_KEY = "iconShape"
+    private const val THEMED_ICONS_KEY = "themedIcons"
+    private const val LABEL_LINES_KEY = "labelLines"
+    private val KEYS = setOf(
+        MODE_KEY, REDUCE_MOTION_KEY, HAPTICS_KEY,
+        ICON_SIZE_KEY, ICON_SHAPE_KEY, THEMED_ICONS_KEY,
+        LABEL_LINES_KEY,
+    )
 
     fun parseOptional(
         launcher: JSONObject,
@@ -73,10 +86,53 @@ internal object DikcizAppearanceCodec {
                         "a boolean",
                 )
         }
+        fun <T> choice(
+            key: String,
+            fallback: T,
+            parse: (String) -> T?,
+            what: String,
+        ): T {
+            if (!document.has(key)) return fallback
+            val value = document.get(key) as? String
+                ?: throw HomeConfigException(
+                    "$context.$APPEARANCE_KEY.$key must be a string",
+                )
+            return parse(value) ?: throw HomeConfigException(
+                "$context.$APPEARANCE_KEY.$key is not $what",
+            )
+        }
+        val labelLines = if (document.has(LABEL_LINES_KEY)) {
+            val value = (document.get(LABEL_LINES_KEY) as? Number)
+                ?.toInt() ?: throw HomeConfigException(
+                "$context.$APPEARANCE_KEY.$LABEL_LINES_KEY " +
+                    "must be 1 or 2",
+            )
+            if (value !in 1..2) {
+                throw HomeConfigException(
+                    "$context.$APPEARANCE_KEY.$LABEL_LINES_KEY " +
+                        "must be 1 or 2",
+                )
+            }
+            value
+        } else {
+            2
+        }
         return DikcizAppearanceConfiguration(
             mode = mode,
             reduceMotion = boolean(REDUCE_MOTION_KEY, false),
             haptics = boolean(HAPTICS_KEY, true),
+            iconSize = choice(
+                ICON_SIZE_KEY, IconSize.Standard,
+                IconSize::fromPersistedValue,
+                "small, standard or large",
+            ),
+            iconShape = choice(
+                ICON_SHAPE_KEY, IconShape.System,
+                IconShape::fromPersistedValue,
+                "system, circle, roundedSquare or square",
+            ),
+            themedIcons = boolean(THEMED_ICONS_KEY, false),
+            labelLines = labelLines,
         )
     }
 
@@ -97,6 +153,14 @@ internal object DikcizAppearanceCodec {
         mode?.let { document.put(MODE_KEY, it.persistedValue) }
         if (reduceMotion) document.put(REDUCE_MOTION_KEY, true)
         if (!haptics) document.put(HAPTICS_KEY, false)
+        if (iconSize != IconSize.Standard) {
+            document.put(ICON_SIZE_KEY, iconSize.persistedValue)
+        }
+        if (iconShape != IconShape.System) {
+            document.put(ICON_SHAPE_KEY, iconShape.persistedValue)
+        }
+        if (themedIcons) document.put(THEMED_ICONS_KEY, true)
+        if (labelLines != 2) document.put(LABEL_LINES_KEY, labelLines)
         return document
     }
 }

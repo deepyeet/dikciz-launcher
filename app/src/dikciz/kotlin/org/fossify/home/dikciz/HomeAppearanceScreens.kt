@@ -5,6 +5,7 @@ package org.fossify.home.dikciz
 // no behavior change.
 
 import android.app.AlertDialog
+import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -250,3 +251,119 @@ internal fun DikcizHomeActivity.showAppearanceModePicker(
         .create()
     showActiveDialog(dialog, settingsBack = settingsBack)
 }
+
+/** PL-3.3 icon size picker (40/48/56 dp, plan 1.4). */
+internal fun DikcizHomeActivity.showIconSizePicker(
+    settingsBack: SettingsBack = SettingsBack.Clear,
+) {
+    showAppearanceChoice(
+        titleResource = R.string.dikciz_settings_icon_size,
+        options = listOf(
+            IconSize.Small to
+                R.string.dikciz_settings_icon_size_small,
+            IconSize.Standard to
+                R.string.dikciz_settings_icon_size_standard,
+            IconSize.Large to
+                R.string.dikciz_settings_icon_size_large,
+        ),
+        current = homeConfiguration?.appearance?.iconSize
+            ?: IconSize.Standard,
+        settingsBack = settingsBack,
+    ) { size ->
+        updateConfiguration {
+            it.copy(appearance = it.appearance.copy(iconSize = size))
+        }
+    }
+}
+
+/** PL-3.3 icon shape picker. */
+internal fun DikcizHomeActivity.showIconShapePicker(
+    settingsBack: SettingsBack = SettingsBack.Clear,
+) {
+    showAppearanceChoice(
+        titleResource = R.string.dikciz_settings_icon_shape,
+        options = listOf(
+            IconShape.System to
+                R.string.dikciz_settings_icon_shape_system,
+            IconShape.Circle to
+                R.string.dikciz_settings_icon_shape_circle,
+            IconShape.RoundedSquare to
+                R.string.dikciz_settings_icon_shape_rounded,
+            IconShape.Square to
+                R.string.dikciz_settings_icon_shape_square,
+        ),
+        current = homeConfiguration?.appearance?.iconShape
+            ?: IconShape.System,
+        settingsBack = settingsBack,
+    ) { shape ->
+        updateConfiguration {
+            it.copy(appearance = it.appearance.copy(iconShape = shape))
+        }
+    }
+}
+
+/** PL-3.4 app name lines; one line restores PL-2. */
+internal fun DikcizHomeActivity.showLabelLinesPicker(
+    settingsBack: SettingsBack = SettingsBack.Clear,
+) {
+    showAppearanceChoice(
+        titleResource = R.string.dikciz_settings_label_lines,
+        options = listOf(
+            1 to R.string.dikciz_settings_label_lines_one,
+            2 to R.string.dikciz_settings_label_lines_two,
+        ),
+        current = homeConfiguration?.appearance?.labelLines ?: 2,
+        settingsBack = settingsBack,
+    ) { lines ->
+        updateConfiguration {
+            it.copy(appearance = it.appearance.copy(labelLines = lines))
+        }
+    }
+}
+
+private fun <T> DikcizHomeActivity.showAppearanceChoice(
+    titleResource: Int,
+    options: List<Pair<T, Int>>,
+    current: T,
+    settingsBack: SettingsBack,
+    onPick: (T) -> Unit,
+) {
+    val choice = org.fossify.home.dikciz.ui.UiChoice(this).configure(
+        options = options.map { getString(it.second) },
+        selected = setOf(options.indexOfFirst { it.first == current }),
+        multiple = false,
+        onChosen = { index ->
+            withSettingsBackPreserved { onPick(options[index].first) }
+            if (!popSettingsBack()) activeDialog?.dismiss()
+        },
+    )
+    val dialog = DikcizDialogs.builder(this)
+        .setTitle(titleResource)
+        .setView(choice)
+        .setNegativeButton(R.string.dikciz_dialog_close, null)
+        .create()
+    showActiveDialog(dialog, settingsBack = settingsBack)
+}
+
+/**
+ * PL-3.5: mixed pictures get a soft dark gradient
+ * behind the lowest part and the labels; the tone
+ * itself is installed into the palette by
+ * installUiTheme.
+ */
+internal fun DikcizHomeActivity.applyWallpaperTone() {
+    val gradient = wallpaperGradient ?: return
+    if (wallpaperTone.needsGradient) {
+        gradient.background =
+            android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable
+                    .Orientation.TOP_BOTTOM,
+                org.fossify.home.dikciz.ui.WALLPAPER_GRADIENT_STOPS,
+            )
+        gradient.visibility = View.VISIBLE
+    } else {
+        gradient.visibility = View.GONE
+    }
+    syncSystemBarAppearance()
+}
+

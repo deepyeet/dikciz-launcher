@@ -216,6 +216,12 @@ class DikcizHomeActivity : Activity() {
     private var homeFocusBeforeDrawer = ViewGroup.FOCUS_BEFORE_DESCENDANTS
     internal lateinit var launcherControl: DikcizLauncherControlView
     private lateinit var launcherWallpaper: ImageView
+    internal var wallpaperGradient: View? = null
+
+    /** PL-3.5 judged wallpaper tone for Home text. */
+    internal var wallpaperTone:
+        org.fossify.home.dikciz.ui.WallpaperTone =
+        org.fossify.home.dikciz.ui.WallpaperTone.Dark
     internal lateinit var pageCanvasHost: FrameLayout
     internal val pageCanvasHostInitialized: Boolean
         get() = ::pageCanvasHost.isInitialized
@@ -2409,6 +2415,8 @@ class DikcizHomeActivity : Activity() {
         horizontalPageIndicator = findViewById(R.id.dikciz_horizontal_page_indicator)
         launcherContent = findViewById(R.id.dikciz_launcher_content)
         launcherWallpaper = findViewById(R.id.dikciz_launcher_wallpaper)
+        wallpaperGradient =
+            findViewById(R.id.dikciz_wallpaper_gradient)
         pageArea = findViewById(R.id.dikciz_page_area)
         pageAreaRow = findViewById(R.id.dikciz_page_area_row)
         pageCanvasHost = findViewById(R.id.dikciz_page_canvas_host)
@@ -2433,11 +2441,7 @@ class DikcizHomeActivity : Activity() {
         appDrawer = findViewById(R.id.dikciz_app_drawer)
         launcherControl = findViewById(R.id.dikciz_launcher_control)
         appDrawer.iconProvider = { application, sizePixels ->
-            AppShortcutFetcher.badgedIcon(
-                this,
-                application.targetKey(),
-                appIconCache.icon(application.component, sizePixels),
-            )
+            appIconCache.icon(application.targetKey(), sizePixels)
         }
         appDrawer.suggestionStrip.addOnLayoutChangeListener {
                 _, _, _, _, _, _, _, _, _ ->
@@ -4492,6 +4496,18 @@ class DikcizHomeActivity : Activity() {
         if (wallpaper == null) {
             launcherWallpaper.setImageDrawable(null)
             launcherWallpaper.visibility = View.GONE
+            wallpaperTone = if (explicit) {
+                org.fossify.home.dikciz.ui.WallpaperToneJudge
+                    .toneForColor(Color.parseColor(background.color))
+            } else {
+                // System wallpaper: follow Android's
+                // judgement, refreshed on every apply
+                // (wallpaper changes re-apply Home).
+                org.fossify.home.dikciz.ui.WallpaperToneJudge
+                    .systemTone(this)
+                    ?: org.fossify.home.dikciz.ui.WallpaperTone.Dark
+            }
+            applyWallpaperTone()
             if (explicit) {
                 val color = Color.parseColor(background.color)
                 window.setBackgroundDrawable(ColorDrawable(color))
@@ -4512,6 +4528,11 @@ class DikcizHomeActivity : Activity() {
         }
         launcherWallpaper.setImageBitmap(bitmap)
         launcherWallpaper.visibility = View.VISIBLE
+        // Config picture: judge the picture itself
+        // (lower and middle parts carry the labels).
+        wallpaperTone = org.fossify.home.dikciz.ui
+            .WallpaperToneJudge.bitmapTone(bitmap)
+        applyWallpaperTone()
         dikcizLogger.debug(EVENT_LAUNCHER_BACKGROUND_RENDERED)
     }
 
@@ -4812,13 +4833,25 @@ class DikcizHomeActivity : Activity() {
             null -> org.fossify.home.dikciz.ui.UiPalette.default(dark)
             else -> activeTheme!!.uiPalette(dark)
         }
-        val paletteChanged = palette != org.fossify.home.dikciz.ui.UiTheme.current
+        val tonedPalette = palette.copy(
+            onWallpaper = wallpaperTone.textColor,
+            wallpaperShadow = wallpaperTone.shadowColor,
+        )
+        val paletteChanged =
+            tonedPalette != org.fossify.home.dikciz.ui.UiTheme.current
         org.fossify.home.dikciz.ui.UiTheme.install(
-            palette = palette,
+            palette = tonedPalette,
             mode = appearance.mode,
             reduceMotion = appearance.reduceMotion,
             hapticsEnabled = appearance.haptics,
         )
+        appIconCache.applyAppearance(
+            appearance.iconShape, appearance.themedIcons,
+        )
+        LauncherDesignTokens.iconSize = appearance.iconSize
+        LauncherDesignTokens.labelLines = appearance.labelLines
+        LauncherDesignTokens.fontScale =
+            resources.configuration.fontScale
         // The app list was inflated with the layout, before this.
         if (::appDrawer.isInitialized) appDrawer.applyPalette()
         syncSystemBarAppearance()
@@ -4838,7 +4871,13 @@ class DikcizHomeActivity : Activity() {
     internal fun syncSystemBarAppearance() {
         val pageOpen = (::appDrawer.isInitialized && appDrawer.isOpen) ||
             settingsHostHolder?.isOpen == true
-        val light = pageOpen && !org.fossify.home.dikciz.ui.UiTheme.current.dark
+        val light = if (pageOpen) {
+            !org.fossify.home.dikciz.ui.UiTheme.current.dark
+        } else {
+            // Home: dark symbols on bright wallpaper,
+            // light symbols on dark/mixed (PL-3.5).
+            !wallpaperTone.lightBarSymbols
+        }
         androidx.core.view.WindowCompat
             .getInsetsController(window, window.decorView)
             .apply {
@@ -5368,7 +5407,7 @@ class DikcizHomeActivity : Activity() {
         val isAvailable = component != null
         val isLaunchEnabled = isEnabled && isAvailable
         val icon = if (component != null) {
-            appShortcutIcon(component, widget.id)
+            appShortcutIcon(component, widget)
         } else {
             null
         }
@@ -5619,7 +5658,7 @@ class DikcizHomeActivity : Activity() {
                                 )
                                 setImageDrawable(
                                     appIconCache.icon(
-                                        application.component,
+                                        application.targetKey(),
                                         densityPixels(previewIconDp),
                                     ),
                                 )
@@ -5677,7 +5716,7 @@ class DikcizHomeActivity : Activity() {
         val component = application.component.flattenToShortString()
         val iconCapDp = widget.iconSizeDp ?: APP_SHORTCUT_ICON_MAXIMUM_DP
         val icon = appIconCache.icon(
-            application.component,
+            application.targetKey(),
             densityPixels(iconCapDp),
         ) ?: appIconCache.packageIcon(
             application.component.packageName,
@@ -5704,18 +5743,22 @@ class DikcizHomeActivity : Activity() {
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 setImageDrawable(icon)
             })
-            addView(TextView(this@DikcizHomeActivity).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                visibility = if (widget.showLabels) {
-                    View.VISIBLE
-                } else {
-                    View.GONE
-                }
-                maxLines = APP_GROUP_MEMBER_LABEL_LINES
-                ellipsize = TextUtils.TruncateAt.END
-                text = application.label
-                setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
-            })
+            addView(
+                org.fossify.home.dikciz.ui.UiLabel(
+                    this@DikcizHomeActivity,
+                ).apply {
+                    visibility = if (widget.showLabels) {
+                        View.VISIBLE
+                    } else {
+                        View.GONE
+                    }
+                    configure(
+                        name = application.label,
+                        allowSecondLine =
+                            LauncherDesignTokens.labelLines >= 2,
+                    )
+                },
+            )
             setOnClickListener {
                 onSelected()
                 launchExplicitComponent(application.component)
@@ -5869,24 +5912,32 @@ class DikcizHomeActivity : Activity() {
                     setImageDrawable(drawable)
                 })
             }
-            addView(TextView(this@DikcizHomeActivity).apply {
-                text = widget.title
-                // Unified options.showLabels=false: icon only
-                // (the tile view centres the icon alone).
-                visibility = if (widget.showLabels) {
-                    View.VISIBLE
-                } else {
-                    View.GONE
-                }
-                // One line, always: a wrapped second line
-                // shrinks the icon and drops the tile off the
-                // row baseline beside single-line neighbours.
-                maxLines = APP_TILE_LABEL_LINES
-                ellipsize = TextUtils.TruncateAt.END
-                setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
-                gravity = Gravity.CENTER_HORIZONTAL
-                dikcizStyleRenderer.applyTextStyle(this, style)
-            })
+            addView(
+                org.fossify.home.dikciz.ui.UiLabel(
+                    this@DikcizHomeActivity,
+                ).apply {
+                    // Unified options.showLabels=false: icon
+                    // only (tile centres the icon alone).
+                    visibility = if (widget.showLabels) {
+                        View.VISIBLE
+                    } else {
+                        View.GONE
+                    }
+                    val palette =
+                        org.fossify.home.dikciz.ui.UiTheme.current
+                    configure(
+                        name = widget.title,
+                        allowSecondLine =
+                            LauncherDesignTokens.labelLines >= 2,
+                        sizeSp = style.text?.sizeSP?.toFloat()
+                            ?: org.fossify.home.dikciz.ui
+                                .UiTypeRole.Label.sizeSp,
+                        color = palette.onWallpaper,
+                        shadow = true,
+                    )
+                    dikcizStyleRenderer.applyTextStyle(this, style)
+                },
+            )
             configureAppShortcutAction(this, widget, component, isLaunchEnabled)
         }
     }
@@ -5999,21 +6050,23 @@ class DikcizHomeActivity : Activity() {
         }
     }
 
-    private fun appShortcutIcon(component: ComponentName?, widgetID: String): Drawable? {
+    private fun appShortcutIcon(
+        component: ComponentName?,
+        widget: AppHomeWidget,
+    ): Drawable? {
         if (component == null) {
             return null
         }
-        val icon = appIconCache.icon(
-            component,
-            densityPixels(APP_SHORTCUT_ICON_MAXIMUM_DP),
+        val target = AppTargetKey.parse(widget.component)
+            ?: AppTargetKey(
+            component.flattenToString(), component.packageName,
         )
-        if (icon == null) {
-            dikcizLogger.warn(
-                EVENT_APP_SHORTCUT_ICON_UNAVAILABLE,
-                mapOf(FIELD_WIDGET_ID to widgetID),
-            )
+        val size = densityPixels(APP_SHORTCUT_ICON_MAXIMUM_DP)
+        return if (widget.shortcutId != null) {
+            appIconCache.shortcutIcon(target, widget.shortcutId, size)
+        } else {
+            appIconCache.icon(target, size)
         }
-        return icon
     }
 
     private fun appShortcutContentDescription(widget: AppHomeWidget): String {
@@ -8443,7 +8496,7 @@ class DikcizHomeActivity : Activity() {
             LaunchableAppCommand(
                 application,
                 appIconCache.icon(
-                    application.component,
+                    application.targetKey(),
                     densityPixels(COMMAND_SHEET_APP_ICON_SIZE_DP),
                 ),
             )
@@ -9713,7 +9766,7 @@ class DikcizHomeActivity : Activity() {
                 component = app.component.flattenToString(),
                 packageName = app.component.packageName,
                 icon = appIconCache.icon(
-                    app.component, densityPixels(iconCapDp),
+                    app.targetKey(), densityPixels(iconCapDp),
                 ) ?: appIconCache.packageIcon(
                     app.component.packageName,
                     densityPixels(iconCapDp),
@@ -13806,7 +13859,12 @@ class DikcizHomeActivity : Activity() {
         )
     }
 
-    /** Standard one-line tile label reserve (P2.1 baseline). */
+    /**
+     * Tile label reserve (P2.1 baseline, PL-3.4): the
+     * lines the surface allows, from the same size the
+     * label draws at, so a theme size change moves the
+     * reserved space with it.
+     */
     internal fun tileLabelReservePixels(): Int =
         LauncherDesignTokens.labelReservePx(
             labelSp = LauncherDesignTokens.metrics(
@@ -13814,7 +13872,7 @@ class DikcizHomeActivity : Activity() {
             ).labelSp,
             density = resources.displayMetrics.density,
             fontScale = resources.configuration.fontScale,
-        )
+        ) * LauncherDesignTokens.labelLines
 
     private fun pixelsToDP(pixels: Int): Int {
         return (pixels / resources.displayMetrics.density).roundToInt()
@@ -14472,8 +14530,8 @@ class DikcizHomeActivity : Activity() {
             LauncherDesignTokens.metrics(
                 LauncherSurface.HomeTile,
             ).iconLabelGapDp
-        val APP_SHORTCUT_ICON_MAXIMUM_DP: Int =
-            LauncherDesignTokens.metrics(
+        val APP_SHORTCUT_ICON_MAXIMUM_DP: Int
+            get() = LauncherDesignTokens.metrics(
                 LauncherSurface.HomeTile,
             ).iconDp
         const val MINIMUM_PAGES_FOR_RAIL = 2

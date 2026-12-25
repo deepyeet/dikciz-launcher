@@ -575,6 +575,8 @@ internal class FrecencySettingsHost(
         "appearance.reduceMotion" ->
             configuration.appearance.reduceMotion
         "appearance.haptics" -> configuration.appearance.haptics
+        "appearance.themedIcons" ->
+            configuration.appearance.themedIcons
         else -> false
     }
 
@@ -686,6 +688,11 @@ internal class FrecencySettingsHost(
                         haptics = enabled,
                     ),
                 )
+                "appearance.themedIcons" -> current.copy(
+                    appearance = current.appearance.copy(
+                        themedIcons = enabled,
+                    ),
+                )
                 else -> current
             }
         }
@@ -768,6 +775,12 @@ internal class FrecencySettingsHost(
             "settings:themes" -> activity.showThemePicker(back)
             "settings:item:appearance-mode" ->
                 activity.showAppearanceModePicker(back)
+            "settings:item:icon-size" ->
+                activity.showIconSizePicker(back)
+            "settings:item:icon-shape" ->
+                activity.showIconShapePicker(back)
+            "settings:item:label-lines" ->
+                activity.showLabelLinesPicker(back)
             "settings:appearance:widget" ->
                 activity.showDefaultAppearanceDialog(
                     AppearanceDefaultScope.Widget, back,

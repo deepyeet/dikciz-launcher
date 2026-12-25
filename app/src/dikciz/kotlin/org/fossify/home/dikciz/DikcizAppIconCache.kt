@@ -2,76 +2,296 @@ package org.fossify.home.dikciz
 
 import android.content.ComponentName
 import android.content.Context
-import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.os.Handler
+import android.os.Looper
 import android.util.LruCache
+import java.util.concurrent.Executors
+import org.fossify.home.dikciz.ui.UiTheme
 import org.json.JSONObject
 
 /**
- * Bounded raster cache for app icons. Before this, every catalogue load ran
- * `loadIcon` for every launcher activity and every tile render decoded its
- * icon again, so opening the drawer or returning home re-decoded the same
- * drawables. Icons are rasterized once per component and display size and
- * shared as bitmaps; package add/remove/replace evicts that package.
+ * PL-3.1/3.2 bounded icon store for every surface.
  *
- * A missing component is cached as a miss too, so an unavailable dock or
- * shortcut slot does not pay a PackageManager exception on every render.
+ * Exact size per request (no bucketing, never cropped
+ * from a larger raster), shape/themed aware, identity is
+ * (target copy, size, shape, themed, package version).
+ * Memory limit: one eighth of the app heap, at most
+ * 24 MB. Loading and scaling never run on the main
+ * thread: a miss returns a quiet placeholder in the
+ * right shape at once and the real icon is drawn into
+ * that same bitmap when it lands, so the surface that
+ * already holds the drawable updates in place.
+ * Package add/remove/replace evicts that package.
  */
 internal class DikcizAppIconCache(context: Context) {
     private val appContext = context.applicationContext
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val executor = Executors.newFixedThreadPool(2) { runnable ->
+        Thread(runnable, "dikciz-icons").apply { isDaemon = true }
+    }
 
-    private data class Entry(val bitmap: Bitmap?)
+    @Volatile
+    var shape: IconShape = IconShape.System
 
-    private val cache = object : LruCache<String, Entry>(MAXIMUM_CACHE_BYTES) {
+    @Volatile
+    var themedIcons: Boolean = false
+
+    private class Entry(
+        val bitmap: Bitmap,
+        @Volatile var loaded: Boolean = false,
+    )
+
+    private val maxBytes: Int = minOf(
+        MAXIMUM_CACHE_BYTES,
+        (Runtime.getRuntime().maxMemory() / 8L)
+            .coerceAtLeast(MINIMUM_CACHE_BYTES.toLong())
+            .toInt(),
+    )
+
+    private val cache = object : LruCache<String, Entry>(maxBytes) {
         override fun sizeOf(key: String, value: Entry): Int =
-            value.bitmap?.byteCount ?: MISS_ENTRY_BYTES
+            value.bitmap.byteCount
     }
 
-    /** Icon for one activity component at exactly [sizePixels], or null. */
-    fun icon(component: ComponentName, sizePixels: Int): Drawable? {
-        val bitmap = bitmap(component.flattenToString(), sizePixels) {
-            appContext.packageManager.getActivityIcon(component)
-        } ?: return null
-        return BitmapDrawable(appContext.resources, bitmap)
-    }
-
-    /** Application icon for a package, used when no activity is known. */
-    fun packageIcon(packageName: String, sizePixels: Int): Drawable? {
-        val bitmap = bitmap("package:$packageName", sizePixels) {
-            appContext.packageManager.getApplicationIcon(packageName)
-        } ?: return null
-        return BitmapDrawable(appContext.resources, bitmap)
-    }
-
-    // Per-package eviction generations: a load that started before an
-    // eviction must not store its stale icon (or stale miss) afterwards.
+    private val inFlight = mutableSetOf<String>()
     private val evictionGenerations = mutableMapOf<String, Int>()
-    private val generationLock = Any()
+    private val lock = Any()
+
+    /**
+     * Icon for one copy at exactly [sizePixels], with
+     * the work mark bottom-right on work copies
+     * (PL-3.2: Home/taskbar/Frequent included).
+     */
+    fun icon(target: AppTargetKey, sizePixels: Int): Drawable {
+        val base = drawableFor(
+            key = "${target.serializedKey()}@$sizePixels" +
+                "|${shape.persistedValue}|$themedIcons",
+            packageName = target.packageName,
+            sizePixels = sizePixels,
+) {
+            AppItselfIconSource.load(appContext, target)
+        }
+        // Drawn mark, not the system badged copy: the
+        // placeholder bitmap fills in place when the
+        // real icon lands, a copied badge would freeze
+        // the placeholder.
+        return if (target.isWorkProfile) {
+            MarkedIconDrawable(base = base, workMark = true)
+        } else {
+            base
+        }
+    }
+
+    /** Personal-copy icon for one activity component. */
+    fun icon(component: ComponentName, sizePixels: Int): Drawable =
+        icon(
+            AppTargetKey(
+                component.flattenToString(),
+                component.packageName,
+            ),
+            sizePixels,
+        )
+
+    /**
+     * PL-3.6 pinned shortcut: its own icon and name,
+     * with the owning app's small icon bottom-right.
+     * Falls back to the app icon when the shortcut has
+     * none or is gone.
+     */
+    fun shortcutIcon(
+        target: AppTargetKey,
+        shortcutId: String,
+        sizePixels: Int,
+    ): Drawable {
+        val base = drawableFor(
+            key = "shortcut:${target.serializedKey()}" +
+                ":$shortcutId@$sizePixels" +
+                "|${shape.persistedValue}|$themedIcons",
+            packageName = target.packageName,
+            sizePixels = sizePixels,
+        ) {
+            loadShortcutDrawable(target, shortcutId)
+                ?: AppItselfIconSource.load(appContext, target)
+        }
+        val markSize = (sizePixels * 0.42f).toInt()
+            .coerceAtLeast(1)
+        val appMark = drawableFor(
+            key = "mark:${target.serializedKey()}@$markSize" +
+                "|${shape.persistedValue}|$themedIcons",
+            packageName = target.packageName,
+            sizePixels = markSize,
+        ) {
+            AppItselfIconSource.load(appContext, target)
+        }
+        return MarkedIconDrawable(
+            base = base,
+            cornerIcon = appMark,
+            cornerAtStart = target.isWorkProfile,
+        )
+    }
+
+    private fun loadShortcutDrawable(
+        target: AppTargetKey,
+        shortcutId: String,
+    ): Drawable? {
+        val launcherApps = appContext.getSystemService(
+            android.content.pm.LauncherApps::class.java,
+        ) ?: return null
+        if (!launcherApps.hasShortcutHostPermission()) return null
+        val handle = AppShortcutFetcher.userHandleFor(
+            appContext, target,
+        ) ?: return null
+        val query = android.content.pm.LauncherApps.ShortcutQuery()
+            .setPackage(target.packageName)
+            .setShortcutIds(listOf(shortcutId))
+            .setQueryFlags(
+                android.content.pm.LauncherApps.ShortcutQuery
+                    .FLAG_MATCH_PINNED or
+                    android.content.pm.LauncherApps.ShortcutQuery
+                        .FLAG_MATCH_DYNAMIC or
+                    android.content.pm.LauncherApps.ShortcutQuery
+                        .FLAG_MATCH_MANIFEST,
+            )
+        val info = runCatching {
+            launcherApps.getShortcuts(query, handle)?.firstOrNull()
+        }.getOrNull() ?: return null
+        return runCatching {
+            launcherApps.getShortcutIconDrawable(
+                info,
+                appContext.resources.displayMetrics.densityDpi,
+            )
+        }.getOrNull()
+    }
+
+    /** Application icon for a package. */
+    fun packageIcon(packageName: String, sizePixels: Int): Drawable =
+        drawableFor(
+            key = "package:$packageName@$sizePixels" +
+                "|${shape.persistedValue}|$themedIcons",
+            packageName = packageName,
+            sizePixels = sizePixels,
+        ) {
+            AppItselfIconSource.loadPackage(appContext, packageName)
+        }
+
+    private fun drawableFor(
+        key: String,
+        packageName: String,
+        sizePixels: Int,
+        load: () -> Drawable?,
+    ): Drawable {
+        val size = sizePixels.coerceIn(1, MAXIMUM_ICON_PIXELS)
+        val version = packageVersion(packageName)
+        val fullKey = "$key|v$version"
+        cache.get(fullKey)?.let {
+            return BitmapDrawable(appContext.resources, it.bitmap)
+        }
+        val palette = UiTheme.current
+        val placeholder = AppIconRenderer.placeholder(
+            size, shape, palette.surfaceStrong,
+        )
+        val entry = Entry(placeholder)
+        synchronized(lock) {
+            cache.get(fullKey)?.let {
+                return BitmapDrawable(appContext.resources, it.bitmap)
+            }
+            cache.put(fullKey, entry)
+            if (!inFlight.add(fullKey)) {
+                return BitmapDrawable(appContext.resources, placeholder)
+            }
+        }
+        val generation = synchronized(lock) {
+            evictionGenerations[packageName] ?: 0
+        }
+        val shapeAtLoad = shape
+        val themedAtLoad = themedIcons
+        executor.execute {
+            val rendered = runCatching {
+                load()?.let { drawable ->
+                    AppIconRenderer.render(
+                        drawable, size, shapeAtLoad, themedAtLoad,
+                        palette.accentContainer,
+                        palette.onAccentContainer,
+                    )
+                }
+            }.getOrNull()
+            synchronized(lock) { inFlight.remove(fullKey) }
+            if (rendered == null) return@execute
+            val stillCurrent = synchronized(lock) {
+                (evictionGenerations[packageName] ?: 0) == generation &&
+                    cache.get(fullKey) === entry
+            }
+            if (!stillCurrent) return@execute
+            mainHandler.post {
+                AppIconRenderer.blitInto(entry.bitmap, rendered)
+                entry.loaded = true
+            }
+        }
+        return BitmapDrawable(appContext.resources, placeholder)
+    }
+
+    // Package version is a binder call; cache it per
+    // package and drop it on eviction.
+    private val versions = mutableMapOf<String, Long>()
+
+    private fun packageVersion(packageName: String): Long {
+        synchronized(lock) { versions[packageName]?.let { return it } }
+        // Never a binder call on the calling (main)
+        // thread: fill the version cache off-main; the
+        // first entry keys on 0 and package-event
+        // eviction covers updates meanwhile.
+        executor.execute {
+            val version = runCatching {
+                appContext.packageManager
+                    .getPackageInfo(packageName, 0)
+                    .lastUpdateTime
+            }.getOrDefault(0L)
+            synchronized(lock) { versions[packageName] = version }
+        }
+        return 0L
+    }
 
     fun evictPackage(packageName: String) {
-        synchronized(generationLock) {
+        synchronized(lock) {
             evictionGenerations[packageName] =
                 (evictionGenerations[packageName] ?: 0) + 1
+            versions.remove(packageName)
         }
         val prefix = "$packageName/"
-        val packageKey = "package:$packageName"
+        val packageKey = "package:$packageName@"
         cache.snapshot().keys
-            .filter { key -> key.startsWith(prefix) || key == packageKey || key.startsWith("$packageKey@") }
+            .filter { key ->
+                key.startsWith(prefix) ||
+                    key.startsWith(packageKey) ||
+                    key.contains("/$packageName") ||
+                    frecencyEntryPackage(
+                        key.substringBefore('@'),
+                    ) == packageName
+            }
             .forEach(cache::remove)
+    }
+
+    /** Shape/themed changed: every entry is stale. */
+    fun applyAppearance(shape: IconShape, themedIcons: Boolean) {
+        if (this.shape == shape &&
+            this.themedIcons == themedIcons
+        ) {
+            return
+        }
+        this.shape = shape
+        this.themedIcons = themedIcons
+        cache.evictAll()
+        synchronized(lock) { inFlight.clear() }
     }
 
     fun clear() {
         cache.evictAll()
     }
 
-    /**
-     * Cache accounting for diagnostics: counts and bytes only,
-     * never package names. A cached miss counts as a hit (it
-     * saved the PackageManager call it exists to save).
-     */
     fun stats(): JSONObject = JSONObject()
         .put("hits", cache.hitCount())
         .put("misses", cache.missCount())
@@ -80,69 +300,15 @@ internal class DikcizAppIconCache(context: Context) {
         .put("sizeBytes", cache.size())
         .put("maxSizeBytes", cache.maxSize())
 
-    /**
-     * Halves the cache under memory pressure. Bitmaps the visible
-     * surface references stay alive through their drawables, so this
-     * never blanks a rendered icon; it only costs a re-decode for
-     * slots rendered later.
-     */
     fun trimToHalf() {
-        cache.trimToSize(MAXIMUM_CACHE_BYTES / 2)
-    }
-
-    // detekt: best-effort icon load - broken adaptive icon or dying PackageManager binder is a cached miss, not a launcher crash
-    @Suppress("TooGenericExceptionCaught")
-    private fun bitmap(key: String, requestedSizePixels: Int, load: () -> Drawable): Bitmap? {
-        // Bound the raster: no caller needs an icon past this, and an
-        // unbounded size is an OOM with a config value's help.
-        // Bucket sizes so surfaces (preview 47px, tile
-        // 125px, dock) share entries instead of decoding
-        // one copy per exact size; ImageView scales down.
-        val sizePixels = bucketSize(
-            requestedSizePixels.coerceIn(1, MAXIMUM_ICON_PIXELS),
-        )
-        val sizedKey = "$key@$sizePixels"
-        cache.get(sizedKey)?.let { return it.bitmap }
-        val packageName = key.removePrefix("package:").substringBefore('/')
-        val generation = synchronized(generationLock) {
-            evictionGenerations[packageName] ?: 0
-        }
-        val bitmap = try {
-            rasterizeDrawable(load(), sizePixels)
-        } catch (ignored: PackageManager.NameNotFoundException) {
-            null
-        } catch (ignored: RuntimeException) {
-            // A broken adaptive icon or a dying PackageManager binder
-            // is a missing icon, not a launcher crash. Cached as a
-            // miss below so the failure is not retried every render.
-            null
-        } catch (ignored: OutOfMemoryError) {
-            null
-        }
-        synchronized(generationLock) {
-            if ((evictionGenerations[packageName] ?: 0) == generation) {
-                cache.put(sizedKey, Entry(bitmap))
-            }
-        }
-        return bitmap
+        cache.trimToSize(maxBytes / 2)
     }
 
     companion object {
-        internal fun bucketSize(sizePixels: Int): Int = when {
-            sizePixels <= 64 -> 64
-            sizePixels <= 128 -> 128
-            sizePixels <= 192 -> 192
-            sizePixels <= 256 -> 256
-            else -> 384
-        }
-
-        private const val MAXIMUM_CACHE_BYTES = 8 * 1024 * 1024
-        private const val MISS_ENTRY_BYTES = 64
+        private const val MAXIMUM_CACHE_BYTES = 24 * 1024 * 1024
+        private const val MINIMUM_CACHE_BYTES = 2 * 1024 * 1024
         private const val MAXIMUM_ICON_PIXELS = 512
 
-        // Process-lifetime instance: activity recreation must not
-        // re-decode every tile icon on the first frame. Only the
-        // application context is retained, never an activity.
         @Volatile
         private var sharedInstance: DikcizAppIconCache? = null
 
@@ -156,10 +322,9 @@ internal class DikcizAppIconCache(context: Context) {
 }
 
 /**
- * Rasterizes [drawable] into a square bitmap of [sizePixels]. Used for app
- * icons and for chrome glyphs, where an exact-size bitmap lets an
- * ImageButton with scaleType CENTER centre the glyph precisely instead of
- * the old compound-drawable-with-empty-text layout that sat left of centre.
+ * Rasterizes [drawable] into a square bitmap of
+ * [sizePixels] (chrome glyphs and other exact-size
+ * non-app icons).
  */
 internal fun rasterizeDrawable(
     drawable: Drawable,
@@ -168,7 +333,8 @@ internal fun rasterizeDrawable(
 ): Bitmap {
     val size = sizePixels.coerceIn(1, 1024)
     val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    val copy = drawable.constantState?.newDrawable()?.mutate() ?: drawable.mutate()
+    val copy = drawable.constantState?.newDrawable()?.mutate()
+        ?: drawable.mutate()
     if (tintColor != null) {
         copy.setTint(tintColor)
     }

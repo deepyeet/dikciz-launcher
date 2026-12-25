@@ -3499,6 +3499,32 @@ internal fun DikcizHomeActivity.appearanceSetAutomation(
                             } else {
                                 configuration.appearance.haptics
                             },
+                            iconSize =
+                                if (document.has("iconSize")) {
+                                    parsed.iconSize
+                                } else {
+                                    configuration.appearance.iconSize
+                                },
+                            iconShape =
+                                if (document.has("iconShape")) {
+                                    parsed.iconShape
+                                } else {
+                                    configuration.appearance.iconShape
+                                },
+                            themedIcons =
+                                if (document.has("themedIcons")) {
+                                    parsed.themedIcons
+                                } else {
+                                    configuration.appearance
+                                        .themedIcons
+                                },
+                            labelLines =
+                                if (document.has("labelLines")) {
+                                    parsed.labelLines
+                                } else {
+                                    configuration.appearance
+                                        .labelLines
+                                },
                         )
                     } catch (exception: HomeConfigException) {
                         throw automationFailure(

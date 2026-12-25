@@ -17,7 +17,7 @@ class LauncherDesignTokensTest {
         val dock = LauncherDesignTokens.metrics(LauncherSurface.FrequentDock)
         assertEquals(48, dock.iconDp)
         assertEquals(0f, dock.labelSp)
-        assertEquals(9f, dock.metadataSp)
+        assertEquals(10f, dock.metadataSp)
         val drawer = LauncherDesignTokens.metrics(LauncherSurface.DrawerList)
         assertEquals(44, drawer.iconDp)
         assertEquals(17f, drawer.labelSp)

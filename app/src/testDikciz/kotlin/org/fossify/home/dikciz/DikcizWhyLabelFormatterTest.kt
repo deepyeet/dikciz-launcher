@@ -32,13 +32,14 @@ class DikcizWhyLabelFormatterTest {
         assertNull(DikcizWhyLabelFormatter.iconSizeDpWithReason(48))
         assertFalse(DikcizWhyLabelFormatter.reasonShown(48))
         assertEquals(36, DikcizDockView.iconSizeDp(48))
-        // 52dp is the first height that keeps the line.
+        // PL-3.4 reason band 13dp at font scale 1:
+        // 53dp is the first height that keeps the line.
         assertEquals(
-            36, DikcizWhyLabelFormatter.iconSizeDpWithReason(52),
+            36, DikcizWhyLabelFormatter.iconSizeDpWithReason(53),
         )
-        // Default 64dp: min(48, 64-12-4) = 48, row unchanged.
+        // Default 64dp: min(48, 64-13-4) = 47.
         assertEquals(
-            48, DikcizWhyLabelFormatter.iconSizeDpWithReason(64),
+            47, DikcizWhyLabelFormatter.iconSizeDpWithReason(64),
         )
         assertTrue(DikcizWhyLabelFormatter.reasonShown(64))
         // 96dp: icon caps at the 48dp grid size.
@@ -61,7 +62,7 @@ class DikcizWhyLabelFormatterTest {
             ),
         )
         assertEquals(
-            48, DikcizDockView.iconSizeDpForEntry(64, withReason),
+            47, DikcizDockView.iconSizeDpForEntry(64, withReason),
         )
         assertEquals(
             36, DikcizDockView.iconSizeDpForEntry(48, withReason),

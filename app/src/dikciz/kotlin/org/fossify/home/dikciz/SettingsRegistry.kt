@@ -426,6 +426,32 @@ internal object SettingsRegistry {
             R.string.dikciz_settings_section_appearance,
             R.string.dikciz_settings_appearance_mode,
         ),
+        dialogRow(
+            "settings:item:icon-size",
+            SettingsScreenId.APPEARANCE,
+            R.string.dikciz_settings_section_appearance,
+            R.string.dikciz_settings_icon_size,
+        ),
+        dialogRow(
+            "settings:item:icon-shape",
+            SettingsScreenId.APPEARANCE,
+            R.string.dikciz_settings_section_appearance,
+            R.string.dikciz_settings_icon_shape,
+        ),
+        switchRow(
+            "settings:item:themed-icons",
+            SettingsScreenId.APPEARANCE,
+            R.string.dikciz_settings_section_appearance,
+            R.string.dikciz_settings_themed_icons,
+            R.string.dikciz_settings_themed_icons_subtitle,
+            "appearance.themedIcons",
+        ),
+        dialogRow(
+            "settings:item:label-lines",
+            SettingsScreenId.APPEARANCE,
+            R.string.dikciz_settings_section_appearance,
+            R.string.dikciz_settings_label_lines,
+        ),
         switchRow(
             "settings:item:reduce-motion",
             SettingsScreenId.APPEARANCE,

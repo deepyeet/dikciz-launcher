@@ -30,8 +30,17 @@ internal data class DikcizDockReason(
 
 internal object DikcizWhyLabelFormatter {
 
-    /** Reason line height reserved inside the fixed row. */
-    const val REASON_LINE_DP = 12
+    /**
+     * Reason band height (PL-3.4): 13dp line at font
+     * scale 1, growing with the system font; the icon
+     * gives up the space, text is never cut by a fixed
+     * band. Short form shows when the full reason does
+     * not fit; full text stays in the hold menu.
+     */
+    val REASON_LINE_DP: Int
+        get() = kotlin.math.ceil(
+            13f * LauncherDesignTokens.fontScale,
+        ).toInt()
 
     /** Below this icon edge the reason line is dropped (§4.5). */
     const val MINIMUM_ICON_WITH_REASON_DP = 36
