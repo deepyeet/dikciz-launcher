@@ -1,0 +1,695 @@
+package org.fossify.home.dikciz.ui.scenes
+
+import android.content.Context
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.View
+import android.widget.Button
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.Switch
+import android.widget.TextView
+import org.fossify.home.dikciz.AppAnchoredPopupModel
+import org.fossify.home.dikciz.AppAnchoredPopupView
+import org.fossify.home.dikciz.AppQuickAction
+import org.fossify.home.dikciz.AppQuickActionItem
+import org.fossify.home.dikciz.AppShortcutItem
+import org.fossify.home.dikciz.DikcizAppDrawerView
+import org.fossify.home.dikciz.DikcizButtonRole
+import org.fossify.home.dikciz.DikcizCategoriesWidgetView
+import org.fossify.home.dikciz.DikcizCategorySection
+import org.fossify.home.dikciz.DikcizCategoryTileEntry
+import org.fossify.home.dikciz.DikcizDialogPalette
+import org.fossify.home.dikciz.DikcizDialogs
+import org.fossify.home.dikciz.DikcizDockReason
+import org.fossify.home.dikciz.DikcizDockView
+import org.fossify.home.dikciz.DikcizUiStyle
+import org.fossify.home.dikciz.SettingsRegistry
+import org.fossify.home.dikciz.SettingsScreenId
+import org.fossify.home.dikciz.WhyReason
+import org.fossify.home.dikciz.ui.UiFixtures
+import org.fossify.home.dikciz.ui.UiStageTest
+
+/**
+ * PL-0.3: the 44 "before" scenes of plan section 5.1, invented
+ * apps only (P-11). Where a real surface view exists it is used
+ * (drawer, dock, anchored popup, categories widget, dialog
+ * builder, settings registry texts); Home/folder/drag/start
+ * scenes compose the same palette and tiles because those
+ * surfaces live inside DikcizHomeActivity, which the PL-0.1
+ * probe answers for. Later units replace compositions with
+ * their hosts and re-record.
+ */
+object UiScenes {
+
+    val names: List<String> = listOf(
+        "01-home-new", "02-home-packed", "03-home-widgets", "04-home-empty",
+        "05-home-locked-hold", "06-home-broken", "07-home-taskbar-reasons",
+        "08-home-shortcut-row", "09-home-page-overview",
+        "10-menu-home-4shortcuts", "11-menu-work", "12-menu-system",
+        "13-menu-second-page", "14-menu-folder", "15-menu-free-space",
+        "16-menu-corner-small",
+        "17-drawer-grid", "18-drawer-list", "19-drawer-results",
+        "20-drawer-nothing", "21-drawer-category", "22-drawer-work",
+        "23-drawer-half-open",
+        "24-frequent", "25-category-widget", "26-suggestions",
+        "27-drag-fits", "28-drag-nofit", "29-drag-folder-ring",
+        "30-folder-open", "31-widget-resize", "32-widget-picker",
+        "33-settings-root", "34-settings-home-grid", "35-settings-appearance",
+        "36-settings-search", "37-settings-power", "38-settings-choice-sheet",
+        "39-welcome", "40-try-search", "41-restore-preview", "42-backup-list",
+        "43-kit-parts", "44-kit-overlays",
+    )
+
+    fun build(context: Context, name: String): View = when (name) {
+        "01-home-new" -> home(context, tiles = 8, dock = true)
+        "02-home-packed" -> home(context, tiles = 24, dock = true)
+        "03-home-widgets" -> home(context, tiles = 8, dock = true, widgets = true)
+        "04-home-empty" -> home(context, tiles = 0, dock = true, note = "Empty page")
+        "05-home-locked-hold" -> home(context, tiles = 8, dock = true, note = "Page locked")
+        "06-home-broken" -> home(context, tiles = 6, dock = true, broken = true)
+        "07-home-taskbar-reasons" -> home(context, tiles = 8, dock = true, reasons = true)
+        "08-home-shortcut-row" -> home(context, tiles = 8, dock = true, shortcutRow = true)
+        "09-home-page-overview" -> pageOverview(context)
+        "10-menu-home-4shortcuts" -> menu(context, shortcuts = 4)
+        "11-menu-work" -> menu(context, shortcuts = 2, work = true)
+        "12-menu-system" -> menu(context, shortcuts = 0, system = true)
+        "13-menu-second-page" -> secondPage(context)
+        "14-menu-folder" -> menuList(
+            context, "Travel folder",
+            listOf("Open", "Rename", "Add apps", "More actions"),
+        )
+        "15-menu-free-space" -> menuList(
+            context, "Home",
+            listOf("Add widget", "Wallpaper", "Pages", "Home settings"),
+        )
+        "16-menu-corner-small" -> menu(context, shortcuts = 2)
+        "17-drawer-grid", "18-drawer-list" -> drawer(context)
+        "19-drawer-results" -> drawer(context, query = "aur")
+        "20-drawer-nothing" -> drawer(context, query = "zzzz")
+        "21-drawer-category" -> drawer(context, query = "g:travel")
+        "22-drawer-work" -> drawer(context, work = true)
+        "23-drawer-half-open" -> drawer(context, halfOpen = true)
+        "24-frequent" -> frequent(context)
+        "25-category-widget" -> categoryWidget(context)
+        "26-suggestions" -> suggestions(context)
+        "27-drag-fits" -> drag(context, fits = true)
+        "28-drag-nofit" -> drag(context, fits = false)
+        "29-drag-folder-ring" -> drag(context, fits = true, ring = true)
+        "30-folder-open" -> folderOpen(context)
+        "31-widget-resize" -> widgetResize(context)
+        "32-widget-picker" -> widgetPicker(context)
+        "33-settings-root" -> settings(context, SettingsScreenId.ROOT)
+        "34-settings-home-grid" -> settings(context, SettingsScreenId.HOME_GRID)
+        "35-settings-appearance" -> settings(context, SettingsScreenId.APPEARANCE)
+        "36-settings-search" -> settingsSearch(context)
+        "37-settings-power" -> settings(context, SettingsScreenId.POWER_AUTOMATION)
+        "38-settings-choice-sheet" -> choiceSheet(context)
+        "39-welcome" -> welcome(context)
+        "40-try-search" -> drawer(context, query = "cob")
+        "41-restore-preview" -> restorePreview(context)
+        "42-backup-list" -> backupList(context)
+        "43-kit-parts" -> kitParts(context)
+        "44-kit-overlays" -> kitOverlays(context)
+        else -> error("unknown scene $name")
+    }
+
+    // --- helpers -------------------------------------------------
+
+    private fun dp(context: Context, value: Int): Int =
+        (value * context.resources.displayMetrics.density).toInt()
+
+    private fun wallpaper(context: Context): FrameLayout =
+        FrameLayout(context).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0xFF1D2B3A.toInt(), 0xFF0E151D.toInt()),
+            )
+        }
+
+    private fun panel(context: Context): FrameLayout =
+        FrameLayout(context).apply { setBackgroundColor(DikcizDialogPalette.BACKGROUND) }
+
+    private fun column(context: Context, paddingDp: Int = 16): LinearLayout =
+        LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            val pad = dp(context, paddingDp)
+            setPadding(pad, pad, pad, pad)
+        }
+
+    private fun text(
+        context: Context,
+        value: String,
+        sizeSp: Float = 16f,
+        color: Int = DikcizDialogPalette.FOREGROUND,
+        bold: Boolean = false,
+    ): TextView = TextView(context).apply {
+        text = value
+        textSize = sizeSp
+        setTextColor(color)
+        if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+    }
+
+    private fun tile(context: Context, index: Int, broken: Boolean = false): LinearLayout =
+        LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            contentDescription = UiFixtures.labels[index % UiFixtures.labels.size]
+            isClickable = true
+            addView(ImageView(context).apply {
+                setImageDrawable(if (broken) null else UiFixtures.icon(index))
+                if (broken) setBackgroundColor(0xFF444444.toInt())
+            }, LinearLayout.LayoutParams(dp(context, 48), dp(context, 48)))
+            addView(text(
+                context,
+                if (broken) "Missing app" else UiFixtures.labels[index % UiFixtures.labels.size],
+                12f, 0xFFFFFFFF.toInt(),
+            ).apply { gravity = Gravity.CENTER; maxLines = 1 })
+        }
+
+    private fun tileGrid(context: Context, count: Int, broken: Boolean = false): LinearLayout {
+        val grid = column(context, 12)
+        var index = 0
+        while (index < count) {
+            val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+            repeat(4) {
+                if (index < count) {
+                    row.addView(
+                        tile(context, index, broken = broken && index == 2),
+                        LinearLayout.LayoutParams(0, dp(context, 84), 1f),
+                    )
+                    index++
+                } else {
+                    row.addView(View(context), LinearLayout.LayoutParams(0, dp(context, 84), 1f))
+                }
+            }
+            grid.addView(row)
+        }
+        return grid
+    }
+
+    private fun dock(context: Context, reasons: Boolean = false): DikcizDockView {
+        val dock = DikcizDockView(context)
+        dock.setEntries((0 until 7).map { index ->
+            DikcizDockView.Entry(
+                key = "invented$index",
+                label = UiFixtures.labels[index],
+                icon = UiFixtures.icon(index),
+                semanticID = "dock:invented$index",
+                onSelected = {},
+                onLongPressed = {},
+                reason = if (reasons) {
+                    DikcizDockReason(
+                        reason = WhyReason.AFTER_APP,
+                        lastUsedMs = UiStageTest.FIXED_NOW_MS - 600_000,
+                        anchorLabel = UiFixtures.labels[(index + 1) % UiFixtures.labels.size],
+                        usageAccess = true,
+                    )
+                } else {
+                    null
+                },
+            )
+        })
+        return dock
+    }
+
+    private fun home(
+        context: Context,
+        tiles: Int,
+        dock: Boolean,
+        widgets: Boolean = false,
+        note: String? = null,
+        broken: Boolean = false,
+        reasons: Boolean = false,
+        shortcutRow: Boolean = false,
+    ): View {
+        val root = wallpaper(context)
+        val column = column(context, 8)
+        if (widgets) {
+            column.addView(card(context, "Invented clock widget", "09:41"))
+            column.addView(card(context, "Invented weather widget", "Clear, 18 degrees"))
+        }
+        if (note != null) {
+            column.addView(text(context, note, 14f, DikcizDialogPalette.MUTED))
+        }
+        column.addView(tileGrid(context, tiles, broken))
+        root.addView(column)
+        if (shortcutRow) {
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+            }
+            repeat(4) { index ->
+                row.addView(
+                    tile(context, index + 8),
+                    LinearLayout.LayoutParams(0, dp(context, 72), 1f),
+                )
+            }
+            root.addView(row, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, dp(context, 76),
+                Gravity.BOTTOM,
+            ).apply { bottomMargin = dp(context, 84) })
+        }
+        if (dock) {
+            root.addView(dock(context, reasons), FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, dp(context, 76),
+                Gravity.BOTTOM,
+            ))
+        }
+        return root
+    }
+
+    private fun card(context: Context, title: String, body: String): LinearLayout =
+        column(context, 16).apply {
+            background = GradientDrawable().apply {
+                cornerRadius = dp(context, 16).toFloat()
+                setColor(DikcizDialogPalette.SURFACE)
+            }
+            addView(text(context, title, 14f, DikcizDialogPalette.MUTED))
+            addView(text(context, body, 24f))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { bottomMargin = dp(context, 12) }
+        }
+
+    private fun pageOverview(context: Context): View {
+        val root = panel(context)
+        val column = column(context)
+        column.addView(text(context, "Pages", 22f, bold = true))
+        repeat(3) { page ->
+            column.addView(card(context, "Page ${page + 1}", "${8 - page * 2} invented apps"))
+        }
+        root.addView(column)
+        return root
+    }
+
+    private fun menu(
+        context: Context,
+        shortcuts: Int,
+        work: Boolean = false,
+        system: Boolean = false,
+    ): View {
+        val root = home(context, tiles = 8, dock = true)
+        val model = AppAnchoredPopupModel(
+            label = if (system) "Invented Settings" else UiFixtures.labels[0],
+            shortcuts = (0 until shortcuts).map { index ->
+                AppShortcutItem(
+                    id = "shortcut$index",
+                    shortLabel = "Invented action ${index + 1}",
+                    longLabel = null,
+                    packageName = "example.invented.app0",
+                    userSerialNumber = if (work) 10L else 0L,
+                    rank = index,
+                    isManifest = true,
+                )
+            },
+            shortcutPinEnabled = true,
+            quickActions = listOf(
+                AppQuickActionItem(AppQuickAction.HOME_TOGGLE, "app_menu:action:home_toggle", true, isRemove = true),
+                AppQuickActionItem(AppQuickAction.APP_INFO, "app_menu:action:app_info", true),
+                AppQuickActionItem(AppQuickAction.UNINSTALL, "app_menu:action:uninstall", !system),
+                AppQuickActionItem(AppQuickAction.MORE, "app_menu:action:more", true),
+            ),
+            contextualChip = null,
+            isWorkProfile = work,
+        )
+        val popup = AppAnchoredPopupView(
+            context, model, UiFixtures.icon(0),
+            register = { _, _ -> }, onShortcut = {}, onShortcutPin = {},
+            onQuickAction = {},
+        )
+        (root as FrameLayout).addView(popup, FrameLayout.LayoutParams(
+            dp(context, 280), FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.CENTER,
+        ))
+        return root
+    }
+
+    private fun menuList(context: Context, title: String, rows: List<String>): View {
+        val root = home(context, tiles = 8, dock = true)
+        val sheet = column(context).apply {
+            background = GradientDrawable().apply {
+                cornerRadius = dp(context, 16).toFloat()
+                setColor(DikcizUiStyle.BACKGROUND)
+            }
+            addView(text(context, title, 16f, bold = true))
+            rows.forEach { row ->
+                addView(text(context, row, 16f).apply {
+                    isClickable = true
+                    setPadding(0, dp(context, 14), 0, dp(context, 14))
+                })
+            }
+        }
+        (root as FrameLayout).addView(sheet, FrameLayout.LayoutParams(
+            dp(context, 280), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER,
+        ))
+        return root
+    }
+
+    private fun secondPage(context: Context): View = menuList(
+        context, UiFixtures.labels[0],
+        listOf(
+            "Why it is here", "Always show", "Show less often", "Add to category",
+            "Add to folder", "Hide", "Archive", "Notifications", "Widgets",
+            "Open in store", "Force stop",
+        ),
+    )
+
+    private fun drawer(
+        context: Context,
+        query: String = "",
+        work: Boolean = false,
+        halfOpen: Boolean = false,
+    ): View {
+        val drawer = DikcizAppDrawerView(context)
+        drawer.iconProvider = { app, _ ->
+            UiFixtures.icon(app.packageName.removePrefix("example.invented.app").toIntOrNull() ?: 0)
+        }
+        val apps = if (work) {
+            UiFixtures.apps(8) + (0 until 4).map { UiFixtures.app(it, work = true) }
+        } else {
+            UiFixtures.apps(24)
+        }
+        drawer.groupMembersByPackage = UiFixtures.apps(6).associate {
+            it.packageName to setOf("travel")
+        }
+        drawer.open(apps)
+        if (query.isNotEmpty()) {
+            drawer.searchInput.setText(query)
+        }
+        if (halfOpen) {
+            val root = home(context, tiles = 8, dock = true)
+            (root as FrameLayout).addView(drawer, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, dp(context, 460),
+                Gravity.BOTTOM,
+            ))
+            return root
+        }
+        return drawer
+    }
+
+    private fun frequent(context: Context): View {
+        val root = wallpaper(context)
+        val column = column(context)
+        column.addView(card(context, "Frequent", ""))
+        column.addView(tileGrid(context, 8))
+        root.addView(column)
+        return root
+    }
+
+    private fun categoryWidget(context: Context): View {
+        val root = wallpaper(context)
+        val widget = DikcizCategoriesWidgetView(context)
+        widget.setSections(
+            listOf(
+                DikcizCategorySection(
+                    categoryId = "travel", title = "Travel",
+                    entries = (0 until 8).map { index ->
+                        DikcizCategoryTileEntry(
+                            label = UiFixtures.labels[index],
+                            component = "example.invented.app$index/.Main",
+                            packageName = "example.invented.app$index",
+                            icon = UiFixtures.icon(index),
+                            sourceCategoryId = "travel",
+                        )
+                    },
+                ),
+            ),
+            columns = 4, iconSizeDp = 48, showLabels = true,
+            showSearch = true,
+        )
+        root.addView(widget, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, dp(context, 420),
+        ).apply { topMargin = dp(context, 48) })
+        return root
+    }
+
+    private fun suggestions(context: Context): View {
+        val root = wallpaper(context)
+        val column = column(context)
+        column.addView(text(context, "Suggested", 14f, 0xFFFFFFFF.toInt(), bold = true))
+        column.addView(tileGrid(context, 4))
+        root.addView(column)
+        return root
+    }
+
+    private fun drag(context: Context, fits: Boolean, ring: Boolean = false): View {
+        val root = home(context, tiles = 12, dock = true)
+        val ghost = tile(context, 3).apply { alpha = 0.85f }
+        (root as FrameLayout).addView(ghost, FrameLayout.LayoutParams(
+            dp(context, 84), dp(context, 96),
+        ).apply {
+            leftMargin = dp(context, if (fits) 200 else 320)
+            topMargin = dp(context, 300)
+        })
+        val target = View(context).apply {
+            background = GradientDrawable().apply {
+                cornerRadius = dp(context, if (ring) 40 else 12).toFloat()
+                setStroke(dp(context, 3), if (fits) {
+                    DikcizDialogPalette.ACCENT
+                } else {
+                    DikcizDialogPalette.DESTRUCTIVE
+                })
+            }
+            contentDescription = if (fits) "Landing spot" else "Does not fit"
+        }
+        root.addView(target, FrameLayout.LayoutParams(
+            dp(context, 84), dp(context, 84),
+        ).apply {
+            leftMargin = dp(context, 200)
+            topMargin = dp(context, 300)
+        })
+        return root
+    }
+
+    private fun folderOpen(context: Context): View {
+        val root = home(context, tiles = 8, dock = true)
+        val sheet = column(context).apply {
+            background = GradientDrawable().apply {
+                cornerRadius = dp(context, 24).toFloat()
+                setColor(DikcizUiStyle.BACKGROUND)
+            }
+            addView(text(context, "Travel", 18f, bold = true))
+            addView(tileGrid(context, 9))
+        }
+        (root as FrameLayout).addView(sheet, FrameLayout.LayoutParams(
+            dp(context, 340), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER,
+        ))
+        return root
+    }
+
+    private fun widgetResize(context: Context): View {
+        val root = home(context, tiles = 4, dock = true, widgets = true)
+        val frame = View(context).apply {
+            background = GradientDrawable().apply {
+                cornerRadius = dp(context, 16).toFloat()
+                setStroke(dp(context, 3), DikcizDialogPalette.ACCENT)
+            }
+            contentDescription = "Resize invented widget"
+        }
+        (root as FrameLayout).addView(frame, FrameLayout.LayoutParams(
+            dp(context, 360), dp(context, 150),
+        ).apply { leftMargin = dp(context, 24); topMargin = dp(context, 24) })
+        root.addView(menuList(context, "Widget", listOf("Set up", "Style", "Lock", "Remove"))
+            .let { (it as FrameLayout).getChildAt(2) }, FrameLayout.LayoutParams(
+            dp(context, 280), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER,
+        ))
+        return root
+    }
+
+    private fun widgetPicker(context: Context): View {
+        val root = panel(context)
+        val column = column(context)
+        column.addView(text(context, "Add widget", 22f, bold = true))
+        listOf("Invented clock", "Invented weather", "Invented notes", "Invented calendar")
+            .forEach { name -> column.addView(card(context, name, "Preview")) }
+        root.addView(column)
+        return root
+    }
+
+    private fun settings(context: Context, screen: SettingsScreenId): View {
+        val root = panel(context)
+        val column = column(context)
+        column.addView(text(context, context.getString(screen.title), 24f, bold = true))
+        column.addView(text(
+            context, context.getString(screen.subtitle), 14f, DikcizDialogPalette.MUTED,
+        ))
+        SettingsRegistry.rows
+            .filter { it.screen == screen && it.rendered }
+            .take(12)
+            .forEach { row ->
+                val rowView = column(context, 12).apply {
+                    background = GradientDrawable().apply {
+                        cornerRadius = dp(context, 12).toFloat()
+                        setColor(DikcizDialogPalette.SURFACE)
+                    }
+                    isClickable = true
+                    contentDescription = context.getString(row.title)
+                    addView(text(context, context.getString(row.title), 16f))
+                    row.summary?.let { summary ->
+                        addView(text(
+                            context, context.getString(summary), 14f,
+                            DikcizDialogPalette.MUTED,
+                        ))
+                    }
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                    ).apply { topMargin = dp(context, 8) }
+                }
+                column.addView(rowView)
+            }
+        root.addView(column)
+        return root
+    }
+
+    private fun settingsSearch(context: Context): View {
+        val root = panel(context)
+        val column = column(context)
+        column.addView(EditText(context).apply {
+            hint = "Search settings"
+            setText("dock")
+            setTextColor(DikcizDialogPalette.FOREGROUND)
+            setHintTextColor(DikcizDialogPalette.MUTED)
+        })
+        SettingsRegistry.rows
+            .filter { it.rendered }
+            .take(6)
+            .forEach { row ->
+                column.addView(text(context, context.getString(row.title), 16f).apply {
+                    isClickable = true
+                    setPadding(0, dp(context, 14), 0, dp(context, 14))
+                })
+            }
+        root.addView(column)
+        return root
+    }
+
+    private fun choiceSheet(context: Context): View {
+        val root = settings(context, SettingsScreenId.APPEARANCE)
+        val sheet = column(context).apply {
+            background = GradientDrawable().apply {
+                cornerRadius = dp(context, 24).toFloat()
+                setColor(DikcizUiStyle.BACKGROUND)
+            }
+            addView(text(context, "Theme", 18f, bold = true))
+            listOf("System", "Light", "Dark", "Warm Paper", "Slate").forEachIndexed { index, name ->
+                addView(text(
+                    context,
+                    if (index == 2) "$name (current)" else name,
+                    16f,
+                ).apply {
+                    isClickable = true
+                    setPadding(0, dp(context, 14), 0, dp(context, 14))
+                })
+            }
+        }
+        (root as FrameLayout).addView(sheet, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM,
+        ))
+        return root
+    }
+
+    private fun welcome(context: Context): View {
+        val root = panel(context)
+        val column = column(context, 24).apply { gravity = Gravity.CENTER_HORIZONTAL }
+        column.addView(text(context, "Frecency", 32f, bold = true))
+        column.addView(text(
+            context,
+            "Search finds your apps by how you use them.",
+            16f, DikcizDialogPalette.MUTED,
+        ))
+        column.addView(Button(context).apply {
+            text = "Get started"
+            DikcizUiStyle.button(this, DikcizButtonRole.Primary)
+        })
+        root.addView(column)
+        return root
+    }
+
+    private fun restorePreview(context: Context): View {
+        val root = panel(context)
+        val column = column(context)
+        column.addView(text(context, "Restore backup", 22f, bold = true))
+        column.addView(card(context, "Backup from 2026-12-20", "Layout, settings and learned history"))
+        column.addView(text(
+            context,
+            "Your current Home screen is replaced. A rollback copy is kept.",
+            14f, DikcizDialogPalette.MUTED,
+        ))
+        column.addView(Button(context).apply {
+            text = "Restore"
+            DikcizUiStyle.button(this, DikcizButtonRole.Primary)
+        })
+        column.addView(Button(context).apply {
+            text = "Cancel"
+            DikcizUiStyle.button(this, DikcizButtonRole.Neutral)
+        })
+        root.addView(column)
+        return root
+    }
+
+    private fun backupList(context: Context): View {
+        val root = panel(context)
+        val column = column(context)
+        column.addView(text(context, "Backups", 22f, bold = true))
+        listOf("2026-12-20 09:41", "2026-12-13 09:41", "2026-12-06 09:41").forEach { date ->
+            column.addView(card(context, date, "Invented backup"))
+        }
+        root.addView(column)
+        return root
+    }
+
+    private fun kitParts(context: Context): View {
+        val root = panel(context)
+        val column = column(context)
+        column.addView(text(context, "Parts today", 22f, bold = true))
+        listOf(
+            DikcizButtonRole.Primary to "Primary",
+            DikcizButtonRole.Neutral to "Neutral",
+            DikcizButtonRole.Destructive to "Delete",
+        ).forEach { (role, label) ->
+            column.addView(Button(context).apply {
+                text = label
+                DikcizUiStyle.button(this, role)
+            })
+        }
+        column.addView(Switch(context).apply {
+            text = "Invented switch"
+            isChecked = true
+            setTextColor(DikcizDialogPalette.FOREGROUND)
+        })
+        column.addView(EditText(context).apply {
+            hint = "Invented field"
+            setHintTextColor(DikcizDialogPalette.MUTED)
+            setTextColor(DikcizDialogPalette.FOREGROUND)
+        })
+        column.addView(tileGrid(context, 4))
+        root.addView(column)
+        return root
+    }
+
+    private fun kitOverlays(context: Context): View {
+        val root = panel(context)
+        val dialog = DikcizDialogs.builder(context)
+            .setTitle("Invented dialog")
+            .setMessage("This is how a dialog looks today.")
+            .setPositiveButton("OK", null)
+            .setNegativeButton("Cancel", null)
+            .create()
+        dialog.show()
+        DikcizDialogs.style(dialog)
+        val decor = dialog.window?.decorView
+        if (decor != null) {
+            (decor.parent as? android.view.ViewGroup)?.removeView(decor)
+            root.addView(decor, FrameLayout.LayoutParams(
+                dp(context, 340), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER,
+            ))
+        }
+        return root
+    }
+}
