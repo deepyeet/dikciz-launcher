@@ -936,6 +936,10 @@ internal fun DikcizHomeActivity.showAppearanceDialog(
 }
 
 internal fun DikcizHomeActivity.showWidgetLocksDialog(page: HomePage) {
+    if (overlayHostOrNull() != null) {
+        showLockLayoutSheet(page)
+        return
+    }
     val widgetLockInputs = linkedMapOf<String, SwitchCompat>()
     val list = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
@@ -1112,53 +1116,7 @@ internal fun DikcizHomeActivity.showCommandSheet(page: HomePage) {
 }
 
 internal fun DikcizHomeActivity.showDockEditSheet(index: Int) {
-    val configuration = homeConfiguration ?: return
-    val shortcuts = configuration.chrome.chromeShortcuts
-    val options = mutableListOf<String>()
-    val actions = mutableListOf<() -> Unit>()
-    DikcizDockToggle.entries.forEach { toggle ->
-        options += "Add toggle: ${toggle.label}"
-        actions += {
-            saveChromeShortcuts(
-                (shortcuts + DikcizChromeShortcut.toggle(toggle))
-                    .take(DikcizChromeConfiguration.MAXIMUM_CHROME_SHORTCUTS),
-            )
-        }
-    }
-    DikcizChromeAction.entries.forEach { action ->
-        options += "Add action: ${action.persistedValue}"
-        actions += {
-            saveChromeShortcuts(
-                (shortcuts + DikcizChromeShortcut.action(action))
-                    .take(DikcizChromeConfiguration.MAXIMUM_CHROME_SHORTCUTS),
-            )
-        }
-    }
-    if (index > 0) {
-        options += "Move slot left"
-        actions += {
-            saveChromeShortcuts(shortcuts.toMutableList().apply {
-                val item = removeAt(index); add(index - 1, item)
-            })
-        }
-    }
-    if (index < shortcuts.lastIndex) {
-        options += "Move slot right"
-        actions += {
-            saveChromeShortcuts(shortcuts.toMutableList().apply {
-                val item = removeAt(index); add(index + 1, item)
-            })
-        }
-    }
-    options += "Remove this slot"
-    actions += {
-        saveChromeShortcuts(shortcuts.filterIndexed { i, _ -> i != index })
-    }
-    DikcizDialogs.builder(this)
-        .setTitle("Edit dock")
-        .setItems(options.toTypedArray()) { _, which -> actions[which]() }
-        .setNegativeButton("Cancel", null)
-        .show()
+    showShortcutRowKitSheet(focusedIndex = index)
 }
 
 /** Long-press menu: accessible alternative to dragging. */

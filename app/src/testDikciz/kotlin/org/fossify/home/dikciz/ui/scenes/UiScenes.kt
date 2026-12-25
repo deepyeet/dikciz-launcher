@@ -886,27 +886,127 @@ internal object UiScenes {
 
     private fun choiceSheet(context: Context): View {
         val root = settings(context, SettingsScreenId.APPEARANCE) as FrameLayout
-        val sheet = column(context).apply {
-            background = GradientDrawable().apply {
-                cornerRadius = dp(context, 24).toFloat()
-                setColor(DikcizUiStyle.BACKGROUND)
-            }
-            addView(text(context, "Theme", 18f, bold = true))
-            listOf("System", "Light", "Dark", "Warm Paper", "Slate").forEachIndexed { index, name ->
-                addView(text(
-                    context,
-                    if (index == 2) "$name (current)" else name,
-                    16f,
-                ).apply {
-                    isClickable = true
-                    setPadding(0, dp(context, 14), 0, dp(context, 14))
-                })
-            }
+        val palette = UiTheme.current
+        val scrim = View(context).apply {
+            setBackgroundColor(0x88000000.toInt())
         }
-        root.addView(sheet, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
-            Gravity.BOTTOM,
-        ))
+        root.addView(
+            scrim,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            ),
+        )
+        val themes = listOf(
+            org.fossify.home.dikciz.DikcizTheme(
+                id = "amber",
+                title = "Amber",
+                launcherBackground = org.fossify.home.dikciz.DikcizLauncherBackground(
+                    color = "#141311",
+                ),
+                widgetStyle = org.fossify.home.dikciz.DikcizStyle(
+                    background = org.fossify.home.dikciz.DikcizBackgroundStyle(color = "#221F1B"),
+                    border = org.fossify.home.dikciz.DikcizBorderStyle(color = "#E5A03D"),
+                ),
+            ),
+            org.fossify.home.dikciz.DikcizTheme(
+                id = "paper",
+                title = "Warm Paper",
+                launcherBackground = org.fossify.home.dikciz.DikcizLauncherBackground(
+                    color = "#F6F3EC",
+                ),
+                widgetStyle = org.fossify.home.dikciz.DikcizStyle(
+                    background = org.fossify.home.dikciz.DikcizBackgroundStyle(color = "#EDE8DD"),
+                    border = org.fossify.home.dikciz.DikcizBorderStyle(color = "#28587B"),
+                ),
+            ),
+            org.fossify.home.dikciz.DikcizTheme(
+                id = "slate",
+                title = "Slate",
+                launcherBackground = org.fossify.home.dikciz.DikcizLauncherBackground(
+                    color = "#101622",
+                ),
+                widgetStyle = org.fossify.home.dikciz.DikcizStyle(
+                    background = org.fossify.home.dikciz.DikcizBackgroundStyle(color = "#192233"),
+                    border = org.fossify.home.dikciz.DikcizBorderStyle(color = "#68A8FF"),
+                ),
+            ),
+        )
+        val palettesById = mapOf(
+            "amber" to org.fossify.home.dikciz.ui.UiPalette.fromSeeds(
+                dark = true,
+                neutralSeed = 0xFF141311.toInt(),
+                accentSeed = 0xFFE5A03D.toInt(),
+            ),
+            "paper" to org.fossify.home.dikciz.ui.UiPalette.fromSeeds(
+                dark = false,
+                neutralSeed = 0xFFF6F3EC.toInt(),
+                accentSeed = 0xFF28587B.toInt(),
+            ),
+            "slate" to org.fossify.home.dikciz.ui.UiPalette.fromSeeds(
+                dark = true,
+                neutralSeed = 0xFF101622.toInt(),
+                accentSeed = 0xFF68A8FF.toInt(),
+            ),
+        )
+        val sheetCard = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            val r = dp(context, 24).toFloat()
+            background = GradientDrawable().apply {
+                setColor(palette.surfaceRaised)
+                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+            }
+            val handle = View(context).apply {
+                background = GradientDrawable().apply {
+                    setColor(palette.divider)
+                    cornerRadius = dp(context, 2).toFloat()
+                }
+            }
+            addView(
+                handle,
+                LinearLayout.LayoutParams(dp(context, 36), dp(context, 4)).apply {
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    topMargin = dp(context, 10)
+                    bottomMargin = dp(context, 8)
+                },
+            )
+            addView(
+                TextView(context).apply {
+                    text = context.getString(org.fossify.home.R.string.dikciz_settings_themes)
+                    applyUiType(UiTypeRole.Title, color = palette.onSurface)
+                    setPadding(dp(context, 20), dp(context, 4), dp(context, 20), dp(context, 12))
+                },
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ),
+            )
+            val body = org.fossify.home.dikciz.buildThemeSheetContent(
+                context = context,
+                themes = themes,
+                rejectedThemes = emptyList(),
+                selectedId = "amber",
+                paletteForTheme = { theme -> palettesById[theme.id] ?: palette },
+                onPreview = {},
+                onUse = {},
+                onCancel = {},
+            )
+            addView(
+                body,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ),
+            )
+        }
+        root.addView(
+            sheetCard,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM,
+            ),
+        )
         return root
     }
 

@@ -4,13 +4,7 @@ package org.fossify.home.dikciz
 // Mechanical move: bodies verbatim, receiver is the Activity;
 // no behavior change.
 
-import android.app.AlertDialog
-import android.provider.Settings
-import android.view.Gravity
-import android.widget.Button
-import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.TextView
 import org.fossify.home.R
 import org.json.JSONObject
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_PADDING
@@ -224,87 +218,35 @@ internal fun DikcizHomeActivity.showDockModePicker(settingsBack: SettingsBack = 
         DikcizProfiles.effectiveChrome(configuration).dockMode
     val override =
         DikcizProfiles.activeDockModeOverride(configuration)
-    val form = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
-    }
-    if (override != null) {
-        form.addView(TextView(this).apply {
-            text = getString(
-                R.string.dikciz_settings_dock_mode_profile_override,
-                override.title,
-            )
-            setPadding(
-                NO_PADDING, standardPadding(),
-                NO_PADDING, standardPadding(),
-            )
-        })
-    }
-    // Recents is the taskbar (SURF-T): stable recency slots,
-    // two smart picks, a reason under each icon by default.
-    // The reasons switch is in Settings > Dock
-    // (dockShowReasons, SURF-CFG); other modes unchanged.
-    form.addView(TextView(this).apply {
-        text = getString(
-            R.string.dikciz_dock_recents_taskbar_description,
-        )
-        setPadding(
-            NO_PADDING, standardPadding(),
-            NO_PADDING, standardPadding(),
-        )
-    })
-    lateinit var dialog: AlertDialog
-    DikcizDockMode.entries.forEach { mode ->
-        form.addView(Button(this).apply {
-            val label = getString(dockModeLabelResourceID(mode))
-            text = if (mode == effectiveMode) {
-                "$label ✓"
-            } else {
-                label
-            }
-            // TalkBack: the checkmark is visual only, so
-            // announce the current selection explicitly.
-            isSelected = mode == effectiveMode
-            contentDescription = if (mode == effectiveMode) {
-                getString(
-                    R.string.dikciz_picker_option_selected,
-                    label,
-                )
-            } else {
-                label
-            }
-            gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            isAllCaps = false
-            setOnClickListener {
-                val saved = withSettingsBackPreserved {
-                    updateConfiguration { current ->
-                        DikcizProfiles.withEffectiveDockMode(
-                            current, mode,
-                        )
-                    }
-                }
-                if (!saved) {
-                    DikcizMessages.show(this@showDockModePicker, R.string.dikciz_settings_dock_mode_failed)
-                    return@setOnClickListener
-                }
-                refreshDock(userInitiated = true)
-                if (!popSettingsBack()) dialog.dismiss()
-            }
-            registerAutomationView(
-                "dock-mode:${mode.persistedValue}", this,
-            )
-        })
-    }
-    dialog = DikcizDialogs.builder(this)
-        .setTitle(R.string.dikciz_settings_dock_mode_title)
-        .setView(form)
-        .setNegativeButton(R.string.dikciz_dialog_close, null)
-        .create()
-    showActiveDialog(dialog, settingsBack = settingsBack) {
-        automationViews.keys.removeAll { key ->
-            key.startsWith("dock-mode:")
+    val note = listOfNotNull(
+        override?.let {
+            getString(R.string.dikciz_settings_dock_mode_profile_override, it.title)
+        },
+        getString(R.string.dikciz_dock_recents_taskbar_description),
+    ).joinToString("\n")
+    showKitChoiceSheet(
+        title = getString(R.string.dikciz_settings_dock_mode_title),
+        options = DikcizDockMode.entries.map { mode ->
+            mode to getString(dockModeLabelResourceID(mode))
+        },
+        current = effectiveMode,
+        subtitleNote = note,
+        sampleView = taskbarCountSampleView(
+            configuration.chrome.dockCount,
+            taskbarFitCount(),
+        ),
+        semanticIdFor = { mode -> "dock-mode:${mode.persistedValue}" },
+        clearSemanticPrefix = "dock-mode:",
+        settingsBack = settingsBack,
+    ) { mode ->
+        val saved = updateConfiguration { current ->
+            DikcizProfiles.withEffectiveDockMode(current, mode)
         }
-        publishAutomationUIRendered()
+        if (!saved) {
+            DikcizMessages.show(this, R.string.dikciz_settings_dock_mode_failed)
+        } else {
+            refreshDock(userInitiated = true)
+        }
     }
 }
 
@@ -323,94 +265,38 @@ internal fun DikcizHomeActivity.homeReturnModeLabel(
 }
 
 /**
- * Home-return page picker: Original page (default, the
- * page the owner left) vs Chosen home page. Persists
- * through the existing chrome.rememberLastPage field —
- * the same field MCP chromeGet/chromeSet expose — so UI
- * and MCP can never disagree, and the default value is
- * omitted from JSON for downgrade safety.
+ * Home-return page picker (7.3 kit sheet): Original page (default, the
+ * page the owner left) vs Chosen home page. Persists through chrome.rememberLastPage.
  */
 internal fun DikcizHomeActivity.showHomeReturnPicker(
     settingsBack: SettingsBack = SettingsBack.Clear,
 ) {
     val configuration = homeConfiguration ?: return
     val currentMode = DikcizHomeReturnPageMode
-        .fromRememberLastPage(
-            configuration.chrome.rememberLastPage,
-        )
-    val form = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
-    }
-    form.addView(TextView(this).apply {
-        text = getString(
-            R.string.dikciz_settings_home_return_hint,
-        )
-        setPadding(
-            NO_PADDING, standardPadding(),
-            NO_PADDING, standardPadding(),
-        )
-    })
-    lateinit var dialog: AlertDialog
-    DikcizHomeReturnPageMode.entries.forEach { mode ->
-        form.addView(Button(this).apply {
-            val label = homeReturnModeLabel(mode, configuration)
-            text = if (mode == currentMode) {
-                "$label \u2713"
-            } else {
-                label
+        .fromRememberLastPage(configuration.chrome.rememberLastPage)
+    showKitChoiceSheet(
+        title = getString(R.string.dikciz_settings_home_return_title),
+        options = DikcizHomeReturnPageMode.entries.map { mode ->
+            mode to homeReturnModeLabel(mode, configuration)
+        },
+        current = currentMode,
+        subtitleNote = getString(R.string.dikciz_settings_home_return_hint),
+        semanticIdFor = { mode ->
+            "home-return:" + when (mode) {
+                DikcizHomeReturnPageMode.OriginalPage -> "original"
+                DikcizHomeReturnPageMode.ChosenPage -> "chosen"
             }
-            // TalkBack: the checkmark is visual only, so
-            // announce the current selection explicitly.
-            isSelected = mode == currentMode
-            contentDescription = if (mode == currentMode) {
-                getString(
-                    R.string.dikciz_picker_option_selected,
-                    label,
-                )
-            } else {
-                label
-            }
-            gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            isAllCaps = false
-            setOnClickListener {
-                val saved = withSettingsBackPreserved {
-                    updateConfiguration { current ->
-                        current.copy(
-                            chrome = current.chrome.copy(
-                                rememberLastPage =
-                                    mode.rememberLastPage,
-                            ),
-                        )
-                    }
-                }
-                if (!saved) {
-                    DikcizMessages.show(this@showHomeReturnPicker, R.string
-                            .dikciz_settings_home_return_failed)
-                    return@setOnClickListener
-                }
-                if (!popSettingsBack()) dialog.dismiss()
-            }
-            registerAutomationView(
-                "home-return:" + when (mode) {
-                    DikcizHomeReturnPageMode.OriginalPage ->
-                        "original"
-                    DikcizHomeReturnPageMode.ChosenPage ->
-                        "chosen"
-                },
-                this,
+        },
+        clearSemanticPrefix = "home-return:",
+        settingsBack = settingsBack,
+    ) { mode ->
+        val saved = updateConfiguration { current ->
+            current.copy(
+                chrome = current.chrome.copy(rememberLastPage = mode.rememberLastPage),
             )
-        })
-    }
-    dialog = DikcizDialogs.builder(this)
-        .setTitle(R.string.dikciz_settings_home_return_title)
-        .setView(form)
-        .setNegativeButton(R.string.dikciz_dialog_close, null)
-        .create()
-    showActiveDialog(dialog, settingsBack = settingsBack) {
-        automationViews.keys.removeAll { key ->
-            key.startsWith("home-return:")
         }
-        publishAutomationUIRendered()
+        if (!saved) {
+            DikcizMessages.show(this, R.string.dikciz_settings_home_return_failed)
+        }
     }
 }

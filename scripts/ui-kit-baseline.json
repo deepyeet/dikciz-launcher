@@ -1,9 +1,9 @@
 {
   "counts": {
-    "alertDialogs": 115,
-    "buttons": 63,
+    "alertDialogs": 112,
+    "buttons": 60,
     "colours": 30,
-    "fixedEnglish": 94,
+    "fixedEnglish": 93,
     "textSizes": 24,
     "toasts": 2
   },

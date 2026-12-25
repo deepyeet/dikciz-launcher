@@ -16,9 +16,15 @@ internal data class DikcizTheme(
     val widgetStyle: DikcizStyle,
 )
 
+internal data class DikcizRejectedTheme(
+    val fileName: String,
+    val reason: String,
+)
+
 internal data class DikcizThemeCatalog(
     val themes: List<DikcizTheme>,
     val rejectedThemeCount: Int,
+    val rejectedThemes: List<DikcizRejectedTheme> = emptyList(),
 )
 
 internal enum class DikcizThemeState {
@@ -46,6 +52,7 @@ internal class DikcizThemeStore(
         ensureThemeDirectory()
         installBundledThemes()
         var rejectedThemeCount = 0
+        val rejectedThemes = mutableListOf<DikcizRejectedTheme>()
         val themes = themeDirectory.listFiles().orEmpty()
             .asSequence()
             .filter { file -> file.isFile && file.extension.equals(THEME_FILE_EXTENSION, ignoreCase = true) }
@@ -54,8 +61,12 @@ internal class DikcizThemeStore(
             .mapNotNull { file ->
                 try {
                     readTheme(file)
-                } catch (_: HomeConfigException) {
+                } catch (exception: HomeConfigException) {
                     rejectedThemeCount += 1
+                    rejectedThemes += DikcizRejectedTheme(
+                        fileName = file.name,
+                        reason = exception.message ?: "theme file could not be read",
+                    )
                     null
                 }
             }
@@ -67,6 +78,7 @@ internal class DikcizThemeStore(
                 themes, dynamicThemesFor(context),
             ),
             rejectedThemeCount,
+            rejectedThemes,
         )
     }
 

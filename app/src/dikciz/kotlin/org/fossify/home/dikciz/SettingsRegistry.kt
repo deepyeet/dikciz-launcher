@@ -323,6 +323,15 @@ internal object SettingsRegistry {
             "drawer.searchHidden",
         ),
         SettingsRow(
+            id = "settings:item:search-providers",
+            screen = SettingsScreenId.SEARCH_PREDICTIONS,
+            section = R.string.dikciz_settings_section_search,
+            title = R.string.dikciz_settings_search_providers,
+            summary = R.string.dikciz_settings_search_providers_subtitle,
+            kind = RowKind.CHOICE,
+            configKey = "searchProviders.providers",
+        ),
+        SettingsRow(
             id = "settings:item:usage-access",
             screen = SettingsScreenId.SEARCH_PREDICTIONS,
             section = R.string.dikciz_settings_section_search,
@@ -645,6 +654,24 @@ internal object SettingsRegistry {
             kind = RowKind.CHOICE,
             configKey = "chrome.dockCount",
         ),
+        SettingsRow(
+            id = "settings:item:dock-height",
+            screen = SettingsScreenId.GESTURES_DOCK,
+            section = R.string.dikciz_settings_section_dock,
+            title = R.string.dikciz_settings_dock_height,
+            summary = R.string.dikciz_settings_dock_height_subtitle,
+            kind = RowKind.CHOICE,
+            configKey = "chrome.dockHeightDp",
+        ),
+        SettingsRow(
+            id = "settings:item:shortcut-row",
+            screen = SettingsScreenId.GESTURES_DOCK,
+            section = R.string.dikciz_settings_section_dock,
+            title = R.string.dikciz_settings_shortcut_row,
+            summary = R.string.dikciz_settings_shortcut_row_subtitle,
+            kind = RowKind.CHOICE,
+            configKey = "chrome.chromeShortcuts",
+        ),
         switchRow(
             "settings:dock-show-reasons",
             SettingsScreenId.GESTURES_DOCK,
@@ -670,7 +697,7 @@ internal object SettingsRegistry {
             "frecency.dockVariableSlotEnabled",
         ),
 
-        // Apps (two-row group: no section heading).
+        // Apps.
         dialogRow(
             "settings:hidden-apps", SettingsScreenId.APPS,
             null,
@@ -683,6 +710,24 @@ internal object SettingsRegistry {
             R.string.dikciz_settings_row_archived,
             R.string.dikciz_settings_archived_apps_subtitle,
         ),
+        SettingsRow(
+            id = "settings:item:categories",
+            screen = SettingsScreenId.APPS,
+            section = null,
+            title = R.string.dikciz_settings_categories,
+            summary = R.string.dikciz_settings_categories_subtitle,
+            kind = RowKind.CHOICE,
+            configKey = "categories.categories",
+        ),
+        SettingsRow(
+            id = "settings:item:app-names",
+            screen = SettingsScreenId.APPS,
+            section = null,
+            title = R.string.dikciz_settings_app_names,
+            summary = R.string.dikciz_settings_app_names_subtitle,
+            kind = RowKind.CHOICE,
+            configKey = "appNames",
+        ),
 
         // Backup (no heading repeating its only row).
         dialogRow(
@@ -693,14 +738,16 @@ internal object SettingsRegistry {
             guarded = true,
         ),
 
-        // Power and automation. The automation-access dialog
-        // keeps its grant buttons; rows below open the same
-        // dialogs its buttons open today.
+        // Power and automation. Device access and automation access
+        // share ONE list (PL-7): settings:automation is the single
+        // rendered entrance, while settings:item:device-access and
+        // settings:automation:full-access remain registered for ST-5
+        // and open the same Access list.
         dialogRow(
             "settings:automation", SettingsScreenId.POWER_AUTOMATION,
-            R.string.dikciz_settings_section_access,
-            R.string.dikciz_settings_row_automation_access,
-            R.string.dikciz_settings_row_automation_access_subtitle,
+            null,
+            R.string.dikciz_settings_access_title,
+            R.string.dikciz_settings_access_subtitle,
             guarded = true,
         ),
         dialogRow(
@@ -710,6 +757,7 @@ internal object SettingsRegistry {
             R.string.dikciz_automation_full_access_setup,
             R.string.dikciz_settings_full_access_subtitle,
             guarded = true,
+            rendered = false,
         ),
         dialogRow(
             "settings:item:device-access",
@@ -718,6 +766,16 @@ internal object SettingsRegistry {
             R.string.dikciz_settings_row_device_access,
             R.string.dikciz_settings_row_device_access_subtitle,
             guarded = true,
+            rendered = false,
+        ),
+        SettingsRow(
+            id = "settings:item:profiles",
+            screen = SettingsScreenId.POWER_AUTOMATION,
+            section = R.string.dikciz_settings_section_automation,
+            title = R.string.dikciz_settings_profiles,
+            summary = R.string.dikciz_settings_profiles_subtitle,
+            kind = RowKind.CHOICE,
+            configKey = "profiles.activeProfileId",
         ),
         dialogRow(
             "settings:automation:remote-auth",
@@ -795,6 +853,16 @@ internal object SettingsRegistry {
             R.string.dikciz_settings_section_diagnostics,
             R.string.dikciz_settings_logging,
             R.string.dikciz_settings_row_logging_subtitle,
+        ),
+        SettingsRow(
+            id = "settings:item:limits",
+            screen = SettingsScreenId.POWER_AUTOMATION,
+            section = R.string.dikciz_settings_section_diagnostics,
+            title = R.string.dikciz_settings_limits,
+            summary = R.string.dikciz_settings_limits_subtitle,
+            kind = RowKind.CHOICE,
+            guarded = true,
+            configKey = "limits",
         ),
         dialogRow(
             "settings:safe-mode", SettingsScreenId.POWER_AUTOMATION,

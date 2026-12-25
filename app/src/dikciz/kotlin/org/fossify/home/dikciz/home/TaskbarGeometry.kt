@@ -10,8 +10,9 @@ import org.fossify.home.dikciz.DikcizChromeConfiguration
 import org.fossify.home.dikciz.DikcizHomeActivity
 import org.fossify.home.dikciz.DikcizLauncherControlView
 import org.fossify.home.dikciz.overlayHostOrNull
-import org.fossify.home.dikciz.ui.UiButton
-import org.fossify.home.dikciz.ui.UiButtonKind
+import org.fossify.home.dikciz.ui.UiIcon
+import org.fossify.home.dikciz.ui.UiRow
+import org.fossify.home.dikciz.ui.UiRowTrailing
 import org.fossify.home.dikciz.ui.UiSize
 import org.fossify.home.dikciz.ui.overlay.UiOverlayHost
 import org.fossify.home.dikciz.ui.overlay.UiSheet
@@ -150,7 +151,11 @@ internal object ShortcutRowLayout {
     }
 }
 
-/** PL-5.6 overflow sheet opened by the shortcut row's "More" button. */
+/**
+ * PL-5.6 / N7 overflow sheet opened by the shortcut row's "More" button:
+ * kit [UiRow] rows with leading glyph, right-end [UiRowTrailing.Switch] for
+ * toggles, and [UiRowTrailing.Nothing] for immediate actions.
+ */
 internal fun DikcizHomeActivity.showShortcutOverflowSheet(
     hidden: List<DikcizLauncherControlView.Entry>,
 ) {
@@ -159,40 +164,48 @@ internal fun DikcizHomeActivity.showShortcutOverflowSheet(
     var entryRef: UiOverlayHost.Entry? = null
     val column = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER_HORIZONTAL
-        val pad = uiDp(UiSize.SCREEN_MARGIN_DP)
-        setPadding(pad, uiDp(UiSize.spacingDp[1]), pad, uiDp(UiSize.spacingDp[1]))
+        setPadding(0, uiDp(UiSize.spacingDp[0]), 0, uiDp(UiSize.spacingDp[1]))
     }
     hidden.forEach { shortcut ->
-        val stateSuffix = when (shortcut.toggleOn) {
-            true -> " · " + getString(R.string.dikciz_toggle_state_on)
-            false -> " · " + getString(R.string.dikciz_toggle_state_off)
-            null -> ""
-        }
-        val button = UiButton.create(
-            this,
-            shortcut.label + stateSuffix,
-            if (shortcut.toggleOn == true) UiButtonKind.Filled else UiButtonKind.Quiet,
-        ) {
-            entryRef?.let { host.dismiss(it) }
-            shortcut.onSelected()
-        }
+        val isToggle = shortcut.toggleOn != null
+        val row = UiRow(this).configure(
+            title = shortcut.label,
+            icon = if (shortcut.icon == null) UiIcon.Apps else null,
+            iconDrawable = shortcut.icon,
+            iconSizeDp = UiSize.LINE_ICON_DP,
+            trailing = if (isToggle) UiRowTrailing.Switch else UiRowTrailing.Nothing,
+            switchChecked = shortcut.toggleOn == true,
+            onClick = if (isToggle) {
+                null
+            } else {
+                {
+                    entryRef?.let { host.dismiss(it) }
+                    shortcut.onSelected()
+                }
+            },
+            onSwitchChanged = if (isToggle) {
+                {
+                    entryRef?.let { host.dismiss(it) }
+                    shortcut.onSelected()
+                }
+            } else {
+                null
+            },
+        )
         shortcut.onLongPressed?.let { longPress ->
-            button.isLongClickable = true
-            button.setOnLongClickListener {
+            row.isLongClickable = true
+            row.setOnLongClickListener {
                 entryRef?.let { host.dismiss(it) }
-                longPress(button)
+                longPress(row)
                 true
             }
         }
         column.addView(
-            button,
+            row,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply {
-                bottomMargin = uiDp(UiSize.spacingDp[1])
-            },
+            ),
         )
     }
     entryRef = UiSheet.show(

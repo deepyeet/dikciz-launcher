@@ -66,6 +66,11 @@ internal fun DikcizHomeActivity.showThemePicker(
     settingsBack: SettingsBack = SettingsBack.Clear,
     onDismiss: () -> Unit = {},
 ) {
+    if (overlayHostOrNull() != null) {
+        showThemeChoiceSheet(onDismiss = onDismiss)
+        return
+    }
+    // Fallback outside overlay host (e.g. standalone walkthrough).
     val configuration = homeConfiguration ?: return
     val catalog = try {
         dikcizThemeStore.loadCatalog()
@@ -77,65 +82,24 @@ internal fun DikcizHomeActivity.showThemePicker(
         DikcizMessages.show(this, R.string.dikciz_theme_catalogue_unavailable, long = true)
         return
     }
-    val themeState = configuration.themeState(catalog)
-    dikcizLogger.info(
-        EVENT_THEME_CATALOGUE_LOADED,
-        mapOf(
-            FIELD_THEME_COUNT to catalog.themes.size,
-            FIELD_REJECTED_THEME_COUNT to catalog.rejectedThemeCount,
-            FIELD_THEME_STATE to themeState.persistedValue,
-        ),
-    )
-    if (catalog.rejectedThemeCount > NO_REJECTED_THEMES) {
-        dikcizLogger.warn(
-            EVENT_THEME_CATALOGUE_REJECTED,
-            mapOf(FIELD_REJECTED_THEME_COUNT to catalog.rejectedThemeCount),
-        )
-    }
     val form = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
-        addView(createSettingsSectionHeading(getString(R.string.dikciz_theme_current_title)))
-        addView(TextView(this@showThemePicker).apply {
-            text = themeSelectionDescription(configuration, catalog)
-            contentDescription = text
-        })
-        addView(createSettingsSectionHeading(getString(R.string.dikciz_theme_available_title)))
-    }
-    if (catalog.themes.isEmpty()) {
-        form.addView(TextView(this).apply {
-            text = getString(R.string.dikciz_theme_none_available)
-            contentDescription = text
-        })
     }
     lateinit var dialog: AlertDialog
     catalog.themes.forEach { theme ->
-        form.addView(Button(this).apply {
-            text = theme.title
-            contentDescription = getString(R.string.dikciz_theme_apply_description, theme.title)
-            setOnClickListener {
+        form.addView(
+            org.fossify.home.dikciz.ui.UiButton.create(
+                this,
+                theme.title,
+                org.fossify.home.dikciz.ui.UiButtonKind.Quiet,
+            ) {
                 val didApply = withSettingsBackPreserved {
                     updateConfiguration { current -> current.applyTheme(theme) }
                 }
-                if (!didApply) {
-                    dikcizLogger.warn(
-                        EVENT_THEME_APPLY_REJECTED,
-                        mapOf(FIELD_THEME_ID to theme.id),
-                    )
-                    return@setOnClickListener
-                }
-                dikcizLogger.info(
-                    EVENT_THEME_APPLIED,
-                    mapOf(
-                        FIELD_THEME_ID to theme.id,
-                        FIELD_PAGE_COUNT to configuration.pages.size,
-                        FIELD_WIDGET_COUNT to configuration.themeWidgetCount(),
-                    ),
-                )
-                if (!popSettingsBack()) dialog.dismiss()
-            }
-            registerAutomationView(themeSemanticID(theme.id), this)
-        })
+                if (didApply && !popSettingsBack()) dialog.dismiss()
+            }.also { registerAutomationView(themeSemanticID(theme.id), it) },
+        )
     }
     dialog = DikcizDialogs.builder(this)
         .setTitle(R.string.dikciz_theme_picker_title)
@@ -217,58 +181,43 @@ internal fun DikcizHomeActivity.showAppearanceModePicker(
     val configuration = homeConfiguration ?: return
     val modes = listOf(
         org.fossify.home.dikciz.ui.UiMode.Light to
-            R.string.dikciz_settings_appearance_mode_light,
+            getString(R.string.dikciz_settings_appearance_mode_light),
         org.fossify.home.dikciz.ui.UiMode.Dark to
-            R.string.dikciz_settings_appearance_mode_dark,
+            getString(R.string.dikciz_settings_appearance_mode_dark),
         org.fossify.home.dikciz.ui.UiMode.System to
-            R.string.dikciz_settings_appearance_mode_system,
+            getString(R.string.dikciz_settings_appearance_mode_system),
     )
     val marked = org.fossify.home.dikciz.ui.UiTheme.markedMode(
         mode = configuration.appearance.mode,
         dark = org.fossify.home.dikciz.ui.UiTheme.current.dark,
     )
-    val choice = org.fossify.home.dikciz.ui.UiChoice(this).configure(
-        options = modes.map { getString(it.second) },
-        selected = setOf(modes.indexOfFirst { it.first == marked }),
-        multiple = false,
-        onChosen = { index ->
-            val mode = modes[index].first
-            withSettingsBackPreserved {
-                updateConfiguration { current ->
-                    current.copy(
-                        appearance = current.appearance.copy(
-                            mode = mode,
-                        ),
-                    )
-                }
-            }
-            if (!popSettingsBack()) activeDialog?.dismiss()
-        },
-    )
-    val dialog = DikcizDialogs.builder(this)
-        .setTitle(R.string.dikciz_settings_appearance_mode)
-        .setView(choice)
-        .setNegativeButton(R.string.dikciz_dialog_close, null)
-        .create()
-    showActiveDialog(dialog, settingsBack = settingsBack)
+    showKitChoiceSheet(
+        title = getString(R.string.dikciz_settings_appearance_mode),
+        options = modes,
+        current = marked,
+        sampleView = modeSampleView(),
+        settingsBack = settingsBack,
+    ) { mode ->
+        updateConfiguration { current ->
+            current.copy(appearance = current.appearance.copy(mode = mode))
+        }
+    }
 }
 
 /** PL-3.3 icon size picker (40/48/56 dp, plan 1.4). */
 internal fun DikcizHomeActivity.showIconSizePicker(
     settingsBack: SettingsBack = SettingsBack.Clear,
 ) {
-    showAppearanceChoice(
-        titleResource = R.string.dikciz_settings_icon_size,
+    val current = homeConfiguration?.appearance?.iconSize ?: IconSize.Standard
+    showKitChoiceSheet(
+        title = getString(R.string.dikciz_settings_icon_size),
         options = listOf(
-            IconSize.Small to
-                R.string.dikciz_settings_icon_size_small,
-            IconSize.Standard to
-                R.string.dikciz_settings_icon_size_standard,
-            IconSize.Large to
-                R.string.dikciz_settings_icon_size_large,
+            IconSize.Small to getString(R.string.dikciz_settings_icon_size_small),
+            IconSize.Standard to getString(R.string.dikciz_settings_icon_size_standard),
+            IconSize.Large to getString(R.string.dikciz_settings_icon_size_large),
         ),
-        current = homeConfiguration?.appearance?.iconSize
-            ?: IconSize.Standard,
+        current = current,
+        sampleView = iconSizeSampleView(current),
         settingsBack = settingsBack,
     ) { size ->
         updateConfiguration {
@@ -281,20 +230,17 @@ internal fun DikcizHomeActivity.showIconSizePicker(
 internal fun DikcizHomeActivity.showIconShapePicker(
     settingsBack: SettingsBack = SettingsBack.Clear,
 ) {
-    showAppearanceChoice(
-        titleResource = R.string.dikciz_settings_icon_shape,
+    val current = homeConfiguration?.appearance?.iconShape ?: IconShape.System
+    showKitChoiceSheet(
+        title = getString(R.string.dikciz_settings_icon_shape),
         options = listOf(
-            IconShape.System to
-                R.string.dikciz_settings_icon_shape_system,
-            IconShape.Circle to
-                R.string.dikciz_settings_icon_shape_circle,
-            IconShape.RoundedSquare to
-                R.string.dikciz_settings_icon_shape_rounded,
-            IconShape.Square to
-                R.string.dikciz_settings_icon_shape_square,
+            IconShape.System to getString(R.string.dikciz_settings_icon_shape_system),
+            IconShape.Circle to getString(R.string.dikciz_settings_icon_shape_circle),
+            IconShape.RoundedSquare to getString(R.string.dikciz_settings_icon_shape_rounded),
+            IconShape.Square to getString(R.string.dikciz_settings_icon_shape_square),
         ),
-        current = homeConfiguration?.appearance?.iconShape
-            ?: IconShape.System,
+        current = current,
+        sampleView = iconShapeSampleView(current),
         settingsBack = settingsBack,
     ) { shape ->
         updateConfiguration {
@@ -307,11 +253,11 @@ internal fun DikcizHomeActivity.showIconShapePicker(
 internal fun DikcizHomeActivity.showLabelLinesPicker(
     settingsBack: SettingsBack = SettingsBack.Clear,
 ) {
-    showAppearanceChoice(
-        titleResource = R.string.dikciz_settings_label_lines,
+    showKitChoiceSheet(
+        title = getString(R.string.dikciz_settings_label_lines),
         options = listOf(
-            1 to R.string.dikciz_settings_label_lines_one,
-            2 to R.string.dikciz_settings_label_lines_two,
+            1 to getString(R.string.dikciz_settings_label_lines_one),
+            2 to getString(R.string.dikciz_settings_label_lines_two),
         ),
         current = homeConfiguration?.appearance?.labelLines ?: 2,
         settingsBack = settingsBack,
@@ -326,26 +272,25 @@ internal fun DikcizHomeActivity.showLabelLinesPicker(
 internal fun DikcizHomeActivity.showPageDotsPicker(
     settingsBack: SettingsBack = SettingsBack.Clear,
 ) {
-    val current = homeConfiguration?.chrome?.pageIndicatorMode
-        ?: DikcizChromeConfiguration().pageIndicatorMode
-    showAppearanceChoice(
-        titleResource = R.string.dikciz_settings_page_dots,
+    val current = PageDotsChoice.of(
+        homeConfiguration?.chrome?.pageIndicatorMode
+            ?: DikcizChromeConfiguration().pageIndicatorMode,
+    )
+    showKitChoiceSheet(
+        title = getString(R.string.dikciz_settings_page_dots),
         options = listOf(
-            PageDotsChoice.Always to
-                R.string.dikciz_settings_page_dots_always,
-            PageDotsChoice.WhileMoving to
-                R.string.dikciz_settings_page_dots_moving,
-            PageDotsChoice.Off to
-                R.string.dikciz_settings_page_dots_off,
+            PageDotsChoice.Always to getString(R.string.dikciz_settings_page_dots_always),
+            PageDotsChoice.WhileMoving to getString(R.string.dikciz_settings_page_dots_moving),
+            PageDotsChoice.Off to getString(R.string.dikciz_settings_page_dots_off),
         ),
-        current = PageDotsChoice.of(current),
+        current = current,
+        sampleView = pageDotsSampleView(current),
         settingsBack = settingsBack,
     ) { choice ->
         updateConfiguration {
             it.copy(
                 chrome = it.chrome.copy(
-                    pageIndicatorMode =
-                        choice.modeFrom(it.chrome.pageIndicatorMode),
+                    pageIndicatorMode = choice.modeFrom(it.chrome.pageIndicatorMode),
                 ),
             )
         }
@@ -356,13 +301,13 @@ internal fun DikcizHomeActivity.showPageDotsPicker(
 internal fun DikcizHomeActivity.showDrawerLayoutPicker(
     settingsBack: SettingsBack = SettingsBack.Clear,
 ) {
-    showAppearanceChoice(
-        titleResource = R.string.dikciz_settings_drawer_layout,
+    showKitChoiceSheet(
+        title = getString(R.string.dikciz_settings_drawer_layout),
         options = listOf(
             org.fossify.home.dikciz.drawer.DrawerLayoutMode.Grid to
-                R.string.dikciz_settings_drawer_layout_grid,
+                getString(R.string.dikciz_settings_drawer_layout_grid),
             org.fossify.home.dikciz.drawer.DrawerLayoutMode.List to
-                R.string.dikciz_settings_drawer_layout_list,
+                getString(R.string.dikciz_settings_drawer_layout_list),
         ),
         current = homeConfiguration?.drawer?.layout
             ?: org.fossify.home.dikciz.drawer.DrawerLayoutMode.Grid,
@@ -372,30 +317,6 @@ internal fun DikcizHomeActivity.showDrawerLayoutPicker(
             it.copy(drawer = it.drawer.copy(layout = layout))
         }
     }
-}
-
-private fun <T> DikcizHomeActivity.showAppearanceChoice(
-    titleResource: Int,
-    options: List<Pair<T, Int>>,
-    current: T,
-    settingsBack: SettingsBack,
-    onPick: (T) -> Unit,
-) {
-    val choice = org.fossify.home.dikciz.ui.UiChoice(this).configure(
-        options = options.map { getString(it.second) },
-        selected = setOf(options.indexOfFirst { it.first == current }),
-        multiple = false,
-        onChosen = { index ->
-            withSettingsBackPreserved { onPick(options[index].first) }
-            if (!popSettingsBack()) activeDialog?.dismiss()
-        },
-    )
-    val dialog = DikcizDialogs.builder(this)
-        .setTitle(titleResource)
-        .setView(choice)
-        .setNegativeButton(R.string.dikciz_dialog_close, null)
-        .create()
-    showActiveDialog(dialog, settingsBack = settingsBack)
 }
 
 /**

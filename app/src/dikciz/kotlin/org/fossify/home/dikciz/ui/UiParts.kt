@@ -454,3 +454,202 @@ internal class UiField(context: Context) : LinearLayout(context) {
         const val EMPHASIS_STROKE_DP = 2
     }
 }
+
+/**
+ * Kit number stepper (plan 7.3): label + unit + limits + +/−,
+ * never a bare number field. Supports an optional live helper note
+ * (e.g. "<n> fit on this screen" for dockCount).
+ */
+internal class UiNumberStepper(context: Context) : LinearLayout(context) {
+    private val labelView = TextView(context)
+    private val limitsView = TextView(context)
+    private val noteView = TextView(context)
+    private val valueView = TextView(context)
+    internal val minusButton = android.widget.FrameLayout(context)
+    internal val plusButton = android.widget.FrameLayout(context)
+    private var currentValue: Int = 0
+    private var minValue: Int = 0
+    private var maxValue: Int = 100
+    private var stepSize: Int = 1
+    private var unitLabel: String = ""
+    private var labelText: CharSequence = ""
+    private var noteProvider: ((Int) -> CharSequence?)? = null
+    private var onChanged: ((Int) -> Unit)? = null
+
+    val value: Int
+        get() = currentValue
+
+    init {
+        orientation = VERTICAL
+        val hPad = uiDp(UiSize.SCREEN_MARGIN_DP)
+        val vPad = uiDp(UiSize.spacingDp[2])
+        setPadding(hPad, vPad, hPad, vPad)
+    }
+
+    fun configure(
+        label: CharSequence,
+        value: Int,
+        min: Int,
+        max: Int,
+        step: Int = 1,
+        unit: String = "",
+        limitsText: CharSequence? = null,
+        noteProvider: ((Int) -> CharSequence?)? = null,
+        onValueChanged: (Int) -> Unit = {},
+    ): UiNumberStepper {
+        removeAllViews()
+        this.labelText = label
+        this.minValue = min
+        this.maxValue = max
+        this.stepSize = step.coerceAtLeast(1)
+        this.unitLabel = unit
+        this.currentValue = value.coerceIn(min, max)
+        this.noteProvider = noteProvider
+        this.onChanged = onValueChanged
+
+        val palette = UiTheme.current
+        val headerRow = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val textCol = LinearLayout(context).apply {
+            orientation = VERTICAL
+            layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
+        }
+        labelView.apply {
+            text = label
+            applyUiType(UiTypeRole.Row, color = palette.onSurface)
+            maxLines = Int.MAX_VALUE
+            ellipsize = null
+        }
+        textCol.addView(labelView)
+        val resolvedLimits = limitsText ?: buildString {
+            append(min)
+            append("–")
+            append(max)
+            if (unit.isNotEmpty()) {
+                append(' ')
+                append(unit)
+            }
+        }
+        limitsView.apply {
+            text = resolvedLimits
+            applyUiType(UiTypeRole.Body, color = palette.onSurfaceMuted)
+            maxLines = Int.MAX_VALUE
+            ellipsize = null
+        }
+        textCol.addView(limitsView)
+        headerRow.addView(textCol)
+
+        val touchPx = uiDp(UiSize.TOUCH_TARGET_DP)
+        minusButton.apply {
+            removeAllViews()
+            isClickable = true
+            isFocusable = true
+            ensureTouchTarget()
+            background = uiIconButtonDrawable()
+            contentDescription = "Decrease $label"
+            addView(
+                UiIcon.Remove.imageView(context, tint = palette.onSurface),
+                android.widget.FrameLayout.LayoutParams(
+                    uiDp(UiSize.LINE_ICON_DP),
+                    uiDp(UiSize.LINE_ICON_DP),
+                    Gravity.CENTER,
+                ),
+            )
+            setOnClickListener { stepBy(-stepSize) }
+        }
+        plusButton.apply {
+            removeAllViews()
+            isClickable = true
+            isFocusable = true
+            ensureTouchTarget()
+            background = uiIconButtonDrawable()
+            contentDescription = "Increase $label"
+            addView(
+                UiIcon.Add.imageView(context, tint = palette.onSurface),
+                android.widget.FrameLayout.LayoutParams(
+                    uiDp(UiSize.LINE_ICON_DP),
+                    uiDp(UiSize.LINE_ICON_DP),
+                    Gravity.CENTER,
+                ),
+            )
+            setOnClickListener { stepBy(stepSize) }
+        }
+        valueView.apply {
+            applyUiType(UiTypeRole.Row, color = palette.onSurface)
+            gravity = Gravity.CENTER
+            minWidth = uiDp(64)
+            setPadding(uiDp(UiSize.spacingDp[1]), 0, uiDp(UiSize.spacingDp[1]), 0)
+        }
+        headerRow.addView(minusButton, LayoutParams(touchPx, touchPx))
+        headerRow.addView(
+            valueView,
+            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT),
+        )
+        headerRow.addView(plusButton, LayoutParams(touchPx, touchPx))
+        addView(
+            headerRow,
+            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT),
+        )
+
+        noteView.apply {
+            applyUiType(UiTypeRole.Body, color = palette.accent)
+            maxLines = Int.MAX_VALUE
+            ellipsize = null
+            layoutParams = LayoutParams(
+                LayoutParams.MATCH_PARENT,
+                LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = uiDp(UiSize.spacingDp[0]) }
+        }
+        addView(noteView)
+        refreshState()
+        return this
+    }
+
+    fun setValue(next: Int) {
+        val clamped = next.coerceIn(minValue, maxValue)
+        if (clamped == currentValue) return
+        currentValue = clamped
+        refreshState()
+        onChanged?.invoke(currentValue)
+    }
+
+    private fun stepBy(delta: Int) {
+        val next = (currentValue + delta).coerceIn(minValue, maxValue)
+        if (next == currentValue) return
+        currentValue = next
+        UiHaptics.perform(this, UiHaptic.Step)
+        refreshState()
+        onChanged?.invoke(currentValue)
+    }
+
+    private fun refreshState() {
+        val formatted = if (unitLabel.isNotEmpty()) {
+            "$currentValue $unitLabel"
+        } else {
+            currentValue.toString()
+        }
+        valueView.text = formatted
+        valueView.contentDescription = "$labelText: $formatted"
+        val canDec = currentValue > minValue
+        val canInc = currentValue < maxValue
+        minusButton.isEnabled = canDec
+        minusButton.alpha = if (canDec) 1f else DISABLED_ALPHA
+        plusButton.isEnabled = canInc
+        plusButton.alpha = if (canInc) 1f else DISABLED_ALPHA
+        val note = noteProvider?.invoke(currentValue)
+        if (note.isNullOrBlank()) {
+            noteView.text = ""
+            noteView.visibility = GONE
+        } else {
+            noteView.text = note
+            noteView.contentDescription = note
+            noteView.visibility = VISIBLE
+        }
+    }
+
+    private companion object {
+        const val DISABLED_ALPHA = 0.38f
+    }
+}

@@ -187,6 +187,11 @@ internal class FrecencySettingsHost(
         activity.publishAutomationUIRendered()
     }
 
+    /** Re-render the current screen body if the host is open. */
+    internal fun refreshIfOpen() {
+        if (isOpen) renderBody()
+    }
+
     /** The page outlives a light/dark switch: paint it again. */
     fun applyPalette() {
         val page = rootView ?: return
@@ -283,6 +288,13 @@ internal class FrecencySettingsHost(
         navigateTo(row.screen)
         return when {
             row.kind == RowKind.INFO -> RowResult.Navigated
+            !row.rendered && rowId == "settings:item:device-access" -> {
+                openRowDialog(
+                    SettingsRegistry.byId("settings:automation")
+                        ?: return RowResult.NotFound,
+                )
+                RowResult.Activated
+            }
             !row.rendered && rowId.startsWith("settings:automation:") -> {
                 openRowDialog(
                     SettingsRegistry.byId("settings:automation")
@@ -313,7 +325,8 @@ internal class FrecencySettingsHost(
         }
         navigateTo(row.screen)
         if (!row.rendered &&
-            rowId.startsWith("settings:automation:")
+            (rowId.startsWith("settings:automation:") ||
+                rowId == "settings:item:device-access")
         ) {
             SettingsRegistry.byId("settings:automation")
                 ?.let { openRowDialog(it) }
@@ -1067,6 +1080,28 @@ internal class FrecencySettingsHost(
             configuration,
         )
         "settings:item:dock-count" -> configuration.chrome.dockCount.toString()
+        "settings:item:dock-height" -> activity.getString(
+            R.string.dikciz_settings_dock_height_value,
+            configuration.chrome.dockHeightDp,
+        )
+        "settings:item:shortcut-row" -> activity.getString(
+            R.string.dikciz_settings_shortcut_row_count,
+            configuration.chrome.chromeShortcuts.size,
+        )
+        "settings:item:search-providers" -> activity.getString(
+            R.string.dikciz_settings_search_providers_count,
+            configuration.searchProviders.providers.count { it.enabled },
+        )
+        "settings:item:categories" -> activity.getString(
+            R.string.dikciz_settings_categories_count,
+            DikcizCategories.effective(configuration).size,
+        )
+        "settings:item:app-names" -> activity.getString(
+            R.string.dikciz_settings_app_names_count,
+            configuration.appNames.size,
+        )
+        "settings:item:profiles" ->
+            DikcizProfiles.activeProfile(configuration).title
         "settings:item:page-dots" -> activity.getString(
             when (
                 org.fossify.home.dikciz.home.PageDotsChoice.of(
@@ -1163,6 +1198,10 @@ internal class FrecencySettingsHost(
                 }
                 if (profileTitle.isNullOrBlank()) base else "$base: $profileTitle"
             }
+            DikcizGestureActionKind.ActivateContextMode -> {
+                val modeId = action.modeId
+                if (modeId.isNullOrBlank()) base else "$base: $modeId"
+            }
             else -> base
         }
     }
@@ -1179,10 +1218,18 @@ internal class FrecencySettingsHost(
                         override.title,
                     )
                 } ?: row.summary?.let { activity.getString(it) }
-        "settings:item:dock-count" -> activity.getString(
-            R.string.dikciz_settings_dock_count_subtitle,
-            configuration.chrome.dockCount,
-        )
+        "settings:item:dock-count" -> {
+            val base = activity.getString(
+                R.string.dikciz_settings_dock_count_subtitle,
+                configuration.chrome.dockCount,
+            )
+            val fitCount = activity.taskbarFitCount()
+            val note = activity.dockCountFitNote(
+                configuration.chrome.dockCount,
+                fitCount,
+            )
+            if (note != null) "$base · $note" else base
+        }
         "settings:item:usage-access" -> activity.getString(
             if (activity.usageAccessGranted()) {
                 R.string.dikciz_settings_usage_access_granted
@@ -1450,7 +1497,7 @@ internal class FrecencySettingsHost(
             "settings:item:grid" -> focusRow("settings:save-page-grid")
             "settings:item:lock-layout" -> {
                 val page = activity.homeConfiguration?.selectedPage()
-                if (page != null) activity.showWidgetLocksDialog(page)
+                if (page != null) activity.showLockLayoutSheet(page)
             }
             "settings:themes" -> activity.showThemePicker(back)
             "settings:item:appearance-mode" ->
@@ -1466,6 +1513,8 @@ internal class FrecencySettingsHost(
                 activity.showPageDotsPicker(back)
             "settings:item:drawer-layout" ->
                 activity.showDrawerLayoutPicker(back)
+            "settings:item:search-providers" ->
+                activity.showSearchProvidersSheet()
             "settings:appearance:widget" ->
                 activity.showDefaultAppearanceDialog(
                     AppearanceDefaultScope.Widget, back,
@@ -1477,12 +1526,18 @@ internal class FrecencySettingsHost(
                 activity.showHiddenAppsDialog(back)
             "settings:archived-apps" ->
                 activity.showArchivedAppsDialog(back)
+            "settings:item:categories" ->
+                activity.showCategoriesSheet()
+            "settings:item:app-names" ->
+                activity.showOwnNamesSheet()
             "settings:backups" -> openBackup(back)
-            "settings:automation" ->
-                activity.showAutomationSettings(back)
-            "settings:automation:full-access",
+            "settings:automation",
             "settings:item:device-access",
-            -> activity.showFullDeviceAccessSetup()
+            -> activity.showAutomationSettings(back)
+            "settings:automation:full-access" ->
+                activity.showFullDeviceAccessSetup()
+            "settings:item:profiles" ->
+                activity.showProfilesSheet()
             "settings:automation:remote-auth" ->
                 activity.showRemoteAccessAuthSettings(back)
             "settings:automation:control-ports" ->
@@ -1506,12 +1561,16 @@ internal class FrecencySettingsHost(
             "settings:lifecycle" ->
                 activity.showLifecycleSettings(back)
             "settings:logging" -> activity.showLoggingSettings(back)
+            "settings:item:limits" -> activity.showLimitsSheet()
             "settings:reset" -> activity.showResetConfirmation(back)
             "settings:safe-mode" -> confirmSafeMode()
             "settings:item:usage-access" -> activity.startActivity(
                 Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS),
             )
-            "settings:item:dock-count" -> showDockCountChooser()
+            "settings:item:dock-count" -> activity.showDockCountSheet()
+            "settings:item:dock-height" -> activity.showDockHeightSheet()
+            "settings:item:shortcut-row" ->
+                activity.showShortcutRowKitSheet(focusedIndex = null)
             "settings:item:undo" -> confirmUndo()
             "settings:item:reset-learned" -> confirmResetLearned()
             "settings:item:signing-cert" -> copySigningCert()
@@ -1521,8 +1580,13 @@ internal class FrecencySettingsHost(
             )
             "settings:item:licenses" -> showLicenses()
             "settings:item:crash-report" -> showCrashReport()
-            else -> gestureFor(row.id)?.let { showGestureChooser(it) }
-                ?: Unit
+            else -> gestureFor(row.id)?.let { gesture ->
+                activity.showGestureChoiceSheet(
+                    gesture = gesture,
+                    title = activity.getString(row.title),
+                    labelForKind = ::gestureActionLabel,
+                )
+            } ?: Unit
         }
     }
 
@@ -2150,99 +2214,6 @@ internal class FrecencySettingsHost(
         showHostDialog(dialog, DikcizButtonRole.Destructive)
     }
 
-    private fun showGestureChooser(gesture: DikcizGesture) {
-        val configuration = activity.homeConfiguration ?: return
-        val current = configuration.gestures.mapping(gesture)
-        val selectable = listOf(
-            DikcizGestureActionKind.None,
-            DikcizGestureActionKind.OpenDrawer,
-            DikcizGestureActionKind.OpenSearch,
-        )
-        val needsSetup = DikcizGestureActionKind.entries
-            .filter { it !in selectable }
-        val labels = (selectable.map { gestureActionLabel(it) } +
-            needsSetup.map {
-                activity.getString(
-                    R.string.dikciz_settings_gesture_needs_setup,
-                    gestureActionLabel(it),
-                )
-            }).toTypedArray()
-        DikcizDialogs.builder(activity)
-            .setTitle(
-                activity.getString(
-                    when (gesture) {
-                        DikcizGesture.SwipeUp ->
-                            R.string.dikciz_settings_gesture_swipe_up
-                        DikcizGesture.SwipeDown ->
-                            R.string.dikciz_settings_gesture_swipe_down
-                        DikcizGesture.SwipeLeft ->
-                            R.string.dikciz_settings_gesture_swipe_left
-                        DikcizGesture.SwipeRight ->
-                            R.string.dikciz_settings_gesture_swipe_right
-                        DikcizGesture.DoubleTapEmpty ->
-                            R.string.dikciz_settings_gesture_double_tap
-                        DikcizGesture.LongPressEmpty ->
-                            R.string.dikciz_settings_gesture_long_press
-                        DikcizGesture.TwoFingerSwipeUp ->
-                            R.string.dikciz_settings_gesture_two_finger_up
-                        DikcizGesture.TwoFingerSwipeDown ->
-                            R.string.dikciz_settings_gesture_two_finger_down
-                    },
-                ),
-            )
-            .setItems(labels) { _, which ->
-                if (which < selectable.size) {
-                    val kind = selectable[which]
-                    activity.updateConfiguration { config ->
-                        val mappings = config.gestures.mappings.toMutableMap()
-                        if (kind == DikcizGestureActionKind.None &&
-                            gesture != DikcizGesture.SwipeUp
-                        ) {
-                            mappings.remove(gesture)
-                        } else {
-                            mappings[gesture] = DikcizGestureMapping(
-                                DikcizGestureAction(kind),
-                                edgeOnly = current.edgeOnly,
-                            )
-                        }
-                        val updated = DikcizGesturesConfiguration(mappings)
-                        DikcizGesturesCodec.validate(updated, "settings.gestures")
-                        config.copy(gestures = updated)
-                    }
-                    render()
-                }
-            }
-            .create()
-            .also { showHostDialog(it) }
-    }
-
-    private fun showDockCountChooser() {
-        val configuration = activity.homeConfiguration ?: return
-        val counts = (DikcizChromeConfiguration.MINIMUM_DOCK_COUNT..
-            DikcizChromeConfiguration.MAXIMUM_DOCK_COUNT).toList()
-        DikcizDialogs.builder(activity)
-            .setTitle(
-                activity.getString(R.string.dikciz_settings_dock_count),
-            )
-            .setSingleChoiceItems(
-                counts.map { it.toString() }.toTypedArray(),
-                counts.indexOf(configuration.chrome.dockCount),
-            ) { dialog, which ->
-                activity.updateConfiguration { current ->
-                    current.copy(
-                        chrome = current.chrome.copy(
-                            dockCount = counts[which],
-                        ),
-                    )
-                }
-                activity.refreshDock(userInitiated = true)
-                dialog.dismiss()
-                render()
-            }
-            .create()
-            .also { showHostDialog(it) }
-    }
-
     private fun confirmUndo() {
         val journal = DikcizUndo.attach(activity.filesDir)
         val entry = journal.entries()
@@ -2591,6 +2562,7 @@ internal class FrecencySettingsHost(
             "settings:item:lock-layout",
             "settings:home-return",
             "settings:item:drawer-layout",
+            "settings:item:search-providers",
             "settings:themes",
             "settings:item:appearance-mode",
             "settings:item:icon-size",
@@ -2598,6 +2570,11 @@ internal class FrecencySettingsHost(
             "settings:item:label-lines",
             "settings:dock-mode",
             "settings:item:dock-count",
+            "settings:item:dock-height",
+            "settings:item:shortcut-row",
+            "settings:item:categories",
+            "settings:item:app-names",
+            "settings:item:profiles",
         )
 
         /**
