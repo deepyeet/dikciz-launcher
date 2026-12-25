@@ -11,8 +11,8 @@ package org.fossify.home.dikciz
 /** Hover time before a combine (merge into group) arms during a drag. */
 internal const val WIDGET_COMBINE_HOVER_MILLISECONDS = 350L
 
-/** Pickup lift scale while a tile/widget is held or dragged. */
-internal const val WIDGET_PICKUP_SCALE = 1.08f
+/** Pickup lift scale while a tile/widget is held or dragged (PL-6.2). */
+internal const val WIDGET_PICKUP_SCALE = HomeInteractionController.LIFT_SCALE
 
 /** Height of the top-edge move strip on content widgets. */
 internal const val WIDGET_TOP_EDGE_MOVE_GESTURE_HEIGHT_DP = 24
@@ -76,6 +76,18 @@ internal class DikcizDragState {
     /** Edge-hover tracker for the active home move. */
     var homeMoveEdgeTracker: DikcizEdgeHoverTracker? = null
 
+    /** Clock runnable driving 450ms/900ms edge turns while finger is still (PL-6.3). */
+    var edgeTurnRunnable: Runnable? = null
+
+    /** Overlay view glowing along the active edge while the turn clock runs (PL-6.3). */
+    var edgeGlowView: DragEdgeGlowView? = null
+
+    /**
+     * Transient empty page offered behind the last page during a drag (PL-6.3).
+     * Never saved until a drop lands on it (DR-1/DR-2).
+     */
+    var pendingEmptyPage: PendingDragPage? = null
+
     /** Page the active home move started on. */
     var homeMoveSourcePageID: String? = null
 
@@ -102,6 +114,11 @@ internal class DikcizDragState {
      */
     var activityPointerCount: Int = 0
 
+    /** Exact raw screen coordinates of the active finger touch. */
+    var lastActivityRawX: Float = 0f
+    var lastActivityRawY: Float = 0f
+    var hasActivityPointerPos: Boolean = false
+
     /**
      * Views that own their own hold gestures (drawer/dock/
      * Frequent/popup drag sources, P2.3 review B4). A
@@ -123,12 +140,24 @@ internal class ExternalDrag(
     val shortcutLabel: String?,
     val surface: InteractionSurface,
     val edgeTracker: DikcizEdgeHoverTracker,
+    /** Folder member drag (PL-6.1): removes from source group on drop. */
+    val sourceGroupPageId: String? = null,
+    val sourceGroupId: String? = null,
 ) {
     var preview: android.widget.ImageView? = null
     var lastRawX: Float = 0f
     var lastRawY: Float = 0f
+    var originRawX: Float = 0f
+    var originRawY: Float = 0f
+    var grabOffsetX: Float = 0f
+    var grabOffsetY: Float = 0f
+    var hasCustomGrabOffset: Boolean = false
     var combineTargetID: String? = null
     var combineHoverSinceMs: Long = 0L
+    var combineHoverRunnable: Runnable? = null
+    var combineArmedTargetID: String? = null
+    var combineRingAnimator: android.animation.ValueAnimator? = null
+    var lastPlanDetails: DropPlanDetails? = null
 
     /**
      * Popup shortcut drag (P2.3 review B3): the touch
@@ -165,6 +194,17 @@ internal class WholeWidgetHold(
     var noticeShown: Boolean = false
     var runnable: Runnable? = null
 }
+
+/**
+ * Transient empty page offered behind the last page while dragging (PL-6.3).
+ * Exists only in the view hierarchy during the drag; persisted only on drop.
+ */
+internal class PendingDragPage(
+    val id: String,
+    val position: PagePosition,
+    val anchorPageId: String,
+    val canvas: DikcizPageGridLayout,
+)
 
 /**
  * Session gate for owners B/C/external (P2.3-T3a): the

@@ -95,14 +95,13 @@ class DikcizDragWiringTest {
             swap.contains("page.id != dragState.homeMoveSourcePageID"),
         )
         // Landing preview re-evaluates after a page turn
-        // and treats every target-page widget as an
-        // obstacle cross-page.
+        // and routes through the one drop planner (PL-6.1).
         val update = functionBody(
             "DikcizWidgetMoveController.kt",
             "updateWidgetMove(activeMove: ActiveWidgetMove)",
         )
         assertTrue(update.contains("previewPageID"))
-        assertTrue(update.contains("DikcizGridLayoutEngine.place"))
+        assertTrue(update.contains("DikcizDropPlanner.planDetailed"))
     }
 
     @Test
@@ -306,7 +305,7 @@ class DikcizDragWiringTest {
         )
         assertTrue(begin.contains("BlockedState.PageLocked"))
         val plan = functionBody(
-            "DikcizDragController.kt", "externalDropPlan",
+            "DikcizDragController.kt", "externalDropPlanDetailed",
         )
         assertTrue(
             plan.contains("takeIf { it != BlockedState.PageLocked }"),

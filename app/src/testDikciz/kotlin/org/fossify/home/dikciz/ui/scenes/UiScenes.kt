@@ -40,6 +40,9 @@ import org.fossify.home.dikciz.WhyReason
 import org.fossify.home.dikciz.ui.UiFixtures
 import org.fossify.home.dikciz.ui.UiStageTest
 import org.fossify.home.dikciz.ui.UiTheme
+import org.fossify.home.dikciz.ui.UiTypeRole
+import org.fossify.home.dikciz.ui.applyUiType
+import org.fossify.home.dikciz.ui.uiSurfaceDrawable
 
 /**
  * PL-0.3: the 44 "before" scenes of plan section 5.1, invented
@@ -607,31 +610,115 @@ internal object UiScenes {
     }
 
     private fun drag(context: Context, fits: Boolean, ring: Boolean = false): View {
-        val root = home(context, tiles = 12, dock = true)
-        val ghost = tile(context, 3).apply { alpha = 0.85f }
-        (root as FrameLayout).addView(ghost, FrameLayout.LayoutParams(
-            dp(context, 84), dp(context, 96),
-        ).apply {
-            leftMargin = dp(context, if (fits) 200 else 320)
-            topMargin = dp(context, 300)
-        })
-        val target = View(context).apply {
-            background = GradientDrawable().apply {
-                cornerRadius = dp(context, if (ring) 40 else 12).toFloat()
-                setStroke(dp(context, 3), if (fits) {
-                    DikcizDialogPalette.ACCENT
-                } else {
-                    DikcizDialogPalette.DESTRUCTIVE
-                })
+        val root = wallpaper(context)
+        val gridLayout = org.fossify.home.dikciz.DikcizPageGridLayout(context).apply {
+            grid = org.fossify.home.dikciz.DikcizNativeGrid(
+                columns = 8,
+                rows = 6,
+                gapDP = 8,
+                outerPaddingDP = 12,
+            )
+            isGridGuideVisible = true
+            isVerticalRailVisible = false
+            isHorizontalRailVisible = false
+            val pad = dp(context, 12)
+            setPadding(pad, pad, pad, pad)
+            originPlaceholderCell = org.fossify.home.dikciz.DikcizGridRectangle(6, 0, 2, 1)
+            dropPreview = when {
+                ring -> org.fossify.home.dikciz.GridDropPreview.FolderRing(
+                    cell = org.fossify.home.dikciz.DikcizGridRectangle(2, 2, 2, 1),
+                    progress = 1f,
+                    armed = true,
+                    label = context.getString(org.fossify.home.R.string.dikciz_drag_new_folder),
+                )
+                fits -> org.fossify.home.dikciz.GridDropPreview.Fits(
+                    org.fossify.home.dikciz.DikcizGridRectangle(4, 2, 2, 1),
+                )
+                else -> org.fossify.home.dikciz.GridDropPreview.NoFit(
+                    org.fossify.home.dikciz.DikcizGridRectangle(2, 2, 4, 1),
+                )
             }
-            contentDescription = if (fits) "Landing spot" else "Does not fit"
         }
-        root.addView(target, FrameLayout.LayoutParams(
-            dp(context, 84), dp(context, 84),
-        ).apply {
-            leftMargin = dp(context, 200)
-            topMargin = dp(context, 300)
-        })
+        val placedCells = listOf(
+            org.fossify.home.dikciz.DikcizGridRectangle(0, 0, 2, 1),
+            org.fossify.home.dikciz.DikcizGridRectangle(2, 0, 2, 1),
+            org.fossify.home.dikciz.DikcizGridRectangle(4, 0, 2, 1),
+            org.fossify.home.dikciz.DikcizGridRectangle(0, 1, 2, 1),
+            org.fossify.home.dikciz.DikcizGridRectangle(2, 2, 2, 1),
+            org.fossify.home.dikciz.DikcizGridRectangle(4, 1, 2, 1),
+            org.fossify.home.dikciz.DikcizGridRectangle(6, 1, 2, 1),
+        )
+        placedCells.forEachIndexed { idx, cell ->
+            gridLayout.addView(
+                tile(context, idx),
+                org.fossify.home.dikciz.DikcizPageGridLayout.LayoutParams(cell),
+            )
+        }
+        root.addView(
+            gridLayout,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            ).apply {
+                bottomMargin = dp(context, 84)
+            },
+        )
+        val ghost = tile(context, 3).apply {
+            scaleX = org.fossify.home.dikciz.HomeInteractionController.LIFT_SCALE
+            scaleY = org.fossify.home.dikciz.HomeInteractionController.LIFT_SCALE
+            elevation = dp(context, org.fossify.home.dikciz.ui.UiSize.ELEVATION_DRAGGED_DP).toFloat()
+        }
+        root.addView(
+            ghost,
+            FrameLayout.LayoutParams(dp(context, 88), dp(context, 84)).apply {
+                leftMargin = dp(context, when {
+                    ring -> 176
+                    !fits -> 228
+                    else -> 206
+                })
+                topMargin = dp(context, when {
+                    ring -> 352
+                    !fits -> 304
+                    else -> 296
+                })
+            },
+        )
+        if (!fits) {
+            val reason = TextView(context).apply {
+                text = context.getString(
+                    org.fossify.home.R.string.dikciz_drag_rejected_needs_cells,
+                    4,
+                    1,
+                )
+                applyUiType(
+                    UiTypeRole.Body,
+                    color = UiTheme.current.onErrorContainer,
+                )
+                background = uiSurfaceDrawable(
+                    fill = UiTheme.current.errorContainer,
+                    cornerDp = org.fossify.home.dikciz.ui.UiSize.CORNER_CARD_DP,
+                )
+                val padH = dp(context, 16)
+                val padV = dp(context, 10)
+                setPadding(padH, padV, padH, padV)
+            }
+            root.addView(
+                reason,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
+                ).apply { bottomMargin = dp(context, 100) },
+            )
+        }
+        root.addView(
+            dock(context, reasons = false),
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                dp(context, 76),
+                Gravity.BOTTOM,
+            ),
+        )
         return root
     }
 

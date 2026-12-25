@@ -4,20 +4,30 @@ package org.fossify.home.dikciz
 // Mechanical move: bodies verbatim, receiver is the Activity; no behavior change.
 // Drag state lives in DikcizDragState (activity.dragState).
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.ComponentName
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Rect
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
+import android.widget.ImageView
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.view.doOnLayout
 import kotlin.math.roundToInt
 import org.fossify.home.R
+import org.fossify.home.dikciz.ui.UiHaptic
+import org.fossify.home.dikciz.ui.UiHaptics
+import org.fossify.home.dikciz.ui.UiMotion
+import org.fossify.home.dikciz.ui.UiSize
+import org.fossify.home.dikciz.ui.uiDp
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_APP_GROUP_CREATED
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_APP_GROUP_MEMBER_ADDED
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_APP_GROUP_MEMBER_MOVED
@@ -288,9 +298,8 @@ internal fun DikcizHomeActivity.beginPendingWidgetMove(
             }
             pendingMove.isMoveReady = true
             setWidgetTouchInterceptionBlocked(widgetView, true)
-            widgetView.scaleX = WIDGET_PICKUP_SCALE
-            widgetView.scaleY = WIDGET_PICKUP_SCALE
-            widgetView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            animateDragLift(widgetView, lifted = true)
+            UiHaptics.perform(widgetView, UiHaptic.MenuOpens)
             // PL-2.2: menu opens at hold time, inert
             // until the lift; move closes it and drags.
             when (widget) {
@@ -388,9 +397,43 @@ internal fun DikcizHomeActivity.startWidgetMove(
     val bounds = widgetContainer.cellBounds(widget.cell)
     val viewLocation = IntArray(2)
     view.getLocationOnScreen(viewLocation)
+    val grabOffsetX = (initialRawX - viewLocation[0]).coerceIn(0f, view.width.toFloat())
+    val grabOffsetY = (initialRawY - viewLocation[1]).coerceIn(0f, view.height.toFloat())
+
+    // PL-6.2: HTML widgets drag as a still picture in the overlay layer
+    // while leaving a pale outline at their old place.
+    var dragView: View = view
+    var stillGhost: ImageView? = null
+    var hiddenOriginal: View? = null
+    var startedInOverlay = false
+    val root = findViewById<FrameLayout>(R.id.dikciz_home_root)
+    if (root != null && (widget is HtmlHomeWidget || view.findHtmlWidgetView() != null)) {
+        val snapshot = captureWidgetStillPicture(view)
+        if (snapshot != null) {
+            val rootLocation = IntArray(2)
+            root.getLocationOnScreen(rootLocation)
+            val ghost = ImageView(this).apply {
+                setImageBitmap(snapshot)
+                scaleType = ImageView.ScaleType.FIT_XY
+                contentDescription = widget.title
+                translationX = (viewLocation[0] - rootLocation[0]).toFloat()
+                translationY = (viewLocation[1] - rootLocation[1]).toFloat()
+            }
+            root.addView(
+                ghost,
+                FrameLayout.LayoutParams(view.width, view.height),
+            )
+            view.alpha = 0f
+            dragView = ghost
+            stillGhost = ghost
+            hiddenOriginal = view
+            startedInOverlay = true
+        }
+    }
+
     dragState.activeWidgetMove = ActiveWidgetMove(
         widgetID = widget.id,
-        widgetView = view,
+        widgetView = dragView,
         initialCell = widget.cell,
         initialBounds = GridWidgetBounds(
             x = bounds.left,
@@ -400,21 +443,24 @@ internal fun DikcizHomeActivity.startWidgetMove(
         ),
         initialRawX = initialRawX,
         initialRawY = initialRawY,
-        initialTranslationX = view.translationX,
-        initialTranslationY = view.translationY,
+        initialTranslationX = dragView.translationX,
+        initialTranslationY = dragView.translationY,
         lastRawX = initialRawX,
         lastRawY = initialRawY,
         targetCell = widget.cell,
-        grabOffsetX = initialRawX - viewLocation[0],
-        grabOffsetY = initialRawY - viewLocation[1],
+        grabOffsetX = grabOffsetX,
+        grabOffsetY = grabOffsetY,
+        inOverlay = startedInOverlay,
         previewPageID = page.id,
+        stillPictureGhost = stillGhost,
+        hiddenOriginalView = hiddenOriginal,
     )
-    view.bringToFront()
-    view.elevation = densityPixels(WIDGET_MOVE_ELEVATION_DP).toFloat()
-    view.scaleX = dragLiftScale()
-    view.scaleY = dragLiftScale()
+    dragView.bringToFront()
+    animateDragLift(dragView, lifted = true)
+    UiHaptics.perform(dragView, UiHaptic.DragBegins)
     widgetContainer.isGridGuideVisible = true
-    widgetContainer.dropPreviewCell = widget.cell
+    widgetContainer.originPlaceholderCell = widget.cell
+    widgetContainer.dropPreview = GridDropPreview.Fits(widget.cell)
     dragState.homeMoveSourcePageID = page.id
     dragState.homeMoveEdgeTracker = DikcizEdgeHoverTracker(dragTuning())
     showDragTopTargets(
@@ -436,6 +482,19 @@ internal fun DikcizHomeActivity.startWidgetMove(
         mapOf(FIELD_WIDGET_ID to widget.id),
     )
     return true
+}
+
+/** Captures a still bitmap picture of a widget view for jank-free HTML dragging (PL-6.2). */
+internal fun captureWidgetStillPicture(view: View): Bitmap? {
+    val width = view.width
+    val height = view.height
+    if (width <= 0 || height <= 0) return null
+    return runCatching {
+        Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
+            val canvas = Canvas(bitmap)
+            view.draw(canvas)
+        }
+    }.getOrNull()
 }
 
 internal fun DikcizHomeActivity.updateWidgetMove(activeMove: ActiveWidgetMove, event: MotionEvent) {
@@ -468,11 +527,13 @@ internal fun DikcizHomeActivity.updateWidgetMove(
         activeMove.widgetView.translationX = activeMove.initialTranslationX + rawX - activeMove.initialRawX
         activeMove.widgetView.translationY = activeMove.initialTranslationY + rawY - activeMove.initialRawY
     }
-    updateDragTopTarget(rawX, rawY)
+    val topTarget = updateDragTopTarget(rawX, rawY)
     dragState.homeMoveEdgeTracker?.let { tracker ->
-        dragEdgePageTurn(
-            tracker, rawX,
-            android.os.SystemClock.elapsedRealtime(),
+        updateDragEdgeHover(
+            tracker = tracker,
+            rawX = rawX,
+            rawY = rawY,
+            suppressTopEdge = topTarget != null,
         )
     }
     updateWidgetMove(activeMove)
@@ -484,58 +545,115 @@ internal fun DikcizHomeActivity.updateWidgetMove(
  */
 
 internal fun DikcizHomeActivity.updateWidgetMove(activeMove: ActiveWidgetMove) {
-    val page = homeConfiguration?.selectedPage() ?: return
-    // A merge or a trade is aimed with the finger, so the tile under the
-    // pointer decides them. Plain placement still follows the widget's own
-    // top left, which is what positions a large widget predictably.
+    val configuration = homeConfiguration ?: return
+    val page = configuration.selectedPage() ?: return
+    val source = homeMoveSourceWidget(activeMove) ?: return
+    val pendingEmpty = dragState.pendingEmptyPage
     val pointer = pointerCell(activeMove)
-    if (showWidgetCombinePreview(activeMove, page, pointer)) {
-        return
+    val pageIndex = if (pendingEmpty != null) {
+        VIRTUAL_EMPTY_PAGE_INDEX
+    } else {
+        configuration.pages.indexOf(page)
     }
-    clearWidgetCombinePreview(activeMove)
-    if (showWidgetSwapPreview(activeMove, page, pointer)) {
-        return
+    val sourcePageIndex = configuration.pages.indexOfFirst {
+        it.id == dragState.homeMoveSourcePageID
+    }.takeIf { it >= 0 } ?: configuration.pages.indexOf(page)
+    val rawCandidate = moveCandidateCell(activeMove)
+    val grabColumnOffset = pointer.first - rawCandidate.column
+    val grabRowOffset = pointer.second - rawCandidate.row
+    val now = android.os.SystemClock.elapsedRealtime()
+    val pointerWidget = if (pendingEmpty != null) {
+        null
+    } else {
+        page.widgetAtCell(pointer.first, pointer.second, activeMove.widgetID)
     }
-    clearWidgetSwapPreview(activeMove)
-    val candidate = moveCandidateCell(activeMove)
-    // A page turn re-evaluates even when the candidate cell
-    // is unchanged: the same cell may be free on the source
-    // page and occupied on the target (P2.3 review B1).
-    if (candidate == activeMove.targetCell &&
-        activeMove.targetFailure == null &&
-        activeMove.previewPageID == page.id
+    val combineHoverMs = if (pointerWidget != null &&
+        pointerWidget.id == activeMove.combineHoverTargetID
     ) {
-        return
+        now - activeMove.combineHoverSinceMs
+    } else {
+        0L
     }
-    activeMove.previewPageID = page.id
-    val samePage = page.id == dragState.homeMoveSourcePageID
-    val placement = if (samePage) {
-        DikcizGridLayoutEngine.moveCandidate(
+    val dropPage = if (pendingEmpty != null) {
+        DropPage(
+            index = VIRTUAL_EMPTY_PAGE_INDEX,
             grid = nativeGrid(),
-            occupied = page.occupiedCells(),
-            current = activeMove.initialCell,
-            target = candidate,
+            items = emptyList(),
+            locked = false,
         )
     } else {
-        // Cross-page: every widget on the target page is an
-        // obstacle, including one sitting exactly on the
-        // source cell rectangle (moveCandidate would filter
-        // it out as "itself").
-        DikcizGridLayoutEngine.place(
-            grid = nativeGrid(),
-            occupied = page.occupiedCells(),
-            requested = candidate,
-        )
+        dragDropPage(page, pageIndex, source)
     }
-    if (placement is DikcizGridPlacement.Rejected) {
-        activeMove.targetFailure = placement.failure
-        setWidgetMoveRejected(activeMove, true)
-        return
+    val details = DikcizDropPlanner.planDetailed(
+        DropRequest(
+            dragged = DraggedDropItem(
+                id = source.id,
+                span = DikcizGridSpan(
+                    activeMove.initialCell.columnSpan,
+                    activeMove.initialCell.rowSpan,
+                ),
+                sourcePageIndex = sourcePageIndex,
+                sourceCell = activeMove.initialCell,
+            ),
+            page = dropPage,
+            pointerColumn = pointer.first,
+            pointerRow = pointer.second,
+            grabColumnOffset = grabColumnOffset,
+            grabRowOffset = grabRowOffset,
+            topTarget = dragState.dragTopTarget,
+            blocked = dragBlockedState(source)
+                ?.takeIf { it != BlockedState.PageLocked },
+            combineHoverMs = combineHoverMs,
+            committing = false,
+        ),
+        dragTuning(),
+    )
+    activeMove.previewPageID = pendingEmpty?.id ?: page.id
+    activeMove.lastPlanDetails = details
+    when (val plan = details.plan) {
+        is DropPlan.CombinePending, is DropPlan.CombineWith -> {
+            showWidgetCombinePreview(activeMove, page, pointer)
+        }
+        is DropPlan.SwapWith -> {
+            clearWidgetCombinePreview(activeMove)
+            showWidgetSwapPreview(activeMove, page, pointer)
+        }
+        is DropPlan.MoveToCell -> {
+            clearWidgetCombinePreview(activeMove)
+            clearWidgetSwapPreview(activeMove)
+            activeMove.targetFailure = null
+            setWidgetMoveRejected(activeMove, false)
+            activeMove.targetCell = plan.cell
+            applyWidgetMovePreview(activeMove)
+        }
+        is DropPlan.NoOpOrigin -> {
+            clearWidgetCombinePreview(activeMove)
+            clearWidgetSwapPreview(activeMove)
+            activeMove.targetFailure = null
+            setWidgetMoveRejected(activeMove, false)
+            activeMove.targetCell = activeMove.initialCell
+            applyWidgetMovePreview(activeMove)
+        }
+        is DropPlan.TopTarget -> {
+            clearWidgetCombinePreview(activeMove)
+            clearWidgetSwapPreview(activeMove)
+            activeMove.targetFailure = null
+            setWidgetMoveRejected(activeMove, false)
+            widgetContainer.dropPreview = null
+        }
+        is DropPlan.Rejected -> {
+            clearWidgetCombinePreview(activeMove)
+            clearWidgetSwapPreview(activeMove)
+            activeMove.targetFailure = plan.gridFailure
+                ?: when (plan.reason) {
+                    DropRejection.PageFull -> DikcizGridFailure.PageFull
+                    DropRejection.OutOfBounds -> DikcizGridFailure.GridBounds
+                    else -> DikcizGridFailure.GridCollision
+                }
+            setWidgetMoveRejected(activeMove, true)
+            widgetContainer.dropPreview = details.candidateCell?.let(GridDropPreview::NoFit)
+        }
     }
-    activeMove.targetFailure = null
-    setWidgetMoveRejected(activeMove, false)
-    activeMove.targetCell = candidate
-    applyWidgetMovePreview(activeMove)
 }
 
 /**
@@ -576,6 +694,8 @@ internal fun DikcizHomeActivity.homeMoveSourceWidget(
 internal fun DikcizHomeActivity.restoreWidgetCombineScale(activeMove: ActiveWidgetMove) {
     activeMove.combineHoverRunnable?.let(mainHandler::removeCallbacks)
     activeMove.combineHoverRunnable = null
+    activeMove.combineRingAnimator?.cancel()
+    activeMove.combineRingAnimator = null
     val targetID = activeMove.combineHoverTargetID ?: return
     // Identity first: after a page turn the target's
     // semantic ID may not resolve on the selected page.
@@ -661,7 +781,7 @@ internal fun DikcizHomeActivity.setWidgetMoveRejected(activeMove: ActiveWidgetMo
 }
 
 internal fun DikcizHomeActivity.applyWidgetMovePreview(activeMove: ActiveWidgetMove) {
-    widgetContainer.dropPreviewCell = activeMove.targetCell
+    widgetContainer.dropPreview = GridDropPreview.Fits(activeMove.targetCell)
 }
 
 internal fun DikcizHomeActivity.finishWidgetMove(activeMove: ActiveWidgetMove) {
@@ -680,9 +800,16 @@ internal fun DikcizHomeActivity.finishWidgetMove(activeMove: ActiveWidgetMove) {
         cancelWidgetMove(activeMove)
         return
     }
-    // Top targets and cross-page drops (P2.3-T3c) are
+    // Top targets, offered empty page, and cross-page drops are
     // decided before the same-page save below.
     val topTarget = dragState.dragTopTarget
+    val pendingEmpty = dragState.pendingEmptyPage
+    if (pendingEmpty != null) {
+        finishWidgetMoveToPendingEmptyPage(
+            activeMove, sourcePage, source, pendingEmpty, topTarget,
+        )
+        return
+    }
     if (topTarget != null || page.id != sourcePage.id) {
         finishWidgetMoveAcrossPages(
             activeMove, sourcePage, page, source,
@@ -697,12 +824,27 @@ internal fun DikcizHomeActivity.finishWidgetMove(activeMove: ActiveWidgetMove) {
     val groupID = if (combineTarget is AppGroupHomeWidget) combineTarget.id else {
         if (components != null) newWidgetID(groupTitle) else null
     }
-    resetWidgetMovePreview(activeMove)
-    dragState.activeWidgetMove = null
-    activeMove.targetFailure?.let { showGridFailureMessage(it) }
+    val rejectedDetails = if (activeMove.targetFailure != null &&
+        swapID == null && components == null
+    ) {
+        activeMove.lastPlanDetails
+    } else {
+        null
+    }
+    if (rejectedDetails != null || activeMove.targetFailure != null) {
+        if (rejectedDetails != null) {
+            showDropRejection(rejectedDetails)
+        } else {
+            activeMove.targetFailure?.let { showGridFailureMessage(it) }
+        }
+        cancelWidgetMove(activeMove)
+        return
+    }
     if (isSafeMode || lastGoodFallbackActive || page.locked ||
         source.locked || dragState.isWidgetDropPending
     ) {
+        resetWidgetMovePreview(activeMove)
+        dragState.activeWidgetMove = null
         if (lastGoodFallbackActive) {
             DikcizMessages.show(this, R.string.dikciz_last_good_read_only, long = true)
         }
@@ -710,19 +852,70 @@ internal fun DikcizHomeActivity.finishWidgetMove(activeMove: ActiveWidgetMove) {
         return
     }
     if (components != null && groupID == null) {
+        resetWidgetMovePreview(activeMove)
+        dragState.activeWidgetMove = null
         endHomeMoveSession()
         return
     }
     if (swapID == null && components == null && activeMove.targetCell == activeMove.initialCell) {
-        settleDroppedWidget(activeMove.widgetID, releaseX, releaseY)
-        endHomeMoveSession()
+        cancelWidgetMove(activeMove)
         return
     }
+    val landingCell = when {
+        combineTarget != null -> combineTarget.cell
+        swapID != null -> page.findWidget(swapID)?.cell ?: activeMove.targetCell
+        else -> activeMove.targetCell
+    }
+    // PL-6.2: settle dragged icon/widget to its landing place AT ONCE,
+    // then run the durable save behind; on save failure, return + say so.
+    val stillGhost = activeMove.stillPictureGhost
+    val hiddenOriginal = activeMove.hiddenOriginalView
+    dragState.activeWidgetMove = null
+    clearDragEdgeHover()
+    hideDragTopTargets()
+    dragState.homeMoveEdgeTracker = null
+    dragState.homeMoveSourcePageID = null
+    widgetContainer.isGridGuideVisible = false
+    widgetContainer.dropPreview = null
+    widgetContainer.originPlaceholderCell = null
+    restoreWidgetCombineScale(activeMove)
+    setWidgetMoveRejected(activeMove, false)
+    val targetBounds = widgetContainer.cellBounds(landingCell)
+    val settleView = activeMove.widgetView
+    val settleDx: Float
+    val settleDy: Float
+    if (activeMove.inOverlay) {
+        val containerLoc = IntArray(2)
+        val rootLoc = IntArray(2)
+        widgetContainer.getLocationOnScreen(containerLoc)
+        findViewById<FrameLayout>(R.id.dikciz_home_root)?.getLocationOnScreen(rootLoc)
+        settleDx = (containerLoc[0] - rootLoc[0] + widgetContainer.paddingLeft + targetBounds.left - settleView.left).toFloat()
+        settleDy = (containerLoc[1] - rootLoc[1] + widgetContainer.paddingTop + targetBounds.top - settleView.top).toFloat()
+    } else {
+        settleDx = (widgetContainer.paddingLeft + targetBounds.left - settleView.left).toFloat()
+        settleDy = (widgetContainer.paddingTop + targetBounds.top - settleView.top).toFloat()
+    }
+    val reduced = UiMotion.reducedMotion(this)
+    settleView.elevation = NO_ELEVATION
+    if (reduced) {
+        settleView.animate().cancel()
+        settleView.translationX = settleDx
+        settleView.translationY = settleDy
+        settleView.scaleX = NO_SCALE_CHANGE
+        settleView.scaleY = NO_SCALE_CHANGE
+    } else {
+        settleView.animate()
+            .translationX(settleDx)
+            .translationY(settleDy)
+            .scaleX(NO_SCALE_CHANGE)
+            .scaleY(NO_SCALE_CHANGE)
+            .setDuration(UiMotion.OUT_MS)
+            .setInterpolator(UiMotion.moveInterpolator)
+            .start()
+    }
+    UiHaptics.perform(window.decorView, UiHaptic.Done)
     dragState.isWidgetDropPending = true
     dragState.homeMoveTicket?.let(dragState.session::commitStarted)
-    // Keep the dropped item under the finger until the durable write completes.
-    activeMove.widgetView.translationX = releaseX - activeMove.widgetView.left
-    activeMove.widgetView.translationY = releaseY - activeMove.widgetView.top
     configurationPollExecutor.execute {
         val result = runCatching {
             homeConfigStore.withConfigurationLock {
@@ -800,6 +993,9 @@ internal fun DikcizHomeActivity.finishWidgetMove(activeMove: ActiveWidgetMove) {
             if (isDestroyed || isFinishing) return@post
             result.fold(
                 onSuccess = { updated ->
+                    stillGhost?.let { (it.parent as? ViewGroup)?.removeView(it) }
+                    hiddenOriginal?.alpha = 1f
+                    restoreDraggedViewHome(activeMove)
                     if (homeConfiguration !== configuration) {
                         reloadConfiguration(false)
                         return@fold
@@ -809,14 +1005,46 @@ internal fun DikcizHomeActivity.finishWidgetMove(activeMove: ActiveWidgetMove) {
                     syncAutomationService(updated)
                     if (configurationFileObservers.isNotEmpty()) replaceConfigurationObservers(updated)
                     renderConfiguration()
-                    if (components == null) settleDroppedWidget(source.id, releaseX, releaseY)
                 },
                 onFailure = { exception ->
-                    activeMove.widgetView.animate()
-                        .translationX(activeMove.initialTranslationX)
-                        .translationY(activeMove.initialTranslationY)
-                        .setDuration(WIDGET_FEEDBACK_DURATION_MILLISECONDS).start()
-                    DikcizMessages.show(this, DikcizUserErrors.message(exception, "Moving the widget failed"), long = true)
+                    // Save failed: play item and any swap partner back to original place + say so.
+                    clearWidgetSwapPreview(activeMove)
+                    if (stillGhost != null) {
+                        if (UiMotion.reducedMotion(this)) {
+                            (stillGhost.parent as? ViewGroup)?.removeView(stillGhost)
+                            hiddenOriginal?.alpha = 1f
+                        } else {
+                            stillGhost.animate()
+                                .translationX(activeMove.initialTranslationX)
+                                .translationY(activeMove.initialTranslationY)
+                                .setDuration(UiMotion.OUT_MS)
+                                .setInterpolator(UiMotion.moveInterpolator)
+                                .withEndAction {
+                                    (stillGhost.parent as? ViewGroup)?.removeView(stillGhost)
+                                    hiddenOriginal?.alpha = 1f
+                                }
+                                .start()
+                        }
+                    } else {
+                        restoreDraggedViewHome(activeMove)
+                        if (UiMotion.reducedMotion(this)) {
+                            activeMove.widgetView.translationX = activeMove.initialTranslationX
+                            activeMove.widgetView.translationY = activeMove.initialTranslationY
+                        } else {
+                            activeMove.widgetView.animate()
+                                .translationX(activeMove.initialTranslationX)
+                                .translationY(activeMove.initialTranslationY)
+                                .setDuration(UiMotion.OUT_MS)
+                                .setInterpolator(UiMotion.moveInterpolator)
+                                .start()
+                        }
+                    }
+                    UiHaptics.perform(window.decorView, UiHaptic.Refused)
+                    DikcizMessages.show(
+                        this,
+                        DikcizUserErrors.message(exception, "Moving the widget failed"),
+                        long = true,
+                    )
                 },
             )
         }
@@ -842,13 +1070,55 @@ internal fun DikcizHomeActivity.endHomeMoveSession() {
     dragState.homeMoveTicket = null
 }
 
-internal fun DikcizHomeActivity.cancelWidgetMove(activeMove: ActiveWidgetMove) {
+internal fun DikcizHomeActivity.cancelWidgetMove(
+    activeMove: ActiveWidgetMove,
+    animateReturn: Boolean = true,
+) {
     if (dragState.activeWidgetMove !== activeMove) {
         return
     }
-    resetWidgetMovePreview(activeMove)
+    val stillGhost = activeMove.stillPictureGhost
+    val hiddenOriginal = activeMove.hiddenOriginalView
+    val dragView = activeMove.widgetView
+    val samePage = dragState.pendingEmptyPage == null &&
+        homeConfiguration?.selectedPage()?.id == dragState.homeMoveSourcePageID
+    val shouldAnimate = animateReturn &&
+        samePage &&
+        !UiMotion.reducedMotion(this) &&
+        !isDestroyed && !isFinishing &&
+        dragView.isAttachedToWindow
     dragState.activeWidgetMove = null
+    clearDragEdgeHover()
+    discardPendingEmptyPage(restoreRealCanvas = true)
     endHomeMoveSession()
+    if (shouldAnimate) {
+        hideDragTopTargets()
+        dragState.homeMoveEdgeTracker = null
+        dragState.homeMoveSourcePageID = null
+        widgetContainer.isGridGuideVisible = false
+        widgetContainer.dropPreview = null
+        widgetContainer.originPlaceholderCell = null
+        restoreWidgetCombineScale(activeMove)
+        clearWidgetSwapPreview(activeMove)
+        setWidgetMoveRejected(activeMove, false)
+        dragView.animate().cancel()
+        dragView.animate()
+            .translationX(activeMove.initialTranslationX)
+            .translationY(activeMove.initialTranslationY)
+            .scaleX(NO_SCALE_CHANGE)
+            .scaleY(NO_SCALE_CHANGE)
+            .setDuration(UiMotion.OUT_MS)
+            .setInterpolator(UiMotion.moveInterpolator)
+            .withEndAction {
+                dragView.elevation = NO_ELEVATION
+                stillGhost?.let { (it.parent as? ViewGroup)?.removeView(it) }
+                hiddenOriginal?.alpha = 1f
+                restoreDraggedViewHome(activeMove)
+            }
+            .start()
+    } else {
+        resetWidgetMovePreview(activeMove)
+    }
     dikcizLogger.debug(
         EVENT_WIDGET_MOVE_CANCELLED,
         mapOf(FIELD_WIDGET_ID to activeMove.widgetID),
@@ -856,14 +1126,27 @@ internal fun DikcizHomeActivity.cancelWidgetMove(activeMove: ActiveWidgetMove) {
 }
 
 internal fun DikcizHomeActivity.resetWidgetMovePreview(activeMove: ActiveWidgetMove) {
+    clearDragEdgeHover()
+    discardPendingEmptyPage(restoreRealCanvas = true)
     hideDragTopTargets()
     dragState.homeMoveEdgeTracker = null
     val sourcePageID = dragState.homeMoveSourcePageID
     dragState.homeMoveSourcePageID = null
     widgetContainer.isGridGuideVisible = false
-    widgetContainer.dropPreviewCell = null
+    widgetContainer.dropPreview = null
+    widgetContainer.originPlaceholderCell = null
     restoreWidgetCombineScale(activeMove)
     clearWidgetSwapPreview(activeMove)
+    // Remove any HTML still-picture ghost and restore original view.
+    activeMove.stillPictureGhost?.let { ghost ->
+        ghost.animate().cancel()
+        (ghost.parent as? ViewGroup)?.removeView(ghost)
+        activeMove.stillPictureGhost = null
+    }
+    activeMove.hiddenOriginalView?.let { original ->
+        original.alpha = 1f
+        activeMove.hiddenOriginalView = null
+    }
     // The dragged view itself always resets, wherever it
     // currently lives: after a page turn it is not among
     // the selected page's widgets, and leaving its
@@ -939,7 +1222,7 @@ internal fun DikcizHomeActivity.liftDraggedViewToOverlay(
 internal fun DikcizHomeActivity.restoreDraggedViewHome(
     activeMove: ActiveWidgetMove,
 ) {
-    if (!activeMove.inOverlay) return
+    if (!activeMove.inOverlay || activeMove.stillPictureGhost != null) return
     activeMove.inOverlay = false
     val view = activeMove.widgetView
     (view.parent as? android.view.ViewGroup)?.removeView(view)
@@ -952,68 +1235,42 @@ internal fun DikcizHomeActivity.restoreDraggedViewHome(
     activeMove.homeLayoutParams = null
 }
 
-internal fun DikcizHomeActivity.appGroupDropCell(pageID: String, x: Float, y: Float): DikcizGridRectangle? {
-    val configuration = homeConfiguration ?: return null
-    val page = configuration.selectedPage()?.takeIf { it.id == pageID && !it.locked } ?: return null
-    if (page.widgets.size >= configuration.limits.maxWidgetsPerPage) return null
-
-    val viewport = Rect()
-    if (!pageScrollView.getGlobalVisibleRect(viewport) || !viewport.contains(x.toInt(), y.toInt())) return null
-    val location = IntArray(SCREEN_LOCATION_VALUES)
-    widgetContainer.getLocationOnScreen(location)
-    val gridX = x.roundToInt() - location[SCREEN_LOCATION_X]
-    val gridY = y.roundToInt() - location[SCREEN_LOCATION_Y]
-    if (gridX !in widgetContainer.paddingLeft until widgetContainer.width - widgetContainer.paddingRight ||
-        gridY !in widgetContainer.paddingTop until widgetContainer.height - widgetContainer.paddingBottom
-    ) {
-        return null
-    }
-    val (column, row) = widgetContainer.cellAt(gridX, gridY)
-    val grid = nativeGrid()
-    val span = DikcizWidgetSpans.app(grid)
-    val cell = span.atOrigin().copy(
-        column = DikcizGridLayoutEngine.snapAnchor(
-            column, span.columnSpan, grid.columns,
-        ),
-        row = row.coerceIn(FIRST_CELL_INDEX, grid.rows - span.rowSpan),
-    )
-    return cell.takeIf { page.occupiedCells().none(it::overlaps) }
-}
-
 internal fun DikcizHomeActivity.moveAppGroupMemberToPage(
     pageID: String,
     groupID: String,
     application: DikcizLaunchableApp,
     cell: DikcizGridRectangle?,
-) {
+    targetPageID: String = pageID,
+): Boolean {
     val saved = updateConfiguration { configuration ->
-        val page = configuration.selectedPage()?.takeIf { it.id == pageID && !it.locked }
-        val group = page?.findWidget(groupID) as? AppGroupHomeWidget
+        val sourcePage = configuration.pages.firstOrNull { it.id == pageID && !it.locked }
+        val destinationPage = configuration.pages.firstOrNull { it.id == targetPageID && !it.locked }
+        val group = sourcePage?.findWidget(groupID) as? AppGroupHomeWidget
         val component = group?.components?.firstOrNull {
             ComponentName.unflattenFromString(it) == application.component
         }
-        if (page == null || group == null || group.locked || component == null) {
+        if (sourcePage == null || destinationPage == null ||
+            group == null || group.locked || component == null
+        ) {
             throw HomeConfigException(getString(R.string.dikciz_app_group_move_unavailable))
         }
-        // No drop cell: the extracted tile takes a full
-        // lattice slot like any new app tile. place()
-        // with no rectangle used to hand it a single
-        // cell, misaligned beside four-across neighbours.
         val placement = if (cell != null) {
             DikcizGridLayoutEngine.place(
-                configuration.nativeGrid, page.occupiedCells(), cell,
+                configuration.nativeGrid, destinationPage.occupiedCells(), cell,
             )
         } else {
             DikcizGridLayoutEngine.placePreferredSpan(
                 grid = configuration.nativeGrid,
-                occupied = page.occupiedCells(),
+                occupied = destinationPage.occupiedCells(),
                 preferred = DikcizWidgetSpans.app(
                     configuration.nativeGrid,
                 ),
                 requireLatticeSpan = true,
             )
         }
-        if (page.widgets.size >= configuration.limits.maxWidgetsPerPage || placement !is DikcizGridPlacement.Placed) {
+        if (destinationPage.widgets.size >= configuration.limits.maxWidgetsPerPage ||
+            placement !is DikcizGridPlacement.Placed
+        ) {
             throw HomeConfigException(getString(R.string.dikciz_grid_page_full))
         }
         val title = application.label.take(configuration.limits.maxTitleCharacters).trim()
@@ -1027,14 +1284,101 @@ internal fun DikcizHomeActivity.moveAppGroupMemberToPage(
             enabled = true,
             cell = placement.rectangle,
         )
-        val remaining = page.withoutAppGroupMember(
+        val remainingSource = sourcePage.withoutAppGroupMember(
             groupID,
             component,
             appGroupSurvivorTitle(group, component, configuration.limits.maxTitleCharacters),
         )
-        configuration.replacePage(pageID) { remaining.copy(widgets = remaining.widgets + shortcut) }
+        if (pageID == targetPageID) {
+            configuration.replacePage(pageID) {
+                remainingSource.copy(widgets = remainingSource.widgets + shortcut)
+            }
+        } else {
+            configuration
+                .replacePage(pageID) { remainingSource }
+                .replacePage(targetPageID) { dest ->
+                    dest.copy(widgets = dest.widgets + shortcut)
+                }
+                .copy(selectedPageID = targetPageID)
+        }
     }
     if (saved) dikcizLogger.info(EVENT_APP_GROUP_MEMBER_MOVED, mapOf(FIELD_WIDGET_ID to groupID))
+    return saved
+}
+
+internal fun DikcizHomeActivity.combineAppGroupMember(
+    sourcePageID: String,
+    groupID: String,
+    application: DikcizLaunchableApp,
+    targetPageID: String,
+    targetWidgetID: String,
+): Boolean {
+    if (sourcePageID == targetPageID && groupID == targetWidgetID) return false
+    val groupTitle = getString(R.string.dikciz_app_group_default_title)
+    var applied = false
+    val saved = updateConfiguration { configuration ->
+        val sourcePage = configuration.pages.firstOrNull { it.id == sourcePageID && !it.locked }
+        val destinationPage = configuration.pages.firstOrNull { it.id == targetPageID && !it.locked }
+        val group = sourcePage?.findWidget(groupID) as? AppGroupHomeWidget
+        val target = destinationPage?.findWidget(targetWidgetID)
+        val component = group?.components?.firstOrNull {
+            ComponentName.unflattenFromString(it) == application.component
+        }
+        if (sourcePage == null || destinationPage == null ||
+            group == null || group.locked ||
+            target == null || target.locked || component == null
+        ) {
+            configuration
+        } else {
+            val sourceTile = AppHomeWidget(
+                id = newWidgetID(application.label, configuration) ?: "temp-group-member",
+                title = application.label.take(configuration.limits.maxTitleCharacters).trim()
+                    .ifEmpty { application.label },
+                component = component,
+                displayStyle = AppWidgetDisplayStyle.IconWithLabel,
+                enabled = true,
+                cell = target.cell,
+            )
+            val components = groupedComponents(sourceTile, target)
+            val destGroupID = if (target is AppGroupHomeWidget) {
+                target.id
+            } else {
+                newWidgetID(groupTitle, configuration)
+            }
+            if (components == null || destGroupID == null) {
+                configuration
+            } else {
+                applied = true
+                val remainingSource = sourcePage.withoutAppGroupMember(
+                    groupID,
+                    component,
+                    appGroupSurvivorTitle(group, component, configuration.limits.maxTitleCharacters),
+                )
+                if (sourcePageID == targetPageID) {
+                    configuration.replacePage(sourcePageID) {
+                        remainingSource.copy(widgets = remainingSource.widgets + sourceTile)
+                            .withCombinedAppGroup(
+                                sourceTile.id, target.id, destGroupID, groupTitle, components,
+                            )
+                    }
+                } else {
+                    configuration
+                        .replacePage(sourcePageID) { remainingSource }
+                        .replacePage(targetPageID) { dest ->
+                            dest.copy(widgets = dest.widgets + sourceTile)
+                                .withCombinedAppGroup(
+                                    sourceTile.id, target.id, destGroupID, groupTitle, components,
+                                )
+                        }
+                        .copy(selectedPageID = targetPageID)
+                }
+            }
+        }
+    }
+    if (saved && applied) {
+        dikcizLogger.info(EVENT_APP_GROUP_MEMBER_MOVED, mapOf(FIELD_WIDGET_ID to groupID))
+    }
+    return saved && applied
 }
 
 internal fun DikcizHomeActivity.setWidgetMoveGestureZoneInteractive(widgetID: String, isInteractive: Boolean) {
@@ -1065,23 +1409,62 @@ internal fun DikcizHomeActivity.showWidgetCombinePreview(
     if (activeMove.combineHoverTargetID != target.id) {
         clearWidgetCombinePreview(activeMove)
         activeMove.combineHoverTargetID = target.id
+        activeMove.combineHoverSinceMs = android.os.SystemClock.elapsedRealtime()
         activeMove.combineTargetView =
             automationViews[widgetSemanticID(target.id)]
+        val reduced = UiMotion.reducedMotion(this)
+        if (reduced) {
+            widgetContainer.dropPreview = GridDropPreview.FolderRing(
+                cell = target.cell,
+                progress = 0.5f,
+                armed = false,
+            )
+        } else {
+            val ringAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = WIDGET_COMBINE_HOVER_MILLISECONDS
+                addUpdateListener { anim ->
+                    if (dragState.activeWidgetMove === activeMove &&
+                        activeMove.combineHoverTargetID == target.id &&
+                        activeMove.combineTargetID != target.id
+                    ) {
+                        widgetContainer.dropPreview = GridDropPreview.FolderRing(
+                            cell = target.cell,
+                            progress = anim.animatedValue as Float,
+                            armed = false,
+                        )
+                    }
+                }
+                start()
+            }
+            activeMove.combineRingAnimator = ringAnimator
+        }
         val armMerge = Runnable {
             if (dragState.activeWidgetMove === activeMove && activeMove.combineHoverTargetID == target.id) {
                 activeMove.combineTargetID = target.id
-                activeMove.widgetView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                UiHaptics.perform(activeMove.widgetView, UiHaptic.Step)
+                widgetContainer.dropPreview = GridDropPreview.FolderRing(
+                    cell = target.cell,
+                    progress = 1f,
+                    armed = true,
+                    label = combineRingLabelFor(target),
+                )
                 activeMove.combineTargetView?.animate()
                     ?.scaleX(WIDGET_COMBINE_TARGET_SCALE)?.scaleY(WIDGET_COMBINE_TARGET_SCALE)
-                    ?.setDuration(WIDGET_FEEDBACK_DURATION_MILLISECONDS)?.start()
+                    ?.setDuration(UiMotion.QUICK_MS)?.start()
             }
         }
         activeMove.combineHoverRunnable = armMerge
         mainHandler.postDelayed(armMerge, WIDGET_COMBINE_HOVER_MILLISECONDS)
+    } else if (activeMove.combineTargetID == target.id) {
+        widgetContainer.dropPreview = GridDropPreview.FolderRing(
+            cell = target.cell,
+            progress = 1f,
+            armed = true,
+            label = combineRingLabelFor(target),
+        )
     }
     clearWidgetSwapPreview(activeMove)
     activeMove.targetCell = activeMove.initialCell
-    widgetContainer.dropPreviewCell = target.cell
     activeMove.targetFailure = null
     setWidgetMoveRejected(activeMove, false)
     return true

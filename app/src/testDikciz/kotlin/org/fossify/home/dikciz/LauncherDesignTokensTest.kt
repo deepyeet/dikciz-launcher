@@ -415,9 +415,9 @@ class HomeInteractionControllerTest {
 
     @Test
     fun liftScaleRespectsReducedMotion() {
-        // 1.08 as shipped (P2.3 adjudication), via tuning.
+        // PL-6.2: 1.06x pickup lift in 100ms, via tuning.
         assertEquals(
-            1.08f,
+            1.06f,
             HomeInteractionController.liftScale(false, tuning),
         )
         assertEquals(
@@ -467,15 +467,16 @@ class P21AccessibilityReviewTest {
 
     @Test
     fun groupMemberAppActionsRequireDrag() {
-        // P2.2: drag is null when locked/safe-mode, and touch
+        // P2.2 + PL-6.1: folderWindow is null when locked/safe-mode, and touch
         // then opens the popup editing-disabled (A-14), so
         // TalkBack App actions is always installed and opens
         // the same anchored popup; the move chip/Edit stay
-        // disabled inside it via isWidgetLocked = drag == null
+        // disabled inside it via isWidgetLocked = folderWindow == null
         // (DR-1: Remove answers to the target page alone).
-        val activity = source("DikcizHomeActivity.kt")
-        assertTrue(activity.contains("isWidgetLocked = drag == null"))
-        assertTrue(activity.contains("openMemberMenu()"))
+        // Extracted to DikcizSettingsDialogs in PL-6.1.
+        val dialogs = source("DikcizSettingsDialogs.kt")
+        assertTrue(dialogs.contains("isWidgetLocked = folderWindow == null"))
+        assertTrue(dialogs.contains("openMemberMenu()"))
     }
 
     @Test

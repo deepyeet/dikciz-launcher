@@ -26,13 +26,13 @@ class AppSurfacePopupWiringTest {
     fun allSurfacesRouteToUnifiedPopup() {
         val activity = source("DikcizHomeActivity.kt")
         val drawerHost = source("drawer/DrawerHost.kt")
-        // PL-4.1 extracted drawer wiring from DikcizHomeActivity to DrawerHost.
+        // PL-4.1 extracted drawer wiring from DikcizHomeActivity to DrawerHost;
+        // PL-6.1 extracted createAppGroupMember to DikcizSettingsDialogs.
         assertTrue("AppSurface.DRAWER_ROW", drawerHost.contains("AppSurface.DRAWER_ROW"))
         for (surface in listOf(
             "AppSurface.FRECENT_DOCK",
             "AppSurface.SUGGESTIONS_OR_FREQUENT",
             "AppSurface.CATEGORIES_TILE",
-            "AppSurface.GROUP_MEMBER",
         )) {
             assertTrue(surface, activity.contains(surface))
         }
@@ -75,7 +75,9 @@ class AppSurfacePopupWiringTest {
         assertTrue(categories.contains("onTileMenu(entry, tile)"))
         assertFalse(categories.contains("onTileMenu(entry)"))
         val activity = source("DikcizHomeActivity.kt")
-        assertTrue(activity.contains("openMemberMenu()"))
+        val dialogs = source("DikcizSettingsDialogs.kt")
+        // PL-6.1 extracted createAppGroupMember to DikcizSettingsDialogs.
+        assertTrue(dialogs.contains("openMemberMenu()"))
         assertFalse(
             activity.contains(
                 "showAppGroupMemberMenu(pageID, widget, application)",
@@ -153,8 +155,11 @@ class AppSurfacePopupWiringTest {
                 "isWidgetLocked = isEditingLocked",
             ),
         )
+        // PL-6.1 extracted createAppGroupMember to DikcizSettingsDialogs
+        // and replaced DikcizAppGroupMemberDrag with folderWindow.
         assertTrue(
-            activityForLocks.contains("isWidgetLocked = drag == null"),
+            source("DikcizSettingsDialogs.kt")
+                .contains("isWidgetLocked = folderWindow == null"),
         )
         assertTrue(
             host.contains(

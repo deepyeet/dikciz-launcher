@@ -136,11 +136,15 @@ internal class DikcizCategoriesWidgetView(context: Context) :
     var onAddToHome: ((DikcizCategoryTileEntry) -> Boolean)? = null
 
     /**
-     * One-drag session gate (P2.3-T3a): called when a tile
-     * drag really starts; false refuses the drag. End is
-     * called on every release/cancel that began one.
+     * One-drag session gate (PL-6.1): called when a tile
+     * drag really starts, carrying an [onCancel] callback
+     * invoked if the session is cancelled externally
+     * (Home/screen-off/page-change/lock) so cancel never
+     * commits a move on a later UP (DR-1). False refuses
+     * the drag. End is called on every release/cancel that
+     * began one.
      */
-    var onDragSessionBegin: (() -> Boolean)? = null
+    var onDragSessionBegin: (((DragCancelReason) -> Unit) -> Boolean)? = null
     var onDragSessionEnd: (() -> Unit)? = null
 
     /**
@@ -168,6 +172,8 @@ internal class DikcizCategoriesWidgetView(context: Context) :
     private val scrollView: ScrollView
     private val content: LinearLayout
     private val expandedOverlay: FrameLayout
+    private val edgeGlowView: DragEdgeGlowView
+    private val listEdgeDriver: DragListEdgeDriver
 
     private var sections: List<DikcizCategorySection> = emptyList()
     private var columns: Int = DEFAULT_COLUMNS
@@ -497,6 +503,29 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         addView(
             expandedOverlay,
             LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
+        )
+        edgeGlowView = DragEdgeGlowView(context)
+        addView(
+            edgeGlowView,
+            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
+        )
+        listEdgeDriver = DragListEdgeDriver(
+            viewport = scrollView,
+            canScroll = { direction ->
+                when (direction) {
+                    DragEdgeDirection.Up -> scrollView.canScrollVertically(-1)
+                    DragEdgeDirection.Down -> scrollView.canScrollVertically(1)
+                    else -> false
+                }
+            },
+            performScroll = { direction, stepPx ->
+                when (direction) {
+                    DragEdgeDirection.Up -> scrollView.smoothScrollBy(0, -stepPx)
+                    DragEdgeDirection.Down -> scrollView.smoothScrollBy(0, stepPx)
+                    else -> Unit
+                }
+            },
+            glowView = edgeGlowView,
         )
         setOnLongClickListener {
             onWidgetLongPressed()
@@ -1085,6 +1114,26 @@ internal class DikcizCategoriesWidgetView(context: Context) :
             return null
         }
 
+        fun cancelActiveDrag() {
+            listEdgeDriver.stop()
+            tile.animate().cancel()
+            tile.translationX = 0f
+            tile.translationY = 0f
+            tile.scaleX = 1f
+            tile.scaleY = 1f
+            tile.alpha = 1f
+            clearHighlight()
+            val wasHeldWithoutDrag = armed && !dragging
+            armed = false
+            dragging = false
+            sessionHeld = false
+            cancelled = true
+            parent?.requestDisallowInterceptTouchEvent(false)
+            if (wasHeldWithoutDrag) {
+                onTileHoldCancel()
+            }
+        }
+
         tile.setOnLongClickListener {
             if (cancelled) {
                 return@setOnLongClickListener true
@@ -1120,7 +1169,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                         (abs(event.rawX - downX) > touchSlop ||
                             abs(event.rawY - downY) > touchSlop)
                     ) {
-                        if (onDragSessionBegin?.invoke() == false) {
+                        if (onDragSessionBegin?.invoke { cancelActiveDrag() } == false) {
                             cancelled = true
                             return@setOnTouchListener false
                         }
@@ -1147,6 +1196,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                                 // P2.3 review B2); this tile
                                 // commits nothing (DR-1) and
                                 // must not end the session.
+                                listEdgeDriver.stop()
                                 view.translationX = 0f
                                 view.translationY = 0f
                                 view.alpha = 1f
@@ -1170,16 +1220,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                             highlighted = target
                             target?.container?.alpha = 0.6f
                         }
-                        val location = IntArray(2)
-                        scrollView.getLocationOnScreen(location)
-                        val edge = dp(56)
-                        when {
-                            event.rawY < location[1] + edge ->
-                                scrollView.smoothScrollBy(0, -dp(24))
-                            event.rawY >
-                                location[1] + scrollView.height - edge ->
-                                scrollView.smoothScrollBy(0, dp(24))
-                        }
+                        listEdgeDriver.update(event.rawX, event.rawY)
                         true
                     } else {
                         false
@@ -1189,6 +1230,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                 MotionEvent.ACTION_CANCEL,
                 MotionEvent.ACTION_POINTER_DOWN,
                 -> {
+                    listEdgeDriver.stop()
                     // A cancel or a second finger commits
                     // nothing, whatever state the tile is in
                     // (P2.3-X1); the pure decision table is

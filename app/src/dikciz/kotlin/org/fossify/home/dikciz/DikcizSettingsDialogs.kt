@@ -4,6 +4,7 @@ package org.fossify.home.dikciz
 // Mechanical move: bodies verbatim, receiver is the Activity; no behavior change.
 
 import android.Manifest
+import org.fossify.home.dikciz.ui.uiRowFeedbackDrawable
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
@@ -301,11 +302,14 @@ internal fun DikcizHomeActivity.showCachedPage(
         // Page changed by something else: any drag ends
         // cancelled, layout unchanged (P2.3-T3a, DR-1).
         dismissWidgetEditActions()
+        clearDragEdgeHover()
+        discardPendingEmptyPage(restoreRealCanvas = false)
         dragState.session.cancelAll(DragCancelReason.PageChanged)
         clearWidgetResizeState()
         dragState.activeWidgetMove?.let(::cancelWidgetMove)
         dragState.activeWidgetMove = null
-        widgetContainer.dropPreviewCell = null
+        widgetContainer.dropPreview = null
+        widgetContainer.originPlaceholderCell = null
         widgetContainer.isGridGuideVisible = false
         clearPendingWidgetMove()
     }
@@ -500,20 +504,13 @@ internal fun DikcizHomeActivity.showAppGroupContents(widget: AppGroupHomeWidget)
         .coerceAtLeast(densityPixels(APP_GROUP_PANEL_MINIMUM_WIDTH_DP))
         .coerceAtMost(visibleArea.width())
     lateinit var dialog: AlertDialog
-    val drag = if (page.locked || widget.locked || isSafeMode) {
-        null
-    } else {
-        DikcizAppGroupMemberDrag(
-            host = findViewById(R.id.dikciz_home_root),
-            dialog = { dialog },
-            showGrid = { visible -> widgetContainer.isGridGuideVisible = visible },
-            canDrop = { x, y -> appGroupDropCell(page.id, x, y) != null },
-            onDragSessionBegin = {
-                beginDragSession(DragOwner.GROUP_MEMBER, widget.id)
-            },
-            onDragSessionEnd = { endDragSession() },
-        )
-    }
+    val canDragMember = !(page.locked || widget.locked || isSafeMode)
+    val folderWindow: (() -> android.view.Window?)? =
+        if (canDragMember) {
+            { dialog.window }
+        } else {
+            null
+        }
     val contents = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
@@ -527,7 +524,9 @@ internal fun DikcizHomeActivity.showAppGroupContents(widget: AppGroupHomeWidget)
                 gravity = Gravity.CENTER_HORIZONTAL
                 row.forEach { application ->
                     addView(
-                        createAppGroupMember(page.id, widget, application, drag) { dialog.dismiss() },
+                        createAppGroupMember(page.id, widget, application, folderWindow) {
+                            dialog.dismiss()
+                        },
                     )
                 }
             })
@@ -548,11 +547,130 @@ internal fun DikcizHomeActivity.showAppGroupContents(widget: AppGroupHomeWidget)
             registerAutomationView(semanticID, contents)
         },
         onDismiss = {
-            drag?.clearPreview()
+            if (dragState.externalDrag?.sourceGroupId == widget.id) {
+                cancelExternalDrag()
+            }
             automationViews.keys.removeAll { it.startsWith("$semanticID$SEMANTIC_APP_GROUP_MEMBER_SEPARATOR") }
             if (automationViews[semanticID] === contents) registerAutomationView(semanticID, tile)
         },
     )
+}
+
+internal fun DikcizHomeActivity.createAppGroupMember(
+    pageID: String,
+    widget: AppGroupHomeWidget,
+    application: DikcizLaunchableApp,
+    folderWindow: (() -> android.view.Window?)?,
+    onSelected: () -> Unit,
+): View {
+    val component = application.component.flattenToShortString()
+    val iconCapDp = widget.iconSizeDp ?: DikcizHomeActivity.APP_SHORTCUT_ICON_MAXIMUM_DP
+    val icon = appIconCache.icon(
+        application.targetKey(),
+        densityPixels(iconCapDp),
+    ) ?: appIconCache.packageIcon(
+        application.component.packageName,
+        densityPixels(iconCapDp),
+    ) ?: checkNotNull(getDrawable(android.R.drawable.sym_def_app_icon))
+    return DikcizAppShortcutTileView(
+        this,
+        densityPixels(DikcizHomeActivity.APP_SHORTCUT_ICON_LABEL_GAP_DP),
+        densityPixels(iconCapDp),
+        standardLabelHeightPixels = tileLabelReservePixels(),
+    ).apply {
+        layoutParams = LinearLayout.LayoutParams(
+            densityPixels(appGroupMemberSizeDp(widget)),
+            densityPixels(appGroupMemberSizeDp(widget)),
+        ).apply {
+            marginStart = densityPixels(DikcizHomeActivity.APP_GROUP_MEMBER_GAP_DP)
+            marginEnd = densityPixels(DikcizHomeActivity.APP_GROUP_MEMBER_GAP_DP)
+            topMargin = densityPixels(DikcizHomeActivity.APP_GROUP_MEMBER_GAP_DP)
+            bottomMargin = densityPixels(DikcizHomeActivity.APP_GROUP_MEMBER_GAP_DP)
+        }
+        contentDescription = application.label
+        foreground = uiRowFeedbackDrawable()
+        addView(android.widget.ImageView(this@createAppGroupMember).apply {
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            setImageDrawable(icon)
+        })
+        addView(
+            org.fossify.home.dikciz.ui.UiLabel(
+                this@createAppGroupMember,
+            ).apply {
+                visibility = if (widget.showLabels) {
+                    View.VISIBLE
+                } else {
+                    View.GONE
+                }
+                configure(
+                    name = application.label,
+                    allowSecondLine =
+                        LauncherDesignTokens.labelLines >= 2,
+                )
+            },
+        )
+        setOnClickListener {
+            onSelected()
+            launchExplicitComponent(application.component)
+        }
+        val memberView = this
+        fun openMemberMenu() {
+            showAppMenu(
+                application,
+                AppSurface.GROUP_MEMBER,
+                anchorView = memberView,
+                fingerDown = true,
+                pageId = pageID,
+                widgetId = widget.id,
+                isWidgetLocked = folderWindow == null,
+                onEdit = { showEditAppGroupDialog(widget) },
+                onRemove = {
+                    val stored = widget.components.firstOrNull {
+                        ComponentName.unflattenFromString(it) ==
+                            application.component
+                    }
+                    stored?.let {
+                        confirmAppGroupMemberRemoval(
+                            widget, application.label, it,
+                        )
+                    }
+                },
+                onMoveToPage = {
+                    moveAppGroupMemberToPage(
+                        pageID, widget.id, application, cell = null,
+                    )
+                },
+            )
+        }
+        if (folderWindow == null) {
+            setOnLongClickListener {
+                openMemberMenu()
+                setHoldMenuFingerDown(false)
+                true
+            }
+        } else {
+            installGroupMemberDragSource(
+                member = this,
+                pageID = pageID,
+                group = widget,
+                application = application,
+                folderWindow = folderWindow,
+                onMenu = { openMemberMenu() },
+                onMenuLift = { setHoldMenuFingerDown(false) },
+                onMenuCancel = {
+                    appActionSheetController
+                        ?.dismissAll(restoreFocus = false)
+                },
+                onDismissFolder = onSelected,
+            )
+        }
+        DikcizAccessibilityActions.installAppActionsAction(this) {
+            openMemberMenu()
+            setHoldMenuFingerDown(false)
+            true
+        }
+        registerAutomationView(appGroupMemberSemanticID(widget.id, component), this)
+    }
 }
 
 internal fun DikcizHomeActivity.showAppGroupMemberMenu(

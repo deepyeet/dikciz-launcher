@@ -8,7 +8,35 @@ import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.View
 import android.view.ViewGroup
-import org.fossify.home.R
+import androidx.core.graphics.ColorUtils
+import kotlin.math.min
+import org.fossify.home.dikciz.ui.UiSize
+import org.fossify.home.dikciz.ui.UiTheme
+import org.fossify.home.dikciz.ui.UiTypeRole
+import org.fossify.home.dikciz.ui.uiApplyPaintRole
+
+/**
+ * Unified drop preview drawn on [DikcizPageGridLayout] (PL-6.2):
+ * same visual language for same-page, cross-page, and external drags.
+ */
+internal sealed interface GridDropPreview {
+    /** Valid landing cell: filled accent 24% + crisp outline. */
+    data class Fits(val cell: DikcizGridRectangle) : GridDropPreview
+
+    /** Refused landing cell: error outline. */
+    data class NoFit(val cell: DikcizGridRectangle) : GridDropPreview
+
+    /**
+     * App-on-app / app-on-folder combine hover: circular ring fills over
+     * 350ms, then shows [label] (e.g. "New folder") once [armed] is true.
+     */
+    data class FolderRing(
+        val cell: DikcizGridRectangle,
+        val progress: Float,
+        val armed: Boolean,
+        val label: String? = null,
+    ) : GridDropPreview
+}
 
 /**
  * The fixed native page canvas.
@@ -68,18 +96,49 @@ internal class DikcizPageGridLayout @JvmOverloads constructor(
             requestLayout()
         }
 
-    var dropPreviewCell: DikcizGridRectangle? = null
+    var dropPreview: GridDropPreview? = null
         set(value) {
             if (field == value) return
             field = value
             invalidate()
         }
 
-    private val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.dikciz_grid_guide)
+    var dropPreviewCell: DikcizGridRectangle?
+        get() = when (val preview = dropPreview) {
+            is GridDropPreview.Fits -> preview.cell
+            is GridDropPreview.NoFit -> preview.cell
+            is GridDropPreview.FolderRing -> preview.cell
+            null -> null
+        }
+        set(value) {
+            dropPreview = value?.let(GridDropPreview::Fits)
+        }
+
+    /** Pale outline drawn at the dragged item's old place (PL-6.2). */
+    var originPlaceholderCell: DikcizGridRectangle? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    private val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val previewFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
+    private val previewStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
     }
+    private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+    }
     private val guideRectangle = RectF()
+    private val ringRect = RectF()
+    private val pillRect = RectF()
     private val guidePath = Path()
 
     init {
@@ -156,24 +215,131 @@ internal class DikcizPageGridLayout @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        if (!isGridGuideVisible) {
+        if (!isGridGuideVisible && dropPreview == null && originPlaceholderCell == null) {
             return
         }
+        val palette = UiTheme.current
         val densityScale = resources.displayMetrics.density
-        val cornerRadius = GUIDE_CORNER_RADIUS_DP * densityScale
-        guidePaint.style = Paint.Style.FILL
-        canvas.drawPath(guidePath, guidePaint)
-        val preview = dropPreviewCell ?: return
-        val bounds = cellBounds(preview)
-        guideRectangle.set(
+        val cornerRadius = UiSize.dp(UiSize.CORNER_CARD_DP, densityScale).toFloat()
+
+        if (isGridGuideVisible) {
+            guidePaint.color = ColorUtils.setAlphaComponent(palette.outline, GUIDE_DOT_ALPHA)
+            guidePaint.style = Paint.Style.FILL
+            canvas.drawPath(guidePath, guidePaint)
+        }
+
+        originPlaceholderCell?.let { origin ->
+            setRectForCell(origin, guideRectangle)
+            previewFillPaint.color = ColorUtils.setAlphaComponent(
+                palette.outline, ORIGIN_FILL_ALPHA,
+            )
+            canvas.drawRoundRect(guideRectangle, cornerRadius, cornerRadius, previewFillPaint)
+            previewStrokePaint.color = ColorUtils.setAlphaComponent(
+                palette.outline, ORIGIN_OUTLINE_ALPHA,
+            )
+            previewStrokePaint.strokeWidth = ORIGIN_STROKE_WIDTH_DP * densityScale
+            canvas.drawRoundRect(guideRectangle, cornerRadius, cornerRadius, previewStrokePaint)
+        }
+
+        when (val preview = dropPreview) {
+            is GridDropPreview.Fits -> {
+                setRectForCell(preview.cell, guideRectangle)
+                // PL-6.2: landing place filled accent 24% + crisp outline.
+                previewFillPaint.color = ColorUtils.setAlphaComponent(
+                    palette.accent, ACCENT_FILL_ALPHA,
+                )
+                canvas.drawRoundRect(guideRectangle, cornerRadius, cornerRadius, previewFillPaint)
+                previewStrokePaint.color = palette.accent
+                previewStrokePaint.strokeWidth = PREVIEW_STROKE_WIDTH_DP * densityScale
+                canvas.drawRoundRect(guideRectangle, cornerRadius, cornerRadius, previewStrokePaint)
+            }
+            is GridDropPreview.NoFit -> {
+                setRectForCell(preview.cell, guideRectangle)
+                // PL-6.2: no-fit = error outline.
+                previewStrokePaint.color = palette.error
+                previewStrokePaint.strokeWidth = NOFIT_STROKE_WIDTH_DP * densityScale
+                canvas.drawRoundRect(guideRectangle, cornerRadius, cornerRadius, previewStrokePaint)
+            }
+            is GridDropPreview.FolderRing, null -> Unit
+        }
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        super.dispatchDraw(canvas)
+        val ring = dropPreview as? GridDropPreview.FolderRing ?: return
+        drawFolderRing(canvas, ring, UiTheme.current, resources.displayMetrics.density)
+    }
+
+    private fun setRectForCell(cell: DikcizGridRectangle, out: RectF) {
+        val bounds = cellBounds(cell)
+        out.set(
             (paddingLeft + bounds.left).toFloat(),
             (paddingTop + bounds.top).toFloat(),
             (paddingLeft + bounds.left + bounds.width).toFloat(),
             (paddingTop + bounds.top + bounds.height).toFloat(),
         )
-        guidePaint.style = Paint.Style.STROKE
-        guidePaint.strokeWidth = GUIDE_STROKE_WIDTH_DP * densityScale
-        canvas.drawRoundRect(guideRectangle, cornerRadius, cornerRadius, guidePaint)
+    }
+
+    private fun drawFolderRing(
+        canvas: Canvas,
+        preview: GridDropPreview.FolderRing,
+        palette: org.fossify.home.dikciz.ui.UiPalette,
+        densityScale: Float,
+    ) {
+        setRectForCell(preview.cell, guideRectangle)
+        val cx = guideRectangle.centerX()
+        val radius = (min(guideRectangle.width(), guideRectangle.height()) * 0.36f)
+            .coerceAtLeast(RING_MIN_RADIUS_DP * densityScale)
+        val cy = (guideRectangle.top + radius + RING_TOP_INSET_DP * densityScale)
+            .coerceAtMost(guideRectangle.centerY())
+        ringRect.set(cx - radius, cy - radius, cx + radius, cy + radius)
+
+        if (preview.armed) {
+            previewFillPaint.color = ColorUtils.setAlphaComponent(
+                palette.accent, ACCENT_FILL_ALPHA,
+            )
+            canvas.drawCircle(cx, cy, radius, previewFillPaint)
+        }
+        ringPaint.color = ColorUtils.setAlphaComponent(palette.outline, RING_TRACK_ALPHA)
+        ringPaint.strokeWidth = RING_STROKE_WIDTH_DP * densityScale
+        canvas.drawOval(ringRect, ringPaint)
+
+        val sweep = 360f * preview.progress.coerceIn(0f, 1f)
+        if (sweep > 0f) {
+            ringPaint.color = palette.accent
+            ringPaint.strokeWidth = RING_STROKE_WIDTH_DP * densityScale
+            canvas.drawArc(ringRect, -90f, sweep, false, ringPaint)
+        }
+
+        val caption = preview.label?.takeIf { preview.armed && it.isNotBlank() } ?: return
+        uiApplyPaintRole(labelPaint, UiTypeRole.Label, palette.onSurface)
+        val fm = labelPaint.fontMetrics
+        val textWidth = labelPaint.measureText(caption)
+        val textHeight = fm.descent - fm.ascent
+        val padH = PILL_PAD_H_DP * densityScale
+        val padV = PILL_PAD_V_DP * densityScale
+        val pillW = textWidth + padH * 2f
+        val pillH = textHeight + padV * 2f
+        val gap = PILL_GAP_DP * densityScale
+        val preferredTop = ringRect.top - gap - pillH
+        val pillTop = if (preferredTop >= paddingTop) {
+            preferredTop
+        } else {
+            (ringRect.bottom + gap).coerceAtMost(height - paddingBottom - pillH)
+        }.coerceAtLeast(0f)
+        val pillLeft = (cx - pillW / 2f).coerceIn(
+            paddingLeft.toFloat(),
+            (width - paddingRight - pillW).coerceAtLeast(paddingLeft.toFloat()),
+        )
+        pillRect.set(pillLeft, pillTop, pillLeft + pillW, pillTop + pillH)
+        val pillCorner = pillH / 2f
+        previewFillPaint.color = palette.surfaceRaised
+        canvas.drawRoundRect(pillRect, pillCorner, pillCorner, previewFillPaint)
+        previewStrokePaint.color = palette.accent
+        previewStrokePaint.strokeWidth = PILL_STROKE_DP * densityScale
+        canvas.drawRoundRect(pillRect, pillCorner, pillCorner, previewStrokePaint)
+        val textBaseline = pillRect.centerY() - (fm.ascent + fm.descent) / 2f
+        canvas.drawText(caption, pillRect.centerX(), textBaseline, labelPaint)
     }
 
     override fun onLayout(isChanged: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
@@ -275,7 +441,20 @@ internal class DikcizPageGridLayout @JvmOverloads constructor(
     private companion object {
         const val NO_SIZE = 0
         const val GUIDE_DOT_RADIUS_DP = 1.5F
-        const val GUIDE_CORNER_RADIUS_DP = 6F
-        const val GUIDE_STROKE_WIDTH_DP = 1F
+        const val GUIDE_DOT_ALPHA = 110
+        const val ACCENT_FILL_ALPHA = 61 // 24% of 255 (PL-6.2)
+        const val ORIGIN_FILL_ALPHA = 20
+        const val ORIGIN_OUTLINE_ALPHA = 96
+        const val ORIGIN_STROKE_WIDTH_DP = 1.5F
+        const val PREVIEW_STROKE_WIDTH_DP = 2F
+        const val NOFIT_STROKE_WIDTH_DP = 2.5F
+        const val RING_TRACK_ALPHA = 90
+        const val RING_STROKE_WIDTH_DP = 3F
+        const val RING_MIN_RADIUS_DP = 28F
+        const val RING_TOP_INSET_DP = 4F
+        const val PILL_PAD_H_DP = 10F
+        const val PILL_PAD_V_DP = 4F
+        const val PILL_GAP_DP = 6F
+        const val PILL_STROKE_DP = 1F
     }
 }

@@ -2166,12 +2166,8 @@ class DikcizHomeActivity : Activity() {
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         pageHost.lockedCorner.onTouch(event)
         // Finger-down proof for HTML startAppDrag (P2.3
-        // review B3): synthetic cancels dispatched straight
-        // to a widget view bypass this, real UP/CANCEL do
-        // not.
-        dragState.activityPointerCount = nextActivityPointerCount(
-            dragState.activityPointerCount, event.actionMasked,
-        )
+        // review B3) and exact grab offset (PL-6.2).
+        recordActivityDragPointer(event)
         // Order stability: any owner touch restarts the idle
         // clock, so a held order can never apply mid-aim.
         if (event.actionMasked == MotionEvent.ACTION_DOWN ||
@@ -5233,128 +5229,6 @@ class DikcizHomeActivity : Activity() {
             APP_GROUP_MEMBER_SIZE_DP,
             (widget.iconSizeDp ?: APP_SHORTCUT_ICON_MAXIMUM_DP) + 28,
         )
-
-    internal fun createAppGroupMember(
-        pageID: String,
-        widget: AppGroupHomeWidget,
-        application: DikcizLaunchableApp,
-        drag: DikcizAppGroupMemberDrag?,
-        onSelected: () -> Unit,
-    ): View {
-        val component = application.component.flattenToShortString()
-        val iconCapDp = widget.iconSizeDp ?: APP_SHORTCUT_ICON_MAXIMUM_DP
-        val icon = appIconCache.icon(
-            application.targetKey(),
-            densityPixels(iconCapDp),
-        ) ?: appIconCache.packageIcon(
-            application.component.packageName,
-            densityPixels(iconCapDp),
-        ) ?: checkNotNull(getDrawable(android.R.drawable.sym_def_app_icon))
-        return DikcizAppShortcutTileView(
-            this,
-            densityPixels(APP_SHORTCUT_ICON_LABEL_GAP_DP),
-            densityPixels(iconCapDp),
-            standardLabelHeightPixels = tileLabelReservePixels(),
-        ).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                densityPixels(appGroupMemberSizeDp(widget)),
-                densityPixels(appGroupMemberSizeDp(widget)),
-            ).apply {
-                marginStart = densityPixels(APP_GROUP_MEMBER_GAP_DP)
-                marginEnd = densityPixels(APP_GROUP_MEMBER_GAP_DP)
-                topMargin = densityPixels(APP_GROUP_MEMBER_GAP_DP)
-                bottomMargin = densityPixels(APP_GROUP_MEMBER_GAP_DP)
-            }
-            contentDescription = application.label
-            foreground = uiRowFeedbackDrawable()
-            addView(ImageView(this@DikcizHomeActivity).apply {
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                setImageDrawable(icon)
-            })
-            addView(
-                org.fossify.home.dikciz.ui.UiLabel(
-                    this@DikcizHomeActivity,
-                ).apply {
-                    visibility = if (widget.showLabels) {
-                        View.VISIBLE
-                    } else {
-                        View.GONE
-                    }
-                    configure(
-                        name = application.label,
-                        allowSecondLine =
-                            LauncherDesignTokens.labelLines >= 2,
-                    )
-                },
-            )
-            setOnClickListener {
-                onSelected()
-                launchExplicitComponent(application.component)
-            }
-            val memberView = this
-            fun openMemberMenu() {
-                showAppMenu(
-                    application,
-                    AppSurface.GROUP_MEMBER,
-                    anchorView = memberView,
-                    fingerDown = true,
-                    pageId = pageID,
-                    widgetId = widget.id,
-                    isWidgetLocked = drag == null,
-                    onEdit = { showEditAppGroupDialog(widget) },
-                    onRemove = {
-                        val stored = widget.components.firstOrNull {
-                            ComponentName.unflattenFromString(it) ==
-                                application.component
-                        }
-                        stored?.let {
-                            confirmAppGroupMemberRemoval(
-                                widget, application.label, it,
-                            )
-                        }
-                    },
-                    onMoveToPage = {
-                        moveAppGroupMemberToPage(
-                            pageID, widget.id, application, cell = null,
-                        )
-                    },
-                )
-            }
-            if (drag == null) {
-                setOnLongClickListener {
-                    openMemberMenu()
-                    setHoldMenuFingerDown(false)
-                    true
-                }
-            }
-            drag?.bind(
-                member = this,
-                icon = icon,
-                onMenu = { openMemberMenu() },
-                onMenuLift = { setHoldMenuFingerDown(false) },
-                onMenuCancel = {
-                    appActionSheetController
-                        ?.dismissAll(restoreFocus = false)
-                },
-                onDrop = { x, y ->
-                    appGroupDropCell(pageID, x, y)?.let { cell ->
-                        moveAppGroupMemberToPage(pageID, widget.id, application, cell)
-                    }
-                },
-            )
-            // Explicit menu action: touch long-press arms
-            // drag, accessibility must not (P2.1). Always
-            // installed (P2.2): locked/safe (drag == null)
-            // touch opens the popup editing-disabled, so
-            // TalkBack gets the same popup, anchored here.
-            DikcizAccessibilityActions.installAppActionsAction(this) {
-                openMemberMenu()
-                setHoldMenuFingerDown(false)
-                true
-            }
-            registerAutomationView(appGroupMemberSemanticID(widget.id, component), this)
-        }
-    }
 
     internal fun appGroupSurvivorTitle(
         group: AppGroupHomeWidget,
@@ -9206,8 +9080,8 @@ class DikcizHomeActivity : Activity() {
                     )
                 }
             }
-            onDragSessionBegin = {
-                beginDragSession(DragOwner.CATEGORY_TILE, widget.id)
+            onDragSessionBegin = { onCancel ->
+                beginDragSession(DragOwner.CATEGORY_TILE, widget.id, onCancel)
             }
             onDragSessionEnd = { endDragSession() }
             // P2.3-T4b: dragging a category tile to the
@@ -11082,7 +10956,7 @@ class DikcizHomeActivity : Activity() {
     internal fun launcherControlActionSemanticID(action: DikcizLauncherControlAction): String =
         "$SEMANTIC_LAUNCHER_CONTROL_PREFIX${action.semanticAction}"
 
-    private fun appGroupMemberSemanticID(widgetID: String, component: String): String =
+    internal fun appGroupMemberSemanticID(widgetID: String, component: String): String =
         "${appGroupSemanticID(widgetID)}$SEMANTIC_APP_GROUP_MEMBER_SEPARATOR$component"
 
     internal fun appActionSemanticID(action: DikcizAppActionType): String =

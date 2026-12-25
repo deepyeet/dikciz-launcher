@@ -1,11 +1,10 @@
 package org.fossify.home.dikciz
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
-import android.app.AlertDialog
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
-import android.provider.Settings
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
@@ -19,6 +18,14 @@ import android.widget.TextView
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import org.fossify.home.R
+import org.fossify.home.dikciz.ui.UiHaptic
+import org.fossify.home.dikciz.ui.UiHaptics
+import org.fossify.home.dikciz.ui.UiMotion
+import org.fossify.home.dikciz.ui.UiSize
+import org.fossify.home.dikciz.ui.UiTheme
+import org.fossify.home.dikciz.ui.UiTypeRole
+import org.fossify.home.dikciz.ui.applyUiType
+import org.fossify.home.dikciz.ui.uiDp
 
 /**
  * P2.3 drag wiring on top of the T1 pure parts and the
@@ -59,15 +66,42 @@ internal fun DikcizHomeActivity.dragTuning(): GestureTuning =
         touchSlopPx = ViewConfiguration.get(this).scaledTouchSlop.toFloat(),
     )
 
-/** Reduced motion: system animation scale 0 means no lift. */
-internal fun DikcizHomeActivity.dragLiftScale(): Float {
-    val scale = Settings.Global.getFloat(
-        contentResolver,
-        Settings.Global.ANIMATOR_DURATION_SCALE,
-        1f,
-    )
-    return HomeInteractionController.liftScale(scale == 0f, dragTuning())
+/** Reduced motion: system animations off or reduceMotion setting means no lift. */
+internal fun DikcizHomeActivity.dragLiftScale(): Float =
+    HomeInteractionController.liftScale(UiMotion.reducedMotion(this), dragTuning())
+
+/** PL-6.2: lift grows 1.06x in 100ms + 12dp shadow (instant under reduced motion). */
+internal fun DikcizHomeActivity.animateDragLift(
+    view: View,
+    lifted: Boolean,
+) {
+    val reduced = UiMotion.reducedMotion(this)
+    val scale = if (lifted) dragLiftScale() else 1f
+    val elevation = if (lifted) uiDp(UiSize.ELEVATION_DRAGGED_DP).toFloat() else 0f
+    view.elevation = elevation
+    if (reduced) {
+        view.animate().cancel()
+        view.scaleX = scale
+        view.scaleY = scale
+    } else {
+        view.animate()
+            .scaleX(scale)
+            .scaleY(scale)
+            .setDuration(UiMotion.QUICK_MS)
+            .setInterpolator(
+                if (lifted) UiMotion.inInterpolator else UiMotion.outInterpolator,
+            )
+            .start()
+    }
 }
+
+/** Label shown on an armed combine ring (PL-6.2). */
+internal fun DikcizHomeActivity.combineRingLabelFor(target: HomeWidget?): String =
+    if (target is AppGroupHomeWidget && target.title.isNotBlank()) {
+        getString(R.string.dikciz_drag_add_to_folder, target.title)
+    } else {
+        getString(R.string.dikciz_drag_new_folder)
+    }
 
 /**
  * The blocked state for editing [widget] (null = page
@@ -298,11 +332,268 @@ internal fun DikcizHomeActivity.dragDropPage(
     },
 )
 
+internal const val VIRTUAL_EMPTY_PAGE_INDEX = -1
+
 /**
- * Edge-hover page turn while dragging (T3c). Returns
- * true when the page turned. At the last page there is
- * no turn and no new page. Turning to a locked page is
- * allowed; dropping there is refused by the planner.
+ * PL-6.3 four-direction clock-driven edge hover while dragging:
+ * turns after 450ms then every 900ms on a clock (not finger movement),
+ * glows the active edge while the clock runs, supports all 4 directions,
+ * and offers one transient empty page behind the last page (created only on drop).
+ */
+internal fun DikcizHomeActivity.updateDragEdgeHover(
+    tracker: DikcizEdgeHoverTracker,
+    rawX: Float,
+    rawY: Float,
+    suppressTopEdge: Boolean,
+) {
+    val configuration = homeConfiguration ?: return
+    val selected = configuration.selectedPage() ?: return
+    val pending = dragState.pendingEmptyPage
+    val available = DragPageNavigation.availability(
+        configuration = configuration,
+        currentPage = selected,
+        pendingEmptyPosition = pending?.position,
+        pendingAnchorPageId = pending?.anchorPageId,
+    )
+    val density = resources.displayMetrics.density
+    val widthDp = resources.displayMetrics.widthPixels / density
+    val heightDp = resources.displayMetrics.heightPixels / density
+    val step = tracker.updateFourWay(
+        xDp = rawX / density,
+        yDp = rawY / density,
+        widthDp = widthDp,
+        heightDp = heightDp,
+        atMs = SystemClock.elapsedRealtime(),
+        available = available,
+        suppressTopEdge = suppressTopEdge,
+    )
+    applyDragEdgeStep(tracker, step)
+}
+
+internal fun DikcizHomeActivity.clearDragEdgeHover() {
+    dragState.edgeTurnRunnable?.let(mainHandler::removeCallbacks)
+    dragState.edgeTurnRunnable = null
+    dragState.edgeGlowView?.activeEdge = null
+    dragState.homeMoveEdgeTracker?.reset()
+    dragState.externalDrag?.edgeTracker?.reset()
+}
+
+private fun DikcizHomeActivity.ensureDragEdgeGlowView(): DragEdgeGlowView? {
+    val existing = dragState.edgeGlowView
+    if (existing != null && existing.isAttachedToWindow) {
+        existing.bringToFront()
+        return existing
+    }
+    val root = findViewById<FrameLayout>(R.id.dikciz_home_root) ?: return null
+    val view = DragEdgeGlowView(this)
+    root.addView(
+        view,
+        FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+        ),
+    )
+    dragState.edgeGlowView = view
+    return view
+}
+
+private fun DikcizHomeActivity.applyDragEdgeStep(
+    tracker: DikcizEdgeHoverTracker,
+    step: EdgeClockStep,
+) {
+    if (step.activeEdge != null) {
+        ensureDragEdgeGlowView()?.activeEdge = step.activeEdge
+    } else {
+        dragState.edgeGlowView?.activeEdge = null
+    }
+    step.turnNow?.let { direction ->
+        executeDragEdgeTurn(direction)
+    }
+    val nextDelay = step.nextTickInMs
+    if (nextDelay == null) {
+        dragState.edgeTurnRunnable?.let(mainHandler::removeCallbacks)
+        dragState.edgeTurnRunnable = null
+        return
+    }
+    if (dragState.edgeTurnRunnable == null) {
+        val runnable = Runnable {
+            dragState.edgeTurnRunnable = null
+            val activeTracker = dragState.homeMoveEdgeTracker
+                ?: dragState.externalDrag?.edgeTracker
+            if (activeTracker !== tracker) return@Runnable
+            val configuration = homeConfiguration ?: return@Runnable
+            val selected = configuration.selectedPage() ?: return@Runnable
+            val pending = dragState.pendingEmptyPage
+            val available = DragPageNavigation.availability(
+                configuration = configuration,
+                currentPage = selected,
+                pendingEmptyPosition = pending?.position,
+                pendingAnchorPageId = pending?.anchorPageId,
+            )
+            val tick = tracker.onClockTick(
+                atMs = SystemClock.elapsedRealtime(),
+                available = available,
+            )
+            applyDragEdgeStep(tracker, tick)
+        }
+        dragState.edgeTurnRunnable = runnable
+        mainHandler.postDelayed(runnable, nextDelay)
+    }
+}
+
+private fun DikcizHomeActivity.executeDragEdgeTurn(
+    direction: DragEdgeDirection,
+): Boolean {
+    val configuration = homeConfiguration ?: return false
+    val selected = configuration.selectedPage() ?: return false
+    val pending = dragState.pendingEmptyPage
+    val target = DragPageNavigation.resolveTarget(
+        configuration = configuration,
+        currentPage = selected,
+        pendingEmptyPosition = pending?.position,
+        pendingAnchorPageId = pending?.anchorPageId,
+        direction = direction,
+    )
+    val turned = when (target) {
+        is DragPageTurnTarget.ExistingPage -> {
+            val wasOnPending = pending != null
+            if (wasOnPending) {
+                discardPendingEmptyPage(restoreRealCanvas = false)
+            }
+            dragState.dragPageTurnInProgress = true
+            try {
+                if (target.page.id == selected.id && wasOnPending) {
+                    val realCanvas = cachedPageCanvases[target.page.id]
+                        ?: pageHost.create(configuration, target.page)
+                    pageHost.show(
+                        previousCanvas = pending?.canvas ?: widgetContainer,
+                        previousPage = pending?.let {
+                            HomePage(it.id, "", it.position, emptyList())
+                        },
+                        destination = realCanvas,
+                        selectedPage = target.page,
+                        animate = true,
+                    )
+                    widgetContainer = realCanvas
+                    widgetContainer.isGridGuideVisible = true
+                    dragState.activeWidgetMove?.let { move ->
+                        if (target.page.id == dragState.homeMoveSourcePageID) {
+                            restoreDraggedViewHome(move)
+                            widgetContainer.originPlaceholderCell = move.initialCell
+                        }
+                    }
+                    true
+                } else {
+                    selectPage(target.page.id)
+                }
+            } finally {
+                dragState.dragPageTurnInProgress = false
+            }
+        }
+        is DragPageTurnTarget.OfferedEmptyPage -> {
+            showPendingEmptyPage(configuration, selected, target.position, target.anchorPageId)
+        }
+        DragPageTurnTarget.None -> false
+    }
+    if (turned) {
+        UiHaptics.perform(window.decorView, UiHaptic.Step)
+        // Re-evaluate landing preview immediately on the destination page.
+        dragState.activeWidgetMove?.let { updateWidgetMove(it) }
+        dragState.externalDrag?.let { drag ->
+            val details = externalDropPlanDetailed(drag, committing = false)
+            drag.lastPlanDetails = details
+            applyExternalDropPreview(drag, details, dragState.dragTopTarget)
+        }
+    }
+    return turned
+}
+
+private fun DikcizHomeActivity.showPendingEmptyPage(
+    configuration: HomeConfiguration,
+    currentPage: HomePage,
+    position: PagePosition,
+    anchorPageId: String,
+): Boolean {
+    if (dragState.pendingEmptyPage != null) return false
+    val pendingId = newPageID()
+    val pendingCanvas = DikcizPageGridLayout(this).apply {
+        layoutParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+        )
+        grid = configuration.nativeGrid
+        isGridGuideVisible = true
+        visibility = View.INVISIBLE
+    }
+    pageHost.configureCanvas(pendingCanvas)
+    val hint = TextView(this).apply {
+        text = getString(R.string.dikciz_drag_empty_page_hint)
+        gravity = Gravity.CENTER
+        applyUiType(
+            UiTypeRole.Body,
+            color = UiTheme.current.onWallpaper,
+        )
+        layoutParams = DikcizPageGridLayout.LayoutParams(
+            DikcizGridRectangle(
+                column = 0,
+                row = (configuration.nativeGrid.rows / 2).coerceAtLeast(0),
+                columnSpan = configuration.nativeGrid.columns,
+                rowSpan = 1,
+            ),
+        )
+    }
+    pendingCanvas.addView(hint)
+    pageCanvasHost.addView(pendingCanvas)
+    val virtualPage = HomePage(
+        id = pendingId,
+        title = getString(R.string.dikciz_new_page),
+        position = position,
+        widgets = emptyList(),
+    )
+    dragState.pendingEmptyPage = PendingDragPage(
+        id = pendingId,
+        position = position,
+        anchorPageId = anchorPageId,
+        canvas = pendingCanvas,
+    )
+    dragState.activeWidgetMove?.let { liftDraggedViewToOverlay(it) }
+    pageHost.show(
+        previousCanvas = widgetContainer,
+        previousPage = currentPage,
+        destination = pendingCanvas,
+        selectedPage = virtualPage,
+        animate = true,
+    )
+    widgetContainer = pendingCanvas
+    widgetContainer.isGridGuideVisible = true
+    return true
+}
+
+internal fun DikcizHomeActivity.discardPendingEmptyPage(
+    restoreRealCanvas: Boolean = true,
+) {
+    val pending = dragState.pendingEmptyPage ?: return
+    dragState.pendingEmptyPage = null
+    pending.canvas.animate().cancel()
+    (pending.canvas.parent as? ViewGroup)?.removeView(pending.canvas)
+    if (restoreRealCanvas) {
+        val configuration = homeConfiguration ?: return
+        val selected = configuration.selectedPage() ?: return
+        val realCanvas = cachedPageCanvases[selected.id]
+            ?: pageHost.create(configuration, selected)
+        pageHost.show(
+            previousCanvas = pending.canvas,
+            previousPage = HomePage(pending.id, "", pending.position, emptyList()),
+            destination = realCanvas,
+            selectedPage = selected,
+            animate = false,
+        )
+        widgetContainer = realCanvas
+    }
+}
+
+/**
+ * Legacy 1D helper retained for compatibility; delegates to [updateDragEdgeHover].
  */
 internal fun DikcizHomeActivity.dragEdgePageTurn(
     tracker: DikcizEdgeHoverTracker,
@@ -330,9 +621,7 @@ internal fun DikcizHomeActivity.dragEdgePageTurn(
         dragState.dragPageTurnInProgress = false
     }
     if (turned) {
-        window.decorView.performHapticFeedback(
-            HapticFeedbackConstants.LONG_PRESS,
-        )
+        UiHaptics.perform(window.decorView, UiHaptic.Step)
     }
     return turned
 }
@@ -364,6 +653,13 @@ internal fun DikcizHomeActivity.beginExternalDrag(
     // session cancelAll where the source listener never
     // sees UP/CANCEL (P2.3 re-review popup alpha).
     onDragEnded: (Boolean) -> Unit = {},
+    // PL-6.1: folder member drags through the one controller.
+    sourceGroupPageId: String? = null,
+    sourceGroupId: String? = null,
+    owner: DragOwner = DragOwner.EXTERNAL_APP,
+    // PL-6.2: exact grab offset from source bounds or view (zero centre jump).
+    sourceBounds: AppAnchorBounds? = null,
+    sourceView: View? = null,
 ): Boolean {
     if (dragState.externalDrag != null) return false
     // One top-target rule (P2.3 review): a locked selected
@@ -385,15 +681,17 @@ internal fun DikcizHomeActivity.beginExternalDrag(
         shortcutLabel = shortcutLabel,
         surface = surface,
         edgeTracker = DikcizEdgeHoverTracker(dragTuning()),
+        sourceGroupPageId = sourceGroupPageId,
+        sourceGroupId = sourceGroupId,
     )
     val sessionBegun = if (transferSession) {
         transferDragSession(
-            DragOwner.EXTERNAL_APP,
+            owner,
             application.targetKey().serializedKey(),
         ) { cancelExternalDrag() }
     } else {
         beginDragSession(
-            DragOwner.EXTERNAL_APP,
+            owner,
             application.targetKey().serializedKey(),
         ) { cancelExternalDrag() }
     }
@@ -408,19 +706,51 @@ internal fun DikcizHomeActivity.beginExternalDrag(
     clearWholeWidgetHold()
     drag.sourceOwnsTouch = sourceOwnsTouch
     drag.onDragEnded = onDragEnded
+    drag.originRawX = rawX
+    drag.originRawY = rawY
     dragState.externalDrag = drag
     val root = findViewById<FrameLayout>(R.id.dikciz_home_root)
     // PL-3.2 dragged icon: same pipeline, work mark
     // included, never a main-thread decode.
+    val size = uiDp(UiSize.ICON_LARGE_DP)
     val icon: Drawable = appIconCache.icon(
-        application.targetKey(), densityPixels(56),
+        application.targetKey(), size,
     )
+    val resolvedBounds = sourceBounds ?: sourceView?.takeIf {
+        it.width > 0 && it.height > 0
+    }?.let { sv ->
+        val loc = IntArray(2)
+        sv.getLocationOnScreen(loc)
+        AppAnchorBounds(
+            left = loc[0].toFloat(),
+            top = loc[1].toFloat(),
+            right = (loc[0] + sv.width).toFloat(),
+            bottom = (loc[1] + sv.height).toFloat(),
+        )
+    }
+    if (resolvedBounds != null) {
+        val grab = DragGrabGeometry.compute(
+            fingerRawX = rawX,
+            fingerRawY = rawY,
+            sourceLeftPx = resolvedBounds.left,
+            sourceTopPx = resolvedBounds.top,
+            sourceWidthPx = resolvedBounds.right - resolvedBounds.left,
+            sourceHeightPx = resolvedBounds.bottom - resolvedBounds.top,
+            previewWidthPx = size.toFloat(),
+            previewHeightPx = size.toFloat(),
+        )
+        drag.grabOffsetX = grab.xPx
+        drag.grabOffsetY = grab.yPx
+        drag.hasCustomGrabOffset = true
+    } else {
+        drag.grabOffsetX = size / 2f
+        drag.grabOffsetY = size / 2f
+        drag.hasCustomGrabOffset = true
+    }
     if (root != null) {
-        val size = densityPixels(56)
         val preview = ImageView(this).apply {
             setImageDrawable(icon)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            elevation = densityPixels(16).toFloat()
             contentDescription = application.label
         }
         root.addView(
@@ -428,14 +758,16 @@ internal fun DikcizHomeActivity.beginExternalDrag(
             FrameLayout.LayoutParams(size, size),
         )
         drag.preview = preview
+        animateDragLift(preview, lifted = true)
     }
     widgetContainer.isGridGuideVisible = true
     showDragTopTargets(
-        dragTopTargetsFor(application),
+        dragTopTargetsFor(
+            application,
+            includeRemove = sourceGroupId != null,
+        ),
     )
-    window.decorView.performHapticFeedback(
-        HapticFeedbackConstants.LONG_PRESS,
-    )
+    UiHaptics.perform(window.decorView, UiHaptic.DragBegins)
     updateExternalDrag(rawX, rawY)
     return true
 }
@@ -452,30 +784,138 @@ internal fun DikcizHomeActivity.updateExternalDrag(
         val location = IntArray(2)
         root.getLocationOnScreen(location)
         drag.preview?.let { preview ->
-            preview.translationX = rawX - location[0] - preview.width / 2f
-            preview.translationY = rawY - location[1] - preview.height / 2f
+            val offsetX = if (drag.hasCustomGrabOffset) {
+                drag.grabOffsetX
+            } else {
+                preview.width / 2f
+            }
+            val offsetY = if (drag.hasCustomGrabOffset) {
+                drag.grabOffsetY
+            } else {
+                preview.height / 2f
+            }
+            preview.translationX = rawX - location[0] - offsetX
+            preview.translationY = rawY - location[1] - offsetY
         }
     }
     val topTarget = updateDragTopTarget(rawX, rawY)
-    dragEdgePageTurn(
-        drag.edgeTracker, rawX, SystemClock.elapsedRealtime(),
+    updateDragEdgeHover(
+        tracker = drag.edgeTracker,
+        rawX = rawX,
+        rawY = rawY,
+        suppressTopEdge = topTarget != null,
     )
-    val plan = externalDropPlan(drag, committing = false)
-    widgetContainer.dropPreviewCell = when (plan) {
-        is DropPlan.MoveToCell -> plan.cell
-        is DropPlan.CombineWith, is DropPlan.CombinePending -> {
-            val targetID = when (plan) {
-                is DropPlan.CombineWith -> plan.targetId
-                is DropPlan.CombinePending -> plan.targetId
-                else -> null
-            }
-            homeConfiguration?.selectedPage()?.findWidget(targetID ?: "")
-                ?.cell
-        }
-        else -> null
-    }
+    val details = externalDropPlanDetailed(drag, committing = false)
+    drag.lastPlanDetails = details
+    applyExternalDropPreview(drag, details, topTarget)
+}
+
+private fun DikcizHomeActivity.clearExternalCombineRing(drag: ExternalDrag) {
+    drag.combineHoverRunnable?.let(mainHandler::removeCallbacks)
+    drag.combineHoverRunnable = null
+    drag.combineRingAnimator?.cancel()
+    drag.combineRingAnimator = null
+    drag.combineArmedTargetID = null
+}
+
+private fun DikcizHomeActivity.applyExternalDropPreview(
+    drag: ExternalDrag,
+    details: DropPlanDetails,
+    topTarget: DropTopTarget?,
+) {
     if (topTarget != null) {
-        widgetContainer.dropPreviewCell = null
+        clearExternalCombineRing(drag)
+        widgetContainer.dropPreview = null
+        return
+    }
+    when (val plan = details.plan) {
+        is DropPlan.MoveToCell -> {
+            clearExternalCombineRing(drag)
+            widgetContainer.dropPreview = GridDropPreview.Fits(plan.cell)
+        }
+        is DropPlan.CombinePending -> {
+            val target = homeConfiguration?.selectedPage()?.findWidget(plan.targetId)
+            if (target == null) {
+                clearExternalCombineRing(drag)
+                widgetContainer.dropPreview = null
+                return
+            }
+            if (drag.combineRingAnimator == null && drag.combineArmedTargetID != target.id) {
+                val duration = dragTuning().combineHoverMs
+                val reduced = UiMotion.reducedMotion(this)
+                if (reduced) {
+                    widgetContainer.dropPreview = GridDropPreview.FolderRing(
+                        cell = target.cell,
+                        progress = 0.5f,
+                        armed = false,
+                    )
+                } else {
+                    val animator = ValueAnimator.ofFloat(0f, 1f).apply {
+                        this.duration = duration
+                        addUpdateListener { anim ->
+                            if (dragState.externalDrag === drag &&
+                                drag.combineTargetID == target.id
+                            ) {
+                                widgetContainer.dropPreview = GridDropPreview.FolderRing(
+                                    cell = target.cell,
+                                    progress = anim.animatedValue as Float,
+                                    armed = false,
+                                )
+                            }
+                        }
+                        start()
+                    }
+                    drag.combineRingAnimator = animator
+                }
+                val arm = Runnable {
+                    if (dragState.externalDrag === drag &&
+                        drag.combineTargetID == target.id
+                    ) {
+                        drag.combineArmedTargetID = target.id
+                        UiHaptics.perform(window.decorView, UiHaptic.Step)
+                        widgetContainer.dropPreview = GridDropPreview.FolderRing(
+                            cell = target.cell,
+                            progress = 1f,
+                            armed = true,
+                            label = combineRingLabelFor(target),
+                        )
+                    }
+                }
+                drag.combineHoverRunnable = arm
+                mainHandler.postDelayed(arm, plan.remainingMs.coerceAtLeast(0L))
+            }
+        }
+        is DropPlan.CombineWith -> {
+            val target = homeConfiguration?.selectedPage()?.findWidget(plan.targetId)
+            if (target != null) {
+                if (drag.combineArmedTargetID != target.id) {
+                    drag.combineArmedTargetID = target.id
+                    drag.combineRingAnimator?.cancel()
+                    drag.combineRingAnimator = null
+                    UiHaptics.perform(window.decorView, UiHaptic.Step)
+                }
+                widgetContainer.dropPreview = GridDropPreview.FolderRing(
+                    cell = target.cell,
+                    progress = 1f,
+                    armed = true,
+                    label = combineRingLabelFor(target),
+                )
+            } else {
+                widgetContainer.dropPreview = null
+            }
+        }
+        is DropPlan.Rejected -> {
+            clearExternalCombineRing(drag)
+            widgetContainer.dropPreview = details.candidateCell?.let(GridDropPreview::NoFit)
+        }
+        is DropPlan.NoOpOrigin -> {
+            clearExternalCombineRing(drag)
+            widgetContainer.dropPreview = details.candidateCell?.let(GridDropPreview::Fits)
+        }
+        is DropPlan.SwapWith, is DropPlan.TopTarget -> {
+            clearExternalCombineRing(drag)
+            widgetContainer.dropPreview = null
+        }
     }
 }
 
@@ -483,31 +923,57 @@ internal fun DikcizHomeActivity.updateExternalDrag(
 internal fun DikcizHomeActivity.externalDropPlan(
     drag: ExternalDrag,
     committing: Boolean,
-): DropPlan {
-    val configuration = homeConfiguration
-        ?: return DropPlan.Rejected(DropRejection.OutOfBounds)
-    val page = configuration.selectedPage()
-        ?: return DropPlan.Rejected(DropRejection.OutOfBounds)
-    val pageIndex = configuration.pages.indexOf(page)
+): DropPlan = externalDropPlanDetailed(drag, committing).plan
+
+internal fun DikcizHomeActivity.externalDropPlanDetailed(
+    drag: ExternalDrag,
+    committing: Boolean,
+): DropPlanDetails {
     val span = DikcizWidgetSpans.app(nativeGrid())
-    val source = externalSourceWidget(drag, span)
+    val configuration = homeConfiguration
+        ?: return DropPlanDetails(
+            plan = DropPlan.Rejected(DropRejection.OutOfBounds),
+            requiredSpan = span,
+        )
+    val pendingEmpty = dragState.pendingEmptyPage
+    val page = configuration.selectedPage()
+        ?: return DropPlanDetails(
+            plan = DropPlan.Rejected(DropRejection.OutOfBounds),
+            requiredSpan = span,
+        )
+    val dropPage = if (pendingEmpty != null) {
+        DropPage(
+            index = VIRTUAL_EMPTY_PAGE_INDEX,
+            grid = nativeGrid(),
+            items = emptyList(),
+            locked = false,
+        )
+    } else {
+        val pageIndex = configuration.pages.indexOf(page)
+        val source = externalSourceWidget(drag, span)
+        dragDropPage(page, pageIndex, source)
+    }
     val (column, row) = dragPointerCell(drag.lastRawX, drag.lastRawY)
-    val pointerWidget = page.widgets.firstOrNull { widget ->
-        widget.cell.containsCell(column, row)
+    val pointerWidget = if (pendingEmpty != null) {
+        null
+    } else {
+        page.widgets.firstOrNull { widget ->
+            widget.cell.containsCell(column, row)
+        }
     }
     val now = SystemClock.elapsedRealtime()
     if (pointerWidget?.id != drag.combineTargetID) {
         drag.combineTargetID = pointerWidget?.id
         drag.combineHoverSinceMs = now
     }
-    return DikcizDropPlanner.plan(
+    return DikcizDropPlanner.planDetailed(
         DropRequest(
             dragged = DraggedDropItem(
                 id = null,
                 span = span,
                 userSerial = drag.application.userSerialNumber,
             ),
-            page = dragDropPage(page, pageIndex, source),
+            page = dropPage,
             pointerColumn = column,
             pointerRow = row,
             grabColumnOffset = span.columnSpan / 2,
@@ -546,18 +1012,66 @@ internal fun DikcizHomeActivity.externalSourceWidget(
  */
 internal fun DikcizHomeActivity.finishExternalDrag() {
     val drag = dragState.externalDrag ?: return
-    val plan = externalDropPlan(drag, committing = true)
-    clearExternalDrag()
+    val pendingEmpty = dragState.pendingEmptyPage
+    val details = externalDropPlanDetailed(drag, committing = true)
+    val plan = details.plan
+    val sourceGroupId = drag.sourceGroupId
+    val sourceGroupPageId = drag.sourceGroupPageId
+    val rejected = plan is DropPlan.Rejected ||
+        plan is DropPlan.CombinePending ||
+        plan is DropPlan.SwapWith ||
+        plan is DropPlan.NoOpOrigin
+    clearExternalDrag(animateReturn = rejected, restorePendingCanvas = plan !is DropPlan.MoveToCell || pendingEmpty == null)
     when (plan) {
         is DropPlan.MoveToCell -> {
-            val page = homeConfiguration?.pages?.getOrNull(plan.pageIndex)
-            if (page == null || !insertExternalTileAtCell(drag, page.id, plan.cell)) {
-                showDropRejection(DropRejection.Collision, null)
+            val moved = if (pendingEmpty != null && plan.pageIndex == VIRTUAL_EMPTY_PAGE_INDEX) {
+                insertExternalOrGroupMemberOnNewPage(
+                    drag = drag,
+                    pending = pendingEmpty,
+                    cell = plan.cell,
+                )
+            } else {
+                val page = homeConfiguration?.pages?.getOrNull(plan.pageIndex)
+                if (page == null) {
+                    false
+                } else if (sourceGroupId != null && sourceGroupPageId != null) {
+                    moveAppGroupMemberToPage(
+                        pageID = sourceGroupPageId,
+                        groupID = sourceGroupId,
+                        application = drag.application,
+                        cell = plan.cell,
+                        targetPageID = page.id,
+                    )
+                } else {
+                    insertExternalTileAtCell(drag, page.id, plan.cell)
+                }
+            }
+            if (moved) {
+                UiHaptics.perform(window.decorView, UiHaptic.Done)
+            } else {
+                if (pendingEmpty != null) renderConfiguration()
+                showDropRejection(details)
             }
         }
         is DropPlan.CombineWith -> {
-            if (!combineExternalTile(drag, plan.targetId)) {
-                showDropRejection(DropRejection.Collision, null)
+            val page = homeConfiguration?.selectedPage()
+            val combined = if (page != null &&
+                sourceGroupId != null && sourceGroupPageId != null
+            ) {
+                combineAppGroupMember(
+                    sourcePageID = sourceGroupPageId,
+                    groupID = sourceGroupId,
+                    application = drag.application,
+                    targetPageID = page.id,
+                    targetWidgetID = plan.targetId,
+                )
+            } else {
+                combineExternalTile(drag, plan.targetId)
+            }
+            if (combined) {
+                UiHaptics.perform(window.decorView, UiHaptic.Done)
+            } else {
+                showDropRejection(details)
             }
         }
         is DropPlan.TopTarget -> when (plan.target) {
@@ -565,31 +1079,76 @@ internal fun DikcizHomeActivity.finishExternalDrag() {
                 beginAppAction(drag.application, DikcizAppActionType.Uninstall)
             DropTopTarget.AppInfo ->
                 beginAppAction(drag.application, DikcizAppActionType.AppInfo)
-            DropTopTarget.Remove -> Unit
+            DropTopTarget.Remove -> {
+                if (sourceGroupId != null && sourceGroupPageId != null) {
+                    val sourceGroup = homeConfiguration?.pages
+                        ?.firstOrNull { it.id == sourceGroupPageId }
+                        ?.findWidget(sourceGroupId) as? AppGroupHomeWidget
+                    val stored = sourceGroup?.components?.firstOrNull {
+                        android.content.ComponentName.unflattenFromString(it) ==
+                            drag.application.component
+                    }
+                    if (sourceGroup != null && stored != null) {
+                        confirmAppGroupMemberRemoval(
+                            sourceGroup, drag.application.label, stored,
+                        )
+                    }
+                }
+            }
         }
-        is DropPlan.Rejected -> showDropRejection(plan.reason, plan.blocked)
-        is DropPlan.CombinePending ->
-            showDropRejection(DropRejection.Collision, null)
-        is DropPlan.SwapWith, DropPlan.NoOpOrigin ->
-            showDropRejection(DropRejection.Collision, null)
+        is DropPlan.Rejected -> showDropRejection(details)
+        is DropPlan.CombinePending -> showDropRejection(details)
+        is DropPlan.SwapWith, DropPlan.NoOpOrigin -> showDropRejection(details)
     }
     endDragSession()
 }
 
 internal fun DikcizHomeActivity.cancelExternalDrag() {
     if (dragState.externalDrag == null) return
-    clearExternalDrag()
+    clearExternalDrag(animateReturn = true)
     endDragSession()
 }
 
-internal fun DikcizHomeActivity.clearExternalDrag() {
+internal fun DikcizHomeActivity.clearExternalDrag(
+    animateReturn: Boolean = false,
+    restorePendingCanvas: Boolean = true,
+) {
     val drag = dragState.externalDrag ?: return
     dragState.externalDrag = null
-    drag.preview?.let { preview ->
-        (preview.parent as? ViewGroup)?.removeView(preview)
+    clearExternalCombineRing(drag)
+    clearDragEdgeHover()
+    discardPendingEmptyPage(restoreRealCanvas = restorePendingCanvas)
+    val preview = drag.preview
+    drag.preview = null
+    if (preview != null) {
+        val root = findViewById<FrameLayout>(R.id.dikciz_home_root)
+        val reduced = UiMotion.reducedMotion(this)
+        if (animateReturn && !reduced && root != null && preview.isAttachedToWindow) {
+            val location = IntArray(2)
+            root.getLocationOnScreen(location)
+            val offsetX = if (drag.hasCustomGrabOffset) drag.grabOffsetX else preview.width / 2f
+            val offsetY = if (drag.hasCustomGrabOffset) drag.grabOffsetY else preview.height / 2f
+            val targetX = drag.originRawX - location[0] - offsetX
+            val targetY = drag.originRawY - location[1] - offsetY
+            preview.animate()
+                .translationX(targetX)
+                .translationY(targetY)
+                .scaleX(1f)
+                .scaleY(1f)
+                .alpha(0f)
+                .setDuration(UiMotion.OUT_MS)
+                .setInterpolator(UiMotion.moveInterpolator)
+                .withEndAction {
+                    (preview.parent as? ViewGroup)?.removeView(preview)
+                }
+                .start()
+        } else {
+            preview.animate().cancel()
+            (preview.parent as? ViewGroup)?.removeView(preview)
+        }
     }
     widgetContainer.isGridGuideVisible = false
-    widgetContainer.dropPreviewCell = null
+    widgetContainer.dropPreview = null
     hideDragTopTargets()
     // Restore a source surface hidden for this drag
     // (popup alpha) on every clear path: drop, touch
@@ -604,6 +1163,43 @@ internal fun DikcizHomeActivity.clearExternalDrag() {
     drag.onDragEnded(false)
 }
 
+/** PL-6.2: rejection message naming required cell size / size mismatch. */
+internal fun DikcizHomeActivity.showDropRejection(details: DropPlanDetails) {
+    val rejected = details.plan as? DropPlan.Rejected
+    if (rejected?.blocked != null) {
+        showDragBlockedNotice(rejected.blocked)
+        return
+    }
+    UiHaptics.perform(window.decorView, UiHaptic.Refused)
+    val reason = rejected?.reason ?: DropRejection.Collision
+    when (reason) {
+        DropRejection.Blocked ->
+            DikcizMessages.show(this, R.string.dikciz_drag_blocked_safe_mode, long = true)
+        DropRejection.PageLocked ->
+            DikcizMessages.show(this, R.string.dikciz_drag_blocked_page_locked, long = true)
+        DropRejection.OutOfBounds ->
+            DikcizMessages.show(this, R.string.dikciz_drag_rejected_out_of_bounds, long = true)
+        DropRejection.Collision, DropRejection.PageFull -> {
+            val span = details.requiredSpan
+            val conflict = details.conflictingSpan
+            val text = if (conflict != null && conflict != span) {
+                getString(
+                    R.string.dikciz_drag_rejected_size_mismatch,
+                    span.columnSpan,
+                    span.rowSpan,
+                )
+            } else {
+                getString(
+                    R.string.dikciz_drag_rejected_needs_cells,
+                    span.columnSpan,
+                    span.rowSpan,
+                )
+            }
+            DikcizMessages.show(this, text, long = true)
+        }
+    }
+}
+
 /** Why a drop changed nothing, said out loud (T3c/T5). */
 internal fun DikcizHomeActivity.showDropRejection(
     reason: DropRejection,
@@ -613,6 +1209,7 @@ internal fun DikcizHomeActivity.showDropRejection(
         showDragBlockedNotice(blocked)
         return
     }
+    UiHaptics.perform(window.decorView, UiHaptic.Refused)
     val message = when (reason) {
         DropRejection.Blocked -> R.string.dikciz_drag_blocked_safe_mode
         DropRejection.PageLocked -> R.string.dikciz_drag_blocked_page_locked
@@ -679,6 +1276,185 @@ internal fun DikcizHomeActivity.insertExternalTileAtCell(
         }
     }
     return saved && applied
+}
+
+/**
+ * PL-6.3: drops an external app or folder member onto the offered empty page
+ * behind the last page, creating that page + placing the item in ONE save (DR-2).
+ */
+internal fun DikcizHomeActivity.insertExternalOrGroupMemberOnNewPage(
+    drag: ExternalDrag,
+    pending: PendingDragPage,
+    cell: DikcizGridRectangle,
+): Boolean {
+    val configuration = homeConfiguration ?: return false
+    if (isSafeMode || lastGoodFallbackActive) return false
+    if (drag.shortcutId != null) {
+        pinShortcutForTile(drag.application, drag.shortcutId)
+    }
+    val title = (drag.shortcutLabel ?: drag.application.label)
+        .take(configuration.limits.maxTitleCharacters).trim()
+        .ifEmpty { drag.application.label }
+    val widgetID = newWidgetIDOrShowError(title) ?: return false
+    val pageTitle = getString(R.string.dikciz_new_page)
+    val sourceGroupId = drag.sourceGroupId
+    val sourceGroupPageId = drag.sourceGroupPageId
+    var applied = false
+    val saved = updateConfiguration { current ->
+        val withNewPage = org.fossify.home.dikciz.home.PageOverviewModel.createPageAt(
+            configuration = current,
+            column = pending.position.column,
+            row = pending.position.row,
+            id = pending.id,
+            title = pageTitle,
+        ) ?: return@updateConfiguration current
+        val tile = AppHomeWidget(
+            id = widgetID,
+            title = title,
+            component = drag.application.targetKey().serializedKey(),
+            shortcutId = drag.shortcutId,
+            displayStyle = AppWidgetDisplayStyle.IconWithLabel,
+            enabled = true,
+            cell = cell,
+        )
+        if (sourceGroupId != null && sourceGroupPageId != null) {
+            val sourcePage = withNewPage.pages.firstOrNull { it.id == sourceGroupPageId && !it.locked }
+            val group = sourcePage?.findWidget(sourceGroupId) as? AppGroupHomeWidget
+            val component = group?.components?.firstOrNull {
+                android.content.ComponentName.unflattenFromString(it) == drag.application.component
+            }
+            if (sourcePage == null || group == null || group.locked || component == null) {
+                return@updateConfiguration current
+            }
+            applied = true
+            val remainingSource = sourcePage.withoutAppGroupMember(
+                sourceGroupId,
+                component,
+                appGroupSurvivorTitle(group, component, current.limits.maxTitleCharacters),
+            )
+            withNewPage
+                .replacePage(sourceGroupPageId) { remainingSource }
+                .replacePage(pending.id) { created -> created.copy(widgets = listOf(tile)) }
+                .copy(selectedPageID = pending.id)
+        } else {
+            applied = true
+            withNewPage
+                .replacePage(pending.id) { created -> created.copy(widgets = listOf(tile)) }
+                .copy(selectedPageID = pending.id)
+        }
+    }
+    return saved && applied
+}
+
+/**
+ * PL-6.3: drops a dragged home item onto the offered empty page behind the
+ * last page, creating that page + moving the item in ONE save = ONE Undo step (DR-2).
+ */
+internal fun DikcizHomeActivity.finishWidgetMoveToPendingEmptyPage(
+    activeMove: ActiveWidgetMove,
+    sourcePage: HomePage,
+    source: HomeWidget,
+    pending: PendingDragPage,
+    topTarget: DropTopTarget?,
+) {
+    if (topTarget != null) {
+        discardPendingEmptyPage(restoreRealCanvas = true)
+        finishWidgetMoveAcrossPages(activeMove, sourcePage, sourcePage, source, topTarget)
+        return
+    }
+    val blocked = dragBlockedState(source)
+    if (blocked != null || sourcePage.locked || source.locked) {
+        discardPendingEmptyPage(restoreRealCanvas = true)
+        resetWidgetMovePreview(activeMove)
+        dragState.activeWidgetMove = null
+        endHomeMoveSession()
+        showDropRejection(DropRejection.PageLocked, blocked ?: BlockedState.PageLocked)
+        renderConfiguration()
+        return
+    }
+    if (activeMove.targetFailure != null) {
+        val details = activeMove.lastPlanDetails
+        discardPendingEmptyPage(restoreRealCanvas = true)
+        resetWidgetMovePreview(activeMove)
+        dragState.activeWidgetMove = null
+        endHomeMoveSession()
+        if (details != null) {
+            showDropRejection(details)
+        } else {
+            activeMove.targetFailure?.let { showGridFailureMessage(it) }
+        }
+        renderConfiguration()
+        return
+    }
+    val targetCell = activeMove.targetCell
+    val pageTitle = getString(R.string.dikciz_new_page)
+    resetWidgetMovePreview(activeMove)
+    dragState.activeWidgetMove = null
+    discardPendingEmptyPage(restoreRealCanvas = false)
+    UiHaptics.perform(window.decorView, UiHaptic.Done)
+    dragState.isWidgetDropPending = true
+    dragState.homeMoveTicket?.let(dragState.session::commitStarted)
+    configurationPollExecutor.execute {
+        val result = runCatching {
+            homeConfigStore.withConfigurationLock {
+                val current = homeConfigStore.loadOrCreate()
+                val currentSourcePage = current.pages.firstOrNull { it.id == sourcePage.id }
+                    ?: throw HomeConfigException("The moved item's page no longer exists")
+                val currentSource = currentSourcePage.findWidget(source.id)
+                    ?: throw HomeConfigException("The moved item no longer exists")
+                if (currentSourcePage.locked || currentSource.locked ||
+                    currentSource.cell != activeMove.initialCell
+                ) {
+                    throw HomeConfigException("The moved item changed while it was being dragged")
+                }
+                val withNewPage = org.fossify.home.dikciz.home.PageOverviewModel.createPageAt(
+                    configuration = current,
+                    column = pending.position.column,
+                    row = pending.position.row,
+                    id = pending.id,
+                    title = pageTitle,
+                ) ?: throw HomeConfigException("Maximum number of pages reached")
+                val updated = withNewPage
+                    .replacePage(sourcePage.id) { page ->
+                        page.copy(widgets = page.widgets.filterNot { it.id == source.id })
+                    }
+                    .replacePage(pending.id) { created ->
+                        created.copy(widgets = listOf(currentSource.withCell(targetCell)))
+                    }
+                    .copy(selectedPageID = pending.id)
+                homeConfigStore.save(
+                    updated,
+                    DikcizUndoContext.fromActor(
+                        DikcizActor.ownerUi("widgetMove"),
+                        "widgetMove",
+                    ),
+                    knownBefore = current,
+                )
+                updated
+            }
+        }
+        mainHandler.post {
+            dragState.isWidgetDropPending = false
+            endHomeMoveSession()
+            if (isDestroyed || isFinishing) return@post
+            result.fold(
+                onSuccess = { updated ->
+                    homeConfiguration = updated
+                    syncAutomationService(updated)
+                    renderConfiguration()
+                },
+                onFailure = { exception ->
+                    UiHaptics.perform(window.decorView, UiHaptic.Refused)
+                    DikcizMessages.show(
+                        this,
+                        DikcizUserErrors.message(exception, "Moving the widget failed"),
+                        long = true,
+                    )
+                    renderConfiguration()
+                },
+            )
+        }
+    }
 }
 
 /** Merges the dragged app into an existing tile/group. */
@@ -863,6 +1639,7 @@ internal fun DikcizHomeActivity.installExternalDragSource(
                         shortcutId, shortcutLabel,
                         sourceOwnsTouch = ownsTouchStream,
                         onDragEnded = onDragEnded,
+                        sourceView = view,
                     )
                 ) {
                     dragging = true
@@ -953,6 +1730,206 @@ internal fun DikcizHomeActivity.installExternalDragSource(
             },
         )
     }
+}
+
+/**
+ * PL-6.1 folder member drag source: replaces DikcizAppGroupMemberDrag
+ * so folder drags run through the one drag controller + planner.
+ * While dragging inside the folder window the tile moves locally;
+ * crossing outside hides the folder window and hands off to Home's
+ * drop planner (fits, no-fit, combine, top targets, edge turns).
+ */
+@SuppressLint("ClickableViewAccessibility")
+internal fun DikcizHomeActivity.installGroupMemberDragSource(
+    member: View,
+    pageID: String,
+    group: AppGroupHomeWidget,
+    application: DikcizLaunchableApp,
+    folderWindow: () -> android.view.Window?,
+    onMenu: () -> Unit,
+    onMenuLift: () -> Unit,
+    onMenuCancel: () -> Unit,
+    onDismissFolder: () -> Unit,
+) {
+    val touchSlop = dragTuning().touchSlopPx
+    val location = IntArray(2)
+    var hasTouch = false
+    var armed = false
+    var dragging = false
+    var liftedOutside = false
+    var cancelled = false
+    var startX = 0f
+    var startY = 0f
+    var savedDimAmount = 0f
+    var savedDecorAlpha = 1f
+    var windowHidden = false
+
+    fun hideFolderWindow() {
+        if (windowHidden) return
+        val win = folderWindow() ?: return
+        savedDimAmount = win.attributes.dimAmount
+        savedDecorAlpha = win.decorView.alpha
+        win.setDimAmount(0f)
+        win.decorView.alpha = 0f
+        windowHidden = true
+    }
+
+    fun restoreFolderWindow() {
+        if (!windowHidden) return
+        windowHidden = false
+        folderWindow()?.let { win ->
+            win.setDimAmount(savedDimAmount)
+            win.decorView.alpha = savedDecorAlpha
+        }
+    }
+
+    fun isOutsideFolder(x: Float, y: Float): Boolean {
+        val decor = folderWindow()?.decorView ?: return false
+        decor.getLocationOnScreen(location)
+        return x < location[0] || x >= location[0] + decor.width ||
+            y < location[1] || y >= location[1] + decor.height
+    }
+
+    fun releaseVisuals() {
+        member.isPressed = false
+        member.scaleX = 1f
+        member.scaleY = 1f
+        member.translationX = 0f
+        member.translationY = 0f
+        member.parent?.requestDisallowInterceptTouchEvent(false)
+        hasTouch = false
+        armed = false
+        dragging = false
+        liftedOutside = false
+        restoreFolderWindow()
+    }
+
+    member.setOnLongClickListener {
+        if (hasTouch) {
+            armed = true
+            member.isPressed = true
+            val lift = dragLiftScale()
+            member.scaleX = lift
+            member.scaleY = lift
+            member.parent?.requestDisallowInterceptTouchEvent(true)
+            onMenu()
+        } else {
+            onMenu()
+            onMenuLift()
+        }
+        true
+    }
+    member.setOnTouchListener { _, event ->
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                hasTouch = true
+                cancelled = false
+                startX = event.rawX
+                startY = event.rawY
+                false
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (cancelled || !armed) return@setOnTouchListener false
+                if (!dragging &&
+                    maxOf(abs(event.rawX - startX), abs(event.rawY - startY)) > touchSlop
+                ) {
+                    val began = beginDragSession(DragOwner.GROUP_MEMBER, group.id) {
+                        cancelled = true
+                        releaseVisuals()
+                    }
+                    if (!began) {
+                        releaseVisuals()
+                        return@setOnTouchListener false
+                    }
+                    dragging = true
+                    onMenuCancel()
+                }
+                if (dragging) {
+                    if (!liftedOutside && isOutsideFolder(event.rawX, event.rawY)) {
+                        hideFolderWindow()
+                        val transferred = beginExternalDrag(
+                            application = application,
+                            surface = InteractionSurface.GroupMember,
+                            rawX = event.rawX,
+                            rawY = event.rawY,
+                            transferSession = true,
+                            sourceOwnsTouch = true,
+                            onDragEnded = { restoreFolderWindow() },
+                            sourceGroupPageId = pageID,
+                            sourceGroupId = group.id,
+                            owner = DragOwner.GROUP_MEMBER,
+                            sourceView = member,
+                        )
+                        if (transferred) {
+                            liftedOutside = true
+                            member.translationX = 0f
+                            member.translationY = 0f
+                        } else {
+                            restoreFolderWindow()
+                        }
+                    } else if (liftedOutside) {
+                        updateExternalDrag(event.rawX, event.rawY)
+                    } else {
+                        member.translationX = event.rawX - startX
+                        member.translationY = event.rawY - startY
+                    }
+                }
+                true
+            }
+            MotionEvent.ACTION_UP -> {
+                val wasArmed = armed
+                val moved = dragging
+                val wasOutside = liftedOutside
+                releaseVisuals()
+                if (wasOutside && !cancelled) {
+                    finishExternalDrag()
+                    onDismissFolder()
+                } else if (moved) {
+                    endDragSession()
+                } else if (wasArmed && !cancelled) {
+                    onMenuLift()
+                }
+                wasArmed
+            }
+            MotionEvent.ACTION_CANCEL,
+            MotionEvent.ACTION_POINTER_DOWN,
+            -> {
+                val wasArmed = armed
+                val wasDragging = dragging
+                val wasOutside = liftedOutside
+                cancelled = true
+                releaseVisuals()
+                if (wasOutside) {
+                    cancelExternalDrag()
+                } else if (wasDragging) {
+                    endDragSession()
+                } else if (wasArmed) {
+                    onMenuCancel()
+                }
+                wasArmed
+            }
+            else -> false
+        }
+    }
+    member.addOnAttachStateChangeListener(
+        object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) = Unit
+
+            override fun onViewDetachedFromWindow(v: View) {
+                if (liftedOutside) {
+                    liftedOutside = false
+                    dragging = false
+                    cancelled = true
+                    cancelExternalDrag()
+                } else if (dragging) {
+                    dragging = false
+                    cancelled = true
+                    endDragSession()
+                }
+                restoreFolderWindow()
+            }
+        },
+    )
 }
 
 /**
@@ -1051,6 +2028,7 @@ internal fun DikcizHomeActivity.installDynamicExternalDragSource(
                         application, surface,
                         event.rawX, event.rawY,
                         sourceOwnsTouch = false,
+                        sourceView = view,
                     )
                 ) {
                     dragging = true
@@ -1159,6 +2137,21 @@ internal fun nextActivityPointerCount(
     MotionEvent.ACTION_POINTER_UP -> (current - 1).coerceAtLeast(0)
     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> 0
     else -> current
+}
+
+internal fun DikcizHomeActivity.recordActivityDragPointer(event: MotionEvent) {
+    dragState.activityPointerCount = nextActivityPointerCount(
+        dragState.activityPointerCount, event.actionMasked,
+    )
+    if (event.actionMasked == MotionEvent.ACTION_DOWN ||
+        event.actionMasked == MotionEvent.ACTION_MOVE
+    ) {
+        dragState.lastActivityRawX = event.rawX
+        dragState.lastActivityRawY = event.rawY
+        dragState.hasActivityPointerPos = true
+    } else if (dragState.activityPointerCount == 0) {
+        dragState.hasActivityPointerPos = false
+    }
 }
 
 /**
@@ -1701,7 +2694,12 @@ internal fun DikcizHomeActivity.finishWidgetMoveAcrossPages(
         // dropping must refuse too, not teleport to the last
         // legal cell or fail inside the save transaction.
         endHomeMoveSession()
-        activeMove.targetFailure?.let { showGridFailureMessage(it) }
+        val rejectedDetails = activeMove.lastPlanDetails
+        if (rejectedDetails != null) {
+            showDropRejection(rejectedDetails)
+        } else {
+            activeMove.targetFailure?.let { showGridFailureMessage(it) }
+        }
         renderConfiguration()
         return
     }

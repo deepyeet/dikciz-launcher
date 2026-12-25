@@ -23,6 +23,13 @@ import org.fossify.home.dikciz.AppGroupHomeWidget
 import org.fossify.home.dikciz.AppHomeWidget
 import org.fossify.home.dikciz.CategoriesHomeWidget
 import org.fossify.home.dikciz.DikcizHomeActivity
+import org.fossify.home.dikciz.DragCancelReason
+import org.fossify.home.dikciz.DragEdgeDirection
+import org.fossify.home.dikciz.DragEdgeGlowView
+import org.fossify.home.dikciz.DragListEdgeDriver
+import org.fossify.home.dikciz.DragOwner
+import org.fossify.home.dikciz.beginDragSession
+import org.fossify.home.dikciz.endDragSession
 import org.fossify.home.dikciz.DikcizMessages
 import org.fossify.home.dikciz.DikcizNativeGrid
 import org.fossify.home.dikciz.DikcizProfiles
@@ -637,6 +644,8 @@ internal class PageOverviewView(
     private var configuration: HomeConfiguration,
     initialChosenPageId: String = configuration.selectedPageID,
     private val callbacks: PageOverviewCallbacks,
+    private val onDragSessionBegin: ((String, (DragCancelReason) -> Unit) -> Boolean)? = null,
+    private val onDragSessionEnd: (() -> Unit)? = null,
 ) : LinearLayout(context) {
 
     var chosenPageId: String = initialChosenPageId
@@ -664,6 +673,10 @@ internal class PageOverviewView(
     private val previewByPageId = mutableMapOf<String, PageMiniPreviewView>()
     private val edgeViews = mutableMapOf<Pair<Int, Int>, PageEdgeAddView>()
 
+    private val mapViewport = FrameLayout(context)
+    private val mapEdgeGlow = DragEdgeGlowView(context)
+    private val mapEdgeDriver: DragListEdgeDriver
+
     // Active drag state (P-10: one drag at a time).
     private var draggingPage: HomePage? = null
     private var draggingView: View? = null
@@ -671,6 +684,7 @@ internal class PageOverviewView(
     private var dragStartRawY = 0f
     private var highlightedPageId: String? = null
     private var highlightedSlot: Pair<Int, Int>? = null
+    private var dragSessionHeld = false
 
     init {
         orientation = VERTICAL
@@ -688,8 +702,42 @@ internal class PageOverviewView(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ),
         )
-        addView(
+        mapViewport.addView(
             mapVerticalScroll,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        mapViewport.addView(
+            mapEdgeGlow,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
+        mapEdgeDriver = DragListEdgeDriver(
+            viewport = mapViewport,
+            canScroll = { direction ->
+                when (direction) {
+                    DragEdgeDirection.Left -> mapScroll.canScrollHorizontally(-1)
+                    DragEdgeDirection.Right -> mapScroll.canScrollHorizontally(1)
+                    DragEdgeDirection.Up -> mapVerticalScroll.canScrollVertically(-1)
+                    DragEdgeDirection.Down -> mapVerticalScroll.canScrollVertically(1)
+                }
+            },
+            performScroll = { direction, stepPx ->
+                when (direction) {
+                    DragEdgeDirection.Left -> mapScroll.smoothScrollBy(-stepPx, 0)
+                    DragEdgeDirection.Right -> mapScroll.smoothScrollBy(stepPx, 0)
+                    DragEdgeDirection.Up -> mapVerticalScroll.smoothScrollBy(0, -stepPx)
+                    DragEdgeDirection.Down -> mapVerticalScroll.smoothScrollBy(0, stepPx)
+                }
+            },
+            glowView = mapEdgeGlow,
+        )
+        addView(
+            mapViewport,
             LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -915,18 +963,39 @@ internal class PageOverviewView(
         var downRawX = 0f
         var downRawY = 0f
         var armed = false
+        var cancelled = false
         val armDrag = Runnable {
-            if (page.locked) return@Runnable
+            if (page.locked || cancelled) return@Runnable
+            if (onDragSessionBegin?.invoke(page.id) {
+                    armed = false
+                    cancelled = true
+                    clearDragState(endSession = false)
+                } == false
+            ) {
+                return@Runnable
+            }
+            dragSessionHeld = onDragSessionBegin != null
             armed = true
             draggingPage = page
             draggingView = cardContainer
             dragStartRawX = downRawX
             dragStartRawY = downRawY
-            cardContainer.elevation = uiDp(UiSize.ELEVATION_MENU_DP).toFloat()
-            cardContainer.scaleX = DRAG_SCALE
-            cardContainer.scaleY = DRAG_SCALE
+            cardContainer.elevation = uiDp(UiSize.ELEVATION_DRAGGED_DP).toFloat()
+            val reduced = org.fossify.home.dikciz.ui.UiMotion.reducedMotion(context)
+            val targetScale = if (reduced) 1f else DRAG_SCALE
+            if (reduced) {
+                cardContainer.scaleX = targetScale
+                cardContainer.scaleY = targetScale
+            } else {
+                cardContainer.animate()
+                    .scaleX(targetScale)
+                    .scaleY(targetScale)
+                    .setDuration(org.fossify.home.dikciz.ui.UiMotion.QUICK_MS)
+                    .setInterpolator(org.fossify.home.dikciz.ui.UiMotion.inInterpolator)
+                    .start()
+            }
             cardContainer.alpha = DRAG_ALPHA
-            UiHaptics.perform(cardContainer, UiHaptic.Step)
+            UiHaptics.perform(cardContainer, UiHaptic.DragBegins)
             parent?.requestDisallowInterceptTouchEvent(true)
             mapScroll.requestDisallowInterceptTouchEvent(true)
         }
@@ -936,10 +1005,12 @@ internal class PageOverviewView(
                     downRawX = event.rawX
                     downRawY = event.rawY
                     armed = false
+                    cancelled = false
                     v.postDelayed(armDrag, longPressTimeout)
                     false
                 }
                 MotionEvent.ACTION_MOVE -> {
+                    if (cancelled) return@setOnTouchListener false
                     if (!armed) {
                         if (abs(event.rawX - downRawX) > touchSlop ||
                             abs(event.rawY - downRawY) > touchSlop
@@ -951,16 +1022,18 @@ internal class PageOverviewView(
                         cardContainer.translationX = event.rawX - dragStartRawX
                         cardContainer.translationY = event.rawY - dragStartRawY
                         updateDragHighlight(event.rawX, event.rawY, page.id)
+                        mapEdgeDriver.update(event.rawX, event.rawY)
                         true
                     }
                 }
                 MotionEvent.ACTION_UP -> {
                     v.removeCallbacks(armDrag)
-                    if (armed) {
+                    if (armed && !cancelled) {
                         val droppedPage = draggingPage
                         val targetId = highlightedPageId
                         val targetSlot = highlightedSlot
-                        clearDragState()
+                        armed = false
+                        clearDragState(endSession = true)
                         if (droppedPage != null) {
                             when {
                                 targetId != null && targetId != droppedPage.id -> {
@@ -979,13 +1052,18 @@ internal class PageOverviewView(
                         }
                         true
                     } else {
+                        armed = false
                         false
                     }
                 }
-                MotionEvent.ACTION_CANCEL -> {
+                MotionEvent.ACTION_CANCEL,
+                MotionEvent.ACTION_POINTER_DOWN,
+                -> {
                     v.removeCallbacks(armDrag)
+                    cancelled = true
                     if (armed) {
-                        clearDragState()
+                        armed = false
+                        clearDragState(endSession = true)
                         true
                     } else {
                         false
@@ -1034,7 +1112,8 @@ internal class PageOverviewView(
         }
     }
 
-    private fun clearDragState() {
+    private fun clearDragState(endSession: Boolean = true) {
+        mapEdgeDriver.stop()
         draggingView?.apply {
             translationX = 0f
             translationY = 0f
@@ -1049,6 +1128,12 @@ internal class PageOverviewView(
         highlightedSlot = null
         draggingPage = null
         draggingView = null
+        if (dragSessionHeld) {
+            dragSessionHeld = false
+            if (endSession) {
+                onDragSessionEnd?.invoke()
+            }
+        }
         parent?.requestDisallowInterceptTouchEvent(false)
         mapScroll.requestDisallowInterceptTouchEvent(false)
     }
@@ -1275,7 +1360,7 @@ internal class PageOverviewView(
         const val EDGE_TRACK_DP = 52
         const val MAP_MAX_HEIGHT_DP = 390
         const val CELL_GAP_DP = 10
-        const val DRAG_SCALE = 1.05f
+        const val DRAG_SCALE = org.fossify.home.dikciz.HomeInteractionController.LIFT_SCALE
         const val DRAG_ALPHA = 0.9f
     }
 }
@@ -1476,6 +1561,10 @@ internal fun DikcizHomeActivity.showPageOverview(
         configuration = configuration,
         initialChosenPageId = startId,
         callbacks = callbacks,
+        onDragSessionBegin = { pageId, onCancel ->
+            beginDragSession(DragOwner.LIST_ITEM, pageId, onCancel)
+        },
+        onDragSessionEnd = { endDragSession() },
     )
     sheetEntry = UiSheet.show(
         host = host,

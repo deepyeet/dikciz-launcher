@@ -534,4 +534,208 @@ class DikcizDropPlannerTest {
             tracker.update(400f, 412f, 12450L, true, true),
         )
     }
+
+    @Test
+    fun planDetailedReportsCandidateAndConflictingSpan() {
+        val occupied = page(
+            listOf(
+                item("dragged", 0, 0, columnSpan = 2, rowSpan = 2),
+                item("wide", 4, 0, columnSpan = 4, rowSpan = 2, canSwap = false),
+            ),
+        )
+        val details = DikcizDropPlanner.planDetailed(
+            DropRequest(
+                dragged = dragged(),
+                page = occupied,
+                pointerColumn = 4,
+                pointerRow = 0,
+            ),
+            tuning,
+        )
+        assertEquals(DropRejection.Collision, (details.plan as DropPlan.Rejected).reason)
+        assertEquals(DikcizGridRectangle(4, 0, 2, 2), details.candidateCell)
+        assertEquals(DikcizGridSpan(2, 2), details.requiredSpan)
+        assertEquals(DikcizGridSpan(4, 2), details.conflictingSpan)
+    }
+
+    @Test
+    fun grabGeometryPreservesExactFingerOffsetWithZeroCentreJump() {
+        // Same-size source: held near top-left corner keeps exact offset.
+        val same = DragGrabGeometry.compute(
+            fingerRawX = 112f,
+            fingerRawY = 208f,
+            sourceLeftPx = 100f,
+            sourceTopPx = 200f,
+            sourceWidthPx = 80f,
+            sourceHeightPx = 80f,
+            previewWidthPx = 80f,
+            previewHeightPx = 80f,
+        )
+        assertEquals(12f, same.xPx, 0.01f)
+        assertEquals(8f, same.yPx, 0.01f)
+        // Preview left = fingerRawX - offset = 100f (zero jump!).
+        assertEquals(100f, 112f - same.xPx, 0.01f)
+        assertEquals(200f, 208f - same.yPx, 0.01f)
+
+        // HTML cell held near right edge maps proportionally without jumping to centre.
+        val html = DragGrabGeometry.compute(
+            fingerRawX = 190f,
+            fingerRawY = 110f,
+            sourceLeftPx = 100f,
+            sourceTopPx = 100f,
+            sourceWidthPx = 100f,
+            sourceHeightPx = 100f,
+            previewWidthPx = 56f,
+            previewHeightPx = 56f,
+        )
+        assertEquals(50.4f, html.xPx, 0.05f)
+        assertEquals(5.6f, html.yPx, 0.05f)
+    }
+
+    @Test
+    fun fourDirectionEdgeClockTurnsWithoutFingerMovement() {
+        val tracker = DikcizEdgeHoverTracker(tuning)
+        val all = EdgeAvailability(left = true, right = true, up = true, down = true)
+        // Enter right edge at t=0: glow starts, no immediate turn, next tick in 450ms.
+        val enter = tracker.updateFourWay(400f, 400f, 412f, 915f, 0L, all)
+        assertEquals(DragEdgeDirection.Right, enter.activeEdge)
+        assertNull(enter.turnNow)
+        assertEquals(450L, enter.nextTickInMs)
+
+        // Finger stays completely still: clock tick at 449ms does not turn yet.
+        val early = tracker.onClockTick(449L, all)
+        assertEquals(DragEdgeDirection.Right, early.activeEdge)
+        assertNull(early.turnNow)
+        assertEquals(1L, early.nextTickInMs)
+
+        // Clock tick at 450ms turns Right and schedules repeat in 900ms.
+        val first = tracker.onClockTick(450L, all)
+        assertEquals(DragEdgeDirection.Right, first.turnNow)
+        assertEquals(900L, first.nextTickInMs)
+
+        // Clock tick at 1350ms turns Right again (without any finger move!).
+        val second = tracker.onClockTick(1350L, all)
+        assertEquals(DragEdgeDirection.Right, second.turnNow)
+        assertEquals(900L, second.nextTickInMs)
+
+        // Top edge suppressed while hovering top drop targets.
+        val suppressedTop = tracker.updateFourWay(
+            200f, 10f, 412f, 915f, 1400L, all, suppressTopEdge = true,
+        )
+        assertNull(suppressedTop.activeEdge)
+        assertNull(suppressedTop.nextTickInMs)
+
+        // Top edge allowed when not over top targets; turns Up after 450ms.
+        val enterTop = tracker.updateFourWay(
+            200f, 10f, 412f, 915f, 1500L, all, suppressTopEdge = false,
+        )
+        assertEquals(DragEdgeDirection.Up, enterTop.activeEdge)
+        assertEquals(DragEdgeDirection.Up, tracker.onClockTick(1950L, all).turnNow)
+
+        // Bottom edge turns Down after 450ms.
+        val enterBottom = tracker.updateFourWay(200f, 905f, 412f, 915f, 2000L, all)
+        assertEquals(DragEdgeDirection.Down, enterBottom.activeEdge)
+        assertEquals(DragEdgeDirection.Down, tracker.onClockTick(2450L, all).turnNow)
+
+        // Left edge turns Left after 450ms.
+        val enterLeft = tracker.updateFourWay(8f, 400f, 412f, 915f, 3000L, all)
+        assertEquals(DragEdgeDirection.Left, enterLeft.activeEdge)
+        assertEquals(DragEdgeDirection.Left, tracker.onClockTick(3450L, all).turnNow)
+    }
+
+    @Test
+    fun dragPageNavigationOffersEmptyPageBehindLastOnlyAndRespectsCap() {
+        val limits = DikcizLimits(
+            maxConfigBytes = 1_048_576,
+            maxComponentCharacters = 512,
+            maxHtmlWidgetDocumentBytes = 196_608,
+            maxHtmlWidgetsPerPage = 8,
+            maxIdentifierCharacters = 80,
+            maxPages = 24,
+            maxTextCharacters = 65_536,
+            maxTitleCharacters = 120,
+            maxWidgetsPerPage = 128,
+        )
+        fun configOf(pages: List<HomePage>) = HomeConfiguration(
+            version = 4,
+            limits = limits,
+            logging = DikcizLoggingConfiguration(
+                DikcizLogLevel.Info,
+                DikcizLoggingConfiguration.DEFAULT_RETENTION_DAYS,
+                DikcizLoggingConfiguration.DEFAULT_MAXIMUM_TOTAL_BYTES,
+            ),
+            rootNamespaces = org.json.JSONObject(),
+            launcherNamespaces = org.json.JSONObject(),
+            homePageID = pages.first().id,
+            selectedPageID = pages.first().id,
+            nativeGrid = grid,
+            pages = pages,
+        )
+        val base = configOf(
+            listOf(
+                HomePage("p0", "Home", PagePosition(0, 0), emptyList()),
+                HomePage("p1", "Second", PagePosition(1, 0), emptyList()),
+            ),
+        )
+        // From p0 going right: existing page p1.
+        assertEquals(
+            DragPageTurnTarget.ExistingPage(base.pages[1]),
+            DragPageNavigation.resolveTarget(base, base.pages[0], null, null, DragEdgeDirection.Right),
+        )
+        // From last page p1 going right: offers transient empty page at (2, 0).
+        val offered = DragPageNavigation.resolveTarget(
+            base, base.pages[1], null, null, DragEdgeDirection.Right,
+        )
+        assertEquals(
+            DragPageTurnTarget.OfferedEmptyPage(PagePosition(2, 0), "p1"),
+            offered,
+        )
+        // While ALREADY on offered empty page at (2, 0): going right offers nothing (no chaining),
+        // going left returns to real page p1 (discarding empty page).
+        assertEquals(
+            DragPageTurnTarget.None,
+            DragPageNavigation.resolveTarget(
+                base, base.pages[1], PagePosition(2, 0), "p1", DragEdgeDirection.Right,
+            ),
+        )
+        assertEquals(
+            DragPageTurnTarget.ExistingPage(base.pages[1]),
+            DragPageNavigation.resolveTarget(
+                base, base.pages[1], PagePosition(2, 0), "p1", DragEdgeDirection.Left,
+            ),
+        )
+        // At page cap: never offers an empty page.
+        val cappedPages = (0 until base.limits.maxPages).map { idx ->
+            HomePage("p$idx", "P$idx", PagePosition(idx, 0), emptyList())
+        }
+        val capped = configOf(cappedPages)
+        assertEquals(
+            DragPageTurnTarget.None,
+            DragPageNavigation.resolveTarget(
+                capped, cappedPages.last(), null, null, DragEdgeDirection.Right,
+            ),
+        )
+    }
+
+    @Test
+    fun listEdgeScrollClockTicksWithoutFingerMovement() {
+        val scroll = DragListEdgeScrollState(edgeZoneDp = 48f, initialDelayMs = 180L, repeatTickMs = 32L)
+        val enter = scroll.update(
+            xDp = 100f, yDp = 380f, widthDp = 300f, heightDp = 400f,
+            atMs = 0L, canScrollDown = true,
+        )
+        assertEquals(DragEdgeDirection.Down, enter.activeEdge)
+        assertNull(enter.scrollNow)
+        assertEquals(180L, enter.nextTickInMs)
+
+        // Clock ticks drive steady scrolling while finger stays still.
+        assertEquals(DragEdgeDirection.Down, scroll.onClockTick(180L, true).scrollNow)
+        assertEquals(DragEdgeDirection.Down, scroll.onClockTick(212L, true).scrollNow)
+
+        // Reaching scroll end stops and clears active edge glow.
+        val end = scroll.onClockTick(244L, false)
+        assertNull(end.activeEdge)
+        assertNull(end.scrollNow)
+        assertNull(end.nextTickInMs)
+    }
 }

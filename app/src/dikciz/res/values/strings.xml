@@ -247,6 +247,11 @@
     <string name="dikciz_drag_rejected_out_of_bounds">That drop is outside the page grid. Nothing changed.</string>
     <string name="dikciz_drag_rejected_collision">That spot is occupied. Nothing changed.</string>
     <string name="dikciz_drag_rejected_page_full">This page is full. Nothing changed.</string>
+    <string name="dikciz_drag_rejected_needs_cells">Needs %1$d × %2$d free cells</string>
+    <string name="dikciz_drag_rejected_size_mismatch">Can\'t swap different sizes — needs %1$d × %2$d free cells</string>
+    <string name="dikciz_drag_new_folder">New folder</string>
+    <string name="dikciz_drag_add_to_folder">Add to %1$s</string>
+    <string name="dikciz_drag_empty_page_hint">Drop here for a new page</string>
     <string name="dikciz_widget_resize_frame_description">Resize %1$s</string>
     <string name="dikciz_widget_resize_handle_description">Resize handle %1$s</string>
     <string name="dikciz_widget_edit">Edit</string>

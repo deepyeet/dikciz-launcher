@@ -1410,11 +1410,23 @@ internal fun DikcizHomeActivity.showHtmlAppDrag(
     } ?: return false
     if (supersedesWidgetEdit) dismissWidgetEditActions()
     appActionSheetController?.dismissForDrag()
+    // PL-6.2: keep exact finger position inside the HTML cell (zero centre jump).
+    val fingerX = if (dragState.hasActivityPointerPos) {
+        dragState.lastActivityRawX
+    } else {
+        bounds.centerX
+    }
+    val fingerY = if (dragState.hasActivityPointerPos) {
+        dragState.lastActivityRawY
+    } else {
+        (bounds.top + bounds.bottom) / 2f
+    }
     return beginExternalDrag(
         application = application,
         surface = InteractionSurface.HtmlAppCell,
-        rawX = bounds.centerX,
-        rawY = (bounds.top + bounds.bottom) / 2f,
+        rawX = fingerX,
+        rawY = fingerY,
+        sourceBounds = bounds,
     )
 }
 

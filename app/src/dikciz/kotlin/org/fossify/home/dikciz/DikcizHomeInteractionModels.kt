@@ -116,6 +116,7 @@ internal data class ActiveWidgetMove(
      */
     var combineTargetID: String? = null,
     var combineHoverTargetID: String? = null,
+    var combineHoverSinceMs: Long = 0L,
     var combineHoverRunnable: Runnable? = null,
     /**
      * Cross-page drag (P2.3 review B1): after an edge page
@@ -143,6 +144,11 @@ internal data class ActiveWidgetMove(
     var previewPageID: String? = null,
     var combineTargetView: View? = null,
     var swapPartnerView: View? = null,
+    /** PL-6.2: still-picture ghost for HTML widgets; live view stays hidden underneath. */
+    var stillPictureGhost: android.widget.ImageView? = null,
+    var hiddenOriginalView: View? = null,
+    var combineRingAnimator: android.animation.ValueAnimator? = null,
+    var lastPlanDetails: DropPlanDetails? = null,
 )
 
 /**

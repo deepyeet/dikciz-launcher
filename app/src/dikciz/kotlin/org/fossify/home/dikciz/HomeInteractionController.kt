@@ -72,7 +72,7 @@ internal data class BlockedFlags(
 internal data class GestureTuning(
     /** System long-press timeout, from the caller. */
     val holdTimeoutMs: Long,
-    /** Pickup lift; 1.08 as shipped. None under reduced motion. */
+    /** Pickup lift (PL-6.2: 1.06x in 100ms). None under reduced motion. */
     val liftScale: Float = HomeInteractionController.LIFT_SCALE,
     /** System touch slop in pixels, from the caller. */
     val touchSlopPx: Float = 0f,
@@ -143,8 +143,8 @@ internal data class HoldGesture(
 )
 
 internal object HomeInteractionController {
-    /** Shipped pickup lift (two of three live sites). */
-    const val LIFT_SCALE = 1.08f
+    /** Pickup lift (PL-6.2: 1.06x in 100ms). */
+    const val LIFT_SCALE = 1.06f
     const val REDUCED_MOTION_LIFT_SCALE = 1.0f
 
     /** New in P2.3; feel-checked at Gate 0. */

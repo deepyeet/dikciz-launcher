@@ -20,6 +20,7 @@ internal enum class DragOwner {
     CATEGORY_TILE,
     GROUP_MEMBER,
     EXTERNAL_APP,
+    LIST_ITEM,
 }
 
 /** Why a drag session was cancelled from outside. */
