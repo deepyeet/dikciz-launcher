@@ -1,0 +1,38 @@
+{
+  "order": [
+    "eye-04.png",
+    "eye-13.png",
+    "eye-01.png",
+    "eye-08.png",
+    "eye-15.png",
+    "eye-02.png",
+    "eye-10.png",
+    "eye-05.png",
+    "eye-16.png",
+    "eye-03.png",
+    "eye-12.png",
+    "eye-06.png",
+    "eye-14.png",
+    "eye-09.png",
+    "eye-07.png",
+    "eye-11.png"
+  ],
+  "key": {
+    "eye-01.png": "cut text at right edge",
+    "eye-02.png": "overlapping text block",
+    "eye-03.png": "wrong colour panel",
+    "eye-04.png": "shifted icon row",
+    "eye-05.png": "missing mark (blank tile)",
+    "eye-06.png": "low contrast text",
+    "eye-07.png": "tiny touch target",
+    "eye-08.png": "duplicate label",
+    "eye-09.png": "content off window edge",
+    "eye-10.png": "ellipsis truncation",
+    "eye-11.png": "misaligned row",
+    "eye-12.png": "dimmed unreadable row",
+    "eye-13.png": "clean",
+    "eye-14.png": "clean",
+    "eye-15.png": "clean",
+    "eye-16.png": "clean"
+  }
+}
