@@ -62,13 +62,13 @@ flow() {
   adb shell pkill -INT screenrecord || true
   wait "$rec" 2>/dev/null || true
   adb pull "/sdcard/$name.mp4" "$OUT/$name.mp4" >/dev/null 2>&1 || true
-  adb shell screencap -p "/sdcard/$name.png"
-  adb pull "/sdcard/$name.png" "$OUT/$name.png" >/dev/null
+  adb shell screencap -p "/sdcard/$name.png" || true
+  adb pull "/sdcard/$name.png" "$OUT/$name.png" >/dev/null 2>&1 || true
   adb shell dumpsys gfxinfo "$PKG" framestats >"$OUT/$name.framestats.txt" || true
   echo "flow $name done"
 }
 
-home() { adb shell input keyevent HOME; sleep 1; }
+home() { adb shell input keyevent HOME || true; sleep 1; }
 
 flow_hold_drag() {
   home
