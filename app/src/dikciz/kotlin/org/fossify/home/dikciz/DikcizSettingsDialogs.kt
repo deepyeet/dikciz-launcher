@@ -5,6 +5,7 @@ package org.fossify.home.dikciz
 
 import android.Manifest
 import org.fossify.home.dikciz.ui.uiRowFeedbackDrawable
+import org.fossify.home.dikciz.widgets.showWidgetPickerHost
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
@@ -583,11 +584,56 @@ internal fun DikcizHomeActivity.showAppGroupContents(
                         ),
                     )
                 }
-                DikcizAccessibilityActions.installAppActionsAction(memberView) {
-                    openMemberMenu()
-                    setHoldMenuFingerDown(false)
-                    true
+                val memberActions = buildList<Pair<String, (() -> Boolean)?>> {
+                    add(
+                        LauncherAccessibilityActions.APP_ACTIONS_LABEL to {
+                            openMemberMenu()
+                            setHoldMenuFingerDown(false)
+                            true
+                        },
+                    )
+                    if (canEdit) {
+                        val isOwnOrder = !(latest.autoSort
+                            ?: homeConfiguration?.chrome?.groupAutoSort ?: true)
+                        if (isOwnOrder && index > 0) {
+                            add(
+                                getString(R.string.dikciz_drag_move_earlier) to {
+                                    val saved = updateSelectedPage { currentPage ->
+                                        currentPage.reorderedAppGroupMembers(latest.id, index, index - 1)
+                                    }
+                                    if (saved) rebindMembers()
+                                    saved
+                                },
+                            )
+                        }
+                        if (isOwnOrder && index < entries.lastIndex) {
+                            add(
+                                getString(R.string.dikciz_drag_move_later) to {
+                                    val saved = updateSelectedPage { currentPage ->
+                                        currentPage.reorderedAppGroupMembers(latest.id, index, index + 1)
+                                    }
+                                    if (saved) rebindMembers()
+                                    saved
+                                },
+                            )
+                        }
+                        add(
+                            getString(R.string.dikciz_drag_move_onto_page) to {
+                                dismissFolder(animate = false)
+                                showTalkBackGroupMemberOntoPageDialog(page.id, latest.id, item.app)
+                                true
+                            },
+                        )
+                        add(
+                            getString(R.string.dikciz_drag_move_into_folder) to {
+                                dismissFolder(animate = false)
+                                showTalkBackGroupMemberIntoFolderDialog(page.id, latest.id, item.app)
+                                true
+                            },
+                        )
+                    }
                 }
+                DikcizAccessibilityActions.installActions(memberView, memberActions)
                 registerAutomationView(
                     appGroupMemberSemanticID(latest.id, item.component),
                     memberView,
@@ -2527,136 +2573,10 @@ internal fun DikcizHomeActivity.showWidgetPicker(
     deletablePage: HomePage? = null,
     initialQuery: String = "",
 ) {
-    val targetPage = homeConfiguration?.pages?.firstOrNull { it.id == target.pageID } ?: return
-    if (targetPage.locked) {
-        // Never silent (P-7): name the lock and the way out.
-        layoutMutationBlocked(target.pageID)
-        return
-    }
-    val packages = loadHtmlWidgetPickerPackages()
-    val pickerID = widgetPickerSemanticID(target.pageID)
-    val isTargetPageFull = isPageFull(targetPage)
-    val pageFullNotice = TextView(this).apply {
-        contentDescription = text
-        setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
-    }
-    val queryInput = EditText(this).apply {
-        if (initialQuery.isNotEmpty()) setText(initialQuery)
-        hint = getString(R.string.dikciz_widget_picker_search)
-        contentDescription = getString(R.string.dikciz_widget_picker_search)
-        visibility = if (isTargetPageFull) View.GONE else View.VISIBLE
-    }
-    val categoryContainer = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-    }
-    val form = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
-        addView(pageFullNotice)
-        addView(queryInput)
-        addView(ScrollView(this@showWidgetPicker).apply {
-            addView(categoryContainer)
-        })
-    }
-    lateinit var dialog: AlertDialog
-    fun selectEntry(entry: WidgetPickerEntry) {
-        dialog.dismiss()
-        when (entry) {
-            is NativeWidgetPickerEntry -> when (entry.type) {
-                NativeWidgetType.Html -> addEmptyHtmlWidget(target)
-                NativeWidgetType.Suggestions -> addSuggestionsWidget(target)
-                NativeWidgetType.Categories -> addCategoriesWidget(target)
-            }
-            is HtmlWidgetPickerEntry -> showHtmlWidgetPackagePreview(target, entry.packageValue)
-            is AppWidgetPickerEntry -> addAppShortcut(target, entry.application)
-            is ProviderWidgetPickerEntry -> beginProviderWidgetAddition(target, entry.providerInfo)
-        }
-    }
-    fun renderCategories(query: String) {
-        clearPrimaryWidgetPickerAutomationViews()
-        registerWidgetPickerAutomationView(pickerSearchSemanticID(pickerID), queryInput)
-        categoryContainer.removeAllViews()
-        val currentPage = homeConfiguration?.pages?.firstOrNull { it.id == target.pageID }
-        if (currentPage == null || isPageFull(currentPage)) {
-            // Naming the reason here is the point: the user must not walk a package
-            // chain only to be refused at the end.
-            pageFullNotice.text = getString(R.string.dikciz_grid_page_full)
-            pageFullNotice.contentDescription = pageFullNotice.text
-            pageFullNotice.visibility = View.VISIBLE
-            registerWidgetPickerAutomationView(
-                pickerPageFullSemanticID(pickerID),
-                pageFullNotice,
-            )
-            dikcizLogger.info(
-                EVENT_WIDGET_PICKER_PAGE_FULL,
-                mapOf(FIELD_PAGE_ID to target.pageID),
-            )
-            return
-        }
-        pageFullNotice.visibility = View.GONE
-        widgetPickerCatalogue.widgetPickerCategories(packages).forEach { category ->
-            val matchingEntries = category.entries.filter { entry ->
-                widgetPickerCatalogue.categoryMatchesQuery(category, entry, query)
-            }
-            val matchingApplications = category.applications.filter { application ->
-                widgetPickerCatalogue.applicationMatchesQuery(category, application, query)
-            }
-            if (matchingEntries.isEmpty() && matchingApplications.isEmpty()) {
-                return@forEach
-            }
-            if (matchingApplications.isNotEmpty()) {
-                addWidgetPickerApplicationCategory(
-                    categoryContainer,
-                    pickerID,
-                    category,
-                    matchingApplications,
-                    query.isNotBlank(),
-                    onEntrySelected = ::selectEntry,
-                )
-                return@forEach
-            }
-            addWidgetPickerCategory(
-                categoryContainer,
-                pickerID,
-                category,
-                matchingEntries,
-                query.isNotBlank(),
-                onEntrySelected = ::selectEntry,
-            )
-        }
-        if (deletablePage?.widgets?.isEmpty() == true) {
-            categoryContainer.addView(Button(this).apply {
-                DikcizUiStyle.button(this)
-                text = getString(R.string.dikciz_delete_empty_page)
-                setOnClickListener {
-                    dialog.dismiss()
-                    deletePage(deletablePage)
-                }
-            })
-        }
-    }
-    dialog = DikcizDialogs.builder(this)
-        .setTitle(R.string.dikciz_widget_picker_title)
-        .setView(form)
-        .setNegativeButton(R.string.dikciz_dialog_cancel, null)
-        .create()
-    queryInput.addTextChangedListener(object : TextWatcher {
-        override fun beforeTextChanged(value: CharSequence?, start: Int, count: Int, after: Int) = Unit
-
-        override fun onTextChanged(value: CharSequence?, start: Int, before: Int, count: Int) {
-            renderCategories(value?.toString().orEmpty())
-        }
-
-        override fun afterTextChanged(value: Editable?) = Unit
-    })
-    dikcizLogger.info(
-        EVENT_WIDGET_PICKER_OPENED,
-        mapOf(FIELD_INSERTION_TARGET to target::class.simpleName.orEmpty()),
-    )
-    showActiveDialog(
-        dialog,
-        onShown = { renderCategories(initialQuery) },
-        onDismiss = this@showWidgetPicker::clearPrimaryWidgetPickerAutomationViews,
+    showWidgetPickerHost(
+        target = target,
+        deletablePage = deletablePage,
+        initialQuery = initialQuery,
     )
 }
 

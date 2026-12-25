@@ -67,6 +67,12 @@ internal class DikcizDragState {
     /** Drag in from another surface (P2.3-T4), if any. */
     var externalDrag: ExternalDrag? = null
 
+    /** Drag in from the PL-6.6 full-screen widget picker, if any. */
+    var widgetPickerDrag: org.fossify.home.dikciz.widgets.WidgetPickerDrag? = null
+
+    /** Queue for PL-6.7 restore widget reconnection ("Connect again" / "Connect all"). */
+    val providerReconnectQueue = ProviderReconnectQueue()
+
     /** Top drop-target bar while dragging, if shown. */
     var dragTopTargetsBar: android.view.View? = null
 

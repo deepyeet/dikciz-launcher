@@ -140,18 +140,19 @@ internal class HoldMenuView(
                 UiRowTrailing.Nothing
             },
             destructive = row.destructive,
-        ) {
-            guard {
-                if (!row.enabled) return@guard
-                if (row.opensPage) {
-                    page = 1
-                    renderPage()
-                    onPageChanged()
-                } else {
-                    onAction(row.action)
+            onClick = {
+                guard {
+                    if (!row.enabled) return@guard
+                    if (row.opensPage) {
+                        page = 1
+                        renderPage()
+                        onPageChanged()
+                    } else {
+                        onAction(row.action)
+                    }
                 }
-            }
-        }
+            },
+        )
         if (!row.enabled) {
             view.isEnabled = false
             view.alpha = 0.55f
@@ -720,29 +721,26 @@ internal fun DikcizHomeActivity.showCategoryAddApps(
 ) {
     val host = overlayHostOrNull() ?: return
     val members = category.components.toSet()
+    // E6 Check-2 P4: 60-app cap removed; full searchable list reaches every app.
     val apps = launchableApps().filter {
         it.targetKey().serializedKey() !in members &&
             it.componentString !in members
-    }.take(60)
+    }
     lateinit var entry: UiOverlayHost.Entry
-    val column = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-    }
-    apps.forEach { application ->
-        column.addView(
-            UiRow(this).configure(
-                title = application.label,
-                icon = UiIcon.Add,
-            ) {
-                overlayHostOrNull()?.dismiss(entry)
-                addToCategoryPublic(category, application)
-            },
-        )
-    }
+    val iconPx = densityPixels(UiSize.LINE_ICON_DP)
+    val picker = org.fossify.home.dikciz.widgets.SearchableAppPickerView(
+        context = this,
+        apps = apps,
+        iconForApp = { app -> appIconCache.icon(app.targetKey(), iconPx) },
+        onSelectApp = { application ->
+            overlayHostOrNull()?.dismiss(entry)
+            addToCategoryPublic(category, application)
+        },
+    )
     entry = UiSheet.show(
         host = host,
         title = getString(R.string.frecency_hold_add_apps),
-        content = column,
+        content = picker,
     )
 }
 

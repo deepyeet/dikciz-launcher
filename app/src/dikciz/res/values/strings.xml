@@ -785,4 +785,27 @@
     <string name="dikciz_shortcut_more_description">More shortcuts</string>
     <string name="dikciz_toggle_state_on">On</string>
     <string name="dikciz_toggle_state_off">Off</string>
+    <string name="dikciz_missing_app_status">Not installed</string>
+    <string name="dikciz_widget_picker_new_folder">New folder</string>
+    <string name="dikciz_widget_picker_new_folder_description">Group apps together on Home</string>
+    <string name="dikciz_widget_picker_frecency_section">Frecency widgets</string>
+    <string name="dikciz_widget_picker_work_section">Work widgets</string>
+    <string name="dikciz_widget_picker_work_badge">Work</string>
+    <string name="dikciz_widget_picker_empty_search">No widgets match "%1$s"</string>
+    <string name="dikciz_widget_picker_drag_hint">Tap to place or hold to drag</string>
+    <string name="dikciz_widget_picker_close">Close widget picker</string>
+    <string name="dikciz_widget_reconnect_headline">Needs connection after restore</string>
+    <string name="dikciz_widget_connect_again">Connect again</string>
+    <string name="dikciz_widget_connect_all">Connect all (%1$d)</string>
+    <string name="dikciz_widget_reconnected_all">Connected %1$d widgets</string>
+    <string name="dikciz_widget_reconnected_one">Connected %1$s</string>
+    <string name="dikciz_drag_move_into_folder">Move into folder</string>
+    <string name="dikciz_drag_move_onto_page">Move onto page</string>
+    <string name="dikciz_drag_move_to_new_page">New page</string>
+    <string name="dikciz_drag_new_folder_with">New folder with %1$s</string>
+    <string name="dikciz_drag_move_earlier">Move earlier</string>
+    <string name="dikciz_drag_move_later">Move later</string>
+    <string name="dikciz_drag_no_folder_targets">No folders or apps available to combine with</string>
+    <string name="dikciz_category_add_apps_search">Search apps</string>
+    <string name="dikciz_category_add_apps_empty">All apps are already in this category</string>
 </resources>

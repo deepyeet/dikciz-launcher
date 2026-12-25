@@ -4196,6 +4196,15 @@ class DikcizHomeActivity : Activity() {
                 // overflow into the grid gap must paint.
                 clipChildren = false
                 clipToPadding = false
+            } else if (widget is ProviderHomeWidget || widget is HtmlHomeWidget) {
+                // PL-6.7: clip provider and HTML widgets cleanly to kit 24dp corners.
+                val cornerPx = densityPixels(org.fossify.home.dikciz.ui.UiSize.CORNER_MENU_DP).toFloat()
+                outlineProvider = object : android.view.ViewOutlineProvider() {
+                    override fun getOutline(view: View, outline: android.graphics.Outline) {
+                        outline.setRoundRect(0, 0, view.width, view.height, cornerPx)
+                    }
+                }
+                clipToOutline = true
             }
             layoutParams = widgetLayoutParams(widget).apply {
                 if (drawsNativeFrame) {
@@ -7538,15 +7547,15 @@ class DikcizHomeActivity : Activity() {
     internal fun pickerPageFullSemanticID(pickerID: String): String =
         "$pickerID$SEMANTIC_WIDGET_ACTION_SEPARATOR$SEMANTIC_PICKER_PAGE_FULL"
 
-    private fun pickerCategorySemanticID(pickerID: String, categoryID: String): String =
+    internal fun pickerCategorySemanticID(pickerID: String, categoryID: String): String =
         "$pickerID$SEMANTIC_WIDGET_ACTION_SEPARATOR$SEMANTIC_PICKER_CATEGORY" +
             "$SEMANTIC_WIDGET_ACTION_SEPARATOR$categoryID"
 
-    private fun pickerApplicationSemanticID(pickerID: String, packageName: String): String =
+    internal fun pickerApplicationSemanticID(pickerID: String, packageName: String): String =
         "$pickerID$SEMANTIC_WIDGET_ACTION_SEPARATOR$SEMANTIC_PICKER_APPLICATION" +
             "$SEMANTIC_WIDGET_ACTION_SEPARATOR$packageName"
 
-    private fun pickerEntrySemanticID(pickerID: String, entry: WidgetPickerEntry): String {
+    internal fun pickerEntrySemanticID(pickerID: String, entry: WidgetPickerEntry): String {
         if (entry is HtmlWidgetPickerEntry) {
             return htmlWidgetPackageEntrySemanticID(
                 "$pickerID$SEMANTIC_WIDGET_ACTION_SEPARATOR$SEMANTIC_PICKER_HTML_PACKAGE",
@@ -11568,32 +11577,6 @@ class DikcizHomeActivity : Activity() {
         container.addView(entriesContainer)
     }
 
-    internal fun addWidgetPickerApplicationCategory(
-        container: LinearLayout,
-        pickerID: String,
-        category: WidgetPickerCategory,
-        applications: List<WidgetPickerApplication>,
-        shouldExpand: Boolean,
-        onEntrySelected: (WidgetPickerEntry) -> Unit,
-    ) {
-        val applicationsContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            visibility = if (shouldExpand) View.VISIBLE else View.GONE
-        }
-        addWidgetPickerCategoryHeader(container, pickerID, category, applicationsContainer)
-        applications.forEach { application ->
-            applicationsContainer.addView(
-                createWidgetPickerApplicationRow(
-                    pickerID,
-                    application,
-                    shouldExpand,
-                    onEntrySelected,
-                ),
-            )
-        }
-        container.addView(applicationsContainer)
-    }
-
     private fun addWidgetPickerCategoryHeader(
         container: LinearLayout,
         pickerID: String,
@@ -11634,68 +11617,6 @@ class DikcizHomeActivity : Activity() {
         })
     }
 
-    private fun createWidgetPickerApplicationRow(
-        pickerID: String,
-        application: WidgetPickerApplication,
-        shouldExpand: Boolean,
-        onEntrySelected: (WidgetPickerEntry) -> Unit,
-    ): LinearLayout {
-        val entriesContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            visibility = if (shouldExpand) View.VISIBLE else View.GONE
-        }
-        application.providers.forEach { provider ->
-            entriesContainer.addView(
-                createProviderWidgetPickerEntryRow(pickerID, application, provider, onEntrySelected),
-            )
-        }
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(LinearLayout(this@DikcizHomeActivity).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                orientation = LinearLayout.HORIZONTAL
-                setPadding(
-                    densityPixels(WIDGET_PICKER_CHILD_INDENT_DP),
-                    standardPadding(),
-                    NO_PADDING,
-                    NO_PADDING,
-                )
-                addView(ImageView(this@DikcizHomeActivity).apply {
-                    contentDescription = application.label
-                    setImageDrawable(application.icon)
-                    layoutParams = LinearLayout.LayoutParams(
-                        densityPixels(WIDGET_PICKER_ICON_SIZE_DP),
-                        densityPixels(WIDGET_PICKER_ICON_SIZE_DP),
-                    )
-                })
-                val applicationButton = Button(this@DikcizHomeActivity).apply {
-                    DikcizUiStyle.button(this)
-                    text = application.label
-                    contentDescription = getString(
-                        R.string.dikciz_widget_picker_application_description,
-                        application.label,
-                    )
-                    isAllCaps = false
-                    setOnClickListener {
-                        entriesContainer.visibility = if (entriesContainer.visibility == View.VISIBLE) {
-                            View.GONE
-                        } else {
-                            View.VISIBLE
-                        }
-                    }
-                }
-                addView(applicationButton, LinearLayout.LayoutParams(
-                    NO_LAYOUT_SIZE, ViewGroup.LayoutParams.WRAP_CONTENT, FULL_LAYOUT_WEIGHT,
-                ))
-                registerWidgetPickerAutomationView(
-                    pickerApplicationSemanticID(pickerID, application.packageName),
-                    applicationButton,
-                )
-            })
-            addView(entriesContainer)
-        }
-    }
-
     private fun createWidgetPickerEntryButton(
         pickerID: String,
         entry: WidgetPickerEntry,
@@ -11726,55 +11647,6 @@ class DikcizHomeActivity : Activity() {
             setOnClickListener { onEntrySelected(entry) }
         }.also { button ->
             registerWidgetPickerAutomationView(pickerEntrySemanticID(pickerID, entry), button)
-        }
-    }
-
-    private fun createProviderWidgetPickerEntryRow(
-        pickerID: String,
-        application: WidgetPickerApplication,
-        provider: ProviderWidgetPickerEntry,
-        onEntrySelected: (WidgetPickerEntry) -> Unit,
-    ): LinearLayout {
-        return LinearLayout(this).apply {
-            contentDescription = getString(
-                R.string.dikciz_widget_picker_provider_entry_description,
-                provider.label,
-                application.label,
-            )
-            gravity = Gravity.CENTER_VERTICAL
-            isClickable = true
-            isFocusable = true
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(
-                densityPixels(WIDGET_PICKER_CHILD_INDENT_DP),
-                standardPadding(),
-                NO_PADDING,
-                standardPadding(),
-            )
-            addView(ImageView(this@DikcizHomeActivity).apply {
-                contentDescription = getString(
-                    R.string.dikciz_widget_picker_provider_preview_description,
-                    provider.label,
-                )
-                adjustViewBounds = true
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                setImageDrawable(provider.preview ?: application.icon)
-                layoutParams = LinearLayout.LayoutParams(
-                    densityPixels(WIDGET_PICKER_PREVIEW_WIDTH_DP),
-                    densityPixels(WIDGET_PICKER_PREVIEW_HEIGHT_DP),
-                )
-            })
-            addView(TextView(this@DikcizHomeActivity).apply {
-                text = provider.label
-                layoutParams = LinearLayout.LayoutParams(
-                    NO_LAYOUT_SIZE,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    FULL_LAYOUT_WEIGHT,
-                )
-            })
-            setOnClickListener { onEntrySelected(provider) }
-        }.also { row ->
-            registerWidgetPickerAutomationView(pickerEntrySemanticID(pickerID, provider), row)
         }
     }
 
@@ -11959,13 +11831,26 @@ class DikcizHomeActivity : Activity() {
         val title = widgetPickerCatalogue.providerWidgetTitle(providerInfo)
         val widgetID = newWidgetIDOrShowError(title) ?: return
         val appWidgetID = appWidgetHost.allocateAppWidgetId()
+        val grid = nativeGrid()
+        val density = resources.displayMetrics.density
+        val cellW = if (widgetContainer.width > 0 && grid.columns > 0) {
+            (widgetContainer.width / grid.columns) / density
+        } else {
+            48f
+        }
+        val cellH = if (widgetContainer.height > 0 && grid.rows > 0) {
+            (widgetContainer.height / grid.rows) / density
+        } else {
+            88f
+        }
+        val askedSpan = widgetPickerCatalogue.providerWidgetAskedSpan(providerInfo, grid, cellW, cellH)
         val widget = ProviderHomeWidget(
             id = widgetID,
             title = title,
             provider = providerInfo.provider.flattenToString(),
             appWidgetID = appWidgetID,
             enabled = true,
-            cell = requestedCell(DikcizWidgetSpans.PROVIDER),
+            cell = target.exactCell ?: requestedCell(askedSpan),
         )
         pendingProviderWidget = PendingProviderWidget(target, providerInfo, widget)
         if (appWidgetManager.bindAppWidgetIdIfAllowed(appWidgetID, providerInfo.provider)) {
@@ -12274,7 +12159,12 @@ class DikcizHomeActivity : Activity() {
      * nothing. Successful insertion returns to normal interaction; Move and Resize
      * remain available through the item's edit actions.
      */
-    internal fun insertWidget(pageID: String, insertionIndex: Int, widget: HomeWidget): Boolean {
+    internal fun insertWidget(
+        pageID: String,
+        insertionIndex: Int,
+        widget: HomeWidget,
+        exactCell: DikcizGridRectangle? = null,
+    ): Boolean {
         val configuration = homeConfiguration ?: return false
         val page = configuration.pages.firstOrNull { candidate -> candidate.id == pageID }
         if (page == null) {
@@ -12284,16 +12174,24 @@ class DikcizHomeActivity : Activity() {
             )
             return false
         }
-        val placement = DikcizGridLayoutEngine.placePreferredSpan(
-            grid = configuration.nativeGrid,
-            occupied = page.occupiedCells(),
-            preferred = DikcizGridSpan(widget.cell.columnSpan, widget.cell.rowSpan),
-            // Icon tiles keep their full lattice slot or the
-            // insert is rejected; squeezing one into a single
-            // cell misaligns it against its neighbours.
-            requireLatticeSpan = widget is AppHomeWidget ||
-                widget is AppGroupHomeWidget,
-        )
+        val placement = if (exactCell != null) {
+            DikcizGridLayoutEngine.place(
+                grid = configuration.nativeGrid,
+                occupied = page.occupiedCells(),
+                requested = exactCell,
+            )
+        } else {
+            DikcizGridLayoutEngine.placePreferredSpan(
+                grid = configuration.nativeGrid,
+                occupied = page.occupiedCells(),
+                preferred = DikcizGridSpan(widget.cell.columnSpan, widget.cell.rowSpan),
+                // Icon tiles keep their full lattice slot or the
+                // insert is rejected; squeezing one into a single
+                // cell misaligns it against its neighbours.
+                requireLatticeSpan = widget is AppHomeWidget ||
+                    widget is AppGroupHomeWidget,
+            )
+        }
         if (placement is DikcizGridPlacement.Rejected) {
             reportGridRejection(
                 event = EVENT_WIDGET_INSERTION_REJECTED,
@@ -12341,7 +12239,7 @@ class DikcizHomeActivity : Activity() {
     }
 
     internal fun insertWidget(target: WidgetInsertionTarget, widget: HomeWidget): Boolean {
-        return insertWidget(target.pageID, target.insertionIndex, widget)
+        return insertWidget(target.pageID, target.insertionIndex, widget, target.exactCell)
     }
 
     /** Whether the page has no free cell left for any further top-level item. */

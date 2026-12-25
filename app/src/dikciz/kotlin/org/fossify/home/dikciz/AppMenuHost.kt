@@ -996,24 +996,25 @@ private fun DikcizHomeActivity.showAddToCategory(
                     UiRowTrailing.Nothing
                 },
                 value = if (member) "\u2713" else null,
-            ) {
-                overlayHostOrNull()?.dismiss(entry)
-                if (member) {
-                    DikcizMessages.show(
-                        this,
-                        getString(
-                            R.string
-                                .frecency_app_menu_already_there,
-                            application.label, category.title,
-                        ),
-                    )
-                } else {
-                    addToCategory(
-                        category.id, category.title,
-                        component, application,
-                    )
-                }
-            },
+                onClick = {
+                    overlayHostOrNull()?.dismiss(entry)
+                    if (member) {
+                        DikcizMessages.show(
+                            this,
+                            getString(
+                                R.string
+                                    .frecency_app_menu_already_there,
+                                application.label, category.title,
+                            ),
+                        )
+                    } else {
+                        addToCategory(
+                            category.id, category.title,
+                            component, application,
+                        )
+                    }
+                },
+            ),
         )
     }
     column.addView(
@@ -1022,10 +1023,11 @@ private fun DikcizHomeActivity.showAddToCategory(
                 R.string.frecency_app_menu_new_category,
             ),
             icon = UiIcon.Add,
-        ) {
-            overlayHostOrNull()?.dismiss(entry)
-            showNewCategory(component, application)
-        },
+            onClick = {
+                overlayHostOrNull()?.dismiss(entry)
+                showNewCategory(component, application)
+            },
+        ),
     )
     entry = UiSheet.show(
         host = host,
@@ -1187,35 +1189,37 @@ private fun DikcizHomeActivity.showAddToFolder(
                     UiRowTrailing.Nothing
                 },
                 value = if (member) "\u2713" else null,
-            ) {
-                overlayHostOrNull()?.dismiss(entry)
-                if (member) {
-                    DikcizMessages.show(
-                        this,
-                        getString(
-                            R.string
-                                .frecency_app_menu_already_there,
-                            application.label, folder.title,
-                        ),
-                    )
-                } else if (page.locked) {
-                    layoutMutationBlocked(page.id)
-                } else {
-                    addToFolder(
-                        page.id, folder, component, application,
-                    )
-                }
-            },
+                onClick = {
+                    overlayHostOrNull()?.dismiss(entry)
+                    if (member) {
+                        DikcizMessages.show(
+                            this,
+                            getString(
+                                R.string
+                                    .frecency_app_menu_already_there,
+                                application.label, folder.title,
+                            ),
+                        )
+                    } else if (page.locked) {
+                        layoutMutationBlocked(page.id)
+                    } else {
+                        addToFolder(
+                            page.id, folder, component, application,
+                        )
+                    }
+                },
+            ),
         )
     }
     column.addView(
         UiRow(this).configure(
             title = getString(R.string.frecency_app_menu_new_folder),
             icon = UiIcon.Add,
-        ) {
-            overlayHostOrNull()?.dismiss(entry)
-            showNewFolder(request, component, application)
-        },
+            onClick = {
+                overlayHostOrNull()?.dismiss(entry)
+                showNewFolder(request, component, application)
+            },
+        ),
     )
     entry = UiSheet.show(
         host = host,

@@ -26,6 +26,9 @@ import org.fossify.home.dikciz.ui.UiTheme
 import org.fossify.home.dikciz.ui.UiTypeRole
 import org.fossify.home.dikciz.ui.applyUiType
 import org.fossify.home.dikciz.ui.uiDp
+import org.fossify.home.dikciz.widgets.cancelWidgetPickerDrag
+import org.fossify.home.dikciz.widgets.finishWidgetPickerDrag
+import org.fossify.home.dikciz.widgets.updateWidgetPickerDrag
 
 /**
  * P2.3 drag wiring on top of the T1 pure parts and the
@@ -410,6 +413,7 @@ internal fun DikcizHomeActivity.clearDragEdgeHover() {
     dragState.edgeGlowView?.activeEdge = null
     dragState.homeMoveEdgeTracker?.reset()
     dragState.externalDrag?.edgeTracker?.reset()
+    dragState.widgetPickerDrag?.edgeTracker?.reset()
 }
 
 private fun DikcizHomeActivity.ensureDragEdgeGlowView(): DragEdgeGlowView? {
@@ -454,6 +458,7 @@ private fun DikcizHomeActivity.applyDragEdgeStep(
             dragState.edgeTurnRunnable = null
             val activeTracker = dragState.homeMoveEdgeTracker
                 ?: dragState.externalDrag?.edgeTracker
+                ?: dragState.widgetPickerDrag?.edgeTracker
             if (activeTracker !== tracker) return@Runnable
             val configuration = homeConfiguration ?: return@Runnable
             val selected = configuration.selectedPage() ?: return@Runnable
@@ -537,6 +542,9 @@ private fun DikcizHomeActivity.executeDragEdgeTurn(
             val details = externalDropPlanDetailed(drag, committing = false)
             drag.lastPlanDetails = details
             applyExternalDropPreview(drag, details, dragState.dragTopTarget)
+        }
+        dragState.widgetPickerDrag?.let { drag ->
+            updateWidgetPickerDrag(drag.lastRawX, drag.lastRawY)
         }
     }
     return turned
@@ -2231,6 +2239,17 @@ internal fun DikcizHomeActivity.routeDragTouch(
         // position.
         return false
     }
+    if (dragState.widgetPickerDrag != null) {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_MOVE -> updateWidgetPickerDrag(event.rawX, event.rawY)
+            MotionEvent.ACTION_UP -> finishWidgetPickerDrag()
+            MotionEvent.ACTION_CANCEL,
+            MotionEvent.ACTION_POINTER_DOWN,
+            -> cancelWidgetPickerDrag()
+            else -> return false
+        }
+        return true
+    }
     if (dragState.externalDrag != null) {
         when (event.actionMasked) {
             MotionEvent.ACTION_MOVE ->
@@ -2962,29 +2981,46 @@ internal fun DikcizHomeActivity.launchableAppForTile(
 }
 
 /**
- * TalkBack/Switch-Access move and resize (T5, DR-4):
- * named actions with the same lock rules as a finger.
- * Each choice is one save; a choice that does not fit
- * changes nothing and says why.
+ * PL-6.8 TalkBack/Switch-Access named actions for EVERY drag outcome:
+ * Move, Resize (honouring 6.4 constraints), Move into folder (plain apps),
+ * and Move onto page (any unlocked page or New page). Same lock rules and
+ * DR-1/DR-2 guarantees as finger drags.
  */
 internal fun DikcizHomeActivity.installWidgetDragAccessibilityActions(
     view: View,
     widget: HomeWidget,
     onAppActions: (() -> Boolean)? = null,
 ) {
-    if (widget is QuarantinedHomeWidget) return
-    val actions = mutableListOf<Pair<String, (() -> Boolean)?>>()
-    if (onAppActions != null) {
-        actions += LauncherAccessibilityActions.APP_ACTIONS_LABEL to
-            onAppActions
-    }
-    actions += getString(R.string.dikciz_drag_move_widget) to {
-        showTalkBackMoveDialog(widget.id)
-        true
-    }
-    actions += getString(R.string.dikciz_drag_resize_widget) to {
-        showTalkBackResizeDialog(widget.id)
-        true
+    val kinds = DikcizAccessibilityActions.widgetDragActionKinds(
+        widget = widget,
+        includeAppActions = onAppActions != null,
+    )
+    if (kinds.isEmpty()) return
+    val actions = kinds.mapNotNull { kind ->
+        when (kind) {
+            TalkBackDragActionKind.AppActions ->
+                onAppActions?.let { LauncherAccessibilityActions.APP_ACTIONS_LABEL to it }
+            TalkBackDragActionKind.Move ->
+                getString(R.string.dikciz_drag_move_widget) to {
+                    showTalkBackMoveDialog(widget.id)
+                    true
+                }
+            TalkBackDragActionKind.Resize ->
+                getString(R.string.dikciz_drag_resize_widget) to {
+                    showTalkBackResizeDialog(widget.id)
+                    true
+                }
+            TalkBackDragActionKind.MoveIntoFolder ->
+                getString(R.string.dikciz_drag_move_into_folder) to {
+                    showTalkBackMoveIntoFolderDialog(widget.id)
+                    true
+                }
+            TalkBackDragActionKind.MoveOntoPage ->
+                getString(R.string.dikciz_drag_move_onto_page) to {
+                    showTalkBackMoveOntoPageDialog(widget.id)
+                    true
+                }
+        }
     }
     DikcizAccessibilityActions.installActions(view, actions)
 }
@@ -3132,40 +3168,61 @@ internal fun DikcizHomeActivity.showTalkBackResizeDialog(widgetID: String) {
         showDragBlockedNotice(blocked, widget)
         return
     }
-    val labels = arrayOf(
-        getString(R.string.dikciz_drag_resize_wider),
-        getString(R.string.dikciz_drag_resize_narrower),
-        getString(R.string.dikciz_drag_resize_taller),
-        getString(R.string.dikciz_drag_resize_shorter),
-        getString(R.string.dikciz_widget_resize_fill_width, widget.title),
-        getString(R.string.dikciz_widget_resize_fill_height, widget.title),
-    )
+    val constraints = resizeConstraintsFor(widget)
+    if (!constraints.isResizable) {
+        UiHaptics.perform(window.decorView, UiHaptic.Refused)
+        DikcizMessages.show(this, R.string.dikciz_resize_cannot_resize, long = true)
+        return
+    }
+    val options = mutableListOf<Pair<String, () -> DikcizGridRectangle>>()
+    val grid = nativeGrid()
+    if (constraints.allowHorizontal) {
+        options += getString(R.string.dikciz_drag_resize_wider) to {
+            DikcizResizeGeometry.resizedCell(
+                widget.cell, WidgetResizeHandle.Right, constraints.columnStep, 0, grid, constraints,
+            )
+        }
+        options += getString(R.string.dikciz_drag_resize_narrower) to {
+            DikcizResizeGeometry.resizedCell(
+                widget.cell, WidgetResizeHandle.Right, -constraints.columnStep, 0, grid, constraints,
+            )
+        }
+    }
+    if (constraints.allowVertical) {
+        options += getString(R.string.dikciz_drag_resize_taller) to {
+            DikcizResizeGeometry.resizedCell(
+                widget.cell, WidgetResizeHandle.Bottom, 0, constraints.rowStep, grid, constraints,
+            )
+        }
+        options += getString(R.string.dikciz_drag_resize_shorter) to {
+            DikcizResizeGeometry.resizedCell(
+                widget.cell, WidgetResizeHandle.Bottom, 0, -constraints.rowStep, grid, constraints,
+            )
+        }
+    }
+    if (constraints.allowHorizontal) {
+        options += getString(R.string.dikciz_widget_resize_fill_width, widget.title) to {
+            DikcizResizeGeometry.filledCell(widget.cell, DikcizResizeFillAxis.Width, grid, constraints)
+        }
+    }
+    if (constraints.allowVertical) {
+        options += getString(R.string.dikciz_widget_resize_fill_height, widget.title) to {
+            DikcizResizeGeometry.filledCell(widget.cell, DikcizResizeFillAxis.Height, grid, constraints)
+        }
+    }
     DikcizDialogs.builder(this)
         .setTitle(R.string.dikciz_drag_resize_widget)
-        .setItems(labels) { _, which ->
-            val cell = widget.cell
-            val candidate = when (which) {
-                0 -> cell.copy(columnSpan = cell.columnSpan + 1)
-                1 -> cell.copy(
-                    columnSpan = (cell.columnSpan - 1)
-                        .coerceAtLeast(DikcizGridRectangle.MINIMUM_SPAN),
-                )
-                2 -> cell.copy(rowSpan = cell.rowSpan + 1)
-                3 -> cell.copy(
-                    rowSpan = (cell.rowSpan - 1)
-                        .coerceAtLeast(DikcizGridRectangle.MINIMUM_SPAN),
-                )
-                4 -> DikcizResizeGeometry.filledCell(
-                    cell, DikcizResizeFillAxis.Width, nativeGrid(),
-                )
-                else -> DikcizResizeGeometry.filledCell(
-                    cell, DikcizResizeFillAxis.Height, nativeGrid(),
-                )
+        .setItems(options.map { it.first }.toTypedArray()) { _, which ->
+            val candidate = options[which].second()
+            if (candidate == widget.cell) {
+                UiHaptics.perform(window.decorView, UiHaptic.Refused)
+                DikcizMessages.show(this, R.string.dikciz_resize_cannot_resize, long = true)
+                return@setItems
             }
             val placement = DikcizGridLayoutEngine.resizeCandidate(
-                grid = nativeGrid(),
+                grid = grid,
                 occupied = page.occupiedCells(),
-                current = cell,
+                current = widget.cell,
                 target = candidate,
             )
             if (placement is DikcizGridPlacement.Rejected) {
@@ -3178,6 +3235,296 @@ internal fun DikcizHomeActivity.showTalkBackResizeDialog(widgetID: String) {
         }
         .setNegativeButton(android.R.string.cancel, null)
         .show()
+}
+
+private fun DikcizHomeActivity.showTalkBackChoiceSheet(
+    titleRes: Int,
+    choices: List<Pair<String, () -> Unit>>,
+) {
+    val host = overlayHostOrNull() ?: return
+    lateinit var entry: org.fossify.home.dikciz.ui.overlay.UiOverlayHost.Entry
+    val column = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        choices.forEach { (label, action) ->
+            addView(
+                org.fossify.home.dikciz.ui.UiRow(this@showTalkBackChoiceSheet).configure(
+                    title = label,
+                    onClick = {
+                        host.dismiss(entry)
+                        action()
+                    },
+                ),
+            )
+        }
+    }
+    entry = org.fossify.home.dikciz.ui.overlay.UiSheet.show(
+        host = host,
+        title = getString(titleRes),
+        content = column,
+    )
+}
+
+/** PL-6.8: TalkBack "Move into folder" for a plain home app tile (existing folder or new folder). */
+internal fun DikcizHomeActivity.showTalkBackMoveIntoFolderDialog(widgetID: String) {
+    val configuration = homeConfiguration ?: return
+    val page = configuration.selectedPage() ?: return
+    val source = page.findWidget(widgetID) as? AppHomeWidget ?: return
+    dragBlockedState(source)?.let { blocked ->
+        showDragBlockedNotice(blocked, source)
+        return
+    }
+    val targets = page.widgets.filter { candidate ->
+        candidate.id != source.id && !candidate.locked && groupedComponents(source, candidate) != null
+    }
+    if (targets.isEmpty()) {
+        UiHaptics.perform(window.decorView, UiHaptic.Refused)
+        DikcizMessages.show(this, R.string.dikciz_drag_no_folder_targets, long = true)
+        return
+    }
+    showTalkBackChoiceSheet(
+        titleRes = R.string.dikciz_drag_move_into_folder,
+        choices = targets.map { target ->
+            val label = if (target is AppGroupHomeWidget) {
+                target.title
+            } else {
+                getString(R.string.dikciz_drag_new_folder_with, target.title)
+            }
+            label to { talkBackCombineWidgetWith(source.id, target.id); Unit }
+        },
+    )
+}
+
+internal fun DikcizHomeActivity.talkBackCombineWidgetWith(
+    sourceWidgetID: String,
+    targetWidgetID: String,
+): Boolean {
+    val page = homeConfiguration?.selectedPage() ?: return false
+    val source = page.findWidget(sourceWidgetID) ?: return false
+    val target = page.findWidget(targetWidgetID) ?: return false
+    val refusal = combineRefusalReason(source, target)
+    if (refusal != null) {
+        showDropRejection(
+            DropPlanDetails(
+                plan = DropPlan.Rejected(DropRejection.Collision),
+                requiredSpan = DikcizGridSpan(source.cell.columnSpan, source.cell.rowSpan),
+                combineRefusal = refusal,
+            ),
+        )
+        return false
+    }
+    val components = groupedComponents(source, target) ?: return false
+    val createdNewFolder = target !is AppGroupHomeWidget
+    val groupTitle = if (target is AppGroupHomeWidget) target.title else defaultNewFolderTitle(components)
+    val groupID = if (target is AppGroupHomeWidget) {
+        target.id
+    } else {
+        newWidgetIDOrShowError(groupTitle) ?: return false
+    }
+    val saved = updateSelectedPage { currentPage ->
+        currentPage.withCombinedAppGroup(sourceWidgetID, targetWidgetID, groupID, groupTitle, components)
+    }
+    if (saved && createdNewFolder) {
+        val created = homeConfiguration?.pages?.firstOrNull { it.id == page.id }
+            ?.findWidget(groupID) as? AppGroupHomeWidget
+        if (created != null) {
+            showAppGroupContents(created, startRenaming = true)
+        }
+    }
+    return saved
+}
+
+/** PL-6.8: TalkBack "Move onto page" — pick any page by name or create a New page (DR-2). */
+internal fun DikcizHomeActivity.showTalkBackMoveOntoPageDialog(widgetID: String) {
+    val configuration = homeConfiguration ?: return
+    val sourcePage = configuration.selectedPage() ?: return
+    val widget = sourcePage.findWidget(widgetID) ?: return
+    dragBlockedState(widget)?.let { blocked ->
+        showDragBlockedNotice(blocked, widget)
+        return
+    }
+    val otherPages = configuration.pages.filter { it.id != sourcePage.id }
+    val canAddNewPage = configuration.pages.size < configuration.limits.maxPages
+    val choices = buildList<Pair<String, () -> Unit>> {
+        otherPages.forEach { p ->
+            val label = if (p.locked) {
+                "${p.title} (${getString(R.string.dikciz_page_overview_locked_tag)})"
+            } else {
+                p.title
+            }
+            add(label to { talkBackMoveWidgetToTargetPage(widgetID, p.id); Unit })
+        }
+        if (canAddNewPage) {
+            add(getString(R.string.dikciz_drag_move_to_new_page) to {
+                talkBackMoveWidgetToNewPage(widgetID)
+                Unit
+            })
+        }
+    }
+    if (choices.isEmpty()) {
+        showDropRejection(DropRejection.OutOfBounds, null)
+        return
+    }
+    showTalkBackChoiceSheet(R.string.dikciz_drag_move_onto_page, choices)
+}
+
+internal fun DikcizHomeActivity.talkBackMoveWidgetToTargetPage(
+    widgetID: String,
+    targetPageID: String,
+): Boolean {
+    val configuration = homeConfiguration ?: return false
+    val sourcePage = configuration.selectedPage() ?: return false
+    val targetPage = configuration.pages.firstOrNull { it.id == targetPageID } ?: return false
+    val widget = sourcePage.findWidget(widgetID) ?: return false
+    if (targetPage.locked) {
+        showDragBlockedNotice(BlockedState.PageLocked, widget, pageID = targetPage.id)
+        return false
+    }
+    val placement = DikcizGridLayoutEngine.placePreferredSpan(
+        grid = nativeGrid(),
+        occupied = targetPage.occupiedCells(),
+        preferred = DikcizGridSpan(widget.cell.columnSpan, widget.cell.rowSpan),
+        requireLatticeSpan = widget is AppHomeWidget || widget is AppGroupHomeWidget,
+    )
+    if (placement is DikcizGridPlacement.Rejected) {
+        showGridFailureMessage(placement.failure)
+        return false
+    }
+    val cell = (placement as DikcizGridPlacement.Placed).rectangle
+    var applied = false
+    val saved = updateConfiguration { current ->
+        val src = current.pages.firstOrNull { it.id == sourcePage.id }
+        val dst = current.pages.firstOrNull { it.id == targetPage.id }
+        val item = src?.findWidget(widgetID)
+        if (src == null || dst == null || src.locked || dst.locked || item == null || item.locked ||
+            dst.widgets.any { it.cell.overlaps(cell) }
+        ) {
+            current
+        } else {
+            applied = true
+            current
+                .replacePage(src.id) { p -> p.copy(widgets = p.widgets.filterNot { it.id == widgetID }) }
+                .replacePage(dst.id) { p -> p.copy(widgets = p.widgets + item.withCell(cell)) }
+                .copy(selectedPageID = dst.id)
+        }
+    }
+    if (!saved || !applied) {
+        showDropRejection(DropRejection.Collision, null)
+    }
+    return saved && applied
+}
+
+internal fun DikcizHomeActivity.talkBackMoveWidgetToNewPage(widgetID: String): Boolean {
+    val configuration = homeConfiguration ?: return false
+    val sourcePage = configuration.selectedPage() ?: return false
+    val widget = sourcePage.findWidget(widgetID) ?: return false
+    if (sourcePage.locked || widget.locked) {
+        showDragBlockedNotice(
+            if (sourcePage.locked) BlockedState.PageLocked else BlockedState.WidgetLocked,
+            widget,
+        )
+        return false
+    }
+    val nextColumn = (configuration.pages.maxOfOrNull { it.position.column } ?: 0) + 1
+    val newId = newPageID()
+    val pageTitle = getString(R.string.dikciz_new_page)
+    val cell = DikcizGridRectangle(
+        column = 0,
+        row = 0,
+        columnSpan = widget.cell.columnSpan.coerceAtMost(configuration.nativeGrid.columns),
+        rowSpan = widget.cell.rowSpan.coerceAtMost(configuration.nativeGrid.rows),
+    )
+    var applied = false
+    val saved = updateConfiguration { current ->
+        val src = current.pages.firstOrNull { it.id == sourcePage.id }
+        val item = src?.findWidget(widgetID)
+        val withNew = org.fossify.home.dikciz.home.PageOverviewModel.createPageAt(
+            configuration = current,
+            column = nextColumn,
+            row = sourcePage.position.row,
+            id = newId,
+            title = pageTitle,
+        )
+        if (src == null || item == null || src.locked || item.locked || withNew == null) {
+            current
+        } else {
+            applied = true
+            withNew
+                .replacePage(src.id) { p -> p.copy(widgets = p.widgets.filterNot { it.id == widgetID }) }
+                .replacePage(newId) { p -> p.copy(widgets = listOf(item.withCell(cell))) }
+                .copy(selectedPageID = newId)
+        }
+    }
+    if (!saved || !applied) {
+        showDropRejection(DropRejection.OutOfBounds, null)
+    }
+    return saved && applied
+}
+
+/** PL-6.8: TalkBack "Move onto page" for a folder member inside [FolderPanelView]. */
+internal fun DikcizHomeActivity.showTalkBackGroupMemberOntoPageDialog(
+    sourcePageID: String,
+    groupID: String,
+    application: DikcizLaunchableApp,
+) {
+    val configuration = homeConfiguration ?: return
+    val pages = configuration.pages
+    showTalkBackChoiceSheet(
+        titleRes = R.string.dikciz_drag_move_onto_page,
+        choices = pages.map { targetPage ->
+            val label = if (targetPage.locked) {
+                "${targetPage.title} (${getString(R.string.dikciz_page_overview_locked_tag)})"
+            } else {
+                targetPage.title
+            }
+            label to {
+                if (targetPage.locked) {
+                    showDragBlockedNotice(BlockedState.PageLocked, pageID = targetPage.id)
+                } else {
+                    moveAppGroupMemberToPage(
+                        pageID = sourcePageID,
+                        groupID = groupID,
+                        application = application,
+                        cell = null,
+                        targetPageID = targetPage.id,
+                    )
+                }
+            }
+        },
+    )
+}
+
+/** PL-6.8: TalkBack "Move into folder" for a folder member (move between folders). */
+internal fun DikcizHomeActivity.showTalkBackGroupMemberIntoFolderDialog(
+    sourcePageID: String,
+    groupID: String,
+    application: DikcizLaunchableApp,
+) {
+    val configuration = homeConfiguration ?: return
+    val candidates = configuration.pages.filterNot { it.locked }.flatMap { p ->
+        p.widgets.filterIsInstance<AppGroupHomeWidget>()
+            .filter { !it.locked && !(p.id == sourcePageID && it.id == groupID) }
+            .map { p.id to it }
+    }
+    if (candidates.isEmpty()) {
+        UiHaptics.perform(window.decorView, UiHaptic.Refused)
+        DikcizMessages.show(this, R.string.dikciz_drag_no_folder_targets, long = true)
+        return
+    }
+    showTalkBackChoiceSheet(
+        titleRes = R.string.dikciz_drag_move_into_folder,
+        choices = candidates.map { (targetPageId, folder) ->
+            folder.title to {
+                combineAppGroupMember(
+                    sourcePageID = sourcePageID,
+                    groupID = groupID,
+                    application = application,
+                    targetPageID = targetPageId,
+                    targetWidgetID = folder.id,
+                )
+                Unit
+            }
+        },
+    )
 }
 
 /**

@@ -189,6 +189,27 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
         return entry
     }
 
+    fun showFullScreenPanel(
+        panel: View,
+        name: String,
+        onDismiss: () -> Unit = {},
+    ): Entry {
+        val container = container(scrimAlpha = scrimAlpha())
+        container.addView(
+            panel,
+            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
+        )
+        return push(
+            UiOverlayKind.Sheet,
+            name,
+            container,
+            panel,
+            cancellable = true,
+            hasInput = containsInput(panel),
+            onDismiss = onDismiss,
+        )
+    }
+
     fun showDialog(
         card: View,
         name: String,

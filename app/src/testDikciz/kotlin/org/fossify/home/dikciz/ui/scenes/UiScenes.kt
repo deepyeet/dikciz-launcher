@@ -745,13 +745,90 @@ internal object UiScenes {
     }
 
     private fun widgetPicker(context: Context): View {
-        val root = panel(context)
-        val column = column(context)
-        column.addView(text(context, "Add widget", 22f, bold = true))
-        listOf("Invented clock", "Invented weather", "Invented notes", "Invented calendar")
-            .forEach { name -> column.addView(card(context, name, "Preview")) }
-        root.addView(column)
-        return root
+        val grid = org.fossify.home.dikciz.DikcizNativeGrid.BUNDLED_DEFAULT
+        fun fakeProvider(pkg: String, cls: String): android.appwidget.AppWidgetProviderInfo =
+            android.appwidget.AppWidgetProviderInfo().apply {
+                provider = android.content.ComponentName(pkg, cls)
+            }
+        val personalCategory = org.fossify.home.dikciz.WidgetPickerCategory(
+            automationID = "apps",
+            label = context.getString(org.fossify.home.R.string.dikciz_widget_picker_apps_category),
+            icon = UiFixtures.icon(0),
+            entries = emptyList(),
+            applications = listOf(
+                org.fossify.home.dikciz.WidgetPickerApplication(
+                    packageName = "example.invented.clock",
+                    label = "Aurora Clock",
+                    icon = UiFixtures.icon(0),
+                    providers = listOf(
+                        org.fossify.home.dikciz.ProviderWidgetPickerEntry(
+                            providerInfo = fakeProvider("example.invented.clock", ".AnalogWidget"),
+                            label = "World clock",
+                            preview = UiFixtures.icon(0),
+                            description = "Local and home time zones",
+                            askedSpan = org.fossify.home.dikciz.DikcizGridSpan(4, 2),
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val workCategory = org.fossify.home.dikciz.WidgetPickerCategory(
+            automationID = "work",
+            label = context.getString(org.fossify.home.R.string.dikciz_widget_picker_work_section),
+            icon = UiFixtures.icon(2),
+            entries = emptyList(),
+            applications = listOf(
+                org.fossify.home.dikciz.WidgetPickerApplication(
+                    packageName = "example.invented.mail",
+                    label = "Cobalt Mail",
+                    icon = UiFixtures.icon(2),
+                    isWorkProfile = true,
+                    userSerialNumber = 10L,
+                    providers = listOf(
+                        org.fossify.home.dikciz.ProviderWidgetPickerEntry(
+                            providerInfo = fakeProvider("example.invented.mail", ".InboxWidget"),
+                            label = "Work inbox",
+                            preview = UiFixtures.icon(2),
+                            description = "Unread messages for your work profile",
+                            askedSpan = org.fossify.home.dikciz.DikcizGridSpan(8, 2),
+                            isWorkProfile = true,
+                            userSerialNumber = 10L,
+                        ),
+                    ),
+                ),
+            ),
+            isWorkSection = true,
+        )
+        val frecencyCategory = org.fossify.home.dikciz.WidgetPickerCategory(
+            automationID = "dikciz",
+            label = context.getString(org.fossify.home.R.string.dikciz_widget_picker_frecency_section),
+            icon = UiFixtures.icon(3),
+            entries = listOf(
+                org.fossify.home.dikciz.NativeWidgetPickerEntry(
+                    type = org.fossify.home.dikciz.NativeWidgetType.Suggestions,
+                    label = context.getString(org.fossify.home.R.string.dikciz_suggestions_title),
+                    description = context.getString(org.fossify.home.R.string.dikciz_suggestions_widget_description),
+                    askedSpan = org.fossify.home.dikciz.DikcizGridSpan(8, 2),
+                ),
+                org.fossify.home.dikciz.NativeWidgetPickerEntry(
+                    type = org.fossify.home.dikciz.NativeWidgetType.Categories,
+                    label = context.getString(org.fossify.home.R.string.dikciz_categories_title),
+                    description = context.getString(org.fossify.home.R.string.dikciz_categories_widget_description),
+                    askedSpan = org.fossify.home.dikciz.DikcizGridSpan(8, 6),
+                ),
+            ),
+        )
+        return org.fossify.home.dikciz.widgets.WidgetPickerView(
+            context = context,
+            categories = listOf(personalCategory, workCategory, frecencyCategory),
+            grid = grid,
+            isPageFull = false,
+            callbacks = org.fossify.home.dikciz.widgets.WidgetPickerCallbacks(
+                onClose = {},
+                onSelectEntry = {},
+                onBeginDragEntry = { _, _, _, _ -> false },
+            ),
+        )
     }
 
     private fun settings(context: Context, screen: SettingsScreenId): View {

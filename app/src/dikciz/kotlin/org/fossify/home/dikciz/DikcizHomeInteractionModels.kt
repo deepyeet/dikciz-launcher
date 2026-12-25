@@ -497,6 +497,8 @@ internal data class PendingProviderWidget(
 internal data class WidgetInsertionTarget(
     val pageID: String,
     val insertionIndex: Int,
+    /** Exact grid rectangle when placed via hold+drag from the widget picker (PL-6.6). */
+    val exactCell: DikcizGridRectangle? = null,
 )
 
 internal data class WidgetPickerCategory(
@@ -505,6 +507,7 @@ internal data class WidgetPickerCategory(
     val icon: Drawable,
     val entries: List<WidgetPickerEntry>,
     val applications: List<WidgetPickerApplication> = emptyList(),
+    val isWorkSection: Boolean = false,
 )
 
 internal data class WidgetPickerApplication(
@@ -512,6 +515,8 @@ internal data class WidgetPickerApplication(
     val label: String,
     val icon: Drawable,
     val providers: List<ProviderWidgetPickerEntry>,
+    val isWorkProfile: Boolean = false,
+    val userSerialNumber: Long = AppTargetKey.PERSONAL_USER_SERIAL,
 ) {
     val entries: List<WidgetPickerEntry>
         get() = providers
@@ -521,12 +526,21 @@ internal sealed interface WidgetPickerEntry {
     val label: String
     val automationID: String
     val description: String get() = ""
+    val askedSpan: DikcizGridSpan? get() = null
+}
+
+internal data class NewFolderWidgetPickerEntry(
+    override val label: String,
+    override val description: String = "",
+) : WidgetPickerEntry {
+    override val automationID: String = "native:new-folder"
 }
 
 internal data class NativeWidgetPickerEntry(
     val type: NativeWidgetType,
     override val label: String,
     override val description: String = "",
+    override val askedSpan: DikcizGridSpan? = null,
 ) : WidgetPickerEntry {
     override val automationID: String = "native:${type.automationID}"
 }
@@ -537,6 +551,7 @@ internal data class HtmlWidgetPickerEntry(
     override val label: String = packageValue.title
     override val description: String = packageValue.description
     override val automationID: String = "html-package:${packageValue.id}"
+    override val askedSpan: DikcizGridSpan = packageValue.defaultSpan
 }
 
 internal enum class NativeWidgetType(val automationID: String) {
@@ -549,9 +564,22 @@ internal data class ProviderWidgetPickerEntry(
     val providerInfo: AppWidgetProviderInfo,
     override val label: String,
     val preview: Drawable?,
+    override val description: String = "",
+    override val askedSpan: DikcizGridSpan? = null,
+    val isWorkProfile: Boolean = false,
+    val userSerialNumber: Long = AppTargetKey.PERSONAL_USER_SERIAL,
 ) : WidgetPickerEntry {
-    override val automationID: String = "provider:${providerInfo.provider.packageName}:" +
-        providerInfo.provider.className
+    override val automationID: String = buildString {
+        append("provider:")
+        if (isWorkProfile) {
+            append("work:")
+            append(userSerialNumber)
+            append(':')
+        }
+        append(providerInfo.provider.packageName)
+        append(':')
+        append(providerInfo.provider.className)
+    }
 }
 
 internal data class AppWidgetPickerEntry(

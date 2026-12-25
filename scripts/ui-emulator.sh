@@ -456,6 +456,53 @@ flow_keys_chips() {
   sleep 1
 }
 
+# PL-6: widget picker, new folder panel, resize frame, and drag across edge.
+flow_pl6_picker_folder_resize() {
+  home
+  adb shell input keyevent BACK
+  sleep 1
+  # 1. Open free-space menu (lower empty area) -> Add widget (PL-6.6 full-screen picker)
+  adb shell input swipe "$cx" $((H * 65 / 100)) "$cx" $((H * 65 / 100)) 700
+  sleep 1
+  still 15a-free-space
+  tap_text "Add widget"
+  sleep 2
+  still 15b-widget-picker
+  # 2. Tap New folder -> pick first app -> opens kit FolderPanelView with rename selected (PL-6.5a/6.6)
+  tap_text "New folder"
+  sleep 2
+  tap_text "Calendar"
+  sleep 2
+  still 15c-folder-panel
+  adb shell input keyevent BACK
+  sleep 1
+  adb shell input keyevent BACK
+  sleep 1
+  # 3. Hold widget on Home (upper area) -> single moving resize frame (PL-6.4)
+  adb shell input swipe "$cx" $((H * 30 / 100)) "$cx" $((H * 30 / 100)) 700
+  sleep 1
+  still 15d-resize-frame
+  adb shell input keyevent BACK
+  sleep 1
+  # 4. Drag from drawer onto Home and hold near right edge for edge turn + offered empty page (PL-6.2/6.3)
+  tap_text "All Android apps"
+  sleep 1
+  coords="$(find_text "Calendar")"
+  if [ -n "$coords" ]; then
+    # shellcheck disable=SC2086
+    read -r ax ay <<<"$coords"
+    adb shell input motionevent DOWN "$ax" "$ay"
+    sleep 1
+    adb shell input motionevent MOVE $((W - 18)) $((H / 2))
+    sleep 1
+    still 15e-drag-edge
+    adb shell input motionevent UP $((W / 2)) $((H * 55 / 100))
+    sleep 1
+  fi
+  still 15f-after-drag
+  home
+}
+
 flow 01-hold-drag flow_hold_drag
 flow 02-drawer-open-close flow_drawer_open_close
 flow 03-type-start flow_type_start
@@ -470,6 +517,7 @@ flow 11-hold-menu flow_hold_menu
 flow 12-free-space-menu flow_free_space_menu
 flow 13-finger-drag flow_finger_drag
 flow 14-keys-chips flow_keys_chips
+flow 15-pl6-picker-folder-resize flow_pl6_picker_folder_resize
 
 adb logcat -d -b crash >"$OUT/crash.log" || true
 echo "crash log lines: $(grep -c . "$OUT/crash.log" || true)"

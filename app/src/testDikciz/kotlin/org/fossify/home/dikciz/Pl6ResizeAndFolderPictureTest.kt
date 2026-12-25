@@ -22,9 +22,9 @@ import org.robolectric.RobolectricTestRunner
 
 /**
  * PL-6 Commit B golden sheets (invented apps only, P-11):
- * - 70-resize-frame-and-steps: normal "3 × 2" frame + outside fill buttons,
+ * - 78-resize-frame-and-steps: normal "3 × 2" frame + outside fill buttons,
  *   horizontal-only provider widget handles, and rejected error frame state.
- * - 71-folder-panel-and-category: kit FolderPanelView (A2 surface + corner 24 +
+ * - 79-folder-panel-and-category: kit FolderPanelView (A2 surface + corner 24 +
  *   1dp divider, 48dp icons, two-line labels, Own order / By use, inline rename
  *   selected) and expanded Category panel sharing FolderPanelHeaderView (P3).
  */
@@ -195,7 +195,7 @@ class Pl6ResizeAndFolderPictureTest : UiStageTest() {
         )
         root.addView(box3)
 
-        capture("70-resize-frame-and-steps", root, widthDp = 412, heightDp = 915)
+        capture("78-resize-frame-and-steps", root, widthDp = 412, heightDp = 915)
     }
 
     @Test
@@ -292,6 +292,6 @@ class Pl6ResizeAndFolderPictureTest : UiStageTest() {
             ),
         )
 
-        capture("71-folder-panel-and-category", root, widthDp = 412, heightDp = 1000)
+        capture("79-folder-panel-and-category", root, widthDp = 412, heightDp = 1000)
     }
 }

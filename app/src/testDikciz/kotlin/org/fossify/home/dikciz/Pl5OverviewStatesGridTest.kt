@@ -213,7 +213,8 @@ class Pl5OverviewStatesGridTest {
 
         var removed = 0
         val missing = HomeStates.missingAppTileView(context, "Old Chat") { removed += 1 }
-        assertNotNull(findTextView(missing, context.getString(R.string.dikciz_missing_app_remove_label)))
+        assertNotNull(findTextView(missing, context.getString(R.string.dikciz_missing_app_status)))
+        assertNotNull(findTextView(missing, context.getString(R.string.dikciz_dialog_remove)))
         missing.performClick()
         assertEquals(1, removed)
 

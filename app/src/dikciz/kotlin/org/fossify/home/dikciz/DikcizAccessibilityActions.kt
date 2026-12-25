@@ -21,7 +21,37 @@ import android.view.accessibility.AccessibilityNodeInfo
  * Reinstalling unwraps the previous app-actions delegate
  * instead of stacking duplicate custom actions.
  */
+/**
+ * Named TalkBack actions corresponding to every Home drag outcome (PL-6.8, P-6):
+ * move on page, resize (honouring constraints), move into folder (plain apps),
+ * and move onto page (any page or a new page).
+ */
+internal enum class TalkBackDragActionKind {
+    AppActions,
+    Move,
+    Resize,
+    MoveIntoFolder,
+    MoveOntoPage,
+}
+
 internal object DikcizAccessibilityActions {
+
+    /** Pure action list for a top-level widget (PL-6.8, P-6). */
+    fun widgetDragActionKinds(
+        widget: HomeWidget,
+        includeAppActions: Boolean = false,
+    ): List<TalkBackDragActionKind> {
+        if (widget is QuarantinedHomeWidget) return emptyList()
+        return buildList {
+            if (includeAppActions) add(TalkBackDragActionKind.AppActions)
+            add(TalkBackDragActionKind.Move)
+            add(TalkBackDragActionKind.Resize)
+            if (widget is AppHomeWidget && widget.shortcutId == null) {
+                add(TalkBackDragActionKind.MoveIntoFolder)
+            }
+            add(TalkBackDragActionKind.MoveOntoPage)
+        }
+    }
 
     fun installAppActionsAction(
         view: View,

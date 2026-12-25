@@ -93,8 +93,10 @@ internal object HomeStates {
     }
 
     /**
-     * Missing app tile: shows saved title and "Not installed any more — Remove".
-     * Tapping removes the shortcut (Undo-able via caller); TalkBack gets a named Remove action.
+     * E6 Check-2 P2: Missing app tile shows saved title + two separate lines:
+     * "Not installed" (Reason, onSurfaceMuted) and "Remove" (Label, error) so
+     * "Remove" never clips in a real 1x1 cell. Tap removes with Undo; TalkBack
+     * gets a named Remove action.
      */
     fun missingAppTileView(
         context: Context,
@@ -102,7 +104,9 @@ internal object HomeStates {
         onRemove: () -> Unit,
     ): LinearLayout {
         val palette = UiTheme.current
-        val removeLine = context.getString(R.string.dikciz_missing_app_remove_label)
+        val statusLine = context.getString(R.string.dikciz_missing_app_status)
+        val removeWord = context.getString(R.string.dikciz_dialog_remove)
+        val removeAction = context.getString(R.string.dikciz_missing_app_remove_label)
         return LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -110,13 +114,14 @@ internal object HomeStates {
             isFocusable = true
             val pad = uiDp(UiSize.spacingDp[1])
             setPadding(pad, pad, pad, pad)
+            // A2 rule: missing app card stays corner 16dp + 1dp divider stroke.
             background = uiSurfaceDrawable(
                 fill = palette.surface,
                 cornerDp = UiSize.CORNER_CARD_DP,
                 stroke = palette.divider,
                 ripple = uiRippleColor(palette.accent),
             )
-            contentDescription = "$title. $removeLine"
+            contentDescription = "$title. $statusLine. $removeWord"
             addView(
                 UiIcon.Warning.imageView(
                     context,
@@ -144,10 +149,23 @@ internal object HomeStates {
             )
             addView(
                 TextView(context).apply {
-                    text = removeLine
-                    applyUiType(UiTypeRole.Reason, color = palette.error)
+                    text = statusLine
+                    applyUiType(UiTypeRole.Reason, color = palette.onSurfaceMuted)
                     gravity = Gravity.CENTER
-                    maxLines = 2
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                },
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ),
+            )
+            addView(
+                TextView(context).apply {
+                    text = removeWord
+                    applyUiType(UiTypeRole.Label, color = palette.error)
+                    gravity = Gravity.CENTER
+                    maxLines = 1
                     ellipsize = TextUtils.TruncateAt.END
                 },
                 LinearLayout.LayoutParams(
@@ -158,11 +176,89 @@ internal object HomeStates {
             setOnClickListener { onRemove() }
             ViewCompat.addAccessibilityAction(
                 this,
-                context.getString(R.string.dikciz_missing_app_remove_label),
+                removeAction,
             ) { _, _ ->
                 onRemove()
                 true
             }
+        }
+    }
+
+    /**
+     * PL-6.7 restore-reconnect widget card (A2: surface + corner 24dp + 1dp divider):
+     * shows widget title, quiet explanation, and one "Connect again" (or "Connect all (N)")
+     * button that connects every restored widget needing rebinding in turn.
+     */
+    fun reconnectWidgetView(
+        context: Context,
+        widgetTitle: String,
+        totalNeedingReconnect: Int = 1,
+        onConnect: () -> Unit,
+    ): LinearLayout {
+        val palette = UiTheme.current
+        val headline = context.getString(R.string.dikciz_widget_reconnect_headline)
+        val buttonLabel = if (totalNeedingReconnect > 1) {
+            context.getString(R.string.dikciz_widget_connect_all, totalNeedingReconnect)
+        } else {
+            context.getString(R.string.dikciz_widget_connect_again)
+        }
+        return LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            val pad = uiDp(UiSize.spacingDp[2])
+            setPadding(pad, pad, pad, pad)
+            background = uiSurfaceDrawable(
+                fill = palette.surface,
+                cornerDp = UiSize.CORNER_MENU_DP,
+                stroke = palette.divider,
+            )
+            contentDescription = "$widgetTitle. $headline. $buttonLabel"
+            addView(
+                UiIcon.Widgets.imageView(
+                    context,
+                    tint = palette.accent,
+                    sizeDp = UiSize.LINE_ICON_DP,
+                    description = null,
+                ),
+            )
+            addView(
+                TextView(context).apply {
+                    text = widgetTitle
+                    applyUiType(UiTypeRole.Row, color = palette.onSurface)
+                    gravity = Gravity.CENTER
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                },
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = uiDp(UiSize.spacingDp[1]) },
+            )
+            addView(
+                TextView(context).apply {
+                    text = headline
+                    applyUiType(UiTypeRole.Body, color = palette.onSurfaceMuted)
+                    gravity = Gravity.CENTER
+                    maxLines = 2
+                    ellipsize = TextUtils.TruncateAt.END
+                },
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = uiDp(UiSize.spacingDp[0]) },
+            )
+            addView(
+                UiButton.create(
+                    context,
+                    buttonLabel,
+                    UiButtonKind.Filled,
+                    onClick = onConnect,
+                ),
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = uiDp(UiSize.spacingDp[2]) },
+            )
         }
     }
 
