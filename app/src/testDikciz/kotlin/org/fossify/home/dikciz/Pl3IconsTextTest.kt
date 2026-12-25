@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -7,18 +8,27 @@ import android.graphics.Paint
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.InsetDrawable
+import java.util.concurrent.Executor
 import org.fossify.home.dikciz.ui.UiLabelFit
 import org.fossify.home.dikciz.ui.UiLabelStage
+import org.fossify.home.dikciz.ui.UiMode
+import org.fossify.home.dikciz.ui.UiPalette
+import org.fossify.home.dikciz.ui.UiTheme
 import org.fossify.home.dikciz.ui.WallpaperTone
 import org.fossify.home.dikciz.ui.WallpaperToneJudge
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
 /**
  * PL-3 icons and text: invented icons only (P-11).
@@ -189,6 +199,10 @@ class Pl3IconsTextTest {
             JSONObject().put("iconSize", "huge"),
             JSONObject().put("iconShape", "hexagon"),
             JSONObject().put("labelLines", 3),
+            JSONObject().put("labelLines", 0),
+            JSONObject().put("labelLines", 1.5),
+            JSONObject().put("labelLines", 2.5),
+            JSONObject().put("labelLines", "1"),
         )) {
             try {
                 DikcizAppearanceCodec.parseOptional(
@@ -196,6 +210,7 @@ class Pl3IconsTextTest {
                     "launcher",
                 )
                 fail("accepted $bad")
+                // detekt: test expects HomeConfigException for invalid appearance input
             } catch (expected: HomeConfigException) {
                 // expected
             }
@@ -245,6 +260,28 @@ class Pl3IconsTextTest {
                 ratio >= 4.5,
             )
         }
+        // Mid-grey solid where neither white nor dark text reaches 4.5:1
+        // must resolve to Mixed (gradient).
+        val midGreyColor = Color.rgb(128, 128, 128)
+        assertEquals(
+            WallpaperTone.Mixed,
+            WallpaperToneJudge.toneForColor(midGreyColor),
+        )
+        // Every solid grey 0..255 must either request the Mixed gradient
+        // or achieve WCAG >= 4.5 contrast directly.
+        for (channel in 0..255) {
+            val color = Color.rgb(channel, channel, channel)
+            val tone = WallpaperToneJudge.toneForColor(color)
+            if (tone != WallpaperTone.Mixed) {
+                val ratio = WallpaperToneJudge.contrastRatio(
+                    tone.textColor, color,
+                )
+                assertTrue(
+                    "gray($channel) -> $tone has contrast $ratio < 4.5",
+                    ratio >= 4.5,
+                )
+            }
+        }
         // Mixed picture: half white, half black.
         val mixed = Bitmap.createBitmap(
             100, 100, Bitmap.Config.ARGB_8888,
@@ -260,5 +297,352 @@ class Pl3IconsTextTest {
             WallpaperToneJudge.bitmapTone(mixed),
         )
         assertTrue(WallpaperTone.Mixed.needsGradient)
+
+        // Mid-grey bitmap (both brightShare and darkShare ~ 0) must be Mixed.
+        val midGreyBitmap = solidBitmap(100, 100, midGreyColor)
+        assertEquals(
+            WallpaperTone.Mixed,
+            WallpaperToneJudge.bitmapTone(midGreyBitmap),
+        )
+        // Half bright + half mid-grey bitmap must also be Mixed.
+        val halfMidBright = solidBitmap(100, 100, Color.WHITE)
+        Canvas(halfMidBright).drawRect(
+            0f, 50f, 100f, 100f,
+            Paint().apply { color = midGreyColor },
+        )
+        assertEquals(
+            WallpaperTone.Mixed,
+            WallpaperToneJudge.bitmapTone(halfMidBright),
+        )
+        // Solid bright / dark bitmaps keep Bright / Dark with contrast >= 4.5.
+        val brightBitmap = solidBitmap(100, 100, Color.rgb(240, 240, 240))
+        val darkBitmap = solidBitmap(100, 100, Color.rgb(20, 20, 20))
+        assertEquals(
+            WallpaperTone.Bright,
+            WallpaperToneJudge.bitmapTone(brightBitmap),
+        )
+        assertEquals(
+            WallpaperTone.Dark,
+            WallpaperToneJudge.bitmapTone(darkBitmap),
+        )
+    }
+
+    private class ManualQueueExecutor : Executor {
+        val queued = ArrayDeque<Runnable>()
+        override fun execute(command: Runnable) {
+            queued.addLast(command)
+        }
+
+        fun drainAll() {
+            while (queued.isNotEmpty()) {
+                queued.removeFirst().run()
+            }
+        }
+    }
+
+    private fun testCache(
+        iconSource: IconSource,
+        executor: ManualQueueExecutor = ManualQueueExecutor(),
+        mainQueue: ArrayDeque<Runnable> = ArrayDeque(),
+        maxCacheBytes: Int = 2 * 1024 * 1024,
+    ): DikcizAppIconCache = DikcizAppIconCache(
+        context = RuntimeEnvironment.getApplication(),
+        iconSource = iconSource,
+        executor = executor,
+        mainPoster = { mainQueue.addLast(it) },
+        maxCacheBytes = maxCacheBytes,
+    )
+
+    private fun drain(
+        executor: ManualQueueExecutor,
+        mainQueue: ArrayDeque<Runnable>,
+    ) {
+        while (executor.queued.isNotEmpty() || mainQueue.isNotEmpty()) {
+            executor.drainAll()
+            while (mainQueue.isNotEmpty()) {
+                mainQueue.removeFirst().run()
+            }
+        }
+    }
+
+    @Test
+    fun iconCacheEvictedWhileInFlightStillFillsPlaceholder() {
+        val executor = ManualQueueExecutor()
+        val mainQueue = ArrayDeque<Runnable>()
+        val targetA = AppTargetKey("com.alpha/.Main", "com.alpha")
+        val targetB = AppTargetKey("com.beta/.Main", "com.beta")
+        val loadCounts = mutableMapOf<String, Int>()
+        val source = object : IconSource {
+            override fun load(context: Context, target: AppTargetKey): Drawable {
+                loadCounts[target.packageName] =
+                    (loadCounts[target.packageName] ?: 0) + 1
+                val color = if (target == targetA) Color.GREEN else Color.BLUE
+                return ColorDrawable(color)
+            }
+
+            override fun loadPackage(context: Context, packageName: String): Drawable? =
+                null
+        }
+        // Capacity for exactly one 48x48 ARGB_8888 bitmap (9216 bytes),
+        // so requesting B deterministically LRU-evicts A while A is in flight.
+        val oneIconBytes = 48 * 48 * 4
+        val cache = testCache(source, executor, mainQueue, maxCacheBytes = oneIconBytes)
+        val placeholderColor = UiTheme.current.surfaceStrong
+
+        val firstA = cache.icon(targetA, 48) as BitmapDrawable
+        assertEquals(placeholderColor, firstA.bitmap.getPixel(24, 24))
+        assertEquals(1, executor.queued.size)
+
+        // Evicts A from LRU while A's load is still pending on executor.
+        cache.icon(targetB, 48)
+        assertTrue(cache.stats().getInt("evictions") >= 1)
+        assertEquals(2, executor.queued.size)
+
+        // Re-request A while its load is still in flight: must attach to the
+        // in-flight entry (no orphan placeholder, no duplicate load).
+        val secondA = cache.icon(targetA, 48) as BitmapDrawable
+        assertSame(firstA.bitmap, secondA.bitmap)
+        assertEquals(2, executor.queued.size)
+
+        drain(executor, mainQueue)
+
+        assertEquals(1, loadCounts["com.alpha"])
+        assertEquals(Color.GREEN, firstA.bitmap.getPixel(24, 24))
+        assertEquals(Color.GREEN, secondA.bitmap.getPixel(24, 24))
+        assertNotEquals(placeholderColor, secondA.bitmap.getPixel(24, 24))
+    }
+
+    @Test
+    @Config(sdk = [35])
+    fun themedIconsRefreshOnLightDarkModeSwitch() {
+        val previousPalette = UiTheme.current
+        val previousMode = UiTheme.mode
+        val previousReduceMotion = UiTheme.reduceMotion
+        val previousHaptics = UiTheme.hapticsEnabled
+        try {
+            val light = UiPalette.default(dark = false)
+            val dark = UiPalette.default(dark = true)
+            assertNotEquals(light.accentContainer, dark.accentContainer)
+            assertNotEquals(light.onAccentContainer, dark.onAccentContainer)
+
+            val executor = ManualQueueExecutor()
+            val mainQueue = ArrayDeque<Runnable>()
+            val target = AppTargetKey("com.theme/.Main", "com.theme")
+            val source = object : IconSource {
+                override fun load(context: Context, target: AppTargetKey): Drawable =
+                    AdaptiveIconDrawable(
+                        ColorDrawable(Color.BLUE),
+                        ColorDrawable(Color.RED),
+                        // Centred monochrome square so outer area shows
+                        // accentContainer and centre shows onAccentContainer.
+                        InsetDrawable(ColorDrawable(Color.WHITE), 0.35f),
+                    )
+
+                override fun loadPackage(context: Context, packageName: String): Drawable? =
+                    null
+            }
+            val cache = testCache(source, executor, mainQueue)
+
+            UiTheme.install(light, UiMode.Light, false, true)
+            cache.applyAppearance(IconShape.Square, themedIcons = true)
+            val lightIcon = cache.icon(target, 48) as BitmapDrawable
+            drain(executor, mainQueue)
+            assertEquals(light.accentContainer, lightIcon.bitmap.getPixel(6, 24))
+            assertEquals(light.onAccentContainer, lightIcon.bitmap.getPixel(24, 24))
+
+            // Switch to dark mode (mirroring DikcizHomeActivity.installUiTheme).
+            UiTheme.install(dark, UiMode.Dark, false, true)
+            cache.applyAppearance(IconShape.Square, themedIcons = true)
+            assertEquals(0, cache.stats().getInt("entries"))
+            val darkIcon = cache.icon(target, 48) as BitmapDrawable
+            drain(executor, mainQueue)
+            assertEquals(dark.accentContainer, darkIcon.bitmap.getPixel(6, 24))
+            assertEquals(dark.onAccentContainer, darkIcon.bitmap.getPixel(24, 24))
+
+            // Even if UiTheme switches without calling applyAppearance,
+            // themed key includes palette colours and never serves stale colours.
+            UiTheme.install(light, UiMode.Light, false, true)
+            val lightAgain = cache.icon(target, 48) as BitmapDrawable
+            drain(executor, mainQueue)
+            assertEquals(light.accentContainer, lightAgain.bitmap.getPixel(6, 24))
+            assertEquals(light.onAccentContainer, lightAgain.bitmap.getPixel(24, 24))
+        } finally {
+            UiTheme.install(
+                previousPalette,
+                previousMode,
+                previousReduceMotion,
+                previousHaptics,
+            )
+        }
+    }
+
+    @Test
+    fun failedIconLoadIsNotCachedAndRetriesOnNextRequest() {
+        val executor = ManualQueueExecutor()
+        val mainQueue = ArrayDeque<Runnable>()
+        val target = AppTargetKey("com.flaky/.Main", "com.flaky")
+        var attempts = 0
+        val source = object : IconSource {
+            override fun load(context: Context, target: AppTargetKey): Drawable? {
+                attempts++
+                return if (attempts == 1) null else ColorDrawable(Color.MAGENTA)
+            }
+
+            override fun loadPackage(context: Context, packageName: String): Drawable? =
+                null
+        }
+        val cache = testCache(source, executor, mainQueue)
+        val placeholderColor = UiTheme.current.surfaceStrong
+
+        val first = cache.icon(target, 48) as BitmapDrawable
+        assertEquals(1, executor.queued.size)
+        drain(executor, mainQueue)
+
+        // Failed load did not loop, did not stay cached, and left placeholder.
+        assertEquals(1, attempts)
+        assertEquals(0, cache.stats().getInt("entries"))
+        assertEquals(placeholderColor, first.bitmap.getPixel(24, 24))
+
+        // Next request retries once and succeeds.
+        val second = cache.icon(target, 48) as BitmapDrawable
+        assertEquals(1, executor.queued.size)
+        drain(executor, mainQueue)
+
+        assertEquals(2, attempts)
+        assertEquals(1, cache.stats().getInt("entries"))
+        assertEquals(Color.MAGENTA, second.bitmap.getPixel(24, 24))
+
+        // Subsequent request is a cache hit without another load.
+        val third = cache.icon(target, 48) as BitmapDrawable
+        assertEquals(0, executor.queued.size)
+        assertSame(second.bitmap, third.bitmap)
+        assertEquals(2, attempts)
+    }
+
+    @Test
+    fun iconCacheKeyIsStableWithoutVersionRekeyOrDuplicateTasks() {
+        val executor = ManualQueueExecutor()
+        val mainQueue = ArrayDeque<Runnable>()
+        val target = AppTargetKey("com.stable/.Main", "com.stable")
+        var loads = 0
+        val source = object : IconSource {
+            override fun load(context: Context, target: AppTargetKey): Drawable {
+                loads++
+                return ColorDrawable(Color.CYAN)
+            }
+
+            override fun loadPackage(context: Context, packageName: String): Drawable? =
+                null
+        }
+        val cache = testCache(source, executor, mainQueue)
+
+        // Repeated calls before executor runs spawn only one task total
+        // (no background packageVersion probe per call).
+        val d1 = cache.icon(target, 48) as BitmapDrawable
+        val d2 = cache.icon(target, 48) as BitmapDrawable
+        assertEquals(1, executor.queued.size)
+        assertSame(d1.bitmap, d2.bitmap)
+
+        drain(executor, mainQueue)
+        assertEquals(1, loads)
+        assertEquals(1, cache.stats().getInt("entries"))
+        assertEquals(Color.CYAN, d1.bitmap.getPixel(24, 24))
+
+        // Follow-up calls keep hitting the same entry (no v0 -> v<time> rekey
+        // or second placeholder flash).
+        val d3 = cache.icon(target, 48) as BitmapDrawable
+        assertEquals(0, executor.queued.size)
+        assertSame(d1.bitmap, d3.bitmap)
+        assertEquals(1, cache.stats().getInt("entries"))
+        assertEquals(1, loads)
+
+        // Package-event eviction still refreshes the icon on next request.
+        cache.evictPackage("com.stable")
+        cache.icon(target, 48)
+        assertEquals(1, executor.queued.size)
+        drain(executor, mainQueue)
+        assertEquals(2, loads)
+    }
+
+    @Test
+    fun evictPackageEvictsShortcutsAndMarksWithoutTouchingSiblingPackages() {
+        val executor = ManualQueueExecutor()
+        val mainQueue = ArrayDeque<Runnable>()
+        var fooColor = Color.RED
+        val loadsByPackage = mutableMapOf<String, Int>()
+        val source = object : IconSource {
+            override fun load(context: Context, target: AppTargetKey): Drawable {
+                loadsByPackage[target.packageName] =
+                    (loadsByPackage[target.packageName] ?: 0) + 1
+                val color = if (target.packageName == "com.foo") {
+                    fooColor
+                } else {
+                    Color.BLUE
+                }
+                return ColorDrawable(color)
+            }
+
+            override fun loadPackage(context: Context, packageName: String): Drawable {
+                loadsByPackage[packageName] =
+                    (loadsByPackage[packageName] ?: 0) + 1
+                val color = if (packageName == "com.foo") fooColor else Color.BLUE
+                return ColorDrawable(color)
+            }
+        }
+        val cache = testCache(source, executor, mainQueue)
+
+        val fooPersonal = AppTargetKey("com.foo/.Main", "com.foo")
+        val fooWork = AppTargetKey("com.foo/.Main", "com.foo", userSerialNumber = 10L)
+        val foobar = AppTargetKey("com.foobar/com.foobar.Main", "com.foobar")
+        val otherWithFooClass = AppTargetKey("com.other/com.foo.Main", "com.other")
+
+        cache.icon(fooPersonal, 48)
+        cache.icon(fooWork, 48)
+        cache.shortcutIcon(fooPersonal, "sc:id@1", 48)
+        cache.shortcutIcon(fooWork, "sc-work", 48)
+        cache.packageIcon("com.foo", 48)
+        cache.icon(foobar, 48)
+        cache.shortcutIcon(foobar, "sc-bar", 48)
+        cache.packageIcon("com.foobar", 48)
+        cache.icon(otherWithFooClass, 48)
+        drain(executor, mainQueue)
+
+        val foobarLoadsBefore = loadsByPackage["com.foobar"] ?: 0
+        val otherLoadsBefore = loadsByPackage["com.other"] ?: 0
+        val fooLoadsBefore = loadsByPackage["com.foo"] ?: 0
+        assertTrue(foobarLoadsBefore > 0)
+        assertTrue(otherLoadsBefore > 0)
+        assertTrue(fooLoadsBefore > 0)
+
+        fooColor = Color.YELLOW
+        cache.evictPackage("com.foo")
+
+        // Sibling package com.foobar and com.other/com.foo.Main remain cached.
+        cache.icon(foobar, 48)
+        cache.shortcutIcon(foobar, "sc-bar", 48)
+        cache.packageIcon("com.foobar", 48)
+        cache.icon(otherWithFooClass, 48)
+        assertEquals(0, executor.queued.size)
+        assertEquals(foobarLoadsBefore, loadsByPackage["com.foobar"])
+        assertEquals(otherLoadsBefore, loadsByPackage["com.other"])
+
+        // Every com.foo entry (app, work, shortcut, mark, package) was evicted.
+        cache.icon(fooPersonal, 48)
+        cache.icon(fooWork, 48)
+        val reloadedShortcut = cache.shortcutIcon(fooPersonal, "sc:id@1", 48)
+        cache.shortcutIcon(fooWork, "sc-work", 48)
+        cache.packageIcon("com.foo", 48)
+        // Personal app + work app + (shortcut + mark) * 2 + package = 7 loads.
+        assertEquals(7, executor.queued.size)
+        drain(executor, mainQueue)
+        assertEquals(fooLoadsBefore + 7, loadsByPackage["com.foo"])
+
+        // Rendered shortcut bitmap and its bottom-right app mark both
+        // reflect the post-eviction colour.
+        val renderedShortcut = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888)
+        reloadedShortcut.setBounds(0, 0, 48, 48)
+        reloadedShortcut.draw(Canvas(renderedShortcut))
+        assertEquals(Color.YELLOW, renderedShortcut.getPixel(12, 12))
+        assertEquals(Color.YELLOW, renderedShortcut.getPixel(38, 38))
     }
 }

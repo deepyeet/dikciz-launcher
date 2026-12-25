@@ -52,12 +52,11 @@ internal object AppItselfIconSource : IconSource {
                 context, target,
             ) ?: return null
             val info = runCatching {
-                launcherApps.getActivityList(
+                val activities = launcherApps.getActivityList(
                     target.packageName, handle,
-                ).firstOrNull { it.componentName == component }
-                    ?: launcherApps.getActivityList(
-                        target.packageName, handle,
-                    ).firstOrNull()
+                )
+                activities.firstOrNull { it.componentName == component }
+                    ?: activities.firstOrNull()
             }.getOrNull() ?: return null
             return runCatching {
                 info.getIcon(context.resources.displayMetrics.densityDpi)

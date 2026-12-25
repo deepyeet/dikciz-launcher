@@ -102,18 +102,24 @@ internal object DikcizAppearanceCodec {
             )
         }
         val labelLines = if (document.has(LABEL_LINES_KEY)) {
-            val value = (document.get(LABEL_LINES_KEY) as? Number)
-                ?.toInt() ?: throw HomeConfigException(
-                "$context.$APPEARANCE_KEY.$LABEL_LINES_KEY " +
-                    "must be 1 or 2",
-            )
-            if (value !in 1..2) {
+            val raw = document.get(LABEL_LINES_KEY)
+            if (raw !is Number ||
+                !raw.toDouble().isFinite() ||
+                raw.toLong().toDouble() != raw.toDouble()
+            ) {
                 throw HomeConfigException(
                     "$context.$APPEARANCE_KEY.$LABEL_LINES_KEY " +
                         "must be 1 or 2",
                 )
             }
-            value
+            val value = raw.toLong()
+            if (value !in 1L..2L) {
+                throw HomeConfigException(
+                    "$context.$APPEARANCE_KEY.$LABEL_LINES_KEY " +
+                        "must be 1 or 2",
+                )
+            }
+            value.toInt()
         } else {
             2
         }

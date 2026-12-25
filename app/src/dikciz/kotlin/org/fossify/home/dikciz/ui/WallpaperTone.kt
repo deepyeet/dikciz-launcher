@@ -98,8 +98,8 @@ internal object WallpaperToneJudge {
                     bitmap.getPixel(x, y),
                 )
                 when {
-                    luminance > BRIGHT_LUMINANCE -> bright++
-                    luminance < DARK_LUMINANCE -> dark++
+                    luminance >= BRIGHT_LUMINANCE -> bright++
+                    luminance <= DARK_LUMINANCE -> dark++
                 }
                 total++
                 x += stepX
@@ -110,10 +110,9 @@ internal object WallpaperToneJudge {
         val brightShare = bright.toFloat() / total
         val darkShare = dark.toFloat() / total
         return when {
-            brightShare > MIXED_SHARE && darkShare > MIXED_SHARE ->
-                WallpaperTone.Mixed
-            brightShare >= darkShare -> WallpaperTone.Bright
-            else -> WallpaperTone.Dark
+            brightShare >= DOMINANT_SHARE -> WallpaperTone.Bright
+            darkShare >= DOMINANT_SHARE -> WallpaperTone.Dark
+            else -> WallpaperTone.Mixed
         }
     }
 
@@ -121,10 +120,10 @@ internal object WallpaperToneJudge {
         toneForLuminance(relativeLuminance(argb))
 
     private fun toneForLuminance(luminance: Double): WallpaperTone =
-        if (luminance > BRIGHT_LUMINANCE) {
-            WallpaperTone.Bright
-        } else {
-            WallpaperTone.Dark
+        when {
+            luminance >= BRIGHT_LUMINANCE -> WallpaperTone.Bright
+            luminance <= DARK_LUMINANCE -> WallpaperTone.Dark
+            else -> WallpaperTone.Mixed
         }
 
     /** WCAG relative luminance. */
@@ -152,7 +151,9 @@ internal object WallpaperToneJudge {
     }
 
     private const val SAMPLES = 24
-    private const val BRIGHT_LUMINANCE = 0.35
-    private const val DARK_LUMINANCE = 0.08
-    private const val MIXED_SHARE = 0.18f
+    // WCAG 4.5:1 boundaries: #1B1B1F (L≈0.01116) needs L>=0.2252,
+    // white (L=1.0) needs L<=0.1833; mid luminance gets Mixed gradient.
+    private const val BRIGHT_LUMINANCE = 0.226
+    private const val DARK_LUMINANCE = 0.183
+    private const val DOMINANT_SHARE = 0.82f
 }
