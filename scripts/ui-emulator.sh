@@ -249,6 +249,40 @@ flow_back_halfway() {
   sleep 1
 }
 
+# PL-2: hold opens the menu while the finger is down and
+# it stays after lift; More actions is page two at the
+# same place and Back returns to page one.
+flow_hold_menu() {
+  home
+  adb shell input keyevent BACK
+  sleep 1
+  # First suggested app tile, top-left of the grid.
+  adb shell input swipe $((W / 8)) $((H * 18 / 100)) $((W / 8)) $((H * 18 / 100)) 700
+  sleep 1
+  adb shell screencap -p /sdcard/11-hold-menu-open.png || true
+  adb pull /sdcard/11-hold-menu-open.png \
+    "$OUT/11-hold-menu-open.png" >/dev/null 2>&1 || true
+  tap_text "More actions"
+  sleep 1
+  adb shell input keyevent BACK
+  sleep 1
+  adb shell input keyevent BACK
+  sleep 1
+}
+# PL-2: free-space hold menu.
+flow_free_space_menu() {
+  home
+  adb shell input keyevent BACK
+  sleep 1
+  adb shell input swipe "$cx" $((H * 65 / 100)) "$cx" $((H * 65 / 100)) 700
+  sleep 1
+  adb shell screencap -p /sdcard/12-free-space-open.png || true
+  adb pull /sdcard/12-free-space-open.png \
+    "$OUT/12-free-space-open.png" >/dev/null 2>&1 || true
+  adb shell input keyevent BACK
+  sleep 1
+}
+
 flow 01-hold-drag flow_hold_drag
 flow 02-drawer-open-close flow_drawer_open_close
 flow 03-type-start flow_type_start
@@ -259,5 +293,7 @@ flow 07-first-start flow_first_start
 flow 08-back-gesture flow_back_gesture
 flow 09-dialog-keyboard flow_dialog_keyboard
 flow 10-back-halfway flow_back_halfway
+flow 11-hold-menu flow_hold_menu
+flow 12-free-space-menu flow_free_space_menu
 
 echo "films, stills and framestats in $OUT"

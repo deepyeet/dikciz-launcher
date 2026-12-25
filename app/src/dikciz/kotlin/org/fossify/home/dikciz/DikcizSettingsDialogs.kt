@@ -2507,9 +2507,12 @@ internal fun DikcizHomeActivity.showWidgetPicker(page: HomePage, insertionIndex:
 internal fun DikcizHomeActivity.showWidgetPicker(
     target: WidgetInsertionTarget,
     deletablePage: HomePage? = null,
+    initialQuery: String = "",
 ) {
     val targetPage = homeConfiguration?.pages?.firstOrNull { it.id == target.pageID } ?: return
     if (targetPage.locked) {
+        // Never silent (P-7): name the lock and the way out.
+        layoutMutationBlocked(target.pageID)
         return
     }
     val packages = loadHtmlWidgetPickerPackages()
@@ -2520,6 +2523,7 @@ internal fun DikcizHomeActivity.showWidgetPicker(
         setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
     }
     val queryInput = EditText(this).apply {
+        if (initialQuery.isNotEmpty()) setText(initialQuery)
         hint = getString(R.string.dikciz_widget_picker_search)
         contentDescription = getString(R.string.dikciz_widget_picker_search)
         visibility = if (isTargetPageFull) View.GONE else View.VISIBLE
@@ -2633,7 +2637,7 @@ internal fun DikcizHomeActivity.showWidgetPicker(
     )
     showActiveDialog(
         dialog,
-        onShown = { renderCategories(EMPTY_QUERY) },
+        onShown = { renderCategories(initialQuery) },
         onDismiss = this@showWidgetPicker::clearPrimaryWidgetPickerAutomationViews,
     )
 }

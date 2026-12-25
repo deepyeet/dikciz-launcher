@@ -102,8 +102,9 @@ internal fun DikcizHomeActivity.createWidgetEditButtons(widget: HomeWidget, widg
 internal fun DikcizHomeActivity.createWidgetActionRow(actionViews: List<View>): LinearLayout {
     return LinearLayout(this).apply {
         layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
+            NO_PADDING,
             ViewGroup.LayoutParams.WRAP_CONTENT,
+            actionViews.size.toFloat(),
         )
         gravity = Gravity.CENTER_HORIZONTAL
         orientation = LinearLayout.HORIZONTAL
@@ -111,6 +112,7 @@ internal fun DikcizHomeActivity.createWidgetActionRow(actionViews: List<View>): 
             if (actionView is Button) {
                 DikcizUiStyle.button(actionView)
                 actionView.gravity = Gravity.CENTER
+                actionView.isSingleLine = true
             }
             addView(
                 actionView,

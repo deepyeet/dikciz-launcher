@@ -95,10 +95,12 @@ internal fun DikcizHomeActivity.createWidgetMoveGestureZone(
         isLongClickable = true
         background = uiRowFeedbackDrawable()
         setOnLongClickListener {
-            if (widget is AppHomeWidget) {
-                showHomeTileAppMenu(widget, widgetView)
-            } else {
-                showWidgetEditActions(widget, widgetView)
+            when (widget) {
+                is AppHomeWidget ->
+                    showHomeTileAppMenu(widget, widgetView)
+                is AppGroupHomeWidget ->
+                    showFolderMenu(widget, widgetView)
+                else -> showWidgetEditActions(widget, widgetView)
             }
             true
         }
@@ -173,6 +175,10 @@ internal fun DikcizHomeActivity.handleWidgetMoveTouch(
             }
             val initialRawX = pendingMove.initialRawX
             val initialRawY = pendingMove.initialRawY
+            // Hold+move: menu closes, drag begins (PL-2.2).
+            dismissHoldMenu()
+            appActionSheetController
+                ?.dismissAll(restoreFocus = false)
             clearPendingWidgetMove(widgetView)
             widgetView.cancelLongPress()
             setWidgetTouchInterceptionBlocked(widgetView, true)
@@ -197,11 +203,8 @@ internal fun DikcizHomeActivity.handleWidgetMoveTouch(
             if (pendingTap?.widgetView === widgetView) {
                 clearPendingWidgetMove(widgetView)
                 if (pendingTap.isMoveReady) {
-                    if (widget is AppHomeWidget) {
-                        showHomeTileAppMenu(widget, widgetView)
-                    } else {
-                        showWidgetEditActions(widget, widgetView)
-                    }
+                    // Menu opened at hold time; lift arms it.
+                    setHoldMenuFingerDown(false)
                 } else if (
                     DikcizTapGesture.resolvesAsTap(
                         isMoveReady = pendingTap.isMoveReady,
@@ -227,6 +230,11 @@ internal fun DikcizHomeActivity.handleWidgetMoveTouch(
                 }
             }
             if (dragState.pendingWidgetMove?.widgetView === widgetView) {
+                if (dragState.pendingWidgetMove?.isMoveReady == true) {
+                    dismissHoldMenu()
+                    appActionSheetController
+                        ?.dismissAll(restoreFocus = false)
+                }
                 clearPendingWidgetMove(widgetView)
                 return true
             }
@@ -283,6 +291,17 @@ internal fun DikcizHomeActivity.beginPendingWidgetMove(
             widgetView.scaleX = WIDGET_PICKUP_SCALE
             widgetView.scaleY = WIDGET_PICKUP_SCALE
             widgetView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            // PL-2.2: menu opens at hold time, inert
+            // until the lift; move closes it and drags.
+            when (widget) {
+                is AppHomeWidget -> showHomeTileAppMenu(
+                    widget, widgetView, fingerDown = true,
+                )
+                is AppGroupHomeWidget -> showFolderMenu(
+                    widget, widgetView, fingerDown = true,
+                )
+                else -> Unit
+            }
             return@Runnable
         }
         clearPendingWidgetMove(widgetView)
@@ -400,11 +419,14 @@ internal fun DikcizHomeActivity.startWidgetMove(
     dragState.homeMoveEdgeTracker = DikcizEdgeHoverTracker(dragTuning())
     showDragTopTargets(
         if (widget is AppHomeWidget) {
-            listOf(
-                DropTopTarget.Remove,
-                DropTopTarget.Uninstall,
-                DropTopTarget.AppInfo,
-            )
+            val application = launchableAppForTile(widget)
+            if (application != null) {
+                dragTopTargetsFor(
+                    application, includeRemove = true,
+                )
+            } else {
+                listOf(DropTopTarget.Remove)
+            }
         } else {
             listOf(DropTopTarget.Remove)
         },

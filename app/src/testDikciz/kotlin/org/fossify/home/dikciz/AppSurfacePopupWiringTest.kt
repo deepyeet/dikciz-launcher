@@ -102,12 +102,13 @@ class AppSurfacePopupWiringTest {
     @Test
     fun disabledRowsAndDismissFocusAreGuarded() {
         val controller = source("AppActionSheetController.kt")
-        assertTrue(controller.contains("if (!item.enabled)"))
+        assertTrue(controller.contains("if (item.enabled)"))
         assertTrue(controller.contains("model.shortcutPinEnabled"))
-        assertTrue(controller.contains("suppressFocusRestore"))
         assertTrue(controller.contains("currentRequest === request"))
-        val sheet = source("AppFrecencyMoreSheet.kt")
-        assertTrue(sheet.contains("if (!item.enabled)"))
+        assertTrue(controller.contains("inertWhileFingerDown"))
+        val view = source("AppHoldMenuView.kt")
+        assertTrue(view.contains("if (!item.enabled)"))
+        assertTrue(view.contains("inertWhileFingerDown"))
     }
 
     @Test

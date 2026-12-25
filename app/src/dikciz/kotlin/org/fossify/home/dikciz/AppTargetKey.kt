@@ -172,3 +172,30 @@ internal data class AppTargetKey(
         private const val MAX_KEY_LENGTH = 512
     }
 }
+
+/** Package part of a frecency entry in any stored form. */
+internal fun frecencyEntryPackage(entry: String): String =
+    entry.substringBefore('#').substringBefore('/')
+
+/**
+ * PL-2.6: does a stored frecency entry apply to this
+ * copy? Old bare-package (and bare-component) entries
+ * apply to both copies; a serialized `#u<serial>` entry
+ * applies only to that copy.
+ */
+internal fun frecencyEntryMatches(
+    entry: String,
+    target: AppTargetKey,
+): Boolean = target.isHiddenBy(setOf(entry))
+
+/**
+ * Key a new frecency entry is stored under: the work
+ * copy names itself; the personal copy keeps the bare
+ * package form existing configs already carry.
+ */
+internal fun frecencyKeyFor(target: AppTargetKey): String =
+    if (target.isWorkProfile) {
+        target.serializedKey()
+    } else {
+        target.packageName
+    }

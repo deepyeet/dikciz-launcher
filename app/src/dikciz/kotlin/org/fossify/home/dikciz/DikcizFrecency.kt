@@ -216,9 +216,11 @@ internal data class DikcizFrecencyConfiguration(
     // through copy(), which builds fresh sets — so the cached
     // sets are the same values the getters used to rebuild.
     /** Hide list only, without archived apps. */
-    val explicitHiddenPackages: Set<String> by lazy { hidden.toSet() }
+    val explicitHiddenPackages: Set<String> by lazy {
+        hidden.map { frecencyEntryPackage(it) }.toSet()
+    }
     val archivedPackages: Set<String> by lazy {
-        archived.map { it.packageName }.toSet()
+        archived.map { frecencyEntryPackage(it.packageName) }.toSet()
     }
     /**
      * Every package that must leave Frecency surfaces: the hide
@@ -229,7 +231,35 @@ internal data class DikcizFrecencyConfiguration(
         explicitHiddenPackages + archivedPackages
     }
     val excludedPackages: Set<String> by lazy { exclusions.toSet() }
-    val dontLearnPackages: Set<String> by lazy { dontLearn.toSet() }
+    val dontLearnPackages: Set<String> by lazy {
+        dontLearn.map { frecencyEntryPackage(it) }.toSet()
+    }
+
+    // PL-2.6 work copies: a new entry names one copy
+    // (serialized target key for work, bare package for
+    // personal, unchanged). An old bare-package entry
+    // still applies to both copies, so nothing appears
+    // unasked. Package-level sets above stay package
+    // level for redaction/automation privacy.
+    fun isHidden(target: AppTargetKey): Boolean =
+        hidden.any { frecencyEntryMatches(it, target) } ||
+            archived.any {
+                frecencyEntryMatches(it.packageName, target)
+            }
+
+    fun isExplicitlyHidden(target: AppTargetKey): Boolean =
+        hidden.any { frecencyEntryMatches(it, target) }
+
+    fun isArchived(target: AppTargetKey): Boolean =
+        archived.any { frecencyEntryMatches(it.packageName, target) }
+
+    fun isDontLearn(target: AppTargetKey): Boolean =
+        dontLearn.any { frecencyEntryMatches(it, target) }
+
+    fun demotionFor(target: AppTargetKey): Double =
+        demotions[frecencyKeyFor(target)]
+            ?: demotions[target.packageName]
+            ?: 1.0
 
     fun burstCap(): Double = preset.burstCap
     fun effectiveHysteresisMargin(): Double =
@@ -1418,7 +1448,7 @@ internal object DikcizFrecencyCodec {
             val values = mutableListOf<String>()
             for (index in 0 until array.length()) {
                 val value = array.opt(index) as? String ?: return null
-                if (!isValidPackage(value)) return null
+                if (!isValidPin(value)) return null
                 if (value !in values) values += value
             }
             return values
@@ -1433,7 +1463,7 @@ internal object DikcizFrecencyCodec {
         } catch (_: HomeConfigException) {
             return null
         }
-        if (archived.any { !isValidPackage(it.packageName) }) return null
+        if (archived.any { !isValidPin(it.packageName) }) return null
         val fallback = DikcizFrecencyConfiguration(
             hidden = hidden,
             archived = archived.distinctBy { it.packageName },
@@ -1842,7 +1872,7 @@ internal object DikcizFrecencyCodec {
         validateList(configuration.exclusions, "$context.$EXCLUSIONS_KEY",
             DikcizFrecencyConfiguration.MAXIMUM_EXCLUSIONS) { isValidPackage(it) }
         validateList(configuration.hidden, "$context.$HIDDEN_KEY",
-            DikcizFrecencyConfiguration.MAXIMUM_HIDDEN) { isValidPackage(it) }
+            DikcizFrecencyConfiguration.MAXIMUM_HIDDEN) { isValidPin(it) }
         if (configuration.archived.size >
             DikcizFrecencyConfiguration.MAXIMUM_ARCHIVED
         ) {
@@ -1852,7 +1882,7 @@ internal object DikcizFrecencyCodec {
             )
         }
         for (entry in configuration.archived) {
-            if (!isValidPackage(entry.packageName) ||
+            if (!isValidPin(entry.packageName) ||
                 entry.archivedAtEpochMilliseconds <= 0L
             ) {
                 throw HomeConfigException(
@@ -1921,7 +1951,7 @@ internal object DikcizFrecencyCodec {
             )
         }
         for ((packageName, demotion) in configuration.demotions) {
-            if (!isValidPackage(packageName) || !demotion.isFinite() ||
+            if (!isValidPin(packageName) || !demotion.isFinite() ||
                 demotion < 0.0 || demotion > 1.0
             ) {
                 throw HomeConfigException(
@@ -1931,7 +1961,7 @@ internal object DikcizFrecencyCodec {
         }
         validateList(configuration.dontLearn, "$context.$DONT_LEARN_KEY",
             DikcizFrecencyConfiguration.MAXIMUM_DONT_LEARN) {
-            isValidPackage(it)
+            isValidPin(it)
         }
         if (configuration.aliases.size >
             DikcizFrecencyConfiguration.MAXIMUM_ALIASES
@@ -2723,14 +2753,31 @@ internal object DikcizFrecencyCodec {
             !packageName.contains("..") &&
             packageName.any { it.isLetter() || it == '_' }
 
-    /** A pin is a flattened component or a bare package. */
+    /**
+     * A pin/target key is a flattened component or a bare
+     * package, optionally with a `#u<serial>` work-profile
+     * suffix (PL-2.6 serialized target key).
+     */
     fun isValidPin(value: String): Boolean {
         if (value.length > MAXIMUM_COMPONENT_CHARACTERS) return false
-        val separator = value.indexOf('/')
-        if (separator < 0) return isValidPackage(value)
-        if (separator == 0 || separator == value.lastIndex) return false
-        val className = value.substring(separator + 1)
-        return isValidPackage(value.substring(0, separator)) &&
+        val hash = value.indexOf('#')
+        val base = if (hash < 0) {
+            value
+        } else {
+            val suffix = value.substring(hash + 1)
+            if (!suffix.startsWith("u") ||
+                suffix.length < 2 ||
+                !suffix.substring(1).all { it.isDigit() }
+            ) {
+                return false
+            }
+            value.substring(0, hash)
+        }
+        val separator = base.indexOf('/')
+        if (separator < 0) return isValidPackage(base)
+        if (separator == 0 || separator == base.lastIndex) return false
+        val className = base.substring(separator + 1)
+        return isValidPackage(base.substring(0, separator)) &&
             !className.contains('/') &&
             className.all { it.isLetterOrDigit() || it == '_' || it == '.' || it == '$' } &&
             className.any { it.isLetter() || it == '_' }

@@ -1916,6 +1916,7 @@ internal fun DikcizHomeActivity.frequentEntriesFor(
                             application,
                             AppSurface.SUGGESTIONS_OR_FREQUENT,
                             anchorView = cellView,
+                            fingerDown = true,
                         )
                     },
                     reason = cell.reason,
@@ -2105,6 +2106,7 @@ internal fun DikcizHomeActivity.suggestionsWidgetEntryImpl(
                 application,
                 AppSurface.SUGGESTIONS_OR_FREQUENT,
                 anchorView = cell,
+                fingerDown = true,
                 widgetId = widget.id,
                 isWidgetLocked = selectedPageOrWidgetIsLocked(widget.id),
                 onEdit = { showWidgetEditActions(widget, anchor) },

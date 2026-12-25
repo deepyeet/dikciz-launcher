@@ -30,6 +30,8 @@ internal data class DikcizLaunchableApp(
      * union merge uses it to drop alias/target duplicates.
      */
     val targetComponentString: String = componentString,
+    /** Original label when [label] is the owner's own name. */
+    val originalLabel: String? = null,
 ) {
     fun targetKey(): AppTargetKey =
         AppTargetKey(componentString, packageName, userSerialNumber)

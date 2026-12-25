@@ -274,6 +274,8 @@ internal object UiMessage {
         text: CharSequence,
         actionLabel: CharSequence? = null,
         onAction: (() -> Unit)? = null,
+        secondActionLabel: CharSequence? = null,
+        onSecondAction: (() -> Unit)? = null,
         timeoutMs: Long = UiOverlayHost.MESSAGE_TIMEOUT_MS,
     ): UiOverlayHost.Entry {
         val context = host.context
@@ -316,15 +318,19 @@ internal object UiMessage {
                 1f,
             )
         })
-        if (actionLabel != null && onAction != null) {
+        fun addAction(
+            label: CharSequence?,
+            action: (() -> Unit)?,
+        ) {
+            if (label == null || action == null) return
             card.addView(
                 UiButton.create(
                     context,
-                    actionLabel,
+                    label,
                     UiButtonKind.Text,
                     onClick = {
                         host.dismiss(entry)
-                        onAction()
+                        action()
                     },
                 ).apply {
                     val minimum = uiDp(UiSize.TOUCH_TARGET_DP)
@@ -341,6 +347,8 @@ internal object UiMessage {
                 },
             )
         }
+        addAction(actionLabel, onAction)
+        addAction(secondActionLabel, onSecondAction)
         entry = host.showMessage(card, text.toString(), timeoutMs)
         return entry
     }

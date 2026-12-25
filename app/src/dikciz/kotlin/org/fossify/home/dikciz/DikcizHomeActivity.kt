@@ -117,6 +117,14 @@ class DikcizHomeActivity : Activity() {
             renderedChromeShortcuts = null
             renderedChromeShowLabels = null
             if (plan.pruneDisplayedPackage) {
+                // PL-2.8: an open menu for the removed
+                // app closes with it, everywhere at once.
+                if (appActionSheetController?.showingPackage ==
+                    packageName
+                ) {
+                    appActionSheetController
+                        ?.dismissAll(restoreFocus = false)
+                }
                 pruneDisplayedPackage(packageName)
             }
             // Bind once per event (AN-W1a): prune binds
@@ -283,6 +291,9 @@ class DikcizHomeActivity : Activity() {
     internal val automationViews = mutableMapOf<String, View>()
     internal var appActionSheetController: AppActionSheetController? = null
     internal var appMenuContextHolder: AppMenuHost? = null
+    internal var holdMenuEntry:
+        org.fossify.home.dikciz.ui.overlay.UiOverlayHost.Entry? = null
+    internal var holdMenuView: HoldMenuView? = null
     internal var settingsHostHolder: FrecencySettingsHost? = null
     internal val cachedPageAutomationViews =
         mutableMapOf<String, MutableMap<String, View>>()
@@ -2391,7 +2402,7 @@ class DikcizHomeActivity : Activity() {
                     application = application,
                     surface = InteractionSurface.DockCell,
                     onTap = { entry.onSelected() },
-                    onHoldRelease = { entry.onLongPressed(cell) },
+                    onHold = { entry.onLongPressed(cell) },
                 )
             }
         }
@@ -4287,10 +4298,10 @@ class DikcizHomeActivity : Activity() {
                 }
             }
             pageCanvas.setOnLongClickListener {
-                if (page.locked || isSafeMode || lastGoodFallbackActive) {
+                if (lastGoodFallbackActive) {
                     return@setOnLongClickListener false
                 }
-                showPageMenu(page)
+                showFreeSpaceMenu(page, pageCanvas)
                 true
             }
         } finally {
@@ -4351,8 +4362,8 @@ class DikcizHomeActivity : Activity() {
                     }
                 }
                 canvas.setOnLongClickListener {
-                    if (page.locked || isSafeMode || lastGoodFallbackActive) false else {
-                        showPageMenu(page)
+                    if (lastGoodFallbackActive) false else {
+                        showFreeSpaceMenu(page, canvas)
                         true
                     }
                 }
@@ -4588,10 +4599,10 @@ class DikcizHomeActivity : Activity() {
             contentDescription = getString(R.string.dikciz_empty_page)
             isClickable = true
             setOnLongClickListener {
-                if (page.locked || isSafeMode || lastGoodFallbackActive) {
+                if (lastGoodFallbackActive) {
                     return@setOnLongClickListener false
                 }
-                showPageMenu(page)
+                showFreeSpaceMenu(page, this)
                 true
             }
             addView(TextView(this@DikcizHomeActivity).apply {
@@ -4664,6 +4675,10 @@ class DikcizHomeActivity : Activity() {
                 }
                 if (widget is AppHomeWidget) {
                     showHomeTileAppMenu(widget, this)
+                    return@setOnLongClickListener true
+                }
+                if (widget is AppGroupHomeWidget) {
+                    showFolderMenu(widget, this)
                     return@setOnLongClickListener true
                 }
                 if (isEditingLocked) {
@@ -5711,6 +5726,7 @@ class DikcizHomeActivity : Activity() {
                     application,
                     AppSurface.GROUP_MEMBER,
                     anchorView = memberView,
+                    fingerDown = true,
                     pageId = pageID,
                     widgetId = widget.id,
                     isWidgetLocked = drag == null,
@@ -5736,6 +5752,7 @@ class DikcizHomeActivity : Activity() {
             if (drag == null) {
                 setOnLongClickListener {
                     openMemberMenu()
+                    setHoldMenuFingerDown(false)
                     true
                 }
             }
@@ -5743,6 +5760,11 @@ class DikcizHomeActivity : Activity() {
                 member = this,
                 icon = icon,
                 onMenu = { openMemberMenu() },
+                onMenuLift = { setHoldMenuFingerDown(false) },
+                onMenuCancel = {
+                    appActionSheetController
+                        ?.dismissAll(restoreFocus = false)
+                },
                 onDrop = { x, y ->
                     appGroupDropCell(pageID, x, y)?.let { cell ->
                         moveAppGroupMemberToPage(pageID, widget.id, application, cell)
@@ -5756,6 +5778,7 @@ class DikcizHomeActivity : Activity() {
             // TalkBack gets the same popup, anchored here.
             DikcizAccessibilityActions.installAppActionsAction(this) {
                 openMemberMenu()
+                setHoldMenuFingerDown(false)
                 true
             }
             registerAutomationView(appGroupMemberSemanticID(widget.id, component), this)
@@ -7441,14 +7464,13 @@ class DikcizHomeActivity : Activity() {
         val cached = searchCandidateCache
         val now = System.currentTimeMillis()
         if (cached != null && now - cached.first < 30_000) {
-            return cached.second.filter {
-                it.packageName !in configuration.frecency.hiddenPackages
-            }
+            return cached.second
         }
-        val hidden = configuration.frecency.hiddenPackages
         val (scores, pins) = frecencyScoresByPackage()
         val candidates = launchableApps()
-            .filter { it.component.packageName !in hidden }
+            .filter {
+                !configuration.frecency.isHidden(it.targetKey())
+            }
             .map { application ->
                 DikcizSearchProviders.AppCandidate(
                     label = application.label,
@@ -8410,9 +8432,10 @@ class DikcizHomeActivity : Activity() {
 
     internal fun commandSheetEntries(page: HomePage): List<CommandSheetEntry> {
         val configuration = homeConfiguration ?: return emptyList()
-        val hiddenPackages = configuration.frecency.hiddenPackages
         val appEntries = launchableApps()
-            .filter { it.component.packageName !in hiddenPackages }
+            .filter {
+                !configuration.frecency.isHidden(it.targetKey())
+            }
             .map { application ->
             LaunchableAppCommand(
                 application,
@@ -8437,7 +8460,10 @@ class DikcizHomeActivity : Activity() {
             appCatalogueGeneration
         }
         val applications = try {
-            DikcizAppCatalogue.loadAllProfiles(this, packageName).also { loaded ->
+            DikcizAppNamesCodec.apply(
+                DikcizAppCatalogue.loadAllProfiles(this, packageName),
+                homeConfiguration?.appNames.orEmpty(),
+            ).also { loaded ->
                 dikcizLogger.debug(
                     EVENT_APP_CATALOGUE_LOADED,
                     mapOf(FIELD_ENTRY_COUNT to loaded.size),
@@ -8459,6 +8485,16 @@ class DikcizHomeActivity : Activity() {
             }
         }
         return applications
+    }
+
+    /** Own-name edit: labels are baked into the catalogue. */
+    internal fun invalidateAppCatalogue() {
+        synchronized(appCatalogueLock) {
+            appCatalogueGeneration += 1
+            cachedLaunchableApps = null
+            cachedAppGroupMembers.clear()
+        }
+        renderedChromeShortcuts = null
     }
 
     internal fun addAppShortcut(pageID: String, application: DikcizLaunchableApp): Boolean {
@@ -8802,10 +8838,11 @@ class DikcizHomeActivity : Activity() {
                 application = application,
                 surface = InteractionSurface.DrawerCell,
                 onTap = { appDrawer.onLaunchRequested?.invoke(application) },
-                onHoldRelease = {
+                onHold = {
                     showAppMenu(
                         application, AppSurface.DRAWER_ROW,
                         anchorView = row,
+                        fingerDown = true,
                     )
                 },
                 onDragStarted = { closeAppDrawer() },
@@ -8818,7 +8855,7 @@ class DikcizHomeActivity : Activity() {
                     application = application,
                     surface = InteractionSurface.FrequentCell,
                     onTap = { entry.onSelected() },
-                    onHoldRelease = { entry.onLongPressed(cell) },
+                    onHold = { entry.onLongPressed(cell) },
                     onDragStarted = { closeAppDrawer() },
                 )
             }
@@ -8973,7 +9010,15 @@ class DikcizHomeActivity : Activity() {
                         shortcut.kind,
                         shortcut.label ?: getString(presentation.labelResourceID),
                     ),
-                    onLongPressed = { showDockEditSheet(index) },
+                    onLongPressed = { anchor ->
+                        showChromeButtonMenu(
+                            index,
+                            shortcut.label ?: getString(
+                                presentation.labelResourceID,
+                            ),
+                            anchor,
+                        )
+                    },
                 ) {
                     when (action) {
                         DikcizChromeAction.AppDrawer -> openAppDrawer(DRAWER_SOURCE_CONTROL)
@@ -9026,7 +9071,7 @@ class DikcizHomeActivity : Activity() {
                         shortcut.kind,
                         shortcut.label ?: toggle.shortLabel,
                     ),
-                    onLongPressed = {
+                    onLongPressed = { _ ->
                         if (toggle == DikcizDockToggle.Connectivity) {
                             // Long-press: full captive-portal
                             // read-back detail (Termux-style
@@ -9075,7 +9120,13 @@ class DikcizHomeActivity : Activity() {
                         shortcut.kind,
                         shortcut.label ?: pageId,
                     ),
-                    onLongPressed = { showDockEditSheet(index) },
+                    onLongPressed = { anchor ->
+                        showChromeButtonMenu(
+                            index,
+                            shortcut.label ?: pageId,
+                            anchor,
+                        )
+                    },
                 ) {
                     if (!selectPage(pageId)) {
                         DikcizMessages.show(this, "Page not found: $pageId")
@@ -9102,7 +9153,11 @@ class DikcizHomeActivity : Activity() {
                         ),
                     semanticID = "$SEMANTIC_CHROME_APP_PREFIX$index:${component.flattenToShortString()}",
                     displayLabel = chromeDisplayLabel(shortcut.kind, appLabel),
-                    onLongPressed = { showDockEditSheet(index) },
+                    onLongPressed = { anchor ->
+                        showChromeButtonMenu(
+                            index, appLabel, anchor,
+                        )
+                    },
                 ) {
                     launchExplicitComponent(component)
                 }
@@ -9356,7 +9411,7 @@ class DikcizHomeActivity : Activity() {
                         application = application,
                         surface = InteractionSurface.FrequentCell,
                         onTap = { entry.onSelected() },
-                        onHoldRelease = { entry.onLongPressed(cell) },
+                        onHold = { entry.onLongPressed(cell) },
                     )
                 }
             }
@@ -9443,11 +9498,29 @@ class DikcizHomeActivity : Activity() {
     /** Owner tags/notes text per package, as drawer search. */
     private fun searchExtraTextByPackage(
         config: DikcizFrecencyConfiguration,
-    ): Map<String, String> =
-        (config.tags.keys + config.notes.keys).associateWith { pkg ->
+    ): Map<String, String> {
+        val base = (config.tags.keys + config.notes.keys)
+            .associateWith { pkg ->
             (config.tags[pkg].orEmpty().joinToString(" ") + " " +
                 config.notes[pkg].orEmpty()).trim()
         }
+        // PL-2.5: search finds both names. Without own
+        // names this is exactly the old map (P-2).
+        if (homeConfiguration?.appNames.isNullOrEmpty()) {
+            return base
+        }
+        val merged = base.toMutableMap()
+        catalogueForDisplay().forEach { application ->
+            val original = application.originalLabel
+                ?: return@forEach
+            val pkg = application.packageName
+            merged[pkg] = listOfNotNull(
+                merged[pkg]?.ifBlank { null },
+                original,
+            ).joinToString(" ")
+        }
+        return merged
+    }
 
     /**
      * Owner aliases normalized to the value-equal
@@ -9604,11 +9677,15 @@ class DikcizHomeActivity : Activity() {
         displayedCatalogue: List<DikcizLaunchableApp>,
     ): List<DikcizCategorySection> {
         val frecency = configuration.frecency
-        val blocked = frecency.hiddenPackages +
-            frecency.excludedPackages + packageName
+        val blocked = frecency.excludedPackages + packageName
         val catalogue = displayedCatalogue
-            .filter { it.component.packageName !in blocked }
-            .distinctBy { it.component.packageName }
+            .filter {
+                it.component.packageName !in blocked &&
+                    !frecency.isHidden(it.targetKey())
+            }
+            .distinctBy {
+                it.component.packageName to it.userSerialNumber
+            }
         val byPackage = catalogue.associateBy {
             it.component.packageName
         }
@@ -9771,6 +9848,7 @@ class DikcizHomeActivity : Activity() {
                         ),
                         AppSurface.CATEGORIES_TILE,
                         anchorView = tile,
+                        fingerDown = true,
                         widgetId = widget.id,
                         categoryId = entry.sourceCategoryId,
                         isWidgetLocked = isEditingLocked,
@@ -9779,6 +9857,30 @@ class DikcizHomeActivity : Activity() {
                         },
                     )
                 }
+            }
+            onCategoryMenu = { section, bubble ->
+                val category = homeConfiguration?.let {
+                    DikcizCategories.effective(it)
+                        .firstOrNull { candidate ->
+                            candidate.id == section.categoryId
+                        }
+                }
+                if (category != null) {
+                    showCategoryMenu(category, bubble) {
+                        // Open: expand is the view's own tap;
+                        // re-issue through its bubble click.
+                        bubble.performClick()
+                    }
+                }
+            }
+            onTileHold = { entry, tile ->
+                onTileMenu(entry, tile)
+            }
+            onTileHoldLift = { setHoldMenuFingerDown(false) }
+            onTileHoldCancel = {
+                dismissHoldMenu()
+                appActionSheetController
+                    ?.dismissAll(restoreFocus = false)
             }
             onMove = { entry, toCategoryId ->
                 moveCategoryEntry(entry, toCategoryId)
@@ -9958,6 +10060,7 @@ class DikcizHomeActivity : Activity() {
                     application,
                     AppSurface.SUGGESTIONS_OR_FREQUENT,
                     anchorView = cell,
+                    fingerDown = true,
                 )
             },
             application = application,
@@ -10452,10 +10555,10 @@ class DikcizHomeActivity : Activity() {
             ?: DikcizFrecencyConfiguration()
         // Hidden and excluded packages never reach the dock or
         // the suggestion strip, in either dynamic mode.
-        val blocked = frecency.hiddenPackages +
-            frecency.excludedPackages + packageName
+        val blocked = frecency.excludedPackages + packageName
         val applications = launchableApps().filter {
-            it.component.packageName !in blocked
+            it.component.packageName !in blocked &&
+                !frecency.isHidden(it.targetKey())
         }
         // One breakdown scan feeds dock ranking, suggestions
         // and the group-order cache whenever either surface
@@ -10878,6 +10981,7 @@ class DikcizHomeActivity : Activity() {
                     application,
                     AppSurface.FRECENT_DOCK,
                     anchorView = cell,
+                    fingerDown = true,
                 )
             },
         )
@@ -11426,19 +11530,33 @@ class DikcizHomeActivity : Activity() {
         }
     }
 
-    internal fun setAppHidden(application: DikcizLaunchableApp, hidden: Boolean) {
-        val packageName = application.component.packageName
+    internal fun setAppHidden(
+        application: DikcizLaunchableApp,
+        hidden: Boolean,
+        showMessage: Boolean = true,
+    ) {
+        // PL-2.6: the work copy names itself; the
+        // personal copy keeps the bare package form.
+        // Unhiding clears every form that named this
+        // copy, including an old bare-package entry.
+        val target = application.targetKey()
+        val key = frecencyKeyFor(target)
         val updated = updateConfiguration { configuration ->
             val frecency = configuration.frecency
             val nextHidden = if (hidden) {
-                (frecency.hidden + packageName).distinct()
+                (frecency.hidden + key).distinct()
             } else {
-                frecency.hidden - packageName
+                frecency.hidden.filter {
+                    !frecencyEntryMatches(it, target)
+                }
             }
             configuration.copy(frecency = frecency.copy(hidden = nextHidden))
         }
         if (!updated) return
-        if (appDrawer.isOpen) closeAppDrawer()
+        homeConfiguration?.let {
+            DikcizHiddenApps.remember(it.frecency.hiddenPackages)
+        }
+        if (appDrawer.isOpen && hidden) closeAppDrawer()
         configureLauncherControl()
         refreshDock(userInitiated = true)
         cachedPageAutomationViews.values.forEach { views ->
@@ -11446,11 +11564,13 @@ class DikcizHomeActivity : Activity() {
                 refreshAppGroupTile(tile)
             }
         }
-        DikcizMessages.show(this, getString(
-                if (hidden) R.string.dikciz_app_hidden
-                else R.string.dikciz_app_unhidden,
-                application.label,
-            ))
+        if (showMessage) {
+            DikcizMessages.show(this, getString(
+                    if (hidden) R.string.dikciz_app_hidden
+                    else R.string.dikciz_app_unhidden,
+                    application.label,
+                ))
+        }
     }
 
     /**
@@ -11461,11 +11581,13 @@ class DikcizHomeActivity : Activity() {
     internal fun setAppArchived(
         application: DikcizLaunchableApp,
         archived: Boolean,
+        showMessage: Boolean = true,
     ) {
-        val packageName = application.component.packageName
+        // PL-2.6: archive entry names this copy.
+        val packageName = frecencyKeyFor(application.targetKey())
         if (archived) {
             val refusal = DikcizAppArchive.archiveRefusal(
-                packageName,
+                application.component.packageName,
                 DikcizAppArchive.protectedPackages(
                     this.packageName,
                     DikcizAppArchive.roleHolders(this),
@@ -11485,8 +11607,14 @@ class DikcizHomeActivity : Activity() {
                         System.currentTimeMillis(),
                     )
                 } else {
-                    DikcizAppArchive.unarchive(
-                        configuration.frecency, packageName,
+                    configuration.frecency.copy(
+                        archived = configuration.frecency.archived
+                            .filter {
+                                !frecencyEntryMatches(
+                                    it.packageName,
+                                    application.targetKey(),
+                                )
+                            },
                     )
                 },
             )
@@ -11495,14 +11623,16 @@ class DikcizHomeActivity : Activity() {
         homeConfiguration?.let {
             DikcizHiddenApps.remember(it.frecency.hiddenPackages)
         }
-        if (appDrawer.isOpen) closeAppDrawer()
+        if (appDrawer.isOpen && archived) closeAppDrawer()
         configureLauncherControl()
         refreshDock(userInitiated = true)
-        DikcizMessages.show(this, getString(
-                if (archived) R.string.dikciz_app_archived
-                else R.string.dikciz_app_unarchived,
-                application.label,
-            ), long = true)
+        if (showMessage) {
+            DikcizMessages.show(this, getString(
+                    if (archived) R.string.dikciz_app_archived
+                    else R.string.dikciz_app_unarchived,
+                    application.label,
+                ), long = true)
+        }
     }
 
     /**
@@ -11594,7 +11724,11 @@ class DikcizHomeActivity : Activity() {
             showForceStopRootRequirement(application)
             return
         }
-        if (!action.isDestructive) {
+        if (!action.isDestructive ||
+            action == DikcizAppActionType.Uninstall
+        ) {
+            // PL-2.4: uninstall asks only Android's own
+            // question, never a second one of ours.
             runAppActionFromUI(application, action)
             return
         }
@@ -11623,7 +11757,7 @@ class DikcizHomeActivity : Activity() {
                 ),
             )
             .setNegativeButton(R.string.dikciz_dialog_cancel, null)
-            .setPositiveButton(R.string.dikciz_app_action_confirm) { _, _ ->
+            .setPositiveButton(action.labelResourceID) { _, _ ->
                 runAppActionFromUI(application, action)
             }
             .create()

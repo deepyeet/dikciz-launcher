@@ -34,6 +34,8 @@ internal class DikcizAppGroupMemberDrag(
         icon: Drawable,
         onMenu: () -> Unit,
         onDrop: (Float, Float) -> Unit,
+        onMenuLift: () -> Unit = {},
+        onMenuCancel: () -> Unit = {},
     ) {
         var hasTouch = false
         var armed = false
@@ -66,8 +68,11 @@ internal class DikcizAppGroupMemberDrag(
                 member.scaleX = PICKUP_SCALE
                 member.scaleY = PICKUP_SCALE
                 member.parent?.requestDisallowInterceptTouchEvent(true)
+                // PL-2.2: menu at hold time, inert to lift.
+                onMenu()
             } else {
                 onMenu()
+                onMenuLift()
             }
             true
         }
@@ -90,6 +95,7 @@ internal class DikcizAppGroupMemberDrag(
                         }
                         sessionHeld = true
                         dragging = true
+                        onMenuCancel()
                     }
                     if (dragging) {
                         member.translationX = event.rawX - startX
@@ -104,12 +110,14 @@ internal class DikcizAppGroupMemberDrag(
                     val leftFolder = moved && (shadow != null || isOutsideFolder(event.rawX, event.rawY))
                     release()
                     if (leftFolder && canDrop(event.rawX, event.rawY)) onDrop(event.rawX, event.rawY)
-                    if (wasArmed && !moved) onMenu()
+                    if (wasArmed && !moved) onMenuLift()
                     wasArmed
                 }
                 MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> {
                     val wasArmed = armed
+                    val wasDragging = dragging
                     release()
+                    if (wasArmed && !wasDragging) onMenuCancel()
                     wasArmed
                 }
                 else -> false

@@ -122,6 +122,12 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         toCategoryId: String?,
     ) -> Unit = { _, _ -> }
     var onWidgetLongPressed: () -> Unit = {}
+    var onCategoryMenu: (DikcizCategorySection, View) -> Unit =
+        { _, _ -> }
+    var onTileHold: (DikcizCategoryTileEntry, View) -> Unit =
+        { _, _ -> }
+    var onTileHoldLift: () -> Unit = {}
+    var onTileHoldCancel: () -> Unit = {}
 
     /**
      * TalkBack "Add to Home" for a tile (DR-4): the same
@@ -875,7 +881,11 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                 )
             setOnClickListener { expand(section.key) }
             setOnLongClickListener {
-                onWidgetLongPressed()
+                if (section.categoryId != null) {
+                    onCategoryMenu(section, this)
+                } else {
+                    onWidgetLongPressed()
+                }
                 true
             }
         }
@@ -1013,6 +1023,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
             listOf(
                 LauncherAccessibilityActions.APP_ACTIONS_LABEL to {
                     onTileMenu(entry, tile)
+                    onTileHoldLift()
                     true
                 },
                 context.getString(
@@ -1084,6 +1095,8 @@ internal class DikcizCategoriesWidgetView(context: Context) :
             tile.performHapticFeedback(
                 android.view.HapticFeedbackConstants.LONG_PRESS,
             )
+            // PL-2.2: menu at hold time, inert to lift.
+            onTileHold(entry, tile)
             true
         }
         tile.setOnTouchListener { view, event ->
@@ -1111,6 +1124,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                         }
                         sessionHeld = true
                         dragging = true
+                        onTileHoldCancel()
                         parent?.requestDisallowInterceptTouchEvent(true)
                         view.bringToFront()
                     }
@@ -1215,6 +1229,9 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                     }
                     if (event.actionMasked != MotionEvent.ACTION_UP) {
                         cancelled = true
+                        if (wasArmed && !wasDragging) {
+                            onTileHoldCancel()
+                        }
                     }
                     parent?.requestDisallowInterceptTouchEvent(false)
                     when (outcome) {
@@ -1235,7 +1252,8 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                             true
                         }
                         CategoryTileReleaseOutcome.OpenAppPopup -> {
-                            onTileMenu(entry, tile)
+                            // Menu opened at hold; lift arms it.
+                            onTileHoldLift()
                             true
                         }
                         CategoryTileReleaseOutcome.Launch -> {

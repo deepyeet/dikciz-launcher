@@ -53,10 +53,39 @@ internal object DikcizMessages {
         if (host == null || dialogWindowAbove(context)) {
             // No Undo affordance outside the window; the
             // text still says what happened (P-7).
-            Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+            toast(context, text)
             return
         }
         UiMessage.showUndo(host, text, onUndo)
+    }
+
+    /** Message with two actions, e.g. Show and Undo. */
+    fun showActions(
+        context: Context,
+        text: CharSequence,
+        actionLabel: CharSequence,
+        onAction: () -> Unit,
+        secondActionLabel: CharSequence,
+        onSecondAction: () -> Unit,
+    ) {
+        val host = overlayHost(context)
+        if (host == null || dialogWindowAbove(context)) {
+            toast(context, text)
+            return
+        }
+        UiMessage.show(
+            host,
+            text,
+            actionLabel = actionLabel,
+            onAction = onAction,
+            secondActionLabel = secondActionLabel,
+            onSecondAction = onSecondAction,
+            timeoutMs = LONG_TIMEOUT_MS,
+        )
+    }
+
+    private fun toast(context: Context, text: CharSequence) {
+        Toast.makeText(context, text, Toast.LENGTH_LONG).show()
     }
 
     private fun activityOf(context: Context): Activity? {

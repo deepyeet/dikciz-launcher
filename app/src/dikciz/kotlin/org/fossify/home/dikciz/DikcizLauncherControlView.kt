@@ -95,7 +95,7 @@ internal class DikcizLauncherControlView @JvmOverloads constructor(
          * content description regardless.
          */
         val displayLabel: String? = null,
-        val onLongPressed: (() -> Unit)? = null,
+        val onLongPressed: ((View) -> Unit)? = null,
         val onSelected: () -> Unit,
     )
 
@@ -168,7 +168,7 @@ internal class DikcizLauncherControlView @JvmOverloads constructor(
             entry.onLongPressed?.let { longPress ->
                 isLongClickable = true
                 setOnLongClickListener {
-                    longPress()
+                    longPress(this)
                     true
                 }
             }

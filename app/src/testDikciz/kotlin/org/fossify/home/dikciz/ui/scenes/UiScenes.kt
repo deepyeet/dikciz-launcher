@@ -11,7 +11,15 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import org.fossify.home.dikciz.AppAnchoredPopupModel
-import org.fossify.home.dikciz.AppAnchoredPopupView
+import org.fossify.home.dikciz.AppActionMenuBuilder
+import org.fossify.home.dikciz.AppActionRequest
+import org.fossify.home.dikciz.AppHoldMenuCallbacks
+import org.fossify.home.dikciz.AppHoldMenuView
+import org.fossify.home.dikciz.AppSurface
+import org.fossify.home.dikciz.AppTargetKey
+import org.fossify.home.dikciz.HoldMenuBuilder
+import org.fossify.home.dikciz.HoldMenuKind
+import org.fossify.home.dikciz.HoldMenuView
 import org.fossify.home.dikciz.AppQuickAction
 import org.fossify.home.dikciz.AppQuickActionItem
 import org.fossify.home.dikciz.AppShortcutItem
@@ -76,15 +84,14 @@ internal object UiScenes {
         "11-menu-work" -> menu(context, shortcuts = 2, work = true)
         "12-menu-system" -> menu(context, shortcuts = 0, system = true)
         "13-menu-second-page" -> secondPage(context)
-        "14-menu-folder" -> menuList(
-            context, "Travel folder",
-            listOf("Open", "Rename", "Add apps", "More actions"),
+        "14-menu-folder" -> holdMenu(
+            context, HoldMenuKind.Folder, "Travel folder",
         )
-        "15-menu-free-space" -> menuList(
-            context, "Home",
-            listOf("Add widget", "Wallpaper", "Pages", "Home settings"),
+        "15-menu-free-space" -> holdMenu(
+            context, HoldMenuKind.FreeSpace, "Home",
         )
-        "16-menu-corner-small" -> menu(context, shortcuts = 2)
+        "16-menu-corner-small" ->
+            menu(context, shortcuts = 4, small = true)
         "17-drawer-grid", "18-drawer-list" -> drawer(context)
         "19-drawer-results" -> drawer(context, query = "aur")
         "20-drawer-nothing" -> drawer(context, query = "zzzz")
@@ -310,10 +317,24 @@ internal object UiScenes {
         shortcuts: Int,
         work: Boolean = false,
         system: Boolean = false,
+        secondPage: Boolean = false,
+        small: Boolean = false,
     ): View {
         val root = home(context, tiles = 8, dock = true)
-        val model = AppAnchoredPopupModel(
-            label = if (system) "Invented Settings" else UiFixtures.labels[0],
+        val request = AppActionRequest(
+            target = AppTargetKey(
+                "example.invented.app0/example.invented.app0.Main",
+                "example.invented.app0",
+                if (work) 10L else 0L,
+            ),
+            label = if (system) {
+                "Invented Settings"
+            } else {
+                UiFixtures.labels[0]
+            },
+            surface = AppSurface.HOME_TILE,
+            isSystemApp = system,
+            canUninstall = !system,
             shortcuts = (0 until shortcuts).map { index ->
                 AppShortcutItem(
                     id = "shortcut$index",
@@ -323,59 +344,77 @@ internal object UiScenes {
                     userSerialNumber = if (work) 10L else 0L,
                     rank = index,
                     isManifest = true,
+                    isPinned = index == 0,
                 )
             },
-            shortcutPinEnabled = true,
-            quickActions = listOf(
-                AppQuickActionItem(AppQuickAction.HOME_TOGGLE, "app_menu:action:home_toggle", true, isRemove = true),
-                AppQuickActionItem(AppQuickAction.APP_INFO, "app_menu:action:app_info", true),
-                AppQuickActionItem(AppQuickAction.UNINSTALL, "app_menu:action:uninstall", !system),
-                AppQuickActionItem(AppQuickAction.MORE, "app_menu:action:more", true),
+            frecencyWhyText = "Used often in the morning",
+        )
+        val view = AppHoldMenuView(
+            context = context,
+            model = AppActionMenuBuilder.buildPopup(request),
+            moreModel = AppActionMenuBuilder.buildMore(request),
+            icon = UiFixtures.icon(0),
+            windowHeightDp = if (small) 640 else 915,
+            callbacks = AppHoldMenuCallbacks(
+                register = { _, _ -> },
+                onShortcut = {},
+                onShortcutPin = {},
+                onQuickAction = {},
+                onMoreAction = {},
             ),
-            contextualChip = null,
-            isWorkProfile = work,
         )
-        val popup = AppAnchoredPopupView(
-            context, model, UiFixtures.icon(0),
-            register = { _, _ -> }, onShortcut = {}, onShortcutPin = {},
-            onQuickAction = {},
-        )
-        (root as FrameLayout).addView(popup, FrameLayout.LayoutParams(
+        if (secondPage) {
+            // Drive the real More row, then Back is tested
+            // by the model tests; picture shows page two.
+            val more = findRow(view, "More actions")
+            more?.performClick()
+        }
+        (root as FrameLayout).addView(view, FrameLayout.LayoutParams(
             dp(context, 280), FrameLayout.LayoutParams.WRAP_CONTENT,
             Gravity.CENTER,
         ))
         return root
     }
 
-    private fun menuList(context: Context, title: String, rows: List<String>): View {
-        val root = home(context, tiles = 8, dock = true)
-        val sheet = column(context).apply {
-            background = GradientDrawable().apply {
-                cornerRadius = dp(context, 16).toFloat()
-                setColor(DikcizUiStyle.BACKGROUND)
+    private fun findRow(root: View, text: String): View? {
+        if (root is TextView && root.text?.toString() == text) {
+            var ancestor = root.parent as? View
+            while (ancestor != null && !ancestor.isClickable) {
+                ancestor = ancestor.parent as? View
             }
-            addView(text(context, title, 16f, bold = true))
-            rows.forEach { row ->
-                addView(text(context, row, 16f).apply {
-                    isClickable = true
-                    setPadding(0, dp(context, 14), 0, dp(context, 14))
-                })
+            return ancestor
+        }
+        if (root is android.view.ViewGroup) {
+            for (index in 0 until root.childCount) {
+                findRow(root.getChildAt(index), text)?.let {
+                    return it
+                }
             }
         }
-        (root as FrameLayout).addView(sheet, FrameLayout.LayoutParams(
-            dp(context, 280), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER,
+        return null
+    }
+
+    private fun holdMenu(
+        context: Context,
+        kind: HoldMenuKind,
+        title: String,
+    ): View {
+        val root = home(context, tiles = 8, dock = true)
+        val view = HoldMenuView(
+            context = context,
+            model = HoldMenuBuilder.build(kind, title),
+            register = { _, _ -> },
+            onAction = {},
+        )
+        (root as FrameLayout).addView(view, FrameLayout.LayoutParams(
+            dp(context, 280), FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.CENTER,
         ))
         return root
     }
 
-    private fun secondPage(context: Context): View = menuList(
-        context, UiFixtures.labels[0],
-        listOf(
-            "Why it is here", "Always show", "Show less often", "Add to category",
-            "Add to folder", "Hide", "Archive", "Notifications", "Widgets",
-            "Open in store", "Force stop",
-        ),
-    )
+    private fun secondPage(context: Context): View =
+        menu(context, shortcuts = 4, secondPage = true)
 
     private fun drawer(
         context: Context,

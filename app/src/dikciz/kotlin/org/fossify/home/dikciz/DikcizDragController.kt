@@ -429,7 +429,7 @@ internal fun DikcizHomeActivity.beginExternalDrag(
     }
     widgetContainer.isGridGuideVisible = true
     showDragTopTargets(
-        listOf(DropTopTarget.Uninstall, DropTopTarget.AppInfo),
+        dragTopTargetsFor(application),
     )
     window.decorView.performHapticFeedback(
         HapticFeedbackConstants.LONG_PRESS,
@@ -753,7 +753,19 @@ internal fun DikcizHomeActivity.installExternalDragSource(
     shortcutId: String? = null,
     shortcutLabel: String? = null,
     onTap: () -> Unit,
-    onHoldRelease: () -> Unit,
+    /**
+     * Hold timeout reached while the finger is still
+     * down: open the menu inert (PL-2.2). Moving past
+     * slop closes it and drags; lifting keeps it and
+     * makes it tappable via [onHoldLift].
+     */
+    onHold: () -> Unit,
+    onHoldLift: () -> Unit = {
+        appActionSheetController?.setFingerDown(false)
+    },
+    onHoldCancel: () -> Unit = {
+        appActionSheetController?.dismissAll(restoreFocus = false)
+    },
     onDragStarted: () -> Unit = {},
     // Popup-window sources (P2.3 review B3): this listener
     // owns the whole stream; the host hides (never
@@ -771,7 +783,10 @@ internal fun DikcizHomeActivity.installExternalDragSource(
         view,
         listOf(
             LauncherAccessibilityActions.APP_ACTIONS_LABEL to {
-                onHoldRelease()
+                // TalkBack named action: no finger is down,
+                // so the menu is tappable at once (P-6).
+                onHold()
+                onHoldLift()
                 true
             },
             getString(R.string.dikciz_drag_add_to_home) to {
@@ -814,6 +829,7 @@ internal fun DikcizHomeActivity.installExternalDragSource(
                     val lift = dragLiftScale()
                     view.scaleX = lift
                     view.scaleY = lift
+                    onHold()
                 }
                 holdRunnable = runnable
                 mainHandler.postDelayed(
@@ -850,12 +866,17 @@ internal fun DikcizHomeActivity.installExternalDragSource(
                     dragging = true
                     view.scaleX = 1f
                     view.scaleY = 1f
+                    if (!ownsTouchStream) {
+                        appActionSheetController
+                            ?.dismissForDrag()
+                    }
                     onDragStarted()
                     true
                 } else {
                     cancelled = true
                     view.scaleX = 1f
                     view.scaleY = 1f
+                    onHoldCancel()
                     false
                 }
             }
@@ -874,7 +895,9 @@ internal fun DikcizHomeActivity.installExternalDragSource(
                     }
                     cancelled -> false
                     held -> {
-                        onHoldRelease()
+                        // Menu already open from the hold;
+                        // the lift only makes it tappable.
+                        onHoldLift()
                         true
                     }
                     else -> {
@@ -895,6 +918,10 @@ internal fun DikcizHomeActivity.installExternalDragSource(
                     dragging = false
                     cancelExternalDrag()
                     onDragEnded(false)
+                } else if (held) {
+                    // Second finger / call interruption:
+                    // menu closes, layout untouched.
+                    onHoldCancel()
                 }
                 cancelled = true
                 true
@@ -1907,4 +1934,33 @@ internal fun DikcizHomeActivity.showTalkBackResizeDialog(widgetID: String) {
         }
         .setNegativeButton(android.R.string.cancel, null)
         .show()
+}
+
+/**
+ * PL-2 drag targets follow the menu table: system apps
+ * (not updated) and Frecency itself get no Uninstall
+ * target, so a drag never ends in a refusal the menu
+ * would not have offered.
+ */
+internal fun DikcizHomeActivity.dragTopTargetsFor(
+    application: DikcizLaunchableApp,
+    includeRemove: Boolean = false,
+): List<DropTopTarget> {
+    val flags = runCatching {
+        packageManager.getApplicationInfo(
+            application.packageName, 0,
+        ).flags
+    }.getOrDefault(0)
+    val isSystem =
+        flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0
+    val isUpdated = flags and
+        android.content.pm.ApplicationInfo
+            .FLAG_UPDATED_SYSTEM_APP != 0
+    val canUninstall = application.packageName != packageName &&
+        (!isSystem || isUpdated)
+    return buildList {
+        if (includeRemove) add(DropTopTarget.Remove)
+        if (canUninstall) add(DropTopTarget.Uninstall)
+        add(DropTopTarget.AppInfo)
+    }
 }

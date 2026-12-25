@@ -1426,9 +1426,9 @@ class DikcizGraphWiringTest {
         // before awaitOutcome, with no outcome-keyed
         // post-hoc check left; the typed-action
         // duplicate is gone; both work-profile starts
-        // notify on success (3 notify sites in
+        // notify on success (5 notify sites in
         // AppMenuHost: shortcut + work AppInfo +
-        // work uninstall).
+        // work uninstall + notifications + store).
         fun source(name: String): String {
             val candidates = listOf(
                 "app/src/dikciz/kotlin/org/fossify/home/" +
@@ -1479,7 +1479,7 @@ class DikcizGraphWiringTest {
                 .contains("APP_INFO_OPENED"),
         )
         assertEquals(
-            3,
+            5,
             source("AppMenuHost.kt")
                 .split("notifyUnknownStart()").size - 1,
         )

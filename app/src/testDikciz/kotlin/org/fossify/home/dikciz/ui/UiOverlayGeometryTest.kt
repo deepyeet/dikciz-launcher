@@ -418,13 +418,18 @@ class UiOverlayGeometryTest {
     }
 
     @Test
-    fun dialogAboveSheetPutsTheMessageAtTheBottom() {
+    fun dialogAboveSheetPutsTheMessageAboveTheDialog() {
+        // PL-2 settle: a message never covers dialog
+        // buttons; it sits above the top modal card.
         stage()
         insets(navDp = 48)
         sheet()
         val message = message()
-        dialog()
-        assertEquals(dp(915 - 48 - 16), bottomInHost(message.card))
+        val dialog = dialog()
+        assertEquals(
+            topInHost(dialog.card) - dp(8),
+            bottomInHost(message.card),
+        )
         assertEquals(
             host.childCount - 1,
             host.indexOfChild(message.container),

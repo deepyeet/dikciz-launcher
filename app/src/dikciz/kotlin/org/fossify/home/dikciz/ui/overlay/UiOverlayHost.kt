@@ -571,39 +571,40 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
             val params = card.layoutParams as LayoutParams
             val menuWidth = card.width.takeIf { it > 0 }
                 ?: params.width
-            val menuHeight = card.height
-            val margin = uiDp(UiSize.spacingDp[1])
-            val spaceBelow = height - anchor.bottom - margin
-            val spaceAbove = anchor.top - margin
-            val besideLeft = when {
-                anchor.right + margin + menuWidth <= width - margin ->
-                    anchor.right + margin
-                anchor.left - margin - menuWidth >= margin ->
-                    anchor.left - margin - menuWidth
-                else -> null
-            }
-            params.topMargin = when {
-                menuHeight <= spaceBelow -> anchor.bottom + margin
-                menuHeight <= spaceAbove ->
-                    anchor.top - margin - menuHeight
-                else -> (anchor.centerY() - menuHeight / 2)
-                    .coerceIn(margin, (height - menuHeight - margin)
-                        .coerceAtLeast(margin))
-            }
-            params.leftMargin = if (
-                menuHeight > spaceBelow &&
-                menuHeight > spaceAbove &&
-                besideLeft != null
-            ) {
-                // Neither below nor above: beside the anchor,
-                // still never covering it.
-                besideLeft
-            } else {
-                anchor.left.coerceIn(
-                    margin,
-                    (width - menuWidth - margin)
-                        .coerceAtLeast(margin),
+            // Measure unconstrained first: a height cap from
+            // a previous placement must not shrink the menu
+            // on the second page.
+            if (params.height > 0) {
+                params.height = LayoutParams.WRAP_CONTENT
+                card.layoutParams = params
+                card.measure(
+                    View.MeasureSpec.makeMeasureSpec(
+                        menuWidth,
+                        View.MeasureSpec.EXACTLY,
+                    ),
+                    View.MeasureSpec.makeMeasureSpec(
+                        0,
+                        View.MeasureSpec.UNSPECIFIED,
+                    ),
                 )
+            }
+            val menuHeight = card.measuredHeight
+                .takeIf { it > 0 } ?: card.height
+            val margin = uiDp(UiSize.spacingDp[1])
+            val placement = UiMenuPlacement.place(
+                hostWidth = width,
+                hostHeight = height,
+                anchor = anchor,
+                menuWidth = menuWidth,
+                menuHeight = menuHeight,
+                margin = margin,
+            )
+            params.topMargin = placement.top
+            params.leftMargin = placement.left
+            params.height = if (placement.height < menuHeight) {
+                placement.height
+            } else {
+                LayoutParams.WRAP_CONTENT
             }
             params.gravity = Gravity.TOP or Gravity.START
             card.layoutParams = params
@@ -613,7 +614,7 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
             card.pivotY = if (params.topMargin >= anchor.bottom) {
                 0f
             } else {
-                menuHeight.toFloat()
+                placement.height.toFloat()
             }
         }
     }
@@ -779,18 +780,29 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
         }
         val aboveBottom = inset + uiDp(UiSize.SCREEN_MARGIN_DP)
         val modals = stack.filter { it.modal }
-        if (modals.isEmpty() ||
-            modals.any { it.kind != UiOverlayKind.Sheet }
-        ) {
+        if (modals.isEmpty()) {
             return aboveBottom
         }
-        // Only a sheet is up: sit on its upper edge, but
-        // stay on screen if the sheet fills it.
-        val aboveSheet = height - modals.last().card.top +
+        // PL-2 settle (CO-2 S3): a message never covers a
+        // modal card's choices or buttons, whatever the
+        // modal is. It sits 8dp above the top modal's
+        // upper edge; if that would leave the screen, it
+        // sits below the card instead when there is room,
+        // and only a card filling the window pushes it to
+        // the top inset.
+        val top = modals.last().card
+        val aboveModal = height - top.top +
             uiDp(UiSize.spacingDp[1])
-        return aboveSheet
-            .coerceAtMost(height - systemTopPx - messageHeight)
-            .coerceAtLeast(aboveBottom)
+        val maxMargin = height - systemTopPx - messageHeight
+        if (aboveModal <= maxMargin) {
+            return aboveModal.coerceAtLeast(aboveBottom)
+        }
+        val belowModal = height - top.bottom -
+            uiDp(UiSize.spacingDp[1]) - messageHeight
+        if (belowModal >= aboveBottom) {
+            return belowModal
+        }
+        return maxMargin.coerceAtLeast(aboveBottom)
     }
 
     private fun disableTree(view: View) {
@@ -889,6 +901,98 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
                 }
             }
             return null
+        }
+    }
+}
+
+/**
+ * Pure menu placement (plan 1.8): below the anchor if it
+ * fits, else above, else beside, else in the larger of
+ * the two spaces with its height capped to that space
+ * (the rows scroll). It never covers the anchor.
+ */
+internal object UiMenuPlacement {
+    data class Placement(
+        val left: Int,
+        val top: Int,
+        val height: Int,
+    )
+
+    fun place(
+        hostWidth: Int,
+        hostHeight: Int,
+        anchor: Rect,
+        menuWidth: Int,
+        menuHeight: Int,
+        margin: Int,
+    ): Placement {
+        // Free-space hold: the anchor is the whole page.
+        // Centre the menu instead of clipping it above
+        // or below a page-sized anchor.
+        if (anchor.width() > hostWidth * 3 / 4 &&
+            anchor.height() > hostHeight * 3 / 5
+        ) {
+            val height = minOf(
+                menuHeight,
+                hostHeight * 3 / 5,
+            ).coerceAtLeast(0)
+            return Placement(
+                ((hostWidth - menuWidth) / 2).coerceAtLeast(margin),
+                ((hostHeight - height) / 2).coerceAtLeast(margin),
+                height,
+            )
+        }
+        val clampedLeft = anchor.left.coerceIn(
+            margin,
+            (hostWidth - menuWidth - margin).coerceAtLeast(margin),
+        )
+        val spaceBelow = hostHeight - anchor.bottom - 2 * margin
+        val spaceAbove = anchor.top - 2 * margin
+        if (menuHeight <= spaceBelow) {
+            return Placement(
+                clampedLeft,
+                anchor.bottom + margin,
+                menuHeight,
+            )
+        }
+        if (menuHeight <= spaceAbove) {
+            return Placement(
+                clampedLeft,
+                anchor.top - margin - menuHeight,
+                menuHeight,
+            )
+        }
+        val besideLeft = when {
+            anchor.right + margin + menuWidth <= hostWidth - margin ->
+                anchor.right + margin
+            anchor.left - margin - menuWidth >= margin ->
+                anchor.left - margin - menuWidth
+            else -> null
+        }
+        if (besideLeft != null) {
+            val height = minOf(
+                menuHeight,
+                hostHeight - 2 * margin,
+            ).coerceAtLeast(0)
+            val top = (anchor.centerY() - height / 2).coerceIn(
+                margin,
+                (hostHeight - height - margin).coerceAtLeast(margin),
+            )
+            return Placement(besideLeft, top, height)
+        }
+        return if (spaceBelow >= spaceAbove) {
+            Placement(
+                clampedLeft,
+                anchor.bottom + margin,
+                spaceBelow.coerceAtLeast(0),
+            )
+        } else {
+            val height = spaceAbove.coerceAtLeast(0)
+            Placement(
+                clampedLeft,
+                anchor.top - margin - height,
+                height,
+            )
         }
     }
 }

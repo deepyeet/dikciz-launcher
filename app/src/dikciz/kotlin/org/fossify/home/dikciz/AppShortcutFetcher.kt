@@ -153,5 +153,51 @@ internal object AppShortcutFetcher {
         }.getOrDefault(icon)
     }
 
+    /**
+     * Shortcut icons for the hold menu (PL-2.3). Call off
+     * the main thread; failures simply leave the quiet
+     * placeholder in the row.
+     */
+    fun shortcutIcons(
+        context: Context,
+        target: AppTargetKey,
+        shortcuts: List<AppShortcutItem>,
+        sizePx: Int,
+    ): Map<String, Drawable> {
+        val launcherApps = context.getSystemService(
+            LauncherApps::class.java,
+        ) ?: return emptyMap()
+        if (!runCatching { launcherApps.hasShortcutHostPermission() }
+                .getOrDefault(false)
+        ) {
+            return emptyMap()
+        }
+        val handle = userHandleFor(context, target)
+            ?: return emptyMap()
+        val query = LauncherApps.ShortcutQuery()
+            .setPackage(target.packageName)
+            .setQueryFlags(
+                LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or
+                    LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
+                    LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED,
+            )
+        val infos = runCatching {
+            launcherApps.getShortcuts(query, handle).orEmpty()
+        }.getOrDefault(emptyList())
+            .associateBy { it.id }
+        val density = context.resources.displayMetrics.densityDpi
+        return shortcuts.mapNotNull { shortcut ->
+            val info = infos[shortcut.id] ?: return@mapNotNull null
+            val icon = runCatching {
+                launcherApps.getShortcutIconDrawable(
+                    info,
+                    density,
+                )
+            }.getOrNull() ?: return@mapNotNull null
+            icon.setBounds(0, 0, sizePx, sizePx)
+            shortcut.id to icon
+        }.toMap()
+    }
+
     private const val MAX_LABEL = 80
 }

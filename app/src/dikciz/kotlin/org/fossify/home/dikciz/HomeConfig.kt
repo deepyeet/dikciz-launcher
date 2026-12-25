@@ -36,6 +36,9 @@ internal data class HomeConfiguration(
     // changed so untouched configs stay byte-identical.
     val appearance: DikcizAppearanceConfiguration =
         DikcizAppearanceConfiguration(),
+    // PL-2.5 own names (launcher.appNames): absent is the
+    // default; keys serialize only when a name exists.
+    val appNames: Map<String, String> = emptyMap(),
     // P1.5 quarantine tiers (spec v2.1 Decision 1). Empty/null on a
     // clean load; the clean expanded document never contains these.
     val quarantinedPages: List<QuarantinedPage> = emptyList(),

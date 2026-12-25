@@ -422,6 +422,7 @@ internal class HomeConfigStore(
             profiles = bundledConfiguration.profiles,
             categories = bundledConfiguration.categories,
             appearance = bundledConfiguration.appearance,
+            appNames = bundledConfiguration.appNames,
             pages = bundledConfiguration.pages,
             quarantinedPages = emptyList(),
             quarantinedNamespaces = emptyList(),
@@ -1573,6 +1574,7 @@ internal class HomeConfigStore(
                     DikcizProfilesCodec.PROFILES_KEY,
                     DikcizCategoriesCodec.CATEGORIES_KEY,
                     DikcizAppearanceCodec.APPEARANCE_KEY,
+                    DikcizAppNamesCodec.APP_NAMES_KEY,
                 ),
                 LAUNCHER_NAMESPACE_KEY,
             ),
@@ -1587,6 +1589,9 @@ internal class HomeConfigStore(
                 launcher, LAUNCHER_NAMESPACE_KEY,
             ),
             appearance = DikcizAppearanceCodec.parseOptional(
+                launcher, LAUNCHER_NAMESPACE_KEY,
+            ),
+            appNames = DikcizAppNamesCodec.parseOptional(
                 launcher, LAUNCHER_NAMESPACE_KEY,
             ),
             launcherBackground = DikcizLauncherBackgroundCodec.parseOptional(
@@ -2354,6 +2359,10 @@ internal class HomeConfigStore(
             configuration.appearance,
             "$LAUNCHER_NAMESPACE_KEY.${DikcizAppearanceCodec.APPEARANCE_KEY}",
         )
+        DikcizAppNamesCodec.validate(
+            configuration.appNames,
+            LAUNCHER_NAMESPACE_KEY,
+        )
         DikcizProfilesCodec.validateAgainstPages(
             configuration.profiles,
             configuration.pages.map(HomePage::id).toSet() +
@@ -2802,6 +2811,15 @@ internal class HomeConfigStore(
                             },
                         )
                     }
+                    // Own names exist only when set (PL-2.5).
+                    if (configuration.appNames.isNotEmpty()) {
+                        put(
+                            DikcizAppNamesCodec.APP_NAMES_KEY,
+                            with(DikcizAppNamesCodec) {
+                                configuration.appNames.toJson()
+                            },
+                        )
+                    }
                 },
             )
         }
@@ -2874,6 +2892,15 @@ internal class HomeConfigStore(
                             DikcizAppearanceCodec.APPEARANCE_KEY,
                             with(DikcizAppearanceCodec) {
                                 configuration.appearance.toJson()
+                            },
+                        )
+                    }
+                    // Own names exist only when set (PL-2.5).
+                    if (configuration.appNames.isNotEmpty()) {
+                        put(
+                            DikcizAppNamesCodec.APP_NAMES_KEY,
+                            with(DikcizAppNamesCodec) {
+                                configuration.appNames.toJson()
                             },
                         )
                     }
@@ -4239,6 +4266,20 @@ internal class HomeConfigStore(
             },
             { expandedLauncher.remove(DikcizAppearanceCodec.APPEARANCE_KEY) },
         )
+        launcherNamespace(
+            DikcizAppNamesCodec.APP_NAMES_KEY,
+            emptyMap<String, String>(),
+            {
+                DikcizAppNamesCodec.validate(
+                    DikcizAppNamesCodec.parseOptional(
+                        launcher,
+                        LAUNCHER_NAMESPACE_KEY,
+                    ),
+                    LAUNCHER_NAMESPACE_KEY,
+                )
+            },
+            { expandedLauncher.remove(DikcizAppNamesCodec.APP_NAMES_KEY) },
+        )
         if (home.has(DikcizLauncherBackgroundCodec.BACKGROUND_KEY)) {
             try {
                 DikcizLauncherBackgroundCodec.parseOptional(
@@ -4361,6 +4402,8 @@ internal class HomeConfigStore(
             configuration.categories
         NamespaceParent.LAUNCHER to DikcizAppearanceCodec.APPEARANCE_KEY ->
             configuration.appearance
+        NamespaceParent.LAUNCHER to DikcizAppNamesCodec.APP_NAMES_KEY ->
+            configuration.appNames
         NamespaceParent.HOME to DikcizLauncherBackgroundCodec.BACKGROUND_KEY ->
             configuration.launcherBackground
         NamespaceParent.HOME to DikcizStyleCodec.STYLE_DEFAULTS_KEY ->
