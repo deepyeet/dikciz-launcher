@@ -114,7 +114,7 @@ If the page has no free grid rectangle, Frecency shows a refusal. It does not pl
 
 Newly added items return to normal interaction without an editing outline. Choose Move or Resize from their edit actions when you want to change their placement.
 
-Touch a native app shortcut or app group to see it highlight. Hold still until it lifts, then drag to move it. Frecency follows Android's **Touch & hold delay**. A quick swipe keeps its normal navigation behavior. Hold and release to open edit actions. Long press a native widget, or the top move handle of an HTML widget, for **Move**, **Resize**, **Edit**, **Appearance**, **Fit content**, **Lock**, and **Delete**. The available actions depend on the item type. HTML widgets keep the top 24Dp for moving, while their content keeps normal taps and scrolling. Long press anywhere in the HTML content or background for the same whole-widget controls.
+Touch a native app shortcut or folder to see it highlight. Hold still until it lifts, then drag to move it. Frecency follows Android's **Touch & hold delay**. A quick swipe keeps its normal navigation behavior. Hold and release to open edit actions. Long press a native widget, or the top move handle of an HTML widget, for **Move**, **Resize**, **Edit**, **Appearance**, **Fit content**, **Lock**, and **Delete**. The available actions depend on the item type. HTML widgets keep the top 24Dp for moving, while their content keeps normal taps and scrolling. Long press anywhere in the HTML content or background for the same whole-widget controls.
 
 ![Widget action sheet](images/user-guide/11-widget-actions.png)
 
@@ -126,13 +126,13 @@ Moving a shortcut keeps the other widgets running. Moving or resizing an HTML wi
 
 ![Resize grid](images/user-guide/13-resize-grid.png)
 
-Hold one app shortcut over another until the target grows and you feel a vibration, then release to make an app group. Passing across an icon briefly keeps the shortcuts separate. Tap a group to open a panel anchored to its tile. Tap an app to launch it. Tap outside the panel or press Back to close it. Use **Edit** to change its name or apps. Hold a member and drag it beyond the group onto an empty home cell. The group clears out of the way as you drag. Once the group clears, keep dragging to an empty home cell. Dropping onto an occupied cell leaves everything in place. Hold and release a member for **Move to page** or **Remove**. A group with one member becomes a normal shortcut again.
+Hold one app shortcut over another until the target grows and you feel a vibration, then release to make a folder. Passing across an icon briefly keeps the shortcuts separate. Tap a folder to open a panel anchored to its tile. Tap an app to launch it. Tap outside the panel or press Back to close it. Use **Edit** to change its name or apps. Hold a member and drag it beyond the folder onto an empty home cell. The folder clears out of the way as you drag. Once the folder clears, keep dragging to an empty home cell. Dropping onto an occupied cell leaves everything in place. Hold and release a member for **Move to page** or **Remove**. A folder with one member becomes a normal shortcut again.
 
 Prefer to let an external agent sort the apps? Through MCP it can look up Android components and [create the populated folder in one call](automation-control.md#placement-commands). Open the folder to check which apps it picked.
 
-![App group](images/user-guide/10-app-group.png)
+![Folder](images/user-guide/10-app-group.png)
 
-**Delete** removes the widget and its Frecency-owned public file. Use it only when you want to remove that widget.
+**Delete** removes the widget and its Frecency-owned public file. Use it only when you want to remove that widget. Removing a widget from Home offers **Undo**, which puts it back where it was with its saved state.
 
 ![Widget removed from the page](images/user-guide/15-widget-delete.png)
 
@@ -150,7 +150,7 @@ Save the change. Frecency validates it and updates the running widget in place.
 
 ![Saved HTML rendered in the widget](images/user-guide/33-html-saved.png)
 
-Use **Appearance** to set its background, border, corner radius, spacing, and font. Under **Border**, set **Widths / All sides** to `0` to remove the outer widget border. If the widget or theme sets individual widths, enable **Set individual edges** and set all four sides to `0` too. Borders inside the HTML are part of its CSS. HTML widgets hide scrollbars while keeping their content scrollable. An inherited field continues to follow the active theme.
+Use **Appearance** to set its background, border, corner radius, spacing, and font. A sample at the top follows your changes. Each field names its limits: 0 to 512 dp for radius, widths and spacing, 1 to 256 sp for text size, 0 to 1 for opacity and `#RRGGBB` or `#RRGGBBAA` for colors. A value outside them is not saved, and the field says why. Under **Border**, set **Widths / All sides** to `0` to remove the outer widget border. If the widget or theme sets individual widths, enable **Set individual edges** and set all four sides to `0` too. Borders inside the HTML are part of its CSS. HTML widgets hide scrollbars while keeping their content scrollable. An inherited field continues to follow the active theme.
 
 ![Appearance editor](images/user-guide/17-appearance-editor.png)
 
@@ -165,6 +165,12 @@ Inside an HTML widget, use `selfWidget` to refer to the widget itself even after
 ## Automation and Android access
 
 There is no built-in background script runtime (removed in 0.97.0): HTML widgets react to events only while rendered, and background automation belongs in an external app (Tasker, Termux) or a remote client reading the event journal. **Settings > Diagnostics > Automation debugger** shows retained event and command traces.
+
+### Stop remote automation
+
+Open **Settings**, then **Power and automation**, then **Access**, and tap **Stop all automation** at the end of the page. Every remote app, agent and token is refused at once; tokens and the password are kept. Work that already started may finish, and widgets on the phone keep running. To start again, open **Remote access** and turn it on.
+
+The same pages show what is on, off or missing a permission. Actions that remove something (revoke, reset, forget, prune, clear) sit in red at the end of their page and ask first, saying what goes and what stays.
 
 ### Grant the Android access an automation needs
 

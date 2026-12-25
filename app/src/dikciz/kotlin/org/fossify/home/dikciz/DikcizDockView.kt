@@ -484,7 +484,7 @@ internal class DikcizDockView @JvmOverloads constructor(
             }.onFailure { exception ->
                 DikcizMessages.show(
                     context,
-                    DikcizUserErrors.message(exception, "Opening settings failed"),
+                    DikcizUserErrors.message(resources, exception, resources.getString(R.string.dikciz_open_settings_failed)),
                     long = true,
                 )
             }

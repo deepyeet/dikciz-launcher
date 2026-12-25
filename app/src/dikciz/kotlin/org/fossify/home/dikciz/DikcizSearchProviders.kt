@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz
 
+import org.fossify.home.R
 import android.Manifest
 import android.content.ComponentName
 import android.content.Context
@@ -537,7 +538,7 @@ internal object DikcizSearchProviders {
                 kind = DikcizSearchProviderKind.Actions,
                 actionId = "grammar-help",
                 title = DikcizSearchGrammar.HELP_TEXT,
-                subtitle = "Search grammar",
+                subtitle = context.getString(R.string.dikciz_search_grammar),
                 tier = 0, score = 0.0, providerOrder = -1,
             )
         }
@@ -730,7 +731,7 @@ internal object DikcizSearchProviders {
                             provider.id, provider.kind,
                             SAVED_SEARCH_PREFIX + saved.query,
                             saved.name,
-                            "Saved search · ${saved.query}",
+                            context.getString(R.string.dikciz_search_saved, saved.query),
                             tier = 2, score = 0.0, providerOrder = order,
                         )
                     }
@@ -745,7 +746,7 @@ internal object DikcizSearchProviders {
                                 provider.id, provider.kind,
                                 SMART_GROUP_PREFIX + group.query,
                                 group.name,
-                                "Smart group · ${members.size} apps",
+                                context.getString(R.string.dikciz_search_smart_group, members.size),
                                 tier = 2, score = 0.0,
                                 providerOrder = order,
                             )
@@ -786,8 +787,10 @@ internal object DikcizSearchProviders {
                                 kind = provider.kind,
                                 actionId = shortcut.actionId,
                                 title = shortcut.label,
-                                subtitle =
-                                    "App shortcut · ${shortcut.appLabel}",
+                                subtitle = context.getString(
+                                    R.string.dikciz_search_shortcut,
+                                    shortcut.appLabel,
+                                ),
                                 tier = tier,
                                 score = appScores[shortcut.packageName]
                                     ?: 0.0,
@@ -800,7 +803,7 @@ internal object DikcizSearchProviders {
                 DikcizSearchProviderKind.Web -> {
                     providerStatus.put("state", "available")
                     if (text.isNotBlank()) {
-                        results += webResult(provider, text, order)
+                        results += webResult(context.resources, provider, text, order)
                     }
                 }
                 DikcizSearchProviderKind.Contacts -> {
@@ -823,7 +826,7 @@ internal object DikcizSearchProviders {
                     } else {
                         providerStatus.put("state", "available")
                         if (text.isNotBlank()) {
-                            results += museResult(provider, text, order)
+                            results += museResult(context.resources, provider, text, order)
                         }
                     }
                 }
@@ -866,25 +869,27 @@ internal object DikcizSearchProviders {
 
     /** The single "search in" row for the web. */
     fun webResult(
+        resources: android.content.res.Resources,
         provider: DikcizSearchProvider,
         text: String,
         order: Int,
     ): DikcizSearchResult = DikcizSearchResult(
         provider.id, provider.kind, "web",
-        "Search the web for \"${text.trim()}\"",
-        "Query leaves the device only when opened",
+        resources.getString(R.string.dikciz_search_web, text.trim()),
+        resources.getString(R.string.dikciz_search_web_detail),
         tier = 5, score = 0.0, providerOrder = order,
     )
 
     /** The single "search in" row for Muse. */
     fun museResult(
+        resources: android.content.res.Resources,
         provider: DikcizSearchProvider,
         text: String,
         order: Int,
     ): DikcizSearchResult = DikcizSearchResult(
         provider.id, provider.kind, "muse",
-        "Ask Muse: \"${text.trim()}\"",
-        "Query is shared to Muse only when opened",
+        resources.getString(R.string.dikciz_search_muse, text.trim()),
+        resources.getString(R.string.dikciz_search_muse_detail),
         tier = 5, score = 0.0, providerOrder = order,
     )
 

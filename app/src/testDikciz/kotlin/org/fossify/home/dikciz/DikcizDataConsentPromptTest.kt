@@ -6,6 +6,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
 /**
  * On-widget data-consent prompt: bridge-reply mapping, plain
@@ -15,7 +19,12 @@ import org.junit.Test
  * phone-only dataSurfaceUpdate handler covered by the T8
  * tests.
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class DikcizDataConsentPromptTest {
+
+    private val resources
+        get() = RuntimeEnvironment.getApplication().resources
 
     private fun projectionRequest(kind: String): JSONObject =
         JSONObject()
@@ -123,10 +132,10 @@ class DikcizDataConsentPromptTest {
             assertTrue(
                 "$kind description",
                 phrase in DikcizDataConsentPrompt
-                    .dataDescription(kind),
+                    .dataDescription(resources, kind),
             )
             val overlay = DikcizDataConsentPrompt
-                .overlayMessage("Clock and alarm", kind)
+                .overlayMessage(resources, "Clock and alarm", kind)
             assertTrue(overlay.startsWith("\"Clock and alarm\""))
             assertTrue("needs access to" in overlay)
             // The old cryptic wording is gone.
@@ -142,7 +151,7 @@ class DikcizDataConsentPromptTest {
             widgetAddress = "1H1V-clock-alarm",
             widgetTitle = "Clock and alarm",
         )
-        val message = DikcizDataConsentPrompt.dialogMessage(request)
+        val message = DikcizDataConsentPrompt.dialogMessage(resources, request)
         assertTrue("1H1V-clock-alarm" in message)
         assertTrue("the time and your next alarm" in message)
         assertTrue("Editing the widget's source" in message)
@@ -152,7 +161,7 @@ class DikcizDataConsentPromptTest {
         assertFalse("enrolment" in message)
         assertEquals(
             "Allow access to the time and your next alarm?",
-            DikcizDataConsentPrompt.dialogTitle("clock"),
+            DikcizDataConsentPrompt.dialogTitle(resources, "clock"),
         )
     }
 
@@ -160,6 +169,7 @@ class DikcizDataConsentPromptTest {
     fun agendaAndContactsDialogsWarnAboutEnrolment() {
         for (kind in listOf("agenda", "contacts")) {
             val message = DikcizDataConsentPrompt.dialogMessage(
+                resources,
                 DikcizDataConsentPrompt.Request(
                     kind, "1H1V-widget", "Widget",
                 ),
@@ -173,13 +183,13 @@ class DikcizDataConsentPromptTest {
     fun blankTitleFallsBackToGenericLabel() {
         assertTrue(
             DikcizDataConsentPrompt
-                .overlayMessage("  ", "device")
+                .overlayMessage(resources, "  ", "device")
                 .startsWith("\"This widget\""),
         )
         // A title of only control/format characters is blank too.
         assertTrue(
             DikcizDataConsentPrompt
-                .overlayMessage("\u0000\u202E\n", "device")
+                .overlayMessage(resources, "\u0000\u202E\n", "device")
                 .startsWith("\"This widget\""),
         )
     }
@@ -191,6 +201,7 @@ class DikcizDataConsentPromptTest {
         assertTrue(
             DikcizDataConsentPrompt
                 .overlayMessage(
+                    resources,
                     "Clock\n\t and\u0000\u202E  alarm   now",
                     "clock",
                 )
@@ -202,11 +213,12 @@ class DikcizDataConsentPromptTest {
         val capped = "\"" + "a".repeat(69) + "…\""
         assertTrue(
             DikcizDataConsentPrompt
-                .overlayMessage(longTitle, "clock")
+                .overlayMessage(resources, longTitle, "clock")
                 .startsWith(capped),
         )
         assertTrue(
             DikcizDataConsentPrompt.dialogMessage(
+                resources,
                 DikcizDataConsentPrompt.Request(
                     "clock", "1H1V-clock-alarm", longTitle,
                 ),
@@ -216,7 +228,7 @@ class DikcizDataConsentPromptTest {
         val atCap = "b".repeat(70)
         assertTrue(
             DikcizDataConsentPrompt
-                .overlayMessage(atCap, "clock")
+                .overlayMessage(resources, atCap, "clock")
                 .startsWith("\"$atCap\""),
         )
     }

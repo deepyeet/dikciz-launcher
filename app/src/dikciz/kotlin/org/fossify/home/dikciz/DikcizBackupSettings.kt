@@ -32,16 +32,16 @@ internal class DikcizBackupSettings(
         val form = column()
         val views = linkedMapOf<String, View>()
         form.addView(TextView(context).apply {
-            text = "Encrypted backups include your home and widget files. Keep the passphrase safe. Tokens, keys and authorization settings never leave this device; after a restore you set those up again from a checklist."
+            text = context.getString(R.string.dikciz_backup_intro)
         })
         // P3b-T4 export presets (WINDOW §2.2/§2.3).
         val presetGroup = RadioGroup(context)
         val presetFull = RadioButton(context).apply {
-            text = "Move to a new phone (full backup)"
+            text = context.getString(R.string.dikciz_backup_preset_full)
             isChecked = true
         }
         val presetShare = RadioButton(context).apply {
-            text = "Share my layout (no history or personal data)"
+            text = context.getString(R.string.dikciz_backup_preset_share)
         }
         presetGroup.addView(presetFull)
         presetGroup.addView(presetShare)
@@ -49,14 +49,13 @@ internal class DikcizBackupSettings(
         views["backups:preset-full"] = presetFull
         views["backups:preset-share"] = presetShare
         val includeHistory = CheckBox(context).apply {
-            text = "Include usage history: what you open " +
-                "and when, and which apps follow each other"
+            text = context.getString(R.string.dikciz_backup_include_history)
             isChecked = true
         }
         form.addView(includeHistory)
         views["backups:include-history"] = includeHistory
         val includeWallpaper = CheckBox(context).apply {
-            text = "Include wallpaper in shared layout"
+            text = context.getString(R.string.dikciz_backup_include_wallpaper)
             isChecked = false
             visibility = View.GONE
         }
@@ -81,20 +80,20 @@ internal class DikcizBackupSettings(
                 val bytes = (0 until unknown.length()).sumOf {
                     unknown.getJSONObject(it).getLong("bytes")
                 }
-                unknownNotice.text =
-                    "${unknown.length()} other item(s) " +
-                    "(${bytes / 1024} KB) in your Frecency folder " +
-                    "are not part of the backup: $names"
+                unknownNotice.text = context.getString(
+                    R.string.dikciz_backup_unknown_items,
+                    unknown.length(), bytes / 1024, names,
+                )
             }
         }
         val password = EditText(context).apply {
-            hint = "Backup passphrase, at least 12 characters"; contentDescription = hint
+            hint = context.getString(R.string.dikciz_backup_passphrase_hint); contentDescription = hint
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
         form.addView(password); views["backups:passphrase"] = password
         val feedback = TextView(context).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         form.addView(feedback); views["backups:status"] = feedback
-        val create = Button(context).apply { text = "Create encrypted backup"; isAllCaps = false }
+        val create = Button(context).apply { text = context.getString(R.string.dikciz_backup_create); isAllCaps = false }
         form.addView(create); views["backups:create"] = create
         create.setOnClickListener {
             val request = JSONObject()
@@ -107,7 +106,7 @@ internal class DikcizBackupSettings(
                 .put("includeWallpaper", includeWallpaper.isChecked)
             password.text.clear()
             create.isEnabled = false
-            feedback.text = "Encrypting backup…"
+            feedback.text = context.getString(R.string.dikciz_backup_encrypting)
             execute(DikcizBackups.TYPE_CREATE, request) { result, error ->
                 if (!dialog.isShowing) return@execute
                 create.isEnabled = true
@@ -128,41 +127,43 @@ internal class DikcizBackupSettings(
                                     "documentPayloads",
                                 ) > 0)
                         ) {
-                            "\n${omitted.optInt("documentUris")} " +
-                                "search document link(s) and " +
-                                "${omitted.optInt("documentPayloads")} " +
-                                "payload(s) were left out."
+                            "\n" + context.getString(
+                                R.string.dikciz_backup_left_out,
+                                omitted.optInt("documentUris"),
+                                omitted.optInt("documentPayloads"),
+                            )
                         } else {
                             ""
                         }
-                        "Saved encrypted backup:\n" +
-                            result.getString("path") + omittedText
+                        context.getString(
+                            R.string.dikciz_backup_saved, result.getString("path"),
+                        ) + omittedText
                     }
                 }
             }
         }
-        form.addView(TextView(context).apply { text = "Restore"; textSize = 20f; setPadding(0, 24, 0, 8) })
-        val path = EditText(context).apply { hint = "Archive path"; contentDescription = hint; maxLines = 3; setText(initialPath) }
+        form.addView(TextView(context).apply { text = context.getString(R.string.dikciz_backup_restore_heading); textSize = 20f; setPadding(0, 24, 0, 8) })
+        val path = EditText(context).apply { hint = context.getString(R.string.dikciz_backup_path_hint); contentDescription = hint; maxLines = 3; setText(initialPath) }
         form.addView(path); views["backups:path"] = path
         val choose = Button(context).apply {
-            text = "Choose a saved backup"; isAllCaps = false
+            text = context.getString(R.string.dikciz_backup_choose); isAllCaps = false
             setOnClickListener {
                 execute(DikcizBackups.TYPE_LIST, JSONObject().put("limit", 200)) { result, error ->
                     if (!dialog.isShowing) return@execute
                     if (error != null) { feedback.text = error; return@execute }
                     val rows = result!!.getJSONArray("items")
-                    if (rows.length() == 0) { feedback.text = "No encrypted backups saved yet."; return@execute }
+                    if (rows.length() == 0) { feedback.text = context.getString(R.string.dikciz_backup_none); return@execute }
                     val files = (0 until rows.length()).map { rows.getJSONObject(it).getString("path") }
                     password.text.clear()
-                    val picker = DikcizDialogs.builder(context).setTitle("Choose backup")
+                    val picker = DikcizDialogs.builder(context).setTitle(R.string.dikciz_backup_choose_title)
                         .setItems(files.map { it.substringAfterLast('/') }.toTypedArray()) { _, index -> show(files[index]) }
-                        .setNegativeButton("Cancel") { _, _ -> show() }.create()
+                        .setNegativeButton(R.string.dikciz_dialog_cancel) { _, _ -> show() }.create()
                     showDialog(picker) { emptyMap() }
                 }
             }
         }
         form.addView(choose); views["backups:choose"] = choose
-        val preview = Button(context).apply { text = "Preview restore"; isAllCaps = false }
+        val preview = Button(context).apply { text = context.getString(R.string.dikciz_backup_preview); isAllCaps = false }
         form.addView(preview); views["backups:preview"] = preview
         val refreshStatus: () -> Unit = {
             preview.isEnabled = !restoring
@@ -182,7 +183,7 @@ internal class DikcizBackupSettings(
             val request = JSONObject().put("path", path.text.toString()).put("passphrase", password.text.toString())
             password.text.clear()
             preview.isEnabled = false
-            feedback.text = "Decrypting and validating…"
+            feedback.text = context.getString(R.string.dikciz_backup_decrypting)
             execute(DikcizBackups.TYPE_PREVIEW, request) { result, error ->
                 if (!dialog.isShowing || restoring) return@execute
                 preview.isEnabled = true
@@ -195,24 +196,32 @@ internal class DikcizBackupSettings(
                         confirm(result!!)
                     } catch (exception: Exception) {
                         feedback.text = DikcizUserErrors.message(
-                            exception,
-                            "Restore preview failed",
+                            context.resources, exception, context.getString(R.string.dikciz_restore_preview_failed),
                         )
                     }
                 }
             }
         }
-        dialog = DikcizDialogs.builder(context).setTitle("Backup and restore")
-            .setView(ScrollView(context).apply { addView(form) }).setNegativeButton("Close", null).create()
+        dialog = DikcizDialogs.builder(context).setTitle(R.string.dikciz_backup_title)
+            .setView(ScrollView(context).apply { addView(form) }).setNegativeButton(R.string.dikciz_dialog_close, null).create()
         showDialog(dialog) { views }
     }
 
     private fun confirm(preview: JSONObject) {
         val form = column()
         val summary = TextView(context).apply {
-            text = "${preview.getInt("pages")} pages · ${preview.getInt("widgets")} widgets\n" +
-                (if (preview.optBoolean("legacyChatIgnored")) "Legacy chat data in this archive will be ignored.\n" else "") +
-                (if (preview.optInt("version", 1) >= 2) "This replaces your home. " else "This replaces your home; directories outside the archive are preserved. ") +
+            text = context.getString(
+                R.string.dikciz_backup_summary_counts,
+                preview.getInt("pages"), preview.getInt("widgets"),
+            ) + "\n" +
+                (if (preview.optBoolean("legacyChatIgnored")) context.getString(R.string.dikciz_backup_legacy_chat) + "\n" else "") +
+                context.getString(
+                    if (preview.optInt("version", 1) >= 2) {
+                        R.string.dikciz_backup_replaces_home
+                    } else {
+                        R.string.dikciz_backup_replaces_home_keeps
+                    },
+                ) + " " +
                 // P1.5 RB8: exact quarantined count + archive notice.
                 (preview.optInt("liveQuarantinedCount", 0).takeIf { it > 0 }
                     ?.let { count ->
@@ -221,11 +230,10 @@ internal class DikcizBackupSettings(
                             count,
                         ) + "\n"
                     } ?: "") +
-                "Authorization settings, tokens and listener addresses on this phone stay unchanged. Restored pending app timers always require review and explicit rearming." +
+                context.getString(R.string.dikciz_backup_stays) +
                 (preview.optInt("reconnectWidgets", 0)
                     .takeIf { it > 0 }?.let { count ->
-                        "\n$count provider widget(s) will show " +
-                            "\"Tap to reconnect\" after restore."
+                        "\n" + context.getString(R.string.dikciz_backup_reconnect, count)
                     } ?: "") +
                 checklistText(preview)
         }
@@ -235,10 +243,9 @@ internal class DikcizBackupSettings(
             // archive actually carries history rows: checking
             // it against an empty section would delete this
             // phone's history for nothing (review A4).
-            text = "Replace this phone's usage history with " +
-                "the backup's " +
-                "(${preview.optInt("historyFiles", 0)} " +
-                "history file(s))"
+            text = context.getString(
+                R.string.dikciz_backup_replace_history, preview.optInt("historyFiles", 0),
+            )
             isChecked = false
             visibility = if (
                 preview.optBoolean("includesHistory") &&
@@ -251,12 +258,12 @@ internal class DikcizBackupSettings(
             }
         }
         form.addView(replaceHistory)
-        val activate = CheckBox(context).apply { text = "Activate restored widgets"; isChecked = false }
+        val activate = CheckBox(context).apply { text = context.getString(R.string.dikciz_backup_activate_widgets); isChecked = false }
         form.addView(activate)
         val status = TextView(context).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         form.addView(status)
-        val dialog = DikcizDialogs.builder(context).setTitle("Restore this backup?")
-            .setView(ScrollView(context).apply { addView(form) }).setPositiveButton("Restore", null).setNegativeButton("Cancel", null).create()
+        val dialog = DikcizDialogs.builder(context).setTitle(R.string.dikciz_backup_restore_title)
+            .setView(ScrollView(context).apply { addView(form) }).setPositiveButton(R.string.dikciz_backup_restore_verb, null).setNegativeButton(R.string.dikciz_dialog_cancel, null).create()
         DikcizDialogs.markDialogRole(dialog, DikcizButtonRole.Destructive)
         showDialog(dialog) {
             val button = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
@@ -265,8 +272,8 @@ internal class DikcizBackupSettings(
                 val close = dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
                 button.isEnabled = false
                 activate.isEnabled = false
-                close.text = "Hide"
-                updateRestore(true, "Restoring backup… You can hide this window. Restore will continue.")
+                close.text = context.getString(R.string.dikciz_backup_hide)
+                updateRestore(true, context.getString(R.string.dikciz_backup_restoring))
                 status.text = restoreMessage
                 execute(DikcizBackups.TYPE_RESTORE, JSONObject().put("previewId", preview.getString("previewId"))
                     .put("sha256", preview.getString("sha256")).put("confirm", true)
@@ -274,8 +281,7 @@ internal class DikcizBackupSettings(
                     .put("activateAutomation", activate.isChecked)) { result, error ->
                     updateRestore(
                         false,
-                        error ?: ("Restored. Return to Home to view " +
-                            "the restored layout." +
+                        error ?: (context.getString(R.string.dikciz_backup_restored) +
                             (result?.let { checklistText(it) } ?: "")),
                     )
                     if (dialog.isShowing) {
@@ -283,7 +289,9 @@ internal class DikcizBackupSettings(
                         button.isEnabled = error != null
                         activate.isEnabled = error != null
                         if (error == null) button.visibility = View.GONE
-                        close.text = if (error == null) "Done" else "Cancel"
+                        close.text = context.getString(
+                            if (error == null) R.string.dikciz_backup_done else R.string.dikciz_dialog_cancel,
+                        )
                     }
                 }
             }
@@ -299,7 +307,7 @@ internal class DikcizBackupSettings(
         val lines = (0 until checklist.length()).joinToString("\n") {
             "• " + checklist.getJSONObject(it).getString("label")
         }
-        return "\n\nSet up again on this phone:\n$lines"
+        return "\n\n" + context.getString(R.string.dikciz_backup_checklist) + "\n$lines"
     }
 
     // detekt: UI boundary - any backup failure surfaces as dialog text (typed message only for DikcizAutomationRequestException); passphrase scrubbed in finally
@@ -314,7 +322,7 @@ internal class DikcizBackupSettings(
                 handler.post {
                     complete(
                         null,
-                        DikcizUserErrors.message(exception, "Backup operation failed"),
+                        DikcizUserErrors.message(context.resources, exception, context.getString(R.string.dikciz_backup_operation_failed)),
                     )
                 }
             } finally { request.remove("passphrase") }

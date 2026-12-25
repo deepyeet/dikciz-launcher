@@ -1,29 +1,25 @@
 package org.fossify.home.dikciz
 
-// Settings screens moved from DikcizSettingsDialogs.kt (P3a-T2).
-// Mechanical move: bodies verbatim, receiver is the Activity;
-// no behavior change.
+// Power and automation pages (PL-7.5): kit pages drawn from
+// SettingsPageBody. policyDialogButton (real-owner-touch arming)
+// is unchanged from the P3a-T2 move.
 
 import android.Manifest
-import android.app.AlertDialog
+import android.app.NotificationManager
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
 import android.text.InputType
-import android.view.Gravity
 import android.view.MotionEvent
 import android.widget.Button
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
 import androidx.appcompat.widget.SwitchCompat
+import androidx.core.app.NotificationManagerCompat
 import org.fossify.home.R
 import org.json.JSONObject
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.AUTOMATION_NOTIFICATION_PERMISSION_REQUEST_CODE
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.AUTOMATION_CALENDAR_PERMISSION_REQUEST_CODE
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.AUTOMATION_CONTACTS_PERMISSION_REQUEST_CODE
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_PADDING
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_EDITOR_OPEN
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_SETTINGS_RESET_CONFIRM
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_SETTINGS_AUTOMATION_FULL_ACCESS
@@ -58,6 +54,10 @@ import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_REMOTE_AUTH
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_REMOTE_AUTH_PASSWORD_CONFIRMATION
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_REMOTE_AUTH_SET_PASSWORD
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.REMOTE_AUTH_PASSWORD_CLEAR_CHARACTER
+import org.fossify.home.dikciz.ui.UiButtonKind
+import org.fossify.home.dikciz.ui.UiRowTrailing
+
+internal const val SEMANTIC_SETTINGS_AUTOMATION_STOP_ALL = "settings:automation:stop-all"
 
 internal fun DikcizHomeActivity.policyDialogButton(
     label: String,
@@ -143,113 +143,149 @@ internal fun DikcizHomeActivity.showPolicySettings(focusConfirmationId: String? 
     // dialog must not stay reachable through automationViews.
     deregisterPolicySemanticViews()
     val state = DikcizPolicy.policyGet()
-    val form = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
-        addView(TextView(this@showPolicySettings).apply {
-            text = DikcizStatusSummary.policy(state)
-            contentDescription = text
-        })
-        val pending = state.optJSONArray("pendingConfirmations")
-        if (pending != null) {
-            for (index in 0 until pending.length()) {
-                val record = pending.optJSONObject(index) ?: continue
-                if (record.optString("status") != "pending") continue
-                val id = record.optString("id")
-                addView(TextView(this@showPolicySettings).apply {
-                    text = "Confirmation required: " +
-                        record.optString("summary") +
-                        if (id == focusConfirmationId) " (opened from notification)" else ""
-                    contentDescription = text
-                })
-                addView(
-                    policyDialogButton(
-                        "Approve once",
-                        SEMANTIC_POLICY_CONFIRM_PREFIX + id + ":approve",
-                    ) {
-                        runCatching {
-                            DikcizPolicy.execute(
-                                applicationContext,
-                                DikcizPolicy.TYPE_CONFIRM,
-                                JSONObject()
-                                    .put("confirmationId", id)
-                                    .put("decision", "approve"),
-                                DikcizActor.ownerUi("policy"),
-                            )
-                        }.onFailure { exception ->
-                            DikcizMessages.show(this@showPolicySettings, DikcizUserErrors.message(exception, "Policy confirmation failed"))
-                        }
-                        showPolicySettings(settingsBack = SettingsBack.Keep)
-                    },
-                )
-                addView(
-                    policyDialogButton(
-                        "Deny",
-                        SEMANTIC_POLICY_CONFIRM_PREFIX + id + ":deny",
-                    ) {
-                        runCatching {
-                            DikcizPolicy.execute(
-                                applicationContext,
-                                DikcizPolicy.TYPE_CONFIRM,
-                                JSONObject()
-                                    .put("confirmationId", id)
-                                    .put("decision", "deny"),
-                                DikcizActor.ownerUi("policy"),
-                            )
-                        }.onFailure { exception ->
-                            DikcizMessages.show(this@showPolicySettings, DikcizUserErrors.message(exception, "Policy confirmation failed"))
-                        }
-                        showPolicySettings(settingsBack = SettingsBack.Keep)
-                    },
-                )
-            }
-        }
-        addView(
-            policyDialogButton(
-                if (state.optBoolean("emergencyDisabled")) {
-                    "Re-enable policy enforcement"
+    val body = SettingsPageBody(this)
+    body.text(getString(R.string.dikciz_policy_intro), muted = true)
+    if (state.optBoolean("degraded")) {
+        body.text(getString(R.string.dikciz_policy_degraded, state.optString("degradedReason")))
+    }
+    if (state.optBoolean("emergencyDisabled")) {
+        body.text(getString(R.string.dikciz_policy_emergency_on))
+    }
+    val pending = state.optJSONArray("pendingConfirmations")
+    if (pending != null) {
+        for (index in 0 until pending.length()) {
+            val record = pending.optJSONObject(index) ?: continue
+            if (record.optString("status") != "pending") continue
+            val id = record.optString("id")
+            val summary = getString(R.string.dikciz_policy_confirmation, record.optString("summary"))
+            body.text(
+                if (id == focusConfirmationId) {
+                    getString(R.string.dikciz_policy_opened_from_notification, summary)
                 } else {
-                    "Emergency disable policy"
+                    summary
                 },
-                SEMANTIC_POLICY_EMERGENCY_TOGGLE,
-            ) {
-                val document = JSONObject(
-                    state.optJSONObject("document")?.toString() ?: "{}",
-                )
-                document.put(
-                    "emergencyDisabled",
-                    !state.optBoolean("emergencyDisabled"),
-                )
+            )
+            fun decide(decision: String) {
                 runCatching {
                     DikcizPolicy.execute(
                         applicationContext,
-                        DikcizPolicy.TYPE_UPDATE,
+                        DikcizPolicy.TYPE_CONFIRM,
                         JSONObject()
-                            .put("document", document)
-                            .put(
-                                "expectedRevision",
-                                state.optString("revision"),
-                            ),
+                            .put("confirmationId", id)
+                            .put("decision", decision),
                         DikcizActor.ownerUi("policy"),
                     )
                 }.onFailure { exception ->
-                    DikcizMessages.show(this@showPolicySettings, DikcizUserErrors.message(exception, "Policy update failed"))
+                    DikcizMessages.show(this, DikcizUserErrors.message(resources, exception, getString(R.string.dikciz_policy_confirm_failed)))
                 }
                 showPolicySettings(settingsBack = SettingsBack.Keep)
-            },
-        )
+            }
+            body.armed(
+                getString(R.string.dikciz_policy_approve_once),
+                SEMANTIC_POLICY_CONFIRM_PREFIX + id + ":approve",
+                DikcizButtonRole.Primary,
+            ) { decide("approve") }
+            body.armed(
+                getString(R.string.dikciz_policy_deny),
+                SEMANTIC_POLICY_CONFIRM_PREFIX + id + ":deny",
+            ) { decide("deny") }
+        }
     }
-    val dialog = DikcizDialogs.builder(this)
-        .setTitle("Policy")
-        .setView(ScrollView(this).apply { addView(form) })
-        .setNegativeButton(R.string.dikciz_dialog_close, null)
-        .create()
-    showActiveDialog(dialog, policyDialog = true, settingsBack = settingsBack)
+    body.heading(getString(R.string.dikciz_policy_rules_heading))
+    val rules = DikcizPolicy.state().document?.rules.orEmpty()
+    if (rules.isEmpty()) {
+        body.text(getString(R.string.dikciz_policy_no_rules))
+    }
+    for (rule in rules) {
+        val described = DikcizPolicyUx.describe(resources, rule)
+        body.status(described.title, described.lines.joinToString("\n"))
+    }
+    state.optString("revision").takeIf { it.isNotBlank() }?.let {
+        body.text(getString(R.string.dikciz_policy_revision, it), muted = true)
+    }
+    body.heading(getString(R.string.dikciz_policy_emergency_heading))
+    body.text(getString(R.string.dikciz_policy_emergency_explanation), muted = true)
+    body.armed(
+        getString(
+            if (state.optBoolean("emergencyDisabled")) {
+                R.string.dikciz_policy_reenable
+            } else {
+                R.string.dikciz_policy_emergency_disable
+            },
+        ),
+        SEMANTIC_POLICY_EMERGENCY_TOGGLE,
+        if (state.optBoolean("emergencyDisabled")) {
+            DikcizButtonRole.Primary
+        } else {
+            DikcizButtonRole.Destructive
+        },
+    ) {
+        val document = JSONObject(
+            state.optJSONObject("document")?.toString() ?: "{}",
+        )
+        document.put(
+            "emergencyDisabled",
+            !state.optBoolean("emergencyDisabled"),
+        )
+        runCatching {
+            DikcizPolicy.execute(
+                applicationContext,
+                DikcizPolicy.TYPE_UPDATE,
+                JSONObject()
+                    .put("document", document)
+                    .put(
+                        "expectedRevision",
+                        state.optString("revision"),
+                    ),
+                DikcizActor.ownerUi("policy"),
+            )
+        }.onFailure { exception ->
+            DikcizMessages.show(this, DikcizUserErrors.message(resources, exception, getString(R.string.dikciz_policy_update_failed)))
+        }
+        showPolicySettings(settingsBack = SettingsBack.Keep)
+    }
+    val page = settingsPage(getString(R.string.dikciz_policy_title), body.view)
+    showActiveDialog(page, policyDialog = true, settingsBack = settingsBack)
+}
+
+private fun DikcizHomeActivity.onOff(on: Boolean): String =
+    getString(if (on) R.string.dikciz_state_on else R.string.dikciz_state_off)
+
+private fun DikcizHomeActivity.grantedState(granted: Boolean): String =
+    getString(if (granted) R.string.dikciz_state_allowed else R.string.dikciz_state_permission_missing)
+
+internal fun DikcizHomeActivity.remoteAccessStateText(status: DikcizRemoteAccessAuthStatus): String =
+    when {
+        !status.valid -> getString(R.string.dikciz_state_broken)
+        !status.configured -> getString(R.string.dikciz_state_not_set_up)
+        else -> onOff(status.enabled)
+    }
+
+/**
+ * 7.5b: the kill switch for remote automation. It pauses remote
+ * access (the same phone-only path as the MCP tile): every
+ * listener refuses every caller, tokens are kept, and it never
+ * grants anything.
+ */
+internal fun DikcizHomeActivity.stopAllAutomation() {
+    val status = remoteAccessAuth.status()
+    if (status.valid && (!status.configured || !status.enabled)) {
+        DikcizMessages.show(this, R.string.dikciz_stop_all_nothing, long = true)
+        return
+    }
+    try {
+        remoteAccessAuth.setEnabledFromPhone(false)
+    } catch (exception: DikcizRemoteAccessAuthException) {
+        DikcizMessages.show(this, exception.message ?: getString(R.string.dikciz_remote_auth_record_error), long = true)
+        return
+    }
+    restartControlPlanes()
+    DikcizMessages.show(this, R.string.dikciz_stop_all_done, long = true)
 }
 
 internal fun DikcizHomeActivity.showAutomationSettings(settingsBack: SettingsBack = SettingsBack.Clear) {
     val configuration = homeConfiguration ?: return
-    // Grant buttons follow enabled HTML widget subscriptions:
+    // Grant rows follow enabled HTML widget subscriptions:
     // the event types a placed widget actually needs Android
     // access for (script policies were removed in 0.97.0).
     val subscribedEvents = configuration.pages
@@ -259,268 +295,286 @@ internal fun DikcizHomeActivity.showAutomationSettings(settingsBack: SettingsBac
         .flatMap { it.eventSubscriptions }
         .map { it.event }
         .toSet()
-    val form = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
-        addView(TextView(this@showAutomationSettings).apply {
-            text = getString(R.string.dikciz_automation_message)
-            contentDescription = text
-        })
-        addView(Button(this@showAutomationSettings).apply {
-            text = getString(R.string.dikciz_automation_full_access_setup)
-            contentDescription = text
-            setOnClickListener { showFullDeviceAccessSetup() }
-            registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_FULL_ACCESS, this)
-        })
-        addView(Button(this@showAutomationSettings).apply {
-            text = getString(R.string.dikciz_remote_auth_open)
-            contentDescription = text
-            setOnClickListener { showRemoteAccessAuthSettings(settingsBack = SettingsBack.To(settingsReopen(this@showAutomationSettings::showAutomationSettings))) }
-            registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_REMOTE_AUTH, this)
-        })
-        addView(Button(this@showAutomationSettings).apply {
-            text = getString(R.string.dikciz_control_ports_open)
-            contentDescription = text
-            setOnClickListener { showControlPortsSettings(settingsBack = SettingsBack.To(settingsReopen(this@showAutomationSettings::showAutomationSettings))) }
-            registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_CONTROL_PORTS, this)
-        })
-        addView(Button(this@showAutomationSettings).apply {
-            text = getString(R.string.dikciz_tsnet_open)
-            contentDescription = text
-            setOnClickListener { showTsnetSettings(settingsBack = SettingsBack.To(settingsReopen(this@showAutomationSettings::showAutomationSettings))) }
-            registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_TSNET, this)
-        })
-        addView(Button(this@showAutomationSettings).apply {
-            text = "Policy"
-            contentDescription = text
-            setOnClickListener { showPolicySettings(settingsBack = SettingsBack.To(settingsReopen(this@showAutomationSettings::showAutomationSettings))) }
-            registerAutomationView(SEMANTIC_SETTINGS_POLICY, this)
-        })
-        addView(Button(this@showAutomationSettings).apply {
-            text = "Bridges"
-            contentDescription = text
-            setOnClickListener { showBridgesSettings(settingsBack = SettingsBack.To(settingsReopen(this@showAutomationSettings::showAutomationSettings))) }
-            registerAutomationView(SEMANTIC_SETTINGS_BRIDGES, this)
-        })
-        addView(Button(this@showAutomationSettings).apply {
-            text = "Accessibility, notifications & Shizuku"
-            contentDescription = text
-            setOnClickListener { showPrivilegedSettings(settingsBack = SettingsBack.To(settingsReopen(this@showAutomationSettings::showAutomationSettings))) }
-            registerAutomationView(SEMANTIC_SETTINGS_PRIVILEGED, this)
-        })
-        addView(Button(this@showAutomationSettings).apply {
-            text = "Token lifecycle"
-            contentDescription = text
-            setOnClickListener { showLifecycleSettings(settingsBack = SettingsBack.To(settingsReopen(this@showAutomationSettings::showAutomationSettings))) }
-            registerAutomationView(
-                SEMANTIC_SETTINGS_LIFECYCLE, this,
-            )
-        })
-        addView(Button(this@showAutomationSettings).apply {
-            text = "Data surface"
-            contentDescription = text
-            setOnClickListener { showDataSurfaceSettings(settingsBack = SettingsBack.To(settingsReopen(this@showAutomationSettings::showAutomationSettings))) }
-            registerAutomationView(
-                SEMANTIC_SETTINGS_DATA_SURFACE, this,
-            )
-        })
-        if (DikcizAutomationEventType.CalendarEvent in subscribedEvents) {
-            addView(Button(this@showAutomationSettings).apply {
-                text = getString(R.string.dikciz_automation_grant_calendar)
-                setOnClickListener {
-                    requestPermissions(
-                        arrayOf(Manifest.permission.READ_CALENDAR),
-                        AUTOMATION_CALENDAR_PERMISSION_REQUEST_CODE,
-                    )
-                }
-                registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_GRANT_CALENDAR, this)
-            })
-        }
-        if (DikcizAutomationEventType.ContactsChanged in subscribedEvents) {
-            addView(Button(this@showAutomationSettings).apply {
-                text = getString(R.string.dikciz_automation_grant_contacts)
-                setOnClickListener {
-                    requestPermissions(
-                        arrayOf(Manifest.permission.READ_CONTACTS),
-                        AUTOMATION_CONTACTS_PERMISSION_REQUEST_CODE,
-                    )
-                }
-                registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_GRANT_CONTACTS, this)
-            })
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            addView(Button(this@showAutomationSettings).apply {
-                text = getString(R.string.dikciz_automation_grant_notifications)
-                setOnClickListener {
-                    requestPermissions(
-                        arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                        AUTOMATION_NOTIFICATION_PERMISSION_REQUEST_CODE,
-                    )
-                }
-                registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_GRANT_NOTIFICATIONS, this)
-            })
-        }
-        if (
-            DikcizAutomationEventType.NotificationPosted in subscribedEvents ||
-            DikcizAutomationEventType.NotificationRemoved in subscribedEvents
-        ) {
-            addView(Button(this@showAutomationSettings).apply {
-                text = getString(R.string.dikciz_automation_open_listener)
-                setOnClickListener { openAutomationSystemSettings(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) }
-                registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_OPEN_NOTIFICATION_LISTENER, this)
-            })
-        }
-        if (DikcizAutomationEventType.InterruptionFilter in subscribedEvents) {
-            addView(Button(this@showAutomationSettings).apply {
-                text = getString(R.string.dikciz_automation_open_notification_policy_access)
-                setOnClickListener {
-                    openAutomationSystemSettings(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
-                }
-                registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_OPEN_NOTIFICATION_POLICY, this)
-            })
-        }
-        addView(Button(this@showAutomationSettings).apply {
-            text = getString(R.string.dikciz_automation_open_app_settings)
-            setOnClickListener { openAutomationAppSettings() }
-            registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_OPEN_APP_SETTINGS, this)
-        })
+    val back = SettingsBack.To(settingsReopen(this::showAutomationSettings))
+    val body = SettingsPageBody(this)
+    body.text(getString(R.string.dikciz_automation_message), muted = true)
+    body.link(
+        getString(R.string.dikciz_automation_full_access_setup),
+        getString(R.string.dikciz_access_full_setup_subtitle),
+        SEMANTIC_SETTINGS_AUTOMATION_FULL_ACCESS,
+    ) { showFullDeviceAccessSetup() }
+    val auth = remoteAccessAuth.status()
+    body.heading(getString(R.string.dikciz_access_remote_heading))
+    body.link(
+        getString(R.string.dikciz_remote_auth_open),
+        remoteAccessStateText(auth),
+        SEMANTIC_SETTINGS_AUTOMATION_REMOTE_AUTH,
+    ) { showRemoteAccessAuthSettings(settingsBack = back) }
+    body.link(
+        getString(R.string.dikciz_control_ports_open),
+        controlPortsSummary(controlPorts.status()),
+        SEMANTIC_SETTINGS_AUTOMATION_CONTROL_PORTS,
+    ) { showControlPortsSettings(settingsBack = back) }
+    body.link(
+        getString(R.string.dikciz_tsnet_open),
+        onOff(DikcizTsnetNode.config(this).enabled),
+        SEMANTIC_SETTINGS_AUTOMATION_TSNET,
+    ) { showTsnetSettings(settingsBack = back) }
+    body.link(
+        getString(R.string.dikciz_lifecycle_title),
+        getString(R.string.dikciz_access_lifecycle_subtitle),
+        SEMANTIC_SETTINGS_LIFECYCLE,
+    ) { showLifecycleSettings(settingsBack = back) }
+
+    body.heading(getString(R.string.dikciz_access_allowed_heading))
+    DikcizPolicy.attach(applicationContext)
+    val policy = DikcizPolicy.policyGet()
+    body.link(
+        getString(R.string.dikciz_policy_title),
+        resources.getQuantityString(
+            R.plurals.dikciz_policy_rule_count,
+            policy.optInt("ruleCount"),
+            policy.optInt("ruleCount"),
+        ),
+        SEMANTIC_SETTINGS_POLICY,
+    ) { showPolicySettings(settingsBack = back) }
+    DikcizBridges.attach(applicationContext)
+    val bridges = runCatching {
+        DikcizBridgeCommands.execute(
+            applicationContext, DikcizBridges.TYPE_GET, JSONObject(),
+            DikcizActor.ownerUi("bridges"),
+        )
+    }.getOrNull() ?: JSONObject()
+    val bridgesOn = DikcizBridges.BRIDGES.count {
+        bridges.optJSONObject(it)?.optBoolean("enabled") == true
     }
-    val dialog = DikcizDialogs.builder(this)
-        .setTitle(R.string.dikciz_automation_title)
-        .setView(ScrollView(this).apply { addView(form) })
-        .setNegativeButton(R.string.dikciz_dialog_close, null)
-        .create()
-    dialog.setOnShowListener {
-        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.let { closeButton ->
-            registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_CLOSE, closeButton)
+    body.link(
+        getString(R.string.dikciz_bridges_title),
+        getString(R.string.dikciz_access_bridges_subtitle, bridgesOn, DikcizBridges.BRIDGES.size),
+        SEMANTIC_SETTINGS_BRIDGES,
+    ) { showBridgesSettings(settingsBack = back) }
+    body.link(
+        getString(R.string.dikciz_privileged_title),
+        privilegedSummary(),
+        SEMANTIC_SETTINGS_PRIVILEGED,
+    ) { showPrivilegedSettings(settingsBack = back) }
+    body.link(
+        getString(R.string.dikciz_data_surface_title),
+        getString(R.string.dikciz_access_data_subtitle),
+        SEMANTIC_SETTINGS_DATA_SURFACE,
+    ) { showDataSurfaceSettings(settingsBack = back) }
+
+    body.heading(getString(R.string.dikciz_access_android_heading))
+    if (DikcizAutomationEventType.CalendarEvent in subscribedEvents) {
+        body.link(
+            getString(R.string.dikciz_automation_grant_calendar),
+            grantedState(checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED),
+            SEMANTIC_SETTINGS_AUTOMATION_GRANT_CALENDAR,
+            UiRowTrailing.Nothing,
+        ) {
+            requestPermissions(
+                arrayOf(Manifest.permission.READ_CALENDAR),
+                AUTOMATION_CALENDAR_PERMISSION_REQUEST_CODE,
+            )
         }
+    }
+    if (DikcizAutomationEventType.ContactsChanged in subscribedEvents) {
+        body.link(
+            getString(R.string.dikciz_automation_grant_contacts),
+            grantedState(checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED),
+            SEMANTIC_SETTINGS_AUTOMATION_GRANT_CONTACTS,
+            UiRowTrailing.Nothing,
+        ) {
+            requestPermissions(
+                arrayOf(Manifest.permission.READ_CONTACTS),
+                AUTOMATION_CONTACTS_PERMISSION_REQUEST_CODE,
+            )
+        }
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        body.link(
+            getString(R.string.dikciz_automation_grant_notifications),
+            grantedState(checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED),
+            SEMANTIC_SETTINGS_AUTOMATION_GRANT_NOTIFICATIONS,
+            UiRowTrailing.Nothing,
+        ) {
+            requestPermissions(
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                AUTOMATION_NOTIFICATION_PERMISSION_REQUEST_CODE,
+            )
+        }
+    }
+    if (
+        DikcizAutomationEventType.NotificationPosted in subscribedEvents ||
+        DikcizAutomationEventType.NotificationRemoved in subscribedEvents
+    ) {
+        body.link(
+            getString(R.string.dikciz_automation_open_listener),
+            grantedState(packageName in NotificationManagerCompat.getEnabledListenerPackages(this)),
+            SEMANTIC_SETTINGS_AUTOMATION_OPEN_NOTIFICATION_LISTENER,
+            UiRowTrailing.OutsideArrow,
+        ) { openAutomationSystemSettings(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) }
+    }
+    if (DikcizAutomationEventType.InterruptionFilter in subscribedEvents) {
+        body.link(
+            getString(R.string.dikciz_automation_open_notification_policy_access),
+            grantedState(getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted),
+            SEMANTIC_SETTINGS_AUTOMATION_OPEN_NOTIFICATION_POLICY,
+            UiRowTrailing.OutsideArrow,
+        ) { openAutomationSystemSettings(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS) }
+    }
+    body.link(
+        getString(R.string.dikciz_automation_open_app_settings),
+        getString(R.string.dikciz_access_app_settings_subtitle),
+        SEMANTIC_SETTINGS_AUTOMATION_OPEN_APP_SETTINGS,
+        UiRowTrailing.OutsideArrow,
+    ) { openAutomationAppSettings() }
+
+    body.dangerHeading(getString(R.string.dikciz_stop_all_heading))
+    if (auth.valid && auth.configured && !auth.enabled) {
+        body.text(getString(R.string.dikciz_stop_all_stopped))
+    } else {
+        body.text(getString(R.string.dikciz_stop_all_explanation), muted = true)
+    }
+    body.button(
+        getString(R.string.dikciz_stop_all),
+        SEMANTIC_SETTINGS_AUTOMATION_STOP_ALL,
+        UiButtonKind.Delete,
+    ) {
+        stopAllAutomation()
+        showAutomationSettings(settingsBack = SettingsBack.Keep)
+    }
+    val page = settingsPage(getString(R.string.dikciz_automation_title), body.view)
+    page.setOnShowListener {
+        registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_CLOSE, page.closeButton)
         publishAutomationUIRendered()
     }
-    showActiveDialog(dialog, settingsBack = settingsBack) {
+    showActiveDialog(page, settingsBack = settingsBack) {
         clearAutomationSettingsAccessViews()
         publishAutomationUIRendered()
     }
 }
 
+private fun DikcizHomeActivity.privilegedSummary(): String {
+    DikcizPrivileged.attach(applicationContext)
+    val state = runCatching {
+        DikcizPrivilegedCommands.execute(
+            applicationContext, DikcizPrivileged.TYPE_GET, JSONObject(),
+            DikcizActor.ownerUi("privileged"),
+        )
+    }.getOrNull() ?: JSONObject()
+    fun gate(key: String): String =
+        onOff(state.optJSONObject(key)?.optBoolean("enabled") == true)
+    return getString(
+        R.string.dikciz_access_privileged_subtitle,
+        gate("accessibility"),
+        gate("notification"),
+        gate("shizuku"),
+    )
+}
+
 internal fun DikcizHomeActivity.showRemoteAccessAuthSettings(settingsBack: SettingsBack = SettingsBack.Clear) {
     val initialStatus = remoteAccessAuth.status()
-    val summary = TextView(this).apply {
-        text = remoteAccessAuthSummary(initialStatus)
-        contentDescription = text
-    }
-    val passwordInput = EditText(this).apply {
-        hint = getString(R.string.dikciz_remote_auth_password)
-        contentDescription = hint
-        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-    }
-    val confirmationInput = EditText(this).apply {
-        hint = getString(R.string.dikciz_remote_auth_password_confirmation)
-        contentDescription = hint
-        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-    }
+    val body = SettingsPageBody(this)
+    body.text(getString(R.string.dikciz_remote_auth_message), muted = true)
+    val summary = body.text(remoteAccessAuthSummary(initialStatus))
     val authEnabled = SwitchCompat(this).apply {
         text = getString(R.string.dikciz_remote_auth_enabled)
         contentDescription = text
         isEnabled = initialStatus.configured && initialStatus.valid
         isChecked = initialStatus.enabled
     }
-    val form = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
-        addView(TextView(this@showRemoteAccessAuthSettings).apply {
-            text = getString(R.string.dikciz_remote_auth_message)
-            contentDescription = text
-        })
-        addView(summary)
-        addView(passwordInput)
-        addView(confirmationInput)
-        addView(authEnabled)
+    body.add(authEnabled)
+    val passwordType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+    val passwordInput = body.field(getString(R.string.dikciz_remote_auth_password), inputType = passwordType)
+    val confirmationInput = body.field(getString(R.string.dikciz_remote_auth_password_confirmation), inputType = passwordType)
+    fun refreshStatus() {
+        val updatedStatus = remoteAccessAuth.status()
+        summary.text = remoteAccessAuthSummary(updatedStatus)
+        summary.contentDescription = summary.text
+        authEnabled.isEnabled = updatedStatus.configured && updatedStatus.valid
+        authEnabled.isChecked = updatedStatus.enabled
     }
-    lateinit var dialog: AlertDialog
-    lateinit var clearButton: Button
-    val saveButton = Button(this).apply {
-        text = getString(R.string.dikciz_remote_auth_set_password)
-        contentDescription = text
-        setOnClickListener {
-            val password = passwordInput.text.toString().toCharArray()
-            val confirmation = confirmationInput.text.toString().toCharArray()
-            try {
-                if (!remoteAccessAuthPasswordsMatch(password, confirmation)) {
-                    confirmationInput.error = getString(R.string.dikciz_remote_auth_password_mismatch)
-                    return@setOnClickListener
-                }
-                remoteAccessAuth.setPasswordFromPhone(password)
-                tsnetSupervisor.resetNonTransientBlock()
-                // Setting a password resumes auth (enabled
-                // is forced true, tokens kept); restart so
-                // listeners/tsnet match instead of staying
-                // in the paused shape.
-                restartControlPlanes()
-                passwordInput.text.clear()
-                confirmationInput.text.clear()
-                val updatedStatus = remoteAccessAuth.status()
-                summary.text = remoteAccessAuthSummary(updatedStatus)
-                summary.contentDescription = summary.text
-                authEnabled.isEnabled = updatedStatus.configured && updatedStatus.valid
-                authEnabled.isChecked = updatedStatus.enabled
-                clearButton.isEnabled = updatedStatus.configured
-                DikcizMessages.show(this@showRemoteAccessAuthSettings, R.string.dikciz_remote_auth_password_saved)
-            } catch (_: DikcizRemoteAccessAuthException) {
-                passwordInput.error = getString(R.string.dikciz_remote_auth_password_invalid)
-            } finally {
-                password.fill(REMOTE_AUTH_PASSWORD_CLEAR_CHARACTER)
-                confirmation.fill(REMOTE_AUTH_PASSWORD_CLEAR_CHARACTER)
+    val saveButton = body.button(
+        getString(R.string.dikciz_remote_auth_set_password),
+        null,
+        UiButtonKind.Filled,
+    ) {
+        val password = passwordInput.text.toString().toCharArray()
+        val confirmation = confirmationInput.text.toString().toCharArray()
+        try {
+            if (!remoteAccessAuthPasswordsMatch(password, confirmation)) {
+                confirmationInput.error = getString(R.string.dikciz_remote_auth_password_mismatch)
+                return@button
             }
+            remoteAccessAuth.setPasswordFromPhone(password)
+            tsnetSupervisor.resetNonTransientBlock()
+            // Setting a password resumes auth (enabled
+            // is forced true, tokens kept); restart so
+            // listeners/tsnet match instead of staying
+            // in the paused shape.
+            restartControlPlanes()
+            passwordInput.text.clear()
+            confirmationInput.text.clear()
+            refreshStatus()
+            DikcizMessages.show(this, R.string.dikciz_remote_auth_password_saved)
+        } catch (_: DikcizRemoteAccessAuthException) {
+            passwordInput.error = getString(R.string.dikciz_remote_auth_password_invalid)
+        } finally {
+            password.fill(REMOTE_AUTH_PASSWORD_CLEAR_CHARACTER)
+            confirmation.fill(REMOTE_AUTH_PASSWORD_CLEAR_CHARACTER)
         }
     }
-    clearButton = Button(this).apply {
-        text = getString(R.string.dikciz_remote_auth_clear_password)
-        contentDescription = text
-        isEnabled = initialStatus.configured
-        setOnClickListener {
+    val tokensRow = body.link(
+        getString(R.string.dikciz_tokens_manage),
+        getString(R.string.dikciz_tokens_manage_subtitle),
+        null,
+    ) {
+        var firstTokenDialog = true
+        DikcizRemoteTokensSettings(this, remoteAccessAuth) { tokenDialog, views ->
+            showActiveDialog(tokenDialog, settingsBack = if (firstTokenDialog) {
+                SettingsBack.To(settingsReopen(this::showRemoteAccessAuthSettings))
+            } else {
+                SettingsBack.Keep
+            }, onShown = {
+                clearRemoteAuthAutomationViews()
+                automationViews.keys.filter { it.startsWith("remote-tokens:") }.toList().forEach(automationViews::remove)
+                views().forEach { (id, view) -> registerAutomationView(id, view) }
+            }, onDismiss = {
+                if (activeDialog === tokenDialog) {
+                    automationViews.keys.filter { it.startsWith("remote-tokens:") }.toList().forEach(automationViews::remove)
+                }
+            })
+            firstTokenDialog = false
+        }.show()
+    }
+    body.dangerHeading(getString(R.string.dikciz_remove_heading))
+    val clearButton = body.button(
+        getString(R.string.dikciz_remote_auth_clear_password),
+        null,
+        UiButtonKind.Delete,
+    ) {
+        confirmRemoval(
+            title = getString(R.string.dikciz_remote_auth_clear_title),
+            message = getString(R.string.dikciz_remote_auth_clear_message),
+            verb = getString(R.string.dikciz_remote_auth_clear_password),
+            semanticID = SEMANTIC_REMOTE_AUTH_CLEAR_PASSWORD,
+            armed = false,
+            reopen = settingsReopen(this::showRemoteAccessAuthSettings),
+        ) {
             try {
                 remoteAccessAuth.clearPasswordFromPhone()
                 // Auth gone: tear the tsnet node down with it
                 // instead of leaving it proxying to 401s.
                 restartControlPlanes()
-                val updatedStatus = remoteAccessAuth.status()
-                summary.text = remoteAccessAuthSummary(updatedStatus)
-                summary.contentDescription = summary.text
-                authEnabled.isEnabled = updatedStatus.configured && updatedStatus.valid
-                authEnabled.isChecked = updatedStatus.enabled
-                clearButton.isEnabled = updatedStatus.configured
-                DikcizMessages.show(this@showRemoteAccessAuthSettings, R.string.dikciz_remote_auth_password_cleared)
+                DikcizMessages.show(this, R.string.dikciz_remote_auth_password_cleared)
             } catch (exception: DikcizRemoteAccessAuthException) {
-                DikcizMessages.show(this@showRemoteAccessAuthSettings, exception.message ?: getString(R.string.dikciz_remote_auth_record_error))
+                DikcizMessages.show(this, exception.message ?: getString(R.string.dikciz_remote_auth_record_error))
             }
         }
     }
-    form.addView(saveButton)
-    form.addView(clearButton)
-    val tokensButton = Button(this).apply {
-        text = "Manage access tokens"
-        contentDescription = text
-        setOnClickListener {
-            var firstTokenDialog = true
-            DikcizRemoteTokensSettings(this@showRemoteAccessAuthSettings, remoteAccessAuth) { tokenDialog, views ->
-                showActiveDialog(tokenDialog, settingsBack = if (firstTokenDialog) {
-                    SettingsBack.To(settingsReopen(this@showRemoteAccessAuthSettings::showRemoteAccessAuthSettings))
-                } else {
-                    SettingsBack.Keep
-                }, onShown = {
-                    clearRemoteAuthAutomationViews()
-                    automationViews.keys.filter { it.startsWith("remote-tokens:") }.toList().forEach(automationViews::remove)
-                    views().forEach { (id, view) -> registerAutomationView(id, view) }
-                }, onDismiss = {
-                    if (activeDialog === tokenDialog) {
-                        automationViews.keys.filter { it.startsWith("remote-tokens:") }.toList().forEach(automationViews::remove)
-                    }
-                })
-                firstTokenDialog = false
-            }.show()
-        }
-    }
-    form.addView(tokensButton)
+    clearButton.isEnabled = initialStatus.configured
+    saveButton.contentDescription = saveButton.text
     authEnabled.setOnCheckedChangeListener { _, enabled ->
         if (!authEnabled.isPressed) {
             return@setOnCheckedChangeListener
@@ -536,31 +590,25 @@ internal fun DikcizHomeActivity.showRemoteAccessAuthSettings(settingsBack: Setti
             summary.contentDescription = summary.text
         } catch (exception: DikcizRemoteAccessAuthException) {
             authEnabled.isChecked = !enabled
-            DikcizMessages.show(this@showRemoteAccessAuthSettings, exception.message ?: getString(R.string.dikciz_remote_auth_record_error))
+            DikcizMessages.show(this, exception.message ?: getString(R.string.dikciz_remote_auth_record_error))
         }
     }
-    dialog = DikcizDialogs.builder(this)
-        .setTitle(R.string.dikciz_remote_auth_title)
-        .setView(ScrollView(this).apply { addView(form) })
-        .setNegativeButton(R.string.dikciz_dialog_close, null)
-        .create()
+    val page = settingsPage(getString(R.string.dikciz_remote_auth_title), body.view)
     showActiveDialog(
-        dialog,
+        page,
         settingsBack = settingsBack,
         onShown = {
             clearRemoteAuthAutomationViews()
-            registerAutomationView("remote-auth:tokens", tokensButton)
+            registerAutomationView("remote-auth:tokens", tokensRow)
             registerAutomationView(SEMANTIC_REMOTE_AUTH_PASSWORD, passwordInput)
             registerAutomationView(SEMANTIC_REMOTE_AUTH_PASSWORD_CONFIRMATION, confirmationInput)
             registerAutomationView(SEMANTIC_REMOTE_AUTH_ENABLED, authEnabled)
             registerAutomationView(SEMANTIC_REMOTE_AUTH_SET_PASSWORD, saveButton)
             registerAutomationView(SEMANTIC_REMOTE_AUTH_CLEAR_PASSWORD, clearButton)
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.let { closeButton ->
-                registerAutomationView(SEMANTIC_REMOTE_AUTH_CLOSE, closeButton)
-            }
+            registerAutomationView(SEMANTIC_REMOTE_AUTH_CLOSE, page.closeButton)
         },
         onDismiss = {
-            if (activeDialog === dialog) {
+            if (activeDialog === page) {
                 clearRemoteAuthAutomationViews()
             }
         },
@@ -568,63 +616,45 @@ internal fun DikcizHomeActivity.showRemoteAccessAuthSettings(settingsBack: Setti
 }
 
 internal fun DikcizHomeActivity.showTsnetSettings(settingsBack: SettingsBack = SettingsBack.Clear) {
+    deregisterPolicySemanticViews()
     val config = DikcizTsnetNode.config(this)
-    val status = TextView(this).apply {
-        text = DikcizStatusSummary.tsnet(
-            JSONObject(DikcizTsnetNode.statusJson(this@showTsnetSettings)),
-        )
-        contentDescription = text
-    }
-    val hostnameInput = EditText(this).apply {
-        hint = getString(R.string.dikciz_tsnet_hostname)
-        contentDescription = hint
-        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-        setText(config.hostname)
-    }
-    val tagsInput = EditText(this).apply {
-        hint = getString(R.string.dikciz_tsnet_tags)
-        contentDescription = hint
-        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-        setText(config.tags)
-    }
-    val authKeyInput = EditText(this).apply {
-        hint = getString(R.string.dikciz_tsnet_auth_key)
-        contentDescription = hint
-        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-    }
-    val form = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
-        addView(TextView(this@showTsnetSettings).apply {
-            text = getString(R.string.dikciz_tsnet_message)
-            contentDescription = text
-        })
-        addView(status)
-        addView(hostnameInput)
-        addView(tagsInput)
-        addView(authKeyInput)
-    }
-    val enableButton = policyDialogButton(
+    val body = SettingsPageBody(this)
+    body.text(getString(R.string.dikciz_tsnet_message), muted = true)
+    val status = body.text(
+        DikcizStatusSummary.tsnet(
+            resources,
+            JSONObject(DikcizTsnetNode.statusJson(this)),
+        ),
+    )
+    val textType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+    val hostnameInput = body.field(getString(R.string.dikciz_tsnet_hostname), config.hostname, textType)
+    val tagsInput = body.field(getString(R.string.dikciz_tsnet_tags), config.tags, textType)
+    val authKeyInput = body.field(
+        getString(R.string.dikciz_tsnet_auth_key),
+        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
+    )
+    body.armed(
         getString(R.string.dikciz_tsnet_enable),
         "policy:tsnet:enable",
+        DikcizButtonRole.Primary,
     ) {
         val hostname = hostnameInput.text.toString().trim()
         val tags = tagsInput.text.toString().trim()
         if (!DikcizTsnetNode.isValidHostname(hostname)) {
             hostnameInput.error = getString(R.string.dikciz_tsnet_invalid_hostname)
-            return@policyDialogButton
+            return@armed
         }
         if (!DikcizTsnetNode.isValidTags(tags)) {
             tagsInput.error = getString(R.string.dikciz_tsnet_invalid_tags)
-            return@policyDialogButton
+            return@armed
         }
         val authStatus = remoteAccessAuth.status()
         if (!(authStatus.enabled && authStatus.valid)) {
-            DikcizMessages.show(this@showTsnetSettings, R.string.dikciz_tsnet_requires_auth, long = true)
-            return@policyDialogButton
+            DikcizMessages.show(this, R.string.dikciz_tsnet_requires_auth, long = true)
+            return@armed
         }
         DikcizTsnetNode.saveConfig(
-            this@showTsnetSettings,
+            this,
             DikcizTsnetNode.Config(enabled = true, hostname = hostname, tags = tags),
         )
         val authKey = authKeyInput.text.toString().trim()
@@ -640,21 +670,20 @@ internal fun DikcizHomeActivity.showTsnetSettings(settingsBack: SettingsBack = S
         ) { error ->
             runOnUiThread {
                 status.text = error ?: DikcizStatusSummary.tsnet(
-                    JSONObject(
-                        DikcizTsnetNode.statusJson(this@showTsnetSettings),
-                    ),
+                    resources,
+                    JSONObject(DikcizTsnetNode.statusJson(this)),
                 )
                 status.contentDescription = status.text
             }
         }
     }
-    val disableButton = policyDialogButton(
+    body.armed(
         getString(R.string.dikciz_tsnet_disable),
         "policy:tsnet:disable",
     ) {
-        val current = DikcizTsnetNode.config(this@showTsnetSettings)
+        val current = DikcizTsnetNode.config(this)
         DikcizTsnetNode.saveConfig(
-            this@showTsnetSettings,
+            this,
             current.copy(enabled = false),
         )
         // Explicit phone disable: global stop, unguarded
@@ -663,15 +692,9 @@ internal fun DikcizHomeActivity.showTsnetSettings(settingsBack: SettingsBack = S
         status.text = getString(R.string.dikciz_tsnet_disabled)
         status.contentDescription = status.text
     }
-    form.addView(enableButton)
-    form.addView(disableButton)
-    val dialog = DikcizDialogs.builder(this)
-        .setTitle(R.string.dikciz_tsnet_title)
-        .setView(ScrollView(this).apply { addView(form) })
-        .setNegativeButton(R.string.dikciz_dialog_close, null)
-        .create()
+    val page = settingsPage(getString(R.string.dikciz_tsnet_title), body.view)
     showActiveDialog(
-        dialog,
+        page,
         settingsBack = settingsBack,
         policyDialog = true,
         onDismiss = { authKeyInput.text.clear() },
@@ -680,28 +703,23 @@ internal fun DikcizHomeActivity.showTsnetSettings(settingsBack: SettingsBack = S
 
 internal fun DikcizHomeActivity.showControlPortsSettings(settingsBack: SettingsBack = SettingsBack.Clear) {
     val initialStatus = controlPorts.status()
-    val summary = TextView(this).apply {
-        text = controlPortsSummary(initialStatus)
-        contentDescription = text
-    }
-    val listenAddressInput = EditText(this).apply {
-        hint = getString(R.string.dikciz_control_listen_address)
-        contentDescription = hint
-        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-        setText(initialStatus.listenAddress)
-    }
-    val websocketPortInput = EditText(this).apply {
-        hint = getString(R.string.dikciz_control_ports_websocket)
-        contentDescription = hint
-        inputType = InputType.TYPE_CLASS_NUMBER
-        setText(initialStatus.websocketPort.toString())
-    }
-    val mcpPortInput = EditText(this).apply {
-        hint = getString(R.string.dikciz_control_ports_mcp)
-        contentDescription = hint
-        inputType = InputType.TYPE_CLASS_NUMBER
-        setText(initialStatus.mcpPort.toString())
-    }
+    val body = SettingsPageBody(this)
+    body.text(getString(R.string.dikciz_control_ports_message), muted = true)
+    val summary = body.text(controlPortsSummary(initialStatus))
+    val textType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+    val listenAddressInput = body.field(
+        getString(R.string.dikciz_control_listen_address), initialStatus.listenAddress, textType,
+    )
+    val websocketPortInput = body.field(
+        getString(R.string.dikciz_control_ports_websocket),
+        initialStatus.websocketPort.toString(),
+        InputType.TYPE_CLASS_NUMBER,
+    )
+    val mcpPortInput = body.field(
+        getString(R.string.dikciz_control_ports_mcp),
+        initialStatus.mcpPort.toString(),
+        InputType.TYPE_CLASS_NUMBER,
+    )
     val keepaliveSwitch = SwitchCompat(this).apply {
         text = getString(R.string.dikciz_control_keepalive_toggle)
         contentDescription = text
@@ -718,83 +736,56 @@ internal fun DikcizHomeActivity.showControlPortsSettings(settingsBack: SettingsB
             applyKeepalivePreference(isChecked)
         }
     }
-    val form = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
-        addView(TextView(this@showControlPortsSettings).apply {
-            text = getString(R.string.dikciz_control_ports_message)
-            contentDescription = text
-        })
-        addView(summary)
-        addView(listenAddressInput)
-        addView(websocketPortInput)
-        addView(mcpPortInput)
-        addView(keepaliveSwitch)
-        addView(TextView(this@showControlPortsSettings).apply {
-            text = getString(R.string.dikciz_control_keepalive_message)
-            contentDescription = text
-        })
-    }
-    val saveButton = Button(this).apply {
-        text = getString(R.string.dikciz_control_ports_save)
-        contentDescription = text
-        setOnClickListener {
-            val websocketPort = websocketPortInput.text.toString().toIntOrNull()
-            val mcpPort = mcpPortInput.text.toString().toIntOrNull()
-            if (websocketPort == null || mcpPort == null) {
-                websocketPortInput.error = getString(R.string.dikciz_control_ports_invalid)
-                return@setOnClickListener
-            }
-            try {
-                controlPorts.setFromPhone(
-                    websocketPort,
-                    mcpPort,
-                    listenAddressInput.text.toString(),
-                )
-            } catch (exception: DikcizControlPortsException) {
-                if (exception.code == DikcizControlPorts.ERROR_ADDRESS_INVALID) {
-                    listenAddressInput.error = getString(R.string.dikciz_control_listen_address_invalid)
-                    return@setOnClickListener
-                }
-                websocketPortInput.error = getString(
-                    if (exception.code == DikcizControlPorts.ERROR_PORTS_EQUAL) {
-                        R.string.dikciz_control_ports_equal
-                    } else {
-                        R.string.dikciz_control_ports_invalid
-                    },
-                )
-                return@setOnClickListener
-            }
-            applyControlPortsChange(summary)
+    body.add(keepaliveSwitch)
+    body.text(getString(R.string.dikciz_control_keepalive_message), muted = true)
+    val saveButton = body.button(
+        getString(R.string.dikciz_control_ports_save), null, UiButtonKind.Filled,
+    ) {
+        val websocketPort = websocketPortInput.text.toString().toIntOrNull()
+        val mcpPort = mcpPortInput.text.toString().toIntOrNull()
+        if (websocketPort == null || mcpPort == null) {
+            websocketPortInput.error = getString(R.string.dikciz_control_ports_invalid)
+            return@button
         }
-    }
-    val resetButton = Button(this).apply {
-        text = getString(R.string.dikciz_control_ports_reset)
-        contentDescription = text
-        setOnClickListener {
-            try {
-                controlPorts.resetFromPhone()
-            } catch (_: DikcizControlPortsException) {
-                DikcizMessages.show(this@showControlPortsSettings, R.string.dikciz_control_ports_record_error)
-                return@setOnClickListener
+        try {
+            controlPorts.setFromPhone(
+                websocketPort,
+                mcpPort,
+                listenAddressInput.text.toString(),
+            )
+        } catch (exception: DikcizControlPortsException) {
+            if (exception.code == DikcizControlPorts.ERROR_ADDRESS_INVALID) {
+                listenAddressInput.error = getString(R.string.dikciz_control_listen_address_invalid)
+                return@button
             }
-            val defaults = controlPorts.status()
-            keepaliveSwitch.isChecked = defaults.keepaliveEnabled
-            listenAddressInput.setText(defaults.listenAddress)
-            websocketPortInput.setText(defaults.websocketPort.toString())
-            mcpPortInput.setText(defaults.mcpPort.toString())
-            applyControlPortsChange(summary)
+            websocketPortInput.error = getString(
+                if (exception.code == DikcizControlPorts.ERROR_PORTS_EQUAL) {
+                    R.string.dikciz_control_ports_equal
+                } else {
+                    R.string.dikciz_control_ports_invalid
+                },
+            )
+            return@button
         }
+        applyControlPortsChange(summary)
     }
-    form.addView(saveButton)
-    form.addView(resetButton)
-    val dialog = DikcizDialogs.builder(this)
-        .setTitle(R.string.dikciz_control_ports_title)
-        .setView(ScrollView(this).apply { addView(form) })
-        .setNegativeButton(R.string.dikciz_dialog_close, null)
-        .create()
+    val resetButton = body.button(getString(R.string.dikciz_control_ports_reset), null) {
+        try {
+            controlPorts.resetFromPhone()
+        } catch (_: DikcizControlPortsException) {
+            DikcizMessages.show(this, R.string.dikciz_control_ports_record_error)
+            return@button
+        }
+        val defaults = controlPorts.status()
+        keepaliveSwitch.isChecked = defaults.keepaliveEnabled
+        listenAddressInput.setText(defaults.listenAddress)
+        websocketPortInput.setText(defaults.websocketPort.toString())
+        mcpPortInput.setText(defaults.mcpPort.toString())
+        applyControlPortsChange(summary)
+    }
+    val page = settingsPage(getString(R.string.dikciz_control_ports_title), body.view)
     showActiveDialog(
-        dialog,
+        page,
         settingsBack = settingsBack,
         onShown = {
             clearControlPortsAutomationViews()
@@ -804,12 +795,10 @@ internal fun DikcizHomeActivity.showControlPortsSettings(settingsBack: SettingsB
             registerAutomationView(SEMANTIC_CONTROL_PORTS_KEEPALIVE, keepaliveSwitch)
             registerAutomationView(SEMANTIC_CONTROL_PORTS_SAVE, saveButton)
             registerAutomationView(SEMANTIC_CONTROL_PORTS_RESET, resetButton)
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.let { closeButton ->
-                registerAutomationView(SEMANTIC_CONTROL_PORTS_CLOSE, closeButton)
-            }
+            registerAutomationView(SEMANTIC_CONTROL_PORTS_CLOSE, page.closeButton)
         },
         onDismiss = {
-            if (activeDialog === dialog) {
+            if (activeDialog === page) {
                 clearControlPortsAutomationViews()
             }
         },
@@ -841,7 +830,7 @@ internal fun DikcizHomeActivity.showResetConfirmation(settingsBack: SettingsBack
         .setPositiveButton(R.string.dikciz_reset_confirm) { _, _ -> resetDikcizHome() }
         .create()
     dialog.setOnShowListener {
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.let { resetButton ->
+        dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE)?.let { resetButton ->
             registerAutomationView(SEMANTIC_SETTINGS_RESET_CONFIRM, resetButton)
             publishAutomationUIRendered()
         }
@@ -858,46 +847,32 @@ internal fun DikcizHomeActivity.showResetConfirmation(settingsBack: SettingsBack
 
 internal fun DikcizHomeActivity.showHtmlWidgetManager(page: HomePage) {
     val widgets = page.widgets.filterIsInstance<HtmlHomeWidget>()
-    val widgetButtons = mutableMapOf<HtmlHomeWidget, Button>()
-    val content = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
-    }
+    val widgetRows = mutableMapOf<HtmlHomeWidget, android.view.View>()
+    val body = SettingsPageBody(this)
     if (widgets.isEmpty()) {
-        content.addView(TextView(this).apply {
-            text = getString(R.string.dikciz_html_widget_manager_empty)
-            contentDescription = text
-        })
+        body.text(getString(R.string.dikciz_html_widget_manager_empty))
     } else {
         widgets.forEach { widget ->
-            content.addView(Button(this).apply {
-                text = getString(
-                    R.string.dikciz_widget_reference_label,
-                    widget.title,
+            widgetRows[widget] = body.link(
+                widget.title,
+                getString(
+                    R.string.dikciz_widget_manager_row,
                     page.widgetAddress(widget).persistedValue,
                     widget.id,
-                )
-                contentDescription = text
-                gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                isAllCaps = false
-                setOnClickListener { showEditHtmlWidgetDialog(page.id, widget) }
-                widgetButtons[widget] = this
-            })
+                ),
+                null,
+            ) { showEditHtmlWidgetDialog(page.id, widget) }
         }
     }
-    val dialog = DikcizDialogs.builder(this)
-        .setTitle(R.string.dikciz_html_widget_manager_title)
-        .setView(ScrollView(this).apply { addView(content) })
-        .setNegativeButton(R.string.dikciz_dialog_close, null)
-        .create()
+    val manager = settingsPage(getString(R.string.dikciz_html_widget_manager_title), body.view)
     showActiveDialog(
-        dialog,
+        manager,
         onShown = {
             clearWidgetEditorAutomationViews()
-            widgetButtons.forEach { (widget, button) ->
+            widgetRows.forEach { (widget, row) ->
                 registerWidgetEditorAutomationView(
                     widgetEditorSemanticID(widget.id, SEMANTIC_EDITOR_OPEN),
-                    button,
+                    row,
                 )
             }
         },

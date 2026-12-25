@@ -151,10 +151,10 @@ internal fun DikcizHomeActivity.applyQuarantineRemoval(
     val updated = try {
         removal()
     } catch (exception: DikcizUndoException) {
-        DikcizMessages.show(this, DikcizUserErrors.message(exception, "Remove failed"), long = true)
+        DikcizMessages.show(this, DikcizUserErrors.message(resources, exception, resources.getString(R.string.dikciz_remove_failed)), long = true)
         return
     } catch (exception: HomeConfigException) {
-        DikcizMessages.show(this, DikcizUserErrors.message(exception, "Remove failed"), long = true)
+        DikcizMessages.show(this, DikcizUserErrors.message(resources, exception, resources.getString(R.string.dikciz_remove_failed)), long = true)
         return
     }
     if (previous != null) {

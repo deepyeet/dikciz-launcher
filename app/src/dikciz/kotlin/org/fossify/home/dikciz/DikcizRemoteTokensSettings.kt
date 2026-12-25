@@ -7,12 +7,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.PersistableBundle
 import android.view.View
-import android.widget.Button
 import android.widget.CheckBox
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
 import android.widget.Spinner
 import android.widget.ArrayAdapter
 import android.text.InputType
@@ -20,7 +15,9 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.text.format.DateUtils
 import android.view.inputmethod.EditorInfo
-import android.view.WindowManager
+import org.fossify.home.R
+import org.fossify.home.dikciz.ui.UiButton
+import org.fossify.home.dikciz.ui.UiButtonKind
 import org.fossify.home.dikciz.DikcizAutomationControlPlane.Companion.KEY_ACTION
 import org.fossify.home.dikciz.DikcizRemoteAccessAuth.Companion.KEY_ENABLED
 import org.fossify.home.dikciz.DikcizRemotePolicy.ACTION_CREATE
@@ -37,180 +34,211 @@ import org.json.JSONObject
 
 /** Native owner UI. Generated secrets remain outside the visible and Accessibility trees. */
 internal class DikcizRemoteTokensSettings(
-    private val context: Context,
+    private val context: DikcizHomeActivity,
     private val auth: DikcizRemoteAccessAuth,
-    private val showDialog: (AlertDialog, () -> Map<String, View>) -> Unit,
+    private val showDialog: (android.app.Dialog, () -> Map<String, View>) -> Unit,
 ) {
+    private fun text(id: Int, vararg args: Any): String = context.getString(id, *args)
+
     // detekt: UI boundary - token list/rotate/toggle/revoke failures surface via error() dialog text, never crash settings
     @Suppress("TooGenericExceptionCaught")
     fun show() {
-        val form = column()
+        val body = SettingsPageBody(context)
         val views = linkedMapOf<String, View>()
-        val message = TextView(context).apply {
-            text = "Named bearer tokens share these HTTP, WebSocket and MCP listeners. Each token has its own grants. Enable owner authentication first."
-        }
-        form.addView(message)
+        val message = body.text(text(R.string.dikciz_tokens_intro), muted = true)
         fun error(exception: Exception) {
-            message.text = DikcizUserErrors.message(exception, "Could not manage access tokens")
+            message.text = DikcizUserErrors.message(context.resources, exception, text(R.string.dikciz_tokens_failed))
         }
-        val create = button("Create token") { edit(null) }
-        form.addView(create)
-        views["remote-tokens:create"] = create
+        views["remote-tokens:create"] =
+            body.button(text(R.string.dikciz_tokens_create), null, UiButtonKind.Filled) { edit(null) }
+        val revocable = mutableListOf<Pair<String, String>>()
         try {
             val rows = auth.tokenCommandFromPhone(JSONObject().put(KEY_ACTION, ACTION_LIST)).getJSONArray(KEY_TOKENS)
             for (position in 0 until rows.length()) {
                 val item = rows.getJSONObject(position)
-                val id = item.getString(KEY_ID)
-                val entry = column().apply {
-                    val inset = (12 * resources.displayMetrics.density).roundToInt()
-                    setPadding(inset, inset, inset, inset)
-                    background = android.graphics.drawable.GradientDrawable().apply {
-                        cornerRadius = inset.toFloat(); setColor(DikcizUiStyle.SURFACE)
-                    }
-                }
-                val actions = LinearLayout(context).apply { visibility = View.GONE }
-                val destructive = LinearLayout(context).apply { visibility = View.GONE }
-                val more = button("Manage " + item.getString(KEY_NAME)) {
-                    val expanded = actions.visibility != View.VISIBLE
-                    actions.visibility = if (expanded) View.VISIBLE else View.GONE
-                    destructive.visibility = actions.visibility
-                }
-                views["remote-tokens:$id:more"] = more
-                form.addView(entry, LinearLayout.LayoutParams(-1, -2).apply {
-                    topMargin = (12 * context.resources.displayMetrics.density).roundToInt()
-                })
-                val label = TextView(context).apply {
-                    text = item.getString(KEY_NAME) + " · " + (if (item.getBoolean(KEY_ENABLED)) "Enabled" else "Disabled") +
-                        "\n" + (0 until item.getJSONArray(KEY_PERMISSIONS).length())
-                            .joinToString(", ") { item.getJSONArray(KEY_PERMISSIONS).getString(it) }
-                }
-                entry.addView(label)
-                entry.addView(TextView(context).apply {
-                    val expiry = item.optLong(DikcizTokenRules.KEY_EXPIRES)
-                    val used = item.optLong("lastUsedAt")
-                    val rate = item.optInt(DikcizTokenRules.KEY_RATE)
-                    text = (if (item.optBoolean("expired")) "Expired" else if (expiry == 0L) "No expiry" else
-                        "Expires " + DateUtils.getRelativeTimeSpanString(expiry, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)) +
-                        "\n" + (if (used == 0L) "Not used yet" else "Last used " +
-                            DateUtils.getRelativeTimeSpanString(used, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)) +
-                        "\n" + (if (rate == 0) "No request limit" else "$rate requests per minute")
-                })
-                val rotate = button("Rotate token") {
-                    val confirmation = DikcizDialogs.builder(context).setTitle("Rotate " + item.getString(KEY_NAME) + "?")
-                        .setMessage("The old token stops working immediately. Copy the replacement before closing the next screen.")
-                        .setPositiveButton("Rotate") { _, _ ->
-                            try {
-                                val replacement = auth.tokenCommandFromPhone(JSONObject().put(KEY_ACTION, DikcizRemotePolicy.ACTION_ROTATE).put(KEY_ID, id))
-                                showCreated(replacement.getString(KEY_TOKEN))
-                            } catch (exception: Exception) { error(exception) }
-                        }.setNegativeButton("Cancel", null).create()
-                    DikcizDialogs.markDialogRole(
-                        confirmation,
-                        DikcizButtonRole.Destructive,
-                    )
-                    showDialog(confirmation) { emptyMap() }
-                }
-                actions.addView(rotate, LinearLayout.LayoutParams(0, -2, 1f))
-                views["remote-tokens:$id:rotate"] = rotate
-                val edit = button("Edit " + item.getString(KEY_NAME)) { edit(item) }
-                actions.addView(edit, 0, LinearLayout.LayoutParams(0, -2, 1f))
-                entry.addView(more)
-                entry.addView(actions)
-                views["remote-tokens:$id:edit"] = edit
-                val toggle = button(if (item.getBoolean(KEY_ENABLED)) "Disable" else "Enable") {
-                    try {
-                        auth.tokenCommandFromPhone(JSONObject().put(KEY_ACTION, ACTION_UPDATE).put(KEY_ID, id)
-                            .put(KEY_ENABLED, !item.getBoolean(KEY_ENABLED)))
-                        show()
-                    } catch (exception: Exception) {
-                        error(exception)
-                    }
-                }
-                destructive.addView(toggle, LinearLayout.LayoutParams(0, -2, 1f))
-                views["remote-tokens:$id:toggle"] = toggle
-                val revoke = button("Revoke") {
-                    val confirmation = DikcizDialogs.builder(context).setTitle("Revoke " + item.getString(KEY_NAME) + "?")
-                        .setMessage("Connected clients lose access. This cannot be undone.")
-                        .setPositiveButton("Revoke") { _, _ ->
-                            try {
-                                auth.tokenCommandFromPhone(JSONObject().put(KEY_ACTION, ACTION_REVOKE).put(KEY_ID, id))
-                                show()
-                            } catch (exception: Exception) {
-                                error(exception)
-                            }
-                        }.setNegativeButton("Cancel", null).create()
-                    DikcizDialogs.markDialogRole(
-                        confirmation,
-                        DikcizButtonRole.Destructive,
-                    )
-                    showDialog(confirmation) {
-                        mapOf("remote-tokens:confirm-revoke" to confirmation.getButton(AlertDialog.BUTTON_POSITIVE))
-                    }
-                }
-                destructive.addView(revoke, LinearLayout.LayoutParams(0, -2, 1f))
-                entry.addView(destructive)
-                views["remote-tokens:$id:revoke"] = revoke
+                revocable += item.getString(KEY_ID) to item.getString(KEY_NAME)
+                tokenSection(body, item, views, ::error)
             }
         } catch (exception: Exception) {
             error(exception)
         }
-        val dialog = DikcizDialogs.builder(context).setTitle("Access tokens").setView(scroll(form))
-            .setNegativeButton("Close", null).create()
-        showDialog(dialog) { views }
+        if (revocable.isNotEmpty()) body.dangerHeading(text(R.string.dikciz_remove_heading))
+        for ((id, name) in revocable) {
+            views["remote-tokens:$id:revoke"] =
+                body.button(text(R.string.dikciz_tokens_revoke_named, name), null, UiButtonKind.Delete) {
+                    confirmRevoke(id, name, ::error)
+                }
+        }
+        showDialog(context.settingsPage(text(R.string.dikciz_tokens_title), body.view)) { views }
+    }
+
+    // detekt: UI boundary - rotate/toggle failures surface as page text
+    @Suppress("TooGenericExceptionCaught")
+    private fun tokenSection(
+        body: SettingsPageBody,
+        item: JSONObject,
+        views: MutableMap<String, View>,
+        error: (Exception) -> Unit,
+    ) {
+        val id = item.getString(KEY_ID)
+        val name = item.getString(KEY_NAME)
+        val enabled = item.getBoolean(KEY_ENABLED)
+        body.heading(name)
+        body.status(
+            title = name,
+            detail = tokenDetail(item),
+            state = text(if (enabled) R.string.dikciz_state_on else R.string.dikciz_state_off),
+        )
+        val actions = SettingsPageBody(context)
+        actions.view.visibility = View.GONE
+        views["remote-tokens:$id:more"] =
+            body.button(text(R.string.dikciz_tokens_manage_named, name), null) {
+                actions.view.visibility =
+                    if (actions.view.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            }
+        body.view.addView(actions.view)
+        views["remote-tokens:$id:edit"] =
+            actions.button(text(R.string.dikciz_tokens_edit_named, name), null) { edit(item) }
+        views["remote-tokens:$id:rotate"] =
+            actions.button(text(R.string.dikciz_tokens_rotate), null) { confirmRotate(id, name, error) }
+        views["remote-tokens:$id:toggle"] = actions.button(
+            text(if (enabled) R.string.dikciz_tokens_disable else R.string.dikciz_tokens_enable),
+            null,
+        ) {
+            try {
+                auth.tokenCommandFromPhone(
+                    JSONObject().put(KEY_ACTION, ACTION_UPDATE).put(KEY_ID, id).put(KEY_ENABLED, !enabled),
+                )
+                show()
+            } catch (exception: Exception) {
+                error(exception)
+            }
+        }
+    }
+
+    private fun tokenDetail(item: JSONObject): String {
+        val expiry = item.optLong(DikcizTokenRules.KEY_EXPIRES)
+        val used = item.optLong("lastUsedAt")
+        val rate = item.optInt(DikcizTokenRules.KEY_RATE)
+        fun relative(time: Long) = DateUtils.getRelativeTimeSpanString(
+            time, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS,
+        )
+        val permissions = item.getJSONArray(KEY_PERMISSIONS)
+        return listOf(
+            (0 until permissions.length()).joinToString(", ") { permissions.getString(it) },
+            when {
+                item.optBoolean("expired") -> text(R.string.dikciz_tokens_expired)
+                expiry == 0L -> text(R.string.dikciz_tokens_no_expiry)
+                else -> text(R.string.dikciz_tokens_expires, relative(expiry))
+            },
+            if (used == 0L) {
+                text(R.string.dikciz_tokens_unused)
+            } else {
+                text(R.string.dikciz_tokens_last_used, relative(used))
+            },
+            if (rate == 0) text(R.string.dikciz_tokens_no_limit) else text(R.string.dikciz_tokens_rate, rate),
+        ).joinToString("\n")
+    }
+
+    // detekt: UI boundary - rotate failures surface as page text
+    @Suppress("TooGenericExceptionCaught")
+    private fun confirmRotate(id: String, name: String, error: (Exception) -> Unit) {
+        val confirmation = DikcizDialogs.builder(context)
+            .setTitle(text(R.string.dikciz_tokens_rotate_title, name))
+            .setMessage(R.string.dikciz_tokens_rotate_message)
+            .setPositiveButton(R.string.dikciz_tokens_rotate_verb) { _, _ ->
+                try {
+                    val replacement = auth.tokenCommandFromPhone(
+                        JSONObject().put(KEY_ACTION, DikcizRemotePolicy.ACTION_ROTATE).put(KEY_ID, id),
+                    )
+                    showCreated(replacement.getString(KEY_TOKEN))
+                } catch (exception: Exception) {
+                    show()
+                    error(exception)
+                }
+            }.setNegativeButton(R.string.dikciz_dialog_cancel) { _, _ -> show() }.create()
+        DikcizDialogs.markDialogRole(confirmation, DikcizButtonRole.Destructive)
+        showDialog(confirmation) { emptyMap() }
+    }
+
+    // detekt: UI boundary - revoke failures surface as page text
+    @Suppress("TooGenericExceptionCaught")
+    private fun confirmRevoke(id: String, name: String, error: (Exception) -> Unit) {
+        val confirmation = DikcizDialogs.builder(context)
+            .setTitle(text(R.string.dikciz_tokens_revoke_title, name))
+            .setMessage(R.string.dikciz_tokens_revoke_message)
+            .setPositiveButton(R.string.dikciz_tokens_revoke_verb) { _, _ ->
+                try {
+                    auth.tokenCommandFromPhone(JSONObject().put(KEY_ACTION, ACTION_REVOKE).put(KEY_ID, id))
+                    show()
+                } catch (exception: Exception) {
+                    error(exception)
+                }
+            }.setNegativeButton(R.string.dikciz_dialog_cancel) { _, _ -> show() }.create()
+        DikcizDialogs.markDialogRole(confirmation, DikcizButtonRole.Destructive)
+        showDialog(confirmation) {
+            mapOf("remote-tokens:confirm-revoke" to confirmation.getButton(AlertDialog.BUTTON_POSITIVE))
+        }
     }
 
     // detekt: UI boundary - token save failure surfaces as inline message text, dialog stays open for correction
     @Suppress("TooGenericExceptionCaught")
     private fun edit(item: JSONObject?) {
-        val form = column()
-        val name = EditText(context).apply {
-            hint = "Token name"
-            contentDescription = hint
-            setText(item?.getString(KEY_NAME).orEmpty())
-        }
-        form.addView(name)
-        val message = TextView(context)
-        form.addView(message)
-        form.addView(TextView(context).apply { text = "Expiry" })
+        val body = SettingsPageBody(context)
+        val name = body.field(
+            label = text(R.string.dikciz_tokens_name),
+            value = item?.getString(KEY_NAME).orEmpty(),
+        )
+        val message = body.text("")
+        body.text(text(R.string.dikciz_tokens_expiry))
         val durations = listOf(0L, 3600000L, 86400000L, 604800000L, 2592000000L)
         val expiry = Spinner(context).apply {
-            contentDescription = "Token expiry"
-            adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item,
-                listOf(if (item == null) "No expiry" else "Keep existing expiry", "1 hour", "1 day", "7 days", "30 days", "Remove expiry"))
+            contentDescription = text(R.string.dikciz_tokens_expiry_description)
+            minimumHeight = (48 * resources.displayMetrics.density).roundToInt()
+            adapter = ArrayAdapter(
+                context,
+                android.R.layout.simple_spinner_dropdown_item,
+                listOf(
+                    if (item == null) {
+                        R.string.dikciz_tokens_no_expiry
+                    } else {
+                        R.string.dikciz_tokens_keep_expiry
+                    },
+                    R.string.dikciz_tokens_expiry_hour,
+                    R.string.dikciz_tokens_expiry_day,
+                    R.string.dikciz_tokens_expiry_week,
+                    R.string.dikciz_tokens_expiry_month,
+                    R.string.dikciz_tokens_expiry_remove,
+                ).map { text(it) },
+            )
         }
-        form.addView(expiry)
-        form.addView(TextView(context).apply { text = "Requests per minute. Zero means unlimited." })
-        val rate = EditText(context).apply {
-            contentDescription = "Token requests per minute"
-            inputType = InputType.TYPE_CLASS_NUMBER
-            setText(item?.optInt(DikcizTokenRules.KEY_RATE)?.toString() ?: "0")
-        }
-        form.addView(rate)
-        form.addView(TextView(context).apply { text = "Allowed SMS addresses, one per line. Blank allows all. Restricted reads must specify filter.address." })
-        val addresses = EditText(context).apply {
-            contentDescription = "Allowed SMS addresses"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-            minLines = 2
-            val values = item?.optJSONArray(DikcizTokenRules.KEY_SMS)
-            setText(if (values == null) "" else (0 until values.length()).joinToString("\n") { values.getString(it) })
-        }
-        form.addView(addresses)
-        form.addView(TextView(context).apply { text = "Permissions"; textSize = 18f })
-        val filter = EditText(context).apply {
-            hint = "Search permissions"
-            contentDescription = hint
-            setSingleLine(true)
-            imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_EXTRACT_UI
-        }
-        form.addView(filter)
+        body.add(expiry)
+        val rate = body.field(
+            label = text(R.string.dikciz_tokens_rate_label),
+            value = item?.optInt(DikcizTokenRules.KEY_RATE)?.toString() ?: "0",
+            inputType = InputType.TYPE_CLASS_NUMBER,
+        )
+        rate.contentDescription = text(R.string.dikciz_tokens_rate_description)
+        val values = item?.optJSONArray(DikcizTokenRules.KEY_SMS)
+        val addresses = body.field(
+            label = text(R.string.dikciz_tokens_sms_label),
+            value = if (values == null) {
+                ""
+            } else {
+                (0 until values.length()).joinToString("\n") { values.getString(it) }
+            },
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE,
+            singleLine = false,
+        )
+        addresses.contentDescription = text(R.string.dikciz_tokens_sms_description)
+        addresses.minLines = 2
+        body.heading(text(R.string.dikciz_tokens_permissions))
+        val filter = body.field(label = text(R.string.dikciz_tokens_search))
+        filter.imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_EXTRACT_UI
         var advancedVisible = false
-        val advanced = button("Show command permissions") { }
-        form.addView(advanced)
-        form.addView(TextView(context).apply {
-            text = "Command grants cover the device. Shell, SDK, file writes, code, configuration and credential management can delegate owner authority."
-        })
-        val summary = TextView(context)
-        form.addView(summary)
+        val advanced = body.button(text(R.string.dikciz_tokens_show_commands), null) { }
+        body.text(text(R.string.dikciz_tokens_command_warning), muted = true)
+        val summary = body.text("")
         val chosen = item?.getJSONArray(KEY_PERMISSIONS)?.let { rows ->
             (0 until rows.length()).map(rows::getString).toSet()
         }.orEmpty()
@@ -219,7 +247,7 @@ internal class DikcizRemoteTokensSettings(
                 text = grant.title + "\n" + grant.id + "\n" + grant.description.substringBefore(" Operation scope")
                 minHeight = (48 * resources.displayMetrics.density).roundToInt()
                 isChecked = grant.id in chosen
-                form.addView(this)
+                body.add(this)
             }
         }
         checks.forEach { (id, check) ->
@@ -237,11 +265,20 @@ internal class DikcizRemoteTokensSettings(
                 val shown = query.isNotEmpty() || advancedVisible || !id.startsWith("command.") || view.isChecked
                 view.visibility = if (matches && shown) View.VISIBLE else View.GONE
             }
-            summary.text = "${checks.count { it.value.isChecked }} selected. ${checks.count { it.value.visibility == View.VISIBLE }} matching permissions."
+            summary.text = text(
+                R.string.dikciz_tokens_selection,
+                checks.count { it.value.isChecked },
+                checks.count { it.value.visibility == View.VISIBLE },
+            )
+            summary.contentDescription = summary.text
         }
         advanced.setOnClickListener {
             advancedVisible = !advancedVisible
-            advanced.text = if (advancedVisible) "Hide command permissions" else "Show command permissions"
+            val label = text(
+                if (advancedVisible) R.string.dikciz_tokens_hide_commands else R.string.dikciz_tokens_show_commands,
+            )
+            advanced.text = label
+            advanced.contentDescription = label
             applyFilter()
         }
         filter.addTextChangedListener(object : TextWatcher {
@@ -258,7 +295,7 @@ internal class DikcizRemoteTokensSettings(
                     .put(KEY_PERMISSIONS, JSONArray(checks.filterValues { it.isChecked }.keys.toList()))
                 item?.let { request.put(KEY_ID, it.getString(KEY_ID)) }
                 val rateValue = rate.text.toString().toIntOrNull()
-                    ?: throw IllegalArgumentException("Enter a whole request limit")
+                    ?: throw IllegalArgumentException(text(R.string.dikciz_tokens_whole_limit))
                 request.put(DikcizTokenRules.KEY_RATE, rateValue)
                 request.put(DikcizTokenRules.KEY_SMS, JSONArray(addresses.text.toString().lineSequence()
                     .map(String::trim).filter(String::isNotEmpty).toList()))
@@ -268,51 +305,46 @@ internal class DikcizRemoteTokensSettings(
                 val result = auth.tokenCommandFromPhone(request)
                 if (item == null) showCreated(result.getString(KEY_TOKEN)) else show()
             } catch (exception: Exception) {
-                message.text = DikcizUserErrors.message(exception, "Could not save token")
+                message.text = DikcizUserErrors.message(context.resources, exception, text(R.string.dikciz_tokens_save_failed))
             }
         }
         val views = linkedMapOf<String, View>("remote-tokens:name" to name, "remote-tokens:filter" to filter, "remote-tokens:advanced" to advanced, "remote-tokens:selection" to summary,
             "remote-tokens:expiry" to expiry, "remote-tokens:rate" to rate, "remote-tokens:sms-addresses" to addresses)
         checks.forEach { (id, view) -> views["remote-tokens:grant:$id"] = view }
-        val dialog = DikcizDialogs.builder(context).setTitle(if (item == null) "Create access token" else "Edit access token")
-            .setView(scroll(form)).setPositiveButton(if (item == null) "Create" else "Save", null)
-            .setNegativeButton("Cancel") { _, _ -> show() }.create()
-        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        showDialog(dialog) {
-            val saveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-            saveButton.setOnClickListener { save() }
-            views + ("remote-tokens:save" to saveButton)
+        val page = context.settingsPage(
+            text(if (item == null) R.string.dikciz_tokens_create_title else R.string.dikciz_tokens_edit_title),
+            body.view,
+        )
+        val cancel = UiButton.create(context, text(R.string.dikciz_dialog_cancel), UiButtonKind.Text) { show() }
+        val saveButton = UiButton.create(
+            context,
+            text(if (item == null) R.string.dikciz_tokens_create_verb else R.string.dikciz_dialog_save),
+            UiButtonKind.Filled,
+        ) { save() }
+        page.addFooterAction(cancel)
+        page.addFooterAction(saveButton)
+        // The dialog-close ID keeps meaning "back to the list".
+        showDialog(page) {
+            views + ("remote-tokens:save" to saveButton) + (DikcizHomeActivity.SEMANTIC_DIALOG_CLOSE to cancel)
         }
     }
 
     private fun showCreated(secret: String) {
-        val form = column()
-        form.addView(TextView(context).apply {
-            text = "Token created. Copy it now. The stored verifier cannot reveal this token later."
-        })
-        val copy = button("Copy token") {
+        val body = SettingsPageBody(context)
+        body.text(text(R.string.dikciz_tokens_created))
+        val copy = body.button(text(R.string.dikciz_tokens_copy), null, UiButtonKind.Filled) {
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            val clip = ClipData.newPlainText("Frecency access token", secret)
+            val clip = ClipData.newPlainText(text(R.string.dikciz_tokens_clip_label), secret)
             clip.description.extras = PersistableBundle().apply {
                 putBoolean("android.content.extra.IS_SENSITIVE", true)
             }
             clipboard.setPrimaryClip(clip)
         }
-        form.addView(copy)
-        val dialog = DikcizDialogs.builder(context).setTitle("Copy access token").setView(form)
-            .setNegativeButton("Done") { _, _ -> show() }.create()
-        showDialog(dialog) { mapOf("remote-tokens:copy" to copy) }
-    }
-
-    private fun column() = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        val padding = (16 * resources.displayMetrics.density).roundToInt()
-        setPadding(padding, 0, padding, 0)
-    }
-    private fun scroll(content: View) = ScrollView(context).apply { addView(content) }
-    private fun button(label: String, action: () -> Unit) = Button(context).apply {
-        text = label
-        contentDescription = label
-        setOnClickListener { action() }
+        val page = context.settingsPage(text(R.string.dikciz_tokens_copy_title), body.view)
+        val done = UiButton.create(context, text(R.string.dikciz_tokens_done), UiButtonKind.Text) { show() }
+        page.addFooterAction(done)
+        showDialog(page) {
+            mapOf("remote-tokens:copy" to copy, DikcizHomeActivity.SEMANTIC_DIALOG_CLOSE to done)
+        }
     }
 }

@@ -5654,7 +5654,7 @@ internal fun DikcizHomeActivity.openAutomationSystemSettings(action: String) {
     try {
         startTrackedActivity(Intent(action))
     } catch (exception: ActivityNotFoundException) {
-        DikcizMessages.show(this, DikcizUserErrors.message(exception, "Opening system settings failed"), long = true)
+        DikcizMessages.show(this, DikcizUserErrors.message(resources, exception, resources.getString(R.string.dikciz_open_system_settings_failed)), long = true)
     }
 }
 

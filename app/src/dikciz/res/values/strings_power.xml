@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- PL-7 Commit C: power pages (7.5-7.6). -->
+    <string name="dikciz_settings_page_back">Back</string>
+
+    <!-- Policy viewer -->
+    <string name="dikciz_policy_rule_deny">Block · %1$s</string>
+    <string name="dikciz_policy_rule_require">Conditions · %1$s</string>
+    <string name="dikciz_policy_rule_allow">Allow only when · %1$s</string>
+    <string name="dikciz_policy_rule_broken_title">Broken rule · %1$s</string>
+    <string name="dikciz_policy_rule_broken">This rule cannot be read, so it blocks everything until it is fixed.</string>
+    <string name="dikciz_policy_applies">Applies to %1$s</string>
+    <string name="dikciz_policy_for">For %1$s</string>
+    <string name="dikciz_policy_when">When %1$s</string>
+    <string name="dikciz_policy_needs">Needs %1$s</string>
+    <string name="dikciz_policy_reason">Reason: %1$s</string>
+    <string name="dikciz_policy_rule_off">This rule is turned off.</string>
+    <string name="dikciz_policy_target_selected">%1$s (%2$s)</string>
+    <string name="dikciz_policy_selector">%1$s is %2$s</string>
+    <string name="dikciz_policy_family">every %1$s command</string>
+    <string name="dikciz_policy_action">the automation action %1$s</string>
+    <string name="dikciz_policy_actor_everyone">everyone, you included</string>
+    <string name="dikciz_policy_actor_ids">only %1$s</string>
+    <string name="dikciz_policy_actor_kinds_and_ids">%1$s, only %2$s</string>
+    <string name="dikciz_policy_actor_owner_ui">you on this phone</string>
+    <string name="dikciz_policy_actor_owner_token">your owner token</string>
+    <string-array name="dikciz_policy_days">
+        <item>Monday</item>
+        <item>Tuesday</item>
+        <item>Wednesday</item>
+        <item>Thursday</item>
+        <item>Friday</item>
+        <item>Saturday</item>
+        <item>Sunday</item>
+    </string-array>
+    <string name="dikciz_policy_when_time">between %1$s and %2$s</string>
+    <string name="dikciz_policy_when_days">on %1$s</string>
+    <string name="dikciz_policy_when_screen_on">the screen is on</string>
+    <string name="dikciz_policy_when_screen_off">the screen is off</string>
+    <string name="dikciz_policy_when_locked">the phone is locked</string>
+    <string name="dikciz_policy_when_unlocked">the phone is unlocked</string>
+    <string name="dikciz_policy_when_in_hand">the phone is in your hand</string>
+    <string name="dikciz_policy_when_not_in_hand">the phone is not in your hand</string>
+    <string name="dikciz_policy_when_charging">the phone is charging</string>
+    <string name="dikciz_policy_when_not_charging">the phone is not charging</string>
+    <string name="dikciz_policy_when_safe_mode">Safe Mode is on</string>
+    <string name="dikciz_policy_when_not_safe_mode">Safe Mode is off</string>
+    <string name="dikciz_policy_when_mutating">the call changes something</string>
+    <string name="dikciz_policy_when_not_mutating">the call only reads</string>
+    <string name="dikciz_policy_when_battery_below">the battery is below %1$d%%</string>
+    <string name="dikciz_policy_when_battery_above">the battery is above %1$d%%</string>
+    <string name="dikciz_policy_when_foreground">the app in front is %1$s</string>
+    <string name="dikciz_policy_when_profile">the profile %1$s is active</string>
+    <string name="dikciz_policy_when_mode">the mode %1$s is active</string>
+    <string name="dikciz_policy_when_grant">the caller holds %1$s</string>
+    <string name="dikciz_policy_needs_confirmation">your approval on this phone</string>
+    <string name="dikciz_policy_needs_dry_run">a dry run first</string>
+    <string name="dikciz_policy_needs_undo">Undo kept</string>
+    <string name="dikciz_policy_needs_snapshot">a state check in the last %1$d seconds</string>
+    <string name="dikciz_policy_needs_rate_actor">at most %1$d calls per caller every %2$d seconds</string>
+    <string name="dikciz_policy_needs_rate_global">at most %1$d calls in total every %2$d seconds</string>
+    <string name="dikciz_policy_unknown_part">a condition this screen cannot name (%1$s)</string>
+    <string name="dikciz_policy_title">Policy</string>
+    <string name="dikciz_policy_intro">Rules that limit what apps, agents and tokens may do. Write them from your computer with policyUpdate.</string>
+    <string name="dikciz_policy_degraded">The policy is damaged: %1$s
+Calls that change something may be refused until it is repaired.</string>
+    <string name="dikciz_policy_emergency_on">Policy rules are OFF (emergency). No call is checked against them.</string>
+    <string name="dikciz_policy_confirmation">Confirmation required: %1$s</string>
+    <string name="dikciz_policy_opened_from_notification">%1$s (opened from notification)</string>
+    <string name="dikciz_policy_approve_once">Approve once</string>
+    <string name="dikciz_policy_deny">Deny</string>
+    <string name="dikciz_policy_confirm_failed">Policy confirmation failed</string>
+    <string name="dikciz_policy_rules_heading">Rules</string>
+    <string name="dikciz_policy_no_rules">No rules. Anything a caller is granted is allowed.</string>
+    <string name="dikciz_policy_revision">Revision %1$s</string>
+    <string name="dikciz_policy_emergency_heading">Repair</string>
+    <string name="dikciz_policy_emergency_explanation">Turns every policy rule off, to repair a bad rule. It does not stop automation: Stop all automation is under Android automation.</string>
+    <string name="dikciz_policy_reenable">Re-enable policy enforcement</string>
+    <string name="dikciz_policy_emergency_disable">Emergency disable policy</string>
+    <string name="dikciz_policy_update_failed">Policy update failed</string>
+    <string name="dikciz_state_on">On</string>
+    <string name="dikciz_state_off">Off</string>
+    <string name="dikciz_state_allowed">Allowed</string>
+    <string name="dikciz_state_permission_missing">Permission missing</string>
+    <string name="dikciz_state_broken">Broken record</string>
+    <string name="dikciz_state_not_set_up">Not set up</string>
+    <string name="dikciz_stop_all_heading">Stop</string>
+    <string name="dikciz_stop_all">Stop all automation</string>
+    <string name="dikciz_stop_all_explanation">Refuses every remote app, agent and token at once. Tokens are kept. Work that already started may finish.</string>
+    <string name="dikciz_stop_all_stopped">Remote access is stopped. Every remote caller is refused and tokens are kept. To start again, open Remote access and turn it on.</string>
+    <string name="dikciz_stop_all_nothing">Remote access is already off. There is nothing to stop.</string>
+    <string name="dikciz_stop_all_done">Remote access is stopped. Turn it on again when you want it back.</string>
+    <string name="dikciz_access_full_setup_subtitle">Walk through every Android access Frecency can use</string>
+    <string name="dikciz_access_remote_heading">Remote access</string>
+    <string name="dikciz_lifecycle_title">Token lifecycle</string>
+    <string name="dikciz_access_lifecycle_subtitle">Expiry, rotation and listener health</string>
+    <string name="dikciz_access_allowed_heading">What may be done</string>
+    <string name="dikciz_bridges_title">Bridges</string>
+    <string name="dikciz_access_bridges_subtitle">%1$d of %2$d on</string>
+    <string name="dikciz_privileged_title">Accessibility, notifications &amp; Shizuku</string>
+    <string name="dikciz_access_privileged_subtitle">Accessibility %1$s · Notifications %2$s · Shizuku %3$s</string>
+    <string name="dikciz_data_surface_title">Data surface</string>
+    <string name="dikciz_access_data_subtitle">What widgets and agents may read</string>
+    <string name="dikciz_access_android_heading">Android permissions</string>
+    <string name="dikciz_access_app_settings_subtitle">Permissions Android keeps for Frecency</string>
+    <string name="dikciz_tokens_manage">Manage access tokens</string>
+    <string name="dikciz_tokens_manage_subtitle">Named tokens and what each may do</string>
+    <string name="dikciz_remove_heading">Remove or reset</string>
+    <string name="dikciz_remote_auth_clear_title">Clear the remote password?</string>
+    <string name="dikciz_remote_auth_clear_message">Gone: the remote password. Forwarded local connections will then be open without a password.
+
+Stays: your home, settings, policy and bridges. Access tokens must be revoked first.</string>
+    <string name="dikciz_widget_manager_row">%1$s [%2$s]</string>
+    <string name="dikciz_tsnet_not_built">Tailnet node is not included in this build.</string>
+    <string name="dikciz_tsnet_status_enabled">Enabled: %1$s</string>
+    <string name="dikciz_tsnet_status_enrolled">Enrolled: %1$s</string>
+    <string name="dikciz_tsnet_status_running">Running: %1$s</string>
+    <string name="dikciz_tsnet_status_hostname">Hostname: %1$s</string>
+    <string name="dikciz_tsnet_status_address">Address: %1$s</string>
+    <string name="dikciz_tsnet_status_certificate">Certificate ready: %1$s</string>
+    <string name="dikciz_tsnet_status_error">Last error: %1$s</string>
+    <string name="dikciz_yes">yes</string>
+    <string name="dikciz_no">no</string>
+    <string name="dikciz_consent_unknown_widget">(unknown widget)</string>
+    <string name="dikciz_consent_current">%1$s (current)</string>
+    <string name="dikciz_consent_stale">%1$s (stale: widget changed, re-consent needed)</string>
+    <string name="dikciz_consent_line">%1$s — %2$s</string>
+    <plurals name="dikciz_policy_rule_count">
+        <item quantity="one">%d rule</item>
+        <item quantity="other">%d rules</item>
+    </plurals>
+</resources>

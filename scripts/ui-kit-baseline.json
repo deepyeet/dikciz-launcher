@@ -1,10 +1,10 @@
 {
   "counts": {
-    "alertDialogs": 112,
-    "buttons": 60,
+    "alertDialogs": 90,
+    "buttons": 28,
     "colours": 30,
-    "fixedEnglish": 93,
-    "textSizes": 24,
+    "fixedEnglish": 0,
+    "textSizes": 20,
     "toasts": 2
   },
   "toastAllowlist": {

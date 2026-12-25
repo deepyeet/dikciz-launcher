@@ -1,10 +1,15 @@
 package org.fossify.home.dikciz
 
+import org.fossify.home.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
 /**
  * 0.92.0: Google Play Termux strips the RUN_COMMAND API (no
@@ -14,7 +19,12 @@ import org.junit.Test
  * classifier, status detail, run error and Bridges checklist
  * must name the variant switch instead of grant advice.
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class DikcizTermuxVariantTest {
+
+    private val resources
+        get() = RuntimeEnvironment.getApplication().resources
 
     @Test
     fun googlePlayBuildHasNoRunCommandApi() {
@@ -129,6 +139,7 @@ class DikcizTermuxVariantTest {
             servicePresent = false,
         )
         val row = DikcizBridgeUx.row(
+            resources,
             DikcizBridgeUx.Input(
                 termuxEnabled = true,
                 termuxInstalled = true,
@@ -152,7 +163,7 @@ class DikcizTermuxVariantTest {
         )
         // Checklist: API line Missing with the reason; no
         // futile permission-grant line or route text.
-        val checklist = row.checklistText()
+        val checklist = row.checklistText(resources)
         assertTrue(
             checklist.contains(
                 "Missing: Termux build with RUN_COMMAND API",
@@ -167,7 +178,7 @@ class DikcizTermuxVariantTest {
         assertFalse(checklist.contains("pm grant"))
         assertFalse(
             checklist.contains(
-                DikcizBridgeUx.TERMUX_PERMISSION_ROUTE,
+                resources.getString(R.string.dikciz_termux_permission_route),
             ),
         )
     }
@@ -175,6 +186,7 @@ class DikcizTermuxVariantTest {
     @Test
     fun apiPresentKeepsExistingGrantFlow() {
         val ungranted = DikcizBridgeUx.row(
+            resources,
             DikcizBridgeUx.Input(
                 termuxEnabled = true,
                 termuxInstalled = true,
@@ -190,16 +202,17 @@ class DikcizTermuxVariantTest {
                 .contains("cannot grant it from its own UI"),
         )
         assertTrue(
-            ungranted.checklistText().contains(
+            ungranted.checklistText(resources).contains(
                 "Done: Termux build with RUN_COMMAND API",
             ),
         )
         assertTrue(
-            ungranted.checklistText().contains(
+            ungranted.checklistText(resources).contains(
                 "Missing: RUN_COMMAND permission granted",
             ),
         )
         val ready = DikcizBridgeUx.row(
+            resources,
             DikcizBridgeUx.Input(
                 termuxEnabled = true,
                 termuxInstalled = true,

@@ -1040,6 +1040,21 @@ internal fun Context.chromeShortcutLabel(shortcut: DikcizChromeShortcut): String
     }
 }
 
+/** 7.6: removing a button is one tap, so it always offers Undo. */
+internal fun DikcizHomeActivity.removeChromeShortcutWithUndo(index: Int) {
+    val before = homeConfiguration?.chrome?.chromeShortcuts.orEmpty()
+    val removed = before.getOrNull(index) ?: return
+    val label = chromeShortcutLabel(removed)
+    saveChromeShortcuts(before.filterIndexed { i, _ -> i != index })
+    DikcizMessages.showUndo(
+        this,
+        getString(R.string.frecency_app_menu_removed, label),
+    ) {
+        saveChromeShortcuts(before)
+        settingsHostHolder?.refreshIfOpen()
+    }
+}
+
 /**
  * Rebuilt Chrome Change/Add kit sheet (PL-2 S3) and 7.4a Shortcut row editor.
  * When [focusedIndex] >= 0, includes move/remove actions for that button;
@@ -1108,7 +1123,7 @@ internal fun DikcizHomeActivity.showShortcutRowKitSheet(focusedIndex: Int? = nul
                     trailing = UiRowTrailing.Nothing,
                     destructive = true,
                     onClick = {
-                        saveChromeShortcuts(shortcuts.filterIndexed { i, _ -> i != focusedIndex })
+                        removeChromeShortcutWithUndo(focusedIndex)
                         sheetEntry?.let { host.dismiss(it) }
                         settingsHostHolder?.refreshIfOpen()
                     },
@@ -1136,7 +1151,7 @@ internal fun DikcizHomeActivity.showShortcutRowKitSheet(focusedIndex: Int? = nul
                         icon = icon,
                         trailing = UiRowTrailing.Nothing,
                         onClick = {
-                            saveChromeShortcuts(shortcuts.filterIndexed { i, _ -> i != idx })
+                            removeChromeShortcutWithUndo(idx)
                             settingsHostHolder?.refreshIfOpen()
                             render()
                         },

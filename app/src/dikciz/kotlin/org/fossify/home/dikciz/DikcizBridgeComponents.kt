@@ -107,18 +107,15 @@ internal class DikcizShareActivity : Activity() {
                 state, DikcizBridges.isCorrupt(),
             )
         ) {
-            finishWithToast(
-                "Share bridge is disabled; nothing was stored. " +
-                    "Enable it in Settings > Automation > Bridges.",
-            )
+            finishWithToast(getString(R.string.dikciz_share_disabled))
             return
         }
         if (!DikcizBridgeRateLimits.shareReceive.allow()) {
-            finishWithToast("Share refused: too many shares; try again shortly")
+            finishWithToast(getString(R.string.dikciz_share_rate))
             return
         }
         setContentView(TextView(this).apply {
-            text = "Receiving share…"
+            text = getString(R.string.dikciz_share_receiving)
             setPadding(48, 48, 48, 48)
         })
         val shareIntent = Intent(intent)
@@ -127,9 +124,7 @@ internal class DikcizShareActivity : Activity() {
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (received == null) {
-                    finishWithToast(
-                        "Share refused: bounds or type not allowed",
-                    )
+                    finishWithToast(getString(R.string.dikciz_share_bounds))
                     return@runOnUiThread
                 }
                 onReceived(received, processText, readOnly)
@@ -277,7 +272,7 @@ internal class DikcizShareActivity : Activity() {
             gravity = Gravity.TOP
         }
         layout.addView(TextView(this).apply {
-            text = "Shared to Frecency"
+            text = getString(R.string.dikciz_share_shared)
             textSize = 20f
         })
         layout.addView(TextView(this).apply {
@@ -286,11 +281,13 @@ internal class DikcizShareActivity : Activity() {
                 item.text?.let { append(it.take(2000)) }
                 if (item.streams.isNotEmpty()) {
                     append("\n\n")
-                    append(item.streams.size)
-                    append(" file(s), ")
-                    append(item.streams.sumOf { it.bytes })
-                    append(" bytes total. Files stay in Frecency's " +
-                        "private inbox until you forward or discard.")
+                    append(
+                        getString(
+                            R.string.dikciz_share_files,
+                            item.streams.size,
+                            item.streams.sumOf { it.bytes },
+                        ),
+                    )
                 }
             }
         })
@@ -314,7 +311,7 @@ internal class DikcizShareActivity : Activity() {
             )
         for ((destination, ranking) in rankedDestinations) {
             layout.addView(Button(this).apply {
-                text = "Send to " + destination.label +
+                text = getString(R.string.dikciz_share_send_to, destination.label) +
                     (ranking.why?.let { " — $it" } ?: "")
                 setOnClickListener {
                     // Forwarding copies streams to the retained
@@ -357,7 +354,7 @@ internal class DikcizShareActivity : Activity() {
                                 finish()
                             } else {
                                 isEnabled = true
-                                DikcizMessages.show(this@DikcizShareActivity, "Routing failed; item kept in inbox", long = true)
+                                DikcizMessages.show(this@DikcizShareActivity, getString(R.string.dikciz_share_routing_failed), long = true)
                             }
                         }
                     }.apply { isDaemon = true }.start()
@@ -365,11 +362,11 @@ internal class DikcizShareActivity : Activity() {
             })
         }
         layout.addView(Button(this).apply {
-            text = "Keep in inbox"
+            text = getString(R.string.dikciz_share_keep)
             setOnClickListener { finish() }
         })
         layout.addView(Button(this).apply {
-            text = "Discard"
+            text = getString(R.string.dikciz_share_discard)
             setOnClickListener {
                 DikcizShareInbox.remove(this@DikcizShareActivity, item.id)
                 finish()
@@ -495,11 +492,11 @@ internal object DikcizAskMuse {
         if (!manager.areNotificationsEnabled()) return false
         manager.createNotificationChannel(
             android.app.NotificationChannel(
-                CHANNEL_ID, "Ask Muse",
+                CHANNEL_ID, context.getString(R.string.dikciz_muse_ask_title),
                 android.app.NotificationManager.IMPORTANCE_LOW,
             ).apply {
                 description =
-                    "Type or dictate a question for Muse"
+                    context.getString(R.string.dikciz_muse_channel_description)
                 setShowBadge(false)
             },
         )
@@ -513,22 +510,22 @@ internal object DikcizAskMuse {
             )
         val remoteInput = android.app.RemoteInput.Builder(
             REMOTE_INPUT_KEY,
-        ).setLabel("Ask Muse").build()
+        ).setLabel(context.getString(R.string.dikciz_muse_ask_title)).build()
         val replyAction = android.app.Notification.Action.Builder(
-            null, "Ask", pending(ACTION_REPLY, 1),
+            null, context.getString(R.string.dikciz_muse_action_ask), pending(ACTION_REPLY, 1),
         ).addRemoteInput(remoteInput).build()
         val dictateAction = android.app.Notification.Action.Builder(
-            null, "Dictate", pending(ACTION_DICTATE, 2),
+            null, context.getString(R.string.dikciz_muse_action_dictate), pending(ACTION_DICTATE, 2),
         ).build()
         val openAction = android.app.Notification.Action.Builder(
-            null, "Open Muse", pending(ACTION_OPEN, 3),
+            null, context.getString(R.string.dikciz_muse_action_open), pending(ACTION_OPEN, 3),
         ).build()
         val notification = android.app.Notification.Builder(
             context, CHANNEL_ID,
         )
             .setSmallIcon(R.mipmap.dikciz_launcher_icon)
-            .setContentTitle("Ask Muse")
-            .setContentText("Type or dictate; sent to Muse, not stored")
+            .setContentTitle(context.getString(R.string.dikciz_muse_ask_title))
+            .setContentText(context.getString(R.string.dikciz_muse_notification_text))
             .setContentIntent(pending(ACTION_OPEN, 3))
             .addAction(replyAction)
             .addAction(dictateAction)
@@ -566,11 +563,11 @@ internal class DikcizAskMuseReceiver : BroadcastReceiver() {
                         requireBridge = true, actor = actor,
                     )
                 }.isSuccess
-                DikcizMessages.show(context, if (opened) {
-                        "Sent to Muse"
+                DikcizMessages.show(context, context.getString(if (opened) {
+                        R.string.dikciz_muse_sent
                     } else {
-                        "Muse bridge is off or Muse is unavailable"
-                    })
+                        R.string.dikciz_muse_unavailable
+                    }))
                 // Refresh so the reply field clears for the next ask.
                 if (opened) DikcizAskMuse.post(context)
             }
@@ -612,7 +609,7 @@ internal class DikcizDictationActivity : Activity() {
             )
             putExtra(
                 android.speech.RecognizerIntent.EXTRA_PROMPT,
-                "Ask Muse",
+                getString(R.string.dikciz_muse_ask_title),
             )
             putExtra(
                 android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 1,
@@ -623,7 +620,7 @@ internal class DikcizDictationActivity : Activity() {
                 .isNotEmpty()
         }.getOrDefault(false)
         if (!available) {
-            DikcizMessages.show(this, "No speech recognizer on this device; opening Muse", long = true)
+            DikcizMessages.show(this, getString(R.string.dikciz_muse_no_recognizer), long = true)
             openMuseFallback()
             finish()
             return
@@ -667,7 +664,7 @@ internal class DikcizDictationActivity : Activity() {
             )
         }.isSuccess
         if (!opened) {
-            DikcizMessages.show(this, "Muse bridge is off or Muse is unavailable", long = true)
+            DikcizMessages.show(this, getString(R.string.dikciz_muse_unavailable), long = true)
         }
         finish()
     }

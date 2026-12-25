@@ -1,6 +1,8 @@
 package org.fossify.home.dikciz
 
 import android.content.ActivityNotFoundException
+import android.content.res.Resources
+import org.fossify.home.R
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
@@ -41,80 +43,76 @@ internal data class UserErrorMessage(
 )
 
 internal object DikcizUserErrors {
-    fun twoLayer(error: Throwable?, fallback: String): UserErrorMessage {
+    fun twoLayer(resources: Resources, error: Throwable?, fallback: String): UserErrorMessage {
         val technical = when {
             error == null -> fallback
             error.message.isNullOrBlank() -> error::class.java.name
             else -> error::class.java.simpleName + ": " + error.message
         }
+        fun layer(headline: String, next: Int) = UserErrorMessage(
+            headline = headline,
+            nextStep = resources.getString(next),
+            technicalDetail = technical,
+        )
         return when (error) {
-            is HomeConfigException -> UserErrorMessage(
-                headline = "Frecency could not load your home configuration.",
-                nextStep = "Fix the configuration file, restore a backup, " +
-                    "or start in Safe Mode. Frecency reloads automatically " +
-                    "when the file changes.",
-                technicalDetail = technical,
+            is HomeConfigException -> layer(
+                resources.getString(R.string.dikciz_error_config_headline),
+                R.string.dikciz_error_config_next,
             )
-            is SecurityException -> UserErrorMessage(
-                headline = "$fallback: Android denied the permission this needs.",
-                nextStep = "Grant it in Android Settings, then try again.",
-                technicalDetail = technical,
+            is SecurityException -> layer(
+                resources.getString(R.string.dikciz_error_denied, fallback),
+                R.string.dikciz_error_denied_next,
             )
-            is IOException -> UserErrorMessage(
-                headline = "$fallback: storage or network I/O failed.",
-                nextStep = "Check free space and the connection, then try again.",
-                technicalDetail = technical,
+            is IOException -> layer(
+                resources.getString(R.string.dikciz_error_io, fallback),
+                R.string.dikciz_error_io_next,
             )
-            else -> UserErrorMessage(
-                headline = if (fallback.endsWith(".")) fallback else "$fallback.",
-                nextStep = "Try again; if it persists, copy diagnostics " +
-                    "and share them with the report.",
-                technicalDetail = technical,
+            else -> layer(
+                sentence(resources, fallback),
+                R.string.dikciz_error_diagnostics_next,
             )
         }
     }
 
-    fun map(error: Throwable?, fallback: String): DikcizUserError {
+    fun map(resources: Resources, error: Throwable?, fallback: String): DikcizUserError {
         if (error == null) return DikcizUserError(fallback)
+        fun named(headline: Int, next: Int? = null) = DikcizUserError(
+            resources.getString(headline, fallback),
+            next?.let(resources::getString),
+        )
         return when (error) {
             is HomeConfigException, is DikcizAutomationRequestException,
             is DikcizUndoException ->
                 DikcizUserError(
                     error.message?.takeIf { it.isNotBlank() } ?: fallback,
                 )
-            is ActivityNotFoundException -> DikcizUserError(
-                "$fallback: that screen is not available on this device.",
+            is ActivityNotFoundException -> named(R.string.dikciz_error_no_screen)
+            is SecurityException ->
+                named(R.string.dikciz_error_denied, R.string.dikciz_error_denied_next)
+            is UnknownHostException -> named(
+                R.string.dikciz_error_unknown_host,
+                R.string.dikciz_error_unknown_host_next,
             )
-            is SecurityException -> DikcizUserError(
-                "$fallback: Android denied the permission this needs.",
-                "Grant it in Android Settings, then try again.",
-            )
-            is UnknownHostException -> DikcizUserError(
-                "$fallback: the network name could not be resolved.",
-                "Check the connection, then try again.",
-            )
-            is SocketTimeoutException -> DikcizUserError(
-                "$fallback: the operation timed out.",
-                "Try again; if it keeps timing out, check Diagnostics.",
-            )
-            is IOException -> DikcizUserError(
-                "$fallback: storage or network I/O failed.",
-                "Check free space and the connection, then try again.",
-            )
+            is SocketTimeoutException ->
+                named(R.string.dikciz_error_timeout, R.string.dikciz_error_timeout_next)
+            is IOException -> named(R.string.dikciz_error_io, R.string.dikciz_error_io_next)
             is IllegalArgumentException, is IllegalStateException ->
-                DikcizUserError(
-                    "$fallback: the current state does not allow this.",
-                    "Reopen this screen and try again; if it persists, "
-                    + "copy a bundle from Diagnostics.",
-                )
+                named(R.string.dikciz_error_state, R.string.dikciz_error_state_next)
             else -> DikcizUserError(
-                "$fallback.",
-                "Try again; if it persists, copy a bundle from Diagnostics.",
+                sentence(resources, fallback),
+                resources.getString(R.string.dikciz_error_bundle_next),
             )
         }
     }
 
+    private fun sentence(resources: Resources, fallback: String): String =
+        if (fallback.endsWith(".")) {
+            fallback
+        } else {
+            resources.getString(R.string.dikciz_error_sentence, fallback)
+        }
+
     /** Convenience for toast/status sites: mapped one-liner. */
-    fun message(error: Throwable?, fallback: String): String =
-        map(error, fallback).render()
+    fun message(resources: Resources, error: Throwable?, fallback: String): String =
+        map(resources, error, fallback).render()
 }

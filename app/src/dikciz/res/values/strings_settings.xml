@@ -8,7 +8,7 @@
     <string name="dikciz_settings_screen_search_subtitle">Suggestions, ranking and what Frecency learned</string>
     <string name="dikciz_settings_screen_appearance">Appearance</string>
     <string name="dikciz_settings_screen_appearance_subtitle">Themes, labels and widget style</string>
-    <string name="dikciz_settings_screen_gestures_dock">Gestures and dock</string>
+    <string name="dikciz_settings_screen_gestures_dock">Gestures and taskbar</string>
     <string name="dikciz_settings_screen_gestures_dock_subtitle">Swipes and taskbar</string>
     <string name="dikciz_settings_screen_apps">Apps</string>
     <string name="dikciz_settings_screen_apps_subtitle">Hidden and archived apps</string>
@@ -66,7 +66,7 @@
     <string name="dikciz_settings_haptics">Vibration</string>
     <string name="dikciz_settings_haptics_subtitle">Small vibrations for menus, drags and switches</string>
     <string name="dikciz_settings_section_gestures">Gestures</string>
-    <string name="dikciz_settings_section_dock">Dock and taskbar</string>
+    <string name="dikciz_settings_section_dock">Taskbar</string>
     <string name="dikciz_settings_section_apps">Apps</string>
     <string name="dikciz_settings_section_backup">Backup</string>
     <string name="dikciz_settings_section_automation">Automation</string>
@@ -135,14 +135,14 @@
     <string name="dikciz_settings_power_intro">Automation and power tools. Changes here can grant access to this phone; most rows ask first or need a real touch.</string>
     <!-- P3a-T4 consumer screens -->
     <string name="dikciz_settings_section_behaviour">Behaviour</string>
-    <string name="dikciz_settings_group_auto_sort">Sort groups by use</string>
-    <string name="dikciz_settings_group_auto_sort_subtitle">Group members reorder by frecency and prediction</string>
+    <string name="dikciz_settings_group_auto_sort">Sort folders by use</string>
+    <string name="dikciz_settings_group_auto_sort_subtitle">Apps in folders reorder by frecency and prediction</string>
     <string name="dikciz_settings_calendar_chip">Next calendar event</string>
     <string name="dikciz_settings_calendar_chip_subtitle">Show a chip for the next event (needs calendar access)</string>
     <string name="dikciz_settings_unlock_page">Page on unlock</string>
     <string name="dikciz_settings_unlock_page_subtitle">Open a chosen page when the phone unlocks</string>
     <string name="dikciz_settings_suggestions">Next-app suggestions</string>
-    <string name="dikciz_settings_suggestions_subtitle">Suggest the likely next app on Home and in the drawer</string>
+    <string name="dikciz_settings_suggestions_subtitle">Suggest the likely next app on Home and in the app list</string>
     <string name="dikciz_settings_provider_ranking">Search provider ranking</string>
     <string name="dikciz_settings_provider_ranking_subtitle">Let the kind of search promote matching providers</string>
     <string name="dikciz_settings_negative_signals">Corrections count</string>
@@ -189,12 +189,12 @@
     <string name="dikciz_settings_gesture_action_app">Launch an app</string>
     <string name="dikciz_settings_gesture_action_dnd">Toggle Do Not Disturb</string>
     <string name="dikciz_settings_gesture_action_mode">Activate a mode</string>
-    <string name="dikciz_settings_dock_count">Dock apps</string>
-    <string name="dikciz_settings_dock_count_subtitle">%1$d apps in the dock row</string>
-    <string name="dikciz_settings_dock_labels">Dock labels</string>
+    <string name="dikciz_settings_dock_count">Taskbar apps</string>
+    <string name="dikciz_settings_dock_count_subtitle">%1$d apps in the taskbar</string>
+    <string name="dikciz_settings_dock_labels">Taskbar labels</string>
     <string name="dikciz_settings_dock_labels_subtitle">Text labels under bottom shortcut icons</string>
     <string name="dikciz_settings_dock_variable_slot">Prediction slot</string>
-    <string name="dikciz_settings_dock_variable_slot_subtitle">One dock slot shows the predicted next app (Frecency dock)</string>
+    <string name="dikciz_settings_dock_variable_slot_subtitle">One taskbar slot shows the predicted next app (Frecency taskbar)</string>
     <string name="dikciz_settings_undo">Undo last Home change</string>
     <string name="dikciz_settings_undo_subtitle">Restore the Home layout from before the last change</string>
     <string name="dikciz_settings_undo_none">Nothing to undo</string>
@@ -218,7 +218,7 @@
     <string name="dikciz_settings_theme_unreadable_item">%1$s — %2$s</string>
     <string name="dikciz_settings_dock_count_fit_note">%1$d fit on this screen</string>
     <string name="dikciz_settings_dock_count_unit">apps</string>
-    <string name="dikciz_settings_dock_height">Dock height</string>
+    <string name="dikciz_settings_dock_height">Taskbar height</string>
     <string name="dikciz_settings_dock_height_subtitle">Height of the taskbar row at the bottom of Home</string>
     <string name="dikciz_settings_dock_height_value">%1$d dp</string>
     <string name="dikciz_settings_shortcut_row">Shortcut row</string>
@@ -256,7 +256,7 @@
     <string name="dikciz_settings_search_providers_subtitle">Choose which sources appear when searching</string>
     <string name="dikciz_settings_search_providers_count">%1$d on</string>
     <string name="dikciz_settings_categories">Categories</string>
-    <string name="dikciz_settings_categories_subtitle">Organise apps into filterable groups</string>
+    <string name="dikciz_settings_categories_subtitle">Organise apps into filterable categories</string>
     <string name="dikciz_settings_categories_count">%1$d categories</string>
     <string name="dikciz_settings_categories_empty">No categories yet</string>
     <string name="dikciz_settings_categories_new">New category</string>

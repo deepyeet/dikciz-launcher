@@ -195,15 +195,15 @@ class DikcizColdReachabilityIntegrationTest {
     fun mcpRecoveryDialogIsThreeChoiceAndHealthyPauseUnchanged() {
         val text = activitySource()
         assertTrue("DikcizToggleLogic.mcpNeedsRecovery(" in text)
-        assertTrue(".setTitle(\"MCP listener issue\")" in text)
+        assertTrue(".setTitle(R.string.dikciz_mcp_issue_title)" in text)
         assertTrue(
-            ".setPositiveButton(\"Restart listeners\")" in text,
+            ".setPositiveButton(R.string.dikciz_mcp_restart)" in text,
         )
         assertTrue("controller.restartMcpListeners()" in text)
-        assertTrue(".setNeutralButton(\"Pause MCP\")" in text)
-        assertTrue(".setNegativeButton(\"Cancel\", null)" in text)
+        assertTrue(".setNeutralButton(R.string.dikciz_mcp_pause)" in text)
+        assertTrue(".setNegativeButton(R.string.dikciz_dialog_cancel, null)" in text)
         // Healthy enabled MCP keeps the exact pause confirm.
-        assertTrue("\"Pause MCP?\"" in text)
+        assertTrue("R.string.dikciz_mcp_pause_title" in text)
     }
 
     @Test

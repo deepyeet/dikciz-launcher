@@ -503,6 +503,136 @@ flow_pl6_picker_folder_resize() {
   home
 }
 
+# PL-7: settings root, search and tap a result, theme
+# preview / Back / Use, a choice sheet, a gesture row, power
+# pages, the delete question, Stop all and the style editor.
+# The app is restarted for each section: the keyboard stays
+# up after leaving the settings search.
+open_settings() {
+  adb shell am force-stop "$PKG"
+  sleep 1
+  adb shell input keyevent HOME || true
+  sleep 1
+  adb shell am start -a android.intent.action.APPLICATION_PREFERENCES \
+    -n "$PKG/$ACTIVITY" >/dev/null
+  sleep 3
+}
+back() {
+  adb shell input keyevent BACK
+  sleep 1
+}
+# Scroll the open page until $1 is on screen.
+reveal() {
+  for _ in 1 2 3 4 5 6 7 8; do
+    [ -n "$(find_text "$1")" ] && return 0
+    adb shell input swipe "$cx" $((H * 75 / 100)) "$cx" $((H * 35 / 100)) 400
+    sleep 1
+  done
+  echo "reveal: no element containing '$1'" >&2
+}
+step() {
+  reveal "$1"
+  tap_text "$1"
+  sleep 2
+}
+# Rows that need a real finger refuse "adb shell input"
+# (a virtual device). The emulator console drives the
+# emulator's own touchscreen instead.
+finger_step() {
+  reveal "$1"
+  coords="$(find_text "$1")"
+  if [ -z "$coords" ]; then return 0; fi
+  # shellcheck disable=SC2086
+  adb emu event mouse $coords 0 1 >/dev/null
+  sleep 0.1
+  # shellcheck disable=SC2086
+  adb emu event mouse $coords 0 0 >/dev/null
+  sleep 2
+}
+# The theme sheet's Use button is below its tiles.
+sheet_bottom() {
+  for _ in 1 2 3; do
+    adb shell input swipe "$cx" $((H * 80 / 100)) "$cx" $((H * 30 / 100)) 300
+    sleep 1
+  done
+}
+flow_pl7_settings() {
+  adb logcat -b crash -c || true
+  # Gboard's one-time stylus tutorial covers typed searches.
+  adb shell settings put secure stylus_handwriting_enabled 0 || true
+  flow_first_start
+  open_settings
+  still 16a-settings-root
+  step "Search settings"
+  adb shell input text "taskbar"
+  sleep 3
+  still 16b-search
+  # No scrolling here: a swipe over the keyboard types.
+  tap_text "Taskbar mode"
+  sleep 2
+  still 16c-search-result
+  open_settings
+  step "Appearance"
+  still 16d-appearance
+  step "Themes"
+  still 16e-themes
+  # The kept theme outlives "pm clear" (shared storage), so
+  # preview whichever of two themes is not current.
+  other="Apply theme Light"
+  [ -n "$(find_text "$other")" ] || other="Apply theme Slate"
+  step "$other"
+  still 16f-theme-preview
+  back
+  still 16g-theme-back
+  step "Themes"
+  step "$other"
+  sheet_bottom
+  still 16h-theme-use-button
+  tap_text "Use"
+  sleep 2
+  still 16i-theme-used
+  step "Light or dark"
+  still 16j-choice-sheet
+  step "Dark"
+  still 16k-choice-applied
+  open_settings
+  step "Gestures and taskbar"
+  still 16l-gestures
+  step "Swipe up"
+  still 16m-gesture-sheet
+  open_settings
+  step "Power and automation"
+  still 16n-power
+  step "Token lifecycle"
+  reveal "Prune expired tokens"
+  still 16r-lifecycle
+  finger_step "Prune expired tokens"
+  still 16s-danger-dialog
+  tap_text "Cancel"
+  sleep 2
+  still 16t-danger-cancelled
+  open_settings
+  step "Power and automation"
+  step "Access, Device permissions"
+  still 16p-access
+  step "Bridges, "
+  still 16q-bridges
+  open_settings
+  step "Power and automation"
+  step "Access, Device permissions"
+  reveal "Stop all automation"
+  still 16u-stop-all
+  finger_step "Stop all automation"
+  still 16v-stopped
+  open_settings
+  step "Appearance"
+  step "New widget default appearance"
+  still 16w-style-editor
+  step "Choose Color"
+  still 16x-style-palette
+  adb shell input keyevent HOME || true
+}
+
 flow 01-hold-drag flow_hold_drag
 flow 02-drawer-open-close flow_drawer_open_close
 flow 03-type-start flow_type_start
@@ -518,6 +648,7 @@ flow 12-free-space-menu flow_free_space_menu
 flow 13-finger-drag flow_finger_drag
 flow 14-keys-chips flow_keys_chips
 flow 15-pl6-picker-folder-resize flow_pl6_picker_folder_resize
+flow 16-pl7-settings flow_pl7_settings
 
 adb logcat -d -b crash >"$OUT/crash.log" || true
 echo "crash log lines: $(grep -c . "$OUT/crash.log" || true)"

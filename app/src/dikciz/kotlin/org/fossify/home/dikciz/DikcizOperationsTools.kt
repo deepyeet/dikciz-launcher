@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz
 
+import org.fossify.home.R
 import kotlin.math.roundToInt
 import android.app.Activity
 import android.app.AlertDialog
@@ -33,24 +34,24 @@ internal class DikcizOperationsTools(
                 handler.post { if (!activity.isFinishing && !activity.isDestroyed) done(result) }
             } catch (exception: Exception) {
                 android.util.Log.w("DikcizOperations", "Tools request failed: " + exception.javaClass.simpleName)
-                handler.post { status.text = DikcizUserErrors.message(exception, "Request failed") }
+                handler.post { status.text = DikcizUserErrors.message(activity.resources, exception, activity.getString(R.string.dikciz_request_failed)) }
             }
         }
     }
 
     fun renderHistory(result: JSONObject, older: () -> Unit, newer: () -> Unit) {
-        status.text = "${result.getInt("total")} records. Seven days, up to ${result.getInt("maximumRecords")}."
-        content.addView(label("Tap an event to see its widget deliveries and commands. Event payloads have separate retention limits."))
+        status.text = activity.getString(R.string.dikciz_ops_history_count, result.getInt("total"), result.getInt("maximumRecords"))
+        content.addView(label(activity.getString(R.string.dikciz_ops_history_hint)))
         val rows = result.getJSONArray("items")
-        if (rows.length() == 0) content.addView(label("No records match. Choose another filter or return to newer records."))
+        if (rows.length() == 0) content.addView(label(activity.getString(R.string.dikciz_ops_no_records)))
         for (index in 0 until rows.length()) {
             val row = rows.getJSONObject(index)
             content.addView(button(row.getString("name") + "\n" + row.getString("kind") + " · " + row.getString("outcome") + "\n" +
                 java.text.DateFormat.getDateTimeInstance().format(java.util.Date(row.getLong("startedAt"))), "operations:history:row:${row.getString("id")}") { detail(row) })
         }
         val navigation = LinearLayout(activity)
-        navigation.addView(button("Newer", "operations:history:newer", newer).apply { isEnabled = result.getInt("offset") > 0 }, LinearLayout.LayoutParams(0, -2, 1f))
-        navigation.addView(button("Older", "operations:history:older", older).apply { isEnabled = result.getBoolean("hasMore") }, LinearLayout.LayoutParams(0, -2, 1f))
+        navigation.addView(button(activity.getString(R.string.dikciz_ops_newer), "operations:history:newer", newer).apply { isEnabled = result.getInt("offset") > 0 }, LinearLayout.LayoutParams(0, -2, 1f))
+        navigation.addView(button(activity.getString(R.string.dikciz_ops_older), "operations:history:older", older).apply { isEnabled = result.getBoolean("hasMore") }, LinearLayout.LayoutParams(0, -2, 1f))
         content.addView(navigation)
     }
 
@@ -60,24 +61,27 @@ internal class DikcizOperationsTools(
             val items = trace.getJSONArray("items")
             fun describe(item: JSONObject): String = listOfNotNull(
                 "${item.getString("kind")}: ${item.getString("name")}", item.getString("outcome"),
-                if (item.isNull("trigger")) null else "Trigger: ${item.getString("trigger")}",
-                if (item.isNull("code")) null else "Code: ${item.getString("code")}",
+                if (item.isNull("trigger")) null else activity.getString(R.string.dikciz_ops_trigger, item.getString("trigger")),
+                if (item.isNull("code")) null else activity.getString(R.string.dikciz_ops_code, item.getString("code")),
             ).joinToString("\n")
-            val message = "Selected record\n" + describe(row) + "\n\nTrace ${row.getString("traceId")}\nRecords ${offset + 1} to ${offset + items.length()} of ${trace.getInt("total")}\n\n" +
+            val message = activity.getString(
+                R.string.dikciz_ops_trace,
+                describe(row), row.getString("traceId"), offset + 1, offset + items.length(), trace.getInt("total"),
+            ) + "\n\n" +
                 (0 until items.length()).reversed().joinToString("\n\n") { describe(items.getJSONObject(it)) }
             val navigation = LinearLayout(activity)
-            navigation.addView(button("Newer", "operations:trace:newer") {
+            navigation.addView(button(activity.getString(R.string.dikciz_ops_newer), "operations:trace:newer") {
                 showing?.dismiss(); detail(row, (offset - TRACE_PAGE_SIZE).coerceAtLeast(0))
             }.apply { isEnabled = offset > 0 }, LinearLayout.LayoutParams(0, -2, 1f))
-            navigation.addView(button("Older", "operations:trace:older") {
+            navigation.addView(button(activity.getString(R.string.dikciz_ops_older), "operations:trace:older") {
                 showing?.dismiss(); detail(row, offset + TRACE_PAGE_SIZE)
             }.apply { isEnabled = trace.getBoolean("hasMore") }, LinearLayout.LayoutParams(0, -2, 1f))
             val builder = DikcizDialogs.builder(activity).setTitle(row.getString("name")).setMessage(message)
-                .setView(navigation).setNegativeButton("Close", null)
+                .setView(navigation).setNegativeButton(R.string.dikciz_dialog_close, null)
             if (row.getString("kind") == "event") {
-                builder.setNeutralButton("Event payload") { _, _ ->
+                builder.setNeutralButton(R.string.dikciz_ops_payload) { _, _ ->
                     task({ command(DikcizAutomationDebugger.TYPE_EVENT, JSONObject().put("recordId", row.getString("id"))) }) {
-                        DikcizDialogs.builder(activity).setTitle("Retained event").setMessage(it.toString(2)).setNegativeButton("Close", null).show().also(modal)
+                        DikcizDialogs.builder(activity).setTitle(R.string.dikciz_ops_retained_event).setMessage(it.toString(2)).setNegativeButton(R.string.dikciz_dialog_close, null).show().also(modal)
                     }
                 }
             }

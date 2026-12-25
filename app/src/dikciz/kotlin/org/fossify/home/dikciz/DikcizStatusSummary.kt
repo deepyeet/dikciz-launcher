@@ -1,5 +1,7 @@
 package org.fossify.home.dikciz
 
+import android.content.res.Resources
+import org.fossify.home.R
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -10,50 +12,37 @@ import org.json.JSONObject
  * Pure JSONObject-in/String-out so the wording is unit-testable.
  */
 internal object DikcizStatusSummary {
-    private fun yesNo(value: Boolean): String = if (value) "yes" else "no"
+    private fun yesNo(resources: Resources, value: Boolean): String =
+        resources.getString(if (value) R.string.dikciz_yes else R.string.dikciz_no)
 
     /** Tsnet node status (see DikcizTsnetNode.statusJson). */
-    fun tsnet(status: JSONObject): String {
+    fun tsnet(resources: Resources, status: JSONObject): String {
         if (!status.optBoolean("compiledIn", true)) {
-            return "Tailnet node is not included in this build."
+            return resources.getString(R.string.dikciz_tsnet_not_built)
         }
         return buildString {
-            appendLine("Enabled: ${yesNo(status.optBoolean("enabled"))}")
-            appendLine("Enrolled: ${yesNo(status.optBoolean("enrolled"))}")
-            appendLine("Running: ${yesNo(status.optBoolean("running"))}")
+            fun line(id: Int, value: String) {
+                appendLine(resources.getString(id, value))
+            }
+            line(R.string.dikciz_tsnet_status_enabled, yesNo(resources, status.optBoolean("enabled")))
+            line(R.string.dikciz_tsnet_status_enrolled, yesNo(resources, status.optBoolean("enrolled")))
+            line(R.string.dikciz_tsnet_status_running, yesNo(resources, status.optBoolean("running")))
             status.optString("hostname").takeIf { it.isNotBlank() }?.let {
-                appendLine("Hostname: $it")
+                line(R.string.dikciz_tsnet_status_hostname, it)
             }
             status.optString("fqdn").takeIf { it.isNotBlank() }?.let {
-                appendLine("Address: $it")
+                line(R.string.dikciz_tsnet_status_address, it)
             }
             if (status.has("certReady")) {
-                appendLine(
-                    "Certificate ready: ${yesNo(status.optBoolean("certReady"))}",
+                line(
+                    R.string.dikciz_tsnet_status_certificate,
+                    yesNo(resources, status.optBoolean("certReady")),
                 )
             }
             status.optString("lastError").takeIf { it.isNotBlank() }?.let {
-                appendLine("Last error: $it")
+                line(R.string.dikciz_tsnet_status_error, it)
             }
         }.trimEnd()
-    }
-
-    /** Policy status header (see DikcizPolicy.policyGet). */
-    fun policy(state: JSONObject): String = buildString {
-        append("Rules: ").append(state.optInt("ruleCount"))
-        state.optString("revision").takeIf { it.isNotBlank() }?.let {
-            append("\nRevision: ").append(it)
-        }
-        if (state.optBoolean("emergencyDisabled")) {
-            append("\nEmergency disable is ON: policy is not enforced.")
-        }
-        if (state.optBoolean("degraded")) {
-            append("\nPolicy is degraded")
-            state.optString("degradedReason")
-                .takeIf { it.isNotBlank() }
-                ?.let { append(": ").append(it) }
-            append("\nMutating calls may be denied until repaired.")
-        }
     }
 
     /**
@@ -61,25 +50,29 @@ internal object DikcizStatusSummary {
      * consent still matches the widget's current source. The
      * source hash itself is never shown.
      */
-    fun consentLines(consents: JSONArray): List<String> =
+    fun consentLines(resources: Resources, consents: JSONArray): List<String> =
         (0 until consents.length()).mapNotNull { index ->
             val row = consents.optJSONObject(index) ?: return@mapNotNull null
             val address = row.optString("widgetAddress")
             val kind = row.optString("kind")
             if (address.isBlank() && kind.isBlank()) return@mapNotNull null
-            buildString {
-                append(address.ifBlank { "(unknown widget)" })
-                if (kind.isNotBlank()) append(" — ").append(kind)
-                if (row.has("current")) {
-                    append(
-                        if (row.optBoolean("current")) {
-                            " (current)"
-                        } else {
-                            " (stale: widget changed, re-consent needed)"
-                        },
-                    )
-                }
+            val widget = address.ifBlank {
+                resources.getString(R.string.dikciz_consent_unknown_widget)
             }
+            val line = if (kind.isBlank()) {
+                widget
+            } else {
+                resources.getString(R.string.dikciz_consent_line, widget, kind)
+            }
+            if (!row.has("current")) return@mapNotNull line
+            resources.getString(
+                if (row.optBoolean("current")) {
+                    R.string.dikciz_consent_current
+                } else {
+                    R.string.dikciz_consent_stale
+                },
+                line,
+            )
         }
 
     /** One line per sensor trigger definition/status row. */

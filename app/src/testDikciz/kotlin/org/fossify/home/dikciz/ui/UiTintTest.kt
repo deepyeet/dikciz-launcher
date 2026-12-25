@@ -36,7 +36,6 @@ import org.fossify.home.dikciz.HomeConfiguration
 import org.fossify.home.dikciz.HomePage
 import org.fossify.home.dikciz.PagePosition
 import org.fossify.home.dikciz.chromeGlyphDrawable
-import org.fossify.home.dikciz.createSettingsNavRow
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -312,14 +311,15 @@ class UiTintTest : UiStageTest() {
     fun settingsChevronIsMuted() {
         listOf(light, dark).forEach { palette ->
             mismatched(palette) {
-                val activity =
-                    Robolectric.buildActivity(DikcizHomeActivity::class.java).get()
-                val row = activity.createSettingsNavRow("Invented") {}
-
-                assertEquals(
-                    it.onSurfaceMuted,
-                    row.compoundDrawableTintList?.defaultColor,
+                val row = UiRow(context).configure(
+                    title = "Invented",
+                    trailing = UiRowTrailing.Arrow,
                 )
+                val chevron = descendants(row)
+                    .filterIsInstance<ImageView>()
+                    .first { view -> view.visibility == View.VISIBLE }
+
+                assertEquals(it.onSurfaceMuted, tint(chevron))
             }
         }
     }

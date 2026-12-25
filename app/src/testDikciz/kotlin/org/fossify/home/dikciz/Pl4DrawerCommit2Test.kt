@@ -664,7 +664,10 @@ class Pl4DrawerCommit2Test {
             emptyList(),
             DrawerSearchInputs(),
             initialProviders = listOf(
-                DikcizSearchProviders.museResult(provider, "muse", 0),
+                DikcizSearchProviders.museResult(
+                    org.robolectric.RuntimeEnvironment.getApplication().resources,
+                    provider, "muse", 0,
+                ),
             ),
         )
         val items = session.buildSearchItems(DrawerSearchInputs())

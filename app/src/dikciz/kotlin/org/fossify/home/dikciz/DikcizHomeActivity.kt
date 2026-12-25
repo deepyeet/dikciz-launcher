@@ -380,7 +380,7 @@ class DikcizHomeActivity : Activity() {
     /** All drag/resize state (P2.3-T2); see DikcizDragState. */
     internal val dragState = DikcizDragState()
     internal var pendingProviderReconnect: Pair<ProviderHomeWidget, Int>? = null // P3b
-    internal var activeDialog: AlertDialog? = null
+    internal var activeDialog: android.app.Dialog? = null
 
     /** Settings ancestor stack: Back pops to the parent page. */
     internal val settingsBackStack = DikcizSettingsBackStack()
@@ -1385,353 +1385,6 @@ class DikcizHomeActivity : Activity() {
      * and works in safe mode.
      */
     /**
-     * Policy dialog button: arms only on a qualifying real owner
-     * touch (same mechanism as agent cards), so semantic tap,
-     * accessibility clicks, keyboard activation and injected
-     * gestures cannot approve a confirmation or toggle emergency
-     * disable.
-     */
-    internal fun bridgesUpdateFromUi(patch: JSONObject): JSONObject? =
-        runCatching {
-            DikcizBridgeCommands.execute(
-                applicationContext,
-                DikcizBridges.TYPE_UPDATE,
-                JSONObject().put("patch", patch),
-                DikcizActor.ownerUi("bridges"),
-            )
-        }.onFailure { exception ->
-            DikcizMessages.show(this, DikcizUserErrors.message(exception, "Bridges update failed"), long = true)
-        }.getOrNull()
-
-    /**
-     * Live facts for the bridge UX model: bridge state plus
-     * Android installation/permission checks. Installation is
-     * "visible to Frecency" (package-visibility rules apply),
-     * stated as such in the checklist wording.
-     */
-    internal fun bridgeUxInput(
-        state: JSONObject,
-        shareInboxCount: Int,
-    ): DikcizBridgeUx.Input {
-        fun installed(packageName: String): Boolean =
-            DikcizBridgeCommands.packageInfo(
-                applicationContext, packageName,
-            ) != null
-        fun granted(permission: String): Boolean =
-            checkSelfPermission(permission) ==
-                android.content.pm.PackageManager.PERMISSION_GRANTED
-        fun strings(array: JSONArray?): List<String> =
-            if (array == null) {
-                emptyList()
-            } else {
-                (0 until array.length()).map { array.optString(it) }
-                    .filter { it.isNotEmpty() }
-            }
-        val termux = state.optJSONObject("termux") ?: JSONObject()
-        val tasker = state.optJSONObject("tasker") ?: JSONObject()
-        val muse = state.optJSONObject("muse") ?: JSONObject()
-        val share = state.optJSONObject("share") ?: JSONObject()
-        val destinations = share.optJSONArray("destinations")
-        val destinationLabels = if (destinations == null) {
-            emptyList()
-        } else {
-            (0 until destinations.length()).mapNotNull { index ->
-                destinations.optJSONObject(index)
-                    ?.optString("label")?.takeIf { it.isNotEmpty() }
-            }
-        }
-        val termuxApi =
-            DikcizBridgeCommands.termuxApiInfo(applicationContext)
-        return DikcizBridgeUx.Input(
-            corrupt = state.optBoolean("corrupt"),
-            termuxEnabled = termux.optBoolean("enabled"),
-            termuxInstalled = installed(DikcizBridges.TERMUX_PACKAGE),
-            termuxPermissionGranted =
-                granted(DikcizBridges.TERMUX_PERMISSION),
-            termuxRunCommandApiAvailable =
-                termuxApi.runCommandApiAvailable,
-            termuxVariant = termuxApi.variant,
-            termuxApiDetail = termuxApi.detail,
-            termuxRoots = strings(termux.optJSONArray("allowedRoots")),
-            taskerEnabled = tasker.optBoolean("enabled"),
-            taskerInstalled =
-                DikcizBridgeCommands.installedTaskerPackage(
-                    applicationContext,
-                ) != null,
-            taskerPermissionGranted =
-                granted(DikcizBridges.TASKER_PERMISSION),
-            taskerLegacyAllowedTasks =
-                strings(tasker.optJSONArray("legacyAllowedTasks")),
-            taskerLegacyInboundEnabled =
-                tasker.optBoolean("legacyInboundEnabled"),
-            taskerLastRun = tasker.optJSONObject("lastRun")
-                ?.let { last ->
-                    "\"" + last.optString("taskName") +
-                        "\" " + last.optString("outcome")
-                } ?: "",
-            taskerProxyConfigured = tasker
-                .optJSONObject("proxy")
-                ?.optBoolean("configured") ?: false,
-            taskerProxyState = tasker.optJSONObject("proxy")
-                ?.optString("lastProbeState")
-                ?.ifEmpty { "unprobed" } ?: "not_configured",
-            taskerWriteEnabled =
-                tasker.optBoolean("writeEnabled"),
-            taskerWritePrefix =
-                tasker.optString("writePrefix")
-                    .ifEmpty {
-                        DikcizBridges
-                            .DEFAULT_TASKER_WRITE_PREFIX
-                    },
-            museEnabled = muse.optBoolean("enabled"),
-            museInstalled = installed(DikcizBridges.MUSE_PACKAGE),
-            museLaunchable = packageManager
-                .getLaunchIntentForPackage(
-                    DikcizBridges.MUSE_PACKAGE,
-                ) != null,
-            museShareHandler = DikcizBridgeCommands.museHandlers(
-                applicationContext, Intent.ACTION_SEND,
-            ).isNotEmpty(),
-            shareEnabled = share.optBoolean("enabled"),
-            shareDestinationLabels = destinationLabels,
-            shareInboxCount = shareInboxCount,
-        )
-    }
-
-    /**
-     * Run one bridge Test button. Blocked tests explain
-     * themselves in place; runnable tests go through the same
-     * bridge commands (owner-UI actor, bridge gate enforced)
-     * and report a plain result by re-rendering the dialog.
-     * Termux echo waits for its result off the main thread.
-     */
-    internal fun runTaskerTestTask(taskName: String) {
-        val result = runCatching {
-            DikcizBridgeCommands.execute(
-                applicationContext,
-                DikcizBridges.TYPE_TASKER_RUN,
-                JSONObject().put("taskName", taskName),
-                DikcizActor.ownerUi("bridges"),
-            )
-        }
-        showBridgesSettings(
-            settingsBack = SettingsBack.Keep,
-            testResult = DikcizBridgeUx.testResultText(
-                DikcizBridgeUx.TestAction.TaskerRun,
-                result.getOrNull(),
-                result.exceptionOrNull()?.let {
-                    DikcizUserErrors.message(
-                        it, "Tasker test failed",
-                    )
-                },
-            ),
-        )
-    }
-
-    // ---- Tasker proxy setup + write gate (phone-only) ----------
-    // Pairing/rotation/forget are owner-UI acts only; no MCP tool
-    // can pair, rotate, reveal or forget the proxy token.
-
-    internal fun exportTaskerProxyProject() {
-        val result = runCatching {
-            val bytes = assets.open(DikcizTaskerProxy.ASSET_PATH)
-                .use { it.readBytes() }
-            val target = java.io.File(
-                "/storage/emulated/0/Download/TaskerMCP.prj.xml",
-            )
-            target.parentFile?.mkdirs()
-            target.writeBytes(bytes)
-            "Wrote ${bytes.size} bytes to ${target.path}. " +
-                "Import it in Tasker (replace any existing " +
-                "TaskerMCP project or other 1821 listener; do " +
-                "not duplicate), enable the TaskerMCP HTTP " +
-                "profile, run TaskerMCP.Setup, then pair the " +
-                "token it shows. Frecency does not auto-import " +
-                "into Tasker."
-        }
-        showBridgesSettings(
-            settingsBack = SettingsBack.Keep,
-            testResult = result.getOrElse {
-                "Project export failed: " +
-                    DikcizUserErrors.message(
-                        it, "could not write Downloads",
-                    ) +
-                    " (all-files access may be required)."
-            },
-        )
-    }
-
-    internal fun testTaskerProxy() {
-        taskerProxyAsync("Testing proxy...") {
-            val probe = DikcizTaskerProxy.probe(force = true)
-            if (probe.state != "up") {
-                "Proxy ${probe.state}: ${probe.detail}"
-            } else {
-                val list = DikcizBridgeCommands.execute(
-                    applicationContext,
-                    DikcizBridges.TYPE_TASKER_LIST,
-                    JSONObject(),
-                    DikcizActor.ownerUi("bridges"),
-                )
-                val counts = list.optJSONObject("counts")
-                "Proxy up, project " +
-                    (probe.projectVersion ?: "unknown") +
-                    ". Listed " +
-                    (counts?.optInt("tasks") ?: 0) + " tasks, " +
-                    (counts?.optInt("profiles") ?: 0) +
-                    " profiles, " +
-                    (counts?.optInt("projects") ?: 0) +
-                    " projects. Shared backup file: " +
-                    list.optString("sharedBackupFile") + "."
-            }
-        }
-    }
-
-    internal fun rotateTaskerProxyToken() {
-        taskerProxyAsync("Rotating proxy token...") {
-            DikcizTaskerProxy.rotate()
-        }
-    }
-
-    internal fun forgetTaskerProxyToken() {
-        showBridgesSettings(
-            settingsBack = SettingsBack.Keep,
-            testResult = DikcizTaskerProxy.forget(),
-        )
-    }
-
-    internal fun taskerProxyAsync(
-        running: String,
-        work: () -> String,
-    ) {
-        DikcizTaskerProxy.attach(applicationContext)
-        showBridgesSettings(
-            settingsBack = SettingsBack.Keep,
-            testResult = running,
-        )
-        Thread {
-            val text = runCatching { work() }.getOrElse {
-                DikcizUserErrors.message(
-                    it, "Tasker proxy action failed",
-                )
-            }
-            mainHandler.post {
-                if (!isFinishing && !isDestroyed) {
-                    showBridgesSettings(
-                        settingsBack = SettingsBack.Keep,
-                        testResult = text,
-                    )
-                }
-            }
-        }.apply {
-            name = "frecency-tasker-proxy"
-            isDaemon = true
-        }.start()
-    }
-
-    /**
-     * Ask Android for a bridge permission (Termux RUN_COMMAND /
-     * Tasker run-tasks). These permissions belong to the other
-     * app and Android may not list them anywhere in Settings;
-     * the runtime prompt is the grant route, and the dialog
-     * text states plainly when Frecency cannot grant it.
-     */
-    internal fun requestBridgePermission(
-        permission: String,
-        requestCode: Int,
-    ) {
-        // Never request a permission the installed Termux
-        // build does not define (Google Play build): Android
-        // shows no dialog and there is no toggle to find.
-        if (permission == DikcizBridges.TERMUX_PERMISSION) {
-            val api = DikcizBridgeCommands
-                .termuxApiInfo(applicationContext)
-            if (!api.runCommandApiAvailable) {
-                DikcizMessages.show(this, api.detail, long = true)
-                showBridgesSettings(
-                    settingsBack = SettingsBack.Keep,
-                )
-                return
-            }
-        }
-        if (checkSelfPermission(permission) ==
-            android.content.pm.PackageManager.PERMISSION_GRANTED
-        ) {
-            showBridgesSettings(settingsBack = SettingsBack.Keep)
-            return
-        }
-        // Android silently swallows requestPermissions after a
-        // permanent denial: no dialog, immediate denied result.
-        // That was the Termux RUN_COMMAND dead end (2026-12-19):
-        // tapping Grant appeared to do nothing. Detect it and
-        // deep-link to app settings with the reason stated.
-        if (DikcizPermissionUx.grantState(this, permission) ==
-            DikcizPermissionUx.GrantState.PermanentlyDenied
-        ) {
-            activeDialog?.dismiss()
-            DikcizMessages.show(this, "Android won't show the $permission prompt " +
-                    "again (permanently denied). Allow it for " +
-                    "Frecency under Permissions / Additional " +
-                    "permissions.", long = true)
-            openAutomationAppSettings()
-            return
-        }
-        DikcizPermissionUx.markRequested(this, permission)
-        activeDialog?.dismiss()
-        requestPermissions(arrayOf(permission), requestCode)
-    }
-
-    internal fun privilegedUpdateFromUi(patch: JSONObject): JSONObject? =
-        runCatching {
-            DikcizPrivilegedCommands.execute(
-                applicationContext,
-                DikcizPrivileged.TYPE_UPDATE,
-                JSONObject().put("patch", patch),
-                DikcizActor.ownerUi("privileged"),
-            )
-        }.onFailure { exception ->
-            DikcizMessages.show(this, DikcizUserErrors.message(exception, "Gate update failed"), long = true)
-        }.getOrNull()
-
-    /** App label for a package, falling back to the package. */
-    internal fun appLabelForPackage(packageName: String): String =
-        runCatching {
-            packageManager.getApplicationLabel(
-                packageManager.getApplicationInfo(packageName, 0),
-            ).toString()
-        }.getOrDefault(packageName)
-
-    /**
-     * Notification-policy app picker (0.56.0): searchable app
-     * list with icons and each app's current plain-language
-     * setting. Configured apps sort first; configured packages
-     * that are not launchable (or uninstalled) are included so
-     * their settings stay editable. No package typing, no raw
-     * JSON. Selecting an app opens its editor; closing the
-     * editor returns here with fresh summaries.
-     */
-    internal fun dataSurfaceUpdateFromUi(
-        patch: JSONObject,
-        expectedRevision: String? = null,
-    ): JSONObject? =
-        runCatching {
-            DikcizDataSurfaceCommands.execute(
-                applicationContext,
-                DikcizDataSurface.TYPE_UPDATE,
-                JSONObject().put("patch", patch).apply {
-                    // CAS against the state this dialog rendered:
-                    // a change since then conflicts instead of
-                    // being clobbered by a stale full-list patch.
-                    expectedRevision?.takeIf { it.isNotEmpty() }
-                        ?.let { put("expectedRevision", it) }
-                },
-                DikcizActor.ownerUi("dataSurface"),
-            )
-        }.onFailure { exception ->
-            DikcizMessages.show(this, DikcizUserErrors.message(exception, "Data surface update failed"), long = true)
-        }.getOrNull()
-
-    /**
      * On-widget next-step acts (0.56.0): calendar/contacts
      * blocks enrol and/or request the Android permission in
      * place; a permanently denied permission deep-links to
@@ -1760,6 +1413,7 @@ class DikcizHomeActivity : Activity() {
                         enrolDomainReading(domain)
                     }
                     DikcizMessages.show(this, DikcizPermissionUx.statusLine(
+                            resources,
                             domain,
                             enrolled = true,
                             state = DikcizPermissionUx.GrantState
@@ -1829,6 +1483,7 @@ class DikcizHomeActivity : Activity() {
             }
             DikcizPermissionUx.GrantState.PermanentlyDenied -> {
                 DikcizMessages.show(this, DikcizPermissionUx.statusLine(
+                        resources,
                         domain,
                         enrolled = true,
                         state = DikcizPermissionUx.GrantState
@@ -2062,22 +1717,17 @@ class DikcizHomeActivity : Activity() {
             }
             if (domain != null) {
                 val state = DikcizPermissionUx.grantState(this, domain)
+                val name = getString(domain.plainName)
+                    .replaceFirstChar { it.uppercaseChar() }
                 DikcizMessages.show(this, when (state) {
                         DikcizPermissionUx.GrantState.Granted ->
-                            "${domain.plainName.replaceFirstChar {
-                                it.uppercaseChar()
-                            }} permission granted."
-                        DikcizPermissionUx.GrantState
-                            .PermanentlyDenied ->
+                            getString(R.string.dikciz_permission_granted_named, name)
+                        DikcizPermissionUx.GrantState.PermanentlyDenied ->
                             DikcizPermissionUx.statusLine(
-                                domain, enrolled = true, state = state,
+                                resources, domain, enrolled = true, state = state,
                             )
                         DikcizPermissionUx.GrantState.Askable ->
-                            "${domain.plainName.replaceFirstChar {
-                                it.uppercaseChar()
-                            }} permission not granted. " +
-                                "You can grant it from the " +
-                                "widget or Data surface settings."
+                            getString(R.string.dikciz_permission_not_granted_named, name)
                     }, long = true)
                 if (state ==
                     DikcizPermissionUx.GrantState.Granted
@@ -2110,19 +1760,15 @@ class DikcizHomeActivity : Activity() {
                         !termuxApi.runCommandApiAvailable
                 DikcizMessages.show(this, when {
                         grantedNow ->
-                            "Permission granted. Run the " +
-                                "bridge test to verify."
+                            getString(R.string.dikciz_permission_granted_test)
                         termuxApiAbsent -> termuxApi!!.detail
                         permission != null &&
                             DikcizPermissionUx.grantState(
                                 this, permission,
                             ) == DikcizPermissionUx.GrantState
                                 .PermanentlyDenied ->
-                            "Permission permanently denied. " +
-                                "Android won't prompt again; " +
-                                "allow it in Android settings " +
-                                "for Frecency."
-                        else -> "Permission not granted."
+                            getString(R.string.dikciz_permission_denied_for_good)
+                        else -> getString(R.string.dikciz_permission_not_granted)
                     }, long = true)
                 showBridgesSettings(settingsBack = SettingsBack.Keep)
             }
@@ -2136,12 +1782,13 @@ class DikcizHomeActivity : Activity() {
                 DikcizBridges.TASKER_PERMISSION,
             ) == android.content.pm.PackageManager
                 .PERMISSION_GRANTED
-            DikcizMessages.show(this, if (grantedNow) {
-                    "Tasker run-tasks permission granted"
-                } else {
-                    "Tasker run-tasks permission not granted; " +
-                        "grant it in Bridges settings"
-                }, long = true)
+            DikcizMessages.show(this, getString(
+                    if (grantedNow) {
+                        R.string.dikciz_tasker_run_granted
+                    } else {
+                        R.string.dikciz_tasker_run_denied
+                    },
+                ), long = true)
             renderedChromeShortcuts = null
             configureLauncherControl()
         }
@@ -2529,8 +2176,7 @@ class DikcizHomeActivity : Activity() {
             publishLifecycleHealth()
             if (!controlPlaneDegradedNotified) {
                 controlPlaneDegradedNotified = true
-                DikcizMessages.show(this, "Frecency listeners keep failing and are " +
-                        "degraded. Open Lifecycle settings to heal.", long = true)
+                DikcizMessages.show(this, getString(R.string.dikciz_listeners_degraded), long = true)
             }
             return
         }
@@ -3431,7 +3077,7 @@ class DikcizHomeActivity : Activity() {
             val failure = exception as? HomeConfigException
                 ?: HomeConfigException("Configuration reload failed")
             lastGoodFallbackError = failure
-            DikcizMessages.show(this, DikcizUserErrors.twoLayer(failure, "Configuration update failed")
+            DikcizMessages.show(this, DikcizUserErrors.twoLayer(resources, failure, "Configuration update failed")
                     .headline, long = true)
             showLastGoodBanner(failure)
             return
@@ -3449,7 +3095,7 @@ class DikcizHomeActivity : Activity() {
             }
             return
         }
-        DikcizMessages.show(this, DikcizUserErrors.message(exception, "Configuration update failed"), long = true)
+        DikcizMessages.show(this, DikcizUserErrors.message(resources, exception, resources.getString(R.string.dikciz_config_update_failed)), long = true)
     }
 
     /**
@@ -3491,8 +3137,9 @@ class DikcizHomeActivity : Activity() {
 
     internal fun showLastGoodBanner(failure: HomeConfigException) {
         val message = DikcizUserErrors.twoLayer(
+            resources,
             failure,
-            "Configuration update failed",
+            getString(R.string.dikciz_config_update_failed),
         )
         val dialog = DikcizDialogs.builder(this)
             .setTitle(R.string.dikciz_last_good_title)
@@ -3539,8 +3186,9 @@ class DikcizHomeActivity : Activity() {
                     reloadConfiguration(true)
                 }.onFailure { error ->
                     DikcizMessages.show(this, DikcizUserErrors.message(
+                           resources,
                             error,
-                            "Could not keep the working version",
+                            getString(R.string.dikciz_keep_version_failed),
                         ), long = true)
                 }
             }
@@ -3954,7 +3602,7 @@ class DikcizHomeActivity : Activity() {
                     executionId = DikcizActorPipeline.newExecutionId(),
                 )
             } catch (exception: DikcizAutomationRequestException) {
-                DikcizMessages.show(this, DikcizUserErrors.message(exception, "Blocked by policy"))
+                DikcizMessages.show(this, DikcizUserErrors.message(resources, exception, resources.getString(R.string.dikciz_blocked_by_policy)))
                 return
             }
         }
@@ -4007,7 +3655,7 @@ class DikcizHomeActivity : Activity() {
                 }
                 if (opened.isFailure) {
                     DikcizMessages.show(this, opened.exceptionOrNull()?.message
-                            ?: "Muse bridge unavailable", long = true)
+                            ?: getString(R.string.dikciz_muse_bridge_unavailable), long = true)
                 }
             }
             "openUrl" -> {
@@ -4018,7 +3666,7 @@ class DikcizHomeActivity : Activity() {
                             Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)),
                         )
                     }.onFailure { exception ->
-                        DikcizMessages.show(this, DikcizUserErrors.message(exception, "Opening link failed"), long = true)
+                        DikcizMessages.show(this, DikcizUserErrors.message(resources, exception, resources.getString(R.string.dikciz_open_link_failed)), long = true)
                     }
                 }
             }
@@ -7736,7 +7384,7 @@ class DikcizHomeActivity : Activity() {
                             FIELD_ERROR_CLASS to exception::class.java.simpleName,
                             FIELD_ERROR_SUMMARY to exception.message.orEmpty(),
                         ))
-                        DikcizMessages.show(this, DikcizUserErrors.message(exception, "Saving the selected page failed"), long = true)
+                        DikcizMessages.show(this, DikcizUserErrors.message(resources, exception, resources.getString(R.string.dikciz_save_page_failed)), long = true)
                         scheduleConfigurationReload()
                     },
                 )
@@ -8215,7 +7863,7 @@ class DikcizHomeActivity : Activity() {
                                         startActivity(intent)
                                     }.onFailure { exception ->
                                         DikcizMessages.show(this, DikcizUserErrors.message(
-                                                exception, "Opening settings failed",
+                                               resources, exception, resources.getString(R.string.dikciz_open_settings_failed),
                                             ), long = true)
                                     }
                                 } ?: showDockEditSheet(index)
@@ -8249,7 +7897,7 @@ class DikcizHomeActivity : Activity() {
                     },
                 ) {
                     if (!selectPage(pageId)) {
-                        DikcizMessages.show(this, "Page not found: $pageId")
+                        DikcizMessages.show(this, getString(R.string.dikciz_page_not_found, pageId))
                     }
                 }
             }
@@ -8302,7 +7950,7 @@ class DikcizHomeActivity : Activity() {
      */
     private fun onConnectivityTileTapped() {
         if (!connectivityFlipInFlight.compareAndSet(false, true)) {
-            DikcizMessages.show(this, "Connectivity flip already in progress")
+            DikcizMessages.show(this, getString(R.string.dikciz_connectivity_busy))
             return
         }
         val queued = runCatching {
@@ -8310,7 +7958,7 @@ class DikcizHomeActivity : Activity() {
                 val outcome = runCatching {
                     dockToggles().flipConnectivity()
                 }.getOrElse { error ->
-                    error.message ?: "Connectivity flip failed"
+                    error.message ?: getString(R.string.dikciz_connectivity_flip_failed)
                 }
                 runOnUiThread {
                     connectivityFlipInFlight.set(false)
@@ -8323,7 +7971,7 @@ class DikcizHomeActivity : Activity() {
         }
         if (queued.isFailure) {
             connectivityFlipInFlight.set(false)
-            DikcizMessages.show(this, "Connectivity flip could not start")
+            DikcizMessages.show(this, getString(R.string.dikciz_connectivity_failed_start))
         }
     }
 
@@ -8332,10 +7980,10 @@ class DikcizHomeActivity : Activity() {
         DikcizDialogs.builder(this)
             .setTitle(DikcizDockToggle.Connectivity.label)
             .setMessage(dockToggles().connectivityDetailText())
-            .setPositiveButton("Edit dock") { _, _ ->
+            .setPositiveButton(R.string.dikciz_edit_shortcut_row) { _, _ ->
                 showDockEditSheet(index)
             }
-            .setNegativeButton("Close", null)
+            .setNegativeButton(R.string.dikciz_dialog_close, null)
             .show()
     }
 
@@ -8369,9 +8017,9 @@ class DikcizHomeActivity : Activity() {
             )
         if (mcpNeedsRecovery) {
             DikcizDialogs.builder(this)
-                .setTitle("MCP listener issue")
+                .setTitle(R.string.dikciz_mcp_issue_title)
                 .setMessage(state.detail)
-                .setPositiveButton("Restart listeners") { _, _ ->
+                .setPositiveButton(R.string.dikciz_mcp_restart) { _, _ ->
                     // Explicit manual recovery: clear the
                     // degraded latch, heal history, and tsnet
                     // retry block, then restart without touching
@@ -8386,30 +8034,30 @@ class DikcizHomeActivity : Activity() {
                     renderedChromeShowLabels = null
                     configureLauncherControl()
                 }
-                .setNeutralButton("Pause MCP") { _, _ -> apply() }
-                .setNegativeButton("Cancel", null)
+                .setNeutralButton(R.string.dikciz_mcp_pause) { _, _ -> apply() }
+                .setNegativeButton(R.string.dikciz_dialog_cancel, null)
                 .show()
         } else if (toggle.requiresConfirm && state.on == true) {
             val isMcp = toggle == DikcizDockToggle.Mcp
             DikcizDialogs.builder(this)
                 .setTitle(
-                    if (isMcp) "Pause MCP?" else "Turn off ${toggle.label}?",
+                    if (isMcp) {
+                        getString(R.string.dikciz_mcp_pause_title)
+                    } else {
+                        getString(R.string.dikciz_toggle_off_title, toggle.label)
+                    },
                 )
                 .setMessage(
                     if (isMcp) {
-                        "This pauses remote control and stops the " +
-                            "listeners/tailnet node. Your access " +
-                            "tokens are kept, not revoked. Tap this " +
-                            "tile again to resume with fresh " +
-                            "listeners; resuming never needs MCP."
+                        R.string.dikciz_mcp_pause_message
                     } else {
-                        "This cuts remote control access. " +
-                            "Tap this tile again on the phone to turn it back on; " +
-                            "re-enabling never needs MCP."
+                        R.string.dikciz_toggle_off_message
                     },
                 )
-                .setPositiveButton(if (isMcp) "Pause" else "Turn off") { _, _ -> apply() }
-                .setNegativeButton("Cancel", null)
+                .setPositiveButton(
+                    if (isMcp) R.string.dikciz_pause_verb else R.string.dikciz_turn_off_verb,
+                ) { _, _ -> apply() }
+                .setNegativeButton(R.string.dikciz_dialog_cancel, null)
                 .show()
         } else {
             apply()
@@ -8428,7 +8076,7 @@ class DikcizHomeActivity : Activity() {
             )
         }
         if (!updated) {
-            DikcizMessages.show(this, "Could not save dock")
+            DikcizMessages.show(this, getString(R.string.dikciz_shortcut_row_save_failed))
         }
         renderedChromeShortcuts = null
         renderedChromeShowLabels = null
@@ -10328,7 +9976,7 @@ class DikcizHomeActivity : Activity() {
                     executionId = gestureExecutionId,
                 )
             } catch (exception: DikcizAutomationRequestException) {
-                DikcizMessages.show(this, DikcizUserErrors.message(exception, "Blocked by policy"))
+                DikcizMessages.show(this, DikcizUserErrors.message(resources, exception, resources.getString(R.string.dikciz_blocked_by_policy)))
                 return
             }
         }
@@ -10357,7 +10005,7 @@ class DikcizHomeActivity : Activity() {
                 )
                 runCatching { profileSwitchAutomation(command) }
                     .onFailure {
-                        DikcizMessages.show(this, "Profile unavailable")
+                        DikcizMessages.show(this, getString(R.string.dikciz_profile_unavailable))
                     }
             }
             DikcizGestureActionKind.LaunchApp -> {
@@ -10391,24 +10039,23 @@ class DikcizHomeActivity : Activity() {
                         applicationContext, source, gesture, mapping,
                     )
                 ) {
-                    DikcizMessages.show(this, "Do Not Disturb gesture not activated; " +
-                            "re-save it as owner")
+                    DikcizMessages.show(this, getString(R.string.dikciz_dnd_gesture_unpinned))
                     return
                 }
                 val result = DikcizDnd.toggle(applicationContext)
                 val message = when (result.optString("outcome")) {
                     "applied", "requested" ->
-                        "Do Not Disturb: ${result.optString("filter")}"
+                        getString(R.string.dikciz_dnd_now, result.optString("filter"))
                     "permission_required" ->
-                        "Grant Do Not Disturb access in Settings first"
-                    else -> "Do Not Disturb unavailable"
+                        getString(R.string.dikciz_dnd_grant_first)
+                    else -> getString(R.string.dikciz_dnd_unavailable)
                 }
                 DikcizMessages.show(this, message)
             }
             DikcizGestureActionKind.ActivateContextMode -> {
                 // Context modes were removed in 0.53; a legacy
                 // mapping parses but is inert.
-                DikcizMessages.show(this, "Context modes were removed")
+                DikcizMessages.show(this, getString(R.string.dikciz_context_modes_removed))
             }
         }
     }
@@ -11252,9 +10899,9 @@ class DikcizHomeActivity : Activity() {
                 ),
             )
         } catch (exception: DikcizUndoException) {
-            DikcizMessages.show(this, DikcizUserErrors.message(exception, "Reset failed"), long = true)
+            DikcizMessages.show(this, DikcizUserErrors.message(resources, exception, resources.getString(R.string.dikciz_reset_failed)), long = true)
         } catch (exception: HomeConfigException) {
-            DikcizMessages.show(this, DikcizUserErrors.message(exception, "Reset failed"), long = true)
+            DikcizMessages.show(this, DikcizUserErrors.message(resources, exception, resources.getString(R.string.dikciz_reset_failed)), long = true)
         }
     }
 
@@ -11524,7 +11171,7 @@ class DikcizHomeActivity : Activity() {
         DikcizMessages.show(this, R.string.dikciz_unavailable_widget)
     }
 
-    internal fun dialogTitleText(dialog: AlertDialog): String? =
+    internal fun dialogTitleText(dialog: android.app.Dialog): String? =
         dialog.window?.decorView
             ?.findViewById<TextView>(android.R.id.title)
             ?.text?.toString()?.takeIf { it.isNotBlank() }
@@ -11945,11 +11592,16 @@ class DikcizHomeActivity : Activity() {
             )
             return
         }
+        // Taken from the freshly loaded page, so Undo restores
+        // the widget with its latest saved state.
+        var removed: IndexedValue<HomeWidget>? = null
         if (updateSelectedPage { page ->
+                removed = page.widgets.withIndex().firstOrNull { it.value.id == widgetID }
                 page.copy(widgets = page.widgets.filterNot { it.id == widgetID })
             }
         ) {
             dikcizLogger.info(EVENT_WIDGET_DELETED, mapOf(FIELD_WIDGET_ID to widgetID))
+            removed?.let { offerWidgetRemovalUndo(selectedPage.id, it.index, it.value) }
         }
     }
 
@@ -12380,7 +12032,7 @@ class DikcizHomeActivity : Activity() {
                 }
                 return false
             }
-            DikcizMessages.show(this, DikcizUserErrors.message(exception, "Undo failed"), long = true)
+            DikcizMessages.show(this, DikcizUserErrors.message(resources, exception, resources.getString(R.string.dikciz_undo_failed)), long = true)
             return false
         } catch (exception: HomeConfigException) {
             dikcizLogger.error(
@@ -12390,7 +12042,7 @@ class DikcizHomeActivity : Activity() {
                     FIELD_ERROR_SUMMARY to exception.message.orEmpty(),
                 ),
             )
-            DikcizMessages.show(this, DikcizUserErrors.message(exception, "Undo failed"), long = true)
+            DikcizMessages.show(this, DikcizUserErrors.message(resources, exception, resources.getString(R.string.dikciz_undo_failed)), long = true)
             return false
         }
         cleanupRemovedProviderWidgets(currentConfiguration, updatedConfiguration)
@@ -12559,7 +12211,7 @@ class DikcizHomeActivity : Activity() {
                             )
                         }.onFailure { exception ->
                             DikcizMessages.show(this, DikcizUserErrors.message(
-                                    exception, "Opening calendar failed",
+                                   resources, exception, resources.getString(R.string.dikciz_open_calendar_failed),
                                 ), long = true)
                         }
                     }
@@ -12617,7 +12269,7 @@ class DikcizHomeActivity : Activity() {
                     FIELD_ERROR_SUMMARY to exception.message.orEmpty(),
                 ),
             )
-            DikcizMessages.show(this, DikcizUserErrors.message(exception, "Opening storage settings failed"), long = true)
+            DikcizMessages.show(this, DikcizUserErrors.message(resources, exception, resources.getString(R.string.dikciz_open_storage_settings_failed)), long = true)
         }
     }
 
@@ -13404,8 +13056,6 @@ class DikcizHomeActivity : Activity() {
         const val PANEL_ROUTE_HEIGHT_DP = 56
         const val SETTINGS_HEADING_TOP_PADDING_DP = 20
         const val SETTINGS_HEADING_BOTTOM_PADDING_DP = 6
-        const val SETTINGS_NAV_ROW_VERTICAL_PADDING_DP = 10
-        const val SETTINGS_NAV_SUBTITLE_SCALE = 0.82F
         const val PANEL_ROUTE_HORIZONTAL_PADDING_DP = 16
         const val PANEL_ROUTE_ICON_GAP_DP = 16
         const val PANEL_ROUTE_TEXT_SIZE_SP = 16F

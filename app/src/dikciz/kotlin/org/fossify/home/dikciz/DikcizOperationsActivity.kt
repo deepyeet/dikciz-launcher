@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz
 
+import org.fossify.home.R
 import kotlin.math.roundToInt
 import android.app.Activity
 import android.app.AlertDialog
@@ -68,21 +69,27 @@ internal class DikcizOperationsActivity : Activity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val root = column().apply { setPadding(dp(20), dp(12), dp(20), 0); setBackgroundColor(BACKGROUND) }
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        header.addView(label("Diagnostics", 24, TEXT, true), LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(button("Close") { finish() }.also { views["operations:close"] = it })
+        header.addView(label(getString(R.string.dikciz_ops_title), 24, TEXT, true), LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(button(getString(R.string.dikciz_dialog_close)) { finish() }.also { views["operations:close"] = it })
         root.addView(header)
-        sectionButton = button("Choose section") {
-            DikcizDialogs.builder(this).setTitle("Diagnostics")
-                .setItems(arrayOf("Automation debugger", "Command activity", "Resources")) { _, selected ->
+        sectionButton = button(getString(R.string.dikciz_ops_choose_section)) {
+            DikcizDialogs.builder(this).setTitle(R.string.dikciz_ops_title)
+                .setItems(
+                    arrayOf(
+                        getString(R.string.dikciz_ops_debugger),
+                        getString(R.string.dikciz_ops_command_activity),
+                        getString(R.string.dikciz_ops_resources),
+                    ),
+                ) { _, selected ->
                     mode = listOf("history", "activity", "resources")[selected]
                     resourcesTab = mode == "resources"; historyOffset = 0; updateTabs(); refresh(true)
-                }.setNegativeButton("Cancel", null).show().also(::showModal)
+                }.setNegativeButton(R.string.dikciz_dialog_cancel, null).show().also(::showModal)
         }
         views["operations:section"] = sectionButton
         root.addView(sectionButton)
         val tabs = LinearLayout(this).apply { setPadding(0, dp(12), 0, dp(12)) }
-        activityTab = button("Activity") { mode = "activity"; resourcesTab = false; updateTabs(); refresh(true) }
-        resourceTab = button("Resources") { mode = "resources"; resourcesTab = true; updateTabs(); refresh(true) }
+        activityTab = button(getString(R.string.dikciz_ops_activity)) { mode = "activity"; resourcesTab = false; updateTabs(); refresh(true) }
+        resourceTab = button(getString(R.string.dikciz_ops_resources)) { mode = "resources"; resourcesTab = true; updateTabs(); refresh(true) }
         tabs.addView(activityTab, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(4) })
         tabs.addView(resourceTab, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(4) })
         views["operations:activity"] = activityTab
@@ -90,31 +97,39 @@ internal class DikcizOperationsActivity : Activity() {
         activityTabs = tabs
         tabs.visibility = if (mode in setOf("activity", "resources")) View.VISIBLE else View.GONE
         root.addView(tabs)
-        filterButton = button(FILTERS[filterMode] + " ▾") {
+        filterButton = button(filterLabel()) {
             if (mode == "history") {
-                DikcizDialogs.builder(this).setTitle("Show history")
-                    .setItems(arrayOf("All records", "Events", "Apps", "Commands", "Returned actions")) { _, selected ->
+                DikcizDialogs.builder(this).setTitle(R.string.dikciz_ops_show_history)
+                    .setItems(
+                        intArrayOf(
+                            R.string.dikciz_ops_all_records,
+                            R.string.dikciz_ops_events,
+                            R.string.dikciz_ops_apps,
+                            R.string.dikciz_ops_commands,
+                            R.string.dikciz_ops_returned_actions,
+                        ).map(::getString).toTypedArray(),
+                    ) { _, selected ->
                         historyKind = listOf("", "event", "app", "command", "action")[selected]
                         historyOffset = 0; updateTabs(); refresh(true)
-                    }.setNegativeButton("Cancel", null).show().also(::showModal)
+                    }.setNegativeButton(R.string.dikciz_dialog_cancel, null).show().also(::showModal)
                 return@button
             }
-            DikcizDialogs.builder(this).setTitle("Show activity")
-                .setSingleChoiceItems(FILTERS.toTypedArray(), filterMode) { dialog, selected ->
+            DikcizDialogs.builder(this).setTitle(R.string.dikciz_ops_show_activity)
+                .setSingleChoiceItems(FILTERS.map(::getString).toTypedArray(), filterMode) { dialog, selected ->
                     filterMode = selected
-                    filterButton.text = FILTERS[selected] + " ▾"
+                    filterButton.text = filterLabel()
                     dialog.dismiss()
                     refresh(true)
-                }.setNegativeButton("Cancel", null).show().also(::showModal)
+                }.setNegativeButton(R.string.dikciz_dialog_cancel, null).show().also(::showModal)
         }
         views["operations:filter"] = filterButton
         root.addView(filterButton)
         updateTabs()
-        status = label("Loading…", 13, MUTED)
+        status = label(getString(R.string.dikciz_ops_loading), 13, MUTED)
         status.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         root.addView(status)
         content = column()
-        scroll = ScrollView(this).apply { isFillViewport = true; addView(content); contentDescription = "Activity history" }
+        scroll = ScrollView(this).apply { isFillViewport = true; addView(content); contentDescription = getString(R.string.dikciz_ops_history_description) }
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         tools = DikcizOperationsTools(this, content, status, views, worker, handler, ::showModal)
         setContentView(root)
@@ -183,7 +198,7 @@ internal class DikcizOperationsActivity : Activity() {
                 }
             } catch (exception: Exception) {
                 android.util.Log.e("DikcizOperations", "Activity view refresh failed", exception)
-                handler.post { refreshing = false; status.text = DikcizUserErrors.message(exception, "Could not load this section") }
+                handler.post { refreshing = false; status.text = DikcizUserErrors.message(resources, exception, resources.getString(R.string.dikciz_load_section_failed)) }
             }
         }
     }
@@ -192,9 +207,12 @@ internal class DikcizOperationsActivity : Activity() {
     @Suppress("TooGenericExceptionCaught")
     private fun renderActivity(result: JSONObject) {
         val rows = result.getJSONArray("items")
-        status.text = "Activity · " + result.getInt("total") + " records · retained for 7 days"
+        status.text = getString(R.string.dikciz_ops_activity_status, result.getInt("total"))
         if (rows.length() == 0) {
-            card("Nothing here yet", if (filterMode == 0) "Actions will appear here when a client changes something. Choose All activity to include reads." else "No activity matches this filter.")
+            card(
+                getString(R.string.dikciz_ops_nothing_title),
+                getString(if (filterMode == 0) R.string.dikciz_ops_nothing_changes else R.string.dikciz_ops_nothing_filter),
+            )
         }
         for (index in 0 until rows.length()) {
             val row = rows.getJSONObject(index)
@@ -206,38 +224,49 @@ internal class DikcizOperationsActivity : Activity() {
             box.addView(label(outcome.replaceFirstChar(Char::uppercase) + " · " + row.getLong("durationMilliseconds") + " ms",
                 14, if (outcome in setOf("failed", "rejected", "interrupted")) ERROR else ACCENT))
             if (!row.isNull("code")) box.addView(label(row.getString("code"), 13, MUTED))
-            if (outcome == "running") box.addView(button("Stop this operation") {
-                DikcizDialogs.builder(this).setTitle("Stop this operation?")
-                    .setMessage("Requests interruption. Android work may already have completed. Completed effects will remain.")
-                    .setPositiveButton("Stop") { _, _ ->
+            if (outcome == "running") box.addView(button(getString(R.string.dikciz_ops_stop)) {
+                DikcizDialogs.builder(this).setTitle(R.string.dikciz_ops_stop_title)
+                    .setMessage(R.string.dikciz_ops_stop_message)
+                    .setPositiveButton(R.string.dikciz_ops_stop_verb) { _, _ ->
                         worker.execute {
                             try {
                                 val result = DikcizUiCommands.execute("settings:operations", DikcizOperations.TYPE_CANCEL, JSONObject().put("activityId", row.getString("id")))
                                 handler.post { status.text = result.getString("message"); refresh() }
                             } catch (exception: Exception) {
                                 android.util.Log.e("DikcizOperations", "Operation cancellation failed: " + exception.javaClass.simpleName)
-                                handler.post { status.text = "Could not request cancellation. Check the operation's current state." }
+                                handler.post { status.text = getString(R.string.dikciz_ops_cancel_failed) }
                             }
                         }
-                    }.setNegativeButton("Keep running", null).show()
+                    }.setNegativeButton(R.string.dikciz_ops_keep_running, null).show()
                         .also { showModal(it, DikcizButtonRole.Destructive) }
             }.also { views["operations:row:" + row.getString("id") + ":stop"] = it })
         }
-        if (result.optBoolean("hasMore")) content.addView(label("Showing the latest $PAGE_SIZE records. Use activityRead to page through older history.", 13, MUTED))
+        if (result.optBoolean("hasMore")) content.addView(label(getString(R.string.dikciz_ops_latest_only, PAGE_SIZE), 13, MUTED))
     }
 
     // detekt: UI boundary - activation command failure surfaces as status text with refresh-and-retry
     @Suppress("TooGenericExceptionCaught")
     private fun renderResources(result: JSONObject) {
-        status.text = "Resources · updates while this screen is open"
+        status.text = getString(R.string.dikciz_ops_resources_status)
         val process = result.getJSONObject("process")
         val cpu = process.getJSONObject("cpu")
-        card("Frecency process", if (cpu.optBoolean("appSampleAvailable")) {
-            "%.1f%% CPU capacity".format(cpu.getDouble("appPercentOfCapacity"))
-        } else "Measuring CPU. A second sample is needed.")
+        card(
+            getString(R.string.dikciz_ops_process_title),
+            if (cpu.optBoolean("appSampleAvailable")) {
+                getString(R.string.dikciz_ops_cpu, cpu.getDouble("appPercentOfCapacity"))
+            } else {
+                getString(R.string.dikciz_ops_cpu_measuring)
+            },
+        )
         val memory = process.getJSONObject("memory")
-        card("Device memory", "${memory.getLong("availableBytes") / MEBIBYTE} MiB available of ${memory.getLong("totalBytes") / MEBIBYTE} MiB")
-        card("Frecency network", "Received ${result.getLong("uidReceivedBytes") / KIBIBYTE} KiB · sent ${result.getLong("uidSentBytes") / KIBIBYTE} KiB since boot")
+        card(
+            getString(R.string.dikciz_ops_memory_title),
+            getString(R.string.dikciz_ops_memory, memory.getLong("availableBytes") / MEBIBYTE, memory.getLong("totalBytes") / MEBIBYTE),
+        )
+        card(
+            getString(R.string.dikciz_ops_network_title),
+            getString(R.string.dikciz_ops_network, result.getLong("uidReceivedBytes") / KIBIBYTE, result.getLong("uidSentBytes") / KIBIBYTE),
+        )
         // Explicit owner re-activation: units whose content no longer
         // matches their pin stay inactive until the owner activates
         // exactly the listed unit after seeing what changed.
@@ -248,20 +277,20 @@ internal class DikcizOperationsActivity : Activity() {
                 val key = unit.getString("unit")
                 val changed = unit.optJSONArray("changedComponents")
                 val detail = buildString {
-                    append("Inactive · ")
-                    append(if (unit.optString("change") == "new") "never activated" else "changed since activation")
+                    append(getString(if (unit.optString("change") == "new") R.string.dikciz_ops_inactive_never else R.string.dikciz_ops_inactive_changed))
                     if (changed != null && changed.length() > 0) {
-                        append("\nChanged: ")
-                        append((0 until changed.length()).joinToString(", ") { changed.optString(it) })
+                        append("\n")
+                        append(getString(R.string.dikciz_ops_inactive_parts, (0 until changed.length()).joinToString(", ") { changed.optString(it) }))
                     }
-                    append("\nIt does not run until you activate it.")
+                    append("\n")
+                    append(getString(R.string.dikciz_ops_inactive_note))
                 }
-                val box = card("Inactive: $key", detail)
-                box.addView(button("Activate $key") {
-                    DikcizDialogs.builder(this).setTitle("Activate this unit?")
-                        .setMessage("$key\n\n$detail\n\nOnly this unit is activated.")
-                        .setNegativeButton("Keep inactive", null)
-                        .setPositiveButton("Activate") { _, _ ->
+                val box = card(getString(R.string.dikciz_ops_inactive_title, key), detail)
+                box.addView(button(getString(R.string.dikciz_activate_named, key)) {
+                    DikcizDialogs.builder(this).setTitle(R.string.dikciz_ops_activate_unit_title)
+                        .setMessage(getString(R.string.dikciz_ops_activate_unit_message, key, detail))
+                        .setNegativeButton(R.string.dikciz_keep_inactive, null)
+                        .setPositiveButton(R.string.dikciz_activate) { _, _ ->
                             worker.execute {
                                 try {
                                     DikcizUiCommands.execute(
@@ -286,7 +315,7 @@ internal class DikcizOperationsActivity : Activity() {
                                         "DikcizOperations",
                                         "Activation failed: " + exception.javaClass.simpleName,
                                     )
-                                    handler.post { status.text = "Could not activate $key. Refresh and retry." }
+                                    handler.post { status.text = getString(R.string.dikciz_ops_activate_failed, key) }
                                 }
                             }
                         }.show().also(::showModal)
@@ -297,16 +326,25 @@ internal class DikcizOperationsActivity : Activity() {
         for (index in 0 until widgets.length()) {
             val widget = widgets.getJSONObject(index)
             if (!widget.getBoolean("enabled")) continue
-            val box = card(widget.getString("title"), "HTML widget · " + if (widget.getBoolean("enabled")) "Enabled" else "Disabled")
-            if (widget.getBoolean("enabled")) resourceButton(box, "Pause widget", "widget", widget.getString("id"), widget.getString("pageId"))
+            val box = card(
+                widget.getString("title"),
+                getString(
+                    R.string.dikciz_ops_widget_state,
+                    getString(if (widget.getBoolean("enabled")) R.string.dikciz_ops_enabled else R.string.dikciz_ops_disabled),
+                ),
+            )
+            if (widget.getBoolean("enabled")) resourceButton(box, getString(R.string.dikciz_ops_pause_widget), "widget", widget.getString("id"), widget.getString("pageId"))
         }
-        card("Recorded callers", "Top five by executor CPU over retained history. Read-only calls are included.")
+        card(getString(R.string.dikciz_ops_callers_title), getString(R.string.dikciz_ops_callers_detail))
         val actors = result.getJSONArray("actors")
         for (index in 0 until minOf(5, actors.length())) {
             val item = actors.getJSONObject(index)
-            card(friendlyActor(item.getString("actor")), "${item.getLong("commands")} commands · ${item.getLong("running")} running\n${item.getLong("executorThreadCpuMilliseconds")} ms executor CPU")
+            card(
+                friendlyActor(item.getString("actor")),
+                getString(R.string.dikciz_ops_actor_detail, item.getLong("commands"), item.getLong("running"), item.getLong("executorThreadCpuMilliseconds")),
+            )
         }
-        card("What Android can measure", result.getString("limitations"))
+        card(getString(R.string.dikciz_ops_measure_title), result.getString("limitations"))
     }
 
     // detekt: UI boundary - resource control failure surfaces as status text; state re-read on refresh
@@ -314,8 +352,8 @@ internal class DikcizOperationsActivity : Activity() {
     private fun resourceButton(box: LinearLayout, title: String, target: String, id: String, pageId: String? = null) {
         box.addView(button(title) {
             DikcizDialogs.builder(this).setTitle(title + "?")
-                .setMessage("Future work stops. Completed effects remain and in-flight actions may finish.")
-                .setNegativeButton("Cancel", null)
+                .setMessage(R.string.dikciz_ops_stop_resource_message)
+                .setNegativeButton(R.string.dikciz_dialog_cancel, null)
                 .setPositiveButton(title) { _, _ ->
                     worker.execute {
                         try {
@@ -325,7 +363,7 @@ internal class DikcizOperationsActivity : Activity() {
                             handler.post { refresh(true) }
                         } catch (exception: Exception) {
                             android.util.Log.e("DikcizOperations", "Resource control failed: " + exception.javaClass.simpleName)
-                            handler.post { status.text = "Could not stop this resource. Refresh and retry." }
+                            handler.post { status.text = getString(R.string.dikciz_ops_stop_resource_failed) }
                         }
                     }
                 }.show()
@@ -361,24 +399,50 @@ internal class DikcizOperationsActivity : Activity() {
         DikcizUiStyle.button(activityTab, !resourcesTab)
         DikcizUiStyle.button(resourceTab, resourcesTab)
         activityTabs.visibility = if (mode in setOf("activity", "resources")) View.VISIBLE else View.GONE
-        sectionButton.text = when (mode) {
-            "history" -> "Automation debugger ▾"
-            "resources" -> "Resources ▾"
-            else -> "Command activity ▾"
-        }
-        filterButton.text = if (mode == "history") (if (historyKind == "event") "Events" else historyKind.ifBlank { "All records" }.replaceFirstChar(Char::uppercase)) + " ▾" else FILTERS[filterMode] + " ▾"
+        sectionButton.text = getString(
+            R.string.dikciz_ops_filter_button,
+            getString(
+                when (mode) {
+                    "history" -> R.string.dikciz_ops_debugger
+                    "resources" -> R.string.dikciz_ops_resources
+                    else -> R.string.dikciz_ops_command_activity
+                },
+            ),
+        )
+        filterButton.text = filterLabel()
         filterButton.visibility = if (mode == "resources") View.GONE else View.VISIBLE
     }
 
+    /** The filter button: what is listed now, with the list arrow. */
+    private fun filterLabel(): String {
+        val label = if (mode != "history") {
+            getString(FILTERS[filterMode])
+        } else {
+            getString(
+                when (historyKind) {
+                    "" -> R.string.dikciz_ops_all_records
+                    "app" -> R.string.dikciz_ops_apps
+                    "command" -> R.string.dikciz_ops_commands
+                    "action" -> R.string.dikciz_ops_returned_actions
+                    else -> R.string.dikciz_ops_events
+                },
+            )
+        }
+        return getString(R.string.dikciz_ops_filter_button, label)
+    }
+
     private fun friendlyActor(value: String): String = when {
-        value in setOf("owner", "Owner", "local-owner") -> "You"
-        value.startsWith("htmlWidget:") -> "Widget · " + value.substringAfter('-').replace('-', ' ')
-        value.startsWith("lua:") -> "Script (removed) · " + value.substringAfter(':').replace('-', ' ')
-        value == "chat" || value.startsWith("chat:") -> "Assistant (removed)"
-        value == "remote-owner" -> "Remote owner"
-        value == "settings:rules" -> "Visual automation rules"
-        value == "settings:backups" -> "Backup settings"
-        value in setOf("settings:resources", "settings:operations") -> "Activity & resources"
+        value in setOf("owner", "Owner", "local-owner") -> getString(R.string.dikciz_actor_you)
+        value.startsWith("htmlWidget:") ->
+            getString(R.string.dikciz_actor_widget, value.substringAfter('-').replace('-', ' '))
+        value.startsWith("lua:") ->
+            getString(R.string.dikciz_actor_script, value.substringAfter(':').replace('-', ' '))
+        value == "chat" || value.startsWith("chat:") -> getString(R.string.dikciz_actor_assistant)
+        value == "remote-owner" -> getString(R.string.dikciz_actor_remote_owner)
+        value == "settings:rules" -> getString(R.string.dikciz_actor_rules)
+        value == "settings:backups" -> getString(R.string.dikciz_actor_backups)
+        value in setOf("settings:resources", "settings:operations") ->
+            getString(R.string.dikciz_actor_resources)
         else -> value
     }
 
@@ -427,7 +491,12 @@ internal class DikcizOperationsActivity : Activity() {
     companion object {
         private var foreground: WeakReference<DikcizOperationsActivity>? = null
         fun current(): DikcizOperationsActivity? = foreground?.get()?.takeUnless { it.isFinishing || it.isDestroyed }
-        private val FILTERS = listOf("Actions", "All activity", "Problems", "Running")
+        private val FILTERS = listOf(
+            R.string.dikciz_ops_filter_actions,
+            R.string.dikciz_ops_filter_all,
+            R.string.dikciz_ops_filter_problems,
+            R.string.dikciz_ops_filter_running,
+        )
         private val MODES = setOf("history", "activity", "resources")
         const val REFRESH_MILLISECONDS = 3000L
         const val PAGE_SIZE = 100

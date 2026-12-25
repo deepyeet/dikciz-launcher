@@ -11,6 +11,10 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
 /**
  * 0.52.0 widgets overhaul: bundled seeding refresh identity,
@@ -19,7 +23,12 @@ import org.junit.Test
  * drift. Pure logic; live WebView/Open-Meteo behaviour is not
  * exercised here.
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class DikcizWidgetRefresh052Test {
+
+    private val resources
+        get() = RuntimeEnvironment.getApplication().resources
 
     private fun library(): File =
         File("src/dikciz/assets/widget-library")
@@ -575,7 +584,7 @@ class DikcizWidgetRefresh052Test {
             enrolment!!.target,
         )
         assertTrue(
-            DikcizDataConsentPrompt.nextStepMessage(enrolment)
+            DikcizDataConsentPrompt.nextStepMessage(resources, enrolment)
                 .contains("Calendar"),
         )
         val listener = DikcizDataConsentPrompt.unavailableNextStep(

@@ -4,6 +4,10 @@ import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
 /**
  * On-widget activation card: message wording, change summary,
@@ -13,7 +17,12 @@ import org.junit.Test
  * write itself reuses the resourceControl activation handler
  * covered by the operations tests.
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class DikcizActivationPromptTest {
+
+    private val resources
+        get() = RuntimeEnvironment.getApplication().resources
 
     private fun request(
         change: String = "new",
@@ -30,15 +39,16 @@ class DikcizActivationPromptTest {
     @Test
     fun cardAndDialogNameTheUnitAndChange() {
         assertTrue(
-            DikcizActivationPrompt.cardMessage(request())
+            DikcizActivationPrompt.cardMessage(resources, request())
                 .contains("\"Agenda\" is inactive"),
         )
-        val newMessage = DikcizActivationPrompt.dialogMessage(request())
+        val newMessage = DikcizActivationPrompt.dialogMessage(resources, request())
         assertTrue(newMessage.contains("widget:agenda-1"))
         assertTrue(newMessage.contains("never been activated"))
         assertTrue(newMessage.contains("does not grant access to your data"))
 
         val changedMessage = DikcizActivationPrompt.dialogMessage(
+            resources,
             request(
                 change = "changed",
                 changed = listOf("javascript", "subscriptions"),

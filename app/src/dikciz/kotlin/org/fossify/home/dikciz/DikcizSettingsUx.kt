@@ -3,6 +3,9 @@ package org.fossify.home.dikciz
 import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
+import android.content.res.Resources
+import androidx.annotation.StringRes
+import org.fossify.home.R
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -52,20 +55,20 @@ internal object DikcizPermissionUx {
         val domain: String,
         val kind: String,
         val permission: String,
-        val plainName: String,
+        @StringRes val plainName: Int,
     )
 
     val CALENDAR = Domain(
         domain = "calendar",
         kind = "agenda",
         permission = "android.permission.READ_CALENDAR",
-        plainName = "calendar",
+        plainName = R.string.dikciz_perm_calendar_name,
     )
     val CONTACTS = Domain(
         domain = "contacts",
         kind = "contacts",
         permission = "android.permission.READ_CONTACTS",
-        plainName = "contacts",
+        plainName = R.string.dikciz_perm_contacts_name,
     )
     val DOMAINS = listOf(CALENDAR, CONTACTS)
 
@@ -104,21 +107,26 @@ internal object DikcizPermissionUx {
 
     /** Button label for [action], or null when ready. */
     fun actionLabel(
+        resources: Resources,
         domain: Domain,
         enrolled: Boolean,
         state: GrantState,
-    ): String? = when (action(enrolled, state)) {
-        Action.None -> null
-        Action.OpenAppSettings -> "Open Android settings"
-        Action.Request ->
-            "Grant ${domain.plainName} permission"
-        Action.EnrolAndRequest ->
-            if (state == GrantState.Granted) {
-                "Turn on ${domain.plainName} reading"
-            } else {
-                "Turn on ${domain.plainName} reading " +
-                    "(enrol + permission)"
-            }
+    ): String? {
+        val name = resources.getString(domain.plainName)
+        return when (action(enrolled, state)) {
+            Action.None -> null
+            Action.OpenAppSettings ->
+                resources.getString(R.string.dikciz_perm_open_android_settings)
+            Action.Request -> resources.getString(R.string.dikciz_perm_grant, name)
+            Action.EnrolAndRequest -> resources.getString(
+                if (state == GrantState.Granted) {
+                    R.string.dikciz_perm_turn_on_reading
+                } else {
+                    R.string.dikciz_perm_turn_on_enrol
+                },
+                name,
+            )
+        }
     }
 
     /**
@@ -128,34 +136,24 @@ internal object DikcizPermissionUx {
      * that silently does nothing.
      */
     fun statusLine(
+        resources: Resources,
         domain: Domain,
         enrolled: Boolean,
         state: GrantState,
     ): String {
-        val name = domain.plainName.replaceFirstChar {
-            it.uppercaseChar()
-        }
-        return when {
+        val plain = resources.getString(domain.plainName)
+        val name = plain.replaceFirstChar { it.uppercaseChar() }
+        val id = when {
             enrolled && state == GrantState.Granted ->
-                "$name: on — enrolled, Android permission " +
-                    "granted. Widgets with consent can read it."
+                R.string.dikciz_perm_status_on
             !enrolled && state == GrantState.Granted ->
-                "$name: Android permission granted, but " +
-                    "reading is not turned on for widgets yet."
+                R.string.dikciz_perm_status_granted_not_on
             state == GrantState.PermanentlyDenied ->
-                "$name: Android permission permanently denied. " +
-                    "Android won't show the permission prompt " +
-                    "again; allow ${domain.plainName} for " +
-                    "Frecency in Android settings " +
-                    "(Permissions) to fix this."
-            enrolled ->
-                "$name: turned on for widgets, but the " +
-                    "Android ${domain.plainName} permission " +
-                    "is not granted yet."
-            else ->
-                "$name: off — not turned on for widgets and " +
-                    "the Android permission is not granted."
+                R.string.dikciz_perm_status_denied
+            enrolled -> R.string.dikciz_perm_status_enrolled
+            else -> R.string.dikciz_perm_status_off
         }
+        return resources.getString(id, name, plain)
     }
 
     // ---- requested-before bookkeeping ---------------------------
@@ -264,38 +262,40 @@ internal object DikcizNotificationPolicyUx {
         policy.apps.keys + policy.replyAllowedApps +
             policy.actionAllowedApps + policy.mediaAllowedApps
 
-    fun modeLabel(mode: String): String = when (mode) {
-        DikcizPrivileged.MODE_FULL -> "Full text"
-        DikcizPrivileged.MODE_HIDDEN -> "Hidden"
-        else -> "Metadata only"
-    }
+    fun modeLabel(resources: Resources, mode: String): String = resources.getString(
+        when (mode) {
+            DikcizPrivileged.MODE_FULL -> R.string.dikciz_notif_mode_full
+            DikcizPrivileged.MODE_HIDDEN -> R.string.dikciz_notif_mode_hidden
+            else -> R.string.dikciz_notif_mode_metadata
+        },
+    )
 
-    fun modeExplanation(mode: String): String = when (mode) {
-        DikcizPrivileged.MODE_FULL ->
-            "Muse can read this app's notification title " +
-                "and text."
-        DikcizPrivileged.MODE_HIDDEN ->
-            "This app's notifications are invisible to Muse."
-        else ->
-            "Muse sees only that a notification arrived " +
-                "(app, time, category) — never its title " +
-                "or text. This is the default for every app."
-    }
+    fun modeExplanation(resources: Resources, mode: String): String = resources.getString(
+        when (mode) {
+            DikcizPrivileged.MODE_FULL -> R.string.dikciz_notif_explain_full
+            DikcizPrivileged.MODE_HIDDEN -> R.string.dikciz_notif_explain_hidden
+            else -> R.string.dikciz_notif_explain_metadata
+        },
+    )
 
     /** One plain line for one app, e.g. for a picker row. */
-    fun appSummary(app: AppPolicy): String {
-        if (app.isDefault) return "Metadata only (default)"
+    fun appSummary(resources: Resources, app: AppPolicy): String {
+        if (app.isDefault) {
+            return resources.getString(R.string.dikciz_notif_default_summary)
+        }
         val extras = listOfNotNull(
-            "reply".takeIf { app.replyAllowed },
-            "actions".takeIf { app.actionsAllowed },
-            "media".takeIf { app.mediaAllowed },
-        )
-        return modeLabel(app.mode) +
-            if (extras.isEmpty()) {
-                ""
-            } else {
-                " · allow " + extras.joinToString(", ")
-            }
+            R.string.dikciz_notif_extra_reply.takeIf { app.replyAllowed },
+            R.string.dikciz_notif_extra_actions.takeIf { app.actionsAllowed },
+            R.string.dikciz_notif_extra_media.takeIf { app.mediaAllowed },
+        ).map { resources.getString(it) }
+        val mode = modeLabel(resources, app.mode)
+        return if (extras.isEmpty()) {
+            mode
+        } else {
+            resources.getString(
+                R.string.dikciz_notif_summary_allow, mode, extras.joinToString(", "),
+            )
+        }
     }
 
     /**
@@ -304,22 +304,24 @@ internal object DikcizNotificationPolicyUx {
      * app label (falling back to the package name).
      */
     fun summaryLines(
+        resources: Resources,
         policy: DikcizPrivileged.NotificationPolicy,
         labelFor: (String) -> String,
     ): List<String> {
         val configured = configuredPackages(policy)
         if (configured.isEmpty()) {
-            return listOf(
-                "Every app is Metadata only (the default). " +
-                    "No app allows reply, actions or media.",
-            )
+            return listOf(resources.getString(R.string.dikciz_notif_summary_empty))
         }
         return configured
             .map { packageName ->
                 labelFor(packageName) to appPolicy(policy, packageName)
             }
             .sortedBy { it.first.lowercase() }
-            .map { (label, app) -> "$label — ${appSummary(app)}" }
+            .map { (label, app) ->
+                resources.getString(
+                    R.string.dikciz_notif_summary_line, label, appSummary(resources, app),
+                )
+            }
     }
 
     /**
@@ -330,6 +332,7 @@ internal object DikcizNotificationPolicyUx {
      * included by the caller so their settings stay editable.
      */
     fun pickerApps(
+        resources: Resources,
         apps: List<Pair<String, String>>,
         policy: DikcizPrivileged.NotificationPolicy,
         query: String,
@@ -348,7 +351,7 @@ internal object DikcizNotificationPolicyUx {
                     label = label,
                     packageName = packageName,
                     configured = !app.isDefault,
-                    summary = appSummary(app),
+                    summary = appSummary(resources, app),
                 )
             }
             .sortedWith(
@@ -426,14 +429,20 @@ internal object DikcizBridgeUx {
         val state: PrereqState,
         val detail: String = "",
     ) {
-        fun line(): String {
-            val prefix = when (state) {
-                PrereqState.Done -> "Done"
-                PrereqState.Missing -> "Missing"
-                PrereqState.Unknown -> "Unknown"
+        fun line(resources: Resources): String {
+            val line = resources.getString(
+                when (state) {
+                    PrereqState.Done -> R.string.dikciz_prereq_done
+                    PrereqState.Missing -> R.string.dikciz_prereq_missing
+                    PrereqState.Unknown -> R.string.dikciz_prereq_unknown
+                },
+                label,
+            )
+            return if (detail.isEmpty()) {
+                line
+            } else {
+                resources.getString(R.string.dikciz_prereq_with_detail, line, detail)
             }
-            return "$prefix: $label" +
-                if (detail.isEmpty()) "" else " — $detail"
         }
     }
 
@@ -455,8 +464,8 @@ internal object DikcizBridgeUx {
         val prereqs: List<Prereq>,
         val test: TestPlan,
     ) {
-        fun checklistText(): String =
-            prereqs.joinToString("\n") { it.line() }
+        fun checklistText(resources: Resources): String =
+            prereqs.joinToString("\n") { it.line(resources) }
     }
 
     /** Live facts the dialog gathers; defaults are "absent". */
@@ -506,59 +515,90 @@ internal object DikcizBridgeUx {
         "/data/data/com.termux/files/usr/bin/echo"
     const val TERMUX_ECHO_TEXT = "frecency-bridge-test"
 
-    /**
-     * The RUN_COMMAND grant route, stated plainly: Frecency
-     * can ask Android to show the prompt, but the permission
-     * is Termux's — if Android shows no prompt and does not
-     * list it under Frecency's permissions, Frecency cannot
-     * grant it from its own UI. Only shown when the installed
-     * Termux build actually defines the permission
-     * (F-Droid/GitHub); the Google Play build has no
-     * RUN_COMMAND API, so this route (and the grant button)
-     * is replaced by the variant explanation.
-     */
-    const val TERMUX_PERMISSION_ROUTE =
-        "Tap \"Grant Termux permission\" and Android should " +
-            "ask. If no prompt appears and RUN_COMMAND is not " +
-            "listed under Android Settings > Apps > Frecency " +
-            "> Permissions (or Additional permissions), " +
-            "Frecency cannot grant it from its own UI — it is " +
-            "Termux's permission, and only Android can grant " +
-            "it (last resort: adb shell pm grant " +
-            "eu.psyb0t.dikciz.launcher " +
-            "com.termux.permission.RUN_COMMAND)."
+    /** What one bridge row says about itself (7.5a). */
+    enum class State(@StringRes val label: Int) {
+        Broken(R.string.dikciz_state_broken),
+        Off(R.string.dikciz_state_off),
+        NotInstalled(R.string.dikciz_state_on_missing_app),
+        CannotRun(R.string.dikciz_state_cannot_run),
+        PermissionMissing(R.string.dikciz_state_permission_missing),
+        On(R.string.dikciz_state_on),
+    }
 
-    const val TERMUX_EXTERNAL_APPS_ROUTE =
-        "In Termux, set allow-external-apps=true in " +
-            "~/.termux/termux.properties and restart Termux. " +
-            "Frecency cannot read that file, so this stays " +
-            "\"Unknown\" until a test run proves it."
+    fun state(input: Input, bridge: String): State {
+        val enabled = when (bridge) {
+            DikcizBridges.BRIDGE_TERMUX -> input.termuxEnabled
+            DikcizBridges.BRIDGE_TASKER -> input.taskerEnabled
+            DikcizBridges.BRIDGE_MUSE -> input.museEnabled
+            else -> input.shareEnabled
+        }
+        return when {
+            input.corrupt -> State.Broken
+            !enabled -> State.Off
+            bridge == DikcizBridges.BRIDGE_TERMUX -> when {
+                !input.termuxInstalled -> State.NotInstalled
+                !input.termuxRunCommandApiAvailable -> State.CannotRun
+                !input.termuxPermissionGranted -> State.PermissionMissing
+                else -> State.On
+            }
+            bridge == DikcizBridges.BRIDGE_TASKER -> when {
+                !input.taskerInstalled -> State.NotInstalled
+                !input.taskerPermissionGranted -> State.PermissionMissing
+                else -> State.On
+            }
+            bridge == DikcizBridges.BRIDGE_MUSE &&
+                !(input.museInstalled && input.museLaunchable) -> State.NotInstalled
+            else -> State.On
+        }
+    }
 
-    fun rows(input: Input): List<Row> = listOf(
-        termuxRow(input),
-        taskerRow(input),
-        museRow(input),
-        shareRow(input),
+    /** The one sentence shown while a bridge is on. */
+    fun possibleNow(resources: Resources, input: Input, bridge: String): String {
+        val sentence = resources.getString(
+            when (bridge) {
+                DikcizBridges.BRIDGE_TERMUX -> R.string.dikciz_bridge_possible_termux
+                DikcizBridges.BRIDGE_TASKER -> R.string.dikciz_bridge_possible_tasker
+                DikcizBridges.BRIDGE_MUSE -> R.string.dikciz_bridge_possible_muse
+                else -> R.string.dikciz_bridge_possible_share
+            },
+        )
+        return if (state(input, bridge) == State.PermissionMissing) {
+            sentence + " " + resources.getString(R.string.dikciz_bridge_possible_permission)
+        } else {
+            sentence
+        }
+    }
+
+    fun rows(resources: Resources, input: Input): List<Row> = listOf(
+        termuxRow(resources, input),
+        taskerRow(resources, input),
+        museRow(resources, input),
+        shareRow(resources, input),
     )
 
-    fun row(input: Input, bridge: String): Row =
-        rows(input).first { it.bridge == bridge }
+    fun row(resources: Resources, input: Input, bridge: String): Row =
+        rows(resources, input).first { it.bridge == bridge }
+
+    private fun done(value: Boolean): PrereqState =
+        if (value) PrereqState.Done else PrereqState.Missing
 
     private fun enabledPrereq(
+        resources: Resources,
         enabled: Boolean,
         title: String,
     ): Prereq = Prereq(
-        label = "$title bridge turned on here",
-        state = if (enabled) PrereqState.Done else PrereqState.Missing,
+        label = resources.getString(R.string.dikciz_bridge_prereq_turned_on, title),
+        state = done(enabled),
     )
 
-    private fun termuxRow(input: Input): Row {
-        // No RUN_COMMAND API (Google Play Termux): the grant
-        // route is futile — no dialog, no toggle, pm grant
-        // fails "Unknown permission". Explain in place and
-        // never offer the grant button for it (the dialog
-        // hides it when termuxRunCommandApiAvailable is
-        // false).
+    /**
+     * RUN_COMMAND belongs to Termux. The grant route and the
+     * button exist only when the installed build defines the
+     * permission (F-Droid/GitHub); the Google Play build has no
+     * RUN_COMMAND API, so the variant explanation replaces both.
+     */
+    private fun termuxRow(resources: Resources, input: Input): Row {
+        fun string(@StringRes id: Int, vararg args: Any) = resources.getString(id, *args)
         val apiMissing = input.termuxInstalled &&
             !input.termuxRunCommandApiAvailable
         val apiDetail = input.termuxApiDetail.ifEmpty {
@@ -577,300 +617,189 @@ internal object DikcizBridgeUx {
             ).detail
         }
         val blocked = when {
-            input.corrupt ->
-                "Bridge state is corrupt; reset it below first."
-            !input.termuxEnabled ->
-                "Turn the Termux bridge on first."
-            !input.termuxInstalled ->
-                "Termux is not installed (or not visible)."
+            input.corrupt -> string(R.string.dikciz_bridge_blocked_corrupt)
+            !input.termuxEnabled -> string(R.string.dikciz_termux_blocked_off)
+            !input.termuxInstalled -> string(R.string.dikciz_termux_blocked_absent)
             apiMissing -> apiDetail
-            !input.termuxPermissionGranted ->
-                "RUN_COMMAND permission is not granted yet. " +
-                    TERMUX_PERMISSION_ROUTE
+            !input.termuxPermissionGranted -> string(
+                R.string.dikciz_termux_blocked_permission,
+                string(R.string.dikciz_termux_permission_route),
+            )
             else -> null
+        }
+        val apiPrereqs = if (apiMissing) {
+            emptyList()
+        } else {
+            listOf(
+                Prereq(
+                    string(R.string.dikciz_termux_prereq_permission),
+                    done(input.termuxPermissionGranted),
+                    if (input.termuxPermissionGranted) {
+                        ""
+                    } else {
+                        string(R.string.dikciz_termux_permission_route)
+                    },
+                ),
+                Prereq(
+                    string(R.string.dikciz_termux_prereq_external),
+                    PrereqState.Unknown,
+                    string(R.string.dikciz_termux_external_apps_route),
+                ),
+            )
         }
         return Row(
             bridge = DikcizBridges.BRIDGE_TERMUX,
             title = "Termux",
             enabled = input.termuxEnabled,
-            whatChanged = if (input.termuxEnabled) {
-                "On: Muse (with an explicit Termux grant) can " +
-                    "run commands in Termux under the allowed " +
-                    "roots below. Nothing changes on the home " +
-                    "screen."
-            } else {
-                "Off: no command can run in Termux through " +
-                    "Frecency, whatever grants exist."
-            },
-            whereAppears =
-                "Nowhere visible — it is a command surface for " +
-                    "Muse, not a home-screen feature. " +
-                    "Allowed roots: " +
-                    input.termuxRoots.joinToString(", ")
-                        .ifEmpty { "(none)" } + ".",
+            whatChanged = string(
+                if (input.termuxEnabled) {
+                    R.string.dikciz_termux_changed_on
+                } else {
+                    R.string.dikciz_termux_changed_off
+                },
+            ),
+            whereAppears = string(
+                R.string.dikciz_termux_where,
+                input.termuxRoots.joinToString(", ")
+                    .ifEmpty { string(R.string.dikciz_bridge_none) },
+            ),
             prereqs = listOf(
-                enabledPrereq(input.termuxEnabled, "Termux"),
+                enabledPrereq(resources, input.termuxEnabled, "Termux"),
                 Prereq(
-                    "Termux app installed",
-                    if (input.termuxInstalled) {
-                        PrereqState.Done
-                    } else {
-                        PrereqState.Missing
-                    },
+                    string(R.string.dikciz_termux_prereq_installed),
+                    done(input.termuxInstalled),
                 ),
                 // API presence first: when the installed build
                 // has no RUN_COMMAND API (Google Play), this
                 // Missing line replaces the permission line —
                 // there is no permission to grant.
                 Prereq(
-                    "Termux build with RUN_COMMAND API " +
-                        "(F-Droid/GitHub build)",
-                    when {
-                        !input.termuxInstalled ->
-                            PrereqState.Missing
-                        apiMissing -> PrereqState.Missing
-                        else -> PrereqState.Done
-                    },
+                    string(R.string.dikciz_termux_prereq_api),
+                    done(input.termuxInstalled && !apiMissing),
                     if (apiMissing) apiDetail else "",
                 ),
-            ) + if (apiMissing) {
-                emptyList()
-            } else {
-                listOf(
-                    Prereq(
-                        "RUN_COMMAND permission granted to Frecency",
-                        if (input.termuxPermissionGranted) {
-                            PrereqState.Done
-                        } else {
-                            PrereqState.Missing
-                        },
-                        if (input.termuxPermissionGranted) {
-                            ""
-                        } else {
-                            TERMUX_PERMISSION_ROUTE
-                        },
-                    ),
-                    Prereq(
-                        "allow-external-apps=true in Termux",
-                        PrereqState.Unknown,
-                        TERMUX_EXTERNAL_APPS_ROUTE,
-                    ),
-                )
-            },
+            ) + apiPrereqs,
             test = TestPlan(
                 action = TestAction.TermuxEcho,
-                label = "Test: run echo in Termux",
+                label = string(R.string.dikciz_termux_test),
                 blockedReason = blocked,
             ),
         )
     }
 
-    private fun taskerRow(input: Input): Row {
+    private fun taskerRow(resources: Resources, input: Input): Row {
+        fun string(@StringRes id: Int, vararg args: Any) = resources.getString(id, *args)
         val blocked = when {
-            input.corrupt ->
-                "Bridge state is corrupt; reset it below first."
-            !input.taskerEnabled ->
-                "Turn the Tasker bridge on first."
-            !input.taskerInstalled ->
-                "Tasker is not installed (or not visible)."
+            input.corrupt -> string(R.string.dikciz_bridge_blocked_corrupt)
+            !input.taskerEnabled -> string(R.string.dikciz_tasker_blocked_off)
+            !input.taskerInstalled -> string(R.string.dikciz_tasker_blocked_absent)
             !input.taskerPermissionGranted ->
-                "Tasker run permission is not granted yet. " +
-                    "Tap \"Grant Tasker permission\"; if " +
-                    "Android shows no prompt, allow it under " +
-                    "Android Settings > Apps > Frecency > " +
-                    "Permissions."
+                string(R.string.dikciz_tasker_blocked_permission)
             else -> null
         }
-        val legacyNote = buildString {
-            if (input.taskerLegacyAllowedTasks.isNotEmpty()) {
-                append(
-                    "These tasks were allowlisted before " +
-                        "0.98.0: " +
-                        input.taskerLegacyAllowedTasks
-                            .joinToString(", ") +
-                        ". The bridge now runs any named " +
-                        "task; the gate above is the control.",
+        val notes = listOfNotNull(
+            if (input.taskerLegacyAllowedTasks.isEmpty()) {
+                null
+            } else {
+                string(
+                    R.string.dikciz_tasker_legacy_tasks,
+                    input.taskerLegacyAllowedTasks.joinToString(", "),
                 )
-            }
+            },
             if (input.taskerLegacyInboundEnabled) {
-                if (isNotEmpty()) append(" ")
-                append(
-                    "Inbound Tasker events were on before " +
-                        "0.98.0 and are removed; Tasker " +
-                        "profiles that sent signed events or " +
-                        "plugin actions to Frecency no " +
-                        "longer reach it.",
-                )
-            }
-        }
+                string(R.string.dikciz_tasker_legacy_inbound)
+            } else {
+                null
+            },
+            if (input.taskerLastRun.isEmpty()) {
+                null
+            } else {
+                string(R.string.dikciz_tasker_last_run, input.taskerLastRun)
+            },
+        )
         return Row(
             bridge = DikcizBridges.BRIDGE_TASKER,
             title = "Tasker",
             enabled = input.taskerEnabled,
-            whatChanged = if (input.taskerEnabled) {
-                "On: Muse (with an explicit Tasker grant) can " +
-                    "run any named Tasker task, with " +
-                    "variables. There is no per-task " +
-                    "allowlist; this switch (or the Tasker " +
-                    "chrome tile) is the kill switch."
-            } else {
-                "Off: no Tasker task can run through " +
-                    "Frecency and the proxy refuses " +
-                    "before any socket, whatever grants exist. " +
-                    "This does not close Tasker's 1821 " +
-                    "listener: disable the TaskerMCP HTTP " +
-                    "profile in Tasker to close the port."
-            },
-            whereAppears =
-                "Nowhere visible — tasks run inside Tasker. " +
-                    "Add the Tasker tile from the dock " +
-                    "editor for a one-tap switch." +
-                    if (legacyNote.isEmpty()) {
-                        ""
-                    } else {
-                        " " + legacyNote
-                    } +
-                    if (input.taskerLastRun.isEmpty()) {
-                        ""
-                    } else {
-                        " Last run: " + input.taskerLastRun + "."
-                    },
+            whatChanged = string(
+                if (input.taskerEnabled) {
+                    R.string.dikciz_tasker_changed_on
+                } else {
+                    R.string.dikciz_tasker_changed_off
+                },
+            ),
+            whereAppears = (listOf(string(R.string.dikciz_tasker_where)) + notes)
+                .joinToString(" "),
             prereqs = listOf(
-                enabledPrereq(input.taskerEnabled, "Tasker"),
+                enabledPrereq(resources, input.taskerEnabled, "Tasker"),
                 Prereq(
-                    "Tasker app installed",
-                    if (input.taskerInstalled) {
-                        PrereqState.Done
-                    } else {
-                        PrereqState.Missing
-                    },
+                    string(R.string.dikciz_tasker_prereq_installed),
+                    done(input.taskerInstalled),
                 ),
                 Prereq(
-                    "Tasker run permission granted to Frecency",
-                    if (input.taskerPermissionGranted) {
-                        PrereqState.Done
-                    } else {
-                        PrereqState.Missing
-                    },
+                    string(R.string.dikciz_tasker_prereq_permission),
+                    done(input.taskerPermissionGranted),
                 ),
                 Prereq(
-                    "Allow External Access in Tasker " +
-                        "(Misc settings)",
+                    string(R.string.dikciz_tasker_prereq_external),
                     PrereqState.Unknown,
-                    "Frecency cannot read Tasker's setting. If a " +
-                        "submitted run does not fire, check that the " +
-                        "task exists and this setting is on.",
+                    string(R.string.dikciz_tasker_prereq_external_detail),
                 ),
                 Prereq(
-                    "Proxy paired (optional, for tasker " +
-                        "list/get/export and gated writes)",
-                    if (input.taskerProxyConfigured) {
-                        PrereqState.Done
-                    } else {
-                        PrereqState.Missing
-                    },
-                    "State: " + input.taskerProxyState + ". " +
-                        "Export the vendored TaskerMCP project " +
-                        "below, import it in Tasker (replace " +
-                        "any existing TaskerMCP project or " +
-                        "other 1821 listener; do not " +
-                        "duplicate), enable the TaskerMCP " +
-                        "HTTP profile, run TaskerMCP.Setup, " +
-                        "then pair the token it shows. " +
-                        "Pairing rotates it immediately, so " +
-                        "the shown/clipboard token dies. " +
-                        "Tasker's socket binds all " +
-                        "interfaces; the vendored dispatcher " +
-                        "refuses non-loopback callers with " +
-                        "403. Asset v2 exposes only /import " +
-                        "and /config for writes; run/stop/" +
-                        "vars/profile/command still answer " +
-                        "405. Keep Tasker's Debug " +
-                        "To System Log preference off: it " +
-                        "logs the token during Setup. Each " +
-                        "proxy read makes Tasker write the " +
-                        "full configuration to shared " +
-                        "storage; Frecency tries to delete " +
-                        "that file after reading and says " +
-                        "so when it cannot.",
+                    string(R.string.dikciz_tasker_prereq_proxy),
+                    done(input.taskerProxyConfigured),
+                    string(R.string.dikciz_tasker_prereq_proxy_detail, input.taskerProxyState),
                 ),
                 Prereq(
-                    "Config writes (separate gate, default off)",
-                    if (input.taskerWriteEnabled) {
-                        PrereqState.Done
-                    } else {
-                        PrereqState.Missing
-                    },
-                    if (input.taskerWriteEnabled) {
-                        "Write gate ON. taskerPut/Delete may " +
-                            "only touch names starting with \"" +
-                            input.taskerWritePrefix +
-                            "\"; whole-config import needs " +
-                            "snapshot-sha confirmation. Every " +
-                            "write reports persisted=false: " +
-                            "open Tasker and back out of the " +
-                            "editor to save, or edits vanish " +
-                            "on Tasker restart."
-                    } else {
-                        "Write gate off: taskerPut/Delete/" +
-                            "Import refuse before any socket. " +
-                            "Turn it on below only when you " +
-                            "want Muse to edit Tasker config " +
-                            "(prefix \"" +
-                            input.taskerWritePrefix +
-                            "\")."
-                    },
+                    string(R.string.dikciz_tasker_prereq_writes),
+                    done(input.taskerWriteEnabled),
+                    string(
+                        if (input.taskerWriteEnabled) {
+                            R.string.dikciz_tasker_writes_on_detail
+                        } else {
+                            R.string.dikciz_tasker_writes_off_detail
+                        },
+                        input.taskerWritePrefix,
+                    ),
                 ),
             ),
             test = TestPlan(
                 action = TestAction.TaskerRun,
-                label = "Test: run a named task",
+                label = string(R.string.dikciz_tasker_test),
                 blockedReason = blocked,
             ),
         )
     }
 
-    private fun museRow(input: Input): Row {
+    private fun museRow(resources: Resources, input: Input): Row {
+        fun string(@StringRes id: Int) = resources.getString(id)
         val blocked = when {
-            input.corrupt ->
-                "Bridge state is corrupt; reset it below first."
-            !input.museEnabled ->
-                "Turn the Muse bridge on first."
+            input.corrupt -> string(R.string.dikciz_bridge_blocked_corrupt)
+            !input.museEnabled -> string(R.string.dikciz_muse_blocked_off)
             !input.museInstalled || !input.museLaunchable ->
-                "The Muse app is not installed (or not " +
-                    "launchable)."
+                string(R.string.dikciz_muse_blocked_absent)
             else -> null
         }
         return Row(
             bridge = DikcizBridges.BRIDGE_MUSE,
             title = "Muse",
             enabled = input.museEnabled,
-            whatChanged = if (input.museEnabled) {
-                "On: Frecency can open the Muse app and hand " +
-                    "it text (Ask Muse search row, share " +
-                    "routing, agent cards). The assistant " +
-                    "button works either way."
-            } else {
-                "Off: Ask Muse, share-to-Muse and card " +
-                    "actions are refused. The assistant " +
-                    "button is unaffected."
-            },
-            whereAppears =
-                "The Ask Muse row in search, the share sheet " +
-                    "destinations, and agent-card actions. " +
-                    "No new home-screen tile appears.",
+            whatChanged = string(
+                if (input.museEnabled) {
+                    R.string.dikciz_muse_changed_on
+                } else {
+                    R.string.dikciz_muse_changed_off
+                },
+            ),
+            whereAppears = string(R.string.dikciz_muse_where),
             prereqs = listOf(
-                enabledPrereq(input.museEnabled, "Muse"),
+                enabledPrereq(resources, input.museEnabled, "Muse"),
                 Prereq(
-                    "Muse app installed and launchable",
-                    if (input.museInstalled && input.museLaunchable) {
-                        PrereqState.Done
-                    } else {
-                        PrereqState.Missing
-                    },
+                    string(R.string.dikciz_muse_prereq_installed),
+                    done(input.museInstalled && input.museLaunchable),
                 ),
                 Prereq(
-                    "Muse accepts shared text",
+                    string(R.string.dikciz_muse_prereq_share),
                     if (input.museShareHandler) {
                         PrereqState.Done
                     } else {
@@ -879,116 +808,102 @@ internal object DikcizBridgeUx {
                     if (input.museShareHandler) {
                         ""
                     } else {
-                        "no exported share handler found; " +
-                            "text hand-off falls back to " +
-                            "just opening Muse"
+                        string(R.string.dikciz_muse_prereq_share_detail)
                     },
                 ),
             ),
             test = TestPlan(
                 action = TestAction.MuseOpen,
-                label = "Test: open Muse",
+                label = string(R.string.dikciz_muse_test),
                 blockedReason = blocked,
             ),
         )
     }
 
-    private fun shareRow(input: Input): Row {
+    private fun shareRow(resources: Resources, input: Input): Row {
+        fun string(@StringRes id: Int) = resources.getString(id)
+        val title = string(R.string.dikciz_bridge_share_title)
         val blocked = when {
-            input.corrupt ->
-                "Bridge state is corrupt; reset it below first."
-            !input.shareEnabled ->
-                "Turn the Share bridge on first — until then " +
-                    "shares to Frecency are refused."
+            input.corrupt -> string(R.string.dikciz_bridge_blocked_corrupt)
+            !input.shareEnabled -> string(R.string.dikciz_share_blocked_off)
             else -> null
         }
         return Row(
             bridge = DikcizBridges.BRIDGE_SHARE,
-            title = "Share",
+            title = title,
             enabled = input.shareEnabled,
-            whatChanged = if (input.shareEnabled) {
-                "On: Frecency appears in other apps' share " +
-                    "sheets, and Muse can send text/files to " +
-                    "the destinations below."
-            } else {
-                "Off: Frecency does not accept shares and " +
-                    "share sending is refused."
-            },
-            whereAppears =
-                "Other apps' share sheets (\"Frecency\"), and " +
-                    "the share inbox here. Destinations: " +
-                    input.shareDestinationLabels
-                        .joinToString(", ")
-                        .ifEmpty { "(none)" } + ".",
+            whatChanged = string(
+                if (input.shareEnabled) {
+                    R.string.dikciz_share_changed_on
+                } else {
+                    R.string.dikciz_share_changed_off
+                },
+            ),
+            whereAppears = resources.getString(
+                R.string.dikciz_share_where,
+                input.shareDestinationLabels
+                    .joinToString(", ")
+                    .ifEmpty { string(R.string.dikciz_bridge_none) },
+            ),
             prereqs = listOf(
-                enabledPrereq(input.shareEnabled, "Share"),
+                enabledPrereq(resources, input.shareEnabled, title),
                 Prereq(
-                    "At least one share destination",
-                    if (input.shareDestinationLabels.isNotEmpty()) {
-                        PrereqState.Done
-                    } else {
-                        PrereqState.Missing
-                    },
+                    string(R.string.dikciz_share_prereq_destination),
+                    done(input.shareDestinationLabels.isNotEmpty()),
                 ),
             ),
             test = TestPlan(
                 action = TestAction.ShareInbox,
-                label = "Test: check share inbox",
+                label = string(R.string.dikciz_share_test),
                 blockedReason = blocked,
             ),
         )
     }
 
     /** Plain share-inbox state, including the empty state. */
-    fun shareInboxText(count: Int): String = when {
-        count <= 0 ->
-            "Share inbox is empty. Share something to " +
-                "Frecency from another app and it will " +
-                "appear here."
-        count == 1 -> "Share inbox: 1 pending item."
-        else -> "Share inbox: $count pending items."
+    fun shareInboxText(resources: Resources, count: Int): String = when {
+        count <= 0 -> resources.getString(R.string.dikciz_share_inbox_empty)
+        count == 1 -> resources.getString(R.string.dikciz_share_inbox_one)
+        else -> resources.getString(R.string.dikciz_share_inbox_many, count)
     }
 
     /** Plain result line for a finished bridge test. */
     fun testResultText(
+        resources: Resources,
         action: TestAction,
         result: JSONObject?,
         error: String?,
     ): String {
-        if (error != null) return "Test failed: $error"
+        if (error != null) return resources.getString(R.string.dikciz_test_failed, error)
         return when (action) {
             TestAction.MuseOpen ->
-                "Test passed: Muse opened."
+                resources.getString(R.string.dikciz_test_muse_passed)
             TestAction.TermuxEcho -> {
                 val stdout = result?.optString("stdout").orEmpty()
                 when {
-                    result?.optBoolean("externalAppsDisabled") ==
-                        true ->
-                        "Test failed: Termux refused external " +
-                            "apps. " + TERMUX_EXTERNAL_APPS_ROUTE
-                    stdout.contains(TERMUX_ECHO_TEXT) ->
-                        "Test passed: Termux ran echo and " +
-                            "returned \"$TERMUX_ECHO_TEXT\"."
+                    result?.optBoolean("externalAppsDisabled") == true ->
+                        resources.getString(
+                            R.string.dikciz_test_termux_refused,
+                            resources.getString(R.string.dikciz_termux_external_apps_route),
+                        )
+                    stdout.contains(TERMUX_ECHO_TEXT) -> resources.getString(
+                        R.string.dikciz_test_termux_passed, TERMUX_ECHO_TEXT,
+                    )
                     result?.optString("state") == "timeout" ->
-                        "Test inconclusive: no result from " +
-                            "Termux in time. Check " +
-                            "allow-external-apps and that " +
-                            "Termux is not waiting on a " +
-                            "prompt."
-                    else ->
-                        "Test finished with state " +
-                            (result?.optString("state")
-                                ?.ifEmpty { "unknown" } ?: "unknown") +
-                            "; echo output was not confirmed."
+                        resources.getString(R.string.dikciz_test_termux_timeout)
+                    else -> resources.getString(
+                        R.string.dikciz_test_termux_state,
+                        result?.optString("state")?.ifEmpty { null }
+                            ?: resources.getString(R.string.dikciz_test_state_unknown),
+                    )
                 }
             }
-            TestAction.TaskerRun ->
-                "Test sent: Tasker was asked to run \"" +
-                    (result?.optString("taskName").orEmpty()) +
-                    "\". Tasker does not confirm completion, " +
-                    "so check the task's effect in Tasker."
+            TestAction.TaskerRun -> resources.getString(
+                R.string.dikciz_test_tasker_sent,
+                result?.optString("taskName").orEmpty(),
+            )
             TestAction.ShareInbox ->
-                shareInboxText(result?.optInt("count") ?: 0)
+                shareInboxText(resources, result?.optInt("count") ?: 0)
         }
     }
 }

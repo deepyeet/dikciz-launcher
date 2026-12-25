@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz.ui.overlay
 
+import org.fossify.home.R
 import android.content.Context
 import android.graphics.Rect
 import android.view.Gravity
@@ -118,7 +119,7 @@ internal class UiMenu(private val context: Context) {
         if (page > 0) {
             card.addView(
                 UiRow(context).configure(
-                    title = "More actions",
+                    title = context.getString(R.string.dikciz_kit_more_actions),
                     icon = UiIcon.ArrowBack,
                     onClick = {
                         page = 0

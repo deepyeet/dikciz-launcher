@@ -1,0 +1,199 @@
+package org.fossify.home.dikciz.ui
+
+import android.app.Dialog
+import android.content.Context
+import android.content.ContextWrapper
+import android.graphics.drawable.ColorDrawable
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.Window
+import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+
+/**
+ * PL-7.5: a settings page. Full screen with the settings frame
+ * of 7.1 (back arrow, Title role, 640dp column, footer for the
+ * page's verbs), in its own window so the accessibility service
+ * keeps publishing and gating the page's bounds exactly as it
+ * did for the alert dialogs these pages replaced.
+ *
+ * Back cancels (one page up); Close dismisses (leaves the page
+ * stack). Text is supplied by the caller from resources.
+ */
+internal class UiPage(
+    context: Context,
+    title: CharSequence,
+    content: View,
+    backLabel: CharSequence,
+    closeLabel: CharSequence,
+) : Dialog(
+    context,
+    if (UiTheme.current.dark) {
+        android.R.style.Theme_Material_NoActionBar
+    } else {
+        android.R.style.Theme_Material_Light_NoActionBar
+    },
+) {
+    /** One page up, like the system Back. */
+    val backButton: View
+    /** Leaves the settings page stack. */
+    val closeButton: View
+    val titleView: TextView
+    val scrollView: ScrollView
+    private val footer: LinearLayout
+
+    init {
+        requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val palette = UiTheme.current
+        val root = FrameLayout(context).apply {
+            setBackgroundColor(palette.background)
+        }
+        val maxColumn = context.uiDp(UiSize.SETTINGS_COLUMN_MAX_WIDTH_DP)
+        val column = object : LinearLayout(context) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val available = MeasureSpec.getSize(widthMeasureSpec)
+                val constrained =
+                    if (MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED &&
+                        available > maxColumn
+                    ) {
+                        MeasureSpec.makeMeasureSpec(maxColumn, MeasureSpec.EXACTLY)
+                    } else {
+                        widthMeasureSpec
+                    }
+                super.onMeasure(constrained, heightMeasureSpec)
+            }
+        }.apply { orientation = LinearLayout.VERTICAL }
+
+        val header = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            val side = uiDp(UiSize.spacingDp[0])
+            setPadding(side, uiDp(UiSize.spacingDp[1]), side, uiDp(UiSize.spacingDp[1]))
+            minimumHeight = uiDp(UiSize.ICON_LARGE_DP)
+        }
+        fun iconButton(icon: UiIcon, label: CharSequence): ImageView =
+            icon.imageView(context, tint = palette.onSurface).apply {
+                contentDescription = label
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+                isClickable = true
+                isFocusable = true
+                background = uiIconButtonDrawable()
+                scaleType = ImageView.ScaleType.CENTER
+                layoutParams = LinearLayout.LayoutParams(
+                    context.uiDp(UiSize.TOUCH_TARGET_DP),
+                    context.uiDp(UiSize.TOUCH_TARGET_DP),
+                )
+            }
+        val back = iconButton(UiIcon.ArrowBack, backLabel)
+        back.setOnClickListener { cancel() }
+        backButton = back
+        header.addView(back)
+        titleView = TextView(context).apply {
+            id = android.R.id.title
+            text = title
+            applyUiType(UiTypeRole.Title, color = palette.onSurface)
+            maxLines = Int.MAX_VALUE
+            ellipsize = null
+            layoutParams = LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f,
+            ).apply { marginStart = context.uiDp(UiSize.spacingDp[0]) }
+        }
+        ViewCompat.setAccessibilityHeading(titleView, true)
+        header.addView(titleView)
+        val close = iconButton(UiIcon.Close, closeLabel)
+        close.setOnClickListener { dismiss() }
+        closeButton = close
+        header.addView(close)
+        column.addView(header)
+
+        scrollView = ScrollView(context).apply {
+            (content.parent as? ViewGroup)?.removeView(content)
+            addView(content)
+        }
+        column.addView(
+            scrollView,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f),
+        )
+        footer = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            val side = uiDp(UiSize.spacingDp[2])
+            setPadding(side, uiDp(UiSize.spacingDp[1]), side, uiDp(UiSize.spacingDp[1]))
+            visibility = View.GONE
+        }
+        column.addView(footer)
+        root.addView(
+            column,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                Gravity.CENTER_HORIZONTAL,
+            ),
+        )
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or
+                    WindowInsetsCompat.Type.displayCutout(),
+            )
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            column.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+            insets
+        }
+        setContentView(
+            root,
+            ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
+        window?.apply {
+            setBackgroundDrawable(ColorDrawable(palette.background))
+            setLayout(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
+            )
+            clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            setSoftInputMode(
+                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+                    WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED,
+            )
+            WindowCompat.setDecorFitsSystemWindows(this, false)
+            WindowCompat.getInsetsController(this, decorView).apply {
+                isAppearanceLightStatusBars = !palette.dark
+                isAppearanceLightNavigationBars = !palette.dark
+            }
+        }
+        ownerActivityOf(context)?.let(::setOwnerActivity)
+    }
+
+    /** A verb pinned under the page (Save, Cancel, Reset). */
+    fun addFooterAction(button: View) {
+        footer.visibility = View.VISIBLE
+        footer.addView(
+            button,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { marginStart = context.uiDp(UiSize.spacingDp[1]) },
+        )
+    }
+
+    private fun ownerActivityOf(context: Context): android.app.Activity? {
+        var current: Context? = context
+        while (current is ContextWrapper) {
+            if (current is android.app.Activity) return current
+            current = current.baseContext
+        }
+        return null
+    }
+}

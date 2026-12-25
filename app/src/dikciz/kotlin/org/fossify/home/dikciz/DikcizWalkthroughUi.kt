@@ -516,12 +516,12 @@ private fun DikcizHomeActivity.renderWalkthroughRestore(
         ),
     ) { form ->
         pathInput = EditText(this).apply {
-            hint = "Archive path"
+            hint = getString(R.string.dikciz_backup_path_hint)
             contentDescription = hint
             maxLines = 3
         }
         passwordInput = EditText(this).apply {
-            hint = "Backup passphrase"
+            hint = getString(R.string.dikciz_walkthrough_passphrase_hint)
             contentDescription = hint
             inputType = InputType.TYPE_CLASS_TEXT or
                 InputType.TYPE_TEXT_VARIATION_PASSWORD

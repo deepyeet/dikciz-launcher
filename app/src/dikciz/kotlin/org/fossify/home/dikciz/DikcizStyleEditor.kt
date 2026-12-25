@@ -1,7 +1,5 @@
 package org.fossify.home.dikciz
 
-import kotlin.math.roundToInt
-import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
@@ -9,139 +7,134 @@ import android.graphics.drawable.GradientDrawable
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
-import android.widget.GridLayout
+import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import java.io.File
 import java.util.Locale
 import org.fossify.home.R
+import org.fossify.home.dikciz.ui.UiButton
+import org.fossify.home.dikciz.ui.UiButtonKind
+import org.fossify.home.dikciz.ui.UiChoice
+import org.fossify.home.dikciz.ui.UiField
+import org.fossify.home.dikciz.ui.UiSize
+import org.fossify.home.dikciz.ui.UiTheme
+import org.fossify.home.dikciz.ui.UiTypeRole
+import org.fossify.home.dikciz.ui.applyUiType
+import org.fossify.home.dikciz.ui.uiDp
+import org.fossify.home.dikciz.ui.uiSectionHeading
 
+/**
+ * The widget style editor (PL-7.8): a live sample, every field
+ * labelled with its limits and unit, and colour and font choices
+ * that open in place, so no window stacks on the page.
+ */
 internal class DikcizStyleEditor(
     private val context: Context,
-    private val fontDirectory: File,
-    private val typefaceForPreview: (DikcizFontSelection) -> Typeface,
+    fontDirectory: File,
+    renderer: DikcizStyleRenderer,
     style: DikcizStyle,
-    private val standardPaddingPixels: Int,
 ) {
-    val view: ScrollView
+    val view: LinearLayout = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(0, 0, 0, uiDp(UiSize.spacingDp[4]))
+    }
 
     private val controls = mutableMapOf<DikcizStyleEditorControl, View>()
-    private val backgroundColorInput: EditText
-    private val backgroundOpacityInput: EditText
-    private val borderColorInput: EditText
-    private val borderRadiusInput: EditText
+    private val preview = DikcizStylePreview(context, renderer)
+    private val backgroundColorInput: UiField
+    private val backgroundOpacityInput: UiField
+    private val borderColorInput: UiField
+    private val borderRadiusInput: UiField
     private val borderWidthsEditor: DikcizEdgeEditor
     private val fontPicker: DikcizFontPicker
     private val marginEditor: DikcizEdgeEditor
     private val paddingEditor: DikcizEdgeEditor
-    private val textColorInput: EditText
-    private val textSizeInput: EditText
+    private val textColorInput: UiField
+    private val textSizeInput: UiField
 
     init {
-        val form = LinearLayout(context).apply {
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
-            orientation = LinearLayout.VERTICAL
-            setPadding(
-                standardPaddingPixels,
-                NO_PADDING_PIXELS,
-                standardPaddingPixels,
-                standardPaddingPixels,
-            )
-        }
-        view = ScrollView(context).apply {
-            contentDescription = context.getString(R.string.dikciz_appearance_editor_description)
-            isFillViewport = true
-            addView(form)
-        }
-
-        form.addView(createDescription())
-        form.addView(createSectionTitle(R.string.dikciz_appearance_background))
+        heading(R.string.dikciz_appearance_sample)
+        view.addView(preview.view, context.screenMargins())
+        view.addView(
+            TextView(context).apply {
+                text = context.getString(R.string.dikciz_appearance_description)
+                applyUiType(UiTypeRole.Body, color = UiTheme.current.onSurfaceMuted)
+            },
+            context.screenMargins(UiSize.spacingDp[2]),
+        )
+        heading(R.string.dikciz_appearance_background)
         backgroundColorInput = addColorInput(
-            container = form,
             labelResourceID = R.string.dikciz_appearance_background_color,
             control = DikcizStyleEditorControl.BackgroundColor,
+            pickerControl = DikcizStyleEditorControl.BackgroundColorPicker,
             initialValue = style.background?.color.orEmpty(),
         )
-        backgroundOpacityInput = addDecimalStepper(
-            container = form,
-            labelResourceID = R.string.dikciz_appearance_background_opacity,
-            control = DikcizStyleEditorControl.BackgroundOpacity,
-            initialValue = style.background?.opacity,
-        )
+        backgroundOpacityInput = addOpacityStepper(style.background?.opacity)
 
-        form.addView(createSectionTitle(R.string.dikciz_appearance_border))
+        heading(R.string.dikciz_appearance_border)
         borderColorInput = addColorInput(
-            container = form,
             labelResourceID = R.string.dikciz_appearance_border_color,
             control = DikcizStyleEditorControl.BorderColor,
+            pickerControl = DikcizStyleEditorControl.BorderColorPicker,
             initialValue = style.border?.color.orEmpty(),
         )
-        borderRadiusInput = addIntegerStepper(
-            container = form,
-            labelResourceID = R.string.dikciz_appearance_border_radius,
-            control = DikcizStyleEditorControl.BorderRadius,
+        borderRadiusInput = addDimensionStepper(
+            container = view,
+            label = context.getString(R.string.dikciz_appearance_border_radius),
             initialValue = style.border?.radiusDP,
-            minimumValue = DikcizStyleCodec.MINIMUM_STYLE_DIMENSION_DP,
-            maximumValue = DikcizStyleCodec.MAXIMUM_STYLE_DIMENSION_DP,
-            emptyIncreaseValue = FIRST_STYLE_DIMENSION_DP,
-        )
+            onChanged = ::refreshPreview,
+        ).also { controls[DikcizStyleEditorControl.BorderRadius] = it.input }
         borderWidthsEditor = DikcizEdgeEditor(
             context = context,
-            container = form,
-            standardPaddingPixels = standardPaddingPixels,
+            container = view,
             titleResourceID = R.string.dikciz_appearance_border_widths,
             controls = BORDER_WIDTH_CONTROLS,
             initialEdges = style.border?.widths,
+            onChanged = ::refreshPreview,
         )
 
-        form.addView(createSectionTitle(R.string.dikciz_appearance_spacing))
+        heading(R.string.dikciz_appearance_spacing)
         paddingEditor = DikcizEdgeEditor(
             context = context,
-            container = form,
-            standardPaddingPixels = standardPaddingPixels,
+            container = view,
             titleResourceID = R.string.dikciz_appearance_padding,
             controls = PADDING_CONTROLS,
             initialEdges = style.padding,
+            onChanged = ::refreshPreview,
         )
         marginEditor = DikcizEdgeEditor(
             context = context,
-            container = form,
-            standardPaddingPixels = standardPaddingPixels,
+            container = view,
             titleResourceID = R.string.dikciz_appearance_margin,
             controls = MARGIN_CONTROLS,
             initialEdges = style.margin,
+            onChanged = ::refreshPreview,
         )
 
-        form.addView(createSectionTitle(R.string.dikciz_appearance_text))
+        heading(R.string.dikciz_appearance_text)
         textColorInput = addColorInput(
-            container = form,
             labelResourceID = R.string.dikciz_appearance_text_color,
             control = DikcizStyleEditorControl.TextColor,
+            pickerControl = DikcizStyleEditorControl.TextColorPicker,
             initialValue = style.text?.color.orEmpty(),
         )
-        textSizeInput = addIntegerStepper(
-            container = form,
-            labelResourceID = R.string.dikciz_appearance_text_size,
-            control = DikcizStyleEditorControl.TextSize,
-            initialValue = style.text?.sizeSP,
-        )
+        textSizeInput = addTextSizeStepper(style.text?.sizeSP)
         fontPicker = DikcizFontPicker(
             context = context,
             fontDirectory = fontDirectory,
             initialSelection = style.text?.font,
-            typefaceForPreview = typefaceForPreview,
+            typefaceForPreview = renderer::typefaceForPreview,
+            onChanged = ::refreshPreview,
         )
-        form.addView(fontPicker.view)
+        view.addView(fontPicker.view)
         controls[DikcizStyleEditorControl.FontPicker] = fontPicker.button
+        refreshPreview()
     }
 
     fun registerControls(register: (DikcizStyleEditorControl, View) -> Unit) {
@@ -151,166 +144,168 @@ internal class DikcizStyleEditor(
         paddingEditor.registerControls(register)
     }
 
-    fun readStyle(): DikcizStyle {
+    /**
+     * The entered style. A value outside its limits marks that
+     * field, moves focus to it and throws; nothing is clamped.
+     */
+    fun readStyle(): DikcizStyle = readStyle(markErrors = true)
+
+    private fun readStyle(markErrors: Boolean): DikcizStyle {
         val background = DikcizBackgroundStyle(
-            color = backgroundColorInput.optionalText(),
-            opacity = backgroundOpacityInput.optionalDecimal(
-                R.string.dikciz_appearance_background_opacity,
-            ),
+            color = backgroundColorInput.optionalColor(markErrors),
+            opacity = backgroundOpacityInput.optionalOpacity(markErrors),
         ).takeUnless(DikcizBackgroundStyle::isEmpty)
         val border = DikcizBorderStyle(
-            color = borderColorInput.optionalText(),
-            radiusDP = borderRadiusInput.optionalInteger(R.string.dikciz_appearance_border_radius),
-            widths = borderWidthsEditor.readEdges(),
+            color = borderColorInput.optionalColor(markErrors),
+            radiusDP = borderRadiusInput.optionalWhole(
+                DikcizStyleCodec.MINIMUM_STYLE_DIMENSION_DP,
+                DikcizStyleCodec.MAXIMUM_STYLE_DIMENSION_DP,
+                markErrors,
+            ),
+            widths = borderWidthsEditor.readEdges(markErrors),
         ).takeUnless(DikcizBorderStyle::isEmpty)
         val text = DikcizTextStyle(
-            color = textColorInput.optionalText(),
+            color = textColorInput.optionalColor(markErrors),
             font = fontPicker.selectedFont(),
-            sizeSP = textSizeInput.optionalInteger(R.string.dikciz_appearance_text_size),
+            sizeSP = textSizeInput.optionalWhole(
+                DikcizStyleCodec.MINIMUM_TEXT_SIZE_SP,
+                DikcizStyleCodec.MAXIMUM_TEXT_SIZE_SP,
+                markErrors,
+            ),
         ).takeUnless(DikcizTextStyle::isEmpty)
         return DikcizStyle(
             background = background,
             border = border,
-            margin = marginEditor.readEdges(),
-            padding = paddingEditor.readEdges(),
+            margin = marginEditor.readEdges(markErrors),
+            padding = paddingEditor.readEdges(markErrors),
             text = text,
         )
     }
 
-    private fun createDescription(): TextView {
-        return TextView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply {
-                bottomMargin = standardPaddingPixels
-            }
-            text = context.getString(R.string.dikciz_appearance_description)
-            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
+    /** The sample follows every complete, valid value. */
+    private fun refreshPreview() {
+        val draft = try {
+            readStyle(markErrors = false)
+        } catch (_: DikcizStyleEditorInputException) {
+            // Half-typed values keep the last valid sample.
+            return
         }
+        preview.show(draft)
     }
 
-    private fun createSectionTitle(labelResourceID: Int): TextView {
-        return TextView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply {
-                topMargin = standardPaddingPixels
-            }
-            text = context.getString(labelResourceID)
-            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
-            textSize = SECTION_TITLE_SIZE_SP
-        }
+    private fun heading(labelResourceID: Int) {
+        view.addView(uiSectionHeading(context, context.getString(labelResourceID)))
     }
 
     private fun addColorInput(
-        container: LinearLayout,
         labelResourceID: Int,
         control: DikcizStyleEditorControl,
+        pickerControl: DikcizStyleEditorControl,
         initialValue: String,
-        pickerControl: DikcizStyleEditorControl = when (control) {
-            DikcizStyleEditorControl.BackgroundColor -> DikcizStyleEditorControl.BackgroundColorPicker
-            DikcizStyleEditorControl.BorderColor -> DikcizStyleEditorControl.BorderColorPicker
-            DikcizStyleEditorControl.TextColor -> DikcizStyleEditorControl.TextColorPicker
-            else -> error("A color picker is required for $control")
-        },
-    ): EditText {
+    ): UiField {
         val label = context.getString(labelResourceID)
-        val row = LinearLayout(context).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
-            gravity = android.view.Gravity.CENTER_VERTICAL
-            orientation = LinearLayout.HORIZONTAL
+        val field = UiField(context).configure(
+            label = context.getString(R.string.dikciz_appearance_color_label, label),
+            value = initialValue,
+            hint = context.getString(R.string.dikciz_appearance_inherited_hint),
+        )
+        field.input.setSelectAllOnFocus(true)
+        val swatch = View(context).apply {
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
         }
-        val swatch = TextView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                COLOR_SWATCH_SIZE_PIXELS,
-                COLOR_SWATCH_SIZE_PIXELS,
-            ).apply {
-                marginEnd = FIELD_CONTROL_GAP_PIXELS
-            }
-        }
-        val input = EditText(context).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                NO_EXPLICIT_SIZE,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                INPUT_WEIGHT,
-            )
-            contentDescription = label
-            hint = context.getString(R.string.dikciz_appearance_inherited_hint)
-            inputType = INPUT_TYPE_TEXT
-            setSingleLine()
-            setSelectAllOnFocus(true)
-            setText(initialValue)
-        }
-        val picker = Button(context).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply {
-                marginStart = FIELD_CONTROL_GAP_PIXELS
-            }
+        val palette = createPalette(label, initialValue, field.input)
+        val picker = UiButton.create(
+            context,
+            context.getString(R.string.dikciz_appearance_pick_color),
+        ) {
+            palette.visibility = if (palette.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }.apply {
             contentDescription = context.getString(
                 R.string.dikciz_appearance_choose_color_description,
                 label,
             )
-            isAllCaps = false
-            text = context.getString(R.string.dikciz_appearance_pick_color)
-            setOnClickListener {
-                DikcizColorPicker(
-                    context = context,
-                    label = label,
-                    initialValue = input.optionalText(),
-                    onColorSelected = input::setText,
-                ).show()
-            }
         }
-        input.addTextChangedListener(object : TextWatcher {
-            override fun afterTextChanged(value: Editable?) {
-                updateColorSwatch(swatch, label, value?.toString().orEmpty())
-            }
-
-            override fun beforeTextChanged(
-                value: CharSequence?,
-                start: Int,
-                count: Int,
-                after: Int,
-            ) = Unit
-
-            override fun onTextChanged(
-                value: CharSequence?,
-                start: Int,
-                before: Int,
-                count: Int,
-            ) = Unit
-        })
+        field.input.onTextChanged {
+            field.setError(null)
+            updateColorSwatch(swatch, label, field.input.text.toString())
+            refreshPreview()
+        }
         updateColorSwatch(swatch, label, initialValue)
-        container.addView(createFieldLabel(labelResourceID))
-        row.addView(swatch)
-        row.addView(input)
+        val row = context.fieldRow()
+        row.addView(
+            swatch,
+            LinearLayout.LayoutParams(
+                context.uiDp(UiSize.TOUCH_TARGET_DP),
+                context.uiDp(UiSize.TOUCH_TARGET_DP),
+            ),
+        )
+        row.addView(field, context.weighted())
         row.addView(picker)
-        container.addView(row)
-        controls[control] = input
+        view.addView(row, context.screenMargins(UiSize.spacingDp[1]))
+        view.addView(palette, context.screenMargins(UiSize.spacingDp[1]))
+        controls[control] = field.input
         controls[pickerControl] = picker
-        return input
+        return field
     }
 
-    private fun addDecimalStepper(
-        container: LinearLayout,
-        labelResourceID: Int,
-        control: DikcizStyleEditorControl,
-        initialValue: Double?,
-    ): EditText {
-        val label = context.getString(labelResourceID)
-        container.addView(createFieldLabel(labelResourceID))
-        val input = addStepperRow(
-            container = container,
+    /** The swatches open under their field; choosing one closes them. */
+    private fun createPalette(
+        label: String,
+        initialValue: String,
+        input: EditText,
+    ): LinearLayout {
+        val grid = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            contentDescription = context.getString(R.string.dikciz_appearance_choose_color_title, label)
+        }
+        val colors = (listOf(initialValue).filter(::isColorValue) + COLOR_PALETTE).distinct()
+        colors.chunked(COLOR_PICKER_COLUMN_COUNT).forEach { chunk ->
+            val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+            chunk.forEach { value ->
+                val color = parseColor(value) ?: return@forEach
+                row.addView(
+                    TextView(context).apply {
+                        text = value
+                        contentDescription =
+                            context.getString(R.string.dikciz_appearance_use_color_description, value)
+                        gravity = Gravity.CENTER
+                        applyUiType(UiTypeRole.Body, color = color.contrastTextColor())
+                        typeface = Typeface.MONOSPACE
+                        minHeight = uiDp(UiSize.TOUCH_TARGET_DP)
+                        background = context.swatchDrawable(color)
+                        isClickable = true
+                        isFocusable = true
+                        setOnClickListener {
+                            input.setText(value)
+                            grid.visibility = View.GONE
+                        }
+                    },
+                    context.weighted(),
+                )
+            }
+            repeat(COLOR_PICKER_COLUMN_COUNT - chunk.size) {
+                row.addView(View(context), context.weighted())
+            }
+            grid.addView(
+                row,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = context.uiDp(UiSize.spacingDp[1]) },
+            )
+        }
+        return grid
+    }
+
+    private fun addOpacityStepper(initialValue: Double?): UiField {
+        val label = context.getString(R.string.dikciz_appearance_background_opacity)
+        return addStepperRow(
+            context = context,
+            container = view,
             label = label,
+            fieldLabel = context.getString(R.string.dikciz_appearance_range_opacity, label),
             initialValue = initialValue?.let(::formatDecimal).orEmpty(),
-            hint = context.getString(R.string.dikciz_appearance_inherited_hint),
             inputType = INPUT_TYPE_DECIMAL,
             onDecrease = { value ->
                 (value.toDoubleOrNull() ?: DikcizStyleCodec.MINIMUM_OPACITY)
@@ -319,122 +314,37 @@ internal class DikcizStyleEditor(
                     .let(::formatDecimal)
             },
             onIncrease = { value ->
-                (value.toDoubleOrNull() ?: NO_OPACITY)
+                (value.toDoubleOrNull() ?: DikcizStyleCodec.MINIMUM_OPACITY)
                     .plus(OPACITY_STEP)
                     .coerceIn(DikcizStyleCodec.MINIMUM_OPACITY, DikcizStyleCodec.MAXIMUM_OPACITY)
                     .let(::formatDecimal)
             },
-        )
-        controls[control] = input
-        return input
+            onChanged = ::refreshPreview,
+        ).also { controls[DikcizStyleEditorControl.BackgroundOpacity] = it.input }
     }
 
-    private fun addIntegerStepper(
-        container: LinearLayout,
-        labelResourceID: Int,
-        control: DikcizStyleEditorControl,
-        initialValue: Int?,
-        minimumValue: Int = DikcizStyleCodec.MINIMUM_TEXT_SIZE_SP,
-        maximumValue: Int = DikcizStyleCodec.MAXIMUM_TEXT_SIZE_SP,
-        emptyIncreaseValue: Int = DikcizStyleCodec.MINIMUM_TEXT_SIZE_SP,
-    ): EditText {
-        container.addView(createFieldLabel(labelResourceID))
-        val input = addIntegerStepperRow(
+    private fun addTextSizeStepper(initialValue: Int?): UiField {
+        val label = context.getString(R.string.dikciz_appearance_text_size)
+        val minimum = DikcizStyleCodec.MINIMUM_TEXT_SIZE_SP
+        val maximum = DikcizStyleCodec.MAXIMUM_TEXT_SIZE_SP
+        return addWholeStepper(
             context = context,
-            container = container,
-            label = context.getString(labelResourceID),
+            container = view,
+            label = label,
+            fieldLabel = context.getString(R.string.dikciz_appearance_range_sp, label, minimum, maximum),
             initialValue = initialValue,
-            minimumValue = minimumValue,
-            maximumValue = maximumValue,
-            emptyIncreaseValue = emptyIncreaseValue,
-            hint = context.getString(R.string.dikciz_appearance_inherited_hint),
-        )
-        controls[control] = input
-        return input
-    }
-
-    private fun addStepperRow(
-        container: LinearLayout,
-        label: String,
-        initialValue: String,
-        hint: String,
-        inputType: Int,
-        onDecrease: (String) -> String,
-        onIncrease: (String) -> String,
-    ): EditText {
-        val row = LinearLayout(context).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
-            gravity = android.view.Gravity.CENTER_VERTICAL
-            orientation = LinearLayout.HORIZONTAL
-        }
-        val input = EditText(context).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                NO_EXPLICIT_SIZE,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                INPUT_WEIGHT,
-            )
-            contentDescription = label
-            this.inputType = inputType
-            this.hint = hint
-            setSingleLine()
-            setSelectAllOnFocus(true)
-            setText(initialValue)
-        }
-        row.addView(createStepperButton(label, isIncrease = false) {
-            input.setText(onDecrease(input.optionalText().orEmpty()))
-        })
-        row.addView(input)
-        row.addView(createStepperButton(label, isIncrease = true) {
-            input.setText(onIncrease(input.optionalText().orEmpty()))
-        })
-        container.addView(row)
-        return input
-    }
-
-    private fun createStepperButton(
-        label: String,
-        isIncrease: Boolean,
-        onClick: () -> Unit,
-    ): Button {
-        return Button(context).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                STEPPER_BUTTON_WIDTH_PIXELS,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
-            isAllCaps = false
-            contentDescription = context.getString(
-                if (isIncrease) {
-                    R.string.dikciz_appearance_increase_value
-                } else {
-                    R.string.dikciz_appearance_decrease_value
-                },
-                label,
-            )
-            text = context.getString(
-                if (isIncrease) {
-                    R.string.dikciz_appearance_stepper_increase_symbol
-                } else {
-                    R.string.dikciz_appearance_stepper_decrease_symbol
-                },
-            )
-            setOnClickListener { onClick() }
-        }
+            minimumValue = minimum,
+            maximumValue = maximum,
+            onChanged = ::refreshPreview,
+        ).also { controls[DikcizStyleEditorControl.TextSize] = it.input }
     }
 
     private fun updateColorSwatch(
-        swatch: TextView,
+        swatch: View,
         label: String,
         candidate: String,
     ) {
-        val color = parseColor(candidate) ?: Color.TRANSPARENT
-        swatch.background = GradientDrawable().apply {
-            cornerRadius = COLOR_SWATCH_CORNER_RADIUS_PIXELS
-            setColor(color)
-            setStroke(COLOR_SWATCH_BORDER_WIDTH_PIXELS, org.fossify.home.dikciz.ui.UiTheme.current.divider)
-        }
+        swatch.background = context.swatchDrawable(parseColor(candidate) ?: Color.TRANSPARENT)
         swatch.contentDescription = context.getString(
             R.string.dikciz_appearance_current_color_description,
             label,
@@ -442,64 +352,34 @@ internal class DikcizStyleEditor(
         )
     }
 
-    private fun createFieldLabel(labelResourceID: Int): TextView {
-        return TextView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply {
-                topMargin = FIELD_LABEL_TOP_MARGIN_PIXELS
-            }
-            text = context.getString(labelResourceID)
-        }
+    private fun UiField.optionalColor(markErrors: Boolean): String? {
+        val value = input.optionalText() ?: return null
+        if (isColorValue(value)) return value
+        reject(context.getString(R.string.dikciz_appearance_color_invalid, input.contentDescription), markErrors)
     }
 
-    private fun EditText.optionalDecimal(labelResourceID: Int): Double? {
-        val value = optionalText() ?: return null
+    private fun UiField.optionalOpacity(markErrors: Boolean): Double? {
+        val value = input.optionalText() ?: return null
         val parsed = value.toDoubleOrNull()
-        if (parsed != null) {
-            return parsed
-        }
-        val message = context.getString(
-            R.string.dikciz_appearance_decimal_required,
-            context.getString(labelResourceID),
+            ?: reject(
+                context.getString(R.string.dikciz_appearance_decimal_required, input.contentDescription),
+                markErrors,
+            )
+        if (parsed in DikcizStyleCodec.MINIMUM_OPACITY..DikcizStyleCodec.MAXIMUM_OPACITY) return parsed
+        reject(
+            context.getString(
+                R.string.dikciz_appearance_out_of_range,
+                input.contentDescription,
+                DikcizStyleCodec.MINIMUM_OPACITY.toInt(),
+                DikcizStyleCodec.MAXIMUM_OPACITY.toInt(),
+            ),
+            markErrors,
         )
-        error = message
-        throw DikcizStyleEditorInputException(message)
     }
-
-    private fun EditText.optionalInteger(labelResourceID: Int): Int? {
-        val value = optionalText() ?: return null
-        val parsed = value.toIntOrNull()
-        if (parsed != null) {
-            return parsed
-        }
-        val message = context.getString(
-            R.string.dikciz_appearance_integer_required,
-            context.getString(labelResourceID),
-        )
-        error = message
-        throw DikcizStyleEditorInputException(message)
-    }
-
-    private fun EditText.optionalText(): String? = text.toString().trim().ifEmpty { null }
 
     private companion object {
-        const val FIELD_LABEL_TOP_MARGIN_PIXELS = 8
-        const val COLOR_SWATCH_BORDER_WIDTH_PIXELS = 2
-        const val COLOR_SWATCH_CORNER_RADIUS_PIXELS = 6F
-        const val COLOR_SWATCH_SIZE_PIXELS = 48
-        const val FIELD_CONTROL_GAP_PIXELS = 8
         val INPUT_TYPE_DECIMAL = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
-        const val INPUT_TYPE_INTEGER = InputType.TYPE_CLASS_NUMBER
-        const val INPUT_TYPE_TEXT = InputType.TYPE_CLASS_TEXT
-        const val NO_PADDING_PIXELS = 0
-        const val NO_EXPLICIT_SIZE = 0
-        const val NO_OPACITY = 0.0
         const val OPACITY_STEP = 0.05
-        const val INPUT_WEIGHT = 1F
-        const val SECTION_TITLE_SIZE_SP = 18F
-        const val STEPPER_BUTTON_WIDTH_PIXELS = 72
         val BORDER_WIDTH_CONTROLS = DikcizEdgeEditorControls(
             all = DikcizStyleEditorControl.BorderWidthAll,
             bottom = DikcizStyleEditorControl.BorderWidthBottom,
@@ -524,6 +404,65 @@ internal class DikcizStyleEditor(
             right = DikcizStyleEditorControl.PaddingRight,
             top = DikcizStyleEditorControl.PaddingTop,
         )
+    }
+}
+
+/** A widget-shaped sample drawn by the same renderer as Home. */
+private class DikcizStylePreview(
+    private val context: Context,
+    private val renderer: DikcizStyleRenderer,
+) {
+    private val label = TextView(context)
+    private val frame = FrameLayout(context).apply { addView(label) }
+    val view: FrameLayout = FrameLayout(context).apply {
+        background = GradientDrawable().apply {
+            cornerRadius = context.uiDp(UiSize.CORNER_CARD_DP).toFloat()
+            setColor(UiTheme.current.surfaceStrong)
+        }
+        val padding = uiDp(UiSize.spacingDp[3])
+        setPadding(padding, padding, padding, padding)
+        contentDescription = context.getString(R.string.dikciz_appearance_sample_description)
+        addView(
+            frame,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+    }
+
+    fun show(style: DikcizStyle) {
+        val resolved = renderer.resolveWidgetFrameStyle(
+            style = style,
+            isEnabled = true,
+            defaultCornerRadiusPixels = context.uiDp(UiSize.CORNER_CARD_DP).toFloat(),
+        )
+        frame.background = renderer.createBackground(resolved)
+        // Very large spacing is capped in the sample only, so
+        // it stays on screen next to the fields.
+        val cap = context.uiDp(PREVIEW_SPACING_CAP_DP)
+        val inset = context.uiDp(UiSize.spacingDp[3])
+        frame.setPadding(
+            inset + resolved.padding.left.coerceAtMost(cap),
+            inset + resolved.padding.top.coerceAtMost(cap),
+            inset + resolved.padding.right.coerceAtMost(cap),
+            inset + resolved.padding.bottom.coerceAtMost(cap),
+        )
+        val params = frame.layoutParams as FrameLayout.LayoutParams
+        params.setMargins(
+            resolved.margin.left.coerceAtMost(cap),
+            resolved.margin.top.coerceAtMost(cap),
+            resolved.margin.right.coerceAtMost(cap),
+            resolved.margin.bottom.coerceAtMost(cap),
+        )
+        frame.layoutParams = params
+        label.text = context.getString(R.string.dikciz_appearance_sample_text)
+        label.applyUiType(UiTypeRole.Body, color = UiTheme.current.onSurface)
+        renderer.applyTextStyle(label, style)
+    }
+
+    private companion object {
+        const val PREVIEW_SPACING_CAP_DP = 48
     }
 }
 
@@ -573,180 +512,88 @@ private data class DikcizEdgeEditorControls(
 private class DikcizEdgeEditor(
     private val context: Context,
     container: LinearLayout,
-    standardPaddingPixels: Int,
     titleResourceID: Int,
     controls: DikcizEdgeEditorControls,
     initialEdges: DikcizBoxEdges?,
+    onChanged: () -> Unit,
 ) {
     private val controlsByField = mutableMapOf<DikcizStyleEditorControl, View>()
-    private val allInput: EditText
-    private val bottomInput: EditText
+    private val allInput: UiField
+    private val bottomInput: UiField
     private val individualEdgesInput: CheckBox
-    private val leftInput: EditText
-    private val rightInput: EditText
-    private val sideInputs: LinearLayout
-    private val topInput: EditText
+    private val leftInput: UiField
+    private val rightInput: UiField
+    private val topInput: UiField
 
     init {
-        container.addView(TextView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply {
-                topMargin = standardPaddingPixels
-            }
-            text = context.getString(titleResourceID)
-        })
-        allInput = addEdgeInput(
-            container = container,
-            labelResourceID = R.string.dikciz_appearance_all,
-            control = controls.all,
-            initialValue = initialEdges?.all,
+        val title = context.getString(titleResourceID)
+        container.addView(
+            TextView(context).apply {
+                text = title
+                applyUiType(UiTypeRole.Row, color = UiTheme.current.onSurface)
+            },
+            context.screenMargins(UiSize.spacingDp[3]),
         )
+        fun input(
+            target: LinearLayout,
+            labelResourceID: Int,
+            control: DikcizStyleEditorControl,
+            initialValue: Int?,
+        ): UiField = addDimensionStepper(
+            container = target,
+            label = context.getString(
+                R.string.dikciz_appearance_edge_label,
+                title,
+                context.getString(labelResourceID),
+            ),
+            initialValue = initialValue,
+            onChanged = onChanged,
+        ).also { controlsByField[control] = it.input }
+        allInput = input(container, R.string.dikciz_appearance_all, controls.all, initialEdges?.all)
         individualEdgesInput = CheckBox(context).apply {
             text = context.getString(R.string.dikciz_appearance_individual_edges)
-            contentDescription = text
+            // Three such boxes: each is spoken with its group.
+            contentDescription = context.getString(R.string.dikciz_appearance_edge_label, title, text)
+            minHeight = uiDp(UiSize.TOUCH_TARGET_DP)
+            applyUiType(UiTypeRole.Body, color = UiTheme.current.onSurface)
             isChecked = initialEdges.hasIndividualEdges()
         }
         controlsByField[controls.individualEdges] = individualEdgesInput
-        container.addView(individualEdgesInput)
-        sideInputs = LinearLayout(context).apply {
+        container.addView(individualEdgesInput, context.screenMargins())
+        val sideInputs = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             visibility = if (individualEdgesInput.isChecked) View.VISIBLE else View.GONE
         }
-        leftInput = addEdgeInput(
-            container = sideInputs,
-            labelResourceID = R.string.dikciz_appearance_left,
-            control = controls.left,
-            initialValue = initialEdges?.left,
-        )
-        topInput = addEdgeInput(
-            container = sideInputs,
-            labelResourceID = R.string.dikciz_appearance_top,
-            control = controls.top,
-            initialValue = initialEdges?.top,
-        )
-        rightInput = addEdgeInput(
-            container = sideInputs,
-            labelResourceID = R.string.dikciz_appearance_right,
-            control = controls.right,
-            initialValue = initialEdges?.right,
-        )
-        bottomInput = addEdgeInput(
-            container = sideInputs,
-            labelResourceID = R.string.dikciz_appearance_bottom,
-            control = controls.bottom,
-            initialValue = initialEdges?.bottom,
-        )
+        leftInput = input(sideInputs, R.string.dikciz_appearance_left, controls.left, initialEdges?.left)
+        topInput = input(sideInputs, R.string.dikciz_appearance_top, controls.top, initialEdges?.top)
+        rightInput = input(sideInputs, R.string.dikciz_appearance_right, controls.right, initialEdges?.right)
+        bottomInput = input(sideInputs, R.string.dikciz_appearance_bottom, controls.bottom, initialEdges?.bottom)
         container.addView(sideInputs)
         individualEdgesInput.setOnCheckedChangeListener { _, isChecked ->
             sideInputs.visibility = if (isChecked) View.VISIBLE else View.GONE
+            onChanged()
         }
     }
 
-    fun readEdges(): DikcizBoxEdges? {
+    fun readEdges(markErrors: Boolean): DikcizBoxEdges? {
+        fun UiField.read(): Int? = optionalWhole(
+            DikcizStyleCodec.MINIMUM_STYLE_DIMENSION_DP,
+            DikcizStyleCodec.MAXIMUM_STYLE_DIMENSION_DP,
+            markErrors,
+        )
+        val individual = individualEdgesInput.isChecked
         val edges = DikcizBoxEdges(
-            all = allInput.optionalInteger(),
-            bottom = if (individualEdgesInput.isChecked) bottomInput.optionalInteger() else null,
-            left = if (individualEdgesInput.isChecked) leftInput.optionalInteger() else null,
-            right = if (individualEdgesInput.isChecked) rightInput.optionalInteger() else null,
-            top = if (individualEdgesInput.isChecked) topInput.optionalInteger() else null,
+            all = allInput.read(),
+            bottom = if (individual) bottomInput.read() else null,
+            left = if (individual) leftInput.read() else null,
+            right = if (individual) rightInput.read() else null,
+            top = if (individual) topInput.read() else null,
         )
         return edges.takeUnless(DikcizBoxEdges::isEmpty)
     }
 
     fun registerControls(register: (DikcizStyleEditorControl, View) -> Unit) {
         controlsByField.forEach(register)
-    }
-
-    private fun addEdgeInput(
-        container: LinearLayout,
-        labelResourceID: Int,
-        control: DikcizStyleEditorControl,
-        initialValue: Int?,
-    ): EditText {
-        container.addView(TextView(context).apply {
-            text = context.getString(labelResourceID)
-        })
-        return addIntegerStepperRow(
-            context = context,
-            container = container,
-            label = context.getString(labelResourceID),
-            initialValue = initialValue,
-            minimumValue = DikcizStyleCodec.MINIMUM_STYLE_DIMENSION_DP,
-            maximumValue = DikcizStyleCodec.MAXIMUM_STYLE_DIMENSION_DP,
-            emptyIncreaseValue = FIRST_STYLE_DIMENSION_DP,
-            hint = context.getString(R.string.dikciz_appearance_inherited_hint),
-        ).also { input ->
-            controlsByField[control] = input
-        }
-    }
-
-    private fun EditText.optionalInteger(): Int? {
-        val value = text.toString().trim()
-        if (value.isEmpty()) {
-            return null
-        }
-        val parsed = value.toIntOrNull()
-        if (parsed != null) {
-            return parsed
-        }
-        val message = context.getString(R.string.dikciz_appearance_integer_required, contentDescription)
-        error = message
-        throw DikcizStyleEditorInputException(message)
-    }
-}
-
-private class DikcizColorPicker(
-    private val context: Context,
-    private val label: String,
-    initialValue: String?,
-    private val onColorSelected: (String) -> Unit,
-) {
-    private val colors = buildList {
-        initialValue?.takeIf(::isColorValue)?.let(::add)
-        addAll(COLOR_PALETTE)
-    }.distinct()
-
-    fun show() {
-        val palette = GridLayout(context).apply {
-            columnCount = COLOR_PICKER_COLUMN_COUNT
-            useDefaultMargins = true
-        }
-        lateinit var dialog: AlertDialog
-        colors.forEach { value ->
-            val color = parseColor(value) ?: return@forEach
-            palette.addView(Button(context).apply {
-                layoutParams = GridLayout.LayoutParams().apply {
-                    height = context.densityPixels(COLOR_PICKER_BUTTON_HEIGHT_DP)
-                    width = context.densityPixels(COLOR_PICKER_BUTTON_WIDTH_DP)
-                }
-                background = GradientDrawable().apply {
-                    cornerRadius = context.densityPixels(COLOR_PICKER_CORNER_RADIUS_DP).toFloat()
-                    setColor(color)
-                    setStroke(
-                        context.densityPixels(COLOR_PICKER_BORDER_WIDTH_DP),
-                        org.fossify.home.dikciz.ui.UiTheme.current.divider,
-                    )
-                }
-                contentDescription = context.getString(R.string.dikciz_appearance_use_color_description, value)
-                isAllCaps = false
-                setTextColor(color.contrastTextColor())
-                text = value
-                textSize = COLOR_PICKER_TEXT_SIZE_SP
-                typeface = Typeface.MONOSPACE
-                setOnClickListener {
-                    onColorSelected(value)
-                    dialog.dismiss()
-                }
-            })
-        }
-        dialog = DikcizDialogs.builder(context)
-            .setTitle(context.getString(R.string.dikciz_appearance_choose_color_title, label))
-            .setView(ScrollView(context).apply { addView(palette) })
-            .setNegativeButton(R.string.dikciz_dialog_cancel, null)
-            .create()
-        dialog.show()
     }
 }
 
@@ -755,63 +602,56 @@ private class DikcizFontPicker(
     private val fontDirectory: File,
     initialSelection: DikcizFontSelection?,
     private val typefaceForPreview: (DikcizFontSelection) -> Typeface,
+    private val onChanged: () -> Unit,
 ) {
     val view: LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
     }
-    val button = Button(context)
     private var selection = initialSelection
+    private val choices = UiChoice(context).apply { visibility = View.GONE }
+    val button: UiButton = UiButton.create(context, "") { toggleChoices() }
 
     init {
-        view.addView(TextView(context).apply {
-            text = context.getString(R.string.dikciz_appearance_font_label)
-        })
-        button.apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
-            isAllCaps = false
-            setOnClickListener { showPicker() }
-        }
-        view.addView(button)
+        view.addView(
+            TextView(context).apply {
+                text = context.getString(R.string.dikciz_appearance_font_label)
+                applyUiType(UiTypeRole.Body, color = UiTheme.current.onSurfaceMuted)
+            },
+            context.screenMargins(UiSize.spacingDp[2]),
+        )
+        view.addView(button, context.screenMargins(UiSize.spacingDp[0]))
+        view.addView(choices)
         updateButton()
     }
 
     fun selectedFont(): DikcizFontSelection? = selection
 
-    private fun showPicker() {
+    private fun toggleChoices() {
+        if (choices.visibility == View.VISIBLE) {
+            choices.visibility = View.GONE
+            return
+        }
         val options = fontOptions()
-        val choices = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
+        choices.configure(
+            options = options.map(DikcizFontOption::displayName),
+            selected = setOf(options.indexOfFirst { it.selection == selection }),
+            multiple = false,
+        ) { index ->
+            selection = options[index].selection
+            updateButton()
+            choices.visibility = View.GONE
+            onChanged()
         }
-        lateinit var dialog: AlertDialog
-        options.forEach { option ->
-            choices.addView(Button(context).apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                )
-                contentDescription = context.getString(
-                    R.string.dikciz_appearance_use_font_description,
-                    option.displayName,
-                )
-                isAllCaps = false
-                text = option.displayName
-                typeface = option.selection?.let(typefaceForPreview) ?: Typeface.DEFAULT
-                setOnClickListener {
-                    selection = option.selection
-                    updateButton()
-                    dialog.dismiss()
-                }
-            })
+        options.forEachIndexed { index, option ->
+            val row = choices.getChildAt(index) as ViewGroup
+            row.contentDescription = context.getString(
+                R.string.dikciz_appearance_use_font_description,
+                option.displayName,
+            )
+            (row.getChildAt(row.childCount - 1) as TextView).typeface =
+                option.selection?.let(typefaceForPreview) ?: Typeface.DEFAULT
         }
-        dialog = DikcizDialogs.builder(context)
-            .setTitle(R.string.dikciz_appearance_choose_font_title)
-            .setView(ScrollView(context).apply { addView(choices) })
-            .setNegativeButton(R.string.dikciz_dialog_cancel, null)
-            .create()
-        dialog.show()
+        choices.visibility = View.VISIBLE
     }
 
     private fun fontOptions(): List<DikcizFontOption> {
@@ -887,68 +727,94 @@ private data class DikcizFontOption(
     val displayName: String,
 )
 
-private fun addIntegerStepperRow(
-    context: Context,
+/** A dp field with its limits in the label. */
+private fun addDimensionStepper(
     container: LinearLayout,
     label: String,
     initialValue: Int?,
-    minimumValue: Int,
-    maximumValue: Int,
-    emptyIncreaseValue: Int,
-    hint: String,
-): EditText {
-    val row = LinearLayout(context).apply {
-        layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-        )
-        gravity = android.view.Gravity.CENTER_VERTICAL
-        orientation = LinearLayout.HORIZONTAL
-    }
-    val input = EditText(context).apply {
-        layoutParams = LinearLayout.LayoutParams(
-            NO_EXPLICIT_SIZE,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            INPUT_WEIGHT,
-        )
-        contentDescription = label
-        this.hint = hint
-        inputType = InputType.TYPE_CLASS_NUMBER
-        setSingleLine()
-        setSelectAllOnFocus(true)
-        setText(initialValue?.toString().orEmpty())
-    }
-    row.addView(createIntegerStepperButton(context, label, isIncrease = false) {
-        val value = input.optionalIntegerValue()
-        val nextValue = (value ?: minimumValue).minus(INTEGER_STEPPER_INCREMENT)
-            .coerceIn(minimumValue, maximumValue)
-        input.setText(nextValue.toString())
-    })
-    row.addView(input)
-    row.addView(createIntegerStepperButton(context, label, isIncrease = true) {
-        val value = input.optionalIntegerValue()
-        val nextValue = if (value == null) {
-            emptyIncreaseValue
-        } else {
-            value.plus(INTEGER_STEPPER_INCREMENT).coerceIn(minimumValue, maximumValue)
-        }
-        input.setText(nextValue.toString())
-    })
-    container.addView(row)
-    return input
+    onChanged: () -> Unit,
+): UiField {
+    val context = container.context
+    val minimum = DikcizStyleCodec.MINIMUM_STYLE_DIMENSION_DP
+    val maximum = DikcizStyleCodec.MAXIMUM_STYLE_DIMENSION_DP
+    return addWholeStepper(
+        context = context,
+        container = container,
+        label = label,
+        fieldLabel = context.getString(R.string.dikciz_appearance_range_dp, label, minimum, maximum),
+        initialValue = initialValue,
+        minimumValue = minimum,
+        maximumValue = maximum,
+        onChanged = onChanged,
+    )
 }
 
-private fun createIntegerStepperButton(
+private fun addWholeStepper(
     context: Context,
+    container: LinearLayout,
     label: String,
-    isIncrease: Boolean,
-    onClick: () -> Unit,
-): Button {
-    return Button(context).apply {
-        layoutParams = LinearLayout.LayoutParams(
-            STEPPER_BUTTON_WIDTH_PIXELS,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-        )
+    fieldLabel: String,
+    initialValue: Int?,
+    minimumValue: Int,
+    maximumValue: Int,
+    onChanged: () -> Unit,
+): UiField = addStepperRow(
+    context = context,
+    container = container,
+    label = label,
+    fieldLabel = fieldLabel,
+    initialValue = initialValue?.toString().orEmpty(),
+    inputType = InputType.TYPE_CLASS_NUMBER,
+    onDecrease = { value ->
+        (value.toIntOrNull() ?: minimumValue).minus(INTEGER_STEPPER_INCREMENT)
+            .coerceIn(minimumValue, maximumValue)
+            .toString()
+    },
+    onIncrease = { value ->
+        val current = value.toIntOrNull()
+        val next = current?.plus(INTEGER_STEPPER_INCREMENT) ?: FIRST_STYLE_DIMENSION
+        next.coerceIn(minimumValue, maximumValue).toString()
+    },
+    onChanged = onChanged,
+)
+
+private fun addStepperRow(
+    context: Context,
+    container: LinearLayout,
+    label: String,
+    fieldLabel: String,
+    initialValue: String,
+    inputType: Int,
+    onDecrease: (String) -> String,
+    onIncrease: (String) -> String,
+    onChanged: () -> Unit,
+): UiField {
+    val field = UiField(context).configure(
+        label = fieldLabel,
+        value = initialValue,
+        hint = context.getString(R.string.dikciz_appearance_inherited_hint),
+        inputType = inputType,
+    )
+    field.input.setSelectAllOnFocus(true)
+    field.input.onTextChanged {
+        field.setError(null)
+        onChanged()
+    }
+    fun step(isIncrease: Boolean): UiButton = UiButton.create(
+        context,
+        context.getString(
+            if (isIncrease) {
+                R.string.dikciz_appearance_stepper_increase_symbol
+            } else {
+                R.string.dikciz_appearance_stepper_decrease_symbol
+            },
+        ),
+    ) {
+        val current = field.input.text.toString().trim()
+        field.input.setText(if (isIncrease) onIncrease(current) else onDecrease(current))
+    }.apply {
+        minWidth = uiDp(UiSize.TOUCH_TARGET_DP)
+        minimumWidth = uiDp(UiSize.TOUCH_TARGET_DP)
         contentDescription = context.getString(
             if (isIncrease) {
                 R.string.dikciz_appearance_increase_value
@@ -957,15 +823,83 @@ private fun createIntegerStepperButton(
             },
             label,
         )
-        text = context.getString(
-            if (isIncrease) {
-                R.string.dikciz_appearance_stepper_increase_symbol
-            } else {
-                R.string.dikciz_appearance_stepper_decrease_symbol
-            },
-        )
-        setOnClickListener { onClick() }
     }
+    val row = context.fieldRow()
+    row.addView(step(isIncrease = false))
+    row.addView(field, context.weighted())
+    row.addView(step(isIncrease = true))
+    container.addView(row, context.screenMargins(UiSize.spacingDp[1]))
+    return field
+}
+
+/** Bottom-aligned, so side buttons sit level with the input box. */
+private fun Context.fieldRow(): LinearLayout = LinearLayout(this).apply {
+    orientation = LinearLayout.HORIZONTAL
+    gravity = Gravity.BOTTOM
+}
+
+private fun Context.weighted(): LinearLayout.LayoutParams = LinearLayout.LayoutParams(
+    0,
+    LinearLayout.LayoutParams.WRAP_CONTENT,
+    1f,
+).apply {
+    marginStart = uiDp(UiSize.spacingDp[1])
+    marginEnd = uiDp(UiSize.spacingDp[1])
+}
+
+private fun Context.screenMargins(topDp: Int = 0): LinearLayout.LayoutParams =
+    LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT,
+    ).apply {
+        marginStart = uiDp(UiSize.SCREEN_MARGIN_DP)
+        marginEnd = uiDp(UiSize.SCREEN_MARGIN_DP)
+        topMargin = uiDp(topDp)
+    }
+
+private fun Context.swatchDrawable(color: Int): GradientDrawable = GradientDrawable().apply {
+    cornerRadius = uiDp(UiSize.CORNER_SMALL_DP).toFloat()
+    setColor(color)
+    setStroke(uiDp(COLOR_BORDER_WIDTH_DP), UiTheme.current.divider)
+}
+
+private fun EditText.onTextChanged(action: () -> Unit) {
+    addTextChangedListener(object : TextWatcher {
+        override fun afterTextChanged(value: Editable?) = action()
+
+        override fun beforeTextChanged(value: CharSequence?, start: Int, count: Int, after: Int) = Unit
+
+        override fun onTextChanged(value: CharSequence?, start: Int, before: Int, count: Int) = Unit
+    })
+}
+
+private fun EditText.optionalText(): String? = text.toString().trim().ifEmpty { null }
+
+private fun UiField.reject(message: String, markErrors: Boolean): Nothing {
+    if (markErrors) {
+        setError(message)
+        input.requestFocus()
+    }
+    throw DikcizStyleEditorInputException(message)
+}
+
+private fun UiField.optionalWhole(minimum: Int, maximum: Int, markErrors: Boolean): Int? {
+    val value = input.optionalText() ?: return null
+    val parsed = value.toIntOrNull()
+        ?: reject(
+            context.getString(R.string.dikciz_appearance_integer_required, input.contentDescription),
+            markErrors,
+        )
+    if (parsed in minimum..maximum) return parsed
+    reject(
+        context.getString(
+            R.string.dikciz_appearance_out_of_range,
+            input.contentDescription,
+            minimum,
+            maximum,
+        ),
+        markErrors,
+    )
 }
 
 private fun DikcizBundledFont.displayName(context: Context): String {
@@ -998,8 +932,6 @@ private fun DikcizFontSelection.displayName(context: Context): String {
     }
 }
 
-private fun EditText.optionalIntegerValue(): Int? = text.toString().trim().toIntOrNull()
-
 private fun parseColor(value: String): Int? {
     if (!isColorValue(value)) {
         return null
@@ -1019,8 +951,6 @@ private fun isColorValue(value: String): Boolean = COLOR_VALUE_PATTERN.matches(v
 
 private fun formatDecimal(value: Double): String = String.format(Locale.ROOT, DECIMAL_FORMAT, value)
 
-private fun Context.densityPixels(valueDP: Int): Int = (valueDP * resources.displayMetrics.density).roundToInt()
-
 private fun Int.contrastTextColor(): Int {
     val luminance = (COLOR_RED_WEIGHT * Color.red(this)) +
         (COLOR_GREEN_WEIGHT * Color.green(this)) +
@@ -1028,25 +958,18 @@ private fun Int.contrastTextColor(): Int {
     return if (luminance < CONTRAST_LUMINANCE_THRESHOLD) Color.WHITE else Color.BLACK
 }
 
-private const val COLOR_PICKER_BORDER_WIDTH_DP = 1
-private const val COLOR_PICKER_BUTTON_HEIGHT_DP = 48
-private const val COLOR_PICKER_BUTTON_WIDTH_DP = 96
+private const val COLOR_BORDER_WIDTH_DP = 1
 private const val COLOR_PICKER_COLUMN_COUNT = 3
-private const val COLOR_PICKER_CORNER_RADIUS_DP = 6
-private const val COLOR_PICKER_TEXT_SIZE_SP = 10F
 private const val COLOR_RED_WEIGHT = 0.2126
 private const val COLOR_GREEN_WEIGHT = 0.7152
 private const val COLOR_BLUE_WEIGHT = 0.0722
 private const val CONTRAST_LUMINANCE_THRESHOLD = 128.0
 private const val DECIMAL_FORMAT = "%.2f"
-private const val FIRST_STYLE_DIMENSION_DP = 1
+private const val FIRST_STYLE_DIMENSION = 1
 private const val HEX_PREFIX_LENGTH = 1
-private const val INPUT_WEIGHT = 1F
 private const val INTEGER_STEPPER_INCREMENT = 1
-private const val NO_EXPLICIT_SIZE = 0
 private const val RGBA_ALPHA_OFFSET = 7
 private const val RGBA_COLOR_LENGTH = 9
-private const val STEPPER_BUTTON_WIDTH_PIXELS = 72
 private val COLOR_PALETTE = listOf(
     "#101010",
     "#242424",

@@ -11,7 +11,11 @@ import org.junit.Assert.fail
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
 import org.junit.rules.TemporaryFolder
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
 /**
  * P1-T3 tree-complete last-good snapshot: written only from a
@@ -19,7 +23,11 @@ import org.junit.rules.TemporaryFolder
  * corrupt root/page falls back to the full document; corrupt
  * snapshot fails safely to a two-layer error.
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class HomeConfigLastGoodFallbackTest {
+    private val resources get() = RuntimeEnvironment.getApplication().resources
+
     @get:Rule
     val temporary = TemporaryFolder()
 
@@ -168,6 +176,7 @@ class HomeConfigLastGoodFallbackTest {
         // detekt: expected failure asserted below
         } catch (expected: HomeConfigException) {
             val message = DikcizUserErrors.twoLayer(
+                resources,
                 expected,
                 "Frecency could not load its config",
             )

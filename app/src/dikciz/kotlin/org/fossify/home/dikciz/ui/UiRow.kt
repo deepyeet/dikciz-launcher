@@ -9,6 +9,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+import org.fossify.home.R
 
 /**
  * The five fixed right ends of a row (plan 1.7): arrow opens
@@ -48,10 +49,14 @@ internal class UiRow(context: Context) : LinearLayout(context) {
             if (trailing == UiRowTrailing.Switch) {
                 contentDescription = listOf(
                     descriptionBase,
-                    if (value) "on" else "off",
+                    spokenState(value),
                 ).filter { it.isNotEmpty() }.joinToString(", ")
             }
         }
+
+    private fun spokenState(checked: Boolean): String = context.getString(
+        if (checked) R.string.dikciz_spoken_on else R.string.dikciz_spoken_off,
+    )
 
     init {
         orientation = HORIZONTAL
@@ -75,6 +80,7 @@ internal class UiRow(context: Context) : LinearLayout(context) {
         destructive: Boolean = false,
         onClick: (() -> Unit)? = null,
         onSwitchChanged: ((Boolean) -> Unit)? = null,
+        opens: Boolean = true,
     ): UiRow {
         removeAllViews()
         this.trailing = trailing
@@ -190,12 +196,15 @@ internal class UiRow(context: Context) : LinearLayout(context) {
                     ).apply { marginStart = uiDp(UiSize.spacingDp[2]) }
                 }
                 addView(valueView)
-                addView(
-                    UiIcon.ChevronRight.imageView(
-                        context,
-                        tint = palette.onSurfaceMuted,
-                    ),
-                )
+                // A state row that opens nothing has no arrow.
+                if (opens) {
+                    addView(
+                        UiIcon.ChevronRight.imageView(
+                            context,
+                            tint = palette.onSurfaceMuted,
+                        ),
+                    )
+                }
             }
             UiRowTrailing.Switch -> {
                 switchView.apply {
@@ -219,7 +228,7 @@ internal class UiRow(context: Context) : LinearLayout(context) {
         contentDescription = listOfNotNull(
             descriptionBase.takeIf { it.isNotEmpty() },
             if (trailing == UiRowTrailing.Switch) {
-                if (switchChecked) "on" else "off"
+                spokenState(switchChecked)
             } else {
                 null
             },

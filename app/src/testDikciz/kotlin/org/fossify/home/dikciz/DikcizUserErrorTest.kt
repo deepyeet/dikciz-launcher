@@ -9,11 +9,20 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class DikcizUserErrorTest {
+    private val resources = RuntimeEnvironment.getApplication().resources
+
     @Test
     fun authoredMessagesAreKept() {
         val error = DikcizUserErrors.map(
+            resources,
             HomeConfigException("Page is full. Resize a widget first."),
             "Save failed",
         )
@@ -23,6 +32,7 @@ class DikcizUserErrorTest {
     @Test
     fun homeConfigExceptionIsTwoLayer() {
         val message = DikcizUserErrors.twoLayer(
+            resources,
             HomeConfigException(
                 "/sdcard/Frecency/pages/home/page.json: invalid widget",
             ),
@@ -39,6 +49,7 @@ class DikcizUserErrorTest {
     @Test
     fun rawIoMessageNeverReachesTheOwner() {
         val rendered = DikcizUserErrors.message(
+            resources,
             IOException("/sdcard/Dikciz/config.json (Permission denied)"),
             "Save failed",
         )
@@ -49,6 +60,7 @@ class DikcizUserErrorTest {
     @Test
     fun permissionFailureNamesTheAction() {
         val error = DikcizUserErrors.map(
+            resources,
             SecurityException("uid 10234 lacks READ_CONTACTS"),
             "Enrolment failed",
         )
@@ -59,11 +71,11 @@ class DikcizUserErrorTest {
     @Test
     fun networkFailuresAreClassified() {
         assertTrue(
-            DikcizUserErrors.message(UnknownHostException("x"), "Sync failed")
+            DikcizUserErrors.message(resources, UnknownHostException("x"), "Sync failed")
                 .contains("network name"),
         )
         assertTrue(
-            DikcizUserErrors.message(SocketTimeoutException("x"), "Sync failed")
+            DikcizUserErrors.message(resources, SocketTimeoutException("x"), "Sync failed")
                 .contains("timed out"),
         )
     }
@@ -71,6 +83,7 @@ class DikcizUserErrorTest {
     @Test
     fun unknownFailureFallsBackWithDiagnosticsHint() {
         val rendered = DikcizUserErrors.message(
+            resources,
             IllegalStateException("{\"raw\":true}"),
             "Update failed",
         )
@@ -81,6 +94,7 @@ class DikcizUserErrorTest {
     @Test
     fun tsnetSummaryIsHumanAndOmitsBlanks() {
         val summary = DikcizStatusSummary.tsnet(
+            resources,
             JSONObject()
                 .put("compiledIn", true)
                 .put("enabled", true)
@@ -100,13 +114,14 @@ class DikcizUserErrorTest {
     fun tsnetNotCompiledInSaysSo() {
         assertEquals(
             "Tailnet node is not included in this build.",
-            DikcizStatusSummary.tsnet(JSONObject().put("compiledIn", false)),
+            DikcizStatusSummary.tsnet(resources, JSONObject().put("compiledIn", false)),
         )
     }
 
     @Test
     fun consentLinesHideTheSourceHash() {
         val lines = DikcizStatusSummary.consentLines(
+            resources,
             JSONArray().put(
                 JSONObject()
                     .put("widgetAddress", "1H1V-agenda")
@@ -138,18 +153,5 @@ class DikcizUserErrorTest {
             listOf("dark — light (enabled): below enter 10.0, exit 20.0"),
             lines,
         )
-    }
-
-    @Test
-    fun policySummaryKeepsDegradedWarning() {
-        val summary = DikcizStatusSummary.policy(
-            JSONObject()
-                .put("ruleCount", 3)
-                .put("revision", "r7")
-                .put("degraded", true)
-                .put("degradedReason", "store unreadable"),
-        )
-        assertTrue(summary.contains("Rules: 3"))
-        assertTrue(summary.contains("degraded: store unreadable"))
     }
 }

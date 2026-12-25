@@ -2256,7 +2256,7 @@ internal class FrecencySettingsHost(
                         ),
                     )
                 }.onFailure { error ->
-                    DikcizMessages.show(activity, error.message ?: "Undo failed", long = true)
+                    DikcizMessages.show(activity, error.message ?: activity.getString(R.string.dikciz_undo_failed), long = true)
                 }
                 render()
             },

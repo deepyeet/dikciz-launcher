@@ -79,7 +79,7 @@ class DikcizTranche096Test {
     @Test
     fun operationsActivityIsDiagnosticsSectionsOnly() {
         val operations = kotlin("DikcizOperationsActivity.kt")
-        assertTrue(operations.contains("\"Diagnostics\""))
+        assertTrue(operations.contains("R.string.dikciz_ops_title"))
         assertTrue(
             operations.contains(
                 "setOf(\"history\", \"activity\", \"resources\")",

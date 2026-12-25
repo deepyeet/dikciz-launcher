@@ -51,6 +51,9 @@ import kotlin.math.ceil
 import kotlin.math.sqrt
 import org.fossify.home.BuildConfig
 import org.fossify.home.R
+import org.fossify.home.dikciz.ui.UiButton
+import org.fossify.home.dikciz.ui.UiButtonKind
+import org.fossify.home.dikciz.ui.UiPage
 import org.fossify.home.dikciz.DikcizHomeActivity.AppGroupTile
 import org.fossify.home.dikciz.DikcizHomeActivity.AppearanceEditorTarget
 import org.fossify.home.dikciz.DikcizHomeActivity.CommandSheetEntry
@@ -215,8 +218,6 @@ import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_STORAGE_ACC
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_WIDGET_ACTION_SEPARATOR
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SETTINGS_HEADING_BOTTOM_PADDING_DP
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SETTINGS_HEADING_TOP_PADDING_DP
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SETTINGS_NAV_ROW_VERTICAL_PADDING_DP
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SETTINGS_NAV_SUBTITLE_SCALE
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SETTINGS_TITLE_WEIGHT
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.WIDGET_COMBINE_TARGET_SCALE
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.WIDGET_EDIT_CORNER_RADIUS_DP
@@ -866,70 +867,61 @@ internal fun DikcizHomeActivity.showAppearanceDialog(
             homeConfigStore.configurationFile.parentFile,
             DikcizStyleCodec.FONT_DIRECTORY_NAME,
         ),
-        typefaceForPreview = dikcizStyleRenderer::typefaceForPreview,
+        renderer = dikcizStyleRenderer,
         style = initialStyle,
-        standardPaddingPixels = standardPadding(),
     )
-    val dialog = DikcizDialogs.builder(this)
-        .setTitle(title)
-        .setView(editor.view)
-        .setNegativeButton(R.string.dikciz_dialog_cancel, null)
-        .setNeutralButton(R.string.dikciz_appearance_reset, null)
-        .setPositiveButton(R.string.dikciz_dialog_save, null)
-        .create()
-    dialog.setOnShowListener {
-        editor.registerControls { control, view ->
-            registerAutomationView(appearanceControlSemanticID(target, control), view)
+    val page = settingsPage(title, editor.view)
+    page.scrollView.contentDescription = getString(R.string.dikciz_appearance_editor_description)
+    fun leave() {
+        if (settingsBack is SettingsBack.To) {
+            popSettingsBack()
+        } else {
+            page.dismiss()
         }
-        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).apply {
+    }
+    val reset = UiButton.create(this, getString(R.string.dikciz_appearance_reset)) {
+        val saved = withSettingsBackPreserved { onReset() }
+        if (saved) {
+            dikcizLogger.info(EVENT_APPEARANCE_RESET, target.logFields())
+            leave()
+        }
+    }
+    val save = UiButton.create(this, getString(R.string.dikciz_dialog_save), UiButtonKind.Filled) {
+        val style = try {
+            editor.readStyle()
+        } catch (exception: DikcizStyleEditorInputException) {
+            dikcizLogger.warn(
+                EVENT_APPEARANCE_SAVE_REJECTED,
+                target.logFields() + (FIELD_ERROR_CLASS to exception::class.java.simpleName),
+            )
+            return@create
+        }
+        val saved = withSettingsBackPreserved { onSave(style) }
+        if (saved) {
+            dikcizLogger.info(EVENT_APPEARANCE_SAVED, target.logFields())
+            leave()
+        }
+    }
+    page.addFooterAction(reset)
+    page.addFooterAction(save)
+    dikcizLogger.info(EVENT_APPEARANCE_EDITOR_OPENED, target.logFields())
+    showActiveDialog(
+        page,
+        settingsBack = settingsBack,
+        onShown = {
+            editor.registerControls { control, view ->
+                registerAutomationView(appearanceControlSemanticID(target, control), view)
+            }
             registerAutomationView(
                 appearanceDialogActionSemanticID(target, SEMANTIC_APPEARANCE_RESET),
-                this,
+                reset,
             )
-            setOnClickListener {
-                val saved = withSettingsBackPreserved { onReset() }
-                if (!saved) {
-                    return@setOnClickListener
-                }
-                dikcizLogger.info(EVENT_APPEARANCE_RESET, target.logFields())
-                if (settingsBack is SettingsBack.To) {
-                    popSettingsBack()
-                } else {
-                    dialog.dismiss()
-                }
-            }
-        }
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).apply {
             registerAutomationView(
                 appearanceDialogActionSemanticID(target, SEMANTIC_APPEARANCE_SAVE),
-                this,
+                save,
             )
-            setOnClickListener {
-                val style = try {
-                    editor.readStyle()
-                } catch (exception: DikcizStyleEditorInputException) {
-                    dikcizLogger.warn(
-                        EVENT_APPEARANCE_SAVE_REJECTED,
-                        target.logFields() + (FIELD_ERROR_CLASS to exception::class.java.simpleName),
-                    )
-                    return@setOnClickListener
-                }
-                val saved = withSettingsBackPreserved { onSave(style) }
-                if (!saved) {
-                    return@setOnClickListener
-                }
-                dikcizLogger.info(EVENT_APPEARANCE_SAVED, target.logFields())
-                if (settingsBack is SettingsBack.To) {
-                    popSettingsBack()
-                } else {
-                    dialog.dismiss()
-                }
-            }
-        }
-        publishAutomationUIRendered()
-    }
-    dikcizLogger.info(EVENT_APPEARANCE_EDITOR_OPENED, target.logFields())
-    showActiveDialog(dialog, settingsBack = settingsBack) {
+        },
+    ) {
         clearAppearanceAutomationViews()
         publishAutomationUIRendered()
     }
@@ -1197,71 +1189,6 @@ internal fun DikcizHomeActivity.createSettingsSectionHeading(title: String): Tex
 }
 
 /**
- * One settings navigation row: title, optional status/subtitle
- * line, and a chevron, on the panel-route surface. It stays a
- * plain [Button] so its semantic class and label are unchanged;
- * the caller registers its automation ID and click action.
- * [contentDescription] defaults to title plus subtitle.
- */
-
-internal fun DikcizHomeActivity.createSettingsNavRow(
-    title: String,
-    subtitle: String? = null,
-    contentDescription: String? = null,
-    onSelected: () -> Unit,
-): Button {
-    return Button(this).apply {
-        background = uiPanelRouteDrawable()
-        setTag(R.id.dikciz_preserve_background, true)
-        compoundDrawablePadding = densityPixels(PANEL_ROUTE_ICON_GAP_DP)
-        gravity = Gravity.START or Gravity.CENTER_VERTICAL
-        isAllCaps = false
-        minHeight = densityPixels(PANEL_ROUTE_HEIGHT_DP)
-        minimumHeight = densityPixels(PANEL_ROUTE_HEIGHT_DP)
-        setCompoundDrawablesRelativeWithIntrinsicBounds(
-            NO_DRAWABLE,
-            NO_DRAWABLE,
-            R.drawable.dikciz_icon_chevron,
-            NO_DRAWABLE,
-        )
-        compoundDrawableTintList = android.content.res.ColorStateList.valueOf(
-            org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted,
-        )
-        setPadding(
-            densityPixels(PANEL_ROUTE_HORIZONTAL_PADDING_DP),
-            densityPixels(SETTINGS_NAV_ROW_VERTICAL_PADDING_DP),
-            densityPixels(PANEL_ROUTE_HORIZONTAL_PADDING_DP),
-            densityPixels(SETTINGS_NAV_ROW_VERTICAL_PADDING_DP),
-        )
-        setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
-        text = if (subtitle.isNullOrBlank()) {
-            title
-        } else {
-            SpannableString("$title\n$subtitle").apply {
-                setSpan(
-                    RelativeSizeSpan(SETTINGS_NAV_SUBTITLE_SCALE),
-                    title.length + 1,
-                    length,
-                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
-                )
-                setSpan(
-                    ForegroundColorSpan(
-                        org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted,
-                    ),
-                    title.length + 1,
-                    length,
-                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
-                )
-            }
-        }
-        textSize = PANEL_ROUTE_TEXT_SIZE_SP
-        this.contentDescription = contentDescription
-            ?: listOfNotNull(title, subtitle).joinToString(". ")
-        setOnClickListener { onSelected() }
-    }
-}
-
-/**
  * One settings switch row (SURF-CFG): title switch plus
  * a muted subtitle that carries the downgrade note.
  * [onChanged] writes the same config field the MCP
@@ -1327,8 +1254,8 @@ internal fun DikcizHomeActivity.showLauncherControlSheet() {
         // neutral button, which read as a tappable action.
         addView(
             TextView(this@showLauncherControlSheet).apply {
-                text = "v" + BuildConfig.VERSION_NAME
-                contentDescription = "Frecency version " + BuildConfig.VERSION_NAME
+                text = getString(R.string.dikciz_version_short, BuildConfig.VERSION_NAME)
+                contentDescription = getString(R.string.dikciz_version_description, BuildConfig.VERSION_NAME)
                 setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
                 registerAutomationView("launcher:controls:version", this)
             },
@@ -2227,8 +2154,8 @@ internal fun DikcizHomeActivity.showAppGroupDialog(
     }
     val visibleComponents = checkboxes.map { (_, component) -> component }.toSet()
     val autoSortCheckbox = CheckBox(this).apply {
-        text = "Auto-sort members by use"
-        contentDescription = "Auto-sort group members by frecency and prediction"
+        text = getString(R.string.dikciz_group_auto_sort)
+        contentDescription = getString(R.string.dikciz_group_auto_sort_description)
         isChecked = existingWidget?.autoSort
             ?: configuration.chrome.groupAutoSort
     }
@@ -2532,7 +2459,7 @@ internal fun <T> DikcizHomeActivity.withSettingsBackPreserved(block: () -> T): T
 }
 
 internal fun DikcizHomeActivity.showActiveDialog(
-    dialog: AlertDialog,
+    dialog: android.app.Dialog,
     hiddenPackage: String? = null,
     policyDialog: Boolean = false,
     settingsBack: SettingsBack = SettingsBack.Clear,
@@ -2600,7 +2527,8 @@ internal fun DikcizHomeActivity.showActiveDialog(
         publishAutomationUIRendered()
     }
     dialog.show()
-    DikcizDialogs.style(dialog, positiveRole, neutralRole)
+    // Pages draw with the kit; only alert windows are styled.
+    (dialog as? AlertDialog)?.let { DikcizDialogs.style(it, positiveRole, neutralRole) }
     registerDialogCloseAutomationView(dialog)
     // Dialog bounds settle after the first layout pass, which
     // can follow the publish below; republish on layout (and
@@ -2640,10 +2568,13 @@ internal fun DikcizHomeActivity.showActiveDialog(
     publishAutomationUIRendered()
 }
 
-internal fun DikcizHomeActivity.registerDialogCloseAutomationView(dialog: AlertDialog) {
-    dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.let { closeButton ->
-        registerAutomationView(SEMANTIC_DIALOG_CLOSE, closeButton)
-    }
+internal fun DikcizHomeActivity.registerDialogCloseAutomationView(dialog: android.app.Dialog) {
+    val closeButton = when (dialog) {
+        is AlertDialog -> dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
+        is UiPage -> dialog.closeButton
+        else -> null
+    } ?: return
+    registerAutomationView(SEMANTIC_DIALOG_CLOSE, closeButton)
 }
 
 @SuppressLint("SetJavaScriptEnabled")
@@ -2937,8 +2868,9 @@ internal fun DikcizHomeActivity.showConfigurationError(exception: HomeConfigExce
     // details. The panel is actionable on-device (no MCP needed)
     // and notes that file-watch reload is automatic.
     val message = DikcizUserErrors.twoLayer(
+        resources,
         exception,
-        "Frecency could not load its config",
+        getString(R.string.dikciz_config_load_failed),
     )
     widgetContainer.removeAllViews()
     widgetContainer.addView(createMessagePanel().apply {
@@ -3033,7 +2965,7 @@ internal fun DikcizHomeActivity.copyConfigurationErrorDiagnostics(
         }
     val clipboard = getSystemService(android.content.ClipboardManager::class.java)
     val clip = android.content.ClipData.newPlainText(
-        "Frecency diagnostics",
+        getString(R.string.dikciz_diagnostics_clip_label),
         bundle,
     )
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

@@ -14,6 +14,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import org.fossify.home.R
 
 /**
  * PL-1.5 remaining parts: chip, section, badge, state,
@@ -242,8 +243,11 @@ internal class UiChoice(context: Context) : LinearLayout(context) {
                     cornerDp = UiSize.CORNER_CARD_DP,
                     ripple = uiRippleColor(palette.accent),
                 )
-                contentDescription = option.toString() +
-                    if (isSelected) ", selected" else ""
+                contentDescription = if (isSelected) {
+                    context.getString(R.string.dikciz_picker_option_selected, option)
+                } else {
+                    option
+                }
                 setOnClickListener { onChosen(index) }
             }
             row.addView(UiMark(context).configure(isSelected, multiple))
@@ -387,8 +391,11 @@ internal class UiField(context: Context) : LinearLayout(context) {
         input.apply {
             setText(value)
             this.hint = hint
-            this.inputType = inputType
+            // Order matters: setSingleLine replaces the
+            // transformation method, so it must run before
+            // inputType or a password shows in clear text.
             isSingleLine = singleLine
+            this.inputType = inputType
             contentDescription = label
             applyUiType(UiTypeRole.Row, color = palette.onSurface)
             setHintTextColor(palette.onSurfaceMuted)
@@ -548,7 +555,7 @@ internal class UiNumberStepper(context: Context) : LinearLayout(context) {
             isFocusable = true
             ensureTouchTarget()
             background = uiIconButtonDrawable()
-            contentDescription = "Decrease $label"
+            contentDescription = context.getString(R.string.dikciz_kit_decrease, label)
             addView(
                 UiIcon.Remove.imageView(context, tint = palette.onSurface),
                 android.widget.FrameLayout.LayoutParams(
@@ -565,7 +572,7 @@ internal class UiNumberStepper(context: Context) : LinearLayout(context) {
             isFocusable = true
             ensureTouchTarget()
             background = uiIconButtonDrawable()
-            contentDescription = "Increase $label"
+            contentDescription = context.getString(R.string.dikciz_kit_increase, label)
             addView(
                 UiIcon.Add.imageView(context, tint = palette.onSurface),
                 android.widget.FrameLayout.LayoutParams(

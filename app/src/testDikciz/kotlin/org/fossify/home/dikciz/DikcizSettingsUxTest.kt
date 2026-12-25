@@ -6,6 +6,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
 /**
  * 0.56.0 tranche B settings UX models: calendar/contacts
@@ -14,7 +18,12 @@ import org.junit.Test
  * test derivation. The dialogs, runtime prompt and deep links
  * need a device; every decision they render is pinned here.
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class DikcizSettingsUxTest {
+
+    private val resources
+        get() = RuntimeEnvironment.getApplication().resources
 
     // ---- permission state machine --------------------------------
 
@@ -68,6 +77,7 @@ class DikcizSettingsUxTest {
         )
         assertNull(
             DikcizPermissionUx.actionLabel(
+                resources,
                 calendar, enrolled = true,
                 DikcizPermissionUx.GrantState.Granted,
             ),
@@ -75,6 +85,7 @@ class DikcizSettingsUxTest {
         assertEquals(
             "Grant calendar permission",
             DikcizPermissionUx.actionLabel(
+                resources,
                 calendar, enrolled = true,
                 DikcizPermissionUx.GrantState.Askable,
             ),
@@ -82,6 +93,7 @@ class DikcizSettingsUxTest {
         assertEquals(
             "Turn on contacts reading (enrol + permission)",
             DikcizPermissionUx.actionLabel(
+                resources,
                 DikcizPermissionUx.CONTACTS, enrolled = false,
                 DikcizPermissionUx.GrantState.Askable,
             ),
@@ -99,6 +111,7 @@ class DikcizSettingsUxTest {
             assertEquals(
                 "Open Android settings",
                 DikcizPermissionUx.actionLabel(
+                    resources,
                     calendar, enrolled,
                     DikcizPermissionUx.GrantState.PermanentlyDenied,
                 ),
@@ -109,11 +122,13 @@ class DikcizSettingsUxTest {
     @Test
     fun statusLineStatesGrantedAndPermanentDenialPlainly() {
         val ready = DikcizPermissionUx.statusLine(
+            resources,
             DikcizPermissionUx.CALENDAR, enrolled = true,
             DikcizPermissionUx.GrantState.Granted,
         )
         assertTrue(ready.contains("permission granted"))
         val denied = DikcizPermissionUx.statusLine(
+            resources,
             DikcizPermissionUx.CONTACTS, enrolled = true,
             DikcizPermissionUx.GrantState.PermanentlyDenied,
         )
@@ -158,12 +173,14 @@ class DikcizSettingsUxTest {
         assertEquals(
             "Grant calendar permission",
             DikcizDataConsentPrompt.nextStepButtonText(
+                resources,
                 step("agenda", "permission_required"), askable,
             ),
         )
         assertEquals(
             "Grant contacts permission",
             DikcizDataConsentPrompt.nextStepButtonText(
+                resources,
                 step("contacts", "permission_required"), askable,
             ),
         )
@@ -176,6 +193,7 @@ class DikcizSettingsUxTest {
         assertEquals(
             "Turn on calendar",
             DikcizDataConsentPrompt.nextStepButtonText(
+                resources,
                 step("agenda", "enrolment_required"), askable,
             ),
         )
@@ -198,11 +216,13 @@ class DikcizSettingsUxTest {
             assertEquals(
                 "Open Android settings",
                 DikcizDataConsentPrompt.nextStepButtonText(
+                    resources,
                     step("agenda", reason), denied,
                 ),
             )
             assertTrue(
                 DikcizDataConsentPrompt.nextStepMessage(
+                    resources,
                     step("agenda", reason), denied,
                 ).contains("permanently denied"),
             )
@@ -225,6 +245,7 @@ class DikcizSettingsUxTest {
         assertEquals(
             "Open Data surface",
             DikcizDataConsentPrompt.nextStepButtonText(
+                resources,
                 step("agenda", "permission_required"),
             ),
         )
@@ -247,18 +268,18 @@ class DikcizSettingsUxTest {
     fun plainLabelsReplaceRawModes() {
         assertEquals(
             "Metadata only",
-            DikcizNotificationPolicyUx.modeLabel("metadata"),
+            DikcizNotificationPolicyUx.modeLabel(resources, "metadata"),
         )
         assertEquals(
             "Full text",
-            DikcizNotificationPolicyUx.modeLabel("full"),
+            DikcizNotificationPolicyUx.modeLabel(resources, "full"),
         )
         assertEquals(
             "Hidden",
-            DikcizNotificationPolicyUx.modeLabel("hidden"),
+            DikcizNotificationPolicyUx.modeLabel(resources, "hidden"),
         )
         assertTrue(
-            DikcizNotificationPolicyUx.modeExplanation("metadata")
+            DikcizNotificationPolicyUx.modeExplanation(resources, "metadata")
                 .contains("default"),
         )
     }
@@ -266,6 +287,7 @@ class DikcizSettingsUxTest {
     @Test
     fun summaryIsPlainAndNamesEveryConfiguredApp() {
         val lines = DikcizNotificationPolicyUx.summaryLines(
+            resources,
             policy(),
         ) { it.substringAfterLast('.').replaceFirstChar { c ->
             c.uppercaseChar()
@@ -287,6 +309,7 @@ class DikcizSettingsUxTest {
                     "No app allows reply, actions or media.",
             ),
             DikcizNotificationPolicyUx.summaryLines(
+                resources,
                 DikcizPrivileged.NotificationPolicy(),
             ) { it },
         )
@@ -301,6 +324,7 @@ class DikcizSettingsUxTest {
             "Bank" to "com.example.bank",
         )
         val all = DikcizNotificationPolicyUx.pickerApps(
+            resources,
             apps, policy(), "",
         )
         // Configured (Bank, Mail) first, alphabetical within.
@@ -320,17 +344,20 @@ class DikcizSettingsUxTest {
         assertEquals(
             listOf("Mail", "Maps"),
             DikcizNotificationPolicyUx.pickerApps(
+                resources,
                 apps, policy(), "MA",
             ).map { it.label }.sorted(),
         )
         assertEquals(
             listOf("Bank"),
             DikcizNotificationPolicyUx.pickerApps(
+                resources,
                 apps, policy(), "example.bank",
             ).map { it.label },
         )
         assertTrue(
             DikcizNotificationPolicyUx.pickerApps(
+                resources,
                 apps, policy(), "zzz",
             ).isEmpty(),
         )
@@ -401,7 +428,7 @@ class DikcizSettingsUxTest {
 
     @Test
     fun everyBridgeRowExplainsWhatWherePrereqsAndTest() {
-        val rows = DikcizBridgeUx.rows(DikcizBridgeUx.Input())
+        val rows = DikcizBridgeUx.rows(resources, DikcizBridgeUx.Input())
         assertEquals(
             DikcizBridges.BRIDGES, rows.map { it.bridge },
         )
@@ -416,16 +443,17 @@ class DikcizSettingsUxTest {
         }
         val termux = rows.first { it.bridge == "termux" }
         assertTrue(
-            termux.checklistText().contains("allow-external-apps"),
+            termux.checklistText(resources).contains("allow-external-apps"),
         )
         assertTrue(
-            termux.checklistText().contains("Unknown:"),
+            termux.checklistText(resources).contains("Unknown:"),
         )
     }
 
     @Test
     fun termuxTestBlockedReasonsNameTheGrantRoute() {
         val noPermission = DikcizBridgeUx.row(
+            resources,
             DikcizBridgeUx.Input(
                 termuxEnabled = true, termuxInstalled = true,
             ),
@@ -440,6 +468,7 @@ class DikcizSettingsUxTest {
                 .contains("cannot grant it from its own UI"),
         )
         val ready = DikcizBridgeUx.row(
+            resources,
             DikcizBridgeUx.Input(
                 termuxEnabled = true,
                 termuxInstalled = true,
@@ -466,7 +495,7 @@ class DikcizSettingsUxTest {
             taskerInstalled = true,
             taskerPermissionGranted = true,
         )
-        val ready = DikcizBridgeUx.row(base, "tasker")
+        val ready = DikcizBridgeUx.row(resources, base, "tasker")
         // No allowlist prerequisite: test asks for a task name.
         assertNull(ready.test.blockedReason)
         assertTrue(ready.whatChanged.contains("any named"))
@@ -476,6 +505,7 @@ class DikcizSettingsUxTest {
             },
         )
         val legacy = DikcizBridgeUx.row(
+            resources,
             base.copy(
                 taskerLegacyAllowedTasks = listOf("Morning"),
                 taskerLegacyInboundEnabled = true,
@@ -488,6 +518,7 @@ class DikcizSettingsUxTest {
         assertTrue(legacy.whereAppears.contains("Inbound"))
         assertTrue(legacy.whereAppears.contains("Last run"))
         val off = DikcizBridgeUx.row(
+            resources,
             base.copy(taskerEnabled = false), "tasker",
         )
         assertTrue(
@@ -506,21 +537,21 @@ class DikcizSettingsUxTest {
             shareInboxCount = 0,
         )
         assertNull(
-            DikcizBridgeUx.row(input, "muse").test.blockedReason,
+            DikcizBridgeUx.row(resources, input, "muse").test.blockedReason,
         )
-        val share = DikcizBridgeUx.row(input, "share")
+        val share = DikcizBridgeUx.row(resources, input, "share")
         assertNull(share.test.blockedReason)
         assertTrue(share.whereAppears.contains("Ask Muse"))
         assertTrue(
-            DikcizBridgeUx.shareInboxText(0).contains("empty"),
+            DikcizBridgeUx.shareInboxText(resources, 0).contains("empty"),
         )
         assertEquals(
             "Share inbox: 1 pending item.",
-            DikcizBridgeUx.shareInboxText(1),
+            DikcizBridgeUx.shareInboxText(resources, 1),
         )
         assertEquals(
             "Share inbox: 3 pending items.",
-            DikcizBridgeUx.shareInboxText(3),
+            DikcizBridgeUx.shareInboxText(resources, 3),
         )
     }
 
@@ -528,6 +559,7 @@ class DikcizSettingsUxTest {
     fun testResultsArePlainAndHonest() {
         assertTrue(
             DikcizBridgeUx.testResultText(
+                resources,
                 DikcizBridgeUx.TestAction.TermuxEcho,
                 JSONObject()
                     .put("state", "completed")
@@ -540,6 +572,7 @@ class DikcizSettingsUxTest {
         )
         assertTrue(
             DikcizBridgeUx.testResultText(
+                resources,
                 DikcizBridgeUx.TestAction.TermuxEcho,
                 JSONObject()
                     .put("externalAppsDisabled", true),
@@ -548,6 +581,7 @@ class DikcizSettingsUxTest {
         )
         assertTrue(
             DikcizBridgeUx.testResultText(
+                resources,
                 DikcizBridgeUx.TestAction.TermuxEcho,
                 JSONObject().put("state", "timeout"),
                 null,
@@ -555,6 +589,7 @@ class DikcizSettingsUxTest {
         )
         // Tasker completion is never claimed.
         val tasker = DikcizBridgeUx.testResultText(
+            resources,
             DikcizBridgeUx.TestAction.TaskerRun,
             JSONObject().put("taskName", "Morning"),
             null,
@@ -562,6 +597,7 @@ class DikcizSettingsUxTest {
         assertTrue(tasker.contains("does not confirm"))
         assertTrue(
             DikcizBridgeUx.testResultText(
+                resources,
                 DikcizBridgeUx.TestAction.MuseOpen,
                 null, "not installed",
             ).startsWith("Test failed:"),
@@ -571,6 +607,7 @@ class DikcizSettingsUxTest {
     @Test
     fun corruptStateBlocksEveryTest() {
         val rows = DikcizBridgeUx.rows(
+            resources,
             DikcizBridgeUx.Input(
                 corrupt = true,
                 termuxEnabled = true,

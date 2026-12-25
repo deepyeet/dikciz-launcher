@@ -1463,13 +1463,13 @@ internal fun DikcizHomeActivity.finishWidgetMoveToPendingEmptyPage(
             homeConfigStore.withConfigurationLock {
                 val current = homeConfigStore.loadOrCreate()
                 val currentSourcePage = current.pages.firstOrNull { it.id == sourcePage.id }
-                    ?: throw HomeConfigException("The moved item's page no longer exists")
+                    ?: throw HomeConfigException(getString(R.string.dikciz_drag_page_gone))
                 val currentSource = currentSourcePage.findWidget(source.id)
-                    ?: throw HomeConfigException("The moved item no longer exists")
+                    ?: throw HomeConfigException(getString(R.string.dikciz_drag_item_gone))
                 if (currentSourcePage.locked || currentSource.locked ||
                     currentSource.cell != activeMove.initialCell
                 ) {
-                    throw HomeConfigException("The moved item changed while it was being dragged")
+                    throw HomeConfigException(getString(R.string.dikciz_drag_item_changed))
                 }
                 val withNewPage = org.fossify.home.dikciz.home.PageOverviewModel.createPageAt(
                     configuration = current,
@@ -1511,7 +1511,7 @@ internal fun DikcizHomeActivity.finishWidgetMoveToPendingEmptyPage(
                     UiHaptics.perform(window.decorView, UiHaptic.Refused)
                     DikcizMessages.show(
                         this,
-                        DikcizUserErrors.message(exception, "Moving the widget failed"),
+                        DikcizUserErrors.message(resources, exception, resources.getString(R.string.dikciz_move_widget_failed)),
                         long = true,
                     )
                     renderConfiguration()
@@ -2850,17 +2850,17 @@ internal fun DikcizHomeActivity.finishWidgetMoveAcrossPages(
                 val currentSourcePage = current.pages
                     .firstOrNull { it.id == sourcePage.id }
                     ?: throw HomeConfigException(
-                        "The moved item's page no longer exists",
+                        getString(R.string.dikciz_drag_page_gone),
                     )
                 val currentTargetPage = current.pages
                     .firstOrNull { it.id == targetPage.id }
                     ?: throw HomeConfigException(
-                        "The target page no longer exists",
+                        getString(R.string.dikciz_drag_target_gone),
                     )
                 val currentSource = currentSourcePage
                     .findWidget(source.id)
                     ?: throw HomeConfigException(
-                        "The moved item no longer exists",
+                        getString(R.string.dikciz_drag_item_gone),
                     )
                 if (currentSourcePage.locked ||
                     currentTargetPage.locked ||
@@ -2868,7 +2868,7 @@ internal fun DikcizHomeActivity.finishWidgetMoveAcrossPages(
                     currentSource.cell != activeMove.initialCell
                 ) {
                     throw HomeConfigException(
-                        "The moved item changed while it was being dragged",
+                        getString(R.string.dikciz_drag_item_changed),
                     )
                 }
                 val updated = if (combineTarget != null &&
@@ -2877,11 +2877,11 @@ internal fun DikcizHomeActivity.finishWidgetMoveAcrossPages(
                     val target = currentTargetPage
                         .findWidget(combineTarget.id)
                         ?: throw HomeConfigException(
-                            "The group target no longer exists",
+                            getString(R.string.dikciz_drag_group_gone),
                         )
                     if (target.locked || target != combineTarget) {
                         throw HomeConfigException(
-                            "The group target changed while dragging",
+                            getString(R.string.dikciz_drag_group_changed),
                         )
                     }
                     current
@@ -2906,7 +2906,7 @@ internal fun DikcizHomeActivity.finishWidgetMoveAcrossPages(
                         }
                     ) {
                         throw HomeConfigException(
-                            "The target cell is occupied",
+                            getString(R.string.dikciz_drag_cell_taken),
                         )
                     }
                     current
@@ -2957,7 +2957,7 @@ internal fun DikcizHomeActivity.finishWidgetMoveAcrossPages(
                 },
                 onFailure = { exception ->
                     DikcizMessages.show(this, DikcizUserErrors.message(
-                            exception, "Moving the widget failed",
+                           resources, exception, resources.getString(R.string.dikciz_move_widget_failed),
                         ), long = true)
                     renderConfiguration()
                 },

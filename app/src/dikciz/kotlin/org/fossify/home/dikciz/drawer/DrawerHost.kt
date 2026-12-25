@@ -801,9 +801,9 @@ internal class DrawerHost(
             if (!named) return@mapIndexedNotNull null
             when (provider.kind) {
                 DikcizSearchProviderKind.Web ->
-                    DikcizSearchProviders.webResult(provider, trimmed, index)
+                    DikcizSearchProviders.webResult(activity.resources, provider, trimmed, index)
                 DikcizSearchProviderKind.Muse -> if (museAvailable) {
-                    DikcizSearchProviders.museResult(provider, trimmed, index)
+                    DikcizSearchProviders.museResult(activity.resources, provider, trimmed, index)
                 } else {
                     null
                 }
@@ -872,7 +872,7 @@ internal class DrawerHost(
         } catch (exception: DikcizAutomationRequestException) {
             DikcizMessages.show(
                 activity,
-                DikcizUserErrors.message(exception, "Blocked by policy"),
+                DikcizUserErrors.message(activity.resources, exception, activity.getString(R.string.dikciz_blocked_by_policy)),
             )
             true
         }

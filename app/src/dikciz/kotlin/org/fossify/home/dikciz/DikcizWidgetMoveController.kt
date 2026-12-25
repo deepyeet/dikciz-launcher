@@ -1057,7 +1057,7 @@ internal fun DikcizHomeActivity.finishWidgetMove(activeMove: ActiveWidgetMove) {
                     UiHaptics.perform(window.decorView, UiHaptic.Refused)
                     DikcizMessages.show(
                         this,
-                        DikcizUserErrors.message(exception, "Moving the widget failed"),
+                        DikcizUserErrors.message(resources, exception, resources.getString(R.string.dikciz_move_widget_failed)),
                         long = true,
                     )
                 },

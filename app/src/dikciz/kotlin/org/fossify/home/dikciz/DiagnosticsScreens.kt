@@ -1,31 +1,28 @@
 package org.fossify.home.dikciz
 
 // Settings screens moved from DikcizSettingsDialogs.kt (P3a-T2).
-// Mechanical move: bodies verbatim, receiver is the Activity;
-// no behavior change.
+// PL-7.5a/7.6: kit pages; removing verbs in their own section.
 
-import android.app.AlertDialog
 import android.content.Intent
 import android.os.Build
 import android.text.InputType
 import android.view.View
-import android.widget.Button
-import android.widget.EditText
-import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
-import android.widget.ScrollView
 import android.widget.TextView
 import java.util.Locale
 import org.fossify.home.R
 import org.json.JSONArray
 import org.json.JSONObject
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_PADDING
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_LOGGING_PREFIX
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_LOGGING_LEVEL_PREFIX
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_LOGGING_RETENTION_DAYS
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_LOGGING_SAVE
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_LOGGING_CANCEL
+import org.fossify.home.dikciz.ui.UiButton
+import org.fossify.home.dikciz.ui.UiButtonKind
+import org.fossify.home.dikciz.ui.UiTypeRole
+import org.fossify.home.dikciz.ui.applyUiType
 
 internal fun DikcizHomeActivity.showLifecycleSettings(settingsBack: SettingsBack = SettingsBack.Clear) {
     deregisterPolicySemanticViews()
@@ -46,157 +43,152 @@ internal fun DikcizHomeActivity.showLifecycleSettings(settingsBack: SettingsBack
         runCatching {
             DikcizLifecycleCommands.adminUpdate(
                 applicationContext,
-                patch.put(
-                    "expectedRevision",
-                    state.optString("revision"),
-                ),
+                patch.put("expectedRevision", state.optString("revision")),
             )
-        }.onSuccess { toast("Token lifecycle saved") }
+        }.onSuccess { toast(getString(R.string.dikciz_lifecycle_saved)) }
             .onFailure {
-                toast(DikcizUserErrors.message(it, "Token lifecycle update failed"))
+                toast(
+                    DikcizUserErrors.message(resources, it, getString(R.string.dikciz_lifecycle_save_failed)),
+                )
             }
-        showLifecycleSettings(settingsBack = SettingsBack.Keep)
     }
-    fun background(label: String, action: () -> JSONObject) {
+    fun background(failed: Int, action: () -> String) {
         Thread {
-            val message = runCatching {
-                label + ": " + action().toString().take(300)
-            }.getOrElse {
-                DikcizUserErrors.message(it, "$label failed")
+            val message = runCatching { action() }.getOrElse {
+                DikcizUserErrors.message(resources, it, getString(failed))
             }
             mainHandler.post { toast(message) }
         }.start()
     }
-    val form = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(
-            standardPadding(), NO_PADDING, standardPadding(),
-            NO_PADDING,
-        )
-        fun label(textValue: String) {
-            addView(TextView(this@showLifecycleSettings).apply {
-                text = textValue
-                contentDescription = textValue
-            })
-        }
-        fun field(
-            hint: String,
-            semanticID: String,
-            initial: String = "",
-        ): EditText {
-            val edit = EditText(this@showLifecycleSettings).apply {
-                this.hint = hint
-                contentDescription = hint
-                setSingleLine(true)
-                setText(initial)
-            }
-            registerAutomationView(semanticID, edit)
-            addView(edit)
-            return edit
-        }
-        label(
-            "Token expiry/rotation policy, dormant-holder " +
-                "reaffirmation and listener health.\n" +
-                "Health: degraded=" +
-                health.optBoolean("degraded") +
-                " restarts=" + health.optInt("restarts") +
-                " lastError=" + health.optString("lastError") +
-                "\nSuspended holders: " +
-                (state.optJSONArray("suspendedHolders")
-                    ?: JSONArray()),
-        )
-        val suspended = state.optJSONArray("suspendedHolders")
-        if (suspended != null) {
-            for (index in 0 until suspended.length()) {
-                val holder = suspended.optString(index)
-                if (!DikcizBridgeCommands.isHolderId(holder)) {
-                    continue
-                }
-                addView(policyDialogButton(
-                    "Reaffirm $holder",
-                    "policy:lifecycle:reaffirm:$holder",
-                ) {
-                    update(
-                        JSONObject().put(
-                            "reaffirmHolders",
-                            JSONArray().put(holder),
-                        ),
-                    )
-                })
-            }
-        }
-        label("\nToken policy")
-        val expiryWarning = field(
-            "Expiry warning days",
-            "policy:lifecycle:expiry-warning-days",
-            policy.optInt("expiryWarningDays", 14).toString(),
-        )
-        val rotationAge = field(
-            "Rotation age days",
-            "policy:lifecycle:rotation-age-days",
-            policy.optInt("rotationAgeDays", 90).toString(),
-        )
-        addView(policyDialogButton(
-            "Save token policy",
-            "policy:lifecycle:token-policy-save",
-        ) {
-            update(
-                JSONObject().put(
-                    "tokenPolicy",
-                    JSONObject()
-                        .put(
-                            "expiryWarningDays",
-                            expiryWarning.text.toString()
-                                .trim().toIntOrNull() ?: 14,
-                        )
-                        .put(
-                            "rotationAgeDays",
-                            rotationAge.text.toString()
-                                .trim().toIntOrNull() ?: 90,
-                        ),
+    fun reopen() = showLifecycleSettings(settingsBack = SettingsBack.Keep)
+
+    val body = SettingsPageBody(this)
+    body.text(getString(R.string.dikciz_lifecycle_intro), muted = true)
+    val lastError = health.optString("lastError")
+    body.status(
+        title = getString(R.string.dikciz_lifecycle_health_title),
+        detail = listOfNotNull(
+            getString(
+                R.string.dikciz_lifecycle_health_detail,
+                getString(
+                    if (health.optBoolean("degraded")) R.string.dikciz_yes else R.string.dikciz_no,
                 ),
-            )
-        })
-        addView(policyDialogButton(
-            "Heal listeners now",
-            "policy:lifecycle:heal",
+                health.optInt("restarts"),
+            ),
+            lastError.takeIf { it.isNotEmpty() && !health.isNull("lastError") }
+                ?.let { getString(R.string.dikciz_lifecycle_health_error, it) },
+        ).joinToString("\n"),
+    )
+    body.armed(
+        getString(R.string.dikciz_lifecycle_heal),
+        "policy:lifecycle:heal",
+    ) {
+        val done = getString(R.string.dikciz_lifecycle_heal_done)
+        background(R.string.dikciz_lifecycle_heal_failed) {
+            execute(DikcizLifecycle.TYPE_LISTENER_HEAL, JSONObject())
+            done
+        }
+    }
+    val suspended = state.optJSONArray("suspendedHolders") ?: JSONArray()
+    val holders = (0 until suspended.length())
+        .map { suspended.optString(it) }
+        .filter { DikcizBridgeCommands.isHolderId(it) }
+    if (holders.isNotEmpty()) {
+        body.text(
+            getString(R.string.dikciz_lifecycle_suspended, holders.joinToString(", ")),
+        )
+    }
+    for (holder in holders) {
+        body.armed(
+            getString(R.string.dikciz_bridge_reaffirm, holder),
+            "policy:lifecycle:reaffirm:$holder",
         ) {
-            background("Listener heal") {
-                execute(
-                    DikcizLifecycle.TYPE_LISTENER_HEAL,
-                    JSONObject(),
-                )
-            }
-        })
-        addView(policyDialogButton(
-            "Prune expired tokens",
-            "policy:lifecycle:prune-expired",
+            update(JSONObject().put("reaffirmHolders", JSONArray().put(holder)))
+            reopen()
+        }
+    }
+
+    body.heading(getString(R.string.dikciz_lifecycle_policy_heading))
+    val expiryWarning = body.field(
+        label = getString(R.string.dikciz_lifecycle_expiry_days),
+        value = policy.optInt("expiryWarningDays", 14).toString(),
+        inputType = InputType.TYPE_CLASS_NUMBER,
+        semanticID = "policy:lifecycle:expiry-warning-days",
+    )
+    val rotationAge = body.field(
+        label = getString(R.string.dikciz_lifecycle_rotation_days),
+        value = policy.optInt("rotationAgeDays", 90).toString(),
+        inputType = InputType.TYPE_CLASS_NUMBER,
+        semanticID = "policy:lifecycle:rotation-age-days",
+    )
+    body.armed(
+        getString(R.string.dikciz_lifecycle_policy_save),
+        "policy:lifecycle:token-policy-save",
+    ) {
+        update(
+            JSONObject().put(
+                "tokenPolicy",
+                JSONObject()
+                    .put(
+                        "expiryWarningDays",
+                        expiryWarning.text.toString().trim().toIntOrNull() ?: 14,
+                    )
+                    .put(
+                        "rotationAgeDays",
+                        rotationAge.text.toString().trim().toIntOrNull() ?: 90,
+                    ),
+            ),
+        )
+        reopen()
+    }
+
+    body.dangerHeading(getString(R.string.dikciz_remove_heading))
+    body.armed(
+        getString(R.string.dikciz_lifecycle_prune),
+        "policy:lifecycle:prune-expired",
+        DikcizButtonRole.Destructive,
+    ) {
+        confirmRemoval(
+            title = getString(R.string.dikciz_lifecycle_prune_title),
+            message = getString(R.string.dikciz_lifecycle_prune_message),
+            verb = getString(R.string.dikciz_lifecycle_prune_verb),
+            semanticID = "policy:lifecycle:prune-expired",
+            armed = true,
+            reopen = ::reopen,
         ) {
-            background("Prune expired tokens") {
-                execute(
+            background(R.string.dikciz_lifecycle_prune_failed) {
+                val result = execute(
                     DikcizLifecycle.TYPE_TOKEN_LIFECYCLE,
                     JSONObject().put("action", "pruneExpired"),
                 )
+                getString(
+                    R.string.dikciz_lifecycle_prune_done,
+                    result.optJSONArray("prunedTokenIds")?.length() ?: 0,
+                )
             }
-        })
-        if (state.optBoolean("corrupt")) {
-            addView(policyDialogButton(
-                "Reset corrupt token lifecycle state",
-                "policy:lifecycle:reset",
-            ) {
-                update(JSONObject().put("reset", true))
-            })
         }
     }
-    val scroll = android.widget.ScrollView(this).apply {
-        addView(form)
+    if (state.optBoolean("corrupt")) {
+        body.armed(
+            getString(R.string.dikciz_lifecycle_reset),
+            "policy:lifecycle:reset",
+            DikcizButtonRole.Destructive,
+        ) {
+            confirmRemoval(
+                title = getString(R.string.dikciz_lifecycle_reset_title),
+                message = getString(R.string.dikciz_lifecycle_reset_message),
+                verb = getString(R.string.dikciz_reset_verb),
+                semanticID = "policy:lifecycle:reset",
+                armed = true,
+                reopen = ::reopen,
+            ) { update(JSONObject().put("reset", true)) }
+        }
     }
-    val dialog = DikcizDialogs.builder(this)
-        .setTitle("Token lifecycle")
-        .setView(scroll)
-        .setNegativeButton(R.string.dikciz_dialog_close, null)
-        .create()
-    showActiveDialog(dialog, policyDialog = true, settingsBack = settingsBack)
+    showActiveDialog(
+        settingsPage(getString(R.string.dikciz_lifecycle_title), body.view),
+        policyDialog = true,
+        settingsBack = settingsBack,
+    )
 }
 
 internal fun DikcizHomeActivity.showDiagnosticsPicker(
@@ -205,73 +197,49 @@ internal fun DikcizHomeActivity.showDiagnosticsPicker(
     val backToPicker = SettingsBack.To(
         settingsReopen(this@showDiagnosticsPicker::showDiagnosticsPicker),
     )
-    fun section(
-        id: String,
-        title: String,
-        subtitle: String,
-        onSelected: () -> Unit,
-    ) = createSettingsNavRow(
-        title = title,
-        subtitle = subtitle,
-        contentDescription = title,
-        onSelected = onSelected,
-    ).also { registerAutomationView("diagnostics:section:$id", it) }
-    val form = createPanelColumn().apply {
-        addView(section(
-            "overview",
-            getString(R.string.dikciz_diagnostics_overview),
-            getString(R.string.dikciz_diagnostics_overview_subtitle),
-        ) { showDiagnosticsSettings(backToPicker) },
-            panelRouteLayoutParameters())
-        addView(section(
-            "debugger",
-            getString(R.string.dikciz_diagnostics_debugger),
-            getString(R.string.dikciz_diagnostics_debugger_subtitle),
-        ) {
-            startActivity(
-                Intent(
-                    this@showDiagnosticsPicker,
-                    DikcizOperationsActivity::class.java,
-                ).putExtra("section", "history"),
-            )
-        }, panelRouteLayoutParameters())
-        addView(section(
-            "activity",
-            getString(R.string.dikciz_diagnostics_activity),
-            getString(R.string.dikciz_diagnostics_activity_subtitle),
-        ) {
-            startActivity(
-                Intent(
-                    this@showDiagnosticsPicker,
-                    DikcizOperationsActivity::class.java,
-                ).putExtra("section", "activity"),
-            )
-        }, panelRouteLayoutParameters())
-        addView(section(
-            "resources",
-            getString(R.string.dikciz_diagnostics_resources),
-            getString(R.string.dikciz_diagnostics_resources_subtitle),
-        ) {
-            startActivity(
-                Intent(
-                    this@showDiagnosticsPicker,
-                    DikcizOperationsActivity::class.java,
-                ).putExtra("section", "resources"),
-            )
-        }, panelRouteLayoutParameters())
-        addView(section(
-            "logging",
-            getString(R.string.dikciz_settings_logging_button),
-            getString(R.string.dikciz_diagnostics_logging_subtitle),
-        ) { showLoggingSettings(backToPicker) },
-            panelRouteLayoutParameters())
+    val body = SettingsPageBody(this)
+    fun section(id: String, title: Int, subtitle: Int, onSelected: () -> Unit) {
+        body.link(
+            title = getString(title),
+            subtitle = getString(subtitle),
+            semanticID = "diagnostics:section:$id",
+            onClick = onSelected,
+        )
     }
-    val dialog = panelDialogBuilder()
-        .setTitle(R.string.dikciz_diagnostics_title)
-        .setView(ScrollView(this).apply { addView(form) })
-        .setNegativeButton(R.string.dikciz_dialog_close, null)
-        .create()
-    showActiveDialog(dialog, settingsBack = settingsBack) {
+    fun operations(name: String) {
+        startActivity(
+            Intent(this, DikcizOperationsActivity::class.java).putExtra("section", name),
+        )
+    }
+    section(
+        "overview",
+        R.string.dikciz_diagnostics_overview,
+        R.string.dikciz_diagnostics_overview_subtitle,
+    ) { showDiagnosticsSettings(backToPicker) }
+    section(
+        "debugger",
+        R.string.dikciz_diagnostics_debugger,
+        R.string.dikciz_diagnostics_debugger_subtitle,
+    ) { operations("history") }
+    section(
+        "activity",
+        R.string.dikciz_diagnostics_activity,
+        R.string.dikciz_diagnostics_activity_subtitle,
+    ) { operations("activity") }
+    section(
+        "resources",
+        R.string.dikciz_diagnostics_resources,
+        R.string.dikciz_diagnostics_resources_subtitle,
+    ) { operations("resources") }
+    section(
+        "logging",
+        R.string.dikciz_settings_logging_button,
+        R.string.dikciz_diagnostics_logging_subtitle,
+    ) { showLoggingSettings(backToPicker) }
+    showActiveDialog(
+        settingsPage(getString(R.string.dikciz_diagnostics_title), body.view),
+        settingsBack = settingsBack,
+    ) {
         automationViews.keys
             .filter { it.startsWith("diagnostics:section:") }
             .toList()
@@ -283,27 +251,27 @@ internal fun DikcizHomeActivity.showDiagnosticsPicker(
 internal fun DikcizHomeActivity.showDiagnosticsSettings(
     settingsBack: SettingsBack = SettingsBack.Clear,
 ) {
+    val body = SettingsPageBody(this)
     val summary = TextView(this).apply {
         text = getString(R.string.dikciz_diagnostics_loading)
         contentDescription = text
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        applyUiType(UiTypeRole.Body)
         setTextIsSelectable(true)
     }
-    var copyButton: Button? = null
-    var shareButton: Button? = null
-    val form = createPanelColumn().apply {
-        addView(summary)
-    }
-    lateinit var dialog: AlertDialog
+    body.add(summary)
     var bundleJson: String? = null
     var generation = 0
+    lateinit var dialog: android.app.Dialog
+    lateinit var copyButton: UiButton
+    lateinit var shareButton: UiButton
     fun refresh() {
         val currentGeneration = ++generation
         // Clear first: copy/share during refresh (or after a
         // failure) must never emit the previous bundle.
         bundleJson = null
-        copyButton?.isEnabled = false
-        shareButton?.isEnabled = false
+        copyButton.isEnabled = false
+        shareButton.isEnabled = false
         summary.text = getString(R.string.dikciz_diagnostics_loading)
         summary.contentDescription = summary.text
         Thread {
@@ -325,73 +293,32 @@ internal fun DikcizHomeActivity.showDiagnosticsSettings(
                     )
                 }
                 summary.contentDescription = summary.text
-                copyButton?.isEnabled = bundleJson != null
-                shareButton?.isEnabled = bundleJson != null
+                copyButton.isEnabled = bundleJson != null
+                shareButton.isEnabled = bundleJson != null
                 publishAutomationUIRendered()
             }
         }.start()
     }
-    form.addView(Button(this).apply {
-        text = getString(R.string.dikciz_diagnostics_refresh)
-        contentDescription = text
-        setOnClickListener { refresh() }
-        registerAutomationView("diagnostics:refresh", this)
-    })
-    copyButton = Button(this).apply {
-        isEnabled = false
-        text = getString(R.string.dikciz_diagnostics_copy)
-        contentDescription = text
-        setOnClickListener {
-            val json = bundleJson ?: return@setOnClickListener
-            val clipboard = getSystemService(
-                android.content.ClipboardManager::class.java,
-            )
-            val clip = android.content.ClipData.newPlainText(
-                "Frecency diagnostics", json,
-            )
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                clip.description.extras =
-                    android.os.PersistableBundle().apply {
-                        putBoolean(
-                            android.content.ClipDescription
-                                .EXTRA_IS_SENSITIVE,
-                            true,
-                        )
-                    }
-            }
-            clipboard?.setPrimaryClip(clip)
-            DikcizMessages.show(this@showDiagnosticsSettings, R.string.dikciz_diagnostics_copied)
-        }
-        registerAutomationView("diagnostics:copy", this)
+    body.button(
+        getString(R.string.dikciz_diagnostics_refresh),
+        "diagnostics:refresh",
+    ) { refresh() }
+    copyButton = body.button(
+        getString(R.string.dikciz_diagnostics_copy),
+        "diagnostics:copy",
+    ) {
+        bundleJson?.let(::copyDiagnostics)
     }
-    form.addView(copyButton!!)
-    shareButton = Button(this).apply {
-        isEnabled = false
-        text = getString(R.string.dikciz_diagnostics_share)
-        contentDescription = text
-        setOnClickListener {
-            val json = bundleJson ?: return@setOnClickListener
-            val send = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_SUBJECT, "Frecency diagnostics")
-                putExtra(Intent.EXTRA_TEXT, json)
-            }
-            startActivity(
-                Intent.createChooser(
-                    send,
-                    getString(R.string.dikciz_diagnostics_share),
-                ),
-            )
-        }
-        registerAutomationView("diagnostics:share", this)
+    shareButton = body.button(
+        getString(R.string.dikciz_diagnostics_share),
+        "diagnostics:share",
+    ) {
+        bundleJson?.let(::shareDiagnostics)
     }
-    form.addView(shareButton!!)
+    copyButton.isEnabled = false
+    shareButton.isEnabled = false
     registerAutomationView("diagnostics:summary", summary)
-    dialog = panelDialogBuilder()
-        .setTitle(R.string.dikciz_diagnostics_title)
-        .setView(ScrollView(this).apply { addView(form) })
-        .setNegativeButton(R.string.dikciz_dialog_close, null)
-        .create()
+    dialog = settingsPage(getString(R.string.dikciz_diagnostics_title), body.view)
     showActiveDialog(dialog, settingsBack = settingsBack) {
         generation++
         automationViews.keys
@@ -403,17 +330,48 @@ internal fun DikcizHomeActivity.showDiagnosticsSettings(
     refresh()
 }
 
+private fun DikcizHomeActivity.copyDiagnostics(json: String) {
+    val clipboard = getSystemService(android.content.ClipboardManager::class.java)
+    val clip = android.content.ClipData.newPlainText(
+        getString(R.string.dikciz_diagnostics_clip_label), json,
+    )
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        clip.description.extras =
+            android.os.PersistableBundle().apply {
+                putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true)
+            }
+    }
+    clipboard?.setPrimaryClip(clip)
+    DikcizMessages.show(this, R.string.dikciz_diagnostics_copied)
+}
+
+private fun DikcizHomeActivity.shareDiagnostics(json: String) {
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, getString(R.string.dikciz_diagnostics_clip_label))
+        putExtra(Intent.EXTRA_TEXT, json)
+    }
+    startActivity(
+        Intent.createChooser(send, getString(R.string.dikciz_diagnostics_share)),
+    )
+}
+
 internal fun DikcizHomeActivity.showLoggingSettings(settingsBack: SettingsBack = SettingsBack.Clear) {
     val configuration = homeConfiguration ?: return
     var selectedLevel = configuration.logging.level
     val levelButtons = linkedMapOf<DikcizLogLevel, RadioButton>()
+    val body = SettingsPageBody(this)
+    body.text(getString(R.string.dikciz_logging_description), muted = true)
     val levels = RadioGroup(this).apply {
         orientation = RadioGroup.VERTICAL
+        contentDescription = getString(R.string.dikciz_logging_level)
         DikcizLogLevel.entries.forEach { level ->
             val button = RadioButton(this@showLoggingSettings).apply {
                 id = View.generateViewId()
                 text = level.persistedValue.uppercase(Locale.ROOT)
                 contentDescription = text
+                applyUiType(UiTypeRole.Body)
+                minHeight = (48 * resources.displayMetrics.density).toInt()
                 isChecked = level == selectedLevel
                 setOnCheckedChangeListener { _, checked ->
                     if (checked) {
@@ -426,28 +384,34 @@ internal fun DikcizHomeActivity.showLoggingSettings(settingsBack: SettingsBack =
             addView(button)
         }
     }
-    val retention = EditText(this).apply {
-        hint = getString(R.string.dikciz_logging_retention_days)
-        contentDescription = hint
-        inputType = InputType.TYPE_CLASS_NUMBER
-        setText(configuration.logging.retentionDays.toString())
-        setSelectAllOnFocus(true)
+    body.add(levels)
+    val retention = body.field(
+        label = getString(R.string.dikciz_logging_retention_days),
+        value = configuration.logging.retentionDays.toString(),
+        inputType = InputType.TYPE_CLASS_NUMBER,
+    )
+    retention.setSelectAllOnFocus(true)
+    val dialog = settingsPage(getString(R.string.dikciz_settings_logging), body.view)
+    val cancel = UiButton.create(
+        this, getString(R.string.dikciz_dialog_cancel), UiButtonKind.Text,
+    ) { dialog.dismiss() }
+    val save = UiButton.create(
+        this, getString(R.string.dikciz_dialog_save), UiButtonKind.Filled,
+    ) {
+        val days = retention.text.toString().toIntOrNull()
+        if (days == null) {
+            retention.error = getString(R.string.dikciz_logging_retention_invalid)
+            return@create
+        }
+        if (!updateConfiguration(shouldRender = false) { current ->
+                current.copy(logging = current.logging.copy(level = selectedLevel, retentionDays = days))
+            }
+        ) return@create
+        homeConfiguration?.logging?.let(dikcizLogger::configure)
+        if (!popSettingsBack()) activeDialog?.dismiss()
     }
-    val form = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
-        addView(TextView(this@showLoggingSettings).apply {
-            text = getString(R.string.dikciz_logging_description)
-        })
-        addView(levels)
-        addView(retention)
-    }
-    val dialog = panelDialogBuilder()
-        .setTitle(R.string.dikciz_settings_logging)
-        .setView(ScrollView(this).apply { addView(form) })
-        .setNegativeButton(R.string.dikciz_dialog_cancel, null)
-        .setPositiveButton(R.string.dikciz_dialog_save, null)
-        .create()
+    dialog.addFooterAction(cancel)
+    dialog.addFooterAction(save)
     showActiveDialog(
         dialog,
         settingsBack = settingsBack,
@@ -456,22 +420,8 @@ internal fun DikcizHomeActivity.showLoggingSettings(settingsBack: SettingsBack =
                 registerAutomationView(SEMANTIC_LOGGING_LEVEL_PREFIX + level.persistedValue, button)
             }
             registerAutomationView(SEMANTIC_LOGGING_RETENTION_DAYS, retention)
-            registerAutomationView(SEMANTIC_LOGGING_CANCEL, dialog.getButton(AlertDialog.BUTTON_NEGATIVE))
-            val save = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            registerAutomationView(SEMANTIC_LOGGING_CANCEL, cancel)
             registerAutomationView(SEMANTIC_LOGGING_SAVE, save)
-            save.setOnClickListener {
-                val days = retention.text.toString().toIntOrNull()
-                if (days == null) {
-                    retention.error = getString(R.string.dikciz_logging_retention_invalid)
-                    return@setOnClickListener
-                }
-                if (!updateConfiguration(shouldRender = false) { current ->
-                        current.copy(logging = current.logging.copy(level = selectedLevel, retentionDays = days))
-                    }
-                ) return@setOnClickListener
-                homeConfiguration?.logging?.let(dikcizLogger::configure)
-                if (!popSettingsBack()) activeDialog?.dismiss()
-            }
             publishAutomationUIRendered()
         },
         onDismiss = {

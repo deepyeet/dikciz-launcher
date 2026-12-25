@@ -4,6 +4,7 @@ import kotlin.math.roundToInt
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
+import android.content.res.Resources
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
@@ -13,6 +14,7 @@ import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import org.fossify.home.R
 import org.json.JSONObject
 
 /**
@@ -243,10 +245,11 @@ internal object DikcizDataConsentPrompt {
     }
 
     /** Plain-words next-step card message for one blocked read. */
-    fun nextStepMessage(step: NextStep): String =
-        nextStepMessage(step, null)
+    fun nextStepMessage(resources: Resources, step: NextStep): String =
+        nextStepMessage(resources, step, null)
 
     fun nextStepMessage(
+        resources: Resources,
         step: NextStep,
         grantState: DikcizPermissionUx.GrantState?,
     ): String {
@@ -259,70 +262,73 @@ internal object DikcizDataConsentPrompt {
             )
         ) {
             return DikcizPermissionUx.statusLine(
+                resources,
                 domain,
                 enrolled = step.reason == "permission_required",
                 state = grantState,
             )
         }
-        return when (step.reason) {
-            "enrolment_required" -> when (step.kind) {
-                "agenda" ->
-                    "Calendar isn't turned on for widgets yet."
-                "contacts" ->
-                    "Contacts aren't turned on for widgets yet."
-                else -> "This data isn't turned on for widgets yet."
-            }
-            "permission_required" -> when (step.kind) {
-                "agenda" ->
-                    "Frecency needs permission to read your calendar."
-                "contacts" ->
-                    "Frecency needs permission to read your contacts."
-                else ->
-                    "Frecency needs an Android permission for this."
-            }
-            "notification_gate_disabled" ->
-                "Important notifications are turned off."
-            "notification_listener_unavailable" ->
-                "Frecency can't see notifications yet."
-            else -> "This widget needs a settings change."
-        }
+        return resources.getString(
+            when (step.reason) {
+                "enrolment_required" -> when (step.kind) {
+                    "agenda" -> R.string.dikciz_next_calendar_off
+                    "contacts" -> R.string.dikciz_next_contacts_off
+                    else -> R.string.dikciz_next_data_off
+                }
+                "permission_required" -> when (step.kind) {
+                    "agenda" -> R.string.dikciz_next_calendar_permission
+                    "contacts" -> R.string.dikciz_next_contacts_permission
+                    else -> R.string.dikciz_next_permission
+                }
+                "notification_gate_disabled" -> R.string.dikciz_next_notification_gate
+                "notification_listener_unavailable" ->
+                    R.string.dikciz_next_notification_listener
+                else -> R.string.dikciz_next_settings
+            },
+        )
     }
 
-    fun nextStepButtonText(step: NextStep): String =
-        nextStepButtonText(step, null)
+    fun nextStepButtonText(resources: Resources, step: NextStep): String =
+        nextStepButtonText(resources, step, null)
 
     fun nextStepButtonText(
+        resources: Resources,
         step: NextStep,
         grantState: DikcizPermissionUx.GrantState?,
     ): String {
         val domain = DikcizPermissionUx.forKind(step.kind)
+        val name = domain?.let { resources.getString(it.plainName) }
         return when (nextStepAction(step, grantState)) {
-            NextStepAction.GrantPermission ->
-                "Grant ${domain?.plainName ?: "Android"} permission"
-            NextStepAction.TurnOnDomain ->
-                "Turn on ${domain?.plainName ?: "this data"}"
+            NextStepAction.GrantPermission -> resources.getString(
+                R.string.dikciz_next_grant,
+                name ?: resources.getString(R.string.dikciz_next_android),
+            )
+            NextStepAction.TurnOnDomain -> resources.getString(
+                R.string.dikciz_next_turn_on,
+                name ?: resources.getString(R.string.dikciz_next_this_data),
+            )
             NextStepAction.OpenAppSettings ->
-                "Open Android settings"
-            NextStepAction.OpenDataSurface -> "Open Data surface"
+                resources.getString(R.string.dikciz_perm_open_android_settings)
+            NextStepAction.OpenDataSurface ->
+                resources.getString(R.string.dikciz_next_open_data_surface)
             NextStepAction.OpenPrivileged ->
-                "Open Accessibility & notifications"
+                resources.getString(R.string.dikciz_next_open_privileged)
         }
     }
 
     /** Plain-words name of the data one projection kind reads. */
-    fun dataDescription(kind: String): String = when (kind) {
-        "agenda" ->
-            "your upcoming calendar events (title, time and location)"
-        "contacts" -> "your starred contacts' names"
-        "frecency" -> "all your apps in most-used order, " +
-            "with their app-group names and which ones are " +
-            "in your predictive dock"
-        "notifications" -> "your important notifications"
-        "device" -> "battery, storage and network status"
-        "clock" -> "the time and your next alarm"
-        "weather" -> "weather for a city you choose"
-        else -> "this data"
-    }
+    fun dataDescription(resources: Resources, kind: String): String = resources.getString(
+        when (kind) {
+            "agenda" -> R.string.dikciz_data_agenda
+            "contacts" -> R.string.dikciz_data_contacts
+            "frecency" -> R.string.dikciz_data_frecency
+            "notifications" -> R.string.dikciz_data_notifications
+            "device" -> R.string.dikciz_data_device
+            "clock" -> R.string.dikciz_data_clock
+            "weather" -> R.string.dikciz_data_weather
+            else -> R.string.dikciz_data_other
+        },
+    )
 
     /**
      * The widget title is the only widget-influenced string in
@@ -332,7 +338,7 @@ internal object DikcizDataConsentPrompt {
      * single space, then cap the result so a long title cannot
      * push the data description or the buttons off the card.
      */
-    internal fun displayTitle(widgetTitle: String): String {
+    internal fun displayTitle(resources: Resources, widgetTitle: String): String {
         val collapsed = widgetTitle
             .map { char ->
                 if (char.isWhitespace() || char.isISOControl() ||
@@ -347,7 +353,7 @@ internal object DikcizDataConsentPrompt {
             .joinToString("")
             .replace(Regex(" +"), " ")
             .trim()
-            .ifEmpty { return "This widget" }
+            .ifEmpty { return resources.getString(R.string.dikciz_consent_this_widget) }
         if (collapsed.length <= MAX_DISPLAY_TITLE_CHARS) {
             return collapsed
         }
@@ -359,12 +365,16 @@ internal object DikcizDataConsentPrompt {
     }
 
     /** Message rendered on the widget, above the Allow button. */
-    fun overlayMessage(widgetTitle: String, kind: String): String =
-        "\"${displayTitle(widgetTitle)}\" needs access to " +
-            "${dataDescription(kind)}."
+    fun overlayMessage(resources: Resources, widgetTitle: String, kind: String): String =
+        resources.getString(
+            R.string.dikciz_consent_overlay_message,
+            displayTitle(resources, widgetTitle),
+            dataDescription(resources, kind),
+        )
 
-    fun dialogTitle(kind: String): String =
-        "Allow access to ${dataDescription(kind)}?"
+    fun dialogTitle(resources: Resources, kind: String): String = resources.getString(
+        R.string.dikciz_consent_dialog_title, dataDescription(resources, kind),
+    )
 
     /**
      * Confirmation body: what is consented, for which exact
@@ -373,32 +383,17 @@ internal object DikcizDataConsentPrompt {
      * consent alone does not grant; say so before the tap, not
      * after the reload still shows nothing.
      */
-    fun dialogMessage(request: Request): String = buildString {
-        append("\"")
-        append(displayTitle(request.widgetTitle))
-        append("\" (")
-        append(request.widgetAddress)
-        append(") will be able to read ")
-        append(dataDescription(request.kind))
-        append(".\n\n")
-        append(
-            "Consent covers only this widget, exactly as it is " +
-                "now. Editing the widget's source, or copying " +
-                "or moving it, suspends consent and you will be " +
-                "asked again. You can revoke it any time in " +
-                "Settings > Automation > Data surface.",
+    fun dialogMessage(resources: Resources, request: Request): String {
+        val message = resources.getString(
+            R.string.dikciz_consent_dialog_message,
+            displayTitle(resources, request.widgetTitle),
+            request.widgetAddress,
+            dataDescription(resources, request.kind),
         )
-        when (request.kind) {
-            "agenda" -> append(
-                "\n\nCalendar also needs enrolment and the " +
-                    "Android calendar permission in Data surface " +
-                    "settings; consent alone does not grant those.",
-            )
-            "contacts" -> append(
-                "\n\nContacts also need enrolment and the " +
-                    "Android contacts permission in Data surface " +
-                    "settings; consent alone does not grant those.",
-            )
+        return message + when (request.kind) {
+            "agenda" -> resources.getString(R.string.dikciz_consent_dialog_agenda)
+            "contacts" -> resources.getString(R.string.dikciz_consent_dialog_contacts)
+            else -> ""
         }
     }
 
@@ -519,10 +514,12 @@ internal object DikcizDataConsentPrompt {
         onLongClick: () -> Unit,
     ): View = createPromptCard(
         context = context,
-        message = overlayMessage(request.widgetTitle, request.kind),
-        primaryText = "Allow",
-        primaryDescription =
-            "Allow access to ${dataDescription(request.kind)}",
+        message = overlayMessage(context.resources, request.widgetTitle, request.kind),
+        primaryText = context.getString(R.string.dikciz_consent_allow),
+        primaryDescription = context.getString(
+            R.string.dikciz_consent_allow_description,
+            dataDescription(context.resources, request.kind),
+        ),
         shownAtUptimeMilliseconds = shownAtUptimeMilliseconds,
         onPrimary = onAllow,
         onDismiss = onDismiss,
@@ -576,8 +573,8 @@ internal object DikcizDataConsentPrompt {
         }
         row.addView(
             Button(context).apply {
-                text = "Not now"
-                contentDescription = "Not now"
+                text = context.getString(R.string.dikciz_prompt_not_now)
+                contentDescription = text
                 minHeight = dp(48)
                 setOnClickListener { onDismiss() }
             },
@@ -613,9 +610,9 @@ internal object DikcizDataConsentPrompt {
         // not depend on a separate window (view-level
         // MotionEvent check). Second-reviewer flag.
         val dialog = DikcizDialogs.builder(activity)
-            .setTitle(dialogTitle(request.kind))
-            .setMessage(dialogMessage(request))
-            .setPositiveButton("Allow", null)
+            .setTitle(dialogTitle(activity.resources, request.kind))
+            .setMessage(dialogMessage(activity.resources, request))
+            .setPositiveButton(R.string.dikciz_consent_allow, null)
             .setNegativeButton(android.R.string.cancel, null)
             .create()
         dialog.show()

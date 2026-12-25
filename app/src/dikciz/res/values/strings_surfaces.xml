@@ -117,7 +117,7 @@
         <item quantity="one">Installed 1 minute ago</item>
         <item quantity="other">Installed %d minutes ago</item>
     </plurals>
-    <string name="dikciz_dock_recents_taskbar_description">Taskbar: recently used apps keep their place, with two smart picks and a short reason under each icon. Other dock modes are unchanged.</string>
+    <string name="dikciz_dock_recents_taskbar_description">Taskbar: recently used apps keep their place, with two smart picks and a short reason under each icon. Other taskbar modes are unchanged.</string>
     <string name="dikciz_dock_entry_reason_description">%1$s, %2$s</string>
     <!-- SURF-CFG settings rows. The downgrade note is
          part of the contract: a non-default value is

@@ -4,11 +4,9 @@ package org.fossify.home.dikciz
 // Mechanical move: bodies verbatim, receiver is the Activity;
 // no behavior change.
 
-import android.widget.ScrollView
 import org.fossify.home.R
 import org.json.JSONObject
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_PADDING
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_DRAWABLE
+import org.fossify.home.dikciz.ui.UiRowTrailing
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_HIDDEN_APP_UNHIDE_PREFIX
 
 /** Archived apps + unused surfacing (Settings, 0.57.0). */
@@ -19,140 +17,96 @@ internal fun DikcizHomeActivity.showArchivedAppsDialog(
     val archived = configuration.frecency.archived
     val launchable = launchableApps()
         .associateBy { it.component.packageName }
-    val column = createPanelColumn().apply {
-        if (archived.isEmpty()) {
-            addView(
-                createPanelSubtitle(
-                    getString(R.string.dikciz_no_archived_apps),
-                ),
-            )
-        }
-        archived.forEachIndexed { index, entry ->
-            val label = launchable[entry.packageName]?.label
-                ?: entry.packageName
-            addView(
-                createPanelRouteButton(
-                    label = getString(
-                        R.string.dikciz_unarchive_named, label,
-                    ),
-                    iconResourceID = NO_DRAWABLE,
-                    isDestructive = false,
-                ) {
-                    withSettingsBackPreserved {
-                        val application =
-                            launchable[entry.packageName]
-                        if (application != null) {
-                            setAppArchived(application, false)
-                        } else {
-                            updateConfiguration { current ->
-                                current.copy(
-                                    frecency =
-                                        DikcizAppArchive
-                                            .unarchive(
-                                                current.frecency,
-                                                entry.packageName,
-                                            ),
-                                )
-                            }
-                            configureLauncherControl()
-                            refreshDock(userInitiated = true)
-                                                }
-                    }
-                    showArchivedAppsDialog(
-                        settingsBack = SettingsBack.Keep,
-                    )
-                }.also { button ->
-                    registerAutomationView(
-                        "settings:archivedApp:$index", button,
-                    )
-                },
-                panelRouteLayoutParameters(),
-            )
-        }
-        addView(
-            createPanelSubtitle(
-                getString(R.string.dikciz_unused_apps_hint),
-            ),
-        )
-        val unusedView = createPanelSubtitle(
-            getString(R.string.dikciz_why_loading),
-        )
-        addView(unusedView)
-        val panelColumn = this
-        dockExecutor.execute {
-            val result = runCatching {
-                JSONObject(
-                    DikcizAppArchive.execute(
-                        this@showArchivedAppsDialog,
-                        JSONObject()
-                            .put("action", "unused")
-                            .put("limit", 20),
-                        DikcizActor.ownerUi("archivedSettings"),
-                    ).toString(),
-                )
-            }.getOrNull()
-            mainHandler.post {
-                if (isFinishing || isDestroyed) {
-                    return@post
-                }
-                val items = result?.optJSONArray("items")
-                unusedView.text = if (items == null ||
-                    items.length() == 0
-                ) {
-                    getString(R.string.dikciz_no_unused_apps)
+    val body = SettingsPageBody(this)
+    if (archived.isEmpty()) {
+        body.text(getString(R.string.dikciz_no_archived_apps), muted = true)
+    }
+    archived.forEachIndexed { index, entry ->
+        val label = launchable[entry.packageName]?.label
+            ?: entry.packageName
+        body.link(
+            title = getString(R.string.dikciz_unarchive_named, label),
+            subtitle = null,
+            semanticID = "settings:archivedApp:$index",
+            trailing = UiRowTrailing.Nothing,
+        ) {
+            withSettingsBackPreserved {
+                val application = launchable[entry.packageName]
+                if (application != null) {
+                    setAppArchived(application, false)
                 } else {
-                    getString(R.string.dikciz_unused_apps)
+                    updateConfiguration { current ->
+                        current.copy(
+                            frecency = DikcizAppArchive.unarchive(
+                                current.frecency,
+                                entry.packageName,
+                            ),
+                        )
+                    }
+                    configureLauncherControl()
+                    refreshDock(userInitiated = true)
                 }
-                if (items != null) {
-                    for (index in 0 until items.length()) {
-                        val item = items.optJSONObject(index)
-                            ?: continue
-                        val packageName =
-                            item.optString("packageName")
-                        val label = item.optString(
-                            "label", packageName,
-                        )
-                        val idleDays = if (
-                            item.isNull("daysSinceUsed")
-                        ) {
-                            item.optLong("daysSinceInstalled")
-                        } else {
-                            item.optLong("daysSinceUsed")
-                        }
-                        val application =
-                            launchable[packageName]
-                                ?: continue
-                        panelColumn.addView(
-                            createPanelRouteButton(
-                                label = getString(
-                                    R.string
-                                        .dikciz_unused_named,
-                                    label, idleDays,
-                                ),
-                                iconResourceID = NO_DRAWABLE,
-                                isDestructive = false,
-                            ) {
-                                setAppArchived(
-                                    application, true,
-                                )
-                                showArchivedAppsDialog(
-                                    settingsBack =
-                                        SettingsBack.Keep,
-                                )
-                            },
-                            panelRouteLayoutParameters(),
-                        )
+            }
+            showArchivedAppsDialog(settingsBack = SettingsBack.Keep)
+        }
+    }
+    body.text(getString(R.string.dikciz_unused_apps_hint), muted = true)
+    val unusedView = body.text(getString(R.string.dikciz_why_loading), muted = true)
+    dockExecutor.execute {
+        val result = runCatching {
+            JSONObject(
+                DikcizAppArchive.execute(
+                    this@showArchivedAppsDialog,
+                    JSONObject()
+                        .put("action", "unused")
+                        .put("limit", 20),
+                    DikcizActor.ownerUi("archivedSettings"),
+                ).toString(),
+            )
+        }.getOrNull()
+        mainHandler.post {
+            if (isFinishing || isDestroyed) {
+                return@post
+            }
+            val items = result?.optJSONArray("items")
+            val heading = if (items == null || items.length() == 0) {
+                getString(R.string.dikciz_no_unused_apps)
+            } else {
+                getString(R.string.dikciz_unused_apps)
+            }
+            unusedView.text = heading
+            unusedView.contentDescription = heading
+            if (items != null) {
+                for (index in 0 until items.length()) {
+                    val item = items.optJSONObject(index) ?: continue
+                    val packageName = item.optString("packageName")
+                    val label = item.optString("label", packageName)
+                    val idleDays = if (item.isNull("daysSinceUsed")) {
+                        item.optLong("daysSinceInstalled")
+                    } else {
+                        item.optLong("daysSinceUsed")
+                    }
+                    val application = launchable[packageName] ?: continue
+                    body.link(
+                        title = getString(
+                            R.string.dikciz_unused_named,
+                            label, idleDays,
+                        ),
+                        subtitle = null,
+                        semanticID = null,
+                        trailing = UiRowTrailing.Nothing,
+                    ) {
+                        setAppArchived(application, true)
+                        showArchivedAppsDialog(settingsBack = SettingsBack.Keep)
                     }
                 }
             }
         }
     }
-    val dialog = panelDialogBuilder()
-        .setTitle(getString(R.string.dikciz_archived_apps))
-        .setView(ScrollView(this).apply { addView(column) })
-        .setNegativeButton(R.string.dikciz_dialog_cancel, null)
-        .create()
-    showActiveDialog(dialog, settingsBack = settingsBack) {
+    showActiveDialog(
+        settingsPage(getString(R.string.dikciz_archived_apps), body.view),
+        settingsBack = settingsBack,
+    ) {
         publishAutomationUIRendered()
     }
 }
@@ -161,55 +115,43 @@ internal fun DikcizHomeActivity.showHiddenAppsDialog(settingsBack: SettingsBack 
     val configuration = homeConfiguration ?: return
     val hidden = configuration.frecency.hidden
     val launchable = launchableApps().associateBy { it.component.packageName }
-    val column = createPanelColumn().apply {
-        if (hidden.isEmpty()) {
-            addView(createPanelSubtitle(
-                getString(R.string.dikciz_no_hidden_apps),
-            ))
-        }
-        hidden.forEachIndexed { index, packageName ->
-            val label = launchable[packageName]?.label ?: packageName
-            addView(
-                createPanelRouteButton(
-                    label = getString(R.string.dikciz_unhide_named, label),
-                    iconResourceID = NO_DRAWABLE,
-                    isDestructive = false,
-                ) {
-                    val application = launchable[packageName]
-                    withSettingsBackPreserved {
-                    if (application != null) {
-                        setAppHidden(application, false)
-                    } else {
-                        updateConfiguration { current ->
-                            current.copy(
-                                frecency = current.frecency.copy(
-                                    hidden = current.frecency.hidden -
-                                        packageName,
-                                ),
-                            )
-                        }
-                        configureLauncherControl()
-                        refreshDock(userInitiated = true)
+    val body = SettingsPageBody(this)
+    if (hidden.isEmpty()) {
+        body.text(getString(R.string.dikciz_no_hidden_apps), muted = true)
+    }
+    hidden.forEachIndexed { index, packageName ->
+        val label = launchable[packageName]?.label ?: packageName
+        // Index-based ID: the package name must not ride the
+        // semantic ID into a scoped snapshot.
+        body.link(
+            title = getString(R.string.dikciz_unhide_named, label),
+            subtitle = null,
+            semanticID = "$SEMANTIC_HIDDEN_APP_UNHIDE_PREFIX$index",
+            trailing = UiRowTrailing.Nothing,
+        ) {
+            val application = launchable[packageName]
+            withSettingsBackPreserved {
+                if (application != null) {
+                    setAppHidden(application, false)
+                } else {
+                    updateConfiguration { current ->
+                        current.copy(
+                            frecency = current.frecency.copy(
+                                hidden = current.frecency.hidden - packageName,
+                            ),
+                        )
                     }
-                    }
-                    showHiddenAppsDialog(settingsBack = SettingsBack.Keep)
-                }.also { button ->
-                    // Index-based ID: the package name must not
-                    // ride the semantic ID into a scoped snapshot.
-                    registerAutomationView(
-                        "$SEMANTIC_HIDDEN_APP_UNHIDE_PREFIX$index", button,
-                    )
-                },
-                panelRouteLayoutParameters(),
-            )
+                    configureLauncherControl()
+                    refreshDock(userInitiated = true)
+                }
+            }
+            showHiddenAppsDialog(settingsBack = SettingsBack.Keep)
         }
     }
-    val dialog = panelDialogBuilder()
-        .setTitle(getString(R.string.dikciz_hidden_apps))
-        .setView(ScrollView(this).apply { addView(column) })
-        .setNegativeButton(R.string.dikciz_dialog_cancel, null)
-        .create()
-    showActiveDialog(dialog, settingsBack = settingsBack) { publishAutomationUIRendered() }
+    showActiveDialog(
+        settingsPage(getString(R.string.dikciz_hidden_apps), body.view),
+        settingsBack = settingsBack,
+    ) { publishAutomationUIRendered() }
 }
 
 internal fun DikcizHomeActivity.showDockModePicker(settingsBack: SettingsBack = SettingsBack.Clear) {

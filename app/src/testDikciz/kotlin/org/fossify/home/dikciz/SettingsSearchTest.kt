@@ -79,13 +79,29 @@ class SettingsSearchTest {
                 .take(3)
                 .any { it.rowId == "settings:screen:learned" },
         )
+        // PL-7 7.7 one word per thing: the dock rows are now
+        // titled "Taskbar ...", so title matches lead; the
+        // keyword-only learned-surfaces row is still found.
         assertTrue(
             SettingsSearch.search("taskbar", indexed())
                 .take(3)
-                .any {
-                    it.rowId == "settings:item:graph-surfaces"
-                },
+                .all { it.rowId.contains("dock") },
         )
+        assertTrue(
+            SettingsSearch.search("taskbar", indexed())
+                .any { it.rowId == "settings:item:graph-surfaces" },
+        )
+        // The old word still finds every renamed row.
+        val dock = SettingsSearch.search("dock", indexed()).map { it.rowId }
+        listOf(
+            "settings:dock-mode",
+            "settings:item:dock-count",
+            "settings:item:dock-height",
+            "settings:item:dock-labels",
+            "settings:item:dock-variable-slot",
+            "settings:dock-show-reasons",
+            "settings:item:shortcut-row",
+        ).forEach { assertTrue("$it in $dock", it in dock) }
         assertTrue(SettingsSearch.search("zzzz", indexed()).isEmpty())
         assertTrue(SettingsSearch.search("", indexed()).isEmpty())
         assertTrue(SettingsSearch.search("   ", indexed()).isEmpty())

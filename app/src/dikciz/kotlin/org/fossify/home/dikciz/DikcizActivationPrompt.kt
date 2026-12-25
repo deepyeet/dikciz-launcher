@@ -2,8 +2,10 @@ package org.fossify.home.dikciz
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.res.Resources
 import android.os.SystemClock
 import android.view.View
+import org.fossify.home.R
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -54,42 +56,33 @@ internal object DikcizActivationPrompt {
     }
 
     /** Message rendered on the widget, above the buttons. */
-    fun cardMessage(request: Request): String =
-        "\"${DikcizDataConsentPrompt.displayTitle(request.widgetTitle)}\" " +
-            "is inactive and does not run until you activate it."
+    fun cardMessage(resources: Resources, request: Request): String =
+        resources.getString(R.string.dikciz_activation_card, title(resources, request))
 
-    fun dialogTitle(request: Request): String =
-        "Activate \"${DikcizDataConsentPrompt.displayTitle(request.widgetTitle)}\"?"
+    fun dialogTitle(resources: Resources, request: Request): String =
+        resources.getString(R.string.dikciz_activation_title, title(resources, request))
+
+    private fun title(resources: Resources, request: Request): String =
+        DikcizDataConsentPrompt.displayTitle(resources, request.widgetTitle)
 
     /**
      * Confirmation body: which exact unit, whether it was never
      * activated or changed since activation (with the changed
      * components), and that activation grants no data consent.
      */
-    fun dialogMessage(request: Request): String = buildString {
-        append("Unit ")
-        append(request.unitKey)
-        append(" ")
-        if (request.change == "new") {
-            append("has never been activated.")
-        } else {
-            append("changed since it was last activated")
-            if (request.changedComponents.isNotEmpty()) {
-                append(" (")
-                append(request.changedComponents.joinToString(", "))
-                append(")")
-            }
-            append(".")
+    fun dialogMessage(resources: Resources, request: Request): String {
+        val what = when {
+            request.change == "new" ->
+                resources.getString(R.string.dikciz_activation_new, request.unitKey)
+            request.changedComponents.isEmpty() ->
+                resources.getString(R.string.dikciz_activation_changed, request.unitKey)
+            else -> resources.getString(
+                R.string.dikciz_activation_changed_parts,
+                request.unitKey,
+                request.changedComponents.joinToString(", "),
+            )
         }
-        append(
-            "\n\nActivating pins exactly this widget as it is " +
-                "now and lets its code run. Editing its source " +
-                "afterwards deactivates it again. Activation " +
-                "does not grant access to your data; a data " +
-                "widget still asks for consent separately. You " +
-                "can review inactive units any time in " +
-                "Settings > Diagnostics > Resources.",
-        )
+        return what + resources.getString(R.string.dikciz_activation_terms)
     }
 
     /**
@@ -135,10 +128,11 @@ internal object DikcizActivationPrompt {
         onLongClick: () -> Unit,
     ): View = DikcizDataConsentPrompt.createPromptCard(
         context = activity,
-        message = cardMessage(request),
-        primaryText = "Activate",
-        primaryDescription =
-            "Activate ${DikcizDataConsentPrompt.displayTitle(request.widgetTitle)}",
+        message = cardMessage(activity.resources, request),
+        primaryText = activity.getString(R.string.dikciz_activate),
+        primaryDescription = activity.getString(
+            R.string.dikciz_activate_named, title(activity.resources, request),
+        ),
         shownAtUptimeMilliseconds = shownAtUptimeMilliseconds,
         onPrimary = onActivate,
         onDismiss = onDismiss,
@@ -165,16 +159,16 @@ internal object DikcizActivationPrompt {
         // not depend on a separate window (view-level
         // MotionEvent check). Second-reviewer flag.
         val dialog = DikcizDialogs.builder(activity)
-            .setTitle(dialogTitle(request))
-            .setMessage(dialogMessage(request))
-            .setPositiveButton("Activate", null)
-            .setNegativeButton("Keep inactive", null)
+            .setTitle(dialogTitle(activity.resources, request))
+            .setMessage(dialogMessage(activity.resources, request))
+            .setPositiveButton(R.string.dikciz_activate, null)
+            .setNegativeButton(R.string.dikciz_keep_inactive, null)
             .create()
         dialog.show()
         val shownAt = SystemClock.uptimeMillis()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.let { button ->
             with(DikcizDataConsentPrompt) {
-                button.armRealOwnerTouch(shownAt, "Activate") {
+                button.armRealOwnerTouch(shownAt, activity.getString(R.string.dikciz_activate)) {
                     worker(
                         Runnable {
                             runCatching { activate(request) }
@@ -189,8 +183,13 @@ internal object DikcizActivationPrompt {
                                 .onFailure { exception ->
                                     postToMain(
                                         Runnable {
-                                            DikcizMessages.show(activity, exception.message
-                                                    ?: "Activation could not be saved", long = true)
+                                            DikcizMessages.show(
+                                                activity,
+                                                exception.message ?: activity.getString(
+                                                    R.string.dikciz_activation_failed,
+                                                ),
+                                                long = true,
+                                            )
                                         },
                                     )
                                 }

@@ -153,7 +153,16 @@ internal object DikcizUiStyle {
         }
     }
 
+    /** Kit look for the plain form controls of a settings page. */
+    fun tree(view: View) = styleTree(view)
+
     private fun styleTree(view: View) {
+        // Kit rows and buttons already draw their own roles.
+        if (view is org.fossify.home.dikciz.ui.UiRow ||
+            view is org.fossify.home.dikciz.ui.UiButton
+        ) {
+            return
+        }
         when (view) {
             is android.widget.Spinner -> {
                 view.minimumHeight = (48 * view.resources.displayMetrics.density).roundToInt()

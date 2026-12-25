@@ -786,11 +786,11 @@ internal class DikcizHtmlWidgetView(
             val action = DikcizDataConsentPrompt
                 .nextStepAction(step, grantState)
             val buttonText = DikcizDataConsentPrompt
-                .nextStepButtonText(step, grantState)
+                .nextStepButtonText(context.resources, step, grantState)
             DikcizDataConsentPrompt.createPromptCard(
                 context = context,
                 message = DikcizDataConsentPrompt
-                    .nextStepMessage(step, grantState),
+                    .nextStepMessage(context.resources, step, grantState),
                 primaryText = buttonText,
                 primaryDescription = buttonText,
                 shownAtUptimeMilliseconds =

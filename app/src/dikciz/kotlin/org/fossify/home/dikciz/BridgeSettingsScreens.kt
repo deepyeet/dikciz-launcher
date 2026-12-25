@@ -1,42 +1,82 @@
 package org.fossify.home.dikciz
 
 // Settings screens moved from DikcizSettingsDialogs.kt (P3a-T2).
-// Mechanical move: bodies verbatim, receiver is the Activity;
-// no behavior change.
+// PL-7.5a/7.6: kit pages, one state per row, removing verbs in
+// their own section at the end. Semantic IDs and the real-touch
+// verbs (policyDialogButton) are unchanged.
 
 import kotlin.math.roundToInt
-import android.app.AlertDialog
 import android.provider.Settings
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
 import android.view.Gravity
-import android.widget.EditText
+import android.view.ViewGroup
 import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
-import java.io.File
 import org.fossify.home.R
 import org.json.JSONArray
 import org.json.JSONObject
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.BRIDGE_TERMUX_PERMISSION_REQUEST_CODE
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.BRIDGE_TASKER_PERMISSION_REQUEST_CODE
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_PADDING
+import org.fossify.home.dikciz.ui.UiField
+
+/** A verb that removes something, asked about before it runs. */
+private class Removal(
+    val label: String,
+    val semanticID: String,
+    val title: String,
+    val message: String,
+    val verb: String,
+    val action: () -> Unit,
+)
+
+/** The removing verbs of a page: red, in one section, last. */
+private fun DikcizHomeActivity.removalSection(
+    body: SettingsPageBody,
+    removals: List<Removal>,
+    reopen: () -> Unit,
+) {
+    if (removals.isEmpty()) return
+    body.dangerHeading(getString(R.string.dikciz_remove_heading))
+    for (removal in removals) {
+        body.armed(removal.label, removal.semanticID, DikcizButtonRole.Destructive) {
+            confirmRemoval(
+                title = removal.title,
+                message = removal.message,
+                verb = removal.verb,
+                semanticID = removal.semanticID,
+                armed = true,
+                reopen = reopen,
+                action = removal.action,
+            )
+        }
+    }
+}
 
 internal fun DikcizHomeActivity.runBridgeTest(row: DikcizBridgeUx.Row) {
+    fun show(text: String) = showBridgesSettings(
+        settingsBack = SettingsBack.Keep,
+        testResult = text,
+        resultBridge = row.bridge,
+    )
     val blocked = row.test.blockedReason
     if (blocked != null) {
-        showBridgesSettings(
-            settingsBack = SettingsBack.Keep,
-            testResult = "${row.title} test cannot run yet: " +
-                blocked,
-        )
+        show(getString(R.string.dikciz_bridge_test_blocked, row.title, blocked))
         return
     }
     fun execute(type: String, request: JSONObject): JSONObject =
         DikcizBridgeCommands.execute(
             applicationContext, type, request,
             DikcizActor.ownerUi("bridges"),
+        )
+    fun resultText(result: Result<JSONObject>, failed: Int): String =
+        DikcizBridgeUx.testResultText(
+            resources,
+            row.test.action,
+            result.getOrNull(),
+            result.exceptionOrNull()?.let {
+                DikcizUserErrors.message(resources, it, getString(failed))
+            },
         )
     when (row.test.action) {
         DikcizBridgeUx.TestAction.MuseOpen -> {
@@ -46,58 +86,29 @@ internal fun DikcizHomeActivity.runBridgeTest(row: DikcizBridgeUx.Row) {
                     JSONObject().put("action", "launch"),
                 )
             }
-            DikcizMessages.show(this, DikcizBridgeUx.testResultText(
-                    row.test.action,
-                    result.getOrNull(),
-                    result.exceptionOrNull()?.let {
-                        DikcizUserErrors.message(
-                            it, "Muse could not be opened",
-                        )
-                    },
-                ), long = true)
+            DikcizMessages.show(
+                this,
+                resultText(result, R.string.dikciz_bridge_muse_failed),
+                long = true,
+            )
         }
         DikcizBridgeUx.TestAction.TermuxEcho -> {
-            showBridgesSettings(
-                settingsBack = SettingsBack.Keep,
-                testResult = "Termux test running: echo…",
-            )
+            show(getString(R.string.dikciz_bridge_termux_running))
             Thread {
                 val result = runCatching {
                     execute(
                         DikcizBridges.TYPE_TERMUX_RUN,
                         JSONObject()
-                            .put(
-                                "path",
-                                DikcizBridgeUx.TERMUX_ECHO_PATH,
-                            )
-                            .put(
-                                "args",
-                                JSONArray().put(
-                                    DikcizBridgeUx
-                                        .TERMUX_ECHO_TEXT,
-                                ),
-                            )
+                            .put("path", DikcizBridgeUx.TERMUX_ECHO_PATH)
+                            .put("args", JSONArray().put(DikcizBridgeUx.TERMUX_ECHO_TEXT))
                             .put("background", true)
                             .put("waitForResult", true)
                             .put("timeoutMilliseconds", 15_000),
                     )
                 }
-                val text = DikcizBridgeUx.testResultText(
-                    row.test.action,
-                    result.getOrNull(),
-                    result.exceptionOrNull()?.let {
-                        DikcizUserErrors.message(
-                            it, "Termux test failed",
-                        )
-                    },
-                )
+                val text = resultText(result, R.string.dikciz_bridge_termux_failed)
                 mainHandler.post {
-                    if (!isFinishing && !isDestroyed) {
-                        showBridgesSettings(
-                            settingsBack = SettingsBack.Keep,
-                            testResult = text,
-                        )
-                    }
+                    if (!isFinishing && !isDestroyed) show(text)
                 }
             }.apply {
                 name = "frecency-bridge-test"
@@ -106,440 +117,361 @@ internal fun DikcizHomeActivity.runBridgeTest(row: DikcizBridgeUx.Row) {
         }
         DikcizBridgeUx.TestAction.TaskerRun -> {
             // Owner-named test task only; never invent one.
-            val taskField = EditText(this).apply {
-                hint = "Tasker task name"
-                contentDescription = "Tasker task name"
-                setSingleLine(true)
-            }
+            val taskField = UiField(this).configure(
+                label = getString(R.string.dikciz_tasker_task_hint),
+            )
             DikcizDialogs.builder(this)
-                .setTitle("Run which task?")
-                .setMessage(
-                    "Enter a task name exactly as it " +
-                        "appears in Tasker. The bridge " +
-                        "runs any named task while its " +
-                        "gate is on.",
-                )
+                .setTitle(R.string.dikciz_tasker_task_title)
+                .setMessage(R.string.dikciz_tasker_task_message)
                 .setView(taskField)
-                .setPositiveButton("Run") { _, _ ->
-                    val taskName =
-                        taskField.text.toString().trim()
+                .setPositiveButton(R.string.dikciz_tasker_task_run) { _, _ ->
+                    val taskName = taskField.input.text.toString().trim()
                     if (taskName.isEmpty()) {
-                        showBridgesSettings(
-                            settingsBack = SettingsBack.Keep,
-                            testResult = "Tasker test " +
-                                "cannot run yet: no test " +
-                                "task name was entered.",
-                        )
+                        show(getString(R.string.dikciz_tasker_task_empty))
                     } else {
                         runTaskerTestTask(taskName)
                     }
                 }
-                .setNegativeButton(
-                    R.string.dikciz_dialog_close, null,
-                )
+                .setNegativeButton(R.string.dikciz_dialog_close, null)
                 .show()
         }
         DikcizBridgeUx.TestAction.ShareInbox -> {
             val result = runCatching {
-                execute(
-                    DikcizBridges.TYPE_SHARE_INBOX_LIST,
-                    JSONObject(),
-                )
+                execute(DikcizBridges.TYPE_SHARE_INBOX_LIST, JSONObject())
             }
-            showBridgesSettings(
-                settingsBack = SettingsBack.Keep,
-                testResult = DikcizBridgeUx.testResultText(
-                    row.test.action,
-                    result.getOrNull(),
-                    result.exceptionOrNull()?.let {
-                        DikcizUserErrors.message(
-                            it, "Share inbox could not be read",
-                        )
-                    },
-                ),
-            )
+            show(resultText(result, R.string.dikciz_bridge_inbox_failed))
         }
     }
 }
 
 internal fun DikcizHomeActivity.showTaskerProxyPairDialog() {
-    val tokenField = EditText(this).apply {
-        hint = "Token from TaskerMCP.Setup"
-        contentDescription = "TaskerMCP proxy token"
-        setSingleLine(true)
-        inputType = android.text.InputType
-            .TYPE_CLASS_TEXT or android.text.InputType
-            .TYPE_TEXT_VARIATION_PASSWORD
-    }
+    val tokenField = UiField(this).configure(
+        label = getString(R.string.dikciz_tasker_token_hint),
+        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
+    )
+    tokenField.input.contentDescription =
+        getString(R.string.dikciz_tasker_token_description)
     DikcizDialogs.builder(this)
-        .setTitle("Pair proxy token")
-        .setMessage(
-            "Run TaskerMCP.Setup in Tasker first, then " +
-                "paste the token it shows. Pairing rotates " +
-                "it immediately: the shown/clipboard token " +
-                "dies and only the rotated token is stored, " +
-                "in Frecency private storage.",
-        )
+        .setTitle(R.string.dikciz_tasker_pair_title)
+        .setMessage(R.string.dikciz_tasker_pair_message)
         .setView(tokenField)
-        .setPositiveButton("Pair") { _, _ ->
-            val entered = tokenField.text.toString()
-            taskerProxyAsync("Pairing proxy token...") {
+        .setPositiveButton(R.string.dikciz_tasker_pair_verb) { _, _ ->
+            val entered = tokenField.input.text.toString()
+            taskerProxyAsync(getString(R.string.dikciz_tasker_pairing)) {
                 DikcizTaskerProxy.pair(entered)
+                getString(R.string.dikciz_tasker_paired)
             }
         }
-        .setNegativeButton(
-            R.string.dikciz_dialog_close, null,
-        )
+        .setNegativeButton(R.string.dikciz_dialog_close, null)
         .show()
 }
 
 internal fun DikcizHomeActivity.showTaskerWritePrefixDialog(
     input: DikcizBridgeUx.Input,
 ) {
-    val prefixField = EditText(this).apply {
-        hint = "MCP_"
-        contentDescription = "Tasker write prefix"
-        setSingleLine(true)
-        setText(input.taskerWritePrefix)
-    }
+    val prefixField = UiField(this).configure(
+        label = getString(R.string.dikciz_tasker_prefix_description),
+        value = input.taskerWritePrefix,
+    )
+    prefixField.input.hint = getString(R.string.dikciz_tasker_prefix_hint)
+    fun show(text: String) = showBridgesSettings(
+        settingsBack = SettingsBack.Keep,
+        testResult = text,
+        resultBridge = DikcizBridges.BRIDGE_TASKER,
+    )
     DikcizDialogs.builder(this)
-        .setTitle("Tasker write prefix")
-        .setMessage(
-            "taskerPut/Delete may only create, replace " +
-                "or delete tasks/profiles whose name " +
-                "starts with this prefix. It must end " +
-                "with a separator (_, . or -), e.g. " +
-                "MCP_. Empty disables put/delete " +
-                "entirely. Whole-config import ignores " +
-                "the prefix and uses snapshot-sha " +
-                "confirmation instead.",
-        )
+        .setTitle(R.string.dikciz_tasker_prefix_title)
+        .setMessage(R.string.dikciz_tasker_prefix_message)
         .setView(prefixField)
-        .setPositiveButton("Save") { _, _ ->
-            val entered = prefixField.text.toString()
-            val error =
-                DikcizBridges.taskerWritePrefixError(entered)
+        .setPositiveButton(R.string.dikciz_dialog_save) { _, _ ->
+            val entered = prefixField.input.text.toString()
+            val error = DikcizBridges.taskerWritePrefixError(entered)
             if (error != null) {
-                showBridgesSettings(
-                    settingsBack = SettingsBack.Keep,
-                    testResult = error,
-                )
+                show(error)
             } else {
                 bridgesUpdateFromUi(
                     JSONObject().put(
                         "tasker",
-                        JSONObject().put(
-                            "writePrefix", entered,
-                        ),
+                        JSONObject().put("writePrefix", entered),
                     ),
                 )
-                showBridgesSettings(
-                    settingsBack = SettingsBack.Keep,
-                    testResult = "Tasker write prefix " +
-                        "is now \"" + entered + "\"." +
-                        if (entered.isEmpty()) {
-                            " Put/delete are disabled."
-                        } else {
-                            ""
-                        },
+                val now = getString(R.string.dikciz_tasker_prefix_now, entered)
+                show(
+                    if (entered.isEmpty()) {
+                        now + " " + getString(R.string.dikciz_tasker_prefix_disabled)
+                    } else {
+                        now
+                    },
                 )
             }
         }
-        .setNegativeButton(
-            R.string.dikciz_dialog_close, null,
-        )
+        .setNegativeButton(R.string.dikciz_dialog_close, null)
         .show()
 }
 
 internal fun DikcizHomeActivity.showBridgesSettings(
     settingsBack: SettingsBack = SettingsBack.Clear,
     testResult: String? = null,
+    resultBridge: String? = null,
 ) {
     DikcizBridges.attach(applicationContext)
     deregisterPolicySemanticViews()
-    val state = runCatching {
+    fun read(type: String): JSONObject? = runCatching {
         DikcizBridgeCommands.execute(
-            applicationContext,
-            DikcizBridges.TYPE_GET,
-            JSONObject(),
-            DikcizActor.ownerUi("bridges"),
-        )
-    }.getOrNull() ?: JSONObject()
-    val inbox = runCatching {
-        DikcizBridgeCommands.execute(
-            applicationContext,
-            DikcizBridges.TYPE_SHARE_INBOX_LIST,
-            JSONObject(),
+            applicationContext, type, JSONObject(),
             DikcizActor.ownerUi("bridges"),
         )
     }.getOrNull()
-    val inboxCount = inbox?.optInt("count") ?: 0
+    val state = read(DikcizBridges.TYPE_GET) ?: JSONObject()
+    val inboxCount = read(DikcizBridges.TYPE_SHARE_INBOX_LIST)?.optInt("count") ?: 0
     val input = bridgeUxInput(state, inboxCount)
-    val rows = DikcizBridgeUx.rows(input)
-        .associateBy { it.bridge }
-    val form = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
-        fun label(textValue: String) {
-            addView(TextView(this@showBridgesSettings).apply {
-                text = textValue
-                contentDescription = textValue
-            })
-        }
-        label(buildString {
-            if (state.optBoolean("corrupt")) {
-                append("Bridge state is CORRUPT and fails ")
-                append("closed. Reset below to recover.\n")
-            }
-            append("Bridges are off until turned on here. ")
-            append("Turning one on suspends pre-existing ")
-            append("scoped grant holders until you ")
-            append("reaffirm them below.")
-            if (testResult != null) {
-                append("\n\n").append(testResult)
-            }
-        })
-        for (bridge in DikcizBridges.BRIDGES) {
-            val section = state.optJSONObject(bridge) ?: JSONObject()
-            val row = rows.getValue(bridge)
-            val enabled = section.optBoolean("enabled")
-            val suspended = section.optJSONArray("suspendedHolders")
-            label(
-                "${row.title}: " +
-                    if (enabled) "on" else "off",
-            )
-            label(row.whatChanged)
-            label("Where it appears: ${row.whereAppears}")
-            label("Prerequisites:\n${row.checklistText()}")
-            if (bridge == DikcizBridges.BRIDGE_SHARE) {
-                label(DikcizBridgeUx.shareInboxText(inboxCount))
-            }
-            if (suspended != null && suspended.length() > 0) {
-                label(
-                    "Suspended dormant holders (grants from " +
-                        "before this bridge was turned on):",
-                )
-                for (index in 0 until suspended.length()) {
-                    val holder = suspended.optString(index)
-                    if (!DikcizBridgeCommands.isHolderId(holder)) {
-                        continue
-                    }
-                    addView(
-                        policyDialogButton(
-                            "Reaffirm $holder",
-                            "policy:bridges:$bridge:reaffirm:$holder",
-                        ) {
-                            bridgesUpdateFromUi(
-                                JSONObject().put(
-                                    "reaffirmHolders",
-                                    JSONArray()
-                                        .put("$bridge:$holder"),
-                                ),
-                            )
-                            showBridgesSettings(settingsBack = SettingsBack.Keep)
-                        },
-                    )
-                }
-                addView(
-                    policyDialogButton(
-                        "Reaffirm all ${row.title} holders",
-                        "policy:bridges:$bridge:reaffirm",
-                    ) {
-                        val entries = JSONArray()
-                        for (index in 0 until suspended.length()) {
-                            val holder = suspended.optString(index)
-                            if (DikcizBridgeCommands
-                                    .isHolderId(holder)
-                            ) {
-                                entries.put("$bridge:$holder")
-                            }
-                        }
-                        if (entries.length() > 0) {
-                            bridgesUpdateFromUi(
-                                JSONObject().put(
-                                    "reaffirmHolders", entries,
-                                ),
-                            )
-                        }
-                        showBridgesSettings(settingsBack = SettingsBack.Keep)
-                    },
-                )
-            }
-            addView(
-                policyDialogButton(
-                    if (enabled) {
-                        "Turn off ${row.title}"
-                    } else {
-                        "Turn on ${row.title}"
-                    },
-                    "policy:bridges:$bridge:toggle",
-                ) {
-                    bridgesUpdateFromUi(
-                        JSONObject().put(
-                            bridge,
-                            JSONObject().put("enabled", !enabled),
-                        ),
-                    )
-                    showBridgesSettings(
-                        settingsBack = SettingsBack.Keep,
-                        testResult = "${row.title} is now " +
-                            if (enabled) {
-                                "off. ${row.whatChanged}"
-                            } else {
-                                "on. Check the prerequisites " +
-                                    "above, then run the test."
-                            },
-                    )
-                },
-            )
-            // Grant routes for the other apps' permissions.
-            // Termux: only when the installed build defines
-            // RUN_COMMAND (F-Droid/GitHub). The Google Play
-            // build has no such permission, so a Grant
-            // button / app-settings route is a dead end;
-            // the checklist above explains the variant
-            // switch instead.
-            if (bridge == DikcizBridges.BRIDGE_TERMUX &&
-                !input.termuxPermissionGranted &&
-                input.termuxRunCommandApiAvailable
-            ) {
-                addView(policyDialogButton(
-                    "Grant Termux permission",
-                    "policy:bridges:termux:grant-permission",
-                ) {
-                    requestBridgePermission(
-                        DikcizBridges.TERMUX_PERMISSION,
-                        BRIDGE_TERMUX_PERMISSION_REQUEST_CODE,
-                    )
-                })
-                addView(policyDialogButton(
-                    "Open Frecency app settings",
-                    "policy:bridges:termux:app-settings",
-                ) {
-                    activeDialog?.dismiss()
-                    openAutomationAppSettings()
-                })
-            }
-            if (bridge == DikcizBridges.BRIDGE_TASKER &&
-                !input.taskerPermissionGranted
-            ) {
-                addView(policyDialogButton(
-                    "Grant Tasker permission",
-                    "policy:bridges:tasker:grant-permission",
-                ) {
-                    requestBridgePermission(
-                        DikcizBridges.TASKER_PERMISSION,
-                        BRIDGE_TASKER_PERMISSION_REQUEST_CODE,
-                    )
-                })
-                addView(policyDialogButton(
-                    "Open Frecency app settings",
-                    "policy:bridges:tasker:app-settings",
-                ) {
-                    activeDialog?.dismiss()
-                    openAutomationAppSettings()
-                })
-            }
-            if (bridge == DikcizBridges.BRIDGE_TASKER) {
-                addView(policyDialogButton(
-                    "Export TaskerMCP project file",
-                    "policy:bridges:tasker:proxy-export",
-                ) { exportTaskerProxyProject() })
-                addView(policyDialogButton(
-                    "Pair proxy token",
-                    "policy:bridges:tasker:proxy-pair",
-                ) { showTaskerProxyPairDialog() })
-                if (input.taskerProxyConfigured) {
-                    addView(policyDialogButton(
-                        "Test proxy",
-                        "policy:bridges:tasker:proxy-test",
-                    ) { testTaskerProxy() })
-                    addView(policyDialogButton(
-                        "Rotate proxy token",
-                        "policy:bridges:tasker:proxy-rotate",
-                    ) { rotateTaskerProxyToken() })
-                    addView(policyDialogButton(
-                        "Forget proxy token",
-                        "policy:bridges:tasker:proxy-forget",
-                    ) { forgetTaskerProxyToken() })
-                }
-                addView(policyDialogButton(
-                    if (input.taskerWriteEnabled) {
-                        "Turn off Tasker config writes"
-                    } else {
-                        "Turn on Tasker config writes"
-                    },
-                    "policy:bridges:tasker:write-toggle",
-                ) {
-                    bridgesUpdateFromUi(
-                        JSONObject().put(
-                            "tasker",
-                            JSONObject().put(
-                                "writeEnabled",
-                                !input.taskerWriteEnabled,
-                            ),
-                        ),
-                    )
-                    showBridgesSettings(
-                        settingsBack = SettingsBack.Keep,
-                        testResult = if (
-                            input.taskerWriteEnabled
-                        ) {
-                            "Tasker config writes are now " +
-                                "off. Put/delete/import " +
-                                "refuse before any socket."
-                        } else {
-                            "Tasker config writes are now " +
-                                "ON (prefix " +
-                                input.taskerWritePrefix +
-                                "). Writes report " +
-                                "persisted=false until " +
-                                "saved in the Tasker editor."
-                        },
-                    )
-                })
-                addView(policyDialogButton(
-                    "Set Tasker write prefix (" +
-                        input.taskerWritePrefix + ")",
-                    "policy:bridges:tasker:write-prefix",
-                ) { showTaskerWritePrefixDialog(input) })
-            }
-            addView(
-                policyDialogButton(
-                    row.test.label,
-                    "policy:bridges:$bridge:test",
-                ) {
-                    runBridgeTest(row)
-                },
-            )
-        }
-        if (state.optBoolean("corrupt")) {
-            addView(
-                policyDialogButton(
-                    "Reset bridge state",
-                    "policy:bridges:reset",
-                ) {
-                    bridgesUpdateFromUi(
-                        JSONObject().put("reset", true),
-                    )
-                    showBridgesSettings(settingsBack = SettingsBack.Keep)
-                },
-            )
+    val rows = DikcizBridgeUx.rows(resources, input).associateBy { it.bridge }
+    val corrupt = state.optBoolean("corrupt")
+    val body = SettingsPageBody(this)
+    if (corrupt) body.text(getString(R.string.dikciz_bridges_corrupt))
+    body.text(getString(R.string.dikciz_bridges_intro), muted = true)
+    if (testResult != null && resultBridge == null) body.text(testResult)
+    for (bridge in DikcizBridges.BRIDGES) {
+        bridgeSection(
+            body = body,
+            row = rows.getValue(bridge),
+            input = input,
+            section = state.optJSONObject(bridge) ?: JSONObject(),
+            result = testResult.takeIf { resultBridge == bridge },
+        )
+    }
+    val removals = mutableListOf<Removal>()
+    if (input.taskerProxyConfigured) {
+        removals += Removal(
+            label = getString(R.string.dikciz_tasker_forget_proxy),
+            semanticID = "policy:bridges:tasker:proxy-forget",
+            title = getString(R.string.dikciz_tasker_forget_title),
+            message = getString(R.string.dikciz_tasker_forget_message),
+            verb = getString(R.string.dikciz_tasker_forget_verb),
+            action = { forgetTaskerProxyToken() },
+        )
+    }
+    if (corrupt) {
+        removals += Removal(
+            label = getString(R.string.dikciz_bridge_reset),
+            semanticID = "policy:bridges:reset",
+            title = getString(R.string.dikciz_bridge_reset_title),
+            message = getString(R.string.dikciz_bridge_reset_message),
+            verb = getString(R.string.dikciz_reset_verb),
+        ) {
+            bridgesUpdateFromUi(JSONObject().put("reset", true))
         }
     }
-    val scroll = android.widget.ScrollView(this).apply {
-        addView(form)
+    removalSection(body, removals) {
+        showBridgesSettings(settingsBack = SettingsBack.Keep)
     }
-    val dialog = DikcizDialogs.builder(this)
-        .setTitle("Bridges")
-        .setView(scroll)
-        .setNegativeButton(R.string.dikciz_dialog_close, null)
-        .create()
-    showActiveDialog(dialog, policyDialog = true, settingsBack = settingsBack)
+    showActiveDialog(
+        settingsPage(getString(R.string.dikciz_bridges_title), body.view),
+        policyDialog = true,
+        settingsBack = settingsBack,
+    )
 }
 
-internal fun DikcizHomeActivity.showNotificationPolicyPicker(initialQuery: String = "") {
+private fun DikcizHomeActivity.bridgeSection(
+    body: SettingsPageBody,
+    row: DikcizBridgeUx.Row,
+    input: DikcizBridgeUx.Input,
+    section: JSONObject,
+    result: String?,
+) {
+    val bridge = row.bridge
+    val enabled = section.optBoolean("enabled")
+    body.heading(row.title)
+    body.status(
+        title = row.title,
+        detail = row.whatChanged,
+        state = getString(DikcizBridgeUx.state(input, bridge).label),
+    )
+    body.armed(
+        getString(
+            if (enabled) R.string.dikciz_bridge_turn_off else R.string.dikciz_bridge_turn_on,
+            row.title,
+        ),
+        "policy:bridges:$bridge:toggle",
+    ) {
+        bridgesUpdateFromUi(
+            JSONObject().put(bridge, JSONObject().put("enabled", !enabled)),
+        )
+        val now = bridgeUxInput(
+            JSONObject().put(bridge, JSONObject().put("enabled", !enabled)),
+            input.shareInboxCount,
+        )
+        showBridgesSettings(
+            settingsBack = SettingsBack.Keep,
+            testResult = if (enabled) {
+                getString(R.string.dikciz_bridge_now_off, row.title, "").trim()
+            } else {
+                getString(
+                    R.string.dikciz_bridge_now_on,
+                    row.title,
+                    DikcizBridgeUx.possibleNow(resources, now, bridge),
+                )
+            },
+            resultBridge = bridge,
+        )
+    }
+    // One sentence of what is possible now, then the test.
+    val sentence = result
+        ?: if (enabled) DikcizBridgeUx.possibleNow(resources, input, bridge) else null
+    sentence?.let { body.text(it) }
+    body.armed(row.test.label, "policy:bridges:$bridge:test") {
+        runBridgeTest(row)
+    }
+    bridgeGrantRoutes(body, bridge, input)
+    body.text(getString(R.string.dikciz_bridge_where_line, row.whereAppears), muted = true)
+    body.text(
+        getString(R.string.dikciz_bridge_prerequisites, row.checklistText(resources)),
+        muted = true,
+    )
+    if (bridge == DikcizBridges.BRIDGE_SHARE) {
+        body.text(DikcizBridgeUx.shareInboxText(resources, input.shareInboxCount))
+    }
+    suspendedHolders(body, bridge, row.title, section.optJSONArray("suspendedHolders"))
+    if (bridge == DikcizBridges.BRIDGE_TASKER) taskerExtras(body, input)
+}
+
+private fun DikcizHomeActivity.suspendedHolders(
+    body: SettingsPageBody,
+    bridge: String,
+    title: String,
+    suspended: JSONArray?,
+) {
+    if (suspended == null || suspended.length() == 0) return
+    val holders = (0 until suspended.length())
+        .map { suspended.optString(it) }
+        .filter { DikcizBridgeCommands.isHolderId(it) }
+    fun reaffirm(ids: List<String>) {
+        if (ids.isNotEmpty()) {
+            bridgesUpdateFromUi(
+                JSONObject().put("reaffirmHolders", JSONArray(ids.map { "$bridge:$it" })),
+            )
+        }
+        showBridgesSettings(settingsBack = SettingsBack.Keep)
+    }
+    body.text(getString(R.string.dikciz_bridge_suspended))
+    for (holder in holders) {
+        body.armed(
+            getString(R.string.dikciz_bridge_reaffirm, holder),
+            "policy:bridges:$bridge:reaffirm:$holder",
+        ) { reaffirm(listOf(holder)) }
+    }
+    body.armed(
+        getString(R.string.dikciz_bridge_reaffirm_all, title),
+        "policy:bridges:$bridge:reaffirm",
+    ) { reaffirm(holders) }
+}
+
+/**
+ * Grant routes for the other apps' permissions. Termux: only when
+ * the installed build defines RUN_COMMAND (F-Droid/GitHub); the
+ * Google Play build has no such permission, so a Grant button or
+ * app-settings route would be a dead end.
+ */
+private fun DikcizHomeActivity.bridgeGrantRoutes(
+    body: SettingsPageBody,
+    bridge: String,
+    input: DikcizBridgeUx.Input,
+) {
+    fun appSettings(semanticID: String) {
+        body.armed(getString(R.string.dikciz_open_app_settings), semanticID) {
+            activeDialog?.dismiss()
+            openAutomationAppSettings()
+        }
+    }
+    if (bridge == DikcizBridges.BRIDGE_TERMUX &&
+        !input.termuxPermissionGranted &&
+        input.termuxRunCommandApiAvailable
+    ) {
+        body.armed(
+            getString(R.string.dikciz_grant_termux),
+            "policy:bridges:termux:grant-permission",
+        ) {
+            requestBridgePermission(
+                DikcizBridges.TERMUX_PERMISSION,
+                BRIDGE_TERMUX_PERMISSION_REQUEST_CODE,
+            )
+        }
+        appSettings("policy:bridges:termux:app-settings")
+    }
+    if (bridge == DikcizBridges.BRIDGE_TASKER && !input.taskerPermissionGranted) {
+        body.armed(
+            getString(R.string.dikciz_grant_tasker),
+            "policy:bridges:tasker:grant-permission",
+        ) {
+            requestBridgePermission(
+                DikcizBridges.TASKER_PERMISSION,
+                BRIDGE_TASKER_PERMISSION_REQUEST_CODE,
+            )
+        }
+        appSettings("policy:bridges:tasker:app-settings")
+    }
+}
+
+private fun DikcizHomeActivity.taskerExtras(
+    body: SettingsPageBody,
+    input: DikcizBridgeUx.Input,
+) {
+    body.armed(
+        getString(R.string.dikciz_tasker_export),
+        "policy:bridges:tasker:proxy-export",
+    ) { exportTaskerProxyProject() }
+    body.armed(
+        getString(R.string.dikciz_tasker_pair_title),
+        "policy:bridges:tasker:proxy-pair",
+    ) { showTaskerProxyPairDialog() }
+    if (input.taskerProxyConfigured) {
+        body.armed(
+            getString(R.string.dikciz_tasker_test_proxy),
+            "policy:bridges:tasker:proxy-test",
+        ) { testTaskerProxy() }
+        body.armed(
+            getString(R.string.dikciz_tasker_rotate_proxy),
+            "policy:bridges:tasker:proxy-rotate",
+        ) { rotateTaskerProxyToken() }
+    }
+    body.armed(
+        getString(
+            if (input.taskerWriteEnabled) {
+                R.string.dikciz_tasker_writes_turn_off
+            } else {
+                R.string.dikciz_tasker_writes_turn_on
+            },
+        ),
+        "policy:bridges:tasker:write-toggle",
+    ) {
+        bridgesUpdateFromUi(
+            JSONObject().put(
+                "tasker",
+                JSONObject().put("writeEnabled", !input.taskerWriteEnabled),
+            ),
+        )
+        showBridgesSettings(
+            settingsBack = SettingsBack.Keep,
+            testResult = if (input.taskerWriteEnabled) {
+                getString(R.string.dikciz_tasker_writes_now_off)
+            } else {
+                getString(R.string.dikciz_tasker_writes_now_on, input.taskerWritePrefix)
+            },
+            resultBridge = DikcizBridges.BRIDGE_TASKER,
+        )
+    }
+    body.armed(
+        getString(R.string.dikciz_tasker_set_prefix, input.taskerWritePrefix),
+        "policy:bridges:tasker:write-prefix",
+    ) { showTaskerWritePrefixDialog(input) }
+}
+
+internal fun DikcizHomeActivity.showNotificationPolicyPicker(
+    initialQuery: String = "",
+    settingsBack: SettingsBack = SettingsBack.Clear,
+) {
     DikcizPrivileged.attach(applicationContext)
+    deregisterPolicySemanticViews()
     val policy = DikcizPrivileged.notificationPolicy()
     val launchable = DikcizAppCatalogue.load(
         packageManager, packageName,
@@ -555,61 +487,54 @@ internal fun DikcizHomeActivity.showNotificationPolicyPicker(initialQuery: Strin
     val listContainer = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
     }
-    lateinit var dialog: AlertDialog
-    fun renderList(query: String) {
+    var query = initialQuery
+    fun renderList() {
         listContainer.removeAllViews()
         val rows = DikcizNotificationPolicyUx.pickerApps(
-            allApps, policy, query,
+            resources, allApps, policy, query,
         )
+        val note = SettingsPageBody(this)
         if (rows.isEmpty()) {
-            listContainer.addView(TextView(this).apply {
-                text = "No apps match \"$query\"."
-                contentDescription = text
-            })
-            return
+            note.text(getString(R.string.dikciz_picker_no_match, query))
         }
         for (row in rows.take(100)) {
-            val button = policyDialogButton(
+            val button = styledPolicyButton(
                 "${row.label}\n${row.summary}",
-                "policy:privileged:notification:app:" +
-                    row.packageName,
+                "policy:privileged:notification:app:" + row.packageName,
+                DikcizButtonRole.Neutral,
             ) {
-                dialog.dismiss()
-                showNotificationPolicyEditor(row.packageName) {
-                    showNotificationPolicyPicker(query)
-                }
+                showNotificationPolicyEditor(
+                    row.packageName,
+                    SettingsBack.To {
+                        showNotificationPolicyPicker(query, SettingsBack.Keep)
+                    },
+                )
             }
             appIconCache.packageIcon(row.packageName, iconSize)
                 ?.let { icon ->
                     icon.setBounds(0, 0, iconSize, iconSize)
-                    button.setCompoundDrawables(
-                        icon, null, null, null,
-                    )
+                    button.setCompoundDrawablesRelative(icon, null, null, null)
                     button.compoundDrawablePadding =
-                        (12 * resources.displayMetrics.density)
-                            .toInt()
+                        (12 * resources.displayMetrics.density).toInt()
                 }
-            button.gravity = Gravity.START or
-                Gravity.CENTER_VERTICAL
-            listContainer.addView(button)
+            button.gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            note.add(button)
         }
         if (rows.size > 100) {
-            listContainer.addView(TextView(this).apply {
-                text = "Showing 100 of ${rows.size} apps — " +
-                    "search to narrow the list."
-                contentDescription = text
-            })
+            note.text(getString(R.string.dikciz_picker_truncated, rows.size))
         }
+        listContainer.addView(
+            note.view,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        )
     }
-    val search = EditText(this).apply {
-        hint = "Search apps"
-        contentDescription = "Search apps"
-        setSingleLine(true)
-        setText(initialQuery)
-        setSelection(text.length)
-    }
-    registerAutomationView(
-        "policy:privileged:notification:search", search,
+    val body = SettingsPageBody(this)
+    body.text(getString(R.string.dikciz_picker_intro))
+    val search = body.field(
+        label = getString(R.string.dikciz_picker_search),
+        value = initialQuery,
+        semanticID = "policy:privileged:notification:search",
     )
     search.addTextChangedListener(object : TextWatcher {
         override fun beforeTextChanged(
@@ -621,167 +546,221 @@ internal fun DikcizHomeActivity.showNotificationPolicyPicker(initialQuery: Strin
         ) = Unit
 
         override fun afterTextChanged(s: Editable?) {
-            renderList(s?.toString().orEmpty())
+            query = s?.toString().orEmpty()
+            renderList()
         }
     })
-    val form = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(
-            standardPadding(), NO_PADDING,
-            standardPadding(), NO_PADDING,
-        )
-        addView(TextView(this@showNotificationPolicyPicker).apply {
-            text = "Choose an app. Metadata only is the " +
-                "default: Muse sees that a notification " +
-                "arrived, never its title or text."
-            contentDescription = text
-        })
-        addView(search)
-        addView(listContainer)
-    }
-    renderList(initialQuery)
-    dialog = DikcizDialogs.builder(this)
-        .setTitle("Notification policy by app")
-        .setView(
-            android.widget.ScrollView(this).apply {
-                addView(form)
-            },
-        )
-        .setNegativeButton(R.string.dikciz_dialog_close, null)
-        .create()
-    dialog.show()
+    body.view.addView(listContainer)
+    renderList()
+    showActiveDialog(
+        settingsPage(getString(R.string.dikciz_picker_title), body.view),
+        policyDialog = true,
+        settingsBack = settingsBack,
+    )
 }
 
 internal fun DikcizHomeActivity.showNotificationPolicyEditor(
     packageName: String,
-    onClose: () -> Unit,
+    settingsBack: SettingsBack = SettingsBack.Clear,
 ) {
     DikcizPrivileged.attach(applicationContext)
+    deregisterPolicySemanticViews()
     val policy = DikcizPrivileged.notificationPolicy()
-    val app = DikcizNotificationPolicyUx.appPolicy(
-        policy, packageName,
-    )
-    lateinit var dialog: AlertDialog
+    val app = DikcizNotificationPolicyUx.appPolicy(policy, packageName)
+    val label = appLabelForPackage(packageName)
     fun apply(updated: DikcizNotificationPolicyUx.AppPolicy) {
         privilegedUpdateFromUi(
             DikcizNotificationPolicyUx.patch(policy, updated),
         )
-        dialog.dismiss()
-        showNotificationPolicyEditor(packageName, onClose)
+        showNotificationPolicyEditor(packageName, SettingsBack.Keep)
     }
-    val form = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(
-            standardPadding(), NO_PADDING,
-            standardPadding(), NO_PADDING,
-        )
-        fun label(textValue: String) {
-            addView(TextView(this@showNotificationPolicyEditor).apply {
-                text = textValue
-                contentDescription = textValue
-            })
+    val body = SettingsPageBody(this)
+    body.text(getString(R.string.dikciz_editor_intro, label, packageName))
+    for (mode in listOf(
+        DikcizPrivileged.MODE_METADATA,
+        DikcizPrivileged.MODE_FULL,
+        DikcizPrivileged.MODE_HIDDEN,
+    )) {
+        val selected = app.mode == mode
+        val modeLabel = DikcizNotificationPolicyUx.modeLabel(resources, mode)
+        body.armed(
+            if (selected) getString(R.string.dikciz_editor_selected, modeLabel) else modeLabel,
+            "policy:privileged:notification:mode:$packageName:$mode",
+        ) {
+            if (!selected) apply(app.copy(mode = mode))
         }
-        label(
-            "What Muse can see from " +
-                "${appLabelForPackage(packageName)} " +
-                "($packageName):",
+        body.text(
+            DikcizNotificationPolicyUx.modeExplanation(resources, mode),
+            muted = true,
         )
-        for (mode in listOf(
-            DikcizPrivileged.MODE_METADATA,
-            DikcizPrivileged.MODE_FULL,
-            DikcizPrivileged.MODE_HIDDEN,
-        )) {
-            val selected = app.mode == mode
-            addView(policyDialogButton(
-                DikcizNotificationPolicyUx.modeLabel(mode) +
-                    if (selected) " (selected)" else "",
-                "policy:privileged:notification:mode:" +
-                    "$packageName:$mode",
-            ) {
-                if (!selected) apply(app.copy(mode = mode))
-            })
-            label(
-                DikcizNotificationPolicyUx.modeExplanation(mode),
-            )
-        }
-        label(
-            "Separate permissions for this app. They only " +
-                "matter when Muse can see the notification; " +
-                "Hidden overrides all three.",
-        )
-        addView(policyDialogButton(
-            "Allow reply: " +
-                if (app.replyAllowed) "On" else "Off",
-            "policy:privileged:notification:toggle:" +
-                "$packageName:reply",
+    }
+    body.text(getString(R.string.dikciz_editor_separate))
+    fun toggle(
+        name: String,
+        allowed: Boolean,
+        on: Int,
+        off: Int,
+        detail: Int,
+        updated: DikcizNotificationPolicyUx.AppPolicy,
+    ) {
+        body.armed(
+            getString(if (allowed) on else off),
+            "policy:privileged:notification:toggle:$packageName:$name",
+        ) { apply(updated) }
+        body.text(getString(detail), muted = true)
+    }
+    toggle(
+        "reply", app.replyAllowed,
+        R.string.dikciz_editor_reply_on, R.string.dikciz_editor_reply_off,
+        R.string.dikciz_editor_reply_detail,
+        app.copy(replyAllowed = !app.replyAllowed),
+    )
+    toggle(
+        "action", app.actionsAllowed,
+        R.string.dikciz_editor_actions_on, R.string.dikciz_editor_actions_off,
+        R.string.dikciz_editor_actions_detail,
+        app.copy(actionsAllowed = !app.actionsAllowed),
+    )
+    toggle(
+        "media", app.mediaAllowed,
+        R.string.dikciz_editor_media_on, R.string.dikciz_editor_media_off,
+        R.string.dikciz_editor_media_detail,
+        app.copy(mediaAllowed = !app.mediaAllowed),
+    )
+    if (!app.isDefault) {
+        removalSection(
+            body,
+            listOf(
+                Removal(
+                    label = getString(R.string.dikciz_editor_reset),
+                    semanticID = "policy:privileged:notification:reset:$packageName",
+                    title = getString(R.string.dikciz_editor_reset_title, label),
+                    message = getString(R.string.dikciz_editor_reset_message),
+                    verb = getString(R.string.dikciz_reset_verb),
+                ) {
+                    privilegedUpdateFromUi(
+                        DikcizNotificationPolicyUx.patch(
+                            policy,
+                            DikcizNotificationPolicyUx.AppPolicy(
+                                packageName = packageName,
+                                mode = DikcizPrivileged.MODE_METADATA,
+                                replyAllowed = false,
+                                actionsAllowed = false,
+                                mediaAllowed = false,
+                            ),
+                        ),
+                    )
+                },
+            ),
         ) {
-            apply(app.copy(replyAllowed = !app.replyAllowed))
-        })
-        label(
-            "Muse may send an inline reply to this app's " +
-                "notifications.",
-        )
-        addView(policyDialogButton(
-            "Allow actions: " +
-                if (app.actionsAllowed) "On" else "Off",
-            "policy:privileged:notification:toggle:" +
-                "$packageName:action",
-        ) {
-            apply(
-                app.copy(actionsAllowed = !app.actionsAllowed),
-            )
-        })
-        label(
-            "Muse may dismiss, snooze or tap action " +
-                "buttons on this app's notifications.",
-        )
-        addView(policyDialogButton(
-            "Allow media: " +
-                if (app.mediaAllowed) "On" else "Off",
-            "policy:privileged:notification:toggle:" +
-                "$packageName:media",
-        ) {
-            apply(app.copy(mediaAllowed = !app.mediaAllowed))
-        })
-        label(
-            "Muse may control this app's media playback " +
-                "(play/pause/skip).",
-        )
-        if (!app.isDefault) {
-            addView(policyDialogButton(
-                "Reset to default (Metadata only, " +
-                    "nothing allowed)",
-                "policy:privileged:notification:reset:" +
-                    packageName,
-            ) {
-                apply(
-                    DikcizNotificationPolicyUx.AppPolicy(
-                        packageName = packageName,
-                        mode = DikcizPrivileged.MODE_METADATA,
-                        replyAllowed = false,
-                        actionsAllowed = false,
-                        mediaAllowed = false,
-                    ),
-                )
-            })
+            showNotificationPolicyEditor(packageName, SettingsBack.Keep)
         }
     }
-    dialog = DikcizDialogs.builder(this)
-        .setTitle(appLabelForPackage(packageName))
-        .setView(
-            android.widget.ScrollView(this).apply {
-                addView(form)
-            },
-        )
-        .setNegativeButton(R.string.dikciz_dialog_close) { _, _ ->
-            onClose()
-        }
-        .create()
-    dialog.setOnCancelListener { onClose() }
-    dialog.show()
+    showActiveDialog(
+        settingsPage(label, body.view),
+        policyDialog = true,
+        settingsBack = settingsBack,
+    )
 }
 
-internal fun DikcizHomeActivity.showPrivilegedSettings(settingsBack: SettingsBack = SettingsBack.Clear) {
+/** One gated feature as the privileged page sees it. */
+// detekt: a row description, built once per feature with named arguments
+@Suppress("LongParameterList")
+private class Gate(
+    val feature: String,
+    val heading: Int,
+    val enable: Int,
+    val disable: Int,
+    val possible: Int,
+    val enabled: Boolean,
+    val accessGranted: Boolean,
+    val detail: String,
+    val suspended: JSONArray?,
+)
+
+/** What one gate row says (7.5a). */
+internal fun privilegedGateState(
+    corrupt: Boolean,
+    enabled: Boolean,
+    accessGranted: Boolean,
+): DikcizBridgeUx.State = when {
+    corrupt -> DikcizBridgeUx.State.Broken
+    !enabled -> DikcizBridgeUx.State.Off
+    !accessGranted -> DikcizBridgeUx.State.PermissionMissing
+    else -> DikcizBridgeUx.State.On
+}
+
+private fun DikcizHomeActivity.gateSection(
+    body: SettingsPageBody,
+    gate: Gate,
+    corrupt: Boolean,
+    result: String?,
+) {
+    val feature = gate.feature
+    val state = privilegedGateState(corrupt, gate.enabled, gate.accessGranted)
+    body.heading(getString(gate.heading))
+    body.status(
+        title = getString(R.string.dikciz_privileged_remote_gate),
+        detail = gate.detail,
+        state = getString(state.label),
+    )
+    fun rerender(text: String? = null) = showPrivilegedSettings(
+        settingsBack = SettingsBack.Keep,
+        result = text?.let { feature to it },
+    )
+    body.armed(
+        getString(if (gate.enabled) gate.disable else gate.enable),
+        "policy:privileged:$feature:toggle",
+    ) {
+        privilegedUpdateFromUi(
+            JSONObject().put(feature, JSONObject().put("enabled", !gate.enabled)),
+        )
+        rerender()
+    }
+    val possible = gate.enabled.takeIf { it }?.let { getString(gate.possible) }
+    (result ?: possible)?.let { body.text(it) }
+    body.armed(
+        getString(R.string.dikciz_gate_test),
+        "policy:privileged:$feature:test",
+    ) {
+        rerender(
+            when {
+                !gate.enabled -> getString(R.string.dikciz_gate_test_off)
+                !gate.accessGranted -> getString(R.string.dikciz_gate_test_android_missing)
+                else -> getString(R.string.dikciz_gate_test_passed)
+            },
+        )
+    }
+    val suspended = gate.suspended ?: return
+    if (suspended.length() == 0) return
+    val holders = (0 until suspended.length())
+        .map { suspended.optString(it) }
+        .filter { DikcizPrivilegedCommands.isHolderId(it) }
+    fun reaffirm(ids: List<String>) {
+        if (ids.isNotEmpty()) {
+            privilegedUpdateFromUi(
+                JSONObject().put("reaffirmHolders", JSONArray(ids.map { "$feature:$it" })),
+            )
+        }
+        rerender()
+    }
+    body.text(getString(R.string.dikciz_gate_suspended, feature, suspended.toString()))
+    for (holder in holders) {
+        body.armed(
+            getString(R.string.dikciz_bridge_reaffirm, holder),
+            "policy:privileged:$feature:reaffirm:$holder",
+        ) { reaffirm(listOf(holder)) }
+    }
+    body.armed(
+        getString(R.string.dikciz_gate_reaffirm_all, feature),
+        "policy:privileged:$feature:reaffirm",
+    ) { reaffirm(holders) }
+}
+
+internal fun DikcizHomeActivity.showPrivilegedSettings(
+    settingsBack: SettingsBack = SettingsBack.Clear,
+    result: Pair<String, String>? = null,
+) {
     DikcizPrivileged.attach(applicationContext)
     deregisterPolicySemanticViews()
     val state = runCatching {
@@ -792,369 +771,293 @@ internal fun DikcizHomeActivity.showPrivilegedSettings(settingsBack: SettingsBac
             DikcizActor.ownerUi("privileged"),
         )
     }.getOrNull() ?: JSONObject()
-    val accessibility =
-        state.optJSONObject("accessibility") ?: JSONObject()
-    val notification =
-        state.optJSONObject("notification") ?: JSONObject()
-    val shizuku =
-        state.optJSONObject("shizuku") ?: JSONObject()
-    val shizukuLive =
-        shizuku.optJSONObject("live") ?: JSONObject()
-    val policy = notification.optJSONObject("policy") ?: JSONObject()
-    val form = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
-        fun label(textValue: String) {
-            addView(TextView(this@showPrivilegedSettings).apply {
-                text = textValue
-                contentDescription = textValue
-            })
-        }
-        label(buildString {
-            if (state.optBoolean("corrupt")) {
-                append("Gate state is CORRUPT and fails ")
-                append("closed. Reset below to recover.\n")
-            }
-            append("All gated surfaces are off until enabled ")
-            append("here. Enabling suspends pre-existing scoped ")
-            append("holders until reaffirmed.\n\n")
-            append("Accessibility: Android ")
-            append(
-                if (accessibility.optBoolean("androidEnabled")) {
-                    "enabled"
+    val accessibility = state.optJSONObject("accessibility") ?: JSONObject()
+    val notification = state.optJSONObject("notification") ?: JSONObject()
+    val shizuku = state.optJSONObject("shizuku") ?: JSONObject()
+    val shizukuLive = shizuku.optJSONObject("live") ?: JSONObject()
+    val corrupt = state.optBoolean("corrupt")
+    val androidEnabled = accessibility.optBoolean("androidEnabled")
+    val listenerAccess = notification.optBoolean("androidListenerAccess")
+    val body = SettingsPageBody(this)
+    if (corrupt) body.text(getString(R.string.dikciz_privileged_corrupt))
+    body.text(getString(R.string.dikciz_privileged_intro), muted = true)
+
+    gateSection(
+        body,
+        Gate(
+            feature = "accessibility",
+            heading = R.string.dikciz_privileged_accessibility,
+            enable = R.string.dikciz_gate_enable_accessibility,
+            disable = R.string.dikciz_gate_disable_accessibility,
+            possible = R.string.dikciz_gate_possible_accessibility,
+            enabled = accessibility.optBoolean("enabled"),
+            accessGranted = androidEnabled,
+            detail = getString(
+                if (androidEnabled) {
+                    R.string.dikciz_privileged_android_on
                 } else {
-                    "disabled"
+                    R.string.dikciz_privileged_android_off
                 },
-            )
-            append(", remote gate ")
-            append(
-                if (accessibility.optBoolean("enabled")) "on" else "off",
-            )
-            append("\nNotifications: Android listener ")
-            append(
-                if (notification.optBoolean("androidListenerAccess")) {
-                    "granted"
-                } else {
-                    "not granted"
-                },
-            )
-            append(", remote gate ")
-            append(
-                if (notification.optBoolean("enabled")) "on" else "off",
-            )
-            append("\nShizuku shell bridge: gate ")
-            append(
-                if (shizuku.optBoolean("enabled")) "on" else "off",
-            )
-            append(", ")
-            append(
-                shizukuLive.optString(
-                    "detail", "state unknown",
-                ),
-            )
-            append("\nNotification policy: Metadata only ")
-            append("by default; ")
-            append(
-                DikcizNotificationPolicyUx.configuredPackages(
-                    DikcizPrivileged.notificationPolicy(),
-                ).size,
-            )
-            append(" app(s) have non-default settings ")
-        })
-        // Gate toggles.
-        for ((feature, section) in listOf(
-            "accessibility" to accessibility,
-            "notification" to notification,
-            "shizuku" to shizuku,
-        )) {
-            val enabled = section.optBoolean("enabled")
-            addView(policyDialogButton(
-                if (enabled) {
-                    "Disable $feature gate"
-                } else {
-                    "Enable $feature gate"
-                },
-                "policy:privileged:$feature:toggle",
-            ) {
-                privilegedUpdateFromUi(
-                    JSONObject().put(
-                        feature,
-                        JSONObject().put("enabled", !enabled),
-                    ),
-                )
-                showPrivilegedSettings(settingsBack = SettingsBack.Keep)
-            })
-            val suspended = section.optJSONArray("suspendedHolders")
-            if (suspended != null && suspended.length() > 0) {
-                label("Suspended $feature holders: $suspended")
-                for (index in 0 until suspended.length()) {
-                    val holder = suspended.optString(index)
-                    if (!DikcizPrivilegedCommands.isHolderId(holder)) {
-                        continue
-                    }
-                    addView(policyDialogButton(
-                        "Reaffirm $holder",
-                        "policy:privileged:$feature:reaffirm:$holder",
-                    ) {
-                        privilegedUpdateFromUi(
-                            JSONObject().put(
-                                "reaffirmHolders",
-                                JSONArray().put("$feature:$holder"),
-                            ),
-                        )
-                        showPrivilegedSettings(settingsBack = SettingsBack.Keep)
-                    })
-                }
-                addView(policyDialogButton(
-                    "Reaffirm all $feature holders",
-                    "policy:privileged:$feature:reaffirm",
-                ) {
-                    val entries = JSONArray()
-                    for (index in 0 until suspended.length()) {
-                        val holder = suspended.optString(index)
-                        if (DikcizPrivilegedCommands.isHolderId(holder)) {
-                            entries.put("$feature:$holder")
-                        }
-                    }
-                    if (entries.length() > 0) {
-                        privilegedUpdateFromUi(
-                            JSONObject().put(
-                                "reaffirmHolders", entries,
-                            ),
-                        )
-                    }
-                    showPrivilegedSettings(settingsBack = SettingsBack.Keep)
-                })
-            }
-        }
-        addView(policyDialogButton(
-            "Open Android Accessibility settings",
-            "policy:privileged:accessibility:android-settings",
-        ) {
-            openAutomationSystemSettings(
-                Settings.ACTION_ACCESSIBILITY_SETTINGS,
-            )
-        })
-        addView(policyDialogButton(
-            getString(R.string.dikciz_p4_restricted_button),
-            "policy:privileged:restricted-settings-help",
-        ) {
-            showRestrictedSettingsHelp()
-        })
-        addView(policyDialogButton(
-            "Request Shizuku permission",
-            "policy:privileged:shizuku:request-permission",
-        ) {
-            val requested = DikcizShizukuClient
-                .requestPermission(applicationContext)
-            DikcizMessages.show(this@showPrivilegedSettings, if (requested) {
-                    "Grant Frecency access in the Shizuku prompt"
-                } else {
-                    DikcizShizukuClient
-                        .status(applicationContext).detail
-                }, long = true)
-        })
-        addView(policyDialogButton(
-            "Open Shizuku manager",
-            "policy:privileged:shizuku:manager",
-        ) {
-            val intent = packageManager
-                .getLaunchIntentForPackage(
-                    DikcizShizukuClient.PACKAGE,
-                )
-            if (intent != null) {
-                runCatching { startActivity(intent) }
-                    .onFailure {
-                        DikcizMessages.show(this@showPrivilegedSettings, "Shizuku manager could not be opened", long = true)
-                    }
-            } else {
-                DikcizMessages.show(this@showPrivilegedSettings, "Shizuku is not installed", long = true)
-            }
-        })
-        addView(policyDialogButton(
-            "Open Android notification listener settings",
-            "policy:privileged:notification:android-settings",
-        ) {
-            openAutomationSystemSettings(
-                Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS,
-            )
-        })
-        // Notification policy authoring (0.56.0): plain
-        // summary + app picker with icons/search + per-app
-        // editor. No raw JSON, no package/mode typing.
-        val livePolicy = DikcizPrivileged.notificationPolicy()
-        label("Notification policy by app")
-        label(
-            "Metadata only is the default for every app: " +
-                "Muse sees that a notification arrived, " +
-                "never its title or text. Full text and " +
-                "Hidden are per-app choices; reply, " +
-                "actions and media are separate per-app " +
-                "permissions.",
-        )
-        for (line in DikcizNotificationPolicyUx.summaryLines(
-            livePolicy, ::appLabelForPackage,
-        )) {
-            label(line)
-        }
-        for (configuredPackage in DikcizNotificationPolicyUx
-            .configuredPackages(livePolicy)
-            .sortedBy { appLabelForPackage(it).lowercase() }) {
-            addView(policyDialogButton(
-                "Edit ${appLabelForPackage(configuredPackage)}",
-                "policy:privileged:notification:edit:" +
-                    configuredPackage,
-            ) {
-                showNotificationPolicyEditor(
-                    configuredPackage,
-                ) {
-                    showPrivilegedSettings(
-                        settingsBack = SettingsBack.Keep,
-                    )
-                }
-            })
-        }
-        addView(policyDialogButton(
-            "Choose an app…",
-            "policy:privileged:notification:pick-app",
-        ) {
-            showNotificationPolicyPicker()
-        })
-        val proposedAction =
-            notification.optJSONArray("proposedActionAllowedApps")
-        if ((proposedAction?.length() ?: 0) > 0) {
-            val proposedLabels = (0 until proposedAction.length())
-                .map { proposedAction.optString(it) }
-                .filter { it.isNotEmpty() }
-                .map { appLabelForPackage(it) }
-            label(
-                "Migration proposals (not applied): allow " +
-                    "actions for " +
-                    proposedLabels.joinToString(", ") + ".",
-            )
-            addView(policyDialogButton(
-                "Accept migration proposals",
-                "policy:privileged:notification:accept-proposals",
-            ) {
-                fun merged(key: String, proposed: JSONArray?) =
-                    JSONArray().apply {
-                        val current = policy.optJSONArray(key)
-                        val seen = mutableSetOf<String>()
-                        for (array in listOf(current, proposed)) {
-                            if (array == null) continue
-                            for (i in 0 until array.length()) {
-                                val value = array.optString(i)
-                                if (seen.add(value)) put(value)
-                            }
-                        }
-                    }
-                privilegedUpdateFromUi(
-                    JSONObject().put(
-                        "notificationPolicy",
-                        JSONObject()
-                            .put(
-                                "actionAllowedApps",
-                                merged(
-                                    "actionAllowedApps",
-                                    proposedAction,
-                                ),
-                            )
-                    ),
-                )
-                showPrivilegedSettings(settingsBack = SettingsBack.Keep)
-            })
-        }
-        // Important-widget enrolment: pick from placed
-        // widgets instead of typing an address.
-        label(
-            "Important-notifications widgets: enrolled " +
-                "widgets may show important notifications " +
-                "with their data consent.",
-        )
-        val importantWidgets =
-            livePolicy.importantWidgetAddresses.sorted()
-        if (importantWidgets.isEmpty()) {
-            label("No widget is enrolled.")
-        }
-        for (address in importantWidgets) {
-            label("Enrolled: $address")
-            addView(policyDialogButton(
-                "Remove $address",
-                "policy:privileged:notification:" +
-                    "remove-widget:$address",
-            ) {
-                privilegedUpdateFromUi(
-                    JSONObject().put(
-                        "notificationPolicy",
-                        JSONObject().put(
-                            "importantWidgetAddresses",
-                            JSONArray(
-                                importantWidgets - address,
-                            ),
-                        ),
-                    ),
-                )
-                showPrivilegedSettings(
-                    settingsBack = SettingsBack.Keep,
-                )
-            })
-        }
-        val widgetCandidates = homeConfiguration?.let {
-            DikcizDataSurfaceUiPatch.consentCandidates(it)
-        }.orEmpty()
-            .filter { it.first !in importantWidgets }
-        if (widgetCandidates.isEmpty() &&
-            importantWidgets.isEmpty()
-        ) {
-            label("No placed HTML widgets to enrol.")
-        }
-        for ((address, title) in widgetCandidates.take(64)) {
-            addView(policyDialogButton(
-                "Enrol $address" +
-                    if (title.isNotEmpty()) " ($title)" else "",
-                "policy:privileged:notification:" +
-                    "enrol-widget:$address",
-            ) {
-                privilegedUpdateFromUi(
-                    JSONObject().put(
-                        "notificationPolicy",
-                        JSONObject().put(
-                            "importantWidgetAddresses",
-                            JSONArray(
-                                importantWidgets + address,
-                            ),
-                        ),
-                    ),
-                )
-                showPrivilegedSettings(
-                    settingsBack = SettingsBack.Keep,
-                )
-            })
-        }
-        if (state.optBoolean("corrupt")) {
-            addView(policyDialogButton(
-                "Reset gate state",
-                "policy:privileged:reset",
-            ) {
-                privilegedUpdateFromUi(
-                    JSONObject().put("reset", true),
-                )
-                showPrivilegedSettings(settingsBack = SettingsBack.Keep)
-            })
-        }
+            ),
+            suspended = accessibility.optJSONArray("suspendedHolders"),
+        ),
+        corrupt,
+        result?.takeIf { it.first == "accessibility" }?.second,
+    )
+    body.armed(
+        getString(R.string.dikciz_open_accessibility_settings),
+        "policy:privileged:accessibility:android-settings",
+    ) {
+        openAutomationSystemSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS)
     }
-    val scroll = android.widget.ScrollView(this).apply {
-        addView(form)
+    body.armed(
+        getString(R.string.dikciz_p4_restricted_button),
+        "policy:privileged:restricted-settings-help",
+    ) {
+        showRestrictedSettingsHelp()
     }
-    val dialog = DikcizDialogs.builder(this)
-        .setTitle("Accessibility, notifications & Shizuku")
-        .setView(scroll)
-        .setNegativeButton(R.string.dikciz_dialog_close, null)
-        .create()
-    showActiveDialog(dialog, policyDialog = true, settingsBack = settingsBack)
+
+    gateSection(
+        body,
+        Gate(
+            feature = "notification",
+            heading = R.string.dikciz_privileged_notifications,
+            enable = R.string.dikciz_gate_enable_notification,
+            disable = R.string.dikciz_gate_disable_notification,
+            possible = R.string.dikciz_gate_possible_notification,
+            enabled = notification.optBoolean("enabled"),
+            accessGranted = listenerAccess,
+            detail = getString(
+                if (listenerAccess) {
+                    R.string.dikciz_privileged_listener_on
+                } else {
+                    R.string.dikciz_privileged_listener_off
+                },
+            ),
+            suspended = notification.optJSONArray("suspendedHolders"),
+        ),
+        corrupt,
+        result?.takeIf { it.first == "notification" }?.second,
+    )
+    body.armed(
+        getString(R.string.dikciz_open_listener_settings),
+        "policy:privileged:notification:android-settings",
+    ) {
+        openAutomationSystemSettings(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+    }
+
+    gateSection(
+        body,
+        Gate(
+            feature = "shizuku",
+            heading = R.string.dikciz_privileged_shizuku,
+            enable = R.string.dikciz_gate_enable_shizuku,
+            disable = R.string.dikciz_gate_disable_shizuku,
+            possible = R.string.dikciz_gate_possible_shizuku,
+            enabled = shizuku.optBoolean("enabled"),
+            accessGranted = shizukuLive.optString("state") ==
+                DikcizShizukuClient.STATE_READY,
+            detail = shizukuLive.optString(
+                "detail", getString(R.string.dikciz_privileged_state_unknown),
+            ),
+            suspended = shizuku.optJSONArray("suspendedHolders"),
+        ),
+        corrupt,
+        result?.takeIf { it.first == "shizuku" }?.second,
+    )
+    shizukuRoutes(body)
+
+    val corruptRemovals = if (corrupt) {
+        listOf(
+            Removal(
+                label = getString(R.string.dikciz_gate_reset),
+                semanticID = "policy:privileged:reset",
+                title = getString(R.string.dikciz_gate_reset_title),
+                message = getString(R.string.dikciz_gate_reset_message),
+                verb = getString(R.string.dikciz_reset_verb),
+            ) {
+                privilegedUpdateFromUi(JSONObject().put("reset", true))
+            },
+        )
+    } else {
+        emptyList()
+    }
+    val widgetRemovals = notificationPolicySection(body, notification)
+    removalSection(body, widgetRemovals + corruptRemovals) {
+        showPrivilegedSettings(settingsBack = SettingsBack.Keep)
+    }
+    showActiveDialog(
+        settingsPage(getString(R.string.dikciz_privileged_title), body.view),
+        policyDialog = true,
+        settingsBack = settingsBack,
+    )
 }
 
-internal fun DikcizHomeActivity.showDataSurfaceSettings(settingsBack: SettingsBack = SettingsBack.Clear) {
+private fun DikcizHomeActivity.shizukuRoutes(body: SettingsPageBody) {
+    body.armed(
+        getString(R.string.dikciz_shizuku_request),
+        "policy:privileged:shizuku:request-permission",
+    ) {
+        val requested = DikcizShizukuClient.requestPermission(applicationContext)
+        DikcizMessages.show(
+            this,
+            if (requested) {
+                getString(R.string.dikciz_shizuku_prompt)
+            } else {
+                DikcizShizukuClient.status(applicationContext).detail
+            },
+            long = true,
+        )
+    }
+    body.armed(
+        getString(R.string.dikciz_shizuku_open_manager),
+        "policy:privileged:shizuku:manager",
+    ) {
+        val intent = packageManager.getLaunchIntentForPackage(DikcizShizukuClient.PACKAGE)
+        if (intent != null) {
+            runCatching { startActivity(intent) }
+                .onFailure {
+                    DikcizMessages.show(
+                        this,
+                        getString(R.string.dikciz_shizuku_manager_failed),
+                        long = true,
+                    )
+                }
+        } else {
+            DikcizMessages.show(
+                this, getString(R.string.dikciz_shizuku_not_installed), long = true,
+            )
+        }
+    }
+}
+
+/**
+ * Notification policy authoring (0.56.0): plain summary, app
+ * picker and per-app editor, then the important-widget
+ * enrolments. Returns the removing verbs for the last section.
+ */
+private fun DikcizHomeActivity.notificationPolicySection(
+    body: SettingsPageBody,
+    notification: JSONObject,
+): List<Removal> {
+    val policy = notification.optJSONObject("policy") ?: JSONObject()
+    val livePolicy = DikcizPrivileged.notificationPolicy()
+    val configured = DikcizNotificationPolicyUx.configuredPackages(livePolicy)
+    val back = SettingsBack.To { showPrivilegedSettings(settingsBack = SettingsBack.Keep) }
+    body.heading(getString(R.string.dikciz_notif_by_app_title))
+    body.text(getString(R.string.dikciz_notif_by_app_intro), muted = true)
+    body.text(getString(R.string.dikciz_privileged_configured_count, configured.size))
+    for (line in DikcizNotificationPolicyUx.summaryLines(
+        resources, livePolicy, ::appLabelForPackage,
+    )) {
+        body.text(line)
+    }
+    for (configuredPackage in configured.sortedBy { appLabelForPackage(it).lowercase() }) {
+        body.armed(
+            getString(R.string.dikciz_notif_edit_app, appLabelForPackage(configuredPackage)),
+            "policy:privileged:notification:edit:$configuredPackage",
+        ) {
+            showNotificationPolicyEditor(configuredPackage, back)
+        }
+    }
+    body.armed(
+        getString(R.string.dikciz_notif_choose_app),
+        "policy:privileged:notification:pick-app",
+    ) {
+        showNotificationPolicyPicker(settingsBack = back)
+    }
+    val proposedAction = notification.optJSONArray("proposedActionAllowedApps")
+    if (proposedAction != null && proposedAction.length() > 0) {
+        val proposedLabels = (0 until proposedAction.length())
+            .map { proposedAction.optString(it) }
+            .filter { it.isNotEmpty() }
+            .map { appLabelForPackage(it) }
+        body.text(
+            getString(R.string.dikciz_notif_proposals, proposedLabels.joinToString(", ")),
+        )
+        body.armed(
+            getString(R.string.dikciz_notif_accept_proposals),
+            "policy:privileged:notification:accept-proposals",
+        ) {
+            val merged = JSONArray().apply {
+                val current = policy.optJSONArray("actionAllowedApps")
+                val seen = mutableSetOf<String>()
+                for (array in listOf(current, proposedAction)) {
+                    if (array == null) continue
+                    for (i in 0 until array.length()) {
+                        val value = array.optString(i)
+                        if (seen.add(value)) put(value)
+                    }
+                }
+            }
+            privilegedUpdateFromUi(
+                JSONObject().put(
+                    "notificationPolicy",
+                    JSONObject().put("actionAllowedApps", merged),
+                ),
+            )
+            showPrivilegedSettings(settingsBack = SettingsBack.Keep)
+        }
+    }
+    return importantWidgetsSection(body, livePolicy)
+}
+
+/**
+ * Important-widget enrolment: pick from placed widgets instead of
+ * typing an address.
+ */
+private fun DikcizHomeActivity.importantWidgetsSection(
+    body: SettingsPageBody,
+    policy: DikcizPrivileged.NotificationPolicy,
+): List<Removal> {
+    body.heading(getString(R.string.dikciz_important_title))
+    body.text(getString(R.string.dikciz_important_intro), muted = true)
+    val enrolled = policy.importantWidgetAddresses.sorted()
+    if (enrolled.isEmpty()) body.text(getString(R.string.dikciz_important_none))
+    fun write(addresses: List<String>) {
+        privilegedUpdateFromUi(
+            JSONObject().put(
+                "notificationPolicy",
+                JSONObject().put("importantWidgetAddresses", JSONArray(addresses)),
+            ),
+        )
+    }
+    val removals = enrolled.map { address ->
+        body.text(getString(R.string.dikciz_important_enrolled, address))
+        Removal(
+            label = getString(R.string.dikciz_important_remove, address),
+            semanticID = "policy:privileged:notification:remove-widget:$address",
+            title = getString(R.string.dikciz_important_remove_title, address),
+            message = getString(R.string.dikciz_important_remove_message),
+            verb = getString(R.string.dikciz_remove_verb),
+        ) { write(enrolled - address) }
+    }
+    val candidates = homeConfiguration?.let {
+        DikcizDataSurfaceUiPatch.consentCandidates(it)
+    }.orEmpty()
+        .filter { it.first !in enrolled }
+    if (candidates.isEmpty() && enrolled.isEmpty()) {
+        body.text(getString(R.string.dikciz_important_no_widgets))
+    }
+    for ((address, title) in candidates.take(64)) {
+        body.armed(
+            if (title.isNotEmpty()) {
+                getString(R.string.dikciz_important_enrol_titled, address, title)
+            } else {
+                getString(R.string.dikciz_important_enrol, address)
+            },
+            "policy:privileged:notification:enrol-widget:$address",
+        ) {
+            write(enrolled + address)
+            showPrivilegedSettings(settingsBack = SettingsBack.Keep)
+        }
+    }
+    return removals
+}
+
+internal fun DikcizHomeActivity.showDataSurfaceSettings(
+    settingsBack: SettingsBack = SettingsBack.Clear,
+) {
     DikcizDataSurface.attach(applicationContext)
     deregisterPolicySemanticViews()
     val state = runCatching {
@@ -1165,360 +1068,390 @@ internal fun DikcizHomeActivity.showDataSurfaceSettings(settingsBack: SettingsBa
             DikcizActor.ownerUi("dataSurface"),
         )
     }.getOrNull() ?: JSONObject()
-    val revision = state.optString("revision")
-        .takeIf { it.isNotEmpty() }
-    val enrolments = state.optJSONArray("enrolments") ?: JSONArray()
-    val consents = state.optJSONArray("widgetConsents") ?: JSONArray()
-    val fileIndex = state.optJSONObject("fileIndex") ?: JSONObject()
-    val form = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(standardPadding(), NO_PADDING, standardPadding(), NO_PADDING)
-        fun label(textValue: String) {
-            addView(TextView(this@showDataSurfaceSettings).apply {
-                text = textValue
-                contentDescription = textValue
-            })
+    val revision = state.optString("revision").takeIf { it.isNotEmpty() }
+    val corrupt = state.optBoolean("corrupt")
+    val body = SettingsPageBody(this)
+    if (corrupt) body.text(getString(R.string.dikciz_data_corrupt))
+    body.text(getString(R.string.dikciz_data_intro), muted = true)
+    dataDomainsSection(body, state.optJSONArray("enrolments") ?: JSONArray(), corrupt, revision)
+    val removals = mutableListOf<Removal>()
+    removals += dataConsentsSection(
+        body, state.optJSONArray("widgetConsents") ?: JSONArray(), revision,
+    )
+    val indexRemovals = fileIndexSection(
+        body, state.optJSONObject("fileIndex") ?: JSONObject(), revision,
+    )
+    removals += indexRemovals
+    if (corrupt) {
+        removals += Removal(
+            label = getString(R.string.dikciz_data_reset),
+            semanticID = "policy:dataSurface:reset",
+            title = getString(R.string.dikciz_data_reset_title),
+            message = getString(R.string.dikciz_data_reset_message),
+            verb = getString(R.string.dikciz_reset_verb),
+        ) {
+            dataSurfaceUpdateFromUi(JSONObject().put("reset", true))
         }
-        fun field(hint: String, semanticID: String): EditText {
-            val edit = EditText(this@showDataSurfaceSettings).apply {
-                this.hint = hint
-                contentDescription = hint
-                setSingleLine(true)
+    }
+    removalSection(body, removals) {
+        showDataSurfaceSettings(settingsBack = SettingsBack.Keep)
+    }
+    showActiveDialog(
+        settingsPage(getString(R.string.dikciz_data_title), body.view),
+        policyDialog = true,
+        settingsBack = settingsBack,
+    )
+}
+
+private fun DikcizHomeActivity.dataDomainsSection(
+    body: SettingsPageBody,
+    enrolments: JSONArray,
+    corrupt: Boolean,
+    revision: String?,
+) {
+    body.heading(getString(R.string.dikciz_data_domains_title))
+    val rows = (0 until enrolments.length()).mapNotNull { enrolments.optJSONObject(it) }
+    for (row in rows) {
+        dataDomainStatus(body, row, corrupt)
+        val domain = row.optString("domain")
+        for (write in listOf(false, true)) {
+            val enrolled = row.optBoolean(if (write) "writeEnrolled" else "readEnrolled")
+            val verb = if (write) "write" else "read"
+            val label = when {
+                write && enrolled -> R.string.dikciz_data_disable_write
+                write -> R.string.dikciz_data_enable_write
+                enrolled -> R.string.dikciz_data_disable_read
+                else -> R.string.dikciz_data_enable_read
             }
-            registerAutomationView(semanticID, edit)
-            addView(edit)
-            return edit
-        }
-        label(buildString {
-            if (state.optBoolean("corrupt")) {
-                append("Data surface state is CORRUPT and fails ")
-                append("closed. Reset below to recover.\n")
-            }
-            append("Content domains are off until enrolled here ")
-            append("AND the Android permission is granted. Only ")
-            append("READ_CALENDAR and READ_CONTACTS are declared; ")
-            append("provider writes stay impossible in this ")
-            append("build even if write enrolment is on.\n\n")
-            for (index in 0 until enrolments.length()) {
-                val row = enrolments.optJSONObject(index) ?: continue
-                val uxDomain = DikcizPermissionUx
-                    .forDomain(row.optString("domain"))
-                if (uxDomain != null) {
-                    // Visible granted state, permanent
-                    // denial included, in plain words.
-                    append(
-                        DikcizPermissionUx.statusLine(
-                            uxDomain,
-                            enrolled = row
-                                .optBoolean("readEnrolled"),
-                            state = DikcizPermissionUx
-                                .grantState(
-                                    this@showDataSurfaceSettings,
-                                    uxDomain,
-                                ),
-                        ),
-                    )
-                } else {
-                    append(row.optString("domain"))
-                    append(": read ")
-                    append(
-                        if (row.optBoolean("readEnrolled")) {
-                            "enrolled"
-                        } else {
-                            "off"
-                        },
-                    )
-                    append(", write ")
-                    append(
-                        if (row.optBoolean("writeEnrolled")) {
-                            "enrolled"
-                        } else {
-                            "off"
-                        },
-                    )
-                    append(", Android read permission ")
-                    append(
-                        when {
-                            !row.optBoolean(
-                                "readPermissionDeclared",
-                            ) -> "not declared"
-                            row.optBoolean(
-                                "readPermissionGranted",
-                            ) -> "granted"
-                            else -> "not granted"
-                        },
-                    )
-                }
-                append("\n")
-            }
-            append("\nWidget consents: ").append(consents.length())
-            append("\nFile index: ")
-            append(if (fileIndex.optBoolean("enabled")) "on" else "off")
-            append(", roots ")
-            append(fileIndex.optJSONArray("roots")?.length() ?: 0)
-            append(", entries ")
-            append(fileIndex.optInt("indexedEntries"))
-            append(", stale ")
-            append(fileIndex.optBoolean("stale"))
-        })
-        // Enrolment toggles.
-        for (index in 0 until enrolments.length()) {
-            val row = enrolments.optJSONObject(index) ?: continue
-            val domain = row.optString("domain")
-            for (write in listOf(false, true)) {
-                val enrolled = row.optBoolean(
-                    if (write) "writeEnrolled" else "readEnrolled",
-                )
-                val verb = if (write) "write" else "read"
-                addView(policyDialogButton(
-                    (if (enrolled) "Disable " else "Enable ") +
-                        "$domain $verb enrolment",
-                    "policy:dataSurface:enrol:$domain:$verb",
-                ) {
-                    val entry = JSONObject()
-                        .put("domain", domain)
-                        .put("read", row.optBoolean("readEnrolled"))
-                        .put("write", row.optBoolean("writeEnrolled"))
-                    entry.put(verb, !enrolled)
-                    dataSurfaceUpdateFromUi(
-                        JSONObject().put(
-                            "enrolments", JSONArray().put(entry),
-                        ),
-                        revision,
-                    )
-                    showDataSurfaceSettings(settingsBack = SettingsBack.Keep)
-                })
-            }
-        }
-        // One-tap grant: enrol read + Android permission
-        // together, so a blocked agenda/contacts widget is
-        // fixed from here without hunting two switches.
-        // Permanently denied permissions deep-link Android
-        // app settings instead of requesting into silence;
-        // the granted state stays visible in the header
-        // above even when no button is needed.
-        for (uxDomain in DikcizPermissionUx.DOMAINS) {
-            var enrolled = false
-            for (index in 0 until enrolments.length()) {
-                val row = enrolments.optJSONObject(index)
-                    ?: continue
-                if (row.optString("domain") == uxDomain.domain) {
-                    enrolled = row.optBoolean("readEnrolled")
-                }
-            }
-            val grantState = DikcizPermissionUx.grantState(
-                this@showDataSurfaceSettings, uxDomain,
-            )
-            val buttonLabel = DikcizPermissionUx.actionLabel(
-                uxDomain, enrolled, grantState,
-            ) ?: continue
-            addView(policyDialogButton(
-                buttonLabel,
-                "policy:dataSurface:grant:${uxDomain.domain}",
+            body.armed(
+                getString(label, domain),
+                "policy:dataSurface:enrol:$domain:$verb",
             ) {
-                when (
-                    DikcizPermissionUx.action(
-                        enrolled, grantState,
-                    )
-                ) {
-                    DikcizPermissionUx.Action.OpenAppSettings -> {
-                        if (!enrolled) {
-                            enrolDomainReading(uxDomain)
-                        }
-                        DikcizMessages.show(this@showDataSurfaceSettings, DikcizPermissionUx.statusLine(
-                                uxDomain,
-                                enrolled = true,
-                                state = grantState,
-                            ), long = true)
-                        openAutomationAppSettings()
-                    }
-                    DikcizPermissionUx.Action.Request ->
-                        requestDomainPermission(uxDomain)
-                    DikcizPermissionUx.Action.EnrolAndRequest ->
-                        turnOnDomainReading(uxDomain)
-                    DikcizPermissionUx.Action.None -> Unit
-                }
-            })
-        }
-        // Per-widget consent authoring. Addresses are the
-        // real H/V spelling (1H1V-<widgetId>); the picker
-        // lists placed HTML widgets so the owner never has
-        // to type one from memory.
-        label("Widget consents:")
-        val consentLines = DikcizStatusSummary.consentLines(consents)
-        if (consentLines.isEmpty()) {
-            label("(none)")
-        }
-        for (index in 0 until consents.length()) {
-            val row = consents.optJSONObject(index) ?: continue
-            val address = row.optString("widgetAddress")
-            val kind = row.optString("kind")
-            if (address.isBlank() || kind.isBlank()) continue
-            label(
-                DikcizStatusSummary.consentLines(
-                    JSONArray().put(row),
-                ).firstOrNull() ?: "$address — $kind",
-            )
-            addView(policyDialogButton(
-                "Revoke $kind for $address",
-                "policy:dataSurface:consent:revoke:$address:$kind",
-            ) {
+                val entry = JSONObject()
+                    .put("domain", domain)
+                    .put("read", row.optBoolean("readEnrolled"))
+                    .put("write", row.optBoolean("writeEnrolled"))
+                entry.put(verb, !enrolled)
                 dataSurfaceUpdateFromUi(
-                    DikcizDataSurfaceUiPatch.consentPatch(
-                        address,
-                        kind,
-                        false,
-                    ),
+                    JSONObject().put("enrolments", JSONArray().put(entry)),
                     revision,
                 )
                 showDataSurfaceSettings(settingsBack = SettingsBack.Keep)
-            })
+            }
         }
-        label("Add a consent: pick a widget, then a data kind.")
-        val consentAddress = field(
-            "Widget address (1H1V-widgetId)",
-            "policy:dataSurface:consent:address",
-        )
-        val consentKind = field(
-            "Data kind",
-            "policy:dataSurface:consent:kind",
-        )
-        consentKind.setText(DikcizDataSurface.PROJECTION_KINDS.first())
-        for (kind in DikcizDataSurface.PROJECTION_KINDS) {
-            addView(policyDialogButton(
-                "Kind: $kind",
-                "policy:dataSurface:consent:kind:$kind",
-            ) {
-                consentKind.setText(kind)
-            })
+        DikcizPermissionUx.forDomain(domain)?.let { uxDomain ->
+            dataGrantButton(body, uxDomain, row.optBoolean("readEnrolled"))
         }
-        val candidates = homeConfiguration?.let {
-            DikcizDataSurfaceUiPatch.consentCandidates(it)
-        }.orEmpty()
-        if (candidates.isEmpty()) {
-            label("No placed HTML widgets to consent.")
-        }
-        for ((address, title) in candidates.take(64)) {
-            addView(policyDialogButton(
-                "Pick $address" +
-                    if (title.isNotEmpty()) " ($title)" else "",
-                "policy:dataSurface:consent:pick:$address",
-            ) {
-                consentAddress.setText(address)
-            })
-        }
-        fun consentPatch(enabled: Boolean) {
-            dataSurfaceUpdateFromUi(
-                DikcizDataSurfaceUiPatch.consentPatch(
-                    consentAddress.text.toString(),
-                    consentKind.text.toString(),
-                    enabled,
+    }
+}
+
+/** Visible granted state, permanent denial included. */
+private fun DikcizHomeActivity.dataDomainStatus(
+    body: SettingsPageBody,
+    row: JSONObject,
+    corrupt: Boolean,
+) {
+    val domain = row.optString("domain")
+    val enrolled = row.optBoolean("readEnrolled")
+    val uxDomain = DikcizPermissionUx.forDomain(domain)
+    if (uxDomain == null) {
+        body.status(
+            title = domain,
+            detail = getString(
+                R.string.dikciz_data_domain_line,
+                getString(
+                    if (enrolled) {
+                        R.string.dikciz_data_read_enrolled
+                    } else {
+                        R.string.dikciz_data_read_off
+                    },
                 ),
-                revision,
-            )
-            showDataSurfaceSettings(settingsBack = SettingsBack.Keep)
-        }
-        addView(policyDialogButton(
-            "Consent widget", "policy:dataSurface:consent:add",
-        ) { consentPatch(true) })
-        addView(policyDialogButton(
-            "Revoke widget consent",
-            "policy:dataSurface:consent:remove",
-        ) { consentPatch(false) })
-        // File index authoring. Status roots are objects;
-        // the patch carries plain path strings (helper).
-        label(
-            "File index roots (metadata only, never " +
-                "contents; removing a root purges its " +
-                "indexed entries):\n" +
-                DikcizDataSurfaceUiPatch
-                    .rootStrings(fileIndex)
-                    .joinToString("\n")
-                    .ifEmpty { "(none)" },
-        )
-        val rootField = field(
-            "Absolute root path (bounded subtree)",
-            "policy:dataSurface:fileIndex:root",
-        )
-        for (preset in listOf(
-            "/storage/emulated/0/Download",
-            "/storage/emulated/0/Documents",
-            "/storage/emulated/0/DCIM",
-        )) {
-            addView(policyDialogButton(
-                "Root: $preset",
-                "policy:dataSurface:fileIndex:root:$preset",
-            ) { rootField.setText(preset) })
-        }
-        fun rootsPatch(add: Boolean) {
-            dataSurfaceUpdateFromUi(
-                DikcizDataSurfaceUiPatch.rootsPatch(
-                    fileIndex,
-                    rootField.text.toString(),
-                    add,
+                getString(
+                    if (row.optBoolean("writeEnrolled")) {
+                        R.string.dikciz_data_read_enrolled
+                    } else {
+                        R.string.dikciz_data_read_off
+                    },
                 ),
-                revision,
-            )
-            showDataSurfaceSettings(settingsBack = SettingsBack.Keep)
+                getString(
+                    when {
+                        !row.optBoolean("readPermissionDeclared") ->
+                            R.string.dikciz_data_perm_not_declared
+                        row.optBoolean("readPermissionGranted") ->
+                            R.string.dikciz_data_perm_granted
+                        else -> R.string.dikciz_data_perm_not_granted
+                    },
+                ),
+            ),
+        )
+        return
+    }
+    val grantState = DikcizPermissionUx.grantState(this, uxDomain)
+    val name = getString(uxDomain.plainName).replaceFirstChar { it.uppercaseChar() }
+    body.status(
+        title = name,
+        detail = DikcizPermissionUx.statusLine(resources, uxDomain, enrolled, grantState),
+        state = getString(
+            privilegedGateState(
+                corrupt,
+                enrolled,
+                grantState == DikcizPermissionUx.GrantState.Granted,
+            ).label,
+        ),
+    )
+}
+
+/**
+ * One-tap grant: enrol read + Android permission together, so a
+ * blocked agenda/contacts widget is fixed from here without
+ * hunting two switches. Permanently denied permissions deep-link
+ * Android app settings instead of requesting into silence.
+ */
+private fun DikcizHomeActivity.dataGrantButton(
+    body: SettingsPageBody,
+    uxDomain: DikcizPermissionUx.Domain,
+    enrolled: Boolean,
+) {
+    val grantState = DikcizPermissionUx.grantState(this, uxDomain)
+    val label = DikcizPermissionUx.actionLabel(resources, uxDomain, enrolled, grantState)
+        ?: return
+    body.armed(label, "policy:dataSurface:grant:${uxDomain.domain}") {
+        when (DikcizPermissionUx.action(enrolled, grantState)) {
+            DikcizPermissionUx.Action.OpenAppSettings -> {
+                if (!enrolled) {
+                    enrolDomainReading(uxDomain)
+                }
+                DikcizMessages.show(
+                    this,
+                    DikcizPermissionUx.statusLine(
+                        resources, uxDomain, enrolled = true, state = grantState,
+                    ),
+                    long = true,
+                )
+                openAutomationAppSettings()
+            }
+            DikcizPermissionUx.Action.Request ->
+                requestDomainPermission(uxDomain)
+            DikcizPermissionUx.Action.EnrolAndRequest ->
+                turnOnDomainReading(uxDomain)
+            DikcizPermissionUx.Action.None -> Unit
         }
-        addView(policyDialogButton(
-            "Add file root", "policy:dataSurface:fileIndex:addRoot",
-        ) { rootsPatch(true) })
-        addView(policyDialogButton(
-            "Remove file root",
-            "policy:dataSurface:fileIndex:removeRoot",
-        ) { rootsPatch(false) })
-        val indexEnabled = fileIndex.optBoolean("enabled")
-        addView(policyDialogButton(
-            if (indexEnabled) {
-                "Disable file index (deletes stored index)"
+    }
+}
+
+/**
+ * Per-widget consent authoring. Addresses are the real H/V
+ * spelling (1H1V-<widgetId>); the picker lists placed HTML
+ * widgets so the owner never has to type one from memory.
+ */
+private fun DikcizHomeActivity.dataConsentsSection(
+    body: SettingsPageBody,
+    consents: JSONArray,
+    revision: String?,
+): List<Removal> {
+    fun write(address: String, kind: String, enabled: Boolean) {
+        dataSurfaceUpdateFromUi(
+            DikcizDataSurfaceUiPatch.consentPatch(address, kind, enabled),
+            revision,
+        )
+    }
+    fun removal(address: String, kind: String, label: String, semanticID: String, title: String) =
+        Removal(
+            label = label,
+            semanticID = semanticID,
+            title = title,
+            message = getString(R.string.dikciz_data_revoke_message, kind),
+            verb = getString(R.string.dikciz_data_revoke_verb),
+        ) { write(address, kind, false) }
+
+    body.heading(getString(R.string.dikciz_data_consents_title))
+    body.text(getString(R.string.dikciz_data_consents_count, consents.length()))
+    if (DikcizStatusSummary.consentLines(resources, consents).isEmpty()) {
+        body.text(getString(R.string.dikciz_data_consents_none))
+    }
+    val removals = mutableListOf<Removal>()
+    for (index in 0 until consents.length()) {
+        val row = consents.optJSONObject(index) ?: continue
+        val address = row.optString("widgetAddress")
+        val kind = row.optString("kind")
+        if (address.isBlank() || kind.isBlank()) continue
+        body.text(
+            DikcizStatusSummary.consentLines(resources, JSONArray().put(row))
+                .firstOrNull()
+                ?: getString(R.string.dikciz_consent_line, address, kind),
+        )
+        removals += removal(
+            address,
+            kind,
+            getString(R.string.dikciz_data_revoke, kind, address),
+            "policy:dataSurface:consent:revoke:$address:$kind",
+            getString(R.string.dikciz_data_revoke_title, kind, address),
+        )
+    }
+    body.text(getString(R.string.dikciz_data_add_consent))
+    val address = body.field(
+        label = getString(R.string.dikciz_data_address_hint),
+        semanticID = "policy:dataSurface:consent:address",
+    )
+    val kind = body.field(
+        label = getString(R.string.dikciz_data_kind_hint),
+        value = DikcizDataSurface.PROJECTION_KINDS.first(),
+        semanticID = "policy:dataSurface:consent:kind",
+    )
+    for (choice in DikcizDataSurface.PROJECTION_KINDS) {
+        body.armed(
+            getString(R.string.dikciz_data_kind_choice, choice),
+            "policy:dataSurface:consent:kind:$choice",
+        ) { kind.setText(choice) }
+    }
+    val candidates = homeConfiguration?.let {
+        DikcizDataSurfaceUiPatch.consentCandidates(it)
+    }.orEmpty()
+    if (candidates.isEmpty()) body.text(getString(R.string.dikciz_data_no_widgets))
+    for ((candidate, title) in candidates.take(64)) {
+        body.armed(
+            if (title.isNotEmpty()) {
+                getString(R.string.dikciz_data_pick_titled, candidate, title)
             } else {
-                "Enable file index"
+                getString(R.string.dikciz_data_pick, candidate)
             },
+            "policy:dataSurface:consent:pick:$candidate",
+        ) { address.setText(candidate) }
+    }
+    body.armed(
+        getString(R.string.dikciz_data_consent_add),
+        "policy:dataSurface:consent:add",
+    ) {
+        write(address.text.toString(), kind.text.toString(), true)
+        showDataSurfaceSettings(settingsBack = SettingsBack.Keep)
+    }
+    // The form's revoke reads its fields at tap time, so it asks
+    // from here rather than from a prepared Removal.
+    body.armed(
+        getString(R.string.dikciz_data_consent_remove),
+        "policy:dataSurface:consent:remove",
+        DikcizButtonRole.Destructive,
+    ) {
+        val pickedAddress = address.text.toString()
+        val pickedKind = kind.text.toString()
+        confirmRemoval(
+            title = getString(R.string.dikciz_data_consent_remove_title),
+            message = getString(R.string.dikciz_data_revoke_message, pickedKind),
+            verb = getString(R.string.dikciz_data_revoke_verb),
+            semanticID = "policy:dataSurface:consent:remove",
+            armed = true,
+            reopen = { showDataSurfaceSettings(settingsBack = SettingsBack.Keep) },
+        ) { write(pickedAddress, pickedKind, false) }
+    }
+    return removals
+}
+
+/** File index authoring. Status roots are objects; the patch carries paths. */
+private fun DikcizHomeActivity.fileIndexSection(
+    body: SettingsPageBody,
+    fileIndex: JSONObject,
+    revision: String?,
+): List<Removal> {
+    fun write(patch: JSONObject) {
+        dataSurfaceUpdateFromUi(patch, revision)
+    }
+    val enabled = fileIndex.optBoolean("enabled")
+    val roots = DikcizDataSurfaceUiPatch.rootStrings(fileIndex)
+    body.heading(getString(R.string.dikciz_data_index_title))
+    body.status(
+        title = getString(R.string.dikciz_data_index_title),
+        detail = getString(
+            R.string.dikciz_data_index_status,
+            fileIndex.optJSONArray("roots")?.length() ?: 0,
+            fileIndex.optInt("indexedEntries"),
+            getString(
+                if (fileIndex.optBoolean("stale")) R.string.dikciz_yes else R.string.dikciz_no,
+            ),
+        ),
+        state = getString(if (enabled) R.string.dikciz_state_on else R.string.dikciz_state_off),
+    )
+    body.text(
+        getString(
+            R.string.dikciz_data_index_intro,
+            roots.joinToString("\n").ifEmpty { getString(R.string.dikciz_data_consents_none) },
+        ),
+    )
+    val root = body.field(
+        label = getString(R.string.dikciz_data_root_hint),
+        semanticID = "policy:dataSurface:fileIndex:root",
+    )
+    for (preset in listOf(
+        "/storage/emulated/0/Download",
+        "/storage/emulated/0/Documents",
+        "/storage/emulated/0/DCIM",
+    )) {
+        body.armed(
+            getString(R.string.dikciz_data_root_choice, preset),
+            "policy:dataSurface:fileIndex:root:$preset",
+        ) { root.setText(preset) }
+    }
+    body.armed(
+        getString(R.string.dikciz_data_add_root),
+        "policy:dataSurface:fileIndex:addRoot",
+    ) {
+        write(DikcizDataSurfaceUiPatch.rootsPatch(fileIndex, root.text.toString(), true))
+        showDataSurfaceSettings(settingsBack = SettingsBack.Keep)
+    }
+    body.armed(
+        getString(R.string.dikciz_data_remove_root),
+        "policy:dataSurface:fileIndex:removeRoot",
+        DikcizButtonRole.Destructive,
+    ) {
+        val picked = root.text.toString()
+        confirmRemoval(
+            title = getString(R.string.dikciz_data_remove_root_title),
+            message = getString(R.string.dikciz_data_remove_root_message, picked),
+            verb = getString(R.string.dikciz_remove_verb),
+            semanticID = "policy:dataSurface:fileIndex:removeRoot",
+            armed = true,
+            reopen = { showDataSurfaceSettings(settingsBack = SettingsBack.Keep) },
+        ) { write(DikcizDataSurfaceUiPatch.rootsPatch(fileIndex, picked, false)) }
+    }
+    if (!enabled) {
+        body.armed(
+            getString(R.string.dikciz_data_index_enable),
             "policy:dataSurface:fileIndex:toggle",
         ) {
-            dataSurfaceUpdateFromUi(
-                DikcizDataSurfaceUiPatch
-                    .fileIndexEnabledPatch(!indexEnabled),
-                revision,
-            )
+            write(DikcizDataSurfaceUiPatch.fileIndexEnabledPatch(true))
             showDataSurfaceSettings(settingsBack = SettingsBack.Keep)
-        })
-        addView(policyDialogButton(
-            "Rebuild file index",
-            "policy:dataSurface:fileIndex:rebuild",
-        ) {
-            runCatching {
-                DikcizDataSurfaceCommands.execute(
-                    applicationContext,
-                    DikcizDataSurface.TYPE_FILE_INDEX_REBUILD,
-                    JSONObject(),
-                    DikcizActor.ownerUi("dataSurface"),
-                )
-            }.onFailure { exception ->
-                DikcizMessages.show(this@showDataSurfaceSettings, DikcizUserErrors.message(exception, "File index rebuild failed"), long = true)
-            }
-            showDataSurfaceSettings(settingsBack = SettingsBack.Keep)
-        })
-        if (state.optBoolean("corrupt")) {
-            addView(policyDialogButton(
-                "Reset data surface state",
-                "policy:dataSurface:reset",
-            ) {
-                dataSurfaceUpdateFromUi(
-                    JSONObject().put("reset", true),
-                )
-                showDataSurfaceSettings(settingsBack = SettingsBack.Keep)
-            })
         }
     }
-    val scroll = android.widget.ScrollView(this).apply {
-        addView(form)
+    body.armed(
+        getString(R.string.dikciz_data_index_rebuild),
+        "policy:dataSurface:fileIndex:rebuild",
+    ) {
+        runCatching {
+            DikcizDataSurfaceCommands.execute(
+                applicationContext,
+                DikcizDataSurface.TYPE_FILE_INDEX_REBUILD,
+                JSONObject(),
+                DikcizActor.ownerUi("dataSurface"),
+            )
+        }.onFailure { exception ->
+            DikcizMessages.show(
+                this,
+                DikcizUserErrors.message(
+                    resources,
+                    exception, getString(R.string.dikciz_data_index_rebuild_failed),
+                ),
+                long = true,
+            )
+        }
+        showDataSurfaceSettings(settingsBack = SettingsBack.Keep)
     }
-    val dialog = DikcizDialogs.builder(this)
-        .setTitle("Data surface")
-        .setView(scroll)
-        .setNegativeButton(R.string.dikciz_dialog_close, null)
-        .create()
-    showActiveDialog(dialog, policyDialog = true, settingsBack = settingsBack)
+    if (!enabled) return emptyList()
+    return listOf(
+        Removal(
+            label = getString(R.string.dikciz_data_index_disable),
+            semanticID = "policy:dataSurface:fileIndex:toggle",
+            title = getString(R.string.dikciz_data_index_disable_title),
+            message = getString(R.string.dikciz_data_index_disable_message),
+            verb = getString(R.string.dikciz_data_index_disable_verb),
+        ) { write(DikcizDataSurfaceUiPatch.fileIndexEnabledPatch(false)) },
+    )
 }

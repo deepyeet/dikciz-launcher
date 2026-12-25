@@ -241,3 +241,37 @@ internal fun DikcizHomeActivity.dismissWidgetEditActions() {
     clearWidgetEditAutomationViews(activeEdit.widgetID)
     publishAutomationUIRendered()
 }
+
+/**
+ * P-8: removing a widget is one tap, so it offers Undo. The
+ * widget goes back to its own cell. This is a plain
+ * configuration restore, not an insertion: an inactive HTML
+ * widget must not become active by being removed and undone.
+ */
+internal fun DikcizHomeActivity.offerWidgetRemovalUndo(
+    pageID: String,
+    index: Int,
+    widget: HomeWidget,
+) {
+    val name = widget.title.ifBlank { getString(R.string.dikciz_widget_fallback_name) }
+    DikcizMessages.showUndo(this, getString(R.string.frecency_app_menu_removed, name)) {
+        updateConfiguration { current ->
+            current.replacePage(pageID) { page ->
+                val placement = DikcizGridLayoutEngine.place(
+                    grid = current.nativeGrid,
+                    occupied = page.occupiedCells(),
+                    requested = widget.cell,
+                )
+                if (page.widgets.any { it.id == widget.id } ||
+                    placement is DikcizGridPlacement.Rejected
+                ) {
+                    page
+                } else {
+                    val widgets = page.widgets.toMutableList()
+                    widgets.add(index.coerceIn(0, widgets.size), widget)
+                    page.copy(widgets = widgets)
+                }
+            }
+        }
+    }
+}
