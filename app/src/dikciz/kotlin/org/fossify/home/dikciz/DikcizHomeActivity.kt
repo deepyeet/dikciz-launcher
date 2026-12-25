@@ -78,10 +78,12 @@ import kotlin.math.roundToInt
 import org.fossify.home.BuildConfig
 import org.fossify.home.R
 import org.fossify.home.dikciz.home.HomeStates
+import org.fossify.home.dikciz.home.TaskbarGeometry
 import org.fossify.home.dikciz.home.buildEmptyPageView
 import org.fossify.home.dikciz.home.deletePageWithOverviewUndo
 import org.fossify.home.dikciz.home.neighborPage
 import org.fossify.home.dikciz.home.removeMissingAppWidget
+import org.fossify.home.dikciz.home.showShortcutOverflowSheet
 import org.fossify.home.dikciz.ui.uiPanelRouteDrawable
 import org.fossify.home.dikciz.ui.uiRowFeedbackDrawable
 import org.json.JSONArray
@@ -8228,6 +8230,9 @@ class DikcizHomeActivity : Activity() {
             launcherControl.setEntries(
                 shortcuts.mapIndexed { index, shortcut -> chromeShortcutEntry(index, shortcut) },
             )
+            launcherControl.onOverflowClicked = { hidden, _ ->
+                showShortcutOverflowSheet(hidden)
+            }
         }
         launcherControl.setControlsVisible(!isSafeMode)
         registerChromeAutomationViews()
@@ -9522,6 +9527,7 @@ class DikcizHomeActivity : Activity() {
                     System.currentTimeMillis()
             }
             adoptSurfaceResult(result)
+            dockView.showNewUserEmptyHint = !result.usageAvailable && result.entries.isEmpty()
             dockView.setEntries(result.entries)
             registerDockAutomationViews()
             lastSuggestionEntries = result.suggestionEntries
@@ -9690,7 +9696,7 @@ class DikcizHomeActivity : Activity() {
                     dockEntry(packageName, chrome.dockHeightDp)
                 }.getOrNull()
             }
-            .take(chrome.dockCount)
+            .take(TaskbarGeometry.effectiveSlotCount(dockViewportWidthDp(), chrome.dockCount))
             .mapIndexed { index, entry ->
                 entry.copy(semanticID = dikcizDockSemanticID(index))
             }
@@ -9708,6 +9714,8 @@ class DikcizHomeActivity : Activity() {
         val chrome = DikcizProfiles.effectiveChrome(configuration)
         dockView.dockHeightDp = chrome.dockHeightDp
         dockView.showReasons = chrome.dockShowReasons
+        dockView.configuredDockCount = chrome.dockCount
+        dockView.reserveEmptyPlace = !isSafeMode && chrome.dockMode != DikcizDockMode.Static
         refreshChromeColours(chrome, configuration)
         val suggestionsEnabled =
             configuration.frecency.suggestionsEnabled
@@ -10152,7 +10160,7 @@ class DikcizHomeActivity : Activity() {
                     )
                 }.getOrNull()
             }
-            .take(chrome.dockCount)
+            .take(TaskbarGeometry.effectiveSlotCount(dockViewportDp, chrome.dockCount))
             .mapIndexed { index, entry ->
                 entry.copy(
                     semanticID = dikcizDockSemanticID(index),
@@ -13611,7 +13619,7 @@ class DikcizHomeActivity : Activity() {
             "launcher:drawerSuggestion:"
         const val MAXIMUM_DOCK_CANDIDATE_OVERSCAN = 32
         const val SUGGESTION_ICON_SIZE_DP = 40
-        const val CHROME_GLYPH_SIZE_DP = 16
+        const val CHROME_GLYPH_SIZE_DP = 24
         const val CHROME_ASSISTANT_GLYPH_SIZE_DP = 20
         const val CHROME_APP_ICON_SIZE_DP = 28
         const val NO_PACKAGE_FLAGS = 0

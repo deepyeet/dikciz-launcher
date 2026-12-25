@@ -77,6 +77,7 @@ internal object DikcizActivationPins {
      */
     internal val BUNDLED_SOURCE_HASHES_BY_PACKAGE: Map<String, Set<String>> = mapOf(
         "home-dashboard" to setOf(
+            "60af14f4d9ab0e8e856f0ad52834a49a701a1f2a16c9992956a0f8861e57572e",
             "30158b8c84006d9b4749462871dd6f651c81f7c9691a64311726b9cfbcd5f8d6",
             "40b66f768b359c9ed8ebde7ff1a27be1c689b199d242337d84bdfbe4f83bdd73",
             "4785de480725250c0b257fb4865ba5839da65996ffb165112e8f37785ae1dc69",
@@ -84,11 +85,13 @@ internal object DikcizActivationPins {
             "d38d42e076e415ddb09d98a0323e6a732f7d04a2e552b6d5406c90b2751facd9",
         ),
         "command-deck" to setOf(
+            "bc115265de9f069093a831ccf7e0dee43d01ed274a698a0b09f2e9458d07ace5",
             "870db2b5f86814c482202f52a4783956da38908b11b30462353b6ecb042803aa",
             "93523061067c7ae206bba52f63e0f81e1f4f499cfe7b15a727f1726628a999ec",
             "9cc92bb015d6cf1130022a9691af67561d0f1456350cd3e8f3d595963fba2ea4",
         ),
         "quick-apps" to setOf(
+            "f4baf408cfa1b6330a37a5a4ff3cc7dfe4e1573413dd783049c07c186a2a03be",
             "7434a5fcb01a78b8b8c4da9e907386a2fc544db5c1ef1dae37f66ec09dcc9755",
             "846514efcff62eae9ffae54e5aaec1d3934633426895ed98f4f9334a9eb924bf",
             "f340686a19dcd7f76eab1959455d3849a9ebd71a0c56dc6341bd4cf7aad1af0c",
@@ -96,6 +99,7 @@ internal object DikcizActivationPins {
             "f43e46d02ba88952f49961cf442f73e6ca0586c9e308c868a3043570b09d4b8f",
         ),
         "quick-note" to setOf(
+            "14ad27106f9c466acde44673e4cc24e0cdc9cdd3e4cb04c2c3102a028b1e162b",
             "1131f88d1f0c2a1e990a65badcd9b655d91bf38b9f222f00f93776c3d81990bd",
             "746bf064d7b480c049faeb923424fcaec14d5f225797e682406581d3b4a8b588",
             "8e8912b375cf3e6cf69cdb2191a29593bd4ba0263a2df083d4d0ec60dc6e4208",
@@ -106,6 +110,7 @@ internal object DikcizActivationPins {
             "e86e89d2dccde84339e0dab47c2b1da92dc38cbd4393066c7e235ee3ec1503bd",
         ),
         "notifications-important" to setOf(
+            "755c72b12e7d9b0d19d8aab346d56f59c9880121dd60590f6285a0d03901ca49",
             "3dba479f46cc0ef53b982d8925f83fb2268e519e14f64c73f7dd6dd50ada18cd",
             "958eab89b09048828e01c6ce755b907ce8bd1239d8fb1fde7cee0773195d9543",
             "b350d666671568e8954709bb2d7fb954c837a12d0ec51f1799964d39117e61e2",
@@ -113,6 +118,7 @@ internal object DikcizActivationPins {
             "cfa13b5bb358346265882fe5c69709ab759edcd885e27857a41a9abd3ac77253",
         ),
         "agenda" to setOf(
+            "c9fe2913fe8590bcfe74ebb782c5ec6aaa31f9c7f80ea1630cc163bd5b40bb8d",
             "13f7f557a3e615267da8bf72e974a6e8c6dd816ee0228a7b37b557535975f2b3",
             "2b91abfaca0f9af4deec2fed2c22dea196651aad6b72e9f0e1b3b609f8d4e0b9",
             "4a5821220d4411c560355ae3cfd7807dad0a53e2590155fd4e5f578499767a18",
@@ -122,6 +128,7 @@ internal object DikcizActivationPins {
             "ffd9a0ca4c702a919c2ec88f2e587350433b390ad37eb79539e089621c48a632",
         ),
         "contacts-quick" to setOf(
+            "e90d8ef33a83d5132efc17429158568e2dcf5246319e3b5a89a19fd0dce5f143",
             "0b36d353e503c07e81281c0f6d23edf7cf451f53dea6b622fa4fb6307bc1ba66",
             "4feb5bbdef0a189d4fae1789e647cf15753f1924baa69a7f9ceef3d5654095b3",
             "5d66346e45fef9c4d22efb4f52cec48047a35583e1f793f567a6f9e99e92240c",
@@ -129,6 +136,8 @@ internal object DikcizActivationPins {
             "fd63c02825fb8d38731f475668bce3cae59a6919431689a268c57cc8fcdb79c2",
         ),
         "frecency-apps" to setOf(
+            // PL-5.9: kit colour vars, 1.5x font scale + scroll, reduced motion.
+            "cb90632aa4cfa881816170710f4670505a5226c0fea4b8f511d543d0bfa50eec",
             // Merge round 1 (B1 home-return + B8 FQ1/CF1),
             // also the SURF-T base merge: combined
             // frecency-apps source as shipped in 0.112.0.
@@ -258,6 +267,7 @@ internal object DikcizActivationPins {
             "e09cfcac97ae61dfeb91c980c0098b19694e1723ac85d5eae841793e5e0690b3",
         ),
         "device-status" to setOf(
+            "4392ba1e3e7f350a104811fdd45c71ce258f383983e6d1622e51564656ea3c2f",
             "0714eb6e36d43fdd1fc68ca952c6834d76bc890259ab78d9e7c6c8c6edc18933",
             "299696586c886c4950f55c3edab214b70771deb730f10edfd92d0bd93446d546",
             "36b518c25df743abff684cbc86d0363ca396f56637188ffa85d3d1ade45d1bc1",
@@ -268,6 +278,8 @@ internal object DikcizActivationPins {
             "f7a7adf123c89c0990f6dede55c69dc7c021fdfa56e3c67629392ce905e5a8f3",
         ),
         "clock-alarm" to setOf(
+            // PL-5.9: kit colour vars, 1.5x font scale + scroll, reduced motion.
+            "5ff8d7c37c1b0d0a430c7992a866221995e3c17a720713df0d2861e8fd524750",
             // 0.95.0: alarm element is a button opening the
             // system alarms page. Fields unchanged.
             "b4d8a8ce99869164c9524bae619bf8f11fbe56879603e561ce3df82a1a3e9246",
@@ -281,9 +293,11 @@ internal object DikcizActivationPins {
             "e02d145ac6cc3202085c10f95f2890723049844f61197dea7fdb9db17e5ab39e",
         ),
         "muse-status" to setOf(
+            "6e7f504aa22af946e4937df63a74db22d9cb2c03f8829570f20abeec707ec2fc",
             "4d28d8fab8e68e034215c5ed0d95fd1b9c622212ed1017c03d4313fb8330d810",
         ),
         "weather" to setOf(
+            "278ba5aa68c73254ffe32b7331b3250435f95c545f1c20b3f105deeee1e293ae",
             "1590b52d46616bc2717b92623b3d412d7c6595ff1b157a3e96f5dd5caf5d75c3",
             "f608309afdabfc03d0c52136dcdef2244ce9b1cb5204d7f9c9e68e53281d4efb",
             "b3d46284199018b1d7067695d5b4dfe5472c4c627263142c949a72aa60acd3f4",

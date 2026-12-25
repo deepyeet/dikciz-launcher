@@ -15,6 +15,5 @@
   "18-drawer-list|r7|DikcizAppDrawerView\/LinearLayout[0]\/FrameLayout[5]\/RecyclerView[0]\/LinearLayout[11]\/LinearLayout[1]|outside window or under system bar",
   "18-drawer-list|r7|DikcizAppDrawerView\/LinearLayout[0]\/FrameLayout[5]\/RecyclerView[0]\/LinearLayout[11]|outside window or under system bar",
   "23-drawer-half-open|r7|FrameLayout\/DikcizAppDrawerView[2]\/LinearLayout[0]\/FrameLayout[5]\/RecyclerView[0]\/TextView[4]|outside window or under system bar",
-  "25-category-widget|r3|FrameLayout\/DikcizCategoriesWidgetView[0]\/LinearLayout[0]\/LinearLayout[0]\/EditText[0]|touch target 368x36dp",
   "36-settings-search|r3|FrameLayout\/LinearLayout[0]\/EditText[0]|touch target 380x45dp"
 ]

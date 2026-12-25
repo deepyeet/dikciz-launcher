@@ -529,7 +529,14 @@ internal class DikcizHtmlWidgetView(
             ?: widget.serializedItemStates
         publishedVisibility = null
         releaseCommandBridge()
-        val document = DikcizHtmlWidgetDocument.create(widget, widgetContext, currentState)
+        val document = DikcizHtmlWidgetDocument.create(
+            widget = widget,
+            widgetContext = widgetContext,
+            state = currentState,
+            fontScale = resources.configuration.fontScale,
+            reducedMotion = org.fossify.home.dikciz.ui.UiMotion.reducedMotion(context),
+            bundledWidget = isBundledSource,
+        )
         loadedDocumentBytes = document.toByteArray(StandardCharsets.UTF_8).size
         webView.loadDataWithBaseURL(
             "$origin/$WIDGET_PATH_SEGMENT/${Uri.encode(widget.id)}?$GENERATION_QUERY=$generation",
@@ -1272,6 +1279,9 @@ internal object DikcizHtmlWidgetDocument {
         widget: HtmlHomeWidget,
         widgetContext: JSONObject,
         state: JSONObject = widget.state,
+        fontScale: Float = 1f,
+        reducedMotion: Boolean = false,
+        bundledWidget: Boolean = false,
     ): String {
         val serializedState = state.toString().replace("<", ESCAPED_LESS_THAN)
         val context = widgetContext.toString().replace("<", ESCAPED_LESS_THAN)
@@ -1280,13 +1290,26 @@ internal object DikcizHtmlWidgetDocument {
         } else {
             DOCUMENT_FIXED_HEIGHT_STYLE
         }
+        // PL-5.9: bundled widgets follow system font up to 1.5x and honor app reduced-motion;
+        // user-authored widgets remain untouched.
+        val bundledStyle = if (bundledWidget) {
+            val cappedScale = fontScale.coerceIn(MIN_BUNDLED_FONT_SCALE, MAX_BUNDLED_FONT_SCALE)
+            val motionRule = if (reducedMotion) {
+                "*{animation:none!important;transition:none!important;scroll-behavior:auto!important}"
+            } else {
+                ""
+            }
+            ":root{--fr-font-scale:$cappedScale;}$motionRule"
+        } else {
+            ""
+        }
         return """
             <!doctype html>
             <html>
               <head>
                 <meta name="viewport" content="width=device-width, initial-scale=1">
                 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-                <style>${org.fossify.home.dikciz.ui.UiTheme.current.cssVariables()}html,body{margin:0;width:100%;$heightStyle;background:transparent;color:var(--fr-on-surface);font-family:sans-serif}@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}</style>
+                <style>${org.fossify.home.dikciz.ui.UiTheme.current.cssVariables()}${bundledStyle}html,body{margin:0;width:100%;$heightStyle;background:transparent;color:var(--fr-on-surface);font-family:sans-serif}@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}</style>
                 <style>${widget.css}</style>
                 <style>$DOCUMENT_SCROLLBAR_STYLE*{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}</style>
               </head>
@@ -1299,6 +1322,9 @@ internal object DikcizHtmlWidgetDocument {
             </html>
         """.trimIndent()
     }
+
+    private const val MIN_BUNDLED_FONT_SCALE = 0.85f
+    private const val MAX_BUNDLED_FONT_SCALE = 1.5f
 
     private const val DOCUMENT_SCROLLBAR_STYLE = "*{scrollbar-width:none!important}*::-webkit-scrollbar{display:none!important}"
     private const val DOCUMENT_CONTENT_HEIGHT_STYLE = "min-height:0;"

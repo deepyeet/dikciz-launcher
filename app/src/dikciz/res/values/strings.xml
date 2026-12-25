@@ -764,4 +764,9 @@
     <string name="dikciz_locked_page_indicator">Page locked</string>
     <string name="dikciz_settings_grid_dropping_named">Will be removed: %1$s</string>
     <string name="dikciz_settings_grid_preview_description">Grid preview: %1$d columns by %2$d rows. %3$s</string>
+    <string name="dikciz_taskbar_empty_new_user">Apps you use will appear here</string>
+    <string name="dikciz_shortcut_more">More</string>
+    <string name="dikciz_shortcut_more_description">More shortcuts</string>
+    <string name="dikciz_toggle_state_on">On</string>
+    <string name="dikciz_toggle_state_off">Off</string>
 </resources>

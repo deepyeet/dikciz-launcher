@@ -3,36 +3,38 @@
    it as <package>.css. scripts/sync-widget-css.py concatenates
    core + delta into each package style.css; a unit test fails on
    drift. Edit here, then run the sync script. */
-:root{color-scheme:dark;--accent:#8fd0ff;--accent-warm:#ffab76;--muted:#a7b4c6;--ink:#f3f5fa;--hairline:rgba(255,255,255,.06);--attention:#ffb4a2;--icon:48px}
+:root{color-scheme:dark light;--accent:var(--fr-accent,#8fd0ff);--accent-warm:var(--fr-error,#ffab76);--muted:var(--fr-on-surface-muted,#a7b4c6);--ink:var(--fr-on-surface,#f3f5fa);--surface:var(--fr-surface,#141d29);--surface-raised:var(--fr-surface-raised,#1d2738);--outline:var(--fr-outline,rgba(255,255,255,.12));--hairline:var(--fr-divider,rgba(255,255,255,.06));--attention:var(--fr-error,#ffb4a2);--icon:48px;--fr-font-scale:1}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:transparent}
-body{color:var(--ink);font:14px/1.45 system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
-.card{height:100%;padding:16px;border:1px solid rgba(255,255,255,.08);border-radius:20px;background:linear-gradient(145deg,#1d2738,#101826);overflow:hidden;display:flex;flex-direction:column}
+body{color:var(--ink);font-family:system-ui,sans-serif;font-size:calc(14px * var(--fr-font-scale,1));line-height:1.45;-webkit-tap-highlight-color:transparent}
+.card{height:100%;padding:16px;border:1px solid var(--outline);border-radius:20px;background:var(--surface);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;display:flex;flex-direction:column}
+.card::-webkit-scrollbar{display:none}
 .card.compact{padding:12px}
 p{margin:0}
 ul{list-style:none;margin:0;padding:0}
-.display{font-size:44px;font-weight:700;letter-spacing:-.03em;line-height:1.05;font-variant-numeric:tabular-nums}
-.compact .display{font-size:34px}
-.figure{font-size:22px;font-weight:650;font-variant-numeric:tabular-nums}
-.sub{color:var(--muted);font-size:12.5px;margin-top:2px}
-.status{color:var(--muted);font-size:11.5px;font-weight:500;margin-top:8px;line-height:1.5}
+.display{font-size:calc(44px * var(--fr-font-scale,1));font-weight:700;letter-spacing:-.03em;line-height:1.05;font-variant-numeric:tabular-nums}
+.compact .display{font-size:calc(34px * var(--fr-font-scale,1))}
+.figure{font-size:calc(22px * var(--fr-font-scale,1));font-weight:650;font-variant-numeric:tabular-nums}
+.sub{color:var(--muted);font-size:calc(12.5px * var(--fr-font-scale,1));margin-top:2px}
+.status{color:var(--muted);font-size:calc(11.5px * var(--fr-font-scale,1));font-weight:500;margin-top:8px;line-height:1.5;overflow-wrap:anywhere}
 .status:empty{display:none}
 .empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;padding:8px}
 .empty[hidden]{display:none}
 .empty .glyph{color:var(--muted);opacity:.75;line-height:0}
 .empty .glyph svg{width:34px;height:34px}
-.empty .headline{font-size:15px;font-weight:600;max-width:34ch}
-.empty .hint{color:var(--muted);font-size:12.5px;max-width:38ch}
+.empty .headline{font-size:calc(15px * var(--fr-font-scale,1));font-weight:600;max-width:34ch}
+.empty .hint{color:var(--muted);font-size:calc(12.5px * var(--fr-font-scale,1));max-width:38ch}
 .rows li{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--hairline);min-width:0}
 .rows li:last-child{border-bottom:0}
 .compact .rows li{padding:5px 0}
 .rows .main{min-width:0;flex:1}
-.rows strong{display:block;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rows .detail{display:block;color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.avatar{flex:0 0 34px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);color:var(--accent);font-weight:650}
+.rows strong{display:block;font-size:calc(15px * var(--fr-font-scale,1));font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rows .detail{display:block;color:var(--muted);font-size:calc(12.5px * var(--fr-font-scale,1));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.avatar{flex:0 0 34px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--surface-raised);border:1px solid var(--outline);color:var(--accent);font-weight:650}
 .app-grid{display:grid;gap:14px 8px;align-content:start;overflow:hidden}
-.app-grid button{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;padding:2px 0;background:transparent;border:0;color:var(--ink);font:500 12px/1.25 system-ui,sans-serif;cursor:pointer}
+.app-grid button{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;padding:2px 0;background:transparent;border:0;color:var(--ink);font-family:system-ui,sans-serif;font-weight:500;font-size:calc(12px * var(--fr-font-scale,1));line-height:1.25;cursor:pointer}
 .app-grid button:active{transform:scale(.94)}
 .app-grid img,.app-grid .initial{width:var(--icon);height:var(--icon);object-fit:contain;filter:drop-shadow(0 5px 6px rgba(0,0,0,.35))}
-.app-grid .initial{display:grid;place-items:center;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:13px;font-size:20px;color:var(--accent)}
+.app-grid .initial{display:grid;place-items:center;background:var(--surface-raised);border:1px solid var(--outline);border-radius:13px;font-size:20px;color:var(--accent)}
 .app-grid .label{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}.app-grid button:active{transform:none}}

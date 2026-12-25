@@ -82,6 +82,18 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
      */
     var textColorArgb: Int = DikcizRenderedText.WHITE_ARGB
 
+    /** PL-5.7: reasons off hides reason in both sight and TalkBack speech. */
+    var showWhyLabels: Boolean = true
+        set(value) {
+            if (field == value) return
+            field = value
+            if (entries.isNotEmpty()) {
+                val current = entries
+                entries = emptyList()
+                setEntries(current)
+            }
+        }
+
     /**
      * Set [textColorArgb] and repaint cells already built,
      * including their pressed and focus colours.
@@ -149,15 +161,27 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
         entries = newEntries
         row.removeAllViews()
         buttons = newEntries.map { entry ->
+            val nowMs = System.currentTimeMillis()
+            val resolvedWhy = entry.reason?.let { reason ->
+                DikcizWhyLabelFormatter.format(context, reason, WhyTier.REGULAR, nowMs)
+            } ?: entry.why
+            val spokenWhy = entry.reason?.let { reason ->
+                DikcizWhyLabelFormatter.format(context, reason, WhyTier.SPOKEN, nowMs)
+            } ?: resolvedWhy
+            val reasonVisible = dikcizSuggestionWhyLabelVisible(showWhyLabels, resolvedWhy)
             val cell = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 background = uiRowFeedbackDrawable()
-                contentDescription = context.getString(
-                    R.string.dikciz_suggestion_entry_description,
-                    entry.label,
-                    entry.why,
-                )
+                contentDescription = if (reasonVisible) {
+                    context.getString(
+                        R.string.dikciz_suggestion_entry_description,
+                        entry.label,
+                        spokenWhy,
+                    )
+                } else {
+                    entry.label
+                }
                 ViewCompat.setStateDescription(
                     this,
                     context.getString(
@@ -190,7 +214,7 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
                 density = resources.displayMetrics.density,
                 columns = 1,
                 widthPx = densityPixels(CELL_WIDTH_DP),
-                showMetadata = true,
+                showMetadata = reasonVisible,
                 labelLines = LauncherDesignTokens.labelLines,
             )
             cell.minimumHeight = geometry.cellHeightPx +
@@ -224,29 +248,31 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
                     geometry.labelHeightPx,
                 ).apply { topMargin = geometry.gapPx },
             )
-            cell.addView(
-                TextView(context).apply {
-                    text = entry.why
-                    textSize = WHY_TEXT_SP
-                    setTextColor(textColorArgb)
-                    gravity = Gravity.CENTER
-                    maxLines = 1
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                    includeFontPadding = false
-                    setShadowLayer(
-                    4f, 0f, 1f,
-                        DikcizRenderedText.shadowArgb(
-                            textColorArgb,
-                        ),
-                    )
-                    importantForAccessibility =
-                        View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                },
-                LinearLayout.LayoutParams(
-                    densityPixels(CELL_WIDTH_DP),
-                    geometry.metadataHeightPx,
-                ),
-            )
+            if (reasonVisible) {
+                cell.addView(
+                    TextView(context).apply {
+                        text = resolvedWhy
+                        textSize = WHY_TEXT_SP
+                        setTextColor(textColorArgb)
+                        gravity = Gravity.CENTER
+                        maxLines = 1
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                        includeFontPadding = false
+                        setShadowLayer(
+                            4f, 0f, 1f,
+                            DikcizRenderedText.shadowArgb(
+                                textColorArgb,
+                            ),
+                        )
+                        importantForAccessibility =
+                            View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    },
+                    LinearLayout.LayoutParams(
+                        densityPixels(CELL_WIDTH_DP),
+                        geometry.metadataHeightPx,
+                    ),
+                )
+            }
             row.addView(
                 cell,
                 LinearLayout.LayoutParams(
@@ -350,6 +376,7 @@ internal class DikcizSuggestionsWidgetView(
     private var lastColumns: Int = 1
     private var lastEmptyText: String = ""
     private var lastTier: WhyTier? = null
+    private var lastMaxFittedCount: Int? = null
 
     /** Unified options (0.75.0): icon size in dp, null = auto. */
     var iconSizeDp: Int? = null
@@ -399,11 +426,34 @@ internal class DikcizSuggestionsWidgetView(
         // width (§6.2); a resize across the tier boundary
         // re-renders the same entries at the new tier.
         val tier = cellTier(lastColumns)
-        if (tier != lastTier &&
-            entries.any { it.reason != null }
-        ) {
-            setEntries(entries, lastColumns, lastEmptyText)
+        val fitted = fittedCapacity(lastColumns)
+        val tierChanged = tier != lastTier && entries.any { it.reason != null }
+        val capacityTighter = fitted != null && entries.size > fitted && fitted != lastMaxFittedCount
+        if (tierChanged || capacityTighter) {
+            post {
+                if (entries.isNotEmpty()) {
+                    setEntries(entries, lastColumns, lastEmptyText)
+                }
+            }
         }
+    }
+
+    private fun fittedCapacity(columns: Int): Int? {
+        if (height <= 0 || width <= 0) return null
+        val density = resources.displayMetrics.density
+        return DikcizAppCellGeometry.fittingCapacity(
+            widthPx = width - paddingLeft - paddingRight,
+            heightPx = height - paddingTop - paddingBottom,
+            columns = columns.coerceAtLeast(1),
+            tokens = LauncherDesignTokens.metrics(LauncherSurface.FrequentWidget),
+            fontScale = resources.configuration.fontScale,
+            density = density,
+            showLabels = showLabels,
+            showMetadata = showWhyLabels,
+            labelLines = LauncherDesignTokens.labelLines,
+            iconDpOverride = iconSizeDp ?: if (gridLayout) GRID_ICON_DP else null,
+            verticalPaddingPx = LauncherDesignTokens.dpToPx(8, density),
+        )
     }
 
     private fun cellTier(columns: Int): WhyTier {
@@ -451,8 +501,15 @@ internal class DikcizSuggestionsWidgetView(
             return
         }
         val safeColumns = columns.coerceAtLeast(1)
+        val fittedCap = fittedCapacity(safeColumns)
+        lastMaxFittedCount = fittedCap
+        val visibleEntries = if (fittedCap != null && newEntries.size > fittedCap) {
+            newEntries.take(fittedCap)
+        } else {
+            newEntries
+        }
         val cells = mutableListOf<View>()
-        newEntries.chunked(safeColumns).forEach { rowEntries ->
+        visibleEntries.chunked(safeColumns).forEach { rowEntries ->
             val rowView = LinearLayout(context).apply {
                 orientation = HORIZONTAL
                 gravity = Gravity.CENTER
@@ -491,7 +548,7 @@ internal class DikcizSuggestionsWidgetView(
             )
         }
         buttons = cells
-        cells.zip(newEntries).forEach { (cell, entry) ->
+        cells.zip(visibleEntries).forEach { (cell, entry) ->
             onCellBound?.invoke(entry, cell)
         }
     }

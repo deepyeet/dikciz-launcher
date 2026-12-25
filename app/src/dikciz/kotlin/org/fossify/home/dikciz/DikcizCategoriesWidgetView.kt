@@ -318,6 +318,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                 org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted,
             )
             textSize = 15f
+            minHeight = dp(48)
             setPadding(dp(14), dp(8), dp(14), dp(8))
             // Never autofocus: an EditText is the first
             // focusable view on the page, so Android handed

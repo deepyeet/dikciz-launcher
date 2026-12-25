@@ -10,6 +10,7 @@ import android.view.View
 import java.util.Calendar
 import java.util.concurrent.Executor
 import org.fossify.home.R
+import org.fossify.home.dikciz.home.TaskbarGeometry
 
 /**
  * Taskbar coordinator (SURF-T, amendment §11.5): builds the
@@ -1527,15 +1528,13 @@ internal fun DikcizHomeActivity.DockRefreshResult
 )
 
 
-/** Dock viewport width in dp for V (G-3), captured on main. */
+/** Rotation-stable narrow display side in dp for PL-5.5 taskbar slot count. */
 internal fun DikcizHomeActivity.dockViewportWidthDp(): Int {
-    val density = resources.displayMetrics.density
-    val widthPx = if (dockView.width > 0) {
-        dockView.width
-    } else {
-        resources.displayMetrics.widthPixels
-    }
-    return (widthPx / density).toInt()
+    val dm = resources.displayMetrics
+    val density = dm.density.takeIf { it > 0f } ?: 1f
+    val widthDp = (dm.widthPixels / density).toInt()
+    val heightDp = (dm.heightPixels / density).toInt()
+    return TaskbarGeometry.narrowSideDp(widthDp, heightDp)
 }
 
 /**
@@ -1578,11 +1577,14 @@ internal fun DikcizHomeActivity.taskbarPlan(
             overflowOrder = DikcizFrecencyScoring.dockPackages(
                 breakdowns, usageAvailable,
             ),
-            visibleSlots = DikcizSurfaceCoordinator.visibleSlots(
-                dockViewportDp, chrome.dockHeightDp,
+            visibleSlots = TaskbarGeometry.visibleSlots(
+                dockViewportDp,
                 chrome.dockCount,
             ),
-            dockCount = chrome.dockCount,
+            dockCount = TaskbarGeometry.effectiveSlotCount(
+                dockViewportDp,
+                chrome.dockCount,
+            ),
             previousState = DikcizSurfaceStateHolder.state(
                 applicationContext, nowMs,
             ),

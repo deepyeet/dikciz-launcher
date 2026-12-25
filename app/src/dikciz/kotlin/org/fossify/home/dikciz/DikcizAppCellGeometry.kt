@@ -142,11 +142,66 @@ internal object DikcizAppCellGeometry {
             cellHeightPx = iconPx + gapPx + labelHeightPx +
                 metadataHeightPx,
             searchRowHeightPx = LauncherDesignTokens.dpToPx(
-                SEARCH_FIELD_DP + SEARCH_ROW_GAP_DP,
+                max(
+                    SEARCH_FIELD_DP,
+                    ceil(SEARCH_TEXT_SP * safeFontScale + SEARCH_FIELD_PADDING_DP).toInt(),
+                ) + SEARCH_ROW_GAP_DP,
                 safeDensity,
             ),
         )
     }
+
+    /**
+     * PL-5.7: number of whole cell rows that fit inside [availableHeightPx]
+     * at the computed cell height (which already accounts for fontScale).
+     */
+    fun fittingRows(
+        availableHeightPx: Int,
+        cellHeightPx: Int,
+        verticalPaddingPx: Int = 0,
+    ): Int {
+        val rowHeight = (cellHeightPx + verticalPaddingPx).coerceAtLeast(1)
+        return (availableHeightPx / rowHeight).coerceAtLeast(1)
+    }
+
+    /**
+     * PL-5.7: cell capacity derived from both widget size AND system font scale.
+     * Larger fonts produce taller cells and therefore fewer rows so cells never
+     * overlap or clip against the widget frame or search row.
+     */
+    fun fittingCapacity(
+        widthPx: Int,
+        heightPx: Int,
+        columns: Int,
+        tokens: TileMetrics,
+        fontScale: Float,
+        density: Float,
+        showLabels: Boolean = true,
+        showMetadata: Boolean = false,
+        labelLines: Int = tokens.labelLines,
+        iconDpOverride: Int? = null,
+        hasSearchRow: Boolean = false,
+        verticalPaddingPx: Int = 0,
+    ): Int {
+        val geometry = compute(
+            tokens = tokens,
+            fontScale = fontScale,
+            density = density,
+            columns = columns,
+            widthPx = widthPx,
+            showLabels = showLabels,
+            showMetadata = showMetadata,
+            labelLines = labelLines,
+            iconDpOverride = iconDpOverride,
+        )
+        val usableHeight = (heightPx - if (hasSearchRow) geometry.searchRowHeightPx else 0)
+            .coerceAtLeast(0)
+        return fittingRows(usableHeight, geometry.cellHeightPx, verticalPaddingPx) *
+            geometry.columns
+    }
+
+    private const val SEARCH_TEXT_SP = 15f
+    private const val SEARCH_FIELD_PADDING_DP = 16
 
     private fun lineHeightPx(
         textSp: Float,
