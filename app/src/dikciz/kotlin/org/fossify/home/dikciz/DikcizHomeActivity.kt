@@ -4791,6 +4791,7 @@ class DikcizHomeActivity : Activity() {
             null -> org.fossify.home.dikciz.ui.UiPalette.default(dark)
             else -> activeTheme!!.uiPalette(dark)
         }
+        val paletteChanged = palette != org.fossify.home.dikciz.ui.UiTheme.current
         org.fossify.home.dikciz.ui.UiTheme.install(
             palette = palette,
             mode = appearance.mode,
@@ -4799,6 +4800,12 @@ class DikcizHomeActivity : Activity() {
         )
         // The app list was inflated with the layout, before this.
         if (::appDrawer.isInitialized) appDrawer.applyPalette()
+        // Dock pills, glyphs and labels are cached by shortcut
+        // list, which a palette change leaves as it was.
+        if (paletteChanged && renderedChromeShortcuts != null) {
+            renderedChromeShortcuts = null
+            configureLauncherControl()
+        }
     }
 
     private fun resolveActiveTheme(configuration: HomeConfiguration): DikcizTheme? {

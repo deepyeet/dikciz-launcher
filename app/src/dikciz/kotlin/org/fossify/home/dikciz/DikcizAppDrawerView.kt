@@ -159,6 +159,10 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
      */
     private val paletteStyles = mutableListOf<(UiPalette) -> Unit>()
 
+    /** The palette the parts and rows were last painted from. */
+    private var appliedPalette =
+        org.fossify.home.dikciz.ui.UiTheme.current
+
     /**
      * Zero-query predictive row (0.55.0): frecency/transition
      * suggestions above the alphabetical list, visible only
@@ -915,12 +919,18 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
 
     /**
      * Repaint after the host installs a palette. Rows and their
-     * overflow buttons are rebuilt rather than repainted.
+     * overflow buttons are rebuilt rather than repainted, at the
+     * same scroll position. The host installs on every full
+     * re-render, so an unchanged palette does nothing.
      */
     fun applyPalette() {
         val palette = org.fossify.home.dikciz.ui.UiTheme.current
+        if (palette == appliedPalette) return
+        appliedPalette = palette
         paletteStyles.forEach { style -> style(palette) }
+        val scroll = appList.onSaveInstanceState()
         appList.adapter = adapter
+        appList.onRestoreInstanceState(scroll)
     }
 
     private fun ImageButton.applyIconRoles(palette: UiPalette) {

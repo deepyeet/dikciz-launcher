@@ -2,6 +2,7 @@ package org.fossify.home.dikciz.ui
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -14,8 +15,14 @@ import android.widget.TextView
 import java.io.File
 import org.fossify.home.R
 import org.fossify.home.dikciz.DikcizAppDrawerView
+import org.fossify.home.dikciz.DikcizAppearanceConfiguration
 import org.fossify.home.dikciz.DikcizCategoriesWidgetView
+import org.fossify.home.dikciz.DikcizChromeAction
+import org.fossify.home.dikciz.DikcizChromeConfiguration
+import org.fossify.home.dikciz.DikcizChromeShortcut
+import org.fossify.home.dikciz.DikcizDockToggle
 import org.fossify.home.dikciz.DikcizHomeActivity
+import org.fossify.home.dikciz.DikcizLauncherControlView
 import org.fossify.home.dikciz.DikcizLimits
 import org.fossify.home.dikciz.DikcizLogLevel
 import org.fossify.home.dikciz.DikcizLoggingConfiguration
@@ -31,6 +38,8 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -155,6 +164,9 @@ class UiTintTest : UiStageTest() {
             ),
         )
         val padding = padding(drawer.closeButton)
+        layout(drawer)
+        val cellPadding = padding(strip.buttons.single())
+        assertEquals(built.accent, focusStroke(strip.buttons.single()))
 
         install(installed)
         drawer.applyPalette()
@@ -181,6 +193,50 @@ class UiTintTest : UiStageTest() {
         }
         assertTrue(texts(strip).all { it.currentTextColor == installed.onSurface })
         assertEquals(2, texts(strip).size)
+        assertEquals(installed.accent, focusStroke(strip.buttons.single()))
+        assertEquals(cellPadding, padding(strip.buttons.single()))
+    }
+
+    /** A full re-render installs the same palette again. */
+    @Test
+    fun unchangedPaletteLeavesTheListAlone() {
+        install(dark)
+        val drawer = scrolledDrawer()
+        val list = list(drawer)
+        val row = list.getChildAt(0)
+
+        install(UiPalette.default(dark = true))
+        drawer.applyPalette()
+        layout(drawer)
+
+        assertEquals(SCROLLED_ROW, list.firstVisiblePosition)
+        assertSame(row, list.getChildAt(0))
+    }
+
+    @Test
+    fun paletteChangeKeepsTheScrollPosition() {
+        install(dark)
+        val drawer = scrolledDrawer()
+        val list = list(drawer)
+        val row = list.getChildAt(0)
+        val top = row.top
+
+        install(light)
+        drawer.applyPalette()
+        layout(drawer)
+
+        assertEquals(SCROLLED_ROW, list.firstVisiblePosition)
+        assertEquals(top, list.getChildAt(0).top)
+        assertNotSame(row, list.getChildAt(0))
+        assertEquals(light.onSurface, tint(overflow(drawer)))
+    }
+
+    private fun scrolledDrawer(): DikcizAppDrawerView {
+        val drawer = openDrawer(apps = UiFixtures.labels.size)
+        list(drawer).setSelectionFromTop(SCROLLED_ROW, SCROLLED_OFFSET)
+        layout(drawer)
+        assertEquals(SCROLLED_ROW, list(drawer).firstVisiblePosition)
+        return drawer
     }
 
     @Test
@@ -292,13 +348,48 @@ class UiTintTest : UiStageTest() {
         assertEquals(light.onSurface, tint(drawer.closeButton))
     }
 
+    /** A mode switch while running repaints the cached dock. */
+    @Test
+    fun dockRepaintsOnModeSwitch() {
+        install(dark)
+        val activity = Robolectric.buildActivity(DikcizHomeActivity::class.java)
+            .create().get()
+        val dock = activity
+            .findViewById<DikcizLauncherControlView>(R.id.dikciz_launcher_control)
+
+        listOf(UiMode.Light to light, UiMode.Dark to dark, UiMode.Light to light)
+            .forEach { (mode, palette) ->
+                activity.homeConfiguration = configuration().copy(
+                    chrome = DikcizChromeConfiguration(
+                        chromeShortcuts = listOf(
+                            DikcizChromeShortcut.action(DikcizChromeAction.PageSearch),
+                            DikcizChromeShortcut.toggle(DikcizDockToggle.SafeMode),
+                        ),
+                        dockShowLabels = true,
+                    ),
+                    appearance = DikcizAppearanceConfiguration(mode = mode),
+                )
+                activity.renderConfiguration()
+
+                val labels = texts(dock)
+                assertEquals(2, labels.size)
+                labels.forEach { label ->
+                    assertEquals("$mode ${label.text}", palette.onSurface, label.currentTextColor)
+                }
+                dock.buttons.forEach { button ->
+                    val glyph = (button.drawable as BitmapDrawable).bitmap
+                    assertEquals("$mode glyph", palette.onSurface, dominant(glyph))
+                }
+            }
+    }
+
     // --- helpers ---------------------------------------------------
 
-    private fun openDrawer(): DikcizAppDrawerView {
+    private fun openDrawer(apps: Int = 3): DikcizAppDrawerView {
         val drawer = DikcizAppDrawerView(context)
         drawer.iconProvider = { _, _ -> UiFixtures.icon(0) }
         host(drawer)
-        drawer.open(UiFixtures.apps(3))
+        drawer.open(UiFixtures.apps(apps))
         layout(drawer)
         return drawer
     }
@@ -360,12 +451,33 @@ class UiTintTest : UiStageTest() {
         val bitmap = Bitmap.createBitmap(GLYPH_PIXELS, GLYPH_PIXELS, Bitmap.Config.ARGB_8888)
         drawable.setBounds(0, 0, GLYPH_PIXELS, GLYPH_PIXELS)
         drawable.draw(Canvas(bitmap))
-        val pixels = IntArray(GLYPH_PIXELS * GLYPH_PIXELS)
-        bitmap.getPixels(pixels, 0, GLYPH_PIXELS, 0, 0, GLYPH_PIXELS, GLYPH_PIXELS)
+        return dominant(bitmap)
+    }
+
+    /** The commonest opaque colour in [bitmap]. */
+    private fun dominant(bitmap: Bitmap): Int {
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(
+            pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height,
+        )
         return pixels.filter { it ushr 24 == 0xFF }
             .groupBy { it }
             .maxBy { it.value.size }
             .key
+    }
+
+    /** Stroke colour of the focused state of [view]'s background. */
+    private fun focusStroke(view: View): Int {
+        val background = view.background
+        background.state = intArrayOf(
+            android.R.attr.state_enabled,
+            android.R.attr.state_focused,
+        )
+        background.jumpToCurrentState()
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        background.setBounds(0, 0, view.width, view.height)
+        background.draw(Canvas(bitmap))
+        return dominant(bitmap)
     }
 
     private fun configuration() = HomeConfiguration(
@@ -394,5 +506,7 @@ class UiTintTest : UiStageTest() {
         const val HEIGHT_DP = 915
         const val GLYPH_PIXELS = 48
         const val PROVIDER_WAIT_STEPS = 200
+        const val SCROLLED_ROW = 10
+        const val SCROLLED_OFFSET = -20
     }
 }

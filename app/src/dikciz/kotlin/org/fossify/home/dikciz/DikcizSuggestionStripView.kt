@@ -82,10 +82,14 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
      */
     var textColorArgb: Int = DikcizRenderedText.WHITE_ARGB
 
-    /** Set [textColorArgb] and repaint cells already built. */
+    /**
+     * Set [textColorArgb] and repaint cells already built,
+     * including their pressed and focus colours.
+     */
     fun recolorText(argb: Int) {
         textColorArgb = argb
         buttons.filterIsInstance<ViewGroup>().forEach { cell ->
+            cell.background = cell.uiRowFeedbackDrawable()
             cell.children.filterIsInstance<TextView>().forEach { text ->
                 text.setTextColor(argb)
                 text.setShadowLayer(
