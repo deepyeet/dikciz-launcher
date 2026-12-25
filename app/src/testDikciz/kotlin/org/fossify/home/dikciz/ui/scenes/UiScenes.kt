@@ -493,8 +493,20 @@ internal object UiScenes {
         (root as FrameLayout).addView(frame, FrameLayout.LayoutParams(
             dp(context, 360), dp(context, 150),
         ).apply { leftMargin = dp(context, 24); topMargin = dp(context, 24) })
-        root.addView(menuList(context, "Widget", listOf("Set up", "Style", "Lock", "Remove"))
-            .let { (it as FrameLayout).getChildAt(2) }, FrameLayout.LayoutParams(
+        val sheet = column(context).apply {
+            background = GradientDrawable().apply {
+                cornerRadius = dp(context, 16).toFloat()
+                setColor(DikcizUiStyle.BACKGROUND)
+            }
+            addView(text(context, "Widget", 16f, bold = true))
+            listOf("Set up", "Style", "Lock", "Remove").forEach { row ->
+                addView(text(context, row, 16f).apply {
+                    isClickable = true
+                    setPadding(0, dp(context, 14), 0, dp(context, 14))
+                })
+            }
+        }
+        root.addView(sheet, FrameLayout.LayoutParams(
             dp(context, 280), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER,
         ))
         return root
