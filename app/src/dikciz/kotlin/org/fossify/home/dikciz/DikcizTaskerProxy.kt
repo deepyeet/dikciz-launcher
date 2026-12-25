@@ -764,6 +764,15 @@ internal object DikcizTaskerProxy {
                 "globals array.",
         )
         val entries = (0 until array.length()).map { array.opt(it) }
+        if (entries.isEmpty()) {
+            // The request authenticated, so %TaskerMCP_Token exists: an
+            // empty reply is a failed listing (varlist ignores %err).
+            throw ProxyException(
+                "tasker_proxy_error",
+                "Tasker proxy returned no global variables although its " +
+                    "own token global exists.",
+            )
+        }
         val usable = entries.mapNotNull { entry ->
             (entry as? String)?.removePrefix("%")?.takeIf {
                 it.length <= MAX_GLOBAL_NAME_LENGTH &&

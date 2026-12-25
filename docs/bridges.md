@@ -190,7 +190,9 @@ plain variable names, were over 128 characters or were past
 answering 405, or a proxy error), the rest of the list is
 still returned with `globalsSource: "unavailable"`,
 `globalsError` and `globalsDetail`. The empty `globals` array
-then says nothing about which globals exist.
+then says nothing about which globals exist. An empty reply
+from the proxy also counts as `unavailable`: its own token is
+a global, so a working listing is never empty.
 
 The vendored asset is route-stripped phone-side, not just in
 Frecency's tool surface: the upstream `%TaskerMCP_AllowRemote`

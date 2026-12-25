@@ -243,7 +243,9 @@ class DikcizTranche099Test {
                 )
             },
         )
-        val bodies = listOf("not json", "{}", """{"globals":"a"}""")
+        val bodies = listOf(
+            "not json", "{}", """{"globals":"a"}""", """{"globals":[]}""",
+        )
         val cases = failures.map { it.key to it.value } +
             bodies.map { body ->
                 "tasker_proxy_error" to { ok(body) }
