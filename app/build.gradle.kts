@@ -348,3 +348,13 @@ kover {
         }
     }
 }
+
+
+// PL-1.8: kit counter gate (only the kit draws; shrink-only).
+val checkUiKit = tasks.register<Exec>("checkUiKit") {
+    workingDir = rootDir
+    commandLine("python3", "scripts/check-ui-kit.py")
+}
+tasks.matching { it.name == "check" }.configureEach {
+    dependsOn(checkUiKit)
+}
