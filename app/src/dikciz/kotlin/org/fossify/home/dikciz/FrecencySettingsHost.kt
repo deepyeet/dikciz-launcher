@@ -63,6 +63,9 @@ internal class FrecencySettingsHost(
     var isOpen: Boolean = false
         private set
 
+    /** Palette the page was last painted with. */
+    private var paintedPalette: org.fossify.home.dikciz.ui.UiPalette? = null
+
     val currentScreen: SettingsScreenId get() = stack.current
 
     fun open(
@@ -77,6 +80,7 @@ internal class FrecencySettingsHost(
         ensureView()
         if (!isOpen) {
             isOpen = true
+            activity.syncSystemBarAppearance()
             rootView?.visibility = View.VISIBLE
             pendingRestore?.let { saved ->
                 stack.restore(saved)
@@ -103,11 +107,22 @@ internal class FrecencySettingsHost(
     fun close() {
         if (!isOpen) return
         isOpen = false
+        activity.syncSystemBarAppearance()
         rootView?.visibility = View.GONE
         stack.clear()
         searchQuery = ""
         activity.clearSettingsAutomationViews()
         activity.publishAutomationUIRendered()
+    }
+
+    /** The page outlives a light/dark switch: paint it again. */
+    fun applyPalette() {
+        val page = rootView ?: return
+        val palette = org.fossify.home.dikciz.ui.UiTheme.current
+        if (palette == paintedPalette) return
+        paintedPalette = palette
+        page.setBackgroundColor(palette.background)
+        if (isOpen) render()
     }
 
     /** Home pressed: closes dialog and host, as dialogs did. */
@@ -243,10 +258,10 @@ internal class FrecencySettingsHost(
 
     private fun ensureView() {
         if (rootView != null) return
+        val palette = org.fossify.home.dikciz.ui.UiTheme.current
+        paintedPalette = palette
         val host = FrameLayout(activity).apply {
-            setBackgroundColor(
-                org.fossify.home.dikciz.ui.UiTheme.current.background,
-            )
+            setBackgroundColor(palette.background)
             visibility = View.GONE
             isClickable = true
             isFocusable = true
@@ -1577,6 +1592,13 @@ internal class FrecencySettingsHost(
             setText(searchQuery)
             setSelection(searchQuery.length)
             minHeight = activity.densityPixels(MIN_TOUCH_DP)
+            // The activity theme is always dark: colour from
+            // the launcher palette instead.
+            val palette = org.fossify.home.dikciz.ui.UiTheme.current
+            setTextColor(palette.onSurface)
+            setHintTextColor(palette.onSurfaceMuted)
+            backgroundTintList =
+                android.content.res.ColorStateList.valueOf(palette.outline)
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(
                     s: CharSequence?, start: Int, count: Int,

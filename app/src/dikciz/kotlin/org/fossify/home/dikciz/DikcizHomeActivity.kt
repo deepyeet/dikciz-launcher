@@ -2350,8 +2350,11 @@ class DikcizHomeActivity : Activity() {
     }
 
     private fun bindViews() {
-        // PL-1.6 overlay host sits above content and drawer.
+        // PL-1.6 overlay host sits above content, app list and
+        // settings. Child order cannot do that: the list raises
+        // itself when it opens and settings is added later.
         overlayHost = org.fossify.home.dikciz.ui.overlay.UiOverlayHost(this)
+        overlayHost.translationZ = densityPixels(OVERLAY_HOST_Z_DP).toFloat()
         overlayHost.onStackChanged = { refreshSystemBackCallback() }
         val homeRoot =
             findViewById<FrameLayout>(R.id.dikciz_home_root)
@@ -3939,6 +3942,9 @@ class DikcizHomeActivity : Activity() {
         showCachedPage(configuration, selectedPage)
         refreshDock()
         scheduleNeighborPageCache()
+        // Last: a repaint registers the settings automation
+        // views again, after the clear above.
+        settingsHostHolder?.applyPalette()
     }
 
     /**
@@ -4800,12 +4806,30 @@ class DikcizHomeActivity : Activity() {
         )
         // The app list was inflated with the layout, before this.
         if (::appDrawer.isInitialized) appDrawer.applyPalette()
+        syncSystemBarAppearance()
         // Dock pills, glyphs and labels are cached by shortcut
         // list, which a palette change leaves as it was.
         if (paletteChanged && renderedChromeShortcuts != null) {
             renderedChromeShortcuts = null
             configureLauncherControl()
         }
+    }
+
+    /**
+     * Dark system-bar icons while the app list or settings puts
+     * a light page behind the bars. Home keeps light icons: the
+     * wallpaper is behind the bars there.
+     */
+    internal fun syncSystemBarAppearance() {
+        val pageOpen = (::appDrawer.isInitialized && appDrawer.isOpen) ||
+            settingsHostHolder?.isOpen == true
+        val light = pageOpen && !org.fossify.home.dikciz.ui.UiTheme.current.dark
+        androidx.core.view.WindowCompat
+            .getInsetsController(window, window.decorView)
+            .apply {
+                isAppearanceLightStatusBars = light
+                isAppearanceLightNavigationBars = light
+            }
     }
 
     private fun resolveActiveTheme(configuration: HomeConfiguration): DikcizTheme? {
@@ -11346,6 +11370,7 @@ class DikcizHomeActivity : Activity() {
         launcherContent.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         launcherContent.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
         appDrawer.open(applications)
+        syncSystemBarAppearance()
         refreshSystemBackCallback()
         registerAppDrawerAutomationViews()
         dikcizLogger.info(
@@ -11364,6 +11389,7 @@ class DikcizHomeActivity : Activity() {
         }
         DikcizAutomationUiSuppression.clearTypedQuery()
         appDrawer.close()
+        syncSystemBarAppearance()
         registerDrawerSuggestionAutomationViews()
         launcherContent.importantForAccessibility = homeAccessibilityBeforeDrawer
         launcherContent.descendantFocusability = homeFocusBeforeDrawer
@@ -14190,6 +14216,9 @@ class DikcizHomeActivity : Activity() {
         const val NEXT_CELL_EDGE = 1
         const val EMPTY_PAGE_VIEWPORT_SIZE = 0
         const val EMPTY_PAGE_MINIMUM_HEIGHT_DP = 240
+        // Above the lifted drag preview (16dp). The host has no
+        // background, so it casts no shadow.
+        const val OVERLAY_HOST_Z_DP = 24
         const val EMPTY_PROVIDER_AUTOMATION_PATH = ""
         const val INITIAL_PROVIDER_AUTOMATION_RENDER_TOKEN = 0L
         const val PROVIDER_AUTOMATION_RENDER_TOKEN_INCREMENT = 1L
