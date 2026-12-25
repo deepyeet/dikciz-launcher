@@ -19,6 +19,11 @@ import org.fossify.home.dikciz.ui.uiSurfaceDrawable
  * Kit sheet (plan 1.7): from below, handle, follows the
  * finger (host drag), at most 75% height, then scrolls.
  * Width at most 640dp.
+ *
+ * The card has no horizontal padding: the title brings its
+ * own 16dp, rows bring theirs (as in the menu), and a
+ * caller wraps any other content in 16dp itself. The host
+ * adds the system bar to the bottom padding.
  */
 internal object UiSheet {
     fun show(
@@ -48,8 +53,12 @@ internal object UiSheet {
                 }
             elevation = uiDp(UiSize.ELEVATION_MENU_DP).toFloat()
             isClickable = true
-            val horizontal = uiDp(UiSize.SCREEN_MARGIN_DP)
-            setPadding(horizontal, uiDp(UiSize.spacingDp[2]), horizontal, uiDp(UiSize.spacingDp[4]))
+            setPadding(
+                0,
+                uiDp(UiSize.spacingDp[2]),
+                0,
+                uiDp(UiSize.SCREEN_MARGIN_DP),
+            )
             layoutParams = android.widget.FrameLayout.LayoutParams(
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
                 android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -59,7 +68,7 @@ internal object UiSheet {
         // Handle.
         card.addView(View(context).apply {
             background = uiSurfaceDrawable(
-                fill = palette.divider,
+                fill = palette.outline,
                 cornerDp = UiSize.CORNER_DIALOG_DP,
             )
             val width = uiDp(32)
@@ -80,6 +89,13 @@ internal object UiSheet {
                 )
                 maxLines = Int.MAX_VALUE
                 ellipsize = null
+                val horizontal = uiDp(UiSize.SCREEN_MARGIN_DP)
+                setPadding(
+                    horizontal,
+                    0,
+                    horizontal,
+                    uiDp(UiSize.spacingDp[1]),
+                )
             })
         }
         val maxHeight = (host.height *
@@ -97,11 +113,15 @@ internal object UiSheet {
  * Kit dialog (plan 1.7): only for questions that need an
  * answer. At most one filled button; the verb is on the
  * button; Close if nothing can be lost, Cancel if something
- * was entered. Width at most 560dp.
+ * was entered. The host sets the width: host width minus
+ * 32dp, at most 560dp.
  */
 internal data class UiDialogAction(
     val label: CharSequence,
     val kind: UiButtonKind = UiButtonKind.Text,
+    /** Close/Cancel: goes last when the actions stack. */
+    val dismisses: Boolean =
+        label.toString() == "Close" || label.toString() == "Cancel",
     val onClick: () -> Unit = {},
 )
 
@@ -131,20 +151,6 @@ internal object UiDialog {
             isClickable = true
             val padding = uiDp(UiSize.spacingDp[4])
             setPadding(padding, padding, padding, padding)
-            minimumWidth = uiDp(280)
-            val maxWidth = uiDp(UiSize.DIALOG_MAX_WIDTH_DP)
-            val available = host.width - uiDp(UiSize.spacingDp[5])
-            if (available in 1 until maxWidth) {
-                layoutParams = android.widget.FrameLayout.LayoutParams(
-                    available,
-                    android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
-                )
-            } else if (host.width > 0) {
-                layoutParams = android.widget.FrameLayout.LayoutParams(
-                    maxWidth,
-                    android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
-                )
-            }
         }
         card.addView(TextView(context).apply {
             text = title
@@ -187,15 +193,22 @@ internal object UiDialog {
                     UiSize.DIALOG_MAX_HEIGHT_FRACTION).toInt(),
             )
             scroll.addView(column)
-            card.addView(scroll)
+            // Weighted: the scroll gives way, never the
+            // (possibly stacked) actions below it.
+            card.addView(
+                scroll,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    1f,
+                ),
+            )
         }
-        val actionRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+        val actionRow = UiDialogActionRow(context).apply {
             setPadding(0, uiDp(UiSize.spacingDp[4]), 0, 0)
         }
         actions.forEach { action ->
-            actionRow.addView(
+            actionRow.addAction(
                 UiButton.create(
                     context,
                     action.label,
@@ -204,12 +217,8 @@ internal object UiDialog {
                         entryRef()?.let { host.dismiss(it) }
                         action.onClick()
                     },
-                ).apply {
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
-                    ).apply { marginStart = uiDp(UiSize.spacingDp[2]) }
-                },
+                ),
+                action.dismisses,
             )
         }
         card.addView(actionRow)
@@ -276,12 +285,25 @@ internal object UiMessage {
             background = uiSurfaceDrawable(
                 fill = palette.surfaceRaised,
                 cornerDp = UiSize.CORNER_CARD_DP,
+                stroke = palette.divider,
             )
             elevation = uiDp(UiSize.ELEVATION_MENU_DP).toFloat()
             isClickable = true
-            val horizontal = uiDp(UiSize.SCREEN_MARGIN_DP)
-            val vertical = uiDp(UiSize.spacingDp[2])
-            setPadding(horizontal, vertical, horizontal, vertical)
+            minimumHeight = uiDp(UiSize.TOUCH_TARGET_DP)
+            val start = uiDp(UiSize.SCREEN_MARGIN_DP)
+            if (actionLabel != null && onAction != null) {
+                // The 48dp action makes the height.
+                val vertical = uiDp(UiSize.spacingDp[0])
+                setPaddingRelative(
+                    start,
+                    vertical,
+                    uiDp(UiSize.spacingDp[1]),
+                    vertical,
+                )
+            } else {
+                val vertical = uiDp(UiSize.spacingDp[2])
+                setPaddingRelative(start, vertical, start, vertical)
+            }
         }
         card.addView(TextView(context).apply {
             this.text = text
@@ -304,7 +326,19 @@ internal object UiMessage {
                         host.dismiss(entry)
                         onAction()
                     },
-                ),
+                ).apply {
+                    val minimum = uiDp(UiSize.TOUCH_TARGET_DP)
+                    minWidth = minimum
+                    minimumWidth = minimum
+                    val horizontal = uiDp(UiSize.spacingDp[2])
+                    setPaddingRelative(
+                        horizontal,
+                        paddingTop,
+                        horizontal,
+                        paddingBottom,
+                    )
+                    setTextColor(palette.accent)
+                },
             )
         }
         entry = host.showMessage(card, text.toString(), timeoutMs)

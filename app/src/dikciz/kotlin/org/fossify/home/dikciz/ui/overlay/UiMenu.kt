@@ -87,6 +87,7 @@ internal class UiMenu(private val context: Context) {
             background = uiSurfaceDrawable(
                 fill = palette.surfaceRaised,
                 cornerDp = UiSize.CORNER_MENU_DP,
+                stroke = palette.divider,
             )
             elevation = uiDp(UiSize.ELEVATION_MENU_DP).toFloat()
             val vertical = uiDp(UiSize.spacingDp[1])

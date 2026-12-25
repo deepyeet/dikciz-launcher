@@ -8,8 +8,8 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowInsets
 import android.widget.FrameLayout
+import androidx.core.view.WindowInsetsCompat
 import org.fossify.home.dikciz.ui.UiMotion
 import org.fossify.home.dikciz.ui.UiSize
 import org.fossify.home.dikciz.ui.UiTheme
@@ -49,6 +49,12 @@ internal enum class UiOverlayKind {
  * Dimming: menu 0% (only a shadow), sheet and dialog 40%
  * light, 60% dark.
  *
+ * Width and place: a dialog is the host width minus 32dp,
+ * at most 560dp, centred. A message lies above every other
+ * element and never covers a sheet's choices: with only a
+ * sheet up its lower edge is 8dp above the sheet, else 16dp
+ * above the keyboard or the bottom system bar.
+ *
  * Flagged for independent review (Sonnet-class unit).
  */
 internal class UiOverlayHost(context: Context) : FrameLayout(context) {
@@ -76,6 +82,9 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
 
         /** Message timeout, removed on dismiss. */
         var timeout: Runnable? = null
+
+        /** Sheet bottom padding without the system bar. */
+        var basePaddingBottom: Int = 0
     }
 
     private class QueuedDialog(
@@ -88,6 +97,8 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
     private val stack = mutableListOf<Entry>()
     private val dialogQueue = ArrayDeque<QueuedDialog>()
     private var imeBottomPx: Int = 0
+    private var systemTopPx: Int = 0
+    private var systemBottomPx: Int = 0
     private var hostFullHeightPx: Int = 0
     private val blockedSiblingStates = mutableMapOf<View, Int>()
 
@@ -110,16 +121,10 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
         isClickable = false
         isFocusable = false
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        setOnApplyWindowInsetsListener { _, insets ->
-            imeBottomPx = if (Build.VERSION.SDK_INT >=
-                Build.VERSION_CODES.R
-            ) {
-                insets.getInsets(WindowInsets.Type.ime()).bottom
-            } else {
-                @Suppress("DEPRECATION")
-                insets.systemWindowInsetBottom
-            }
-            setImeBottomPx(imeBottomPx)
+        setOnApplyWindowInsetsListener { view, insets ->
+            applyWindowInsets(
+                WindowInsetsCompat.toWindowInsetsCompat(insets, view),
+            )
             insets
         }
     }
@@ -197,7 +202,10 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
             )
             return null
         }
-        val container = container(scrimAlpha = scrimAlpha())
+        val container = container(
+            scrimAlpha = scrimAlpha(),
+            view = DialogContainer(context),
+        )
         val params = LayoutParams(
             LayoutParams.WRAP_CONTENT,
             LayoutParams.WRAP_CONTENT,
@@ -230,7 +238,7 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
             LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
         ).apply {
-            bottomMargin = uiDp(UiSize.spacingDp[4])
+            // The bottom margin is set by placeMessage().
             marginStart = uiDp(UiSize.SCREEN_MARGIN_DP)
             marginEnd = uiDp(UiSize.SCREEN_MARGIN_DP)
         }
@@ -265,6 +273,8 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
         disableTree(entry.card)
         entry.container.setOnClickListener(null)
         entry.container.setOnTouchListener { _, _ -> true }
+        // A message above a closing sheet moves down.
+        requestLayout()
         val finish = {
             removeView(entry.container)
             entry.onDismiss()
@@ -397,8 +407,38 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
     private fun scrimAlpha(): Int =
         if (UiTheme.current.dark) SCRIM_DARK else SCRIM_LIGHT
 
-    private fun container(scrimAlpha: Int): FrameLayout =
-        FrameLayout(context).apply {
+    /**
+     * The dialog width follows the host, not the text, and
+     * is recomputed on rotation and split screen.
+     */
+    private inner class DialogContainer(
+        context: Context,
+    ) : FrameLayout(context) {
+        override fun onMeasure(
+            widthMeasureSpec: Int,
+            heightMeasureSpec: Int,
+        ) {
+            val card = getChildAt(0)
+            if (card != null && MeasureSpec.getMode(widthMeasureSpec) !=
+                MeasureSpec.UNSPECIFIED
+            ) {
+                val available = MeasureSpec.getSize(widthMeasureSpec) -
+                    paddingLeft - paddingRight -
+                    2 * uiDp(UiSize.SCREEN_MARGIN_DP)
+                card.layoutParams.width = minOf(
+                    available,
+                    uiDp(UiSize.DIALOG_MAX_WIDTH_DP),
+                ).coerceAtLeast(0)
+            }
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
+    }
+
+    private fun container(
+        scrimAlpha: Int,
+        view: FrameLayout = FrameLayout(context),
+    ): FrameLayout =
+        view.apply {
             layoutParams = LayoutParams(
                 LayoutParams.MATCH_PARENT,
                 LayoutParams.MATCH_PARENT,
@@ -443,8 +483,15 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
                 if (view === container) dismiss(entry)
             }
         }
+        if (kind == UiOverlayKind.Sheet) {
+            entry.basePaddingBottom = card.paddingBottom
+        }
         stack += entry
         addView(container)
+        // A message stays on top of whatever opens after it,
+        // or its Undo would be lost under the scrim.
+        stack.filter { it.kind == UiOverlayKind.Message }
+            .forEach { it.container.bringToFront() }
         refreshAccessibility()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             card.accessibilityPaneTitle = name
@@ -462,7 +509,7 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
             }
         }
         animateIn(card, kind)
-        applyImeInset()
+        applyInsets()
         onStackChanged?.invoke()
         return entry
     }
@@ -623,32 +670,108 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
     }
 
     /**
-     * IME bottom inset from the activity root. The host's
-     * own inset listener may never fire: fitsSystemWindows
-     * siblings consume insets before dispatch reaches this
-     * host, so the activity forwards from the root.
+     * System bar and keyboard insets from the activity root.
+     * The host's own inset listener may never fire:
+     * fitsSystemWindows siblings consume insets before
+     * dispatch reaches this host, so the activity forwards
+     * from the root.
      */
-    fun setImeBottomPx(px: Int) {
-        if (px == 0 && height > 0) hostFullHeightPx = height
-        imeBottomPx = px
-        applyImeInset()
+    fun applyWindowInsets(insets: WindowInsetsCompat) {
+        val bars = insets.getInsets(
+            WindowInsetsCompat.Type.systemBars(),
+        )
+        systemTopPx = bars.top
+        systemBottomPx = bars.bottom
+        val ime = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+        if (ime == 0 && height > 0) hostFullHeightPx = height
+        imeBottomPx = ime
+        applyInsets()
     }
 
-    private fun applyImeInset() {
-        // A field must stay visible above the keyboard: lift
-        // dialog/sheet cards by the IME inset. If the window
-        // already resized for the keyboard, the host shrank
-        // by that much and padding would double-count it.
+    // A field must stay visible above the keyboard: lift
+    // dialog/sheet cards by the IME inset. If the window
+    // already resized for the keyboard, the host shrank
+    // by that much and padding would double-count it.
+    private fun keyboardLiftPx(): Int {
         val shrunkBy = (hostFullHeightPx - height)
             .coerceAtLeast(0)
-        val lift = (imeBottomPx - shrunkBy).coerceAtLeast(0)
+        return (imeBottomPx - shrunkBy).coerceAtLeast(0)
+    }
+
+    private fun applyInsets() {
+        val lift = keyboardLiftPx()
+        // The keyboard covers the bottom system bar.
+        val barUnderSheet = if (imeBottomPx > 0) 0 else systemBottomPx
         stack.forEach { entry ->
             if (entry.kind == UiOverlayKind.Dialog ||
                 entry.kind == UiOverlayKind.Sheet
             ) {
                 entry.container.setPadding(0, 0, 0, lift)
             }
+            if (entry.kind == UiOverlayKind.Sheet) {
+                val card = entry.card
+                card.setPadding(
+                    card.paddingLeft,
+                    card.paddingTop,
+                    card.paddingRight,
+                    entry.basePaddingBottom + barUnderSheet,
+                )
+            }
         }
+        requestLayout()
+    }
+
+    override fun onLayout(
+        changed: Boolean,
+        left: Int,
+        top: Int,
+        right: Int,
+        bottom: Int,
+    ) {
+        super.onLayout(changed, left, top, right, bottom)
+        placeMessage()
+    }
+
+    /**
+     * Runs inside every layout pass, so stack, inset and
+     * sheet height changes all move the message. The margin
+     * is kept in the params for a fading message.
+     */
+    private fun placeMessage() {
+        val card = stack.lastOrNull {
+            it.kind == UiOverlayKind.Message
+        }?.card ?: return
+        val margin = messageBottomMarginPx(card.height)
+        (card.layoutParams as LayoutParams).bottomMargin = margin
+        val cardBottom = height - margin
+        card.layout(
+            card.left,
+            cardBottom - card.height,
+            card.right,
+            cardBottom,
+        )
+    }
+
+    private fun messageBottomMarginPx(messageHeight: Int): Int {
+        val inset = if (imeBottomPx > 0) {
+            keyboardLiftPx()
+        } else {
+            systemBottomPx
+        }
+        val aboveBottom = inset + uiDp(UiSize.SCREEN_MARGIN_DP)
+        val modals = stack.filter { it.modal }
+        if (modals.isEmpty() ||
+            modals.any { it.kind != UiOverlayKind.Sheet }
+        ) {
+            return aboveBottom
+        }
+        // Only a sheet is up: sit on its upper edge, but
+        // stay on screen if the sheet fills it.
+        val aboveSheet = height - modals.last().card.top +
+            uiDp(UiSize.spacingDp[1])
+        return aboveSheet
+            .coerceAtMost(height - systemTopPx - messageHeight)
+            .coerceAtLeast(aboveBottom)
     }
 
     private fun disableTree(view: View) {
@@ -694,14 +817,14 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
      * While a modal element is up, what lies below cannot be
      * reached by TalkBack: host siblings and lower overlay
      * entries are hidden; only the topmost modal entry (and
-     * any message above it) stays reachable. Sibling states
+     * any message, drawn on top) stays reachable. Sibling states
      * are saved and restored, never flattened to AUTO.
      */
     private fun refreshAccessibility() {
         val topModalIndex = stack.indexOfLast { it.modal }
         stack.forEachIndexed { index, entry ->
             entry.container.importantForAccessibility =
-                if (topModalIndex >= 0 && index < topModalIndex) {
+                if (entry.modal && index < topModalIndex) {
                     IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
                 } else {
                     IMPORTANT_FOR_ACCESSIBILITY_AUTO

@@ -2362,18 +2362,13 @@ class DikcizHomeActivity : Activity() {
                 FrameLayout.LayoutParams.MATCH_PARENT,
             ),
         )
-        // Forward the IME inset from the root: fitsSystemWindows
+        // Forward the insets from the root: fitsSystemWindows
         // siblings consume insets before dispatch reaches the
         // overlay host, so its own listener may never fire.
         // Returning the insets unconsumed keeps child dispatch.
         androidx.core.view.ViewCompat
             .setOnApplyWindowInsetsListener(homeRoot) { _, insets ->
-                overlayHost.setImeBottomPx(
-                    insets.getInsets(
-                        androidx.core.view.WindowInsetsCompat
-                            .Type.ime(),
-                    ).bottom,
-                )
+                overlayHost.applyWindowInsets(insets)
                 insets
             }
         bottomChromeRow = findViewById(R.id.dikciz_bottom_chrome_row)
