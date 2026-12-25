@@ -693,7 +693,7 @@ internal object UiScenes {
             .setPositiveButton("OK", null)
             .setNegativeButton("Cancel", null)
             .create()
-        dialog.show()
+        dialog.create()
         DikcizDialogs.style(dialog)
         val decor = dialog.window?.decorView
         if (decor != null) {
