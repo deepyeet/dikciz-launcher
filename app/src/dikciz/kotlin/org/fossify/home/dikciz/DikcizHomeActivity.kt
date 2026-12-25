@@ -198,6 +198,8 @@ class DikcizHomeActivity : Activity() {
     internal val registeredCategorySemanticIDs = mutableSetOf<String>()
     internal lateinit var horizontalPageIndicator: DikcizPageIndicatorView
     internal lateinit var launcherContent: LinearLayout
+    // PL-1.6: the one floating layer inside the Home window.
+    internal lateinit var overlayHost: org.fossify.home.dikciz.ui.overlay.UiOverlayHost
     private lateinit var pageArea: FrameLayout
     private lateinit var pageAreaRow: LinearLayout
     private var drawerPreviousFocus: View? = null
@@ -1010,6 +1012,9 @@ class DikcizHomeActivity : Activity() {
      */
     override fun onConfigurationChanged(newConfig: AndroidConfiguration) {
         super.onConfigurationChanged(newConfig)
+        // PL-1.6: rotation/split closes menus and messages;
+        // a dialog with input stays and keeps the input.
+        if (::overlayHost.isInitialized) overlayHost.onHostPause()
         val changeMask = lastKnownConfiguration?.diff(newConfig) ?: 0
         lastKnownConfiguration = AndroidConfiguration(newConfig)
         val hasActiveInteraction = dragState.activeWidgetEdit != null ||
@@ -1265,6 +1270,8 @@ class DikcizHomeActivity : Activity() {
 
     override fun onPause() {
         isActivityResumed = false
+        // PL-1.6: menus/messages close on pause; input dialogs stay.
+        if (::overlayHost.isInitialized) overlayHost.onHostPause()
         // AG-W: last starts before the process ends are
         // written when the launcher goes to background.
         runCatching {
@@ -2252,6 +2259,10 @@ class DikcizHomeActivity : Activity() {
     }
 
     private fun handleLauncherBack(): Boolean {
+        // PL-1.6: the floating layer owns Back first.
+        if (::overlayHost.isInitialized && overlayHost.handleBack()) {
+            return true
+        }
         if (settingsHostHolder?.back() == true) return true
         if (appDrawer.isOpen) {
             closeAppDrawer()
@@ -2327,11 +2338,43 @@ class DikcizHomeActivity : Activity() {
         // via closeAppDrawer) in one press instead of the IME
         // consuming the first press; at root, default priority
         // leaves IME/dialog Back behaviour untouched.
-        val overlay = settingsHostHolder?.isOpen == true || appDrawer.isOpen ||
+        val overlay = (::overlayHost.isInitialized && !overlayHost.isEmpty) ||
+            settingsHostHolder?.isOpen == true || appDrawer.isOpen ||
             categoriesWidgetViews.values.any {
                 it.isExpanded && it.isShown
             }
-        val callback = OnBackInvokedCallback { handleLauncherBack() }
+        // PL-1.6 predictive Back (API 34+): the top overlay
+        // shrinks with the finger and returns if let go early.
+        val callback: OnBackInvokedCallback =
+            if (Build.VERSION.SDK_INT >=
+                Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+            ) {
+                object : android.window.OnBackAnimationCallback {
+                    override fun onBackStarted(
+                        event: android.window.BackEvent,
+                    ) = Unit
+
+                    override fun onBackProgressed(
+                        event: android.window.BackEvent,
+                    ) {
+                        if (::overlayHost.isInitialized) {
+                            overlayHost.setBackProgress(event.progress)
+                        }
+                    }
+
+                    override fun onBackCancelled() {
+                        if (::overlayHost.isInitialized) {
+                            overlayHost.cancelBackProgress()
+                        }
+                    }
+
+                    override fun onBackInvoked() {
+                        handleLauncherBack()
+                    }
+                }
+            } else {
+                OnBackInvokedCallback { handleLauncherBack() }
+            }
         systemBackCallback = callback
         onBackInvokedDispatcher.registerOnBackInvokedCallback(
             if (overlay) {
@@ -2344,6 +2387,16 @@ class DikcizHomeActivity : Activity() {
     }
 
     private fun bindViews() {
+        // PL-1.6 overlay host sits above content and drawer.
+        overlayHost = org.fossify.home.dikciz.ui.overlay.UiOverlayHost(this)
+        overlayHost.onStackChanged = { refreshSystemBackCallback() }
+        findViewById<FrameLayout>(R.id.dikciz_home_root).addView(
+            overlayHost,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            ),
+        )
         bottomChromeRow = findViewById(R.id.dikciz_bottom_chrome_row)
         bindTopSearchBar()
         dockView = findViewById(R.id.dikciz_dock)

@@ -1,0 +1,327 @@
+package org.fossify.home.dikciz.ui.overlay
+
+import android.content.Context
+import android.view.Gravity
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import org.fossify.home.dikciz.ui.UiButton
+import org.fossify.home.dikciz.ui.UiButtonKind
+import org.fossify.home.dikciz.ui.UiSize
+import org.fossify.home.dikciz.ui.UiTheme
+import org.fossify.home.dikciz.ui.UiTypeRole
+import org.fossify.home.dikciz.ui.applyUiType
+import org.fossify.home.dikciz.ui.uiDp
+import org.fossify.home.dikciz.ui.uiSurfaceDrawable
+
+/**
+ * Kit sheet (plan 1.7): from below, handle, follows the
+ * finger (host drag), at most 75% height, then scrolls.
+ * Width at most 640dp.
+ */
+internal object UiSheet {
+    fun show(
+        host: UiOverlayHost,
+        title: CharSequence?,
+        content: View,
+        onDismiss: () -> Unit = {},
+    ): UiOverlayHost.Entry {
+        val context = host.context
+        val palette = UiTheme.current
+        val card = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = uiSurfaceDrawable(
+                fill = palette.surfaceRaised,
+                cornerDp = UiSize.CORNER_DIALOG_DP,
+            )
+            elevation = uiDp(UiSize.ELEVATION_MENU_DP).toFloat()
+            isClickable = true
+            val horizontal = uiDp(UiSize.SCREEN_MARGIN_DP)
+            setPadding(horizontal, uiDp(UiSize.spacingDp[2]), horizontal, uiDp(UiSize.spacingDp[4]))
+            layoutParams = android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+            )
+            minimumWidth = 0
+        }
+        // Handle.
+        card.addView(View(context).apply {
+            background = uiSurfaceDrawable(
+                fill = palette.divider,
+                cornerDp = UiSize.CORNER_DIALOG_DP,
+            )
+            val width = uiDp(32)
+            val height = uiDp(4)
+            layoutParams = LinearLayout.LayoutParams(width, height)
+                .apply {
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    bottomMargin = uiDp(UiSize.spacingDp[3])
+                }
+            contentDescription = "Drag down to close"
+        })
+        if (title != null) {
+            card.addView(TextView(context).apply {
+                text = title
+                applyUiType(
+                    UiTypeRole.DialogTitle,
+                    color = palette.onSurface,
+                )
+                maxLines = Int.MAX_VALUE
+                ellipsize = null
+            })
+        }
+        val maxHeight = (host.height *
+            UiSize.SHEET_MAX_HEIGHT_FRACTION).toInt()
+        val scroll = CappedScrollView(context, maxHeight)
+        (content.parent as? android.view.ViewGroup)?.removeView(content)
+        scroll.addView(content)
+        card.addView(scroll)
+        return host.showSheet(card, title?.toString() ?: "Sheet", onDismiss)
+    }
+
+}
+
+/**
+ * Kit dialog (plan 1.7): only for questions that need an
+ * answer. At most one filled button; the verb is on the
+ * button; Close if nothing can be lost, Cancel if something
+ * was entered. Width at most 560dp.
+ */
+internal data class UiDialogAction(
+    val label: CharSequence,
+    val kind: UiButtonKind = UiButtonKind.Text,
+    val onClick: () -> Unit = {},
+)
+
+internal object UiDialog {
+    fun show(
+        host: UiOverlayHost,
+        title: CharSequence,
+        message: CharSequence? = null,
+        content: View? = null,
+        actions: List<UiDialogAction>,
+        cancellable: Boolean = true,
+        onDismiss: () -> Unit = {},
+    ): UiOverlayHost.Entry? {
+        require(actions.count { it.kind == UiButtonKind.Filled } <= 1) {
+            "a dialog has at most one filled button"
+        }
+        val context = host.context
+        val palette = UiTheme.current
+        lateinit var entryRef: () -> UiOverlayHost.Entry?
+        val card = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = uiSurfaceDrawable(
+                fill = palette.surfaceRaised,
+                cornerDp = UiSize.CORNER_DIALOG_DP,
+            )
+            elevation = uiDp(UiSize.ELEVATION_MENU_DP).toFloat()
+            isClickable = true
+            val padding = uiDp(UiSize.spacingDp[4])
+            setPadding(padding, padding, padding, padding)
+            minimumWidth = uiDp(280)
+            val maxWidth = uiDp(UiSize.DIALOG_MAX_WIDTH_DP)
+            val available = host.width - uiDp(UiSize.spacingDp[5])
+            if (available in 1 until maxWidth) {
+                layoutParams = android.widget.FrameLayout.LayoutParams(
+                    available,
+                    android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                )
+            } else if (host.width > 0) {
+                layoutParams = android.widget.FrameLayout.LayoutParams(
+                    maxWidth,
+                    android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                )
+            }
+        }
+        card.addView(TextView(context).apply {
+            text = title
+            applyUiType(
+                UiTypeRole.DialogTitle,
+                color = palette.onSurface,
+            )
+            maxLines = Int.MAX_VALUE
+            ellipsize = null
+        })
+        if (message != null) {
+            card.addView(TextView(context).apply {
+                text = message
+                applyUiType(
+                    UiTypeRole.Body,
+                    color = palette.onSurfaceMuted,
+                )
+                maxLines = Int.MAX_VALUE
+                ellipsize = null
+                setPadding(0, uiDp(UiSize.spacingDp[2]), 0, 0)
+            })
+        }
+        if (content != null) {
+            (content.parent as? android.view.ViewGroup)
+                ?.removeView(content)
+            val scroll = ScrollView(context)
+            scroll.addView(content)
+            card.addView(scroll)
+        }
+        val actionRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            setPadding(0, uiDp(UiSize.spacingDp[4]), 0, 0)
+        }
+        actions.forEach { action ->
+            actionRow.addView(
+                UiButton.create(
+                    context,
+                    action.label,
+                    action.kind,
+                    onClick = {
+                        entryRef()?.let { host.dismiss(it) }
+                        action.onClick()
+                    },
+                ).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                    ).apply { marginStart = uiDp(UiSize.spacingDp[2]) }
+                },
+            )
+        }
+        card.addView(actionRow)
+        var shown: UiOverlayHost.Entry? = null
+        entryRef = { shown }
+        shown = host.showDialog(
+            card,
+            title.toString(),
+            cancellable = cancellable,
+            onDismiss = onDismiss,
+        )
+        return shown
+    }
+
+    /** Confirmation with the verb on the button (P-8). */
+    fun confirm(
+        host: UiOverlayHost,
+        title: CharSequence,
+        message: CharSequence,
+        confirmLabel: CharSequence,
+        destructive: Boolean = false,
+        hasInput: Boolean = false,
+        onConfirm: () -> Unit,
+    ): UiOverlayHost.Entry? = show(
+        host = host,
+        title = title,
+        message = message,
+        actions = listOf(
+            UiDialogAction(
+                label = if (hasInput) "Cancel" else "Close",
+            ),
+            UiDialogAction(
+                label = confirmLabel,
+                kind = if (destructive) {
+                    UiButtonKind.Delete
+                } else {
+                    UiButtonKind.Filled
+                },
+                onClick = onConfirm,
+            ),
+        ),
+    )
+}
+
+/**
+ * Kit message (plan 1.7): at the bottom, one at a time,
+ * with Undo if Undo is possible, read out by TalkBack.
+ * Replaces toasts inside the Home window.
+ */
+internal object UiMessage {
+    fun show(
+        host: UiOverlayHost,
+        text: CharSequence,
+        actionLabel: CharSequence? = null,
+        onAction: (() -> Unit)? = null,
+        timeoutMs: Long = UiOverlayHost.MESSAGE_TIMEOUT_MS,
+    ): UiOverlayHost.Entry {
+        val context = host.context
+        val palette = UiTheme.current
+        lateinit var entry: UiOverlayHost.Entry
+        val card = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = uiSurfaceDrawable(
+                fill = palette.surfaceRaised,
+                cornerDp = UiSize.CORNER_CARD_DP,
+            )
+            elevation = uiDp(UiSize.ELEVATION_MENU_DP).toFloat()
+            isClickable = true
+            val horizontal = uiDp(UiSize.SCREEN_MARGIN_DP)
+            val vertical = uiDp(UiSize.spacingDp[2])
+            setPadding(horizontal, vertical, horizontal, vertical)
+        }
+        card.addView(TextView(context).apply {
+            this.text = text
+            applyUiType(UiTypeRole.Body, color = palette.onSurface)
+            maxLines = Int.MAX_VALUE
+            ellipsize = null
+            layoutParams = LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f,
+            )
+        })
+        if (actionLabel != null && onAction != null) {
+            card.addView(
+                UiButton.create(
+                    context,
+                    actionLabel,
+                    UiButtonKind.Text,
+                    onClick = {
+                        host.dismiss(entry)
+                        onAction()
+                    },
+                ),
+            )
+        }
+        entry = host.showMessage(card, text.toString(), timeoutMs)
+        return entry
+    }
+
+    fun showUndo(
+        host: UiOverlayHost,
+        text: CharSequence,
+        onUndo: () -> Unit,
+    ): UiOverlayHost.Entry = show(
+        host = host,
+        text = text,
+        actionLabel = "Undo",
+        onAction = onUndo,
+        timeoutMs = UNDO_TIMEOUT_MS,
+    )
+
+    private const val UNDO_TIMEOUT_MS = 6_000L
+}
+
+
+/** Scroll view capped at a maximum height (sheet 75%). */
+internal class CappedScrollView(
+    context: Context,
+    private val maxHeightPx: Int,
+) : ScrollView(context) {
+    override fun onMeasure(
+        widthMeasureSpec: Int,
+        heightMeasureSpec: Int,
+    ) {
+        val capped = if (maxHeightPx > 0) {
+            MeasureSpec.makeMeasureSpec(
+                minOf(
+                    MeasureSpec.getSize(heightMeasureSpec)
+                        .takeIf { it > 0 } ?: maxHeightPx,
+                    maxHeightPx,
+                ),
+                MeasureSpec.AT_MOST,
+            )
+        } else {
+            heightMeasureSpec
+        }
+        super.onMeasure(widthMeasureSpec, capped)
+    }
+}
