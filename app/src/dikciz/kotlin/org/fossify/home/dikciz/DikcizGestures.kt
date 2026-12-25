@@ -566,7 +566,9 @@ internal object DikcizGesturePrecedence {
      * (frequent-apps letter pad) is the widget's outright.
      *
      * Swipe-up (PL-4.3 table, first match):
-     * 1. Dock/taskbar or the lowest 140dp: the app list.
+     * 1. Dock/taskbar or the lowest 140dp: the app list, unless
+     *    the owner set swipe-up: another action runs and `none`
+     *    does nothing there too.
      * 2. Scrollable content that can still scroll up scrolls
      *    (edge-strip starts excluded). Agent cards and chrome
      *    above the bottom band keep their own touches.
@@ -674,7 +676,17 @@ internal object DikcizGesturePrecedence {
         }
         val appList =
             DikcizGestureDecision.Fire(DikcizGestureAction.OPEN_DRAWER)
-        if (context.startOnDock || context.startInBottomZone) return appList
+        val assigned = configuration.mappings[DikcizGesture.SwipeUp]
+        val kind = assigned?.action?.kind
+        if (context.startOnDock || context.startInBottomZone) {
+            // The owner's setting wins; unset means the app list.
+            return when {
+                assigned == null -> appList
+                kind == DikcizGestureActionKind.None ->
+                    DikcizGestureDecision.Ignore("unmapped")
+                else -> DikcizGestureDecision.Fire(assigned.action)
+            }
+        }
         if (context.startOnCards) {
             return DikcizGestureDecision.Ignore("agent_cards")
         }
@@ -687,8 +699,6 @@ internal object DikcizGesturePrecedence {
         ) {
             return DikcizGestureDecision.Ignore("widget_scroll")
         }
-        val assigned = configuration.mappings[DikcizGesture.SwipeUp]
-        val kind = assigned?.action?.kind
         val assignedAction = assigned != null &&
             kind != DikcizGestureActionKind.None &&
             (kind != DikcizGestureActionKind.OpenDrawer || !assigned.edgeOnly)

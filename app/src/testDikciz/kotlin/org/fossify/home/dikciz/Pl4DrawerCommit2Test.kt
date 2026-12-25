@@ -136,15 +136,8 @@ class Pl4DrawerCommit2Test {
             hasPageBelow = true,
         )
         // 1. Dock or bottom 140dp: the app list, over everything below.
-        assertEquals(appList, swipeUp(full.copy(startOnDock = true), search))
-        assertEquals(appList, swipeUp(full.copy(startInBottomZone = true), search))
-        assertEquals(
-            appList,
-            swipeUp(
-                DikcizGestureContext(startInBottomZone = true),
-                mapping(DikcizGestureActionKind.None),
-            ),
-        )
+        assertEquals(appList, swipeUp(full.copy(startOnDock = true)))
+        assertEquals(appList, swipeUp(full.copy(startInBottomZone = true)))
         // 2. Content that can still scroll up scrolls, mapping or not.
         for (configuration in listOf(DikcizGesturesConfiguration(), search)) {
             assertTrue(swipeUp(full, configuration) is DikcizGestureDecision.Ignore)
@@ -187,6 +180,60 @@ class Pl4DrawerCommit2Test {
             swipeUp(DikcizGestureContext(), mapping(DikcizGestureActionKind.None))
                 is DikcizGestureDecision.Ignore,
         )
+    }
+
+    @Test
+    fun ownerSwipeUpSettingWinsInDockAndBottomZone() {
+        val search = mapping(DikcizGestureActionKind.OpenSearch)
+        val searchFires = DikcizGestureDecision.Fire(
+            DikcizGestureAction(DikcizGestureActionKind.OpenSearch),
+        )
+        val crowded = DikcizGestureContext(
+            startOnScrollableWidget = true,
+            widgetCanScrollDown = true,
+            hasPageBelow = true,
+        )
+        for (band in listOf(
+            crowded.copy(startOnDock = true),
+            crowded.copy(startInBottomZone = true),
+            DikcizGestureContext(startOnChrome = true, startInBottomZone = true),
+        )) {
+            // Unset: the app list.
+            assertEquals("$band", appList, swipeUp(band))
+            // Remapped: that action, whatever edgeOnly says.
+            assertEquals("$band", searchFires, swipeUp(band, search))
+            assertEquals(
+                "$band",
+                searchFires,
+                swipeUp(band, mapping(DikcizGestureActionKind.OpenSearch, false)),
+            )
+            // None: nothing, not even the page below.
+            assertTrue(
+                "$band",
+                swipeUp(band, mapping(DikcizGestureActionKind.None))
+                    is DikcizGestureDecision.Ignore,
+            )
+            // Explicitly the app list stays the app list.
+            assertEquals(
+                "$band",
+                appList,
+                swipeUp(band, mapping(DikcizGestureActionKind.OpenDrawer)),
+            )
+        }
+    }
+
+    @Test
+    fun remappedBottomZoneSwipeFiresInsteadOfDraggingTheList() {
+        val drag = RecordingDrag()
+        val detector = detector(
+            drag,
+            DikcizGestureContext(startInBottomZone = true),
+            configuration = mapping(DikcizGestureActionKind.OpenSearch),
+        )
+        detector.touch(MotionEvent.ACTION_DOWN, 300f, 1500f, 0)
+        detector.touch(MotionEvent.ACTION_MOVE, 300f, 1200f, 16)
+        detector.touch(MotionEvent.ACTION_UP, 300f, 1200f, 32)
+        assertEquals(listOf("fired"), drag.events)
     }
 
     @Test
@@ -244,9 +291,10 @@ class Pl4DrawerCommit2Test {
         drag: RecordingDrag,
         gestureContext: DikcizGestureContext,
         paged: MutableList<PageMoveDirection> = mutableListOf(),
+        configuration: DikcizGesturesConfiguration = DikcizGesturesConfiguration(),
     ) = DikcizHomeGestureDetector(
         context = context,
-        configuration = { DikcizGesturesConfiguration() },
+        configuration = { configuration },
         gestureContext = { _, _ -> gestureContext },
         onGesture = { _, _ -> drag.events.add("fired") },
         onPaging = { paged.add(it) },

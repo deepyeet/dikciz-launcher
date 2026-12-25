@@ -334,25 +334,19 @@ class DikcizDrawerSearchGestureTest {
                 ) is DikcizGestureDecision.Ignore,
             )
         }
-        // The dock and bottom band are the guaranteed way to the
-        // app list: a remap or "none" applies to the canvas only.
-        for (action in listOf(
-            DikcizGestureAction(DikcizGestureActionKind.OpenSearch),
-            DikcizGestureAction.NONE,
-        )) {
-            assertDrawer(
-                resolve(
-                    DikcizGesture.SwipeUp,
-                    DikcizGestureContext(startOnDock = true),
-                    DikcizGesturesConfiguration(
-                        mapOf(
-                            DikcizGesture.SwipeUp to
-                                DikcizGestureMapping(action),
-                        ),
-                    ),
-                ),
-            )
-        }
+        // The owner's swipe-up setting applies on the dock too.
+        fun onDock(action: DikcizGestureAction) = resolve(
+            DikcizGesture.SwipeUp,
+            DikcizGestureContext(startOnDock = true),
+            DikcizGesturesConfiguration(
+                mapOf(DikcizGesture.SwipeUp to DikcizGestureMapping(action)),
+            ),
+        )
+        val search = DikcizGestureAction(DikcizGestureActionKind.OpenSearch)
+        assertEquals(DikcizGestureDecision.Fire(search), onDock(search))
+        assertTrue(
+            onDock(DikcizGestureAction.NONE) is DikcizGestureDecision.Ignore,
+        )
     }
 
     @Test
