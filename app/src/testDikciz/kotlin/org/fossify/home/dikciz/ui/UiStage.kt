@@ -81,7 +81,7 @@ abstract class UiStageTest {
 }
 
 /** Invented apps for pictures (P-11): no real package, label or icon. */
-object UiFixtures {
+internal object UiFixtures {
     val labels: List<String> = listOf(
         "Aurora Notes", "Bistro Map", "Cobalt Mail", "Delta Photos",
         "Ember Music", "Fable Reader", "Glacier Files", "Harbor Bank",

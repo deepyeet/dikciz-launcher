@@ -42,7 +42,7 @@ import org.fossify.home.dikciz.ui.UiStageTest
  * probe answers for. Later units replace compositions with
  * their hosts and re-record.
  */
-object UiScenes {
+internal object UiScenes {
 
     val names: List<String> = listOf(
         "01-home-new", "02-home-packed", "03-home-widgets", "04-home-empty",
