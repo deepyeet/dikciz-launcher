@@ -1,6 +1,7 @@
 package org.fossify.home.dikciz.ui
 
 import android.graphics.Typeface
+import android.os.Build
 import android.util.TypedValue
 import android.widget.TextView
 import kotlin.math.roundToInt
@@ -10,8 +11,8 @@ import kotlin.math.roundToInt
  * the system font size without a cap; heights follow the
  * text, never the other way round. Settings and menus use
  * the system font; a theme font applies to app names and
- * widget text only, and a missing bold cut is drawn
- * artificially (fake bold).
+ * widget text only. Weights use real font cuts; bold is
+ * drawn artificially only for a theme font that has none.
  */
 internal enum class UiTypeRole(
     val sizeSp: Float,
@@ -48,15 +49,76 @@ internal fun TextView.applyUiType(
         setLineSpacing(0f, targetLinePx / naturalLinePx)
     }
     setTextColor(color)
-    val base = typeface ?: Typeface.DEFAULT
-    this.typeface = if (role.weight >= 600) {
-        Typeface.create(base, Typeface.BOLD)
-    } else {
-        base
-    }
-    paint.isFakeBoldText = role.weight >= 500 &&
-        this.typeface?.isBold != true
+    applyUiWeight(role.weight, typeface)
     includeFontPadding = false
+}
+
+/** A face for one weight, plus whether bold must be drawn. */
+internal data class UiTypeface(
+    val typeface: Typeface,
+    val fakeBold: Boolean,
+)
+
+private const val WEIGHT_MEDIUM = 500
+private const val WEIGHT_SEMI_BOLD = 600
+private const val SYSTEM_MEDIUM_FAMILY = "sans-serif-medium"
+
+/** Set [weight] on the view, from [themeFont] if there is one. */
+internal fun TextView.applyUiWeight(
+    weight: Int,
+    themeFont: Typeface? = null,
+) {
+    val resolved = uiTypeface(weight, themeFont)
+    typeface = resolved.typeface
+    paint.isFakeBoldText = resolved.fakeBold
+}
+
+/**
+ * API 28+ asks for the exact weight, so 500 is the real
+ * Medium cut. Null [themeFont] is the system font.
+ */
+internal fun uiTypeface(
+    weight: Int,
+    themeFont: Typeface? = null,
+): UiTypeface {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+        return uiTypefaceBeforeApi28(weight, themeFont)
+    }
+    val custom = themeFont?.takeIf { it != Typeface.DEFAULT }
+    return UiTypeface(
+        typeface = Typeface.create(
+            custom ?: Typeface.DEFAULT,
+            weight,
+            false,
+        ),
+        fakeBold = custom != null && weight >= WEIGHT_MEDIUM &&
+            !Typeface.create(custom, WEIGHT_SEMI_BOLD, false).isBold,
+    )
+}
+
+/** API 26/27 cannot ask for a number: named cuts only. */
+internal fun uiTypefaceBeforeApi28(
+    weight: Int,
+    themeFont: Typeface? = null,
+): UiTypeface {
+    val custom = themeFont?.takeIf { it != Typeface.DEFAULT }
+    if (custom == null) {
+        val face = when {
+            weight >= WEIGHT_SEMI_BOLD ->
+                Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            weight >= WEIGHT_MEDIUM -> Typeface.create(
+                SYSTEM_MEDIUM_FAMILY,
+                Typeface.NORMAL,
+            )
+            else -> Typeface.DEFAULT
+        }
+        return UiTypeface(face, fakeBold = false)
+    }
+    val bold = Typeface.create(custom, Typeface.BOLD)
+    return UiTypeface(
+        typeface = if (weight >= WEIGHT_SEMI_BOLD) bold else custom,
+        fakeBold = weight >= WEIGHT_MEDIUM && !bold.isBold,
+    )
 }
 
 /** Reserved height in px for [lines] of [role] at [fontScale]. */

@@ -72,8 +72,7 @@ internal class UiLabel(context: Context) : TextView(context) {
         contentDescription = name
         setTextSize(TypedValue.COMPLEX_UNIT_SP, labelSizeSp)
         setTextColor(color)
-        this.typeface = typeface ?: Typeface.DEFAULT
-        paint.isFakeBoldText = false
+        applyUiWeight(UiTypeRole.Label.weight, typeface)
         if (shadow) {
             setShadowLayer(
                 uiDp(2).toFloat(),
@@ -118,6 +117,12 @@ internal class UiLabel(context: Context) : TextView(context) {
                 allowSecondLine = allowSecondLine,
                 secondLineFits = secondLineFits,
             )
+            // Two cut lines only when the first word is whole:
+            // "North / wind…" reads as a different name.
+            letterSpacing = TIGHT_LETTER_SPACING
+            val firstWordFits = paint.measureText(
+                name.trim().split(WHITESPACE).first(),
+            ) <= available
             when (stage) {
                 UiLabelStage.Normal -> {
                     letterSpacing = 0f
@@ -136,7 +141,8 @@ internal class UiLabel(context: Context) : TextView(context) {
                 }
                 UiLabelStage.Ellipsis -> {
                     letterSpacing = TIGHT_LETTER_SPACING
-                    maxLines = if (allowSecondLine) 2 else 1
+                    maxLines =
+                        if (allowSecondLine && firstWordFits) 2 else 1
                     ellipsize = TextUtils.TruncateAt.END
                 }
             }

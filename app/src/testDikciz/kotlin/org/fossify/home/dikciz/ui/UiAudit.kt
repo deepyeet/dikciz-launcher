@@ -106,7 +106,9 @@ object UiAudit {
         var widest = 0f
         var ellipsized = false
         for (line in 0 until layout.lineCount) {
-            widest = max(widest, layout.getLineWidth(line))
+            // Trailing space at a wrap draws nothing: getLineMax
+            // leaves it out, getLineWidth counts it.
+            widest = max(widest, layout.getLineMax(line))
             if (layout.getEllipsisCount(line) > 0) ellipsized = true
         }
         if (widest > availableWidth + 1f || layout.height > availableHeight + 1) {

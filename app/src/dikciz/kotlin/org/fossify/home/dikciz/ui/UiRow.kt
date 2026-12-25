@@ -27,8 +27,9 @@ internal enum class UiRowTrailing {
 /**
  * The kit row, replacing 8+ row types. Text wraps, nothing
  * is cut; height follows the text with a 48dp floor. The
- * whole row is one TalkBack stop with a composed
- * description (P-6).
+ * vertical padding sits on the text, not the row, so a
+ * 48dp switch does not make the row taller. The whole row
+ * is one TalkBack stop with a composed description (P-6).
  */
 internal class UiRow(context: Context) : LinearLayout(context) {
     private val titleView = TextView(context)
@@ -49,8 +50,7 @@ internal class UiRow(context: Context) : LinearLayout(context) {
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = uiDp(UiSize.TOUCH_TARGET_DP)
         val horizontal = uiDp(UiSize.SCREEN_MARGIN_DP)
-        val vertical = uiDp(UiSize.spacingDp[2])
-        setPadding(horizontal, vertical, horizontal, vertical)
+        setPadding(horizontal, 0, horizontal, 0)
         isClickable = true
         isFocusable = true
     }
@@ -89,9 +89,11 @@ internal class UiRow(context: Context) : LinearLayout(context) {
             ).apply { marginEnd = uiDp(UiSize.spacingDp[3]) }
             addView(iconView)
         }
+        val textPadding = uiDp(UiSize.spacingDp[2])
         val texts = LinearLayout(context).apply {
             orientation = VERTICAL
             layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
+            setPadding(0, textPadding, 0, textPadding)
         }
         titleView.apply {
             text = title
@@ -117,6 +119,10 @@ internal class UiRow(context: Context) : LinearLayout(context) {
                 )
                 maxLines = Int.MAX_VALUE
                 ellipsize = null
+                layoutParams = LayoutParams(
+                    LayoutParams.MATCH_PARENT,
+                    LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = uiDp(UiSize.spacingDp[0]) }
             }
             texts.addView(subtitleView)
         }
@@ -143,6 +149,12 @@ internal class UiRow(context: Context) : LinearLayout(context) {
                     )
                     maxLines = Int.MAX_VALUE
                     ellipsize = null
+                    gravity = Gravity.END
+                    setPadding(0, textPadding, 0, textPadding)
+                    layoutParams = LayoutParams(
+                        LayoutParams.WRAP_CONTENT,
+                        LayoutParams.WRAP_CONTENT,
+                    ).apply { marginStart = uiDp(UiSize.spacingDp[2]) }
                 }
                 addView(valueView)
                 addView(
@@ -193,6 +205,25 @@ internal class UiRow(context: Context) : LinearLayout(context) {
             onClick?.invoke()
         }
         return this
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        // A long value wraps instead of squeezing the title.
+        val inner = MeasureSpec.getSize(widthMeasureSpec) -
+            paddingLeft - paddingRight
+        val limit = if (MeasureSpec.getMode(widthMeasureSpec) ==
+            MeasureSpec.UNSPECIFIED
+        ) {
+            Int.MAX_VALUE
+        } else {
+            (inner * VALUE_MAX_FRACTION).toInt().coerceAtLeast(0)
+        }
+        if (valueView.maxWidth != limit) valueView.maxWidth = limit
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    private companion object {
+        const val VALUE_MAX_FRACTION = 0.4f
     }
 }
 
