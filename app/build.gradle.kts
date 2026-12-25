@@ -169,6 +169,11 @@ android {
             enableSplit = false
         }
     }
+
+    // PL-0.1: Robolectric picture tests need merged resources.
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 
 detekt {
@@ -213,6 +218,11 @@ dependencies {
     // Real org.json for JVM unit tests: attenuation probes construct
     // request JSON, which the android stub cannot serve.
     add("testDikcizImplementation", "org.json:json:20240303")
+    // PL-0.1 picture tests: Robolectric real drawing + Roborazzi
+    // goldens. Test-only; checksum-verified below, never in APK.
+    add("testDikcizImplementation", libs.robolectric)
+    add("testDikcizImplementation", libs.roborazzi)
+    add("testDikcizImplementation", libs.androidx.test.core)
 
     implementation(libs.bundles.room)
     ksp(libs.androidx.room.compiler)
@@ -252,6 +262,54 @@ listOf("DikcizDebug", "DikcizRelease", "DikcizMinified").forEach { variant ->
         }
     }
     tasks.matching { it.name == "pre${variant}Build" }.configureEach { dependsOn(verification) }
+}
+
+// PL-0.1: picture-test libraries are pinned and checksum-verified
+// like the SDK artifacts above; they resolve only on the unit-test
+// classpath, so the release APK dependency list cannot gain them.
+val dikcizTestDependencyHashes = mapOf(
+    "org.robolectric:robolectric:4.18.1" to "218fcb25bc9629262c157ea44af196d33b963ef15966d28fc87513bcdd7fb8b4",
+    "io.github.takahirom.roborazzi:roborazzi:1.84.0" to "d346e812440aa888182cdc4be9fe53bd055ad43d930ca8abb024a88ba4e0eb75",
+)
+val verifyDikcizTestDependencies = tasks.register("verifyDikcizTestDependencies") {
+    doLast {
+        val artifacts = configurations.getByName("dikcizDebugUnitTestRuntimeClasspath")
+            .resolvedConfiguration.resolvedArtifacts
+        val seen = mutableSetOf<String>()
+        artifacts.forEach { artifact ->
+            val coordinate = artifact.moduleVersion.id.toString()
+            val expected = dikcizTestDependencyHashes[coordinate] ?: return@forEach
+            val digest = MessageDigest.getInstance("SHA-256")
+            artifact.file.inputStream().use { input ->
+                val buffer = ByteArray(8192)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+            }
+            val actual = digest.digest().joinToString("") { "%02x".format(it) }
+            check(actual == expected) { "Dikciz test dependency checksum mismatch: $coordinate" }
+            seen.add(coordinate)
+        }
+        check(seen == dikcizTestDependencyHashes.keys) {
+            "Dikciz test dependency version or artifact is missing: $seen"
+        }
+    }
+}
+tasks.matching { it.name == "testDikcizDebugUnitTest" }.configureEach {
+    dependsOn(verifyDikcizTestDependencies)
+}
+
+// PL-0.1: goldens verify by default; record only on explicit
+// -Pdikciz.ui.record=true (or -Ddikciz.ui.record=true).
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    val record = providers.gradleProperty("dikciz.ui.record").orNull == "true" ||
+        System.getProperty("dikciz.ui.record") == "true"
+    systemProperty("roborazzi.test.record", record.toString())
+    systemProperty("roborazzi.test.verify", (!record).toString())
+    systemProperty("dikciz.ui.record", record.toString())
+    systemProperty("robolectric.graphicsMode", "NATIVE")
 }
 
 // Docs discovery dump (DikcizT7Test): only when the invoking
