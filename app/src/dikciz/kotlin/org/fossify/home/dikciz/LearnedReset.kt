@@ -108,27 +108,50 @@ internal object LearnedReset {
     var restoreInProgress: Boolean = false
         private set
 
+    // PL-0.6 (F3e): reset and restore claim against each
+    // other atomically. A reset that claimed first still
+    // loses to a restore that starts during its graph
+    // wait (epoch part aborts, graph part is generation-
+    // guarded in the wiring), but it reports that honestly
+    // instead of deleting restored files; a second reset
+    // refuses instead of interleaving two clears.
+    private val claimLock = Any()
+    private var resetClaimed = false
+
     fun reset(
         filesDir: File,
         epochClear: (File) -> List<String> = { clearAll(it) },
         graphClear: () -> ClearResult?,
     ): Result {
-        // F3b: Reset during restore refuses whole; no
-        // graph clear, no epoch file deletes, restored
-        // files stay byte-identical.
-        if (restoreInProgress) {
-            return Result(
-                listOf("restore in progress"),
-                ClearResult(false, false, false),
-            )
+        synchronized(claimLock) {
+            // F3b: Reset during restore refuses whole; no
+            // graph clear, no epoch file deletes, restored
+            // files stay byte-identical.
+            if (restoreInProgress) {
+                return Result(
+                    listOf("restore in progress"),
+                    ClearResult(false, false, false),
+                )
+            }
+            if (resetClaimed) {
+                return Result(
+                    listOf("reset in progress"),
+                    ClearResult(false, false, false),
+                )
+            }
+            resetClaimed = true
         }
-        val graphResult = graphClear()
-        if (restoreInProgress) {
-            return Result(
-                listOf("restore in progress"), graphResult,
-            )
+        try {
+            val graphResult = graphClear()
+            if (restoreInProgress) {
+                return Result(
+                    listOf("restore in progress"), graphResult,
+                )
+            }
+            return Result(epochClear(filesDir), graphResult)
+        } finally {
+            synchronized(claimLock) { resetClaimed = false }
         }
-        return Result(epochClear(filesDir), graphResult)
     }
 
     /**
@@ -138,6 +161,13 @@ internal object LearnedReset {
      */
     fun clearAll(filesDir: File): List<String> =
         DikcizLearnedEpoch.withLock {
+            // PL-0.6: the restore flag is set under this
+            // same lock (onStoresReplacing), so a restore
+            // that started after reset's claim is seen
+            // here and no restored epoch file is deleted.
+            if (restoreInProgress) {
+                return@withLock listOf("restore in progress")
+            }
             DikcizLearnedEpoch.bumpLocked()
             DikcizSurfaceStateHolder.clearForReset()
             DikcizDockRowState.clearForReset()
@@ -156,20 +186,23 @@ internal object LearnedReset {
      * restored files.
      */
     fun onStoresReplacing() {
-        restoreInProgress = true
-        invalidateForRestore()
+        // Flag under the epoch lock, before invalidate:
+        // clearAll checks it under the same lock, so the
+        // two cannot interleave (PL-0.6).
+        DikcizLearnedEpoch.withLock {
+            restoreInProgress = true
+            DikcizLearnedEpoch.bumpLocked()
+            DikcizSurfaceStateHolder.clearForReset()
+            DikcizDockRowState.clearForReset()
+        }
     }
 
     fun onStoresReplaced() {
-        invalidateForRestore()
-        restoreInProgress = false
-    }
-
-    private fun invalidateForRestore() {
         DikcizLearnedEpoch.withLock {
             DikcizLearnedEpoch.bumpLocked()
             DikcizSurfaceStateHolder.clearForReset()
             DikcizDockRowState.clearForReset()
+            restoreInProgress = false
         }
     }
 }

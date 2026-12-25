@@ -268,6 +268,15 @@ internal class DikcizGraphWiring(
     @Volatile private var storesReplacing = false
 
     /**
+     * PL-0.6 (F3e): bumped when a restore starts. A clear
+     * queued before the restore captures the generation;
+     * if it changed by the time the task runs, the clear
+     * is superseded and must not delete restored stores
+     * even though storesReplacing is false again.
+     */
+    @Volatile private var restoreGeneration = 0L
+
+    /**
      * F3: a Reset clear has been requested but its graph
      * task has not finished. Set synchronously in
      * [clearAll] before enqueue, so a search/surface read
@@ -719,6 +728,7 @@ internal class DikcizGraphWiring(
             }
         }
         storesReplacing = true
+        restoreGeneration += 1
         snapshot = SearchPriorSnapshot.EMPTY
         // IF-16: P3a memories/epoch too, no file deletes.
         LearnedReset.onStoresReplacing()
@@ -1130,15 +1140,23 @@ internal class DikcizGraphWiring(
         // before the clear task runs cannot resurrect
         // the deleted graph/picks on next startup.
         files.writeResetMarker()
+        val generationAtQueue = restoreGeneration
         executor.execute {
           try {
             lastNowMs = nowMs
-            // R-4: a Reset queued before a restore must
-            // not delete the restored stores. Report
-            // not-cleared honestly; restore wins.
-            if (storesReplacing) {
+            // R-4 + PL-0.6: a Reset queued before a
+            // restore must not delete the restored
+            // stores, even if the restore already
+            // finished (generation changed). Report
+            // not-cleared honestly; restore wins and
+            // the marker is dropped so a later startup
+            // cannot delete the restored graph either.
+            if (storesReplacing ||
+                generationAtQueue != restoreGeneration
+            ) {
                 snapshot = SearchPriorSnapshot.EMPTY
-                log("reset skipped: restore in progress")
+                files.deleteResetMarker()
+                log("reset skipped: restore superseded it")
                 done(ClearResult(false, false, false))
                 return@execute
             }

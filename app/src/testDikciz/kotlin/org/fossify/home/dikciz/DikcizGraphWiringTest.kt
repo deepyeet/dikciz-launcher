@@ -1537,4 +1537,76 @@ class DikcizGraphWiringTest {
             dir.deleteRecursively()
         }
     }
+
+    // PL-0.6 (F3e): a clear queued before a restore that
+    // has already finished must not delete restored
+    // stores, and its marker is dropped.
+    @Test
+    fun queuedClearSupersededByFinishedRestore() {
+        val files = FakeFiles()
+        files.graph = "restored-graph"
+        files.query = "restored-query"
+        val queue = mutableListOf<Runnable>()
+        val wiring = wiring(files = files, executor = Executor { queue += it })
+        var result: ClearResult? = null
+        wiring.clearAll(t0) { result = it }
+        assertTrue(files.marker)
+        wiring.onStoresReplacing()
+        wiring.onStoresReplaced()
+        // Run everything queued (restore RAM drop, then clear).
+        while (queue.isNotEmpty()) queue.removeAt(0).run()
+        assertEquals(ClearResult(false, false, false), result)
+        assertEquals("restored-graph", files.graph)
+        assertEquals("restored-query", files.query)
+        assertFalse(files.marker)
+    }
+
+    // PL-0.6: epoch clear during restore deletes nothing.
+    @Test
+    fun epochClearDuringRestoreDeletesNothing() {
+        val dir = createTempDir("epoch-clear-restore")
+        try {
+            LearnedReset.storePaths.forEach { path ->
+                val file = File(dir, path)
+                file.parentFile?.mkdirs()
+                file.writeText("restored")
+            }
+            LearnedReset.onStoresReplacing()
+            try {
+                assertEquals(
+                    listOf("restore in progress"),
+                    LearnedReset.clearAll(dir),
+                )
+                LearnedReset.storePaths.forEach {
+                    assertEquals("restored", File(dir, it).readText())
+                }
+            } finally {
+                LearnedReset.onStoresReplaced()
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    // PL-0.6: a second reset while one is claimed refuses.
+    @Test
+    fun secondResetWhileClaimedRefuses() {
+        val dir = createTempDir("second-reset")
+        try {
+            var inner: LearnedReset.Result? = null
+            val outer = LearnedReset.reset(dir) {
+                inner = LearnedReset.reset(dir) {
+                    ClearResult(true, true, true)
+                }
+                ClearResult(true, true, true)
+            }
+            assertTrue(outer.complete)
+            assertEquals(
+                listOf("reset in progress"), inner?.failedPaths,
+            )
+            assertFalse(inner?.complete ?: true)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }
