@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import android.view.accessibility.AccessibilityNodeInfo
 import org.fossify.home.R
 import org.fossify.home.dikciz.ui.UiHaptic
@@ -83,6 +84,12 @@ internal class AppActionSheetController(
         val host = overlayHost() ?: return
         val anchor = anchorView ?: return
         dismissAll(restoreFocus = false)
+        // The menu needs the keyboard's space: holding
+        // an app in the list dismisses the keyboard
+        // (search text stays), else rows sit under it
+        // unreachable (PL-2 review emulator).
+        context.getSystemService(InputMethodManager::class.java)
+            ?.hideSoftInputFromWindow(host.windowToken, 0)
         currentRequest = request
         this.anchorView = anchorView
         val model = AppActionMenuBuilder.buildPopup(request)

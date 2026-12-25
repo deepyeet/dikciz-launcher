@@ -69,6 +69,13 @@ cx=$((W / 2)); cy=$((H / 2))
 
 flow() {
   name="$1"; shift
+  # UI_EMULATOR_ONLY=11,12 runs a subset (re-films).
+  if [ -n "${UI_EMULATOR_ONLY:-}" ]; then
+    case ",$UI_EMULATOR_ONLY," in
+      *",${name%%-*},"*) ;;
+      *) echo "flow $name skipped"; return 0 ;;
+    esac
+  fi
   adb shell screenrecord --time-limit 12 "/sdcard/$name.mp4" &
   rec=$!
   sleep 1
@@ -120,7 +127,11 @@ try:
     root = ET.parse(path).getroot()
 except Exception:
     raise SystemExit(0)
-for node in root.iter():
+nodes = list(root.iter())
+# Exact text first: "More actions" the menu row must
+# win over "More actions for Calendar" the overflow.
+nodes.sort(key=lambda n: (n.get("text") or "").lower() != needle)
+for node in nodes:
     text = (node.get("text") or "") + " " + (node.get("content-desc") or "")
     if needle in text.lower():
         match = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds") or "")
@@ -259,15 +270,20 @@ flow_hold_menu() {
   # Open the app list and hold an app row: holding the
   # suggested-grid widget on Home opened its resize bar
   # instead of an app menu (PL-2 review re-film).
-  adb shell input swipe "$cx" $((H - 80)) "$cx" $((H / 3)) 500
+  tap_text "All Android apps"
   sleep 1
-  adb shell input keyevent BACK
-  sleep 1
-  adb shell input swipe "$cx" $((H * 40 / 100)) "$cx" $((H * 40 / 100)) 700
+  # First app row sits above the keyboard.
+  adb shell input swipe "$cx" $((H * 38 / 100)) "$cx" $((H * 38 / 100)) 700
   sleep 1
   adb shell screencap -p /sdcard/11-hold-menu-open.png || true
   adb pull /sdcard/11-hold-menu-open.png \
     "$OUT/11-hold-menu-open.png" >/dev/null 2>&1 || true
+  # Small screens cap the menu height and its rows
+  # scroll; bring More actions into view first.
+  adb shell input swipe "$cx" $((H * 75 / 100)) "$cx" $((H * 55 / 100)) 300
+  sleep 1
+  tap_text "More actions"
+  sleep 1
   tap_text "More actions"
   sleep 1
   # Second page still + text evidence (PL-2 review:
@@ -279,7 +295,7 @@ flow_hold_menu() {
   adb shell uiautomator dump /sdcard/window_dump.xml >/dev/null 2>&1 || true
   adb pull /sdcard/window_dump.xml \
     "$OUT/11b-window_dump.xml" >/dev/null 2>&1 || true
-  if grep -qi "More actions" "$OUT/11b-window_dump.xml" 2>/dev/null; then
+  if grep -q 'text="More actions"' "$OUT/11b-window_dump.xml" 2>/dev/null; then
     echo "flow 11 second page: More actions title present"
   else
     echo "flow 11 second page: TITLE NOT FOUND" >&2

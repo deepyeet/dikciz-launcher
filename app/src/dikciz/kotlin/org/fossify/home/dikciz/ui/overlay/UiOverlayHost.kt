@@ -591,9 +591,16 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
             val menuHeight = card.measuredHeight
                 .takeIf { it > 0 } ?: card.height
             val margin = uiDp(UiSize.spacingDp[1])
+            // The keyboard is not usable menu space
+            // (PL-2 review emulator: hold menu in the
+            // app list sat under the keyboard with its
+            // rows unreachable).
+            val usableHeight = (height - keyboardLiftPx() -
+                if (imeBottomPx > 0) 0 else systemBottomPx)
+                .coerceAtLeast(0)
             val placement = UiMenuPlacement.place(
                 hostWidth = width,
-                hostHeight = height,
+                hostHeight = usableHeight,
                 anchor = anchor,
                 menuWidth = menuWidth,
                 menuHeight = menuHeight,
@@ -726,6 +733,8 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
                 )
             }
         }
+        stack.filter { it.kind == UiOverlayKind.Menu }
+            .forEach { repositionMenu(it) }
         requestLayout()
     }
 
