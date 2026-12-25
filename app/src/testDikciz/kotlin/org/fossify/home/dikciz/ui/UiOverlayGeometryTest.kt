@@ -286,9 +286,60 @@ class UiOverlayGeometryTest {
             assertTrue(it.left >= 0 && it.right <= row.width)
             assertEquals(1, it.layout.lineCount)
         }
-        // In this font they need 271.5dp of 280dp: one line.
+        // API 34+ scales fonts non-linearly: they need 271.5dp
+        // of 280dp here and share one line.
         assertEquals(topInHost(close), topInHost(verb))
         assertEquals(dp(8), verb.left - close.right)
+    }
+
+    @Test
+    @Config(sdk = [33])
+    fun closeAndUninstallAt360AndFont20StackUnderLinearScaling() {
+        stage(width = 360, fontScale = 2f)
+        val card = dialog(
+            title = "Uninstall Aurora Notes?",
+            verb = "Uninstall",
+        ).card
+        val close = button(card, "Close")
+        val verb = button(card, "Uninstall")
+        assertEquals(dp(280), verb.width)
+        assertEquals(dp(280), close.width)
+        assertEquals(dp(8), close.top - verb.bottom)
+    }
+
+    private fun longDialogAt360x640(): View {
+        stage(width = 360, height = 640, fontScale = 2f)
+        insets(navDp = 48, statusDp = 24)
+        return dialog(
+            message = "A much longer explanation. ".repeat(60),
+            verb = "Save",
+            dismiss = "Cancel",
+        ).card
+    }
+
+    @Test
+    fun dialogStaysBetweenTheSystemBars() {
+        val card = longDialogAt360x640()
+        assertTrue(topInHost(card) >= dp(24))
+        assertTrue(bottomInHost(card) <= dp(640 - 48))
+        listOf("Cancel", "Save").forEach {
+            val action = button(card, it)
+            assertTrue(action.height >= dp(48))
+            assertTrue(bottomInHost(action) <= bottomInHost(card))
+        }
+    }
+
+    @Test
+    fun dialogKeepsOneBottomInsetWithTheKeyboard() {
+        val card = longDialogAt360x640()
+        val container = card.parent as View
+        insets(navDp = 48, imeDp = 260, statusDp = 24)
+        // The keyboard covers the navigation bar: not added.
+        assertEquals(dp(260), container.paddingBottom)
+        assertTrue(bottomInHost(card) <= dp(640 - 260))
+        assertTrue(topInHost(card) >= dp(24))
+        insets(navDp = 48, statusDp = 24)
+        assertEquals(dp(48), container.paddingBottom)
     }
 
     @Test
@@ -398,6 +449,23 @@ class UiOverlayGeometryTest {
         val message = message()
         heightDp = 615
         insets(navDp = 48, imeDp = 300)
+        assertEquals(dp(615 - 16), bottomInHost(message.card))
+    }
+
+    @Test
+    fun messageSurvivesAWindowShrinkingUnderATallSheet() {
+        stage()
+        insets(navDp = 48)
+        val sheet = sheet(rows = 12)
+        val message = message()
+        heightDp = 615
+        insets(navDp = 48, imeDp = 300)
+        assertEquals(dp(56), message.card.height)
+        assertTrue(topInHost(message.card) >= 0)
+        assertTrue(bottomInHost(message.card) <= host.height)
+        host.dismiss(sheet, animate = false)
+        layout()
+        assertEquals(dp(56), message.card.height)
         assertEquals(dp(615 - 16), bottomInHost(message.card))
     }
 

@@ -689,7 +689,8 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
     }
 
     // A field must stay visible above the keyboard: lift
-    // dialog/sheet cards by the IME inset. If the window
+    // dialog/sheet cards by the IME inset. A dialog also
+    // stays inside the system bars. If the window
     // already resized for the keyboard, the host shrank
     // by that much and padding would double-count it.
     private fun keyboardLiftPx(): Int {
@@ -701,24 +702,42 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
     private fun applyInsets() {
         val lift = keyboardLiftPx()
         // The keyboard covers the bottom system bar.
-        val barUnderSheet = if (imeBottomPx > 0) 0 else systemBottomPx
+        val bottomBar = if (imeBottomPx > 0) 0 else systemBottomPx
         stack.forEach { entry ->
-            if (entry.kind == UiOverlayKind.Dialog ||
-                entry.kind == UiOverlayKind.Sheet
-            ) {
-                entry.container.setPadding(0, 0, 0, lift)
+            if (entry.kind == UiOverlayKind.Dialog) {
+                entry.container.setPadding(
+                    0,
+                    systemTopPx,
+                    0,
+                    maxOf(lift, bottomBar),
+                )
             }
             if (entry.kind == UiOverlayKind.Sheet) {
+                // The sheet reaches the window edge: the bar
+                // is padding inside its card.
+                entry.container.setPadding(0, 0, 0, lift)
                 val card = entry.card
                 card.setPadding(
                     card.paddingLeft,
                     card.paddingTop,
                     card.paddingRight,
-                    entry.basePaddingBottom + barUnderSheet,
+                    entry.basePaddingBottom + bottomBar,
                 )
             }
         }
         requestLayout()
+    }
+
+    override fun onMeasure(
+        widthMeasureSpec: Int,
+        heightMeasureSpec: Int,
+    ) {
+        // placeMessage() sets the margin after layout; a stale
+        // one must not eat into the measure of a shorter window.
+        stack.lastOrNull { it.kind == UiOverlayKind.Message }
+            ?.card
+            ?.let { (it.layoutParams as LayoutParams).bottomMargin = 0 }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
     override fun onLayout(
