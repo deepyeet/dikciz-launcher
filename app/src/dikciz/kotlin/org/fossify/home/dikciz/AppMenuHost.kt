@@ -8,7 +8,6 @@ import android.net.Uri
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import android.view.View
-import android.widget.Toast
 import org.fossify.home.R
 
 /**

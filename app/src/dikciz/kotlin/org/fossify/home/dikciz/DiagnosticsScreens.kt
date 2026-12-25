@@ -16,7 +16,6 @@ import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.Toast
 import java.util.Locale
 import org.fossify.home.R
 import org.json.JSONArray

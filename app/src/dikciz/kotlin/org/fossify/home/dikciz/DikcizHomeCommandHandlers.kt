@@ -26,7 +26,6 @@ import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.Toast
 import java.io.ByteArrayOutputStream
 import org.fossify.home.R
 import org.json.JSONArray
@@ -3365,6 +3364,20 @@ internal fun DikcizHomeActivity.appearanceGetAutomation(
                 configuration.selectedThemeID ?: JSONObject.NULL,
             )
             .put("configRevision", t4Revision(configuration))
+        "mode" -> JSONObject()
+            .put("scope", scope)
+            .put(
+                "document",
+                with(DikcizAppearanceCodec) {
+                    configuration.appearance.toJson()
+                },
+            )
+            .put(
+                "effectiveMode",
+                configuration.appearance.mode?.persistedValue
+                    ?: JSONObject.NULL,
+            )
+            .put("configRevision", t4Revision(configuration))
         "themeFile" -> {
             val themeId = command.request.optString("themeId")
             if (themeId.isBlank()) {
@@ -3446,6 +3459,45 @@ internal fun DikcizHomeActivity.appearanceSetAutomation(
                         DikcizLauncherBackgroundCodec.parseRequired(
                             JSONObject().put("background", document),
                             "appearance",
+                        )
+                    } catch (exception: HomeConfigException) {
+                        throw automationFailure(
+                            exception.message.orEmpty(),
+                            cause = exception,
+                        )
+                    }
+                },
+            )
+            "mode" -> configuration.copy(
+                appearance = if (clear) {
+                    DikcizAppearanceConfiguration()
+                } else {
+                    try {
+                        val parsed = DikcizAppearanceCodec
+                            .parseOptional(
+                                JSONObject().put(
+                                    "appearance",
+                                    document,
+                                ),
+                                "launcher",
+                            )
+                        // Partial update: absent keys keep
+                        // their current values.
+                        configuration.appearance.copy(
+                            mode = parsed.mode
+                                ?: configuration.appearance.mode,
+                            reduceMotion =
+                                if (document!!.has("reduceMotion")) {
+                                    parsed.reduceMotion
+                                } else {
+                                    configuration.appearance
+                                        .reduceMotion
+                                },
+                            haptics = if (document.has("haptics")) {
+                                parsed.haptics
+                            } else {
+                                configuration.appearance.haptics
+                            },
                         )
                     } catch (exception: HomeConfigException) {
                         throw automationFailure(

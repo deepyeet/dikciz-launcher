@@ -304,9 +304,9 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                 context.getString(R.string.dikciz_categories_search_hint)
             setSingleLine(true)
             setBackgroundResource(R.drawable.dikciz_search_field)
-            setTextColor(context.getColor(R.color.dikciz_foreground))
+            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
             setHintTextColor(
-                context.getColor(R.color.dikciz_muted_foreground),
+                org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted,
             )
             textSize = 15f
             setPadding(dp(14), dp(8), dp(14), dp(8))
@@ -697,7 +697,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         header.addView(TextView(context).apply {
             text = "‹"
             textSize = 22f
-            setTextColor(context.getColor(R.color.dikciz_foreground))
+            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
             setPadding(dp(8), dp(2), dp(8), dp(2))
             contentDescription =
                 context.getString(R.string.dikciz_categories_title)
@@ -709,7 +709,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         header.addView(TextView(context).apply {
             text = "${section.title}  ${section.entries.size}"
             textSize = 16f
-            setTextColor(context.getColor(R.color.dikciz_foreground))
+            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
             setPadding(dp(4), dp(4), dp(4), dp(4))
         })
         panel.addView(header, matchWrap())
@@ -771,7 +771,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                 text = section.title
                 textSize = 13f
                 setTextColor(
-                    context.getColor(R.color.dikciz_foreground),
+                    org.fossify.home.dikciz.ui.UiTheme.current.onSurface,
                 )
                 setBackgroundResource(R.drawable.dikciz_search_field)
                 setPadding(dp(10), dp(5), dp(10), dp(5))
@@ -924,7 +924,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
             text = section.title
             textSize = 12f
             visibility = if (showLabels) VISIBLE else GONE
-            setTextColor(context.getColor(R.color.dikciz_foreground))
+            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
             setPadding(0, dp(4), 0, 0)
         })
         bubble.addView(TextView(context).apply {
@@ -932,7 +932,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
             text = section.entries.size.toString()
             textSize = 11f
             setTextColor(
-                context.getColor(R.color.dikciz_muted_foreground),
+                org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted,
             )
         })
         bubbleViews += section.key to bubble
@@ -943,7 +943,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         text = value
         textSize = 13f
         gravity = Gravity.CENTER
-        setTextColor(context.getColor(R.color.dikciz_muted_foreground))
+        setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
         setPadding(dp(6), dp(10), dp(6), dp(10))
     }
 
@@ -990,7 +990,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                 textSize = LauncherDesignTokens.metrics(
                     LauncherSurface.CategoriesTile,
                 ).labelSp
-                setTextColor(context.getColor(R.color.dikciz_foreground))
+                setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
             })
         }
         tileViews += entry to tile

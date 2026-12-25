@@ -28,6 +28,15 @@
     <string name="dikciz_settings_section_search">Search</string>
     <string name="dikciz_settings_section_ranking">Ranking</string>
     <string name="dikciz_settings_section_appearance">Appearance</string>
+    <string name="dikciz_settings_appearance_mode">Light or dark</string>
+    <string name="dikciz_settings_appearance_mode_subtitle">Follow the phone, or stay light or dark</string>
+    <string name="dikciz_settings_appearance_mode_light">Light</string>
+    <string name="dikciz_settings_appearance_mode_dark">Dark</string>
+    <string name="dikciz_settings_appearance_mode_system">System</string>
+    <string name="dikciz_settings_reduce_motion">Reduce motion</string>
+    <string name="dikciz_settings_reduce_motion_subtitle">Fade instead of moving or growing</string>
+    <string name="dikciz_settings_haptics">Vibration</string>
+    <string name="dikciz_settings_haptics_subtitle">Small vibrations for menus, drags and switches</string>
     <string name="dikciz_settings_section_gestures">Gestures</string>
     <string name="dikciz_settings_section_dock">Dock and taskbar</string>
     <string name="dikciz_settings_section_apps">Apps</string>

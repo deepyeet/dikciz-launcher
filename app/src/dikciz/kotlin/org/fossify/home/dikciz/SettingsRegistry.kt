@@ -421,6 +421,28 @@ internal object SettingsRegistry {
             R.string.dikciz_settings_themes,
         ),
         dialogRow(
+            "settings:item:appearance-mode",
+            SettingsScreenId.APPEARANCE,
+            R.string.dikciz_settings_section_appearance,
+            R.string.dikciz_settings_appearance_mode,
+        ),
+        switchRow(
+            "settings:item:reduce-motion",
+            SettingsScreenId.APPEARANCE,
+            R.string.dikciz_settings_section_appearance,
+            R.string.dikciz_settings_reduce_motion,
+            R.string.dikciz_settings_reduce_motion_subtitle,
+            "appearance.reduceMotion",
+        ),
+        switchRow(
+            "settings:item:haptics",
+            SettingsScreenId.APPEARANCE,
+            R.string.dikciz_settings_section_appearance,
+            R.string.dikciz_settings_haptics,
+            R.string.dikciz_settings_haptics_subtitle,
+            "appearance.haptics",
+        ),
+        dialogRow(
             "settings:appearance:widget", SettingsScreenId.APPEARANCE,
             R.string.dikciz_settings_section_appearance,
             R.string.dikciz_appearance_widget_default_title,

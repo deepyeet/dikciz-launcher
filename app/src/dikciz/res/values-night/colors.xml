@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PL-1.9: kit role table, dark (plan 1.2). -->
+<resources>
+    <color name="dikciz_background">#121317</color>
+    <color name="dikciz_brand_background">#1F1F23</color>
+    <color name="dikciz_brand_cheese">#F8BD3C</color>
+    <color name="dikciz_brand_wordmark">#E7E8EE</color>
+    <color name="dikciz_control_border">#95969B</color>
+    <color name="dikciz_destructive_foreground">#FFB4AA</color>
+    <color name="dikciz_drawer_background">#121317</color>
+    <color name="dikciz_drawer_surface">#1F1F23</color>
+    <color name="dikciz_foreground">#E7E8EE</color>
+    <color name="dikciz_muted_foreground">#C5C6CC</color>
+    <color name="dikciz_pressed_overlay">#44F8BD3C</color>
+    <color name="dikciz_grid_guide">#595ea8ff</color>
+    <color name="dikciz_resize_rejected">#ff6b6b</color>
+    <color name="dikciz_resize_point">#5ea8ff</color>
+    <color name="dikciz_widget_background">#1F1F23</color>
+    <color name="dikciz_widget_border">#46464B</color>
+    <color name="dikciz_widget_disabled_background">#38393D</color>
+</resources>

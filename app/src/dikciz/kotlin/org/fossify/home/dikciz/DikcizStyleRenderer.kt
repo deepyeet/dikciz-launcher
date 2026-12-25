@@ -28,18 +28,16 @@ internal class DikcizStyleRenderer(
         isEnabled: Boolean,
         defaultCornerRadiusPixels: Float,
     ): DikcizResolvedFrameStyle {
-        val defaultBackgroundColor = context.getColor(
-            if (isEnabled) {
-                R.color.dikciz_widget_background
-            } else {
-                R.color.dikciz_widget_disabled_background
-            },
-        )
+        val defaultBackgroundColor = if (isEnabled) {
+            org.fossify.home.dikciz.ui.UiTheme.current.surface
+        } else {
+            org.fossify.home.dikciz.ui.UiTheme.current.surfaceStrong
+        }
         return resolveFrameStyle(
             style = style,
             defaultCornerRadiusPixels = defaultCornerRadiusPixels,
             defaultBackgroundColor = defaultBackgroundColor,
-            defaultBorderColor = context.getColor(R.color.dikciz_widget_border),
+            defaultBorderColor = org.fossify.home.dikciz.ui.UiTheme.current.divider,
             defaultBorderWidthDP = DEFAULT_BORDER_WIDTH_DP,
         )
     }

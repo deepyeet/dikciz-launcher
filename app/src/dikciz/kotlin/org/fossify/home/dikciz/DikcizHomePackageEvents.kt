@@ -10,7 +10,6 @@ import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
 import android.widget.LinearLayout
-import android.widget.Toast
 import org.fossify.home.R
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.APP_SHORTCUT_ICON_MAXIMUM_DP
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_PACKAGE_FLAGS

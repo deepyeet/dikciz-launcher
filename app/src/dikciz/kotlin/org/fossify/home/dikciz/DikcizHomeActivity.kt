@@ -56,7 +56,6 @@ import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
-import android.widget.Toast
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import androidx.core.content.ContextCompat
@@ -3880,10 +3879,12 @@ class DikcizHomeActivity : Activity() {
         val replaceSurfaces = refreshAssets || previous == null ||
             previous.nativeGrid != configuration.nativeGrid ||
             previous.styleDefaults != configuration.styleDefaults ||
-            previous.selectedThemeID != configuration.selectedThemeID
+            previous.selectedThemeID != configuration.selectedThemeID ||
+            previous.appearance != configuration.appearance
         if (replaceSurfaces) {
             dikcizStyleRenderer.clearTypefaceCache()
             activeTheme = resolveActiveTheme(configuration)
+            installUiTheme(configuration)
         }
         activeDialog?.dismiss()
         activeDialog = null
@@ -4016,7 +4017,7 @@ class DikcizHomeActivity : Activity() {
             val cardId = card.optString("cardId")
             val container = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setBackgroundColor(getColor(R.color.dikciz_widget_background))
+                setBackgroundColor(org.fossify.home.dikciz.ui.UiTheme.current.surface)
                 setPadding(dp(12), dp(10), dp(12), dp(10))
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
@@ -4029,7 +4030,7 @@ class DikcizHomeActivity : Activity() {
                 card.optString("actor")
             container.addView(TextView(this).apply {
                 text = card.optString("title")
-                setTextColor(getColor(R.color.dikciz_foreground))
+                setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
                 textSize = 16f
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
             })
@@ -4037,14 +4038,14 @@ class DikcizHomeActivity : Activity() {
             if (body.isNotEmpty()) {
                 container.addView(TextView(this).apply {
                     text = body
-                    setTextColor(getColor(R.color.dikciz_foreground))
+                    setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
                     textSize = 14f
                 })
             }
             container.addView(TextView(this).apply {
                 text = "${card.optString("kind")} · ${card.optString("priority")} · " +
                     card.optString("actor")
-                setTextColor(getColor(R.color.dikciz_foreground))
+                setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
                 textSize = 12f
             })
             val row = LinearLayout(this).apply {
@@ -4131,7 +4132,7 @@ class DikcizHomeActivity : Activity() {
         if (hidden > 0) {
             agentCardsContainer.addView(TextView(this).apply {
                 text = "+$hidden more agent cards"
-                setTextColor(getColor(R.color.dikciz_foreground))
+                setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
                 textSize = 12f
             })
         }
@@ -4576,7 +4577,7 @@ class DikcizHomeActivity : Activity() {
             }
             addView(TextView(this@DikcizHomeActivity).apply {
                 text = getString(R.string.dikciz_empty_page)
-                setTextColor(getColor(R.color.dikciz_muted_foreground))
+                setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
                 gravity = Gravity.CENTER
             })
         }
@@ -4754,6 +4755,37 @@ class DikcizHomeActivity : Activity() {
             .mergedWith(widget.style)
     }
 
+    /**
+     * PL-1.1/1.9: resolve the kit palette from
+     * appearance.mode, the selected theme's seeds and the
+     * system night setting, and install it for every
+     * surface. Existing installs keep their theme; new
+     * installs start with System.
+     */
+    private fun installUiTheme(configuration: HomeConfiguration) {
+        val appearance = configuration.appearance
+        val dark = org.fossify.home.dikciz.ui.UiTheme.resolveDark(
+            mode = appearance.mode,
+            systemNight =
+                org.fossify.home.dikciz.ui.UiTheme.systemNight(this),
+            themeBackgroundArgb = activeTheme?.backgroundArgb(),
+        )
+        val palette = when (activeTheme?.id) {
+            DikcizDynamicThemes.MATERIAL_YOU_ID ->
+                org.fossify.home.dikciz.ui.UiTheme
+                    .wallpaperPalette(this, dark)
+                    ?: org.fossify.home.dikciz.ui.UiPalette.default(dark)
+            null -> org.fossify.home.dikciz.ui.UiPalette.default(dark)
+            else -> activeTheme!!.uiPalette(dark)
+        }
+        org.fossify.home.dikciz.ui.UiTheme.install(
+            palette = palette,
+            mode = appearance.mode,
+            reduceMotion = appearance.reduceMotion,
+            hapticsEnabled = appearance.haptics,
+        )
+    }
+
     private fun resolveActiveTheme(configuration: HomeConfiguration): DikcizTheme? {
         val themeID = configuration.selectedThemeID ?: return null
         return try {
@@ -4865,7 +4897,7 @@ class DikcizHomeActivity : Activity() {
                 android.widget.TextView(this).apply {
                     text = widget.title
                     textSize = 12F
-                    setTextColor(getColor(R.color.dikciz_muted_foreground))
+                    setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
                     setPadding(
                         densityPixels(4), 0, densityPixels(4),
                         densityPixels(4),
@@ -5328,7 +5360,7 @@ class DikcizHomeActivity : Activity() {
                         Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
                     )
                     text = getString(R.string.dikciz_unavailable_app)
-                    setTextColor(getColor(R.color.dikciz_muted_foreground))
+                    setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
                     dikcizStyleRenderer.applyTextStyle(this, style)
                 })
             })
@@ -5364,12 +5396,12 @@ class DikcizHomeActivity : Activity() {
                     View.GONE
                 }
                 text = widget.title
-                setTextColor(getColor(R.color.dikciz_foreground))
+                setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
                 dikcizStyleRenderer.applyTextStyle(this, style)
             })
             addView(unavailable.apply {
                 text = getString(R.string.dikciz_app_group_unavailable)
-                setTextColor(getColor(R.color.dikciz_muted_foreground))
+                setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
                 dikcizStyleRenderer.applyTextStyle(this, style)
             })
             this.isEnabled = isEnabled
@@ -5621,7 +5653,7 @@ class DikcizHomeActivity : Activity() {
                 maxLines = APP_GROUP_MEMBER_LABEL_LINES
                 ellipsize = TextUtils.TruncateAt.END
                 text = application.label
-                setTextColor(getColor(R.color.dikciz_foreground))
+                setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
             })
             setOnClickListener {
                 onSelected()
@@ -5782,7 +5814,7 @@ class DikcizHomeActivity : Activity() {
                 // row baseline beside single-line neighbours.
                 maxLines = APP_TILE_LABEL_LINES
                 ellipsize = TextUtils.TruncateAt.END
-                setTextColor(getColor(R.color.dikciz_foreground))
+                setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
                 gravity = Gravity.CENTER_HORIZONTAL
                 dikcizStyleRenderer.applyTextStyle(this, style)
             })
@@ -5956,7 +5988,7 @@ class DikcizHomeActivity : Activity() {
             )
             container.addView(TextView(this).apply {
                 text = getString(R.string.dikciz_unavailable_widget)
-                setTextColor(getColor(R.color.dikciz_muted_foreground))
+                setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
                 dikcizStyleRenderer.applyTextStyle(this, style)
             })
             return
@@ -6062,7 +6094,7 @@ class DikcizHomeActivity : Activity() {
     ): TextView {
         return TextView(this).apply {
             text = title
-            setTextColor(getColor(R.color.dikciz_foreground))
+            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
             textSize = WIDGET_TITLE_TEXT_SIZE_SP
             dikcizStyleRenderer.applyTextStyle(this, style)
             if (onClick != null) {
@@ -6075,7 +6107,7 @@ class DikcizHomeActivity : Activity() {
     internal fun createDisabledWidgetView(): TextView {
         return TextView(this).apply {
             text = getString(R.string.dikciz_disabled_widget)
-            setTextColor(getColor(R.color.dikciz_muted_foreground))
+            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
             textSize = DISABLED_WIDGET_TEXT_SIZE_SP
         }
     }
@@ -11133,7 +11165,7 @@ class DikcizHomeActivity : Activity() {
                 NO_PADDING,
                 densityPixels(PANEL_SUBTITLE_GAP_DP),
             )
-            setTextColor(getColor(R.color.dikciz_muted_foreground))
+            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
             text = value
         }
     }
@@ -12644,7 +12676,7 @@ class DikcizHomeActivity : Activity() {
             setColor(Color.TRANSPARENT)
             setStroke(
                 densityPixels(HTML_WIDGET_EDITOR_BORDER_WIDTH_DP),
-                getColor(R.color.dikciz_control_border),
+                org.fossify.home.dikciz.ui.UiTheme.current.outline,
             )
         }
         val horizontalPadding = densityPixels(HTML_WIDGET_EDITOR_HORIZONTAL_PADDING_DP)

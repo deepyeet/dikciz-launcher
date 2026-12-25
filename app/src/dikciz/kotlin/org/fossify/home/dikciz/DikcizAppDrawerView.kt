@@ -200,11 +200,11 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         isClickable = true
         isFocusableInTouchMode = true
         ViewCompat.setAccessibilityPaneTitle(this, context.getString(R.string.dikciz_app_drawer_title))
-        setBackgroundColor(context.getColor(R.color.dikciz_drawer_background))
+        setBackgroundColor(org.fossify.home.dikciz.ui.UiTheme.current.background)
         visibility = View.GONE
 
         val title = TextView(context).apply {
-            setTextColor(context.getColor(R.color.dikciz_foreground))
+            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
             setTypeface(typeface, Typeface.BOLD)
             text = context.getString(R.string.dikciz_app_drawer_title)
             textSize = TITLE_TEXT_SIZE_SP
@@ -212,7 +212,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         countView = TextView(context).apply {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             setSingleLine()
-            setTextColor(context.getColor(R.color.dikciz_muted_foreground))
+            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
             textSize = COUNT_TEXT_SIZE_SP
         }
         val titleColumn = LinearLayout(context).apply {
@@ -262,10 +262,10 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                     false
                 }
             }
-            setHintTextColor(context.getColor(R.color.dikciz_muted_foreground))
+            setHintTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
             setPadding(NO_SIZE, NO_SIZE, NO_SIZE, NO_SIZE)
             setSingleLine()
-            setTextColor(context.getColor(R.color.dikciz_foreground))
+            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
             textSize = SEARCH_TEXT_SIZE_SP
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(
@@ -335,7 +335,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         emptyStateView = TextView(context).apply {
             contentDescription = context.getString(R.string.dikciz_app_drawer_empty)
             gravity = Gravity.CENTER
-            setTextColor(context.getColor(R.color.dikciz_foreground))
+            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
             setTypeface(typeface, Typeface.BOLD)
             text = context.getString(R.string.dikciz_app_drawer_empty)
             textSize = EMPTY_TITLE_TEXT_SIZE_SP
@@ -355,7 +355,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             addView(
                 TextView(context).apply {
                     gravity = Gravity.CENTER
-                    setTextColor(context.getColor(R.color.dikciz_muted_foreground))
+                    setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
                     text = context.getString(R.string.dikciz_app_drawer_empty_hint)
                     textSize = EMPTY_HINT_TEXT_SIZE_SP
                 },
@@ -464,7 +464,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                     text = label
                     contentDescription = "Search scope $label"
                     setTextColor(
-                        context.getColor(R.color.dikciz_foreground),
+                        org.fossify.home.dikciz.ui.UiTheme.current.onSurface,
                     )
                     textSize = COUNT_TEXT_SIZE_SP
                     setPadding(
@@ -1038,7 +1038,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 TextView(context).apply {
                     ellipsize = TextUtils.TruncateAt.END
                     setSingleLine()
-                    setTextColor(context.getColor(R.color.dikciz_foreground))
+                    setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
                     textSize = ROW_LABEL_TEXT_SIZE_SP
                 },
             )
@@ -1048,7 +1048,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                     // middle to keep both the vendor prefix and the app segment visible.
                     ellipsize = TextUtils.TruncateAt.MIDDLE
                     setSingleLine()
-                    setTextColor(context.getColor(R.color.dikciz_muted_foreground))
+                    setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
                     textSize = ROW_PACKAGE_TEXT_SIZE_SP
                 },
                 LinearLayout.LayoutParams(

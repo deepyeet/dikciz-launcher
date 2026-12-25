@@ -245,7 +245,7 @@ internal class DikcizLauncherControlView @JvmOverloads constructor(
                             View.VISIBLE
                         }
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, LABEL_TEXT_SP)
-                        setTextColor(context.getColor(R.color.dikciz_foreground))
+                        setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
                         gravity = Gravity.CENTER
                         maxLines = 1
                         ellipsize = TextUtils.TruncateAt.END

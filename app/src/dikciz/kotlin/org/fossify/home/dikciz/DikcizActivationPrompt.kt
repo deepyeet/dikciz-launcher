@@ -4,7 +4,6 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.os.SystemClock
 import android.view.View
-import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
 

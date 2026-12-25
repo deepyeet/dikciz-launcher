@@ -36,7 +36,6 @@ import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.view.ViewCompat
 import android.webkit.WebResourceRequest
@@ -1006,7 +1005,7 @@ internal fun DikcizHomeActivity.showCommandSheet(page: HomePage) {
         if (matchingEntries.isEmpty()) {
             entryContainer.addView(TextView(this).apply {
                 text = getString(R.string.dikciz_command_sheet_no_results)
-                setTextColor(getColor(R.color.dikciz_muted_foreground))
+                setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
             })
         } else {
             matchingEntries.forEach { entry ->
@@ -1200,7 +1199,7 @@ internal fun DikcizHomeActivity.createSettingsSectionHeading(title: String): Tex
     return TextView(this).apply {
         text = title
         contentDescription = title
-        setTextColor(getColor(R.color.dikciz_muted_foreground))
+        setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
         setTypeface(typeface, android.graphics.Typeface.BOLD)
         textSize = PANEL_ROUTE_TEXT_SIZE_SP
         setPadding(
@@ -1247,7 +1246,7 @@ internal fun DikcizHomeActivity.createSettingsNavRow(
             densityPixels(PANEL_ROUTE_HORIZONTAL_PADDING_DP),
             densityPixels(SETTINGS_NAV_ROW_VERTICAL_PADDING_DP),
         )
-        setTextColor(getColor(R.color.dikciz_foreground))
+        setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
         text = if (subtitle.isNullOrBlank()) {
             title
         } else {
@@ -1260,7 +1259,7 @@ internal fun DikcizHomeActivity.createSettingsNavRow(
                 )
                 setSpan(
                     ForegroundColorSpan(
-                        getColor(R.color.dikciz_muted_foreground),
+                        org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted,
                     ),
                     title.length + 1,
                     length,
@@ -1313,7 +1312,7 @@ internal fun DikcizHomeActivity.createSettingsSwitchRow(
         addView(TextView(this@createSettingsSwitchRow).apply {
             text = subtitle
             contentDescription = subtitle
-            setTextColor(getColor(R.color.dikciz_muted_foreground))
+            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
         })
     }
 }
@@ -1336,7 +1335,7 @@ internal fun DikcizHomeActivity.showLauncherControlSheet() {
             TextView(this@showLauncherControlSheet).apply {
                 text = "v" + BuildConfig.VERSION_NAME
                 contentDescription = "Frecency version " + BuildConfig.VERSION_NAME
-                setTextColor(getColor(R.color.dikciz_muted_foreground))
+                setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
                 registerAutomationView("launcher:controls:version", this)
             },
         )
@@ -1825,7 +1824,7 @@ internal fun DikcizHomeActivity.showEditSuggestionsWidgetDialog(
         addView(TextView(this@showEditSuggestionsWidgetDialog).apply {
             text = getString(R.string.dikciz_p4_grid_layout_hint)
             contentDescription = text
-            setTextColor(getColor(R.color.dikciz_muted_foreground))
+            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
         })
         addView(TextView(this@showEditSuggestionsWidgetDialog).apply {
             text = getString(
@@ -1833,7 +1832,7 @@ internal fun DikcizHomeActivity.showEditSuggestionsWidgetDialog(
                     .dikciz_dialog_suggestions_dynamic_ranking_hint,
             )
             contentDescription = text
-            setTextColor(getColor(R.color.dikciz_muted_foreground))
+            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
         })
         addView(optionsControls.view)
         addView(
@@ -2512,7 +2511,7 @@ internal fun DikcizHomeActivity.showWidgetPicker(
     val isTargetPageFull = isPageFull(targetPage)
     val pageFullNotice = TextView(this).apply {
         contentDescription = text
-        setTextColor(getColor(R.color.dikciz_muted_foreground))
+        setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
     }
     val queryInput = EditText(this).apply {
         hint = getString(R.string.dikciz_widget_picker_search)
@@ -3039,7 +3038,7 @@ internal fun DikcizHomeActivity.showStorageAccessRequirement() {
         addView(createWidgetTitle(getString(R.string.dikciz_storage_access_title), messageStyle))
         addView(TextView(this@showStorageAccessRequirement).apply {
             text = getString(R.string.dikciz_storage_access_body)
-            setTextColor(getColor(R.color.dikciz_foreground))
+            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
             dikcizStyleRenderer.applyTextStyle(this, messageStyle)
         })
         val grantButton = Button(this@showStorageAccessRequirement).apply {
@@ -3074,12 +3073,12 @@ internal fun DikcizHomeActivity.showConfigurationError(exception: HomeConfigExce
         addView(TextView(this@showConfigurationError).apply {
             text = message.headline + "\n\n" + message.nextStep + "\n\n" +
                 getString(R.string.dikciz_error_auto_reload)
-            setTextColor(getColor(R.color.dikciz_foreground))
+            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
         })
         val details = TextView(this@showConfigurationError).apply {
             text = homeConfigStore.configurationFile.absolutePath +
                 "\n\n" + message.technicalDetail
-            setTextColor(getColor(R.color.dikciz_foreground))
+            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
             visibility = View.GONE
             setTextIsSelectable(true)
         }

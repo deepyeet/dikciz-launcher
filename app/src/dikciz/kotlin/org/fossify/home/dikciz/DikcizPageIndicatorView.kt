@@ -102,13 +102,13 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
     var onInteraction: ((PageIndicatorInteraction) -> Unit)? = null
 
     private val activeDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.dikciz_foreground)
+        color = org.fossify.home.dikciz.ui.UiTheme.current.onSurface
     }
     private val inactiveDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.dikciz_muted_foreground)
+        color = org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted
     }
     private val pressedDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = context.getColor(R.color.dikciz_brand_cheese)
+        color = org.fossify.home.dikciz.ui.UiTheme.current.accent
     }
     // Scrim behind the dot strip: dots float over arbitrary
     // wallpaper, so contrast cannot rely on the wallpaper.

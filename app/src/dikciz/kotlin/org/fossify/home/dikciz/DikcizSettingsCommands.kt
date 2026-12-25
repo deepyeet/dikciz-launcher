@@ -41,7 +41,9 @@ internal object DikcizSettingsCommands {
         TYPE_PORTS_SET, TYPE_TSNET_SET,
     )
 
-    val APPEARANCE_SCOPES = listOf("widgetDefault", "background", "themeFile")
+    val APPEARANCE_SCOPES = listOf(
+        "widgetDefault", "background", "themeFile", "mode",
+    )
 
     private fun text(maximum: Int, description: String? = null): JSONObject =
         JSONObject().put("type", "string").put("maxLength", maximum)
@@ -105,7 +107,8 @@ internal object DikcizSettingsCommands {
         DikcizNativeCommands.Definition(
             TYPE_APPEARANCE_GET, "frecency_appearance_get",
             "Read appearance by scope: widgetDefault (default widget " +
-                "style), background (launcher background), themeFile " +
+                "style), background (launcher background), mode " +
+                "(light/dark/system, reduceMotion, haptics), themeFile " +
                 "(one theme document by themeId; explicit " +
                 "command.appearanceGet grant only, never bundle " +
                 "authority). launcher.read.v5 for the first two scopes.",
@@ -117,8 +120,10 @@ internal object DikcizSettingsCommands {
         ),
         DikcizNativeCommands.Definition(
             TYPE_APPEARANCE_SET, "frecency_appearance_set",
-            "Write appearance by scope: widgetDefault or background " +
-                "(launcher.edit.v6). document is the style/background " +
+            "Write appearance by scope: widgetDefault, background or " +
+                "mode (launcher.edit.v6). document is the style/background " +
+                "object, or {mode light|dark|system, reduceMotion, " +
+                "haptics} for scope=mode; " +
                 "object; clear=true resets background to none or the " +
                 "widget default style to factory. scope=themeFile is " +
                 "refused: theme-file write has no undo pre-image this " +

@@ -7,7 +7,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
-import android.widget.Toast
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.CountDownLatch
@@ -246,7 +245,7 @@ internal class FrecencySettingsHost(
         if (rootView != null) return
         val host = FrameLayout(activity).apply {
             setBackgroundColor(
-                activity.getColor(R.color.dikciz_background),
+                org.fossify.home.dikciz.ui.UiTheme.current.background,
             )
             visibility = View.GONE
             isClickable = true
@@ -350,7 +349,7 @@ internal class FrecencySettingsHost(
         row.addView(TextView(activity).apply {
             text = activity.getString(screen.title)
             contentDescription = text
-            setTextColor(activity.getColor(R.color.dikciz_foreground))
+            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
             textSize = TITLE_TEXT_SP
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             ViewCompat.setAccessibilityHeading(this, true)
@@ -361,7 +360,7 @@ internal class FrecencySettingsHost(
     private fun introText(): TextView = TextView(activity).apply {
         text = activity.getString(R.string.dikciz_settings_power_intro)
         contentDescription = text
-        setTextColor(activity.getColor(R.color.dikciz_muted_foreground))
+        setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
     }
 
     private fun rowView(
@@ -398,7 +397,7 @@ internal class FrecencySettingsHost(
             row.summary?.let { activity.getString(it) }.orEmpty(),
         ).filter { it.isNotEmpty() }.joinToString(": ")
         contentDescription = text
-        setTextColor(activity.getColor(R.color.dikciz_foreground))
+        setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
         minHeight = activity.densityPixels(MIN_TOUCH_DP)
         gravity = Gravity.CENTER_VERTICAL
         activity.registerAutomationView(row.id, this)
@@ -558,6 +557,9 @@ internal class FrecencySettingsHost(
             configuration.frecency.queryPriorEnabled
         "frecency.graphSurfacesEnabled" ->
             configuration.frecency.graphSurfacesEnabled
+        "appearance.reduceMotion" ->
+            configuration.appearance.reduceMotion
+        "appearance.haptics" -> configuration.appearance.haptics
         else -> false
     }
 
@@ -659,6 +661,16 @@ internal class FrecencySettingsHost(
                         graphSurfacesEnabled = enabled,
                     ),
                 )
+                "appearance.reduceMotion" -> current.copy(
+                    appearance = current.appearance.copy(
+                        reduceMotion = enabled,
+                    ),
+                )
+                "appearance.haptics" -> current.copy(
+                    appearance = current.appearance.copy(
+                        haptics = enabled,
+                    ),
+                )
                 else -> current
             }
         }
@@ -739,6 +751,8 @@ internal class FrecencySettingsHost(
                 },
             )
             "settings:themes" -> activity.showThemePicker(back)
+            "settings:item:appearance-mode" ->
+                activity.showAppearanceModePicker(back)
             "settings:appearance:widget" ->
                 activity.showDefaultAppearanceDialog(
                     AppearanceDefaultScope.Widget, back,
@@ -868,7 +882,7 @@ internal class FrecencySettingsHost(
             )
             contentDescription = text
             setTextColor(
-                activity.getColor(R.color.dikciz_muted_foreground),
+                org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted,
             )
         })
         DikcizGridSetting.entries.forEach { setting ->
@@ -889,7 +903,7 @@ internal class FrecencySettingsHost(
         }
         val preview = TextView(activity).apply {
             setTextColor(
-                activity.getColor(R.color.dikciz_muted_foreground),
+                org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted,
             )
         }
         column.addView(preview)
@@ -1623,7 +1637,7 @@ internal class FrecencySettingsHost(
                 )
                 contentDescription = text
                 setTextColor(
-                    activity.getColor(R.color.dikciz_muted_foreground),
+                    org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted,
                 )
             })
             return

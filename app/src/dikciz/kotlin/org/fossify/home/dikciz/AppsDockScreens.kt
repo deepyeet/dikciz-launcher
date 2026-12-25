@@ -11,7 +11,6 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.Toast
 import org.fossify.home.R
 import org.json.JSONObject
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_PADDING

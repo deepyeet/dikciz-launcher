@@ -7,7 +7,6 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.Toast
 import org.fossify.home.R
 
 /**
@@ -61,11 +60,11 @@ internal fun DikcizHomeActivity.addQuarantinedWidgetContent(
     container.addView(TextView(this).apply {
         text = title
         contentDescription = "$title. ${widget.plainHeadline}"
-        setTextColor(getColor(R.color.dikciz_foreground))
+        setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
     })
     container.addView(TextView(this).apply {
         text = widget.plainHeadline
-        setTextColor(getColor(R.color.dikciz_muted_foreground))
+        setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
     })
     val actions = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -190,7 +189,7 @@ internal fun DikcizHomeActivity.renderQuarantineBanner(
             standardPadding(),
             standardPadding(),
         )
-        setBackgroundColor(getColor(R.color.dikciz_widget_background))
+        setBackgroundColor(org.fossify.home.dikciz.ui.UiTheme.current.surface)
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -209,7 +208,7 @@ internal fun DikcizHomeActivity.renderQuarantineBanner(
             R.string.frecency_quarantine_banner_message,
             configuration.quarantineReport.items.size,
         )
-        setTextColor(getColor(R.color.dikciz_foreground))
+        setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
         layoutParams = LinearLayout.LayoutParams(
             0,
             ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -270,7 +269,7 @@ internal fun DikcizHomeActivity.showQuarantineDetails() {
     ) {
         column.addView(TextView(this).apply {
             text = "$label\n$headline"
-            setTextColor(getColor(R.color.dikciz_foreground))
+            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
         })
         val button = Button(this).apply {
             isAllCaps = false

@@ -7,7 +7,6 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.widget.Button
 import android.widget.LinearLayout
-import android.widget.Toast
 import org.fossify.home.R
 
 internal const val NO_APP_WIDGET_INTENT_FLAGS = 0

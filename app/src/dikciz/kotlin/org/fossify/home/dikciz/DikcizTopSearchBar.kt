@@ -41,17 +41,17 @@ internal fun DikcizHomeActivity.refreshTopSearchBar(
     }
     val surface = DikcizRenderedText.argb(
         style.background?.color,
-        getColor(R.color.dikciz_widget_background),
+        org.fossify.home.dikciz.ui.UiTheme.current.surface,
     )
     val text = DikcizRenderedText.argb(
         style.text?.color,
-        getColor(R.color.dikciz_foreground),
+        org.fossify.home.dikciz.ui.UiTheme.current.onSurface,
     )
     view.setBackgroundColor(surface)
     view.setTextColor(text)
     view.setHintTextColor(
         if (style.text?.color == null) {
-            getColor(R.color.dikciz_muted_foreground)
+            org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted
         } else {
             DikcizRenderedText.hintArgb(text, surface)
         },

@@ -16,7 +16,6 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.Toast
 import java.lang.ref.WeakReference
 import org.fossify.home.R
 import org.json.JSONObject
@@ -152,7 +151,7 @@ internal class DikcizDeviceAccessActivity : Activity() {
                     R.string.dikciz_device_access_state_deferred
                 } else stateResourceID(entry.state)
                 text = getString(R.string.dikciz_device_access_entry, title, getString(state))
-                setTextColor(getColor(R.color.dikciz_foreground))
+                setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
                 setPadding(0, resources.getDimensionPixelSize(R.dimen.dikciz_page_chrome_inset), 0, 0)
             }
             entries.addView(label)
@@ -185,7 +184,7 @@ internal class DikcizDeviceAccessActivity : Activity() {
             entries.addView(TextView(this).apply {
                 text = getString(if (granted == actionable.size) R.string.dikciz_device_access_complete
                     else R.string.dikciz_device_access_setup_reviewed)
-                setTextColor(getColor(R.color.dikciz_foreground))
+                setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
             })
         } else {
             nextButton.text = getString(R.string.dikciz_device_access_grant_next, getString(next.titleResourceID))

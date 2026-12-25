@@ -1200,7 +1200,7 @@ internal object DikcizHtmlWidgetDocument {
               <head>
                 <meta name="viewport" content="width=device-width, initial-scale=1">
                 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-                <style>html,body{margin:0;width:100%;$heightStyle;background:transparent;color:#e8eaed;font-family:sans-serif}</style>
+                <style>${org.fossify.home.dikciz.ui.UiTheme.current.cssVariables()}html,body{margin:0;width:100%;$heightStyle;background:transparent;color:var(--fr-on-surface);font-family:sans-serif}@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}</style>
                 <style>${widget.css}</style>
                 <style>$DOCUMENT_SCROLLBAR_STYLE*{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}</style>
               </head>

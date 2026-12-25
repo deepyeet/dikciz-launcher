@@ -9,7 +9,6 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 import org.fossify.home.R
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_SETTINGS_PAGES_SAVED
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_THEME_APPLIED
@@ -203,4 +202,49 @@ internal fun DikcizHomeActivity.saveSettingsGrid(gridInputs: Map<DikcizGridSetti
         candidate = setting.write(candidate, value)
     }
     applyNativeGrid(candidate)
+}
+
+/**
+ * PL-1.1 light/dark/system choice (appearance.mode). The
+ * current mode is always marked (UiChoice); choosing writes
+ * the key, which serializes only because it changed.
+ */
+internal fun DikcizHomeActivity.showAppearanceModePicker(
+    settingsBack: SettingsBack = SettingsBack.Clear,
+) {
+    val configuration = homeConfiguration ?: return
+    val modes = listOf(
+        org.fossify.home.dikciz.ui.UiMode.Light to
+            R.string.dikciz_settings_appearance_mode_light,
+        org.fossify.home.dikciz.ui.UiMode.Dark to
+            R.string.dikciz_settings_appearance_mode_dark,
+        org.fossify.home.dikciz.ui.UiMode.System to
+            R.string.dikciz_settings_appearance_mode_system,
+    )
+    val choice = org.fossify.home.dikciz.ui.UiChoice(this).configure(
+        options = modes.map { getString(it.second) },
+        selected = modes.indices.filter { index ->
+            modes[index].first == configuration.appearance.mode
+        }.toSet(),
+        multiple = false,
+        onChosen = { index ->
+            val mode = modes[index].first
+            withSettingsBackPreserved {
+                updateConfiguration { current ->
+                    current.copy(
+                        appearance = current.appearance.copy(
+                            mode = mode,
+                        ),
+                    )
+                }
+            }
+            if (!popSettingsBack()) activeDialog?.dismiss()
+        },
+    )
+    val dialog = DikcizDialogs.builder(this)
+        .setTitle(R.string.dikciz_settings_appearance_mode)
+        .setView(choice)
+        .setNegativeButton(R.string.dikciz_dialog_close, null)
+        .create()
+    showActiveDialog(dialog, settingsBack = settingsBack)
 }

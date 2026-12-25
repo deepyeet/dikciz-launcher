@@ -186,7 +186,7 @@ internal class DikcizStyleEditor(
                 bottomMargin = standardPaddingPixels
             }
             text = context.getString(R.string.dikciz_appearance_description)
-            setTextColor(context.getColor(R.color.dikciz_muted_foreground))
+            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
         }
     }
 
@@ -199,7 +199,7 @@ internal class DikcizStyleEditor(
                 topMargin = standardPaddingPixels
             }
             text = context.getString(labelResourceID)
-            setTextColor(context.getColor(R.color.dikciz_foreground))
+            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
             textSize = SECTION_TITLE_SIZE_SP
         }
     }
@@ -433,7 +433,7 @@ internal class DikcizStyleEditor(
         swatch.background = GradientDrawable().apply {
             cornerRadius = COLOR_SWATCH_CORNER_RADIUS_PIXELS
             setColor(color)
-            setStroke(COLOR_SWATCH_BORDER_WIDTH_PIXELS, context.getColor(R.color.dikciz_widget_border))
+            setStroke(COLOR_SWATCH_BORDER_WIDTH_PIXELS, org.fossify.home.dikciz.ui.UiTheme.current.divider)
         }
         swatch.contentDescription = context.getString(
             R.string.dikciz_appearance_current_color_description,
@@ -726,7 +726,7 @@ private class DikcizColorPicker(
                     setColor(color)
                     setStroke(
                         context.densityPixels(COLOR_PICKER_BORDER_WIDTH_DP),
-                        context.getColor(R.color.dikciz_widget_border),
+                        org.fossify.home.dikciz.ui.UiTheme.current.divider,
                     )
                 }
                 contentDescription = context.getString(R.string.dikciz_appearance_use_color_description, value)

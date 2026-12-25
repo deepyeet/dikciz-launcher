@@ -226,6 +226,8 @@ internal object DikcizCommandRegistry {
         cell("appearanceGet", "scope=themeFile", "LAUNCHER.appearance", false, true, true, "standard", "standard", "settings"),
         cell("appearanceSet", "scope=widgetDefault", "LAUNCHER.appearance", false, false, false, "standard", "standard", "settings"),
         cell("appearanceSet", "scope=background", "LAUNCHER.appearance", false, false, false, "standard", "standard", "settings"),
+        cell("appearanceGet", "scope=mode", "LAUNCHER.appearance", false, true, true, "standard", "standard", "settings"),
+        cell("appearanceSet", "scope=mode", "LAUNCHER.appearance", false, false, false, "standard", "standard", "settings"),
         cell("appearanceSet", "scope=themeFile", "LAUNCHER.appearance", false, false, false, "standard", "standard", "settings"),
         cell("controlPortsGet", "", "LAUNCHER.ports", false, true, true, "standard", "standard", "settings"),
         cell("controlPortsSet", "", "LAUNCHER.ports", false, false, false, "standard", "standard", "settings"),
