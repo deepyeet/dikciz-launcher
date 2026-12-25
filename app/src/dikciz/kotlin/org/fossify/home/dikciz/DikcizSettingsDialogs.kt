@@ -1129,7 +1129,7 @@ internal fun DikcizHomeActivity.showDockEditSheet(index: Int) {
     actions += {
         saveChromeShortcuts(shortcuts.filterIndexed { i, _ -> i != index })
     }
-    AlertDialog.Builder(this)
+    DikcizDialogs.builder(this)
         .setTitle("Edit dock")
         .setItems(options.toTypedArray()) { _, which -> actions[which]() }
         .setNegativeButton("Cancel", null)

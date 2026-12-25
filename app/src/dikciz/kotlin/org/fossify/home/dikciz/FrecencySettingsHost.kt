@@ -1270,7 +1270,7 @@ internal class FrecencySettingsHost(
                     gestureActionLabel(it),
                 )
             }).toTypedArray()
-        AlertDialog.Builder(activity)
+        DikcizDialogs.builder(activity)
             .setTitle(
                 activity.getString(
                     when (gesture) {
@@ -1333,7 +1333,7 @@ internal class FrecencySettingsHost(
         val configuration = activity.homeConfiguration ?: return
         val counts = (DikcizChromeConfiguration.MINIMUM_DOCK_COUNT..
             DikcizChromeConfiguration.MAXIMUM_DOCK_COUNT).toList()
-        AlertDialog.Builder(activity)
+        DikcizDialogs.builder(activity)
             .setTitle(
                 activity.getString(R.string.dikciz_settings_dock_count),
             )
@@ -1462,7 +1462,7 @@ internal class FrecencySettingsHost(
     }
 
     private fun showTextDialog(titleRes: Int, body: String) {
-        AlertDialog.Builder(activity)
+        DikcizDialogs.builder(activity)
             .setTitle(activity.getString(titleRes))
             .setMessage(body)
             .setPositiveButton(android.R.string.ok, null)
@@ -1478,7 +1478,7 @@ internal class FrecencySettingsHost(
             showTextDialog(R.string.dikciz_settings_licenses, "")
             return
         }
-        AlertDialog.Builder(activity)
+        DikcizDialogs.builder(activity)
             .setTitle(
                 activity.getString(R.string.dikciz_settings_licenses),
             )
@@ -1497,7 +1497,7 @@ internal class FrecencySettingsHost(
 
     private fun showCrashReport() {
         val report = latestCrashReport()
-        AlertDialog.Builder(activity)
+        DikcizDialogs.builder(activity)
             .setTitle(
                 activity.getString(
                     R.string.dikciz_settings_crash_report,

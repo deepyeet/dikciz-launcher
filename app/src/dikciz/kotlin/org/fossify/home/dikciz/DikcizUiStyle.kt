@@ -13,6 +13,8 @@ import android.widget.Button
 import android.widget.CompoundButton
 import android.widget.EditText
 import android.widget.TextView
+import org.fossify.home.dikciz.ui.UiTypeRole
+import org.fossify.home.dikciz.ui.applyUiType
 
 /**
  * Paints Dikciz surfaces from the one palette in
@@ -22,17 +24,23 @@ import android.widget.TextView
  * every label to plain foreground.
  */
 internal object DikcizUiStyle {
-    const val BACKGROUND = DikcizDialogPalette.BACKGROUND
-    const val SURFACE = DikcizDialogPalette.SURFACE
-    const val FOREGROUND = DikcizDialogPalette.FOREGROUND
-    const val MUTED = DikcizDialogPalette.MUTED
-    const val ACCENT = DikcizDialogPalette.ACCENT
-    const val ERROR = DikcizDialogPalette.ERROR
-    const val DESTRUCTIVE = DikcizDialogPalette.DESTRUCTIVE
-    private const val EDGE = 0xFF3C4336.toInt()
-    private const val RIPPLE = 0x44F6C85F
-    private const val DESTRUCTIVE_RIPPLE = 0x44FF8A80
-    private const val PRIMARY_RIPPLE = 0x33000000
+    val BACKGROUND: Int get() = DikcizDialogPalette.BACKGROUND
+    val SURFACE: Int get() = DikcizDialogPalette.SURFACE
+    val FOREGROUND: Int get() = DikcizDialogPalette.FOREGROUND
+    val MUTED: Int get() = DikcizDialogPalette.MUTED
+    val ACCENT: Int get() = DikcizDialogPalette.ACCENT
+    val ERROR: Int get() = DikcizDialogPalette.ERROR
+    val DESTRUCTIVE: Int get() = DikcizDialogPalette.DESTRUCTIVE
+    private val EDGE: Int
+        get() = org.fossify.home.dikciz.ui.UiTheme.current.outline
+    private val RIPPLE: Int
+        get() = org.fossify.home.dikciz.ui.uiRippleColor(ACCENT)
+    private val DESTRUCTIVE_RIPPLE: Int
+        get() = org.fossify.home.dikciz.ui.uiRippleColor(DESTRUCTIVE)
+    private val PRIMARY_RIPPLE: Int
+        get() = org.fossify.home.dikciz.ui.uiRippleColor(
+            org.fossify.home.dikciz.ui.UiTheme.current.onAccent,
+        )
 
     fun button(view: Button, primary: Boolean = false) {
         button(
@@ -55,7 +63,7 @@ internal object DikcizUiStyle {
         fun dp(value: Int) = (value * density).roundToInt()
         view.backgroundTintList = null
         val roundedSurface = GradientDrawable().apply {
-            cornerRadius = dp(12).toFloat()
+            cornerRadius = dp(28).toFloat()
             setColor(
                 if (role == DikcizButtonRole.Primary) {
                     ACCENT
@@ -78,7 +86,7 @@ internal object DikcizUiStyle {
         }
         view.background = RippleDrawable(ColorStateList.valueOf(rippleColor), roundedSurface, rippleMask)
         view.isAllCaps = false
-        view.textSize = 16f
+        view.applyUiType(UiTypeRole.Button)
         view.gravity = if (alignStart) {
             Gravity.START or Gravity.CENTER_VERTICAL
         } else {
@@ -118,7 +126,7 @@ internal object DikcizUiStyle {
         val root = dialog.window?.decorView ?: return
         val density = root.resources.displayMetrics.density
         dialog.window?.setBackgroundDrawable(GradientDrawable().apply {
-            cornerRadius = 24 * density
+            cornerRadius = 28 * density
             setColor(BACKGROUND)
         })
         styleTree(root)
@@ -199,7 +207,7 @@ internal object DikcizUiStyle {
             is EditText -> {
                 val padding = (12 * view.resources.displayMetrics.density).roundToInt()
                 view.setTextColor(FOREGROUND); view.setHintTextColor(MUTED)
-                view.textSize = 16f
+                view.applyUiType(UiTypeRole.Row, color = FOREGROUND)
                 view.setPadding(padding, padding, padding, padding)
                 view.backgroundTintList = null
                 view.background = GradientDrawable().apply {

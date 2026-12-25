@@ -21,13 +21,14 @@ class DikcizDialogsTest {
     }
 
     @Test
-    fun primaryRoleIsAccentFilledWithDarkLabel() {
+    fun primaryRoleIsAccentFilledWithOnAccentLabel() {
         assertEquals(
             DikcizDialogPalette.ACCENT,
             DikcizDialogPalette.fillColor(DikcizButtonRole.Primary),
         )
+        // PL-1.7a: label is the onAccent role, light or dark.
         assertEquals(
-            DikcizDialogPalette.BACKGROUND,
+            org.fossify.home.dikciz.ui.UiTheme.current.onAccent,
             DikcizDialogPalette.textColor(DikcizButtonRole.Primary),
         )
     }

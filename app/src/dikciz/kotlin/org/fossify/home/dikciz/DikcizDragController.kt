@@ -128,7 +128,7 @@ internal fun DikcizHomeActivity.showDragBlockedNotice(
         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
         return
     }
-    AlertDialog.Builder(this)
+    DikcizDialogs.builder(this)
         .setMessage(message)
         .setPositiveButton(unlockLabel) { _, _ ->
             when (blocked) {
@@ -1742,7 +1742,7 @@ internal fun DikcizHomeActivity.showTalkBackMoveDialog(widgetID: String) {
         getString(R.string.dikciz_drag_move_previous_page),
         getString(R.string.dikciz_drag_move_next_page),
     )
-    AlertDialog.Builder(this)
+    DikcizDialogs.builder(this)
         .setTitle(R.string.dikciz_drag_move_widget)
         .setItems(labels) { _, which ->
             when (which) {
@@ -1878,7 +1878,7 @@ internal fun DikcizHomeActivity.showTalkBackResizeDialog(widgetID: String) {
         getString(R.string.dikciz_widget_resize_fill_width, widget.title),
         getString(R.string.dikciz_widget_resize_fill_height, widget.title),
     )
-    AlertDialog.Builder(this)
+    DikcizDialogs.builder(this)
         .setTitle(R.string.dikciz_drag_resize_widget)
         .setItems(labels) { _, which ->
             val cell = widget.cell

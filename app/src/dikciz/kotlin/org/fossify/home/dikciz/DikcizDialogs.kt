@@ -29,13 +29,22 @@ internal enum class DikcizButtonRole {
  * dialog surface has exactly one palette.
  */
 internal object DikcizDialogPalette {
-    const val BACKGROUND = 0xFF111310.toInt()
-    const val SURFACE = 0xFF20241E.toInt()
-    const val FOREGROUND = 0xFFF1F3EB.toInt()
-    const val MUTED = 0xFFB3BBAA.toInt()
-    const val ACCENT = 0xFFF6C85F.toInt()
-    const val DESTRUCTIVE = 0xFFFF8A80.toInt()
-    const val ERROR = 0xFFFFA6A0.toInt()
+    // PL-1.7a/1.9: dialog colours are kit roles now
+    // (UiTheme.current), light or dark; no separate palette.
+    val BACKGROUND: Int
+        get() = org.fossify.home.dikciz.ui.UiTheme.current.surfaceRaised
+    val SURFACE: Int
+        get() = org.fossify.home.dikciz.ui.UiTheme.current.surface
+    val FOREGROUND: Int
+        get() = org.fossify.home.dikciz.ui.UiTheme.current.onSurface
+    val MUTED: Int
+        get() = org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted
+    val ACCENT: Int
+        get() = org.fossify.home.dikciz.ui.UiTheme.current.accent
+    val DESTRUCTIVE: Int
+        get() = org.fossify.home.dikciz.ui.UiTheme.current.error
+    val ERROR: Int
+        get() = org.fossify.home.dikciz.ui.UiTheme.current.error
 
     // Resource-side spellings of the same roles (colors.xml). A
     // caller that painted one of these before styling keeps it:
@@ -53,7 +62,8 @@ internal object DikcizDialogPalette {
 
     /** Label colour for a button of [role] in its enabled state. */
     fun textColor(role: DikcizButtonRole): Int = when (role) {
-        DikcizButtonRole.Primary -> BACKGROUND
+        DikcizButtonRole.Primary ->
+            org.fossify.home.dikciz.ui.UiTheme.current.onAccent
         DikcizButtonRole.Destructive -> DESTRUCTIVE
         DikcizButtonRole.Neutral -> FOREGROUND
     }
@@ -65,15 +75,22 @@ internal object DikcizDialogPalette {
      */
     fun preservesCallerColor(color: Int): Boolean = color in PRESERVED_CALLER_COLORS
 
-    private val PRESERVED_CALLER_COLORS = setOf(
-        MUTED,
-        RESOURCE_MUTED,
-        DESTRUCTIVE,
-        ERROR,
-        ACCENT,
-        RESOURCE_ACCENT,
-        RESOURCE_FOREGROUND,
-    )
+    private val PRESERVED_CALLER_COLORS: Set<Int>
+        get() = setOf(
+            MUTED,
+            RESOURCE_MUTED,
+            DESTRUCTIVE,
+            ERROR,
+            ACCENT,
+            RESOURCE_ACCENT,
+            RESOURCE_FOREGROUND,
+            // Pre-PL-1 palette spellings still in callers.
+            0xFFB3BBAA.toInt(),
+            0xFFFF8A80.toInt(),
+            0xFFFFA6A0.toInt(),
+            0xFFF6C85F.toInt(),
+            0xFFF1F3EB.toInt(),
+        )
 }
 
 /**
@@ -93,8 +110,44 @@ internal object DikcizDialogPalette {
  * destructive tint is missing.
  */
 internal object DikcizDialogs {
+    /**
+     * The kit dialog builder. Every dialog created here is
+     * styled from the role table when shown, on any show
+     * path (showActiveDialog, direct show(), host dialogs),
+     * so no surface falls back to the platform alert look
+     * in a dark or light launcher (PL-1.7a: 0 bare dialogs).
+     * Settings pages remain AlertDialog windows until PL-7
+     * moves them into a settings host; their look, roles
+     * and button semantics are the kit's already.
+     */
     fun builder(context: Context): AlertDialog.Builder =
-        AlertDialog.Builder(context, R.style.DikcizPanelDialog)
+        KitAlertDialogBuilder(context)
+
+    private class KitAlertDialogBuilder(
+        context: Context,
+    ) : AlertDialog.Builder(context, R.style.DikcizPanelDialog) {
+        override fun create(): AlertDialog {
+            val dialog = super.create()
+            dialog.setOnShowListener { style(dialog) }
+            return dialog
+        }
+
+        override fun show(): AlertDialog {
+            val dialog = create()
+            dialog.show()
+            return dialog
+        }
+    }
+
+    /** Show a dialog with kit styling, returning it. */
+    fun showStyled(
+        dialog: AlertDialog,
+        positiveRole: DikcizButtonRole? = null,
+    ): AlertDialog {
+        dialog.show()
+        style(dialog, positiveRole)
+        return dialog
+    }
 
     /**
      * Records [role] on [button] so later tree styling (which runs

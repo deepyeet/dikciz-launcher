@@ -9184,7 +9184,7 @@ class DikcizHomeActivity : Activity() {
 
     /** Long-press detail: full read-back plus Edit dock. */
     private fun showConnectivityDetail(index: Int) {
-        AlertDialog.Builder(this)
+        DikcizDialogs.builder(this)
             .setTitle(DikcizDockToggle.Connectivity.label)
             .setMessage(dockToggles().connectivityDetailText())
             .setPositiveButton("Edit dock") { _, _ ->
@@ -9223,7 +9223,7 @@ class DikcizHomeActivity : Activity() {
                 degraded = DikcizLifecycleHealth.degraded,
             )
         if (mcpNeedsRecovery) {
-            AlertDialog.Builder(this)
+            DikcizDialogs.builder(this)
                 .setTitle("MCP listener issue")
                 .setMessage(state.detail)
                 .setPositiveButton("Restart listeners") { _, _ ->
@@ -9248,7 +9248,7 @@ class DikcizHomeActivity : Activity() {
                 .show()
         } else if (toggle.requiresConfirm && state.on == true) {
             val isMcp = toggle == DikcizDockToggle.Mcp
-            AlertDialog.Builder(this)
+            DikcizDialogs.builder(this)
                 .setTitle(
                     if (isMcp) "Pause MCP?" else "Turn off ${toggle.label}?",
                 )
