@@ -7,6 +7,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.After
+import org.junit.Before
 import org.junit.Assert.fail
 import org.junit.Test
 
@@ -17,6 +19,17 @@ import org.junit.Test
  * on switch-off / hide / demote / reset.
  */
 class DikcizGraphWiringTest {
+
+    // PL-0.6: LearnedReset.restoreInProgress is process-wide;
+    // a test that starts a restore without finishing it must
+    // not leak the flag into the next test in this JVM.
+    @Before
+    @After
+    fun clearRestoreFlag() {
+        if (LearnedReset.restoreInProgress) {
+            LearnedReset.onStoresReplaced()
+        }
+    }
 
     private class FakeFiles : GraphStoreFiles {
         var graph: String? = null
@@ -1552,6 +1565,9 @@ class DikcizGraphWiringTest {
         wiring.clearAll(t0) { result = it }
         assertTrue(files.marker)
         wiring.onStoresReplacing()
+        // Restore writes its stores, then announces done.
+        files.graph = "restored-graph"
+        files.query = "restored-query"
         wiring.onStoresReplaced()
         // Run everything queued (restore RAM drop, then clear).
         while (queue.isNotEmpty()) queue.removeAt(0).run()
