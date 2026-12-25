@@ -9,7 +9,6 @@ import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
 import android.view.View
 import android.widget.FrameLayout
-import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.io.File
 import org.fossify.home.dikciz.DikcizLaunchableApp
@@ -31,8 +30,16 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w412dp-h915dp-xhdpi")
 abstract class UiStageTest {
+    // Roborazzi captures a view hosted by an activity; a plain
+    // activity is the stage, surfaces are built per host/view.
+    private val activity: android.app.Activity by lazy {
+        org.robolectric.Robolectric.buildActivity(
+            android.app.Activity::class.java,
+        ).create().get()
+    }
+
     protected val context: Context
-        get() = ApplicationProvider.getApplicationContext()
+        get() = activity
 
     /** Lay [view] out at [widthDp] x [heightDp] and capture it as golden [name]. */
     protected fun capture(
@@ -46,6 +53,12 @@ abstract class UiStageTest {
         val density = context.resources.displayMetrics.density
         val widthPx = (widthDp * density).toInt()
         val heightPx = (heightDp * density).toInt()
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(heightPx, View.MeasureSpec.EXACTLY),
+        )
+        (view.parent as? android.view.ViewGroup)?.removeView(view)
+        activity.setContentView(view)
         view.measure(
             View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(heightPx, View.MeasureSpec.EXACTLY),
