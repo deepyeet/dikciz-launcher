@@ -25,8 +25,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
-import android.os.Build
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.FileObserver
 import android.os.Handler
@@ -42,9 +42,9 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
-import android.widget.Button
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
+import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -61,23 +61,25 @@ import android.window.OnBackInvokedDispatcher
 import androidx.core.content.ContextCompat
 import androidx.core.view.doOnLayout
 import java.io.File
+import java.io.IOException
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.text.Normalizer
 import java.util.Locale
+import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import org.fossify.home.BuildConfig
 import org.fossify.home.R
+import org.fossify.home.dikciz.ui.uiPanelRouteDrawable
+import org.fossify.home.dikciz.ui.uiRowFeedbackDrawable
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.UUID
-import java.io.IOException
-import kotlin.math.roundToInt
 
 class DikcizHomeActivity : Activity() {
 
@@ -5408,7 +5410,7 @@ class DikcizHomeActivity : Activity() {
             if (isEnabled) {
                 isClickable = true
                 isFocusable = true
-                foreground = getDrawable(R.drawable.dikciz_drawer_row)
+                foreground = uiRowFeedbackDrawable()
                 setOnClickListener { showAppGroupContents(widget) }
             }
         }
@@ -5638,7 +5640,7 @@ class DikcizHomeActivity : Activity() {
                 bottomMargin = densityPixels(APP_GROUP_MEMBER_GAP_DP)
             }
             contentDescription = application.label
-            foreground = getDrawable(R.drawable.dikciz_drawer_row)
+            foreground = uiRowFeedbackDrawable()
             addView(ImageView(this@DikcizHomeActivity).apply {
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 setImageDrawable(icon)
@@ -5868,7 +5870,7 @@ class DikcizHomeActivity : Activity() {
         view.isClickable = true
         view.isFocusable = true
         if (view is DikcizAppShortcutTileView) {
-            view.foreground = getDrawable(R.drawable.dikciz_drawer_row)
+            view.foreground = view.uiRowFeedbackDrawable()
         }
         view.setOnClickListener { launchAppTile(widget, component) }
         // TalkBack parity with touch long-press on the tile
@@ -11182,7 +11184,7 @@ class DikcizHomeActivity : Activity() {
             R.color.dikciz_foreground
         }
         return Button(this).apply {
-            background = getDrawable(R.drawable.dikciz_panel_route)
+            background = uiPanelRouteDrawable()
             setTag(R.id.dikciz_preserve_background, true)
             compoundDrawablePadding = densityPixels(PANEL_ROUTE_ICON_GAP_DP)
             contentDescription = label

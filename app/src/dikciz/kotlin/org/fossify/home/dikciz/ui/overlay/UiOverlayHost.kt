@@ -60,10 +60,16 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
         val card: View,
         val cancellable: Boolean,
         val hasInput: Boolean,
-        val previousFocus: View?,
-        val onDismiss: () -> Unit,
-        val handleBack: (() -> Boolean)? = null,
-    )
+    ) {
+        /** Focus to return to on dismiss; set by push(). */
+        var previousFocus: View? = null
+
+        /** Dismiss callback; set by push(). */
+        var onDismiss: () -> Unit = {}
+
+        /** Second-page menus consume Back before closing. */
+        var handleBack: (() -> Boolean)? = null
+    }
 
     private val stack = mutableListOf<Entry>()
     private val dialogQueue = ArrayDeque<() -> Unit>()
@@ -354,10 +360,11 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
             card = card,
             cancellable = cancellable,
             hasInput = hasInput,
-            previousFocus = rootView?.findFocus(),
-            onDismiss = onDismiss,
-            handleBack = handleBack,
-        )
+        ).apply {
+            previousFocus = rootView?.findFocus()
+            this.onDismiss = onDismiss
+            this.handleBack = handleBack
+        }
         if (modal && cancellable) {
             container.setOnClickListener { view ->
                 // Only the scrim itself dismisses, never the card.

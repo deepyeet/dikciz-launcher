@@ -1,11 +1,13 @@
 package org.fossify.home.dikciz.ui
 
 import android.content.Context
-import android.content.res.ColorStateList
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.view.Gravity
+import android.view.View
 import android.widget.LinearLayout
-import android.widget.Switch
 import android.widget.TextView
 
 /**
@@ -32,14 +34,14 @@ internal class UiRow(context: Context) : LinearLayout(context) {
     private val titleView = TextView(context)
     private val subtitleView = TextView(context)
     private val valueView = TextView(context)
-    private val switchView = Switch(context)
+    private val switchView = UiSwitchView(context)
 
     var trailing: UiRowTrailing = UiRowTrailing.Nothing
         private set
     var switchChecked: Boolean
-        get() = switchView.isChecked
+        get() = switchView.checked
         set(value) {
-            switchView.isChecked = value
+            switchView.checked = value
         }
 
     init {
@@ -152,31 +154,17 @@ internal class UiRow(context: Context) : LinearLayout(context) {
             }
             UiRowTrailing.Switch -> {
                 switchView.apply {
-                    isChecked = switchChecked
                     // The row owns the click and the TalkBack
                     // stop; the switch is the drawing.
                     isClickable = false
                     isFocusable = false
                     importantForAccessibility =
                         IMPORTANT_FOR_ACCESSIBILITY_NO
-                    thumbTintList = ColorStateList(
-                        arrayOf(
-                            intArrayOf(android.R.attr.state_checked),
-                            intArrayOf(),
-                        ),
-                        intArrayOf(palette.onAccent, palette.outline),
+                    configure(palette, switchChecked)
+                    layoutParams = LayoutParams(
+                        uiDp(52),
+                        uiDp(UiSize.TOUCH_TARGET_DP),
                     )
-                    trackTintList = ColorStateList(
-                        arrayOf(
-                            intArrayOf(android.R.attr.state_checked),
-                            intArrayOf(),
-                        ),
-                        intArrayOf(
-                            palette.accent,
-                            palette.surfaceStrong,
-                        ),
-                    )
-                    ensureTouchTarget()
                 }
                 addView(switchView)
             }
@@ -194,8 +182,8 @@ internal class UiRow(context: Context) : LinearLayout(context) {
         ).joinToString(", ")
         setOnClickListener {
             if (trailing == UiRowTrailing.Switch) {
-                val next = !switchView.isChecked
-                switchView.isChecked = next
+                val next = !switchView.checked
+                switchView.checked = next
                 UiHaptics.perform(
                     this,
                     if (next) UiHaptic.SwitchOn else UiHaptic.SwitchOff,
@@ -205,5 +193,71 @@ internal class UiRow(context: Context) : LinearLayout(context) {
             onClick?.invoke()
         }
         return this
+    }
+}
+
+
+/**
+ * Switch drawing for a row. The platform Switch tints its
+ * track at partial alpha, which washed the accent out in
+ * the kit pictures; this draws the role colours directly.
+ * The row owns the click and the TalkBack stop.
+ */
+internal class UiSwitchView(context: Context) : View(context) {
+    var checked: Boolean = false
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    private var trackOn: Int = Color.GRAY
+    private var trackOff: Int = Color.LTGRAY
+    private var thumbOn: Int = Color.WHITE
+    private var thumbOff: Int = Color.DKGRAY
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    fun configure(palette: UiPalette, checked: Boolean) {
+        trackOn = palette.accent
+        trackOff = palette.surfaceStrong
+        thumbOn = palette.onAccent
+        thumbOff = palette.outline
+        this.checked = checked
+        invalidate()
+    }
+
+    override fun onMeasure(
+        widthMeasureSpec: Int,
+        heightMeasureSpec: Int,
+    ) {
+        setMeasuredDimension(
+            resolveSize(uiDp(52), widthMeasureSpec),
+            resolveSize(
+                uiDp(UiSize.TOUCH_TARGET_DP),
+                heightMeasureSpec,
+            ),
+        )
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val trackHeight = uiDp(32).toFloat()
+        val top = (height - trackHeight) / 2f
+        val track = RectF(0f, top, width.toFloat(), top + trackHeight)
+        paint.color = if (checked) trackOn else trackOff
+        canvas.drawRoundRect(
+            track,
+            trackHeight / 2f,
+            trackHeight / 2f,
+            paint,
+        )
+        val thumbRadius = uiDp(13).toFloat()
+        val inset = uiDp(3).toFloat()
+        val centerX = if (checked) {
+            width - inset - thumbRadius
+        } else {
+            inset + thumbRadius
+        }
+        paint.color = if (checked) thumbOn else thumbOff
+        canvas.drawCircle(centerX, height / 2f, thumbRadius, paint)
     }
 }

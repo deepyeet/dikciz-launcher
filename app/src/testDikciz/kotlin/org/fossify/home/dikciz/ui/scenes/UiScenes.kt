@@ -9,7 +9,6 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.Switch
 import android.widget.TextView
 import org.fossify.home.dikciz.AppAnchoredPopupModel
 import org.fossify.home.dikciz.AppAnchoredPopupView
@@ -22,7 +21,6 @@ import org.fossify.home.dikciz.DikcizCategoriesWidgetView
 import org.fossify.home.dikciz.DikcizCategorySection
 import org.fossify.home.dikciz.DikcizCategoryTileEntry
 import org.fossify.home.dikciz.DikcizDialogPalette
-import org.fossify.home.dikciz.DikcizDialogs
 import org.fossify.home.dikciz.DikcizDockReason
 import org.fossify.home.dikciz.DikcizDockView
 import org.fossify.home.dikciz.DikcizUiStyle
@@ -111,8 +109,8 @@ internal object UiScenes {
         "40-try-search" -> drawer(context, query = "cob")
         "41-restore-preview" -> restorePreview(context)
         "42-backup-list" -> backupList(context)
-        "43-kit-parts" -> kitParts(context)
-        "44-kit-overlays" -> kitOverlays(context)
+        "43-kit-parts" -> UiKitScenes.parts(context, dark = true)
+        "44-kit-overlays" -> UiKitScenes.overlays(context, dark = true)
         else -> error("unknown scene $name")
     }
 
@@ -539,6 +537,7 @@ internal object UiScenes {
                         setColor(DikcizDialogPalette.SURFACE)
                     }
                     isClickable = true
+                    minimumHeight = dp(context, 48)
                     contentDescription = context.getString(row.title)
                     addView(text(context, context.getString(row.title), 16f))
                     row.summary?.let { summary ->
@@ -656,52 +655,5 @@ internal object UiScenes {
         return root
     }
 
-    private fun kitParts(context: Context): View {
-        val root = panel(context)
-        val column = column(context)
-        column.addView(text(context, "Parts today", 22f, bold = true))
-        listOf(
-            DikcizButtonRole.Primary to "Primary",
-            DikcizButtonRole.Neutral to "Neutral",
-            DikcizButtonRole.Destructive to "Delete",
-        ).forEach { (role, label) ->
-            column.addView(Button(context).apply {
-                text = label
-                DikcizUiStyle.button(this, role)
-            })
-        }
-        column.addView(Switch(context).apply {
-            text = "Invented switch"
-            isChecked = true
-            setTextColor(DikcizDialogPalette.FOREGROUND)
-        })
-        column.addView(EditText(context).apply {
-            hint = "Invented field"
-            setHintTextColor(DikcizDialogPalette.MUTED)
-            setTextColor(DikcizDialogPalette.FOREGROUND)
-        })
-        column.addView(tileGrid(context, 4))
-        root.addView(column)
-        return root
-    }
 
-    private fun kitOverlays(context: Context): View {
-        val root = panel(context)
-        val dialog = DikcizDialogs.builder(context)
-            .setTitle("Invented dialog")
-            .setMessage("This is how a dialog looks today.")
-            .setPositiveButton("OK", null)
-            .setNegativeButton("Cancel", null)
-            .create()
-        dialog.create()
-        DikcizDialogs.style(dialog)
-        val decor = dialog.window?.decorView
-        if (decor != null) {
-            (decor.parent as? android.view.ViewGroup)?.removeView(decor)
-            root.addView(decor, FrameLayout.LayoutParams(
-                dp(context, 340), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER,
-            ))
-        }
-        return root
-    }
 }

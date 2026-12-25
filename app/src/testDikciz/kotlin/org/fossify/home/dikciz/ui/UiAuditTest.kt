@@ -103,6 +103,34 @@ class UiAuditTest : UiStageTest() {
     }
 
     @Test
+    fun rule5SkipsDisabledAndModalHiddenText() {
+        val root = stage(DikcizDialogPalette.BACKGROUND)
+        root.addView(
+            text("Disabled invented", color = 0xFF2A2D28.toInt()).apply {
+                isEnabled = false
+            },
+            FrameLayout.LayoutParams(400, 80).apply {
+                leftMargin = 48; topMargin = 96
+            },
+        )
+        val belowModal = FrameLayout(context).apply {
+            importantForAccessibility =
+                View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        }
+        belowModal.addView(
+            text("Dimmed invented", color = 0xFF2A2D28.toInt()),
+            FrameLayout.LayoutParams(400, 80),
+        )
+        root.addView(
+            belowModal,
+            FrameLayout.LayoutParams(400, 80).apply {
+                leftMargin = 48; topMargin = 240
+            },
+        )
+        assertTrue(5 !in rules(root))
+    }
+
+    @Test
     fun rule7OutsideWindow() {
         val root = stage(DikcizDialogPalette.BACKGROUND)
         root.addView(text("Aurora Notes"), FrameLayout.LayoutParams(400, 80).apply {

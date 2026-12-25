@@ -23,6 +23,8 @@ import kotlin.math.pow
  * 3 clickable area under 48 dp
  * 4 two texts, or text and icon, overlap
  * 5 text contrast below 4.5:1, measured on drawn pixels
+ *   (disabled text and content hidden below a modal are
+ *   exempt: neither is being read)
  * 6 clickable without a description
  * 7 view reaches out of the window or under a system bar
  * 8 two neighbours with the same description
@@ -126,6 +128,7 @@ object UiAudit {
         findings: MutableList<Finding>,
     ) {
         if (bitmap == null || view.text.isNullOrBlank()) return
+        if (!view.isEnabled || isHiddenBelowModal(view, root)) return
         val rect = boundsInRoot(view, root)
         val background = sampleBackground(bitmap, rect) ?: return
         val ratio = contrastRatio(view.currentTextColor, background)
@@ -137,32 +140,64 @@ object UiAudit {
         }
     }
 
-    /** Median colour of the pixels just inside the text view's border. */
+    /**
+     * Content below a modal is dimmed on purpose and removed
+     * from the accessibility tree by the overlay host; its
+     * contrast while dimmed is not a reading fault.
+     */
+    private fun isHiddenBelowModal(view: View, root: View): Boolean {
+        var current: View? = view
+        while (current != null) {
+            if (current.importantForAccessibility ==
+                View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            ) {
+                return true
+            }
+            if (current === root) break
+            current = current.parent as? View
+        }
+        return false
+    }
+
+    /**
+     * Dominant colour inside the text view's bounds. Border
+     * sampling misread rounded fills, pill badges and field
+     * strokes as the background; the fill (or the surface
+     * behind a transparent view) is the dominant colour,
+     * glyphs are the minority.
+     */
     private fun sampleBackground(bitmap: Bitmap, rect: Rect): Int? {
-        val samples = mutableListOf<Int>()
         val left = max(0, rect.left)
         val right = min(bitmap.width - 1, rect.right - 1)
         val top = max(0, rect.top)
         val bottom = min(bitmap.height - 1, rect.bottom - 1)
         if (right <= left || bottom <= top) return null
-        var x = left
-        while (x <= right) {
-            samples += bitmap.getPixel(x, top)
-            samples += bitmap.getPixel(x, bottom)
-            x += 4
-        }
+        val stride = max(1, min(right - left, bottom - top) / 48)
+        // Quantized colour bucket -> [count, redSum, greenSum, blueSum]
+        val buckets = mutableMapOf<Int, LongArray>()
         var y = top
         while (y <= bottom) {
-            samples += bitmap.getPixel(left, y)
-            samples += bitmap.getPixel(right, y)
-            y += 4
+            var x = left
+            while (x <= right) {
+                val pixel = bitmap.getPixel(x, y)
+                val key = ((Color.red(pixel) shr 4) shl 8) or
+                    ((Color.green(pixel) shr 4) shl 4) or
+                    (Color.blue(pixel) shr 4)
+                val bucket = buckets.getOrPut(key) { LongArray(4) }
+                bucket[0] += 1
+                bucket[1] += Color.red(pixel)
+                bucket[2] += Color.green(pixel)
+                bucket[3] += Color.blue(pixel)
+                x += stride
+            }
+            y += stride
         }
-        if (samples.isEmpty()) return null
-        fun median(values: List<Int>): Int = values.sorted()[values.size / 2]
+        val winner = buckets.values.maxByOrNull { it[0] } ?: return null
+        val count = winner[0].coerceAtLeast(1)
         return Color.rgb(
-            median(samples.map { Color.red(it) }),
-            median(samples.map { Color.green(it) }),
-            median(samples.map { Color.blue(it) }),
+            (winner[1] / count).toInt(),
+            (winner[2] / count).toInt(),
+            (winner[3] / count).toInt(),
         )
     }
 

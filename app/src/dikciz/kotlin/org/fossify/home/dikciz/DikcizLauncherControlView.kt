@@ -1,22 +1,24 @@
 package org.fossify.home.dikciz
 
-import kotlin.math.roundToInt
 import android.content.Context
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.LayerDrawable
+import android.text.TextUtils
 import android.util.AttributeSet
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.text.TextUtils
-import android.util.TypedValue
 import androidx.core.view.ViewCompat
+import kotlin.math.roundToInt
 import org.fossify.home.R
+import org.fossify.home.dikciz.ui.uiControlPillDrawable
+import org.fossify.home.dikciz.ui.uiRowFeedbackDrawable
 
 internal enum class DikcizLauncherControlAction(
     val semanticAction: String,
@@ -143,8 +145,8 @@ internal class DikcizLauncherControlView @JvmOverloads constructor(
     private fun createPillButton(entry: Entry): ImageButton {
         return ImageButton(context).apply {
             backgroundTintList = null
-            val surface = requireNotNull(context.getDrawable(R.drawable.dikciz_control_pill))
-            val feedback = requireNotNull(context.getDrawable(R.drawable.dikciz_drawer_row))
+            val surface = uiControlPillDrawable()
+            val feedback = uiRowFeedbackDrawable()
             background = InsetDrawable(
                 LayerDrawable(arrayOf(surface, feedback)),
                 densityPixels(CONTROL_INSET_DP),

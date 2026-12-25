@@ -9,6 +9,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import org.fossify.home.R
+import org.fossify.home.dikciz.ui.uiRowFeedbackDrawable
 
 /**
  * P2.2-T2 Layer 2 "Frecency & More" sheet: why-here (async-filled),
@@ -72,7 +73,7 @@ internal class AppFrecencyMoreSheet(
                         DikcizUiStyle.FOREGROUND
                     },
                 )
-                background = context.getDrawable(R.drawable.dikciz_drawer_row)
+                background = uiRowFeedbackDrawable()
                 setOnClickListener {
                     // performClick/a11y-click bypass isEnabled;
                     // disabled rows must stay inert (locked/safe).

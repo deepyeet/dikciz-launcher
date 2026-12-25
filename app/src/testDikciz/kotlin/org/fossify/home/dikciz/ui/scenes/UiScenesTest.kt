@@ -35,7 +35,13 @@ class UiScenesTest : UiStageTest() {
             val view = UiScenes.build(context, name)
             val small = name == "16-menu-corner-small"
             val widthDp = if (small) 360 else 412
-            val heightDp = if (small) 640 else 915
+            // The kit sheet is a tall catalogue, not a phone
+            // screen: every part/state must be in the picture.
+            val heightDp = when {
+                small -> 640
+                name == "43-kit-parts" -> 1560
+                else -> 915
+            }
             layout(view, widthDp, heightDp)
             UiAudit.audit(view).forEach { finding ->
                 findings += "$name|${finding.key()}"

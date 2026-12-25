@@ -21,8 +21,11 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import org.fossify.home.R
 import kotlin.math.abs
+import org.fossify.home.R
+import org.fossify.home.dikciz.ui.uiPanelBackgroundDrawable
+import org.fossify.home.dikciz.ui.uiRowFeedbackDrawable
+import org.fossify.home.dikciz.ui.uiSearchFieldDrawable
 
 /**
  * Native categories widget: compact group bubbles like the
@@ -297,13 +300,13 @@ internal class DikcizCategoriesWidgetView(context: Context) :
     }
 
     init {
-        setBackgroundResource(R.drawable.dikciz_panel_background)
+        background = uiPanelBackgroundDrawable()
         searchField = EditText(context).apply {
             hint = context.getString(R.string.dikciz_categories_search_hint)
             contentDescription =
                 context.getString(R.string.dikciz_categories_search_hint)
             setSingleLine(true)
-            setBackgroundResource(R.drawable.dikciz_search_field)
+            background = uiSearchFieldDrawable()
             setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
             setHintTextColor(
                 org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted,
@@ -382,7 +385,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
             visibility = GONE
             isClickable = true
             isFocusable = false
-            foreground = context.getDrawable(R.drawable.dikciz_drawer_row)
+            foreground = uiRowFeedbackDrawable()
             setPadding(dp(8), dp(8), dp(8), dp(8))
             setOnClickListener { clearSearchText() }
         }
@@ -685,7 +688,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         // rendered behind the dimmed scrim.
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundResource(R.drawable.dikciz_panel_background)
+            background = uiPanelBackgroundDrawable()
             setPadding(dp(10), dp(8), dp(10), dp(10))
             isClickable = true
             setOnClickListener { /* inside popup: keep open */ }
@@ -703,7 +706,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                 context.getString(R.string.dikciz_categories_title)
             isClickable = true
             isFocusable = true
-            foreground = context.getDrawable(R.drawable.dikciz_drawer_row)
+            foreground = uiRowFeedbackDrawable()
             setOnClickListener { collapseExpanded() }
         })
         header.addView(TextView(context).apply {
@@ -773,7 +776,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                 setTextColor(
                     org.fossify.home.dikciz.ui.UiTheme.current.onSurface,
                 )
-                setBackgroundResource(R.drawable.dikciz_search_field)
+                background = uiSearchFieldDrawable()
                 setPadding(dp(10), dp(5), dp(10), dp(5))
                 contentDescription = context.getString(
                     R.string.dikciz_categories_move_to,
@@ -857,7 +860,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
             setPadding(dp(4), dp(8), dp(4), dp(8))
             isClickable = true
             isFocusable = true
-            foreground = context.getDrawable(R.drawable.dikciz_drawer_row)
+            foreground = uiRowFeedbackDrawable()
             contentDescription =
                 DikcizCategoryPreview.talkBackLabel(
                     section.title,
@@ -970,7 +973,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
                     labelLines = 1,
                 ).labelHeightPx,
         ).apply {
-            foreground = context.getDrawable(R.drawable.dikciz_drawer_row)
+            foreground = uiRowFeedbackDrawable()
             contentDescription = entry.label
             isClickable = true
             isFocusable = true

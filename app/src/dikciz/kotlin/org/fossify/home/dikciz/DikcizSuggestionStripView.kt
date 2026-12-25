@@ -12,6 +12,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.ViewCompat
 import org.fossify.home.R
+import org.fossify.home.dikciz.ui.uiRowFeedbackDrawable
 
 /**
  * Next-app suggestion strip (0.55.0): an additive predictive
@@ -131,9 +132,7 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
             val cell = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                background = context.getDrawable(
-                    R.drawable.dikciz_drawer_row,
-                )
+                background = uiRowFeedbackDrawable()
                 contentDescription = context.getString(
                     R.string.dikciz_suggestion_entry_description,
                     entry.label,
@@ -522,9 +521,7 @@ internal fun suggestionCell(
     return LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
-        background = context.getDrawable(
-            R.drawable.dikciz_drawer_row,
-        )
+        background = uiRowFeedbackDrawable()
         contentDescription = if (
             dikcizSuggestionWhyLabelVisible(showWhyLabels, whyText)
         ) {

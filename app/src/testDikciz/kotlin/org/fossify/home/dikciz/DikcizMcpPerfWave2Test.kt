@@ -122,7 +122,7 @@ class DikcizMcpPerfWave2Test {
         assertEquals(1, cells.size)
         assertTrue(cells.single().readOnly)
         assertFalse(cells.single().safeModeAllowed)
-        assertEquals(351, DikcizCommandRegistry.CELLS.size)
+        assertEquals(353, DikcizCommandRegistry.CELLS.size)
     }
 
     @Test

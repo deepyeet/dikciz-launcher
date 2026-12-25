@@ -121,7 +121,7 @@ class DikcizCategoriesWidgetLayoutTest {
         val view = source("DikcizCategoriesWidgetView.kt")
         assertTrue(
             view.contains(
-                "setBackgroundResource(R.drawable.dikciz_panel_background)",
+                "background = uiPanelBackgroundDrawable()",
             ),
         )
     }

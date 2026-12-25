@@ -2,8 +2,8 @@ package org.fossify.home.dikciz
 
 import android.content.ComponentName
 import android.content.Context
-import android.graphics.drawable.Drawable
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.text.Editable
 import android.text.InputType
 import android.text.TextUtils
@@ -12,8 +12,8 @@ import android.util.AttributeSet
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewGroup
 import android.view.ViewConfiguration
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.BaseAdapter
@@ -28,6 +28,10 @@ import androidx.core.view.ViewCompat
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import org.fossify.home.R
+import org.fossify.home.dikciz.ui.uiEmptyStateDrawable
+import org.fossify.home.dikciz.ui.uiIconButtonDrawable
+import org.fossify.home.dikciz.ui.uiRowFeedbackDrawable
+import org.fossify.home.dikciz.ui.uiSearchFieldDrawable
 
 /**
  * The native launcher app drawer. It is a recycling [ListView] over the real Android
@@ -293,7 +297,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             setOnClickListener { searchInput.setText(EMPTY_QUERY) }
         }
         val searchField = LinearLayout(context).apply {
-            background = context.getDrawable(R.drawable.dikciz_search_field)
+            background = uiSearchFieldDrawable()
             gravity = Gravity.CENTER_VERTICAL
             orientation = LinearLayout.HORIZONTAL
             setPadding(
@@ -341,7 +345,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             textSize = EMPTY_TITLE_TEXT_SIZE_SP
         }
         emptyState = LinearLayout(context).apply {
-            background = context.getDrawable(R.drawable.dikciz_empty_state)
+            background = uiEmptyStateDrawable()
             gravity = Gravity.CENTER
             orientation = LinearLayout.VERTICAL
             setPadding(
@@ -897,7 +901,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
 
     private fun iconButton(iconResourceID: Int): ImageButton {
         return ImageButton(context).apply {
-            background = context.getDrawable(R.drawable.dikciz_icon_button)
+            background = uiIconButtonDrawable()
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             setImageDrawable(context.getDrawable(iconResourceID))
             setPadding(
@@ -1000,7 +1004,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
 
         private fun createRow(): LinearLayout {
             val row = LinearLayout(context).apply {
-                background = context.getDrawable(R.drawable.dikciz_drawer_row)
+                background = uiRowFeedbackDrawable()
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = densityPixels(ROW_MINIMUM_HEIGHT_DP)
                 orientation = LinearLayout.HORIZONTAL

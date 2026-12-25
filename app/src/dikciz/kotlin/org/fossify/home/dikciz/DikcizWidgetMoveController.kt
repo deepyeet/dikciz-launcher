@@ -19,36 +19,37 @@ import androidx.core.view.doOnLayout
 import kotlin.math.roundToInt
 import org.fossify.home.R
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_APP_GROUP_CREATED
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_APP_GROUP_MEMBER_ADDED
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_APP_GROUP_MEMBER_MOVED
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_CONFIGURATION_SAVE_FAILED
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_WIDGET_CELLS_SWAPPED
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_WIDGET_MOVED
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_WIDGET_MOVE_CANCELLED
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_WIDGET_MOVE_REJECTED
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_WIDGET_MOVE_STARTED
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIELD_APP_GROUP_MEMBER_COUNT
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIELD_COLUMN
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIELD_ERROR_CLASS
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIELD_ERROR_SUMMARY
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIELD_REASON
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIELD_ROW
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIELD_TARGET_WIDGET_ID
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIELD_WIDGET_ID
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIRST_CELL_INDEX
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_ELEVATION
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_PADDING
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_SCALE_CHANGE
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_TRANSLATION_X
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_TRANSLATION_Y
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.REASON_MOVE_TARGET_UNAVAILABLE
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.REASON_WIDGET_NOT_TOP_LEVEL
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SCREEN_LOCATION_VALUES
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SCREEN_LOCATION_X
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SCREEN_LOCATION_Y
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.WIDGET_COMBINE_TARGET_SCALE
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.WIDGET_FEEDBACK_DURATION_MILLISECONDS
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.WIDGET_MOVE_ELEVATION_DP
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SCREEN_LOCATION_Y
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SCREEN_LOCATION_X
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SCREEN_LOCATION_VALUES
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.REASON_WIDGET_NOT_TOP_LEVEL
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.REASON_MOVE_TARGET_UNAVAILABLE
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_TRANSLATION_Y
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_TRANSLATION_X
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_SCALE_CHANGE
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_ELEVATION
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIRST_CELL_INDEX
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIELD_TARGET_WIDGET_ID
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIELD_ROW
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIELD_ERROR_SUMMARY
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIELD_COLUMN
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIELD_APP_GROUP_MEMBER_COUNT
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_WIDGET_MOVE_STARTED
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_WIDGET_MOVE_REJECTED
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_WIDGET_MOVE_CANCELLED
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_WIDGET_MOVED
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_WIDGET_CELLS_SWAPPED
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_CONFIGURATION_SAVE_FAILED
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_APP_GROUP_MEMBER_MOVED
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_APP_GROUP_MEMBER_ADDED
+import org.fossify.home.dikciz.ui.uiRowFeedbackDrawable
 
 // Tap/long-press stay native (performClick via the click
 // listeners); the touch listener only adds drag pickup.
@@ -92,10 +93,7 @@ internal fun DikcizHomeActivity.createWidgetMoveGestureZone(
         )
         isClickable = true
         isLongClickable = true
-        background = AppCompatResources.getDrawable(
-            this@createWidgetMoveGestureZone,
-            R.drawable.dikciz_drawer_row,
-        )
+        background = uiRowFeedbackDrawable()
         setOnLongClickListener {
             if (widget is AppHomeWidget) {
                 showHomeTileAppMenu(widget, widgetView)

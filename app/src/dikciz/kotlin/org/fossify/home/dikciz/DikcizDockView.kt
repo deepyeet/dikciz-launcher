@@ -13,6 +13,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.ViewCompat
 import org.fossify.home.R
+import org.fossify.home.dikciz.ui.uiRowFeedbackDrawable
 
 /**
  * The native dynamic dock row: recent or frecent apps as a
@@ -212,9 +213,7 @@ internal class DikcizDockView @JvmOverloads constructor(
                 gravity = Gravity.CENTER
                 // Press/focus feedback only; no surface behind
                 // the icon.
-                background = context.getDrawable(
-                    R.drawable.dikciz_drawer_row,
-                )
+                background = uiRowFeedbackDrawable()
                 contentDescription = entryContentDescription(entry)
                 ViewCompat.setStateDescription(
                     this,

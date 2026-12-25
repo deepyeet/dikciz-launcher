@@ -12,8 +12,9 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.view.ViewCompat
-import org.fossify.home.R
 import kotlin.math.roundToInt
+import org.fossify.home.R
+import org.fossify.home.dikciz.ui.uiRowFeedbackDrawable
 
 /**
  * P2.2-T2 Layer 1 anchored popup. Geometry is a pure helper
@@ -184,7 +185,7 @@ internal class AppAnchoredPopupView(
             minHeight = dp(TARGET_DP)
             minimumHeight = dp(TARGET_DP)
             setTextColor(DikcizUiStyle.FOREGROUND)
-            background = context.getDrawable(R.drawable.dikciz_drawer_row)
+            background = uiRowFeedbackDrawable()
             setOnClickListener { onShortcut(shortcut) }
         }
         register(AppMenuSemanticIds.shortcut(index), launch)
@@ -208,7 +209,7 @@ internal class AppAnchoredPopupView(
             minHeight = dp(TARGET_DP)
             minimumHeight = dp(TARGET_DP)
             setTextColor(DikcizUiStyle.FOREGROUND)
-            background = context.getDrawable(R.drawable.dikciz_drawer_row)
+            background = uiRowFeedbackDrawable()
             setOnClickListener { onShortcutPin(shortcut) }
         }
         register(AppMenuSemanticIds.shortcutPin(index), pin)
@@ -229,7 +230,7 @@ internal class AppAnchoredPopupView(
             minHeight = dp(TARGET_DP)
             minimumHeight = dp(TARGET_DP)
             setTextColor(DikcizUiStyle.FOREGROUND)
-            background = context.getDrawable(R.drawable.dikciz_drawer_row)
+            background = uiRowFeedbackDrawable()
             setOnClickListener { onQuickAction(chip) }
         }
         register(chip.semanticId, button)
@@ -264,7 +265,7 @@ internal class AppAnchoredPopupView(
                         DikcizUiStyle.FOREGROUND
                     },
                 )
-                background = context.getDrawable(R.drawable.dikciz_drawer_row)
+                background = uiRowFeedbackDrawable()
                 setOnClickListener { onQuickAction(item) }
             }
             register(item.semanticId, button)

@@ -8,7 +8,8 @@
 #
 # Starts the emulator headless, installs the debug APK
 # (eu.psyb0t.dikciz.launcher.debug, beside the real app),
-# runs the eight PL-0.5 flows as instrumentation-free adb
+# runs the PL-0.5 flows plus the PL-1 dialog/keyboard and
+# Back-halfway flows as instrumentation-free adb
 # input sequences, records a film per flow and dumps frame
 # stats. Frame times on the emulator only show whether
 # something got worse; real numbers come from the phone.
@@ -21,6 +22,7 @@ PKG="eu.psyb0t.dikciz.launcher.debug"
 ACTIVITY="org.fossify.home.dikciz.DikcizHomeActivity"
 
 mkdir -p "$OUT"
+rm -f "$OUT/.onboarding-dismissed"
 if [ -z "$APK" ]; then
   APK="$(ls app/build/outputs/apk/dikciz/debug/*.apk 2>/dev/null | head -1 || true)"
 fi
@@ -45,6 +47,19 @@ adb shell getprop sys.boot_completed | grep -q 1
 
 adb install -r "$APK" >"$OUT/install.log"
 adb shell cmd role add-role-holder android.app.role.HOME "$PKG" || true
+
+# The first-start surface gates on shared-storage access;
+# without the grant every flow films that dialog. Grant it
+# the way the owner would on the phone (special access +
+# legacy storage permissions), best effort per command.
+grant_storage() {
+  adb shell appops set --uid "$PKG" MANAGE_EXTERNAL_STORAGE allow || true
+  adb shell cmd appops set "$PKG" MANAGE_EXTERNAL_STORAGE allow || true
+  adb shell pm grant "$PKG" android.permission.READ_EXTERNAL_STORAGE || true
+  adb shell pm grant "$PKG" android.permission.WRITE_EXTERNAL_STORAGE || true
+  adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || true
+}
+grant_storage
 adb shell am start -n "$PKG/$ACTIVITY" >/dev/null
 sleep 3
 
@@ -68,7 +83,60 @@ flow() {
   echo "flow $name done"
 }
 
-home() { adb shell input keyevent HOME || true; sleep 1; }
+home() {
+  adb shell input keyevent HOME || true
+  sleep 1
+  dismiss_onboarding_once
+}
+
+# First start shows Welcome / Adopt-a-folder dialogs; every
+# flow would film those instead of Home. Choose Start fresh,
+# then Skip any adoption prompt, once per script run.
+dismiss_onboarding_once() {
+  if [ -f "$OUT/.onboarding-dismissed" ]; then return 0; fi
+  tap_text "Start fresh"
+  sleep 2
+  tap_text "Skip"
+  sleep 1
+  tap_text "Skip"
+  sleep 1
+  touch "$OUT/.onboarding-dismissed"
+}
+
+# Tap the centre of the first UI element whose text or
+# content description contains $1. Best effort: a missing
+# element is reported, not fatal, because these flows are
+# input sequences with films/stills as the evidence.
+tap_text() {
+  adb shell uiautomator dump /sdcard/window_dump.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/window_dump.xml "$OUT/window_dump.xml" >/dev/null 2>&1 || true
+  coords="$(python3 - "$OUT/window_dump.xml" "$1" <<'PY'
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+path, needle = sys.argv[1], sys.argv[2].lower()
+try:
+    root = ET.parse(path).getroot()
+except Exception:
+    raise SystemExit(0)
+for node in root.iter():
+    text = (node.get("text") or "") + " " + (node.get("content-desc") or "")
+    if needle in text.lower():
+        match = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds") or "")
+        if match:
+            x1, y1, x2, y2 = map(int, match.groups())
+            print((x1 + x2) // 2, (y1 + y2) // 2)
+            break
+PY
+)"
+  if [ -n "$coords" ]; then
+    # shellcheck disable=SC2086
+    adb shell input tap $coords
+  else
+    echo "tap_text: no element containing '$1'" >&2
+  fi
+}
 
 flow_hold_drag() {
   home
@@ -121,9 +189,11 @@ flow_settings_choice() {
 }
 flow_first_start() {
   adb shell pm clear "$PKG" >/dev/null
+  grant_storage
+  rm -f "$OUT/.onboarding-dismissed"
   adb shell am start -n "$PKG/$ACTIVITY" >/dev/null
   sleep 3
-  adb shell input tap "$cx" $((H - 240))
+  dismiss_onboarding_once
   sleep 1
 }
 flow_back_gesture() {
@@ -131,6 +201,49 @@ flow_back_gesture() {
   adb shell input swipe "$cx" $((H - 80)) "$cx" $((H / 3)) 500
   sleep 1
   adb shell input swipe 0 "$cy" $((W / 3)) "$cy" 600
+  sleep 1
+  adb shell input keyevent BACK
+  sleep 1
+}
+
+# PL-1: a dialog (settings host) with the keyboard up. The
+# search field must stay visible above the IME; the still
+# captured by flow() is taken with the keyboard raised.
+flow_dialog_keyboard() {
+  home
+  adb shell am start -a android.intent.action.APPLICATION_PREFERENCES \
+    -n "$PKG/$ACTIVITY" >/dev/null
+  sleep 2
+  tap_text "Search settings"
+  sleep 1
+  adb shell input text "appearance"
+  sleep 2
+}
+
+# PL-1: predictive Back halfway. Drag from the left edge
+# part-way and release (the drawer should shrink with the
+# finger and return), capture a mid-gesture still, then
+# complete Back.
+flow_back_halfway() {
+  # Close the settings dialog/keyboard left by flow 09,
+  # return Home, then open the drawer from its dock button.
+  adb shell input keyevent BACK
+  sleep 1
+  adb shell input keyevent BACK
+  sleep 1
+  home
+  tap_text "Cancel"
+  adb shell input keyevent BACK
+  sleep 1
+  adb shell input tap $((W * 64 / 100)) $((H - 50))
+  sleep 1
+  adb shell input swipe 0 "$cy" $((W / 4)) "$cy" 1200 &
+  swipe_pid=$!
+  sleep 1
+  adb shell screencap -p /sdcard/10-back-halfway-mid.png || true
+  adb pull /sdcard/10-back-halfway-mid.png \
+    "$OUT/10-back-halfway-mid.png" >/dev/null 2>&1 || true
+  wait "$swipe_pid" 2>/dev/null || true
   sleep 1
   adb shell input keyevent BACK
   sleep 1
@@ -144,5 +257,7 @@ flow 05-resize flow_resize
 flow 06-settings-choice flow_settings_choice
 flow 07-first-start flow_first_start
 flow 08-back-gesture flow_back_gesture
+flow 09-dialog-keyboard flow_dialog_keyboard
+flow 10-back-halfway flow_back_halfway
 
 echo "films, stills and framestats in $OUT"

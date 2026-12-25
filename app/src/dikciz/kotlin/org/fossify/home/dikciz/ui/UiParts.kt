@@ -136,14 +136,17 @@ internal class UiState(context: Context) : LinearLayout(context) {
                 ),
             )
         }
-        // Reserved spinner space from the start.
+        // Reserved spinner space from the start of a loading
+        // state, so the sentence does not jump when the
+        // circle appears after 300ms. An empty/error state
+        // has no spinner and no reserved gap.
         spinnerSlot.removeAllViews()
-        spinnerSlot.gravity = Gravity.CENTER
-        spinnerSlot.minimumHeight = uiDp(UiSize.TOUCH_TARGET_DP)
-        spinner.visibility = INVISIBLE
-        spinnerSlot.addView(spinner)
-        addView(spinnerSlot)
         if (loading) {
+            spinnerSlot.gravity = Gravity.CENTER
+            spinnerSlot.minimumHeight = uiDp(UiSize.TOUCH_TARGET_DP)
+            spinner.visibility = INVISIBLE
+            spinnerSlot.addView(spinner)
+            addView(spinnerSlot)
             spinner.postDelayed(
                 { spinner.visibility = VISIBLE },
                 LOADING_DELAY_MS,

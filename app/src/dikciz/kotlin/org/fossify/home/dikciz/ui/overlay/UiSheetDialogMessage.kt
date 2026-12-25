@@ -31,10 +31,21 @@ internal object UiSheet {
         val palette = UiTheme.current
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            background = uiSurfaceDrawable(
-                fill = palette.surfaceRaised,
-                cornerDp = UiSize.CORNER_DIALOG_DP,
-            )
+            background = android.graphics.drawable.GradientDrawable()
+                .apply {
+                    shape =
+                        android.graphics.drawable.GradientDrawable
+                            .RECTANGLE
+                    setColor(palette.surfaceRaised)
+                    val radius = uiDp(UiSize.CORNER_DIALOG_DP)
+                        .toFloat()
+                    // Top corners rounded, bottom square: the
+                    // sheet is full-bleed at the window edge.
+                    cornerRadii = floatArrayOf(
+                        radius, radius, radius, radius,
+                        0f, 0f, 0f, 0f,
+                    )
+                }
             elevation = uiDp(UiSize.ELEVATION_MENU_DP).toFloat()
             isClickable = true
             val horizontal = uiDp(UiSize.SCREEN_MARGIN_DP)

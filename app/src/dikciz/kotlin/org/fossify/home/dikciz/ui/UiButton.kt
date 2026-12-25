@@ -50,24 +50,35 @@ internal class UiButton(context: Context) : Button(context) {
                     palette.onSurface
             },
         )
-        background = when (kind) {
-            UiButtonKind.Filled -> uiSurfaceDrawable(
+        background = when {
+            !enabled && kind == UiButtonKind.Filled ->
+                uiSurfaceDrawable(
+                    fill = palette.surfaceStrong,
+                    cornerDp = UiSize.CORNER_DIALOG_DP,
+                )
+            !enabled && kind == UiButtonKind.Delete ->
+                uiSurfaceDrawable(
+                    fill = Color.TRANSPARENT,
+                    cornerDp = UiSize.CORNER_DIALOG_DP,
+                    stroke = palette.outline,
+                )
+            kind == UiButtonKind.Filled -> uiSurfaceDrawable(
                 fill = palette.accent,
                 cornerDp = UiSize.CORNER_DIALOG_DP,
                 ripple = uiRippleColor(palette.onAccent),
             )
-            UiButtonKind.Quiet -> uiSurfaceDrawable(
+            kind == UiButtonKind.Quiet -> uiSurfaceDrawable(
                 fill = palette.surfaceStrong,
                 cornerDp = UiSize.CORNER_DIALOG_DP,
                 ripple = uiRippleColor(palette.accent),
             )
-            UiButtonKind.Delete -> uiSurfaceDrawable(
+            kind == UiButtonKind.Delete -> uiSurfaceDrawable(
                 fill = Color.TRANSPARENT,
                 cornerDp = UiSize.CORNER_DIALOG_DP,
                 stroke = palette.error,
                 ripple = uiRippleColor(palette.error),
             )
-            UiButtonKind.Text -> uiSurfaceDrawable(
+            else -> uiSurfaceDrawable(
                 fill = Color.TRANSPARENT,
                 cornerDp = UiSize.CORNER_DIALOG_DP,
                 ripple = uiRippleColor(palette.accent),
