@@ -155,23 +155,38 @@ internal object UiDialog {
             maxLines = Int.MAX_VALUE
             ellipsize = null
         })
-        if (message != null) {
-            card.addView(TextView(context).apply {
-                text = message
-                applyUiType(
-                    UiTypeRole.Body,
-                    color = palette.onSurfaceMuted,
-                )
-                maxLines = Int.MAX_VALUE
-                ellipsize = null
-                setPadding(0, uiDp(UiSize.spacingDp[2]), 0, 0)
-            })
-        }
-        if (content != null) {
-            (content.parent as? android.view.ViewGroup)
-                ?.removeView(content)
-            val scroll = ScrollView(context)
-            scroll.addView(content)
+        // Message and content scroll under a height cap so
+        // the title and actions never leave the screen
+        // (large font, long text, keyboard up).
+        if (message != null || content != null) {
+            val column = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+            }
+            if (message != null) {
+                column.addView(TextView(context).apply {
+                    text = message
+                    applyUiType(
+                        UiTypeRole.Body,
+                        color = palette.onSurfaceMuted,
+                    )
+                    maxLines = Int.MAX_VALUE
+                    ellipsize = null
+                    setPadding(0, uiDp(UiSize.spacingDp[2]), 0, 0)
+                })
+            }
+            if (content != null) {
+                (content.parent as? android.view.ViewGroup)
+                    ?.removeView(content)
+                column.addView(content)
+            }
+            val windowHeight = host.height.takeIf { it > 0 }
+                ?: context.resources.displayMetrics.heightPixels
+            val scroll = CappedScrollView(
+                context,
+                (windowHeight *
+                    UiSize.DIALOG_MAX_HEIGHT_FRACTION).toInt(),
+            )
+            scroll.addView(column)
             card.addView(scroll)
         }
         val actionRow = LinearLayout(context).apply {

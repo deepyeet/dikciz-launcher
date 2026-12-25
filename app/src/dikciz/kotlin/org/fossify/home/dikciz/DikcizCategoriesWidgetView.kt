@@ -380,6 +380,11 @@ internal class DikcizCategoriesWidgetView(context: Context) :
         // it never steals focus from (or arms) the field.
         clearSearchButton = ImageView(context).apply {
             setImageResource(R.drawable.dikciz_icon_clear)
+            imageTintList = android.content.res.ColorStateList
+                .valueOf(
+                    org.fossify.home.dikciz.ui.UiTheme.current
+                        .onSurfaceMuted,
+                )
             contentDescription =
                 context.getString(R.string.dikciz_app_drawer_search_clear)
             visibility = GONE

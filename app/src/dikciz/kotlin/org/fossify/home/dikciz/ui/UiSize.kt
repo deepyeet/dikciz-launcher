@@ -35,6 +35,8 @@ internal object UiSize {
     const val SHEET_MAX_WIDTH_DP = 640
     const val SETTINGS_COLUMN_MAX_WIDTH_DP = 640
     const val SHEET_MAX_HEIGHT_FRACTION = 0.75f
+    const val MENU_MAX_HEIGHT_FRACTION = 0.60f
+    const val DIALOG_MAX_HEIGHT_FRACTION = 0.85f
 
     /** The one dp-to-px conversion: round, never truncate. */
     fun dp(value: Int, density: Float): Int =

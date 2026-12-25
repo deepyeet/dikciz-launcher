@@ -1111,9 +1111,8 @@ internal class FrecencySettingsHost(
                 )
                 contentDescription = text
                 setTextColor(
-                    activity.getColor(
-                        R.color.dikciz_muted_foreground,
-                    ),
+                    org.fossify.home.dikciz.ui.UiTheme.current
+                        .onSurfaceMuted,
                 )
             })
             return

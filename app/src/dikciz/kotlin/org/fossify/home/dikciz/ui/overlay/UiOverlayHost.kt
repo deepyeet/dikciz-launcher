@@ -60,6 +60,7 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
         val card: View,
         val cancellable: Boolean,
         val hasInput: Boolean,
+        val modal: Boolean = true,
     ) {
         /** Focus to return to on dismiss; set by push(). */
         var previousFocus: View? = null
@@ -69,11 +70,26 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
 
         /** Second-page menus consume Back before closing. */
         var handleBack: (() -> Boolean)? = null
+
+        /** Menu anchor in host coordinates, for repositioning. */
+        var anchor: Rect? = null
+
+        /** Message timeout, removed on dismiss. */
+        var timeout: Runnable? = null
     }
 
+    private class QueuedDialog(
+        val card: View,
+        val name: String,
+        val cancellable: Boolean,
+        val onDismiss: () -> Unit,
+    )
+
     private val stack = mutableListOf<Entry>()
-    private val dialogQueue = ArrayDeque<() -> Unit>()
+    private val dialogQueue = ArrayDeque<QueuedDialog>()
     private var imeBottomPx: Int = 0
+    private var hostFullHeightPx: Int = 0
+    private val blockedSiblingStates = mutableMapOf<View, Int>()
 
     /** Notified after every stack change (Back registration). */
     var onStackChanged: (() -> Unit)? = null
@@ -84,6 +100,10 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
         get() = stack.isEmpty()
     val depth: Int
         get() = stack.size
+
+    /** A modal element (not just a message) is up. */
+    val hasModal: Boolean
+        get() = stack.any { it.modal }
 
     init {
         // The host itself never eats touches; entries do.
@@ -99,7 +119,7 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
                 @Suppress("DEPRECATION")
                 insets.systemWindowInsetBottom
             }
-            applyImeInset()
+            setImeBottomPx(imeBottomPx)
             insets
         }
     }
@@ -130,6 +150,7 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
             hasInput = false,
             onDismiss = onDismiss,
             handleBack = handleBack,
+            anchor = anchor,
         )
     }
 
@@ -139,8 +160,13 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
         onDismiss: () -> Unit = {},
     ): Entry {
         val container = container(scrimAlpha = scrimAlpha())
+        val sheetWidth = if (width > 0) {
+            minOf(width, uiDp(UiSize.SHEET_MAX_WIDTH_DP))
+        } else {
+            LayoutParams.MATCH_PARENT
+        }
         val params = LayoutParams(
-            LayoutParams.MATCH_PARENT,
+            sheetWidth,
             LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
         )
@@ -166,9 +192,9 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
     ): Entry? {
         if (stack.any { it.kind == UiOverlayKind.Dialog }) {
             // Never above a dialog: queue until it closes.
-            dialogQueue.addLast {
-                showDialog(card, name, cancellable, onDismiss)
-            }
+            dialogQueue.addLast(
+                QueuedDialog(card, name, cancellable, onDismiss),
+            )
             return null
         }
         val container = container(scrimAlpha = scrimAlpha())
@@ -220,7 +246,9 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
             modal = false,
         )
         if (timeoutMs > 0) {
-            card.postDelayed({ dismiss(entry) }, timeoutMs)
+            val timeout = Runnable { dismiss(entry) }
+            entry.timeout = timeout
+            card.postDelayed(timeout, timeoutMs)
         }
         card.announceForAccessibility(name)
         return entry
@@ -230,16 +258,36 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
 
     fun dismiss(entry: Entry, animate: Boolean = true) {
         if (!stack.remove(entry)) return
+        entry.timeout?.let { entry.card.removeCallbacks(it) }
+        entry.timeout = null
+        // A fading card must not take a second tap: disable
+        // its controls and swallow scrim touches until gone.
+        disableTree(entry.card)
+        entry.container.setOnClickListener(null)
+        entry.container.setOnTouchListener { _, _ -> true }
         val finish = {
             removeView(entry.container)
             entry.onDismiss()
-            restoreBelowAccessibility()
-            entry.previousFocus?.requestFocus()
+            refreshAccessibility()
+            // Return focus only when no newer modal owns it.
+            if (!hasModal) {
+                entry.previousFocus
+                    ?.takeIf {
+                        it.isAttachedToWindow && it.isShown
+                    }
+                    ?.requestFocus()
+            }
             onStackChanged?.invoke()
             if (entry.kind == UiOverlayKind.Dialog &&
                 dialogQueue.isNotEmpty()
             ) {
-                dialogQueue.removeFirst().invoke()
+                val queued = dialogQueue.removeFirst()
+                showDialog(
+                    queued.card,
+                    queued.name,
+                    queued.cancellable,
+                    queued.onDismiss,
+                )
             }
         }
         if (animate && entry.container.isAttachedToWindow) {
@@ -264,8 +312,13 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
     }
 
     fun dismissAll(animate: Boolean = false) {
-        stack.toList().reversed().forEach { dismiss(it, animate) }
+        // Clear the queue first so dismissing the dialog
+        // cannot resurrect a queued one past dismissAll;
+        // queued callers still hear their dismissal.
+        val queued = dialogQueue.toList()
         dialogQueue.clear()
+        stack.toList().reversed().forEach { dismiss(it, animate) }
+        queued.forEach { it.onDismiss() }
     }
 
     /**
@@ -275,20 +328,34 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
      * runs its own Back.
      */
     fun handleBack(): Boolean {
-        val top = stack.lastOrNull() ?: return false
-        if (top.handleBack?.invoke() == true) return true
-        if (!top.cancellable &&
-            top.kind != UiOverlayKind.Message
-        ) {
+        // A message is not modal: Back belongs to what is
+        // below it (drawer, keyboard, settings), never to
+        // dismissing the message itself.
+        val top = stack.lastOrNull { it.modal } ?: return false
+        if (top.handleBack?.invoke() == true) {
+            resetBackProgress(top)
+            return true
+        }
+        if (!top.cancellable) {
+            resetBackProgress(top)
             return true
         }
         dismiss(top)
         return true
     }
 
+    private fun resetBackProgress(entry: Entry) {
+        entry.card.animate().cancel()
+        entry.card.scaleX = 1f
+        entry.card.scaleY = 1f
+        entry.card.alpha = 1f
+    }
+
     /** Predictive Back: shrink with the finger. */
     fun setBackProgress(progress: Float) {
-        val top = stack.lastOrNull() ?: return
+        val top = stack.lastOrNull {
+            it.modal && it.cancellable
+        } ?: return
         val scale = 1f - BACK_SHRINK * progress.coerceIn(0f, 1f)
         top.card.scaleX = scale
         top.card.scaleY = scale
@@ -297,7 +364,9 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
 
     /** Let go early: the element returns. */
     fun cancelBackProgress() {
-        val top = stack.lastOrNull() ?: return
+        val top = stack.lastOrNull {
+            it.modal && it.cancellable
+        } ?: return
         top.card.animate()
             .scaleX(1f)
             .scaleY(1f)
@@ -352,6 +421,7 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
         onDismiss: () -> Unit,
         handleBack: (() -> Boolean)? = null,
         modal: Boolean = true,
+        anchor: Rect? = null,
     ): Entry {
         val entry = Entry(
             kind = kind,
@@ -360,10 +430,12 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
             card = card,
             cancellable = cancellable,
             hasInput = hasInput,
+            modal = modal,
         ).apply {
             previousFocus = rootView?.findFocus()
             this.onDismiss = onDismiss
             this.handleBack = handleBack
+            this.anchor = anchor
         }
         if (modal && cancellable) {
             container.setOnClickListener { view ->
@@ -373,15 +445,21 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
         }
         stack += entry
         addView(container)
-        if (modal) blockBelowAccessibility()
+        refreshAccessibility()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             card.accessibilityPaneTitle = name
         }
         card.contentDescription = card.contentDescription ?: name
-        // Focus goes in; it returns on dismiss.
-        card.post {
-            firstFocusable(card)?.requestFocus()
-                ?: card.requestFocus()
+        // Focus goes in for modal elements and returns on
+        // dismiss. A message never steals focus (typing in
+        // the drawer search must survive a message).
+        if (modal) {
+            card.post {
+                if (entry in stack) {
+                    firstFocusable(card)?.requestFocus()
+                        ?: card.requestFocus()
+                }
+            }
         }
         animateIn(card, kind)
         applyImeInset()
@@ -436,6 +514,11 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
      * else above, else beside it. It never covers the
      * anchor (plan 1.8).
      */
+    /** Reposition a menu card (second page changed height). */
+    internal fun repositionMenu(entry: Entry) {
+        entry.anchor?.let { positionMenu(entry.card, it) }
+    }
+
     private fun positionMenu(card: View, anchor: Rect) {
         card.post {
             val params = card.layoutParams as LayoutParams
@@ -445,6 +528,13 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
             val margin = uiDp(UiSize.spacingDp[1])
             val spaceBelow = height - anchor.bottom - margin
             val spaceAbove = anchor.top - margin
+            val besideLeft = when {
+                anchor.right + margin + menuWidth <= width - margin ->
+                    anchor.right + margin
+                anchor.left - margin - menuWidth >= margin ->
+                    anchor.left - margin - menuWidth
+                else -> null
+            }
             params.topMargin = when {
                 menuHeight <= spaceBelow -> anchor.bottom + margin
                 menuHeight <= spaceAbove ->
@@ -453,10 +543,21 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
                     .coerceIn(margin, (height - menuHeight - margin)
                         .coerceAtLeast(margin))
             }
-            params.leftMargin = anchor.left.coerceIn(
-                margin,
-                (width - menuWidth - margin).coerceAtLeast(margin),
-            )
+            params.leftMargin = if (
+                menuHeight > spaceBelow &&
+                menuHeight > spaceAbove &&
+                besideLeft != null
+            ) {
+                // Neither below nor above: beside the anchor,
+                // still never covering it.
+                besideLeft
+            } else {
+                anchor.left.coerceIn(
+                    margin,
+                    (width - menuWidth - margin)
+                        .coerceAtLeast(margin),
+                )
+            }
             params.gravity = Gravity.TOP or Gravity.START
             card.layoutParams = params
             // Grow out of the anchor.
@@ -499,8 +600,12 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
                     val elapsed = (event.eventTime - downTime)
                         .coerceAtLeast(1L)
                     val velocity = delta / elapsed
-                    if (delta > uiDp(SHEET_DISMISS_DP) ||
-                        velocity > SHEET_FLING_PX_PER_MS
+                    // A cancelled gesture settles back; only a
+                    // real release past the threshold dismisses.
+                    if (event.actionMasked ==
+                        MotionEvent.ACTION_UP &&
+                        (delta > uiDp(SHEET_DISMISS_DP) ||
+                            velocity > SHEET_FLING_PX_PER_MS)
                     ) {
                         dismiss(entry)
                     } else {
@@ -517,14 +622,44 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
         }
     }
 
+    /**
+     * IME bottom inset from the activity root. The host's
+     * own inset listener may never fire: fitsSystemWindows
+     * siblings consume insets before dispatch reaches this
+     * host, so the activity forwards from the root.
+     */
+    fun setImeBottomPx(px: Int) {
+        if (px == 0 && height > 0) hostFullHeightPx = height
+        imeBottomPx = px
+        applyImeInset()
+    }
+
     private fun applyImeInset() {
         // A field must stay visible above the keyboard: lift
-        // dialog/sheet cards by the IME inset.
+        // dialog/sheet cards by the IME inset. If the window
+        // already resized for the keyboard, the host shrank
+        // by that much and padding would double-count it.
+        val shrunkBy = (hostFullHeightPx - height)
+            .coerceAtLeast(0)
+        val lift = (imeBottomPx - shrunkBy).coerceAtLeast(0)
         stack.forEach { entry ->
             if (entry.kind == UiOverlayKind.Dialog ||
                 entry.kind == UiOverlayKind.Sheet
             ) {
-                entry.container.setPadding(0, 0, 0, imeBottomPx)
+                entry.container.setPadding(0, 0, 0, lift)
+            }
+        }
+    }
+
+    private fun disableTree(view: View) {
+        // Clearing listeners too: performClick (accessibility
+        // or semantic tap) bypasses the enabled check.
+        view.setOnClickListener(null)
+        view.isClickable = false
+        view.isEnabled = false
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                disableTree(view.getChildAt(index))
             }
         }
     }
@@ -557,29 +692,39 @@ internal class UiOverlayHost(context: Context) : FrameLayout(context) {
 
     /**
      * While a modal element is up, what lies below cannot be
-     * reached by TalkBack (siblings of this host).
+     * reached by TalkBack: host siblings and lower overlay
+     * entries are hidden; only the topmost modal entry (and
+     * any message above it) stays reachable. Sibling states
+     * are saved and restored, never flattened to AUTO.
      */
-    private fun blockBelowAccessibility() {
+    private fun refreshAccessibility() {
+        val topModalIndex = stack.indexOfLast { it.modal }
+        stack.forEachIndexed { index, entry ->
+            entry.container.importantForAccessibility =
+                if (topModalIndex >= 0 && index < topModalIndex) {
+                    IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                } else {
+                    IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                }
+        }
         val parentGroup = parent as? ViewGroup ?: return
         for (index in 0 until parentGroup.childCount) {
             val sibling = parentGroup.getChildAt(index)
-            if (sibling !== this) {
+            if (sibling === this) continue
+            if (topModalIndex >= 0) {
+                if (sibling !in blockedSiblingStates) {
+                    blockedSiblingStates[sibling] =
+                        sibling.importantForAccessibility
+                }
                 sibling.importantForAccessibility =
                     IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            } else {
+                blockedSiblingStates.remove(sibling)?.let {
+                    sibling.importantForAccessibility = it
+                }
             }
         }
-    }
-
-    private fun restoreBelowAccessibility() {
-        if (stack.any { it.kind != UiOverlayKind.Message }) return
-        val parentGroup = parent as? ViewGroup ?: return
-        for (index in 0 until parentGroup.childCount) {
-            val sibling = parentGroup.getChildAt(index)
-            if (sibling !== this) {
-                sibling.importantForAccessibility =
-                    IMPORTANT_FOR_ACCESSIBILITY_AUTO
-            }
-        }
+        if (topModalIndex < 0) blockedSiblingStates.clear()
     }
 
     companion object {

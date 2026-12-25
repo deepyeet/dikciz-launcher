@@ -106,14 +106,95 @@ class UiOverlayHostTest {
     }
 
     @Test
-    fun backClosesUppermostFirst() {
+    fun backClosesUppermostModalNotMessage() {
         host.showMenu(card("menu"), "Menu")
         UiMessage.show(host, "Saved")
         assertEquals(UiOverlayKind.Message, host.topKind)
+        // Back closes the menu below the message; the
+        // message itself never eats Back.
         assertTrue(host.handleBack())
-        assertEquals(UiOverlayKind.Menu, host.topKind)
-        assertTrue(host.handleBack())
+        assertEquals(UiOverlayKind.Message, host.topKind)
         assertFalse(host.handleBack())
+        assertFalse(host.hasModal)
+    }
+
+    @Test
+    fun messageDoesNotStealFocus() {
+        val field = EditText(activity)
+        content.addView(field)
+        layout()
+        field.requestFocus()
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        UiMessage.showUndo(host, "Removed") {}
+        layout()
+        assertTrue(field.hasFocus())
+    }
+
+    @Test
+    fun dismissAllDoesNotResurrectQueuedDialog() {
+        var queuedDismissed = false
+        UiDialog.show(
+            host,
+            "First",
+            actions = listOf(
+                org.fossify.home.dikciz.ui.overlay
+                    .UiDialogAction("Close"),
+            ),
+        )
+        UiDialog.show(
+            host,
+            "Second",
+            actions = listOf(
+                org.fossify.home.dikciz.ui.overlay
+                    .UiDialogAction("Close"),
+            ),
+            onDismiss = { queuedDismissed = true },
+        )
+        host.dismissAll()
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertTrue(host.isEmpty)
+        assertTrue(queuedDismissed)
+    }
+
+    @Test
+    fun sheetBelowDialogIsHiddenFromTalkBack() {
+        val sheet = UiSheet.show(host, "Sheet", card("body"))
+        UiDialog.show(
+            host,
+            "Dialog",
+            actions = listOf(
+                org.fossify.home.dikciz.ui.overlay
+                    .UiDialogAction("Close"),
+            ),
+        )
+        assertEquals(
+            View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS,
+            sheet.container.importantForAccessibility,
+        )
+        host.dismissAll()
+        assertEquals(
+            View.IMPORTANT_FOR_ACCESSIBILITY_AUTO,
+            content.importantForAccessibility,
+        )
+    }
+
+    @Test
+    fun dismissingDialogCannotBeTappedTwice() {
+        var actions = 0
+        UiDialog.show(
+            host,
+            "Confirm",
+            actions = listOf(
+                org.fossify.home.dikciz.ui.overlay
+                    .UiDialogAction("Go") { actions += 1 },
+            ),
+        )
+        layout()
+        val go = findButton(host, "Go")!!
+        go.performClick()
+        // Still fading out, but disabled: no second action.
+        go.performClick()
+        assertEquals(1, actions)
     }
 
     @Test
@@ -182,8 +263,13 @@ class UiOverlayHostTest {
         layout()
         assertTrue(findText(host, "Hide") != null)
         // Back returns to page one, menu stays.
+        host.setBackProgress(1f)
         assertTrue(host.handleBack())
         layout()
+        // Consumed Back restores scale/alpha, not left shrunk.
+        assertEquals(1f, host.getChildAt(0).let {
+            (it as android.view.ViewGroup).getChildAt(0).scaleX
+        }, 0.001f)
         assertTrue(findText(host, "Remove from Home") != null)
         assertEquals(1, host.depth)
         assertFalse(acted)

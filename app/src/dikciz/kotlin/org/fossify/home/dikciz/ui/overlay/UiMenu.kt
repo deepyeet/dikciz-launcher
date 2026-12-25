@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Rect
 import android.view.Gravity
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import org.fossify.home.dikciz.ui.UiIcon
 import org.fossify.home.dikciz.ui.UiRow
@@ -39,6 +38,7 @@ internal class UiMenu(private val context: Context) {
     private lateinit var pages: List<List<UiMenuItem>>
     private var header: CharSequence? = null
     private lateinit var card: LinearLayout
+    private var host: UiOverlayHost? = null
 
     fun show(
         host: UiOverlayHost,
@@ -48,6 +48,7 @@ internal class UiMenu(private val context: Context) {
         anchor: Rect? = null,
         onDismiss: () -> Unit = {},
     ) {
+        this.host = host
         this.header = header
         pages = listOf(firstPage, secondPage)
             .filter { it.isNotEmpty() }
@@ -63,6 +64,7 @@ internal class UiMenu(private val context: Context) {
                 if (page > 0) {
                     page = 0
                     renderPage()
+                    entry?.let { host.repositionMenu(it) }
                     true
                 } else {
                     false
@@ -119,11 +121,20 @@ internal class UiMenu(private val context: Context) {
                     onClick = {
                         page = 0
                         renderPage()
+                        entry?.let { host?.repositionMenu(it) }
                     },
                 ),
             )
         }
-        val scroll = ScrollView(context).apply {
+        // At most 60% of the window height (plan 1.8); the
+        // rows scroll instead of running off the screen.
+        val windowHeight = host?.height?.takeIf { it > 0 }
+            ?: context.resources.displayMetrics.heightPixels
+        val scroll = CappedScrollView(
+            context,
+            (windowHeight * UiSize.MENU_MAX_HEIGHT_FRACTION)
+                .toInt(),
+        ).apply {
             isVerticalScrollBarEnabled = false
         }
         val column = LinearLayout(context).apply {
@@ -146,6 +157,7 @@ internal class UiMenu(private val context: Context) {
                         if (item.opensPage && pages.size > 1) {
                             page = 1
                             renderPage()
+                            entry?.let { host?.repositionMenu(it) }
                         } else {
                             dismiss()
                             item.onClick()

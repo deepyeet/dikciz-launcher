@@ -289,10 +289,10 @@ internal fun chromeGlyphDrawable(
     context: Context,
     iconResourceID: Int,
     sizePixels: Int,
-    tintColorResourceID: Int = 0,
+    tintColor: Int? = null,
 ): Drawable? {
     val drawable = context.getDrawable(iconResourceID) ?: return null
-    val tint = if (tintColorResourceID != 0) context.getColor(tintColorResourceID) else null
+    val tint = tintColor
     return BitmapDrawable(
         context.resources,
         rasterizeDrawable(drawable, sizePixels, tint),

@@ -310,6 +310,11 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 ImageView(context).apply {
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     setImageDrawable(context.getDrawable(R.drawable.dikciz_icon_search))
+                    imageTintList =
+                        android.content.res.ColorStateList.valueOf(
+                            org.fossify.home.dikciz.ui.UiTheme
+                                .current.onSurfaceMuted,
+                        )
                 },
                 LinearLayout.LayoutParams(
                     densityPixels(SEARCH_ICON_SIZE_DP),
@@ -904,6 +909,11 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             background = uiIconButtonDrawable()
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             setImageDrawable(context.getDrawable(iconResourceID))
+            imageTintList = android.content.res.ColorStateList
+                .valueOf(
+                    org.fossify.home.dikciz.ui.UiTheme.current
+                        .onSurface,
+                )
             setPadding(
                 densityPixels(ICON_BUTTON_PADDING_DP),
                 densityPixels(ICON_BUTTON_PADDING_DP),

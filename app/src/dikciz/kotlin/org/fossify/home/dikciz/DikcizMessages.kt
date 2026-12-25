@@ -76,6 +76,12 @@ internal object DikcizMessages {
     }
 
     private fun dialogWindowAbove(context: Context): Boolean {
+        // Any showing kit dialog window counts: settings
+        // pages (activeDialog) and grant dialogs shown
+        // directly (consent, activation) alike. Checking
+        // only activeDialog left grant-dialog hints and
+        // failures rendering unseen under the dialog.
+        if (DikcizDialogs.anyDialogShowing) return true
         val activity = activityOf(context) as? DikcizHomeActivity
             ?: return false
         return activity.activeDialog?.isShowing == true

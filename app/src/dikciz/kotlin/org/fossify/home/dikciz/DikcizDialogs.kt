@@ -123,12 +123,45 @@ internal object DikcizDialogs {
     fun builder(context: Context): AlertDialog.Builder =
         KitAlertDialogBuilder(context)
 
+    // Every dialog window currently showing, tracked by its
+    // decor view attach state so direct show() callers (grant
+    // dialogs) count too, not only showActiveDialog. A kit
+    // message in the Home window would render underneath any
+    // of these and time out unseen, so DikcizMessages falls
+    // back to a toast while one is up. Main thread only.
+    private val showingDecors =
+        mutableSetOf<android.view.View>()
+
+    val anyDialogShowing: Boolean
+        get() = showingDecors.any { it.isAttachedToWindow }
+
+    private fun trackShowing(decor: android.view.View?) {
+        decor ?: return
+        decor.addOnAttachStateChangeListener(
+            object : android.view.View
+                .OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(
+                    view: android.view.View,
+                ) {
+                    showingDecors += view
+                }
+
+                override fun onViewDetachedFromWindow(
+                    view: android.view.View,
+                ) {
+                    showingDecors -= view
+                }
+            },
+        )
+    }
+
     private class KitAlertDialogBuilder(
         context: Context,
     ) : AlertDialog.Builder(context, R.style.DikcizPanelDialog) {
         override fun create(): AlertDialog {
             val dialog = super.create()
             dialog.setOnShowListener { style(dialog) }
+            trackShowing(dialog.window?.decorView)
             return dialog
         }
 

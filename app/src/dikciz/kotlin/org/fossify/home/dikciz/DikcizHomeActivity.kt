@@ -2301,7 +2301,7 @@ class DikcizHomeActivity : Activity() {
         // via closeAppDrawer) in one press instead of the IME
         // consuming the first press; at root, default priority
         // leaves IME/dialog Back behaviour untouched.
-        val overlay = (::overlayHost.isInitialized && !overlayHost.isEmpty) ||
+        val overlay = (::overlayHost.isInitialized && overlayHost.hasModal) ||
             settingsHostHolder?.isOpen == true || appDrawer.isOpen ||
             categoriesWidgetViews.values.any {
                 it.isExpanded && it.isShown
@@ -2353,13 +2353,29 @@ class DikcizHomeActivity : Activity() {
         // PL-1.6 overlay host sits above content and drawer.
         overlayHost = org.fossify.home.dikciz.ui.overlay.UiOverlayHost(this)
         overlayHost.onStackChanged = { refreshSystemBackCallback() }
-        findViewById<FrameLayout>(R.id.dikciz_home_root).addView(
+        val homeRoot =
+            findViewById<FrameLayout>(R.id.dikciz_home_root)
+        homeRoot.addView(
             overlayHost,
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT,
             ),
         )
+        // Forward the IME inset from the root: fitsSystemWindows
+        // siblings consume insets before dispatch reaches the
+        // overlay host, so its own listener may never fire.
+        // Returning the insets unconsumed keeps child dispatch.
+        androidx.core.view.ViewCompat
+            .setOnApplyWindowInsetsListener(homeRoot) { _, insets ->
+                overlayHost.setImeBottomPx(
+                    insets.getInsets(
+                        androidx.core.view.WindowInsetsCompat
+                            .Type.ime(),
+                    ).bottom,
+                )
+                insets
+            }
         bottomChromeRow = findViewById(R.id.dikciz_bottom_chrome_row)
         bindTopSearchBar()
         dockView = findViewById(R.id.dikciz_dock)
@@ -8891,28 +8907,28 @@ class DikcizHomeActivity : Activity() {
                             R.string.dikciz_launcher_control_app_drawer,
                             R.drawable.dikciz_icon_route_app_drawer,
                             CHROME_GLYPH_SIZE_DP,
-                            NO_DRAWABLE,
+                            org.fossify.home.dikciz.ui.UiTheme.current.accent,
                             SEMANTIC_ANDROID_APPS,
                         )
                         DikcizChromeAction.PageSearch -> ChromeActionPresentation(
                             R.string.dikciz_page_search_open_description,
                             R.drawable.dikciz_icon_search,
                             CHROME_GLYPH_SIZE_DP,
-                            R.color.dikciz_foreground,
+                            org.fossify.home.dikciz.ui.UiTheme.current.onSurface,
                             SEMANTIC_PAGE_SEARCH,
                         )
                         DikcizChromeAction.Assistant -> ChromeActionPresentation(
                             R.string.dikciz_assistant_open,
                             R.drawable.dikciz_icon_assistant,
                             CHROME_ASSISTANT_GLYPH_SIZE_DP,
-                            NO_DRAWABLE,
+                            org.fossify.home.dikciz.ui.UiTheme.current.accent,
                             SEMANTIC_ASSISTANT,
                         )
                         DikcizChromeAction.LauncherControl -> ChromeActionPresentation(
                             R.string.dikciz_launcher_control_open_description,
                             R.drawable.dikciz_brand_mark,
                             CHROME_GLYPH_SIZE_DP,
-                            NO_DRAWABLE,
+                            null,
                             SEMANTIC_LAUNCHER_CONTROL,
                         )
                     }
@@ -8922,7 +8938,7 @@ class DikcizHomeActivity : Activity() {
                         this,
                         presentation.iconResourceID,
                         densityPixels(presentation.iconSizeDP),
-                        presentation.tintResourceID,
+                        presentation.tintColor,
                     ),
                     semanticID = presentation.semanticID,
                     displayLabel = chromeDisplayLabel(
@@ -8971,7 +8987,7 @@ class DikcizHomeActivity : Activity() {
                                 R.drawable.dikciz_icon_toggle_connectivity
                         },
                         densityPixels(CHROME_GLYPH_SIZE_DP),
-                        R.color.dikciz_foreground,
+                        org.fossify.home.dikciz.ui.UiTheme.current.onSurface,
                     ),
                     semanticID = "launcher:chrome:toggle:${toggle.persistedValue}",
                     toggleOn = state.on,
@@ -9024,7 +9040,7 @@ class DikcizHomeActivity : Activity() {
                         this,
                         R.drawable.dikciz_icon_route_page,
                         densityPixels(CHROME_GLYPH_SIZE_DP),
-                        R.color.dikciz_foreground,
+                        org.fossify.home.dikciz.ui.UiTheme.current.onSurface,
                     ),
                     semanticID = "launcher:chrome:page:$index",
                     displayLabel = chromeDisplayLabel(
@@ -9070,7 +9086,7 @@ class DikcizHomeActivity : Activity() {
         val labelResourceID: Int,
         val iconResourceID: Int,
         val iconSizeDP: Int,
-        val tintResourceID: Int,
+        val tintColor: Int?,
         val semanticID: String,
     )
 
@@ -11178,10 +11194,11 @@ class DikcizHomeActivity : Activity() {
         isDestructive: Boolean,
         onSelected: () -> Unit,
     ): Button {
-        val textColorResourceID = if (isDestructive) {
-            R.color.dikciz_destructive_foreground
+        val palette = org.fossify.home.dikciz.ui.UiTheme.current
+        val textColor = if (isDestructive) {
+            palette.error
         } else {
-            R.color.dikciz_foreground
+            palette.onSurface
         }
         return Button(this).apply {
             background = uiPanelRouteDrawable()
@@ -11204,7 +11221,11 @@ class DikcizHomeActivity : Activity() {
                 densityPixels(PANEL_ROUTE_HORIZONTAL_PADDING_DP),
                 NO_PADDING,
             )
-            setTextColor(getColor(textColorResourceID))
+            setTextColor(textColor)
+            compoundDrawableTintList =
+                android.content.res.ColorStateList.valueOf(
+                    textColor,
+                )
             text = label
             textSize = PANEL_ROUTE_TEXT_SIZE_SP
             setOnClickListener { onSelected() }
