@@ -77,7 +77,11 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import org.fossify.home.BuildConfig
 import org.fossify.home.R
+import org.fossify.home.dikciz.home.HomeStates
+import org.fossify.home.dikciz.home.buildEmptyPageView
+import org.fossify.home.dikciz.home.deletePageWithOverviewUndo
 import org.fossify.home.dikciz.home.neighborPage
+import org.fossify.home.dikciz.home.removeMissingAppWidget
 import org.fossify.home.dikciz.ui.uiPanelRouteDrawable
 import org.fossify.home.dikciz.ui.uiRowFeedbackDrawable
 import org.json.JSONArray
@@ -2158,6 +2162,7 @@ class DikcizHomeActivity : Activity() {
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        pageHost.lockedCorner.onTouch(event)
         // Finger-down proof for HTML startAppDrag (P2.3
         // review B3): synthetic cancels dispatched straight
         // to a widget view bypass this, real UP/CANCEL do
@@ -4160,30 +4165,6 @@ class DikcizHomeActivity : Activity() {
         dikcizLogger.info(EVENT_SAFE_MODE_RENDERED)
     }
 
-    internal fun createEmptyPageView(page: HomePage): LinearLayout {
-        return LinearLayout(this).apply {
-            layoutParams = DikcizPageGridLayout.LayoutParams(fullPageCell())
-            gravity = Gravity.CENTER
-            minimumHeight = densityPixels(EMPTY_PAGE_MINIMUM_HEIGHT_DP)
-            orientation = LinearLayout.VERTICAL
-            setPadding(standardPadding(), standardPadding(), standardPadding(), standardPadding())
-            contentDescription = getString(R.string.dikciz_empty_page)
-            isClickable = true
-            setOnLongClickListener {
-                if (lastGoodFallbackActive) {
-                    return@setOnLongClickListener false
-                }
-                showFreeSpaceMenu(page, this)
-                true
-            }
-            addView(TextView(this@DikcizHomeActivity).apply {
-                text = getString(R.string.dikciz_empty_page)
-                setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
-                gravity = Gravity.CENTER
-            })
-        }
-    }
-
     internal fun createWidgetView(
         widget: HomeWidget,
         isPageLocked: Boolean,
@@ -4309,7 +4290,7 @@ class DikcizHomeActivity : Activity() {
                     }
                     is AppHomeWidget -> addAppWidgetContent(this, widget, style, isEnabled)
                     is AppGroupHomeWidget -> addAppGroupWidgetContent(this, widget, style, isEnabled)
-                    is ProviderHomeWidget -> addProviderWidgetContent(this, widget, style, isEnabled)
+                    is ProviderHomeWidget -> addProviderWidgetContent(this, widget, isEnabled)
                     is SuggestionsHomeWidget -> addSuggestionsWidgetContent(
                         this, widget, isEnabled, widgetFrame,
                         isEditingLocked,
@@ -4523,7 +4504,7 @@ class DikcizHomeActivity : Activity() {
         return span.boundedBy(nativeGrid()).atOrigin()
     }
 
-    private fun fullPageCell(): DikcizGridRectangle {
+    internal fun fullPageCell(): DikcizGridRectangle {
         val grid = nativeGrid()
         return DikcizGridRectangle(
             column = FIRST_CELL_INDEX,
@@ -4997,23 +4978,18 @@ class DikcizHomeActivity : Activity() {
         if (isAvailable) {
             container.addView(appShortcutView)
         } else {
-            container.addView(FrameLayout(this).apply {
+            val missingView = HomeStates.missingAppTileView(
+                context = this,
+                title = widget.title,
+                onRemove = { removeMissingAppWidget(widget) },
+            ).apply {
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.MATCH_PARENT,
                 )
-                addView(appShortcutView)
-                addView(TextView(this@DikcizHomeActivity).apply {
-                    layoutParams = FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.WRAP_CONTENT,
-                        FrameLayout.LayoutParams.WRAP_CONTENT,
-                        Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
-                    )
-                    text = getString(R.string.dikciz_unavailable_app)
-                    setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
-                    dikcizStyleRenderer.applyTextStyle(this, style)
-                })
-            })
+            }
+            registerAutomationView(appSemanticID(widget.id), missingView)
+            container.addView(missingView)
         }
         return appShortcutView
     }
@@ -5648,7 +5624,6 @@ class DikcizHomeActivity : Activity() {
     private fun addProviderWidgetContent(
         container: LinearLayout,
         widget: ProviderHomeWidget,
-        style: DikcizStyle,
         isEnabled: Boolean,
     ) {
         if (widget.appWidgetID == 0) return addProviderReconnectTile(container, widget)
@@ -5658,16 +5633,37 @@ class DikcizHomeActivity : Activity() {
                 EVENT_PROVIDER_WIDGET_UNAVAILABLE,
                 mapOf(FIELD_WIDGET_ID to widget.id),
             )
-            container.addView(TextView(this).apply {
-                text = getString(R.string.dikciz_unavailable_widget)
-                setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
-                dikcizStyleRenderer.applyTextStyle(this, style)
-            })
+            container.addView(
+                HomeStates.brokenWidgetView(this, widget.title) {
+                    beginProviderWidgetReconnect(widget)
+                },
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                ),
+            )
             return
         }
-        val hostView = appWidgetHost.createView(this, widget.appWidgetID, providerInfo).apply {
-            this.isEnabled = isEnabled
-            alpha = if (isEnabled) ENABLED_WIDGET_ALPHA else DISABLED_WIDGET_ALPHA
+        val hostView = try {
+            appWidgetHost.createView(this, widget.appWidgetID, providerInfo).apply {
+                this.isEnabled = isEnabled
+                alpha = if (isEnabled) ENABLED_WIDGET_ALPHA else DISABLED_WIDGET_ALPHA
+            }
+        } catch (_: RuntimeException) {
+            dikcizLogger.warn(
+                EVENT_PROVIDER_WIDGET_UNAVAILABLE,
+                mapOf(FIELD_WIDGET_ID to widget.id),
+            )
+            container.addView(
+                HomeStates.brokenWidgetView(this, widget.title) {
+                    renderConfiguration()
+                },
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                ),
+            )
+            return
         }
         val initialHeightDP = providerWidgetInitialHeightDP(widget, providerInfo)
         registerProviderWidgetSizeReporter(hostView, widget.id)
@@ -7921,7 +7917,7 @@ class DikcizHomeActivity : Activity() {
         return true
     }
 
-    private fun setHomePage(pageID: String) {
+    internal fun setHomePage(pageID: String) {
         // P1.5 RB6: explicitly setting the fallback as home sticks.
         val homeNeedsExplicitMark =
             homeConfiguration?.quarantinedSelectionState?.let {
@@ -11369,7 +11365,9 @@ class DikcizHomeActivity : Activity() {
         } else {
             getString(R.string.dikciz_settings_grid_saved)
         }
-        DikcizMessages.show(this, message)
+        DikcizMessages.showUndo(this, message) {
+            updateConfiguration { configuration }
+        }
         return true
     }
 
@@ -12221,88 +12219,7 @@ class DikcizHomeActivity : Activity() {
     }
 
     internal fun deletePage(page: HomePage) {
-        if (page.locked) {
-            return
-        }
-        val configuration = homeConfiguration ?: return
-        if (configuration.pages.size == MINIMUM_PAGE_COUNT) {
-            dikcizLogger.warn(
-                EVENT_PAGE_DELETION_REJECTED,
-                mapOf(FIELD_REASON to REASON_LAST_PAGE),
-            )
-            DikcizMessages.show(this, R.string.dikciz_last_page)
-            return
-        }
-        if (page.widgets.isNotEmpty()) {
-            dikcizLogger.warn(
-                EVENT_PAGE_DELETION_REJECTED,
-                mapOf(FIELD_REASON to REASON_PAGE_NOT_EMPTY),
-            )
-            DikcizMessages.show(this, R.string.dikciz_page_not_empty)
-            return
-        }
-        // P1.5 RB5: unplaced quarantined widgets on this page are
-        // discarded by the delete; confirm with exact count first.
-        val unplacedCount = page.quarantinedUnplacedWidgets.size
-        if (unplacedCount > 0) {
-            val dialog = DikcizDialogs.builder(this)
-                .setTitle(R.string.frecency_quarantine_details_title)
-                .setMessage(
-                    getString(
-                        R.string.frecency_quarantine_page_delete_confirm,
-                        unplacedCount,
-                    ),
-                )
-                .setNegativeButton(R.string.dikciz_dialog_cancel, null)
-                .setPositiveButton(R.string.frecency_quarantine_remove) { _, _ ->
-                    deletePageConfirmed(page, discardQuarantined = true)
-                }
-                .create()
-            showActiveDialog(
-                dialog,
-                positiveRole = DikcizButtonRole.Destructive,
-            )
-            return
-        }
-        deletePageConfirmed(page, discardQuarantined = false)
-    }
-
-    private fun deletePageConfirmed(
-        page: HomePage,
-        discardQuarantined: Boolean,
-    ) {
-        val configuration = homeConfiguration ?: return
-        val deletionAxis = configuration.pages.pageDeletionAxis(page)
-        if (updateConfiguration(
-                discardQuarantined = discardQuarantined,
-            ) { currentConfiguration ->
-            val remainingPages = currentConfiguration.pages
-                .filterNot { candidate -> candidate.id == page.id }
-                .compactPageCoordinatesAfterDeletion(page, deletionAxis)
-            val selectedPageID = if (currentConfiguration.selectedPageID == page.id) {
-                remainingPages.first().id
-            } else {
-                currentConfiguration.selectedPageID
-            }
-            val homePageID = if (currentConfiguration.homePageID == page.id) {
-                remainingPages.first().id
-            } else {
-                currentConfiguration.homePageID
-            }
-            DikcizProfiles.withPageRemoved(
-                currentConfiguration.copy(
-                    homePageID = homePageID,
-                    selectedPageID = selectedPageID,
-                    pages = remainingPages,
-                ),
-                page.id,
-            )
-        }) {
-            dikcizLogger.info(
-                EVENT_PAGE_DELETED,
-                mapOf(FIELD_PAGE_AXIS to deletionAxis.persistedValue),
-            )
-        }
+        deletePageWithOverviewUndo(page)
     }
 
     internal fun deleteTopLevelWidget(widgetID: String) {

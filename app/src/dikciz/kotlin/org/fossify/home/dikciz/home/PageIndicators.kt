@@ -164,6 +164,9 @@ internal class PageIndicators(private val activity: DikcizHomeActivity) {
         indicator.setSelectedPageIndex(selectedIndex)
         indicator.setHomePageIndex(homeIndex)
         indicator.onPageSelectionRequested = onPageSelectionRequested
+        indicator.onOverviewRequested = {
+            activity.showPageOverview()
+        }
         indicator.onPageEdgeLongPressed = { side ->
             activity.createPageAtRailExtremity(axis, side)
         }

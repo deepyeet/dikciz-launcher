@@ -5,36 +5,29 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.widget.Button
 import android.widget.LinearLayout
 import org.fossify.home.R
+import org.fossify.home.dikciz.home.HomeStates
 
 internal const val NO_APP_WIDGET_INTENT_FLAGS = 0
 
 /**
- * P3b-T4: provider-widget reconnect after a cross-device
- * restore disconnected it (appWidgetID 0). Extracted from
- * DikcizHomeActivity to hold its line ceiling; internal
- * extensions, same behavior as the addition flow.
+ * P3b-T4 / PL-5.8: provider-widget reconnect after a cross-device
+ * restore disconnected it (appWidgetID 0). Uses the shared broken
+ * widget card with "Try again".
  */
 internal fun DikcizHomeActivity.addProviderReconnectTile(
     container: LinearLayout,
     widget: ProviderHomeWidget,
 ) {
-    // Disconnected by a cross-device restore (P3b):
-    // one tap rebinds the same provider in place.
     container.addView(
-        android.widget.Button(this).apply {
-            text = getString(
-                R.string.dikciz_widget_reconnect,
-                widget.title,
-            )
-            isAllCaps = false
-            contentDescription = text
-            setOnClickListener {
-                beginProviderWidgetReconnect(widget)
-            }
+        HomeStates.brokenWidgetView(this, widget.title) {
+            beginProviderWidgetReconnect(widget)
         },
+        LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.MATCH_PARENT,
+        ),
     )
     return
 }

@@ -299,12 +299,19 @@ internal class HomeConfigStore(
             }
         }
 
+    /**
+     * PL-5.10: the one canonical starter Home definition, shared
+     * between fresh installs and Reset home. Existing homes are
+     * never migrated into it.
+     */
+    fun loadFreshStarterConfiguration(): HomeConfiguration {
+        val bundled = parseConfiguration(readBundledConfiguration())
+        return DikcizStarter.applyFreshStarter(bundled)
+    }
+
     private fun saveFreshStarter() {
-        val bundled = parseConfiguration(
-            readBundledConfiguration(),
-        )
         save(
-            DikcizStarter.applyFreshStarter(bundled),
+            loadFreshStarterConfiguration(),
             DikcizUndoContext.system(
                 "freshStarterSeed", skipJournalReason = "seed",
             ),
@@ -406,7 +413,8 @@ internal class HomeConfigStore(
             requireQuarantineDiscardAuthority(undo, undo.discardQuarantined)
             // Save gate archives discarded raw data once.
         }
-        val bundledConfiguration = loadBundledConfiguration()
+        // PL-5.10: reset produces the exact same start Home as a fresh install.
+        val bundledConfiguration = loadFreshStarterConfiguration()
         val configuration = currentConfiguration?.copy(
             limits = bundledConfiguration.limits,
             launcherBackground = bundledConfiguration.launcherBackground,

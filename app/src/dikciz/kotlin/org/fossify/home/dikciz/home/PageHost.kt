@@ -46,6 +46,7 @@ internal class PageHost(private val activity: DikcizHomeActivity) {
         private set
     val slide = PageSlide(activity, this)
     val indicators = PageIndicators(activity)
+    val lockedCorner = LockedHoldCorner(activity)
     private val prepareRunnable = Runnable(::prepareNextNeighbor)
 
     private val canvasHost: FrameLayout
@@ -69,7 +70,7 @@ internal class PageHost(private val activity: DikcizHomeActivity) {
         pageBeingBuilt = page
         try {
             if (page.widgets.isEmpty()) {
-                pageCanvas.addView(activity.createEmptyPageView(page))
+                pageCanvas.addView(activity.buildEmptyPageView(page))
             } else {
                 page.widgetsInPageOrder().forEach { widget ->
                     pageCanvas.addView(

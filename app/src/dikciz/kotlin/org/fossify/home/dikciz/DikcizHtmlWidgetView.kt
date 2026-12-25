@@ -17,11 +17,14 @@ import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebMessage
 import android.webkit.WebMessagePort
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebChromeClient
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import org.fossify.home.dikciz.home.HomeStates
+import org.fossify.home.dikciz.home.WidgetLoadingShapeView
 import org.json.JSONException
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -81,6 +84,9 @@ internal class DikcizHtmlWidgetView(
     }
 
     private val webView = WebView(context)
+    // PL-5.8: still loading shape while the WebView prepares its first frame.
+    private val loadingPlaceholder = WidgetLoadingShapeView(context, widget.title)
+    private var brokenView: View? = null
 
     // One origin per placed instance, so IndexedDB, Cache Storage and
     // BroadcastChannel cannot cross between widgets.
@@ -253,6 +259,13 @@ internal class DikcizHtmlWidgetView(
                 ViewGroup.LayoutParams.MATCH_PARENT,
             ),
         )
+        addView(
+            loadingPlaceholder,
+            LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
         configureWebView()
         loadWidget()
     }
@@ -420,6 +433,16 @@ internal class DikcizHtmlWidgetView(
                     connectCommandBridge(view, generation)
                 }
 
+                override fun onReceivedError(
+                    view: WebView,
+                    request: WebResourceRequest,
+                    error: WebResourceError,
+                ) {
+                    if (request.isForMainFrame) {
+                        showBrokenState()
+                    }
+                }
+
                 override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                     logger.error(
                         EVENT_RENDERER_GONE,
@@ -444,7 +467,30 @@ internal class DikcizHtmlWidgetView(
             return
         }
         firstFrameRevealed = true
+        loadingPlaceholder.visibility = View.GONE
         webView.alpha = REVEALED_ALPHA
+    }
+
+    internal fun showBrokenState() {
+        loadingPlaceholder.visibility = View.GONE
+        brokenView?.let(::removeView)
+        val broken = HomeStates.brokenWidgetView(context, widget.title) {
+            brokenView?.let(::removeView)
+            brokenView = null
+            firstFrameRevealed = false
+            firstPageFinished = false
+            webView.alpha = HIDDEN_FIRST_FRAME_ALPHA
+            loadingPlaceholder.visibility = View.VISIBLE
+            loadWidget()
+        }
+        brokenView = broken
+        addView(
+            broken,
+            LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
     }
 
     private fun logConsoleMessage(message: ConsoleMessage) {

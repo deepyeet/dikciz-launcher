@@ -6,6 +6,7 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import org.fossify.home.R
+import org.fossify.home.dikciz.home.showPageOverview
 import org.fossify.home.dikciz.ui.UiButtonKind
 import org.fossify.home.dikciz.ui.UiField
 import org.fossify.home.dikciz.ui.UiIcon
@@ -816,7 +817,7 @@ internal fun DikcizHomeActivity.showFreeSpaceMenu(
                     DikcizGraphSessionHooks.notifyUnknownStart()
                 }
             }
-            HoldMenuAction.Pages -> showPageMenu(current)
+            HoldMenuAction.Pages -> showPageOverview(current.id)
             HoldMenuAction.HomeSettings -> showSettingsDialog()
             HoldMenuAction.UnlockPage -> {
                 setPageLocked(current.id, false)

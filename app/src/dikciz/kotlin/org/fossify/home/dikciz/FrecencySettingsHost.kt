@@ -26,6 +26,9 @@ import android.widget.TextView
 import androidx.core.view.ViewCompat
 import org.fossify.home.BuildConfig
 import org.fossify.home.R
+import org.fossify.home.dikciz.home.GridPreviewModel
+import org.fossify.home.dikciz.home.GridPreviewView
+import org.fossify.home.dikciz.home.showPageOverview
 
 /**
  * Settings host (P3a-T1): one full-screen view inside the home
@@ -805,13 +808,10 @@ internal class FrecencySettingsHost(
     private fun openRowDialog(row: SettingsRow) {
         val back = backToHost()
         when (row.id) {
-            "settings:item:pages", "settings:item:grid" -> focusRow(
-                if (row.id.endsWith("pages")) {
-                    "settings:save-pages"
-                } else {
-                    "settings:save-page-grid"
-                },
+            "settings:item:pages" -> activity.showPageOverview(
+                onDismiss = { render() },
             )
+            "settings:item:grid" -> focusRow("settings:save-page-grid")
             "settings:themes" -> activity.showThemePicker(back)
             "settings:item:appearance-mode" ->
                 activity.showAppearanceModePicker(back)
@@ -975,15 +975,75 @@ internal class FrecencySettingsHost(
                 activity.settingsGridSemanticID(setting), input,
             )
         }
+        val visualPreview = GridPreviewView(activity).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                topMargin = activity.densityPixels(8)
+                bottomMargin = activity.densityPixels(8)
+            }
+        }
+        column.addView(visualPreview)
         val preview = TextView(activity).apply {
             setTextColor(
                 org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted,
             )
         }
         column.addView(preview)
+        val droppedNames = TextView(activity).apply {
+            setTextColor(
+                org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted,
+            )
+            visibility = View.GONE
+        }
+        column.addView(droppedNames)
         fun updatePreview() {
-            preview.text = gridPreviewText(configuration)
-            preview.contentDescription = preview.text
+            val candidate = parseCandidateGrid(configuration)
+            if (candidate == null) {
+                visualPreview.visibility = View.GONE
+                droppedNames.visibility = View.GONE
+                preview.text = gridPreviewText(configuration)
+                preview.contentDescription = preview.text
+                return
+            }
+            val resized = activity.reflowNativeGrid(configuration, candidate)
+            val model = GridPreviewModel.compute(configuration, candidate, resized)
+            visualPreview.visibility = View.VISIBLE
+            visualPreview.bind(model)
+            val summary = gridPreviewText(configuration)
+            preview.text = summary
+            preview.contentDescription = summary
+            if (model.allDropped.isNotEmpty()) {
+                val names = model.allDropped.joinToString(", ") { it.widgetTitle }
+                val dropText = activity.getString(
+                    R.string.dikciz_settings_grid_dropping_named,
+                    names,
+                )
+                droppedNames.setTextColor(
+                    org.fossify.home.dikciz.ui.UiTheme.current.error,
+                )
+                droppedNames.text = dropText
+                droppedNames.contentDescription = dropText
+                droppedNames.visibility = View.VISIBLE
+                visualPreview.contentDescription = activity.getString(
+                    R.string.dikciz_settings_grid_preview_description,
+                    candidate.columns,
+                    candidate.rows,
+                    dropText,
+                )
+            } else {
+                droppedNames.setTextColor(
+                    org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted,
+                )
+                droppedNames.visibility = View.GONE
+                visualPreview.contentDescription = activity.getString(
+                    R.string.dikciz_settings_grid_preview_description,
+                    candidate.columns,
+                    candidate.rows,
+                    summary,
+                )
+            }
         }
         gridInputs.values.forEach { input ->
             input.addTextChangedListener(object : TextWatcher {
@@ -1057,6 +1117,22 @@ internal class FrecencySettingsHost(
         showHostDialog(
             confirmation, DikcizButtonRole.Destructive,
         )
+    }
+
+    private fun parseCandidateGrid(
+        configuration: HomeConfiguration,
+    ): DikcizNativeGrid? {
+        var candidate = configuration.nativeGrid
+        for ((setting, input) in gridInputs) {
+            val value = input.text.toString().trim().toIntOrNull()
+            if (value == null || value < setting.minimum ||
+                value > setting.maximum
+            ) {
+                return null
+            }
+            candidate = setting.write(candidate, value)
+        }
+        return candidate
     }
 
     /**

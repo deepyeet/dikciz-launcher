@@ -102,6 +102,7 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
     var isAutoHidden: Boolean = false
     var onAccessibilityFocusRequested: (() -> Unit)? = null
     var onPageSelectionRequested: ((Int) -> Unit)? = null
+    var onOverviewRequested: (() -> Unit)? = null
     var onPageEdgeLongPressed: ((PageInsertionSide) -> Unit)? = null
     var onInteraction: ((PageIndicatorInteraction) -> Unit)? = null
 
@@ -151,6 +152,11 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
         }
         ViewCompat.addAccessibilityAction(this, context.getString(R.string.dikciz_page_indicator_add_after)) { _, _ ->
             insertPage(PageInsertionSide.After)
+        }
+        ViewCompat.addAccessibilityAction(this, context.getString(R.string.dikciz_page_overview_title)) { _, _ ->
+            val open = onOverviewRequested ?: return@addAccessibilityAction false
+            open()
+            true
         }
     }
 
@@ -413,7 +419,13 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
             val offset = if (distance < 0F) NEXT_PAGE_OFFSET else PREVIOUS_PAGE_OFFSET
             requestPageSelection(selectedPageIndex + offset, PageIndicatorAction.Drag)
         } else {
-            requestPageSelection(pageIndexForTap(mainAxisCoordinate(event)), PageIndicatorAction.Tap)
+            val overview = onOverviewRequested
+            if (overview != null) {
+                reportInteraction(PageIndicatorAction.Tap, selectedPageIndex)
+                overview()
+            } else {
+                requestPageSelection(pageIndexForTap(mainAxisCoordinate(event)), PageIndicatorAction.Tap)
+            }
         }
         parent?.requestDisallowInterceptTouchEvent(false)
         return true

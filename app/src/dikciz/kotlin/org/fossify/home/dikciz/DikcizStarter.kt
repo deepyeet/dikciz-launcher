@@ -33,15 +33,17 @@ internal object DikcizStarter {
         base: HomeConfiguration,
     ): HomeConfiguration {
         val grid = base.nativeGrid
+        val rowSpan = minOf(3, grid.rows)
         val frequent = SuggestionsHomeWidget(
             id = FREQUENT_WIDGET_ID,
             title = "Frequent",
             enabled = true,
             cell = DikcizGridRectangle(
                 column = 0,
-                row = 0,
+                // PL-5.10: start Home grid filled from the bottom (thumb zone).
+                row = (grid.rows - rowSpan).coerceAtLeast(0),
                 columnSpan = grid.columns,
-                rowSpan = minOf(3, grid.rows),
+                rowSpan = rowSpan,
             ),
             showWhyLabels = true,
             columns = 4,
