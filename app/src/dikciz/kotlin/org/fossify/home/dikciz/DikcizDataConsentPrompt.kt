@@ -609,6 +609,10 @@ internal object DikcizDataConsentPrompt {
         request: Request,
         onConsented: () -> Unit,
     ): AlertDialog {
+        // PL-1.7a grant dialog: kit styling only; the
+        // real-touch arming below is unchanged and does
+        // not depend on a separate window (view-level
+        // MotionEvent check). Second-reviewer flag.
         val dialog = DikcizDialogs.builder(activity)
             .setTitle(dialogTitle(request.kind))
             .setMessage(dialogMessage(request))
