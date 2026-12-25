@@ -525,7 +525,10 @@
     <string name="dikciz_drawer_no_app_matches">No app matches \'%1$s\'</string>
     <string name="dikciz_drawer_no_apps">No apps installed</string>
     <string name="dikciz_drawer_clear_button">Clear</string>
-    <string name="dikciz_drawer_loading">Loading apps</string>
+    <string name="dikciz_drawer_searching">Searching more places</string>
+    <string name="dikciz_drawer_chip_empty">No app in %1$s matches \'%2$s\'</string>
+    <string name="dikciz_drawer_category_empty">No apps in %1$s yet. Hold its chip to add apps.</string>
+    <string name="dikciz_drawer_contacts_hint">Type a name to search contacts</string>
     <string name="dikciz_drawer_provider_setup">Set up search providers</string>
     <string name="dikciz_drawer_provider_hide">Do not show</string>
     <string name="dikciz_drawer_provider_hidden_message">%1$s hidden from search</string>
@@ -546,8 +549,8 @@
     <string name="dikciz_drawer_scope_help">Help</string>
     <string name="dikciz_drawer_scope_description">Search scope %1$s</string>
     <string name="dikciz_drawer_work_pause">Pause work apps</string>
-    <string name="dikciz_drawer_work_resume">Turn on work apps</string>
     <string name="dikciz_drawer_work_paused_subtitle">Work apps are paused</string>
+    <string name="dikciz_drawer_work_failed">Work apps could not be paused</string>
     <string name="dikciz_drawer_work_active_subtitle">Pause notifications and background work apps</string>
     <string name="dikciz_drawer_work_pause_needs_home_role">Set Frecency as the default Home app to pause work apps</string>
     <string name="dikciz_drawer_new_category_title">New category</string>

@@ -8,6 +8,7 @@ import android.text.InputType
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.VelocityTracker
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -22,7 +23,9 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.util.AttributeSet
+import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import java.util.Locale
@@ -32,17 +35,26 @@ import org.fossify.home.R
 import org.fossify.home.dikciz.drawer.DikcizDrawerConfiguration
 import org.fossify.home.dikciz.drawer.DrawerAdapter
 import org.fossify.home.dikciz.drawer.DrawerAdapterCallbacks
+import org.fossify.home.dikciz.drawer.DrawerCategory
+import org.fossify.home.dikciz.drawer.DrawerChip
+import org.fossify.home.dikciz.drawer.DrawerChips
 import org.fossify.home.dikciz.drawer.DrawerCopy
+import org.fossify.home.dikciz.drawer.DrawerDragRules
 import org.fossify.home.dikciz.drawer.DrawerEffectiveLayout
 import org.fossify.home.dikciz.drawer.DrawerItem
 import org.fossify.home.dikciz.drawer.DrawerLayoutMode
 import org.fossify.home.dikciz.drawer.DrawerLayoutSpec
 import org.fossify.home.dikciz.drawer.DrawerLetterBar
 import org.fossify.home.dikciz.drawer.DrawerLetterBubble
+import org.fossify.home.dikciz.drawer.DrawerMarkNavigation
 import org.fossify.home.dikciz.drawer.DrawerQuerySession
 import org.fossify.home.dikciz.drawer.DrawerSearchInputs
+import org.fossify.home.dikciz.drawer.DrawerSlide
 import org.fossify.home.dikciz.ui.UiChip
+import org.fossify.home.dikciz.ui.UiHaptic
+import org.fossify.home.dikciz.ui.UiHaptics
 import org.fossify.home.dikciz.ui.UiIcon
+import org.fossify.home.dikciz.ui.UiMotion
 import org.fossify.home.dikciz.ui.UiPalette
 import org.fossify.home.dikciz.ui.UiSize
 import org.fossify.home.dikciz.ui.UiTheme
@@ -52,6 +64,15 @@ import org.fossify.home.dikciz.ui.uiDp
 import org.fossify.home.dikciz.ui.uiIconButtonDrawable
 import org.fossify.home.dikciz.ui.uiSearchFieldDrawable
 import org.fossify.home.dikciz.ui.uiTypeReservePx
+
+/** How the list arrives: at once, by the tap movement, or under a finger. */
+internal enum class DrawerEntrance { Instant, Tap, Finger }
+
+/** Whether work apps are paused and whether this app may pause them. */
+internal data class DrawerWorkState(
+    val paused: Boolean,
+    val hasHomeRole: Boolean,
+)
 
 /**
  * The native launcher app drawer (PL-4). Built on [RecyclerView] with stable
@@ -69,6 +90,29 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     var onCloseRequested: (() -> Unit)? = null
     var onRowBound: ((DikcizLaunchableApp, View, View?) -> Unit)? = null
     var onResultsRendered: ((Int) -> Unit)? = null
+
+    /** The finger dragged the list closed; it is already off screen. */
+    var onDismissedByGesture: (() -> Unit)? = null
+    var onCategoryHold: ((DrawerCategory, View) -> Unit)? = null
+    var onNewCategoryRequested: (() -> Unit)? = null
+    var onWorkPauseRequested: (() -> Unit)? = null
+    var onChipsChanged: (() -> Unit)? = null
+
+    /** Null when there is no work profile or pausing is unsupported. */
+    var workState: DrawerWorkState? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            if (isOpen && selectedChip == DrawerChip.Work) {
+                renderCurrentState(scrollToTop = false)
+            }
+        }
+
+    /** Test seam: the soft keyboard is a window inset. */
+    var keyboardVisible: () -> Boolean = {
+        ViewCompat.getRootWindowInsets(this)
+            ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+    }
 
     /**
      * Non-app search provider results for a query (settings, actions, web,
@@ -102,7 +146,13 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
 
     private var drawerConfig: DikcizDrawerConfiguration = DikcizDrawerConfiguration()
     private var scopesExpanded: Boolean = false
-    private var isLoadingState: Boolean = false
+    private var categories: List<DrawerCategory> = emptyList()
+    private var contactsAvailable = false
+    internal var selectedChip: DrawerChip = DrawerChip.All
+        private set
+    private var chips: List<DrawerChip> = emptyList()
+    internal val chipViews = linkedMapOf<String, UiChip>()
+    private var scopeChipState: Triple<DikcizSearchScope?, Boolean, Set<String>>? = null
     private var providersLoading: Boolean = false
 
     private var applications: List<DikcizLaunchableApp> = emptyList()
@@ -123,7 +173,18 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     private var dismissDownY = 0f
     private var dismissStartedAtListTop = false
     private var dismissDragging = false
-    private var dismissAnimating = false
+    private var dismissVelocity: VelocityTracker? = null
+    private var keyboardHiddenByDrag = false
+
+    private val slide = DrawerSlide(this)
+    private var pastCommitPoint = false
+
+    /** Leaving the screen: still drawn, no longer interactive. */
+    var isClosing: Boolean = false
+        private set
+
+    val openProgress: Float
+        get() = slide.progress
 
     // ---- Search inputs (order rule 4.4: setters NEVER re-rank the active query) ----
 
@@ -192,14 +253,6 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         drawerConfig = config
         if (changed && isOpen) {
             updateSuggestedVisibility()
-            renderCurrentState(scrollToTop = false)
-        }
-    }
-
-    fun setLoading(loading: Boolean) {
-        if (isLoadingState == loading) return
-        isLoadingState = loading
-        if (isOpen) {
             renderCurrentState(scrollToTop = false)
         }
     }
@@ -403,6 +456,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                     onProviderHoldRequested?.invoke(result, anchor)
                 },
                 onClearSearchClick = { clearSearch() },
+                onWorkPauseClick = { onWorkPauseRequested?.invoke() },
             ),
         )
 
@@ -419,6 +473,13 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             itemAnimator = null
             clipToPadding = false
             isVerticalScrollBarEnabled = true
+            addOnScrollListener(object : RecyclerView.OnScrollListener() {
+                override fun onScrollStateChanged(list: RecyclerView, newState: Int) {
+                    if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
+                        hideKeyboard()
+                    }
+                }
+            })
         }
 
         letterBar = DrawerLetterBar(context).apply {
@@ -510,8 +571,14 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     0,
                     1f,
-                ).apply { topMargin = uiDp(LIST_TOP_MARGIN_DP) },
+                ).apply {
+                    topMargin = uiDp(LIST_TOP_MARGIN_DP)
+                    // To the screen edge: the letter bar gets its
+                    // own lane instead of covering row buttons.
+                    marginEnd = -uiDp(CONTENT_PADDING_DP)
+                },
             )
+            clipToPadding = false
         }
         addView(
             content,
@@ -532,16 +599,20 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     fun open(
         loadedApplications: List<DikcizLaunchableApp>,
         initialQuery: String? = null,
+        entrance: DrawerEntrance = DrawerEntrance.Instant,
     ) {
         applications = loadedApplications
         querySession.reset()
+        providerQuery = null
         providersLoading = false
         scopesExpanded = false
-        animate().cancel()
-        translationY = 0f
-        alpha = 1f
+        selectedChip = DrawerChip.All
+        scopeChipState = null
+        isClosing = false
         dismissDragging = false
-        dismissAnimating = false
+        keyboardHiddenByDrag = false
+        pastCommitPoint = false
+        slide.reset()
         // Apply any suggestions stashed during the previous opening before visible.
         pendingSuggestionEntries?.let { stashed ->
             pendingSuggestionEntries = null
@@ -557,22 +628,169 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         bringToFront()
         rebuildChips()
         applyQuery(startQuery)
-        if (drawerConfig.openKeyboard || startQuery.isNotEmpty()) {
+        // Focus now so hardware typing lands in the field; the
+        // soft keyboard comes once the list has arrived.
+        if (entrance != DrawerEntrance.Finger && wantsKeyboard()) {
             searchInput.requestFocus()
-            searchInput.post {
-                if (isOpen && (drawerConfig.openKeyboard || currentQuery.isNotEmpty())) {
-                    searchInput.requestFocus()
-                    context.getSystemService(InputMethodManager::class.java)
-                        ?.showSoftInput(searchInput, InputMethodManager.SHOW_IMPLICIT)
-                }
+        }
+        when (entrance) {
+            DrawerEntrance.Instant -> arrived()
+            DrawerEntrance.Tap -> {
+                slide.dragTo(0f)
+                slide.play(open = true, onEnd = ::arrived)
             }
+            DrawerEntrance.Finger -> slide.dragTo(0f)
         }
     }
+
+    private fun wantsKeyboard(): Boolean =
+        drawerConfig.openKeyboard || currentQuery.isNotEmpty()
+
+    private fun arrived() {
+        if (!wantsKeyboard()) return
+        searchInput.requestFocus()
+        searchInput.post {
+            if (isOpen && !isClosing && wantsKeyboard()) showKeyboard()
+        }
+    }
+
+    private fun showKeyboard() {
+        searchInput.requestFocus()
+        context.getSystemService(InputMethodManager::class.java)
+            ?.showSoftInput(searchInput, InputMethodManager.SHOW_IMPLICIT)
+    }
+
+    fun hideKeyboard() {
+        context.getSystemService(InputMethodManager::class.java)
+            ?.hideSoftInputFromWindow(windowToken, 0)
+    }
+
+    /** First Back (4.3): put the keyboard away, keep the list. */
+    fun hideKeyboardIfShown(): Boolean {
+        if (!isOpen || isClosing || !keyboardVisible()) return false
+        hideKeyboard()
+        return true
+    }
+
+    // ---- Finger-following open (4.3) ----
+
+    /** [travel] pixels the finger has moved upward past touch slop. */
+    fun dragOpen(travel: Float) {
+        if (!isOpen || isClosing) return
+        val fraction = DrawerDragRules.fraction(travel, slide.travelPixels())
+        buzzAtCommitPoint(fraction)
+        slide.dragTo(fraction)
+    }
+
+    /**
+     * The finger lifted: finish opening, or go back. [done]
+     * reports which once the list has stopped.
+     */
+    fun releaseOpen(
+        travel: Float,
+        velocityPixelsPerSecond: Float,
+        done: (Boolean) -> Unit,
+    ) {
+        if (!isOpen || isClosing) return
+        dragOpen(travel)
+        val opens = DrawerDragRules.commits(
+            slide.progress,
+            velocityPixelsPerSecond / density(),
+        )
+        isClosing = !opens
+        slide.settle(opens, velocityPixelsPerSecond) {
+            isClosing = false
+            if (opens) arrived()
+            done(opens)
+        }
+    }
+
+    /** Button, Back: the same movement, run backwards. */
+    fun slideClosed(done: () -> Unit) {
+        if (!isOpen || isClosing) return
+        isClosing = true
+        hideKeyboard()
+        slide.play(open = false) {
+            isClosing = false
+            done()
+        }
+    }
+
+    /** Predictive Back: the list leans out with the gesture. */
+    fun setBackProgress(progress: Float) {
+        if (!isOpen || isClosing || keyboardVisible() ||
+            UiMotion.reducedMotion(context)
+        ) {
+            return
+        }
+        slide.dragTo(1f - BACK_PEEK_FRACTION * progress.coerceIn(0f, 1f))
+    }
+
+    fun cancelBackProgress() {
+        if (!isOpen || isClosing || slide.progress >= 1f) return
+        slide.settle(open = true, velocityPixelsPerSecond = 0f) {}
+    }
+
+    private fun buzzAtCommitPoint(fraction: Float) {
+        val past = fraction >= DrawerDragRules.COMMIT_FRACTION
+        if (past && !pastCommitPoint) {
+            UiHaptics.perform(this, UiHaptic.LimitReached)
+        }
+        pastCommitPoint = past
+    }
+
+    private fun density(): Float =
+        resources.displayMetrics.density.takeIf { it > 0f } ?: 1f
 
     fun clearSearch() {
         if (searchInput.text?.isNotEmpty() == true) {
             searchInput.setText(EMPTY_QUERY)
         }
+    }
+
+    /** A hardware key typed while the field did not have focus. */
+    fun typeText(text: CharSequence) {
+        if (!isOpen || isClosing) return
+        searchInput.requestFocus()
+        searchInput.append(text)
+        searchInput.setSelection(searchInput.text.length)
+    }
+
+    /** Categories are the categories widget's set (4.5). */
+    fun setChipSources(
+        newCategories: List<DrawerCategory>,
+        hasContacts: Boolean,
+    ) {
+        if (categories == newCategories && contactsAvailable == hasContacts) return
+        categories = newCategories
+        contactsAvailable = hasContacts
+        if (!isOpen) return
+        val kept = DrawerChips.chips(applications, categories, contactsAvailable)
+            .firstOrNull { it.key == selectedChip.key }
+        val changed = kept != selectedChip
+        selectedChip = kept ?: DrawerChip.All
+        rebuildChips()
+        if (changed) restartQuery()
+    }
+
+    fun selectChip(chip: DrawerChip) {
+        selectedChip = chip
+        updateChipSelection()
+        updateSuggestedVisibility()
+        restartQuery()
+    }
+
+    private fun restartQuery() {
+        querySession.reset()
+        providerQuery = null
+        applyQuery(currentQuery)
+    }
+
+    private fun chipApplications(
+        source: List<DikcizLaunchableApp>,
+    ): List<DikcizLaunchableApp> {
+        // A typed group (g:, in:, tag:) chooses on its own.
+        return DrawerChips.filter(source, selectedChip, categories)
     }
 
     fun removePackage(packageName: String, userSerialNumber: Long) {
@@ -589,6 +807,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             serialOf = { it.userSerialNumber },
         )
         querySession.removePackage(packageName, userSerialNumber)
+        if (isOpen) rebuildChips()
         if (userSerialNumber == AppTargetKey.PERSONAL_USER_SERIAL) {
             suggestionEntries = suggestionEntries.withoutPackage(packageName) {
                 dikcizComponentKeyPackage(it.key)
@@ -610,16 +829,16 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
 
     fun close() {
         clearSearch()
-        animate().cancel()
-        translationY = 0f
-        alpha = 1f
+        slide.reset()
+        isClosing = false
         dismissDragging = false
-        dismissAnimating = false
-        context.getSystemService(InputMethodManager::class.java)
-            ?.hideSoftInputFromWindow(windowToken, 0)
+        keyboardHiddenByDrag = false
+        hideKeyboard()
         visibility = View.GONE
         applications = emptyList()
         hiddenApplications = emptyList()
+        selectedChip = DrawerChip.All
+        scopeChipState = null
         querySession.reset()
         browseSectionPositions = emptyMap()
         providerGeneration += 1
@@ -636,8 +855,10 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         adapter.submitItems(emptyList())
     }
 
+    // ---- Swipe down to close: the open movement, reversed ----
+
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
-        if (dismissAnimating) return true
+        if (isClosing) return true
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 dismissDownX = event.rawX
@@ -645,20 +866,11 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 dismissDragging = false
                 dismissStartedAtListTop = isListAtTop() ||
                     event.y < listTopInDrawer()
+                dismissVelocity?.recycle()
+                dismissVelocity = VelocityTracker.obtain()
+                trackDismiss(event)
             }
-            MotionEvent.ACTION_MOVE -> {
-                if (!dismissDragging && DikcizDrawerDismiss.shouldIntercept(
-                        dismissStartedAtListTop,
-                        event.rawX - dismissDownX,
-                        event.rawY - dismissDownY,
-                        ViewConfiguration.get(context).scaledTouchSlop,
-                    )
-                ) {
-                    dismissDragging = true
-                    parent?.requestDisallowInterceptTouchEvent(true)
-                    return true
-                }
-            }
+            MotionEvent.ACTION_MOVE -> if (claimDismissDrag(event)) return true
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 dismissStartedAtListTop = false
             }
@@ -666,49 +878,163 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         return dismissDragging
     }
 
+    private fun claimDismissDrag(event: MotionEvent): Boolean {
+        trackDismiss(event)
+        val claimed = !dismissDragging && DikcizDrawerDismiss.shouldIntercept(
+            dismissStartedAtListTop,
+            event.rawX - dismissDownX,
+            event.rawY - dismissDownY,
+            ViewConfiguration.get(context).scaledTouchSlop,
+        )
+        if (claimed) beginDismissDrag()
+        return claimed
+    }
+
+    private fun beginDismissDrag() {
+        dismissDragging = true
+        pastCommitPoint = false
+        parent?.requestDisallowInterceptTouchEvent(true)
+        keyboardHiddenByDrag = keyboardVisible()
+        hideKeyboard()
+    }
+
+    private fun trackDismiss(event: MotionEvent) {
+        // The view moves under the finger: track screen space.
+        val screen = MotionEvent.obtain(event)
+        screen.offsetLocation(event.rawX - event.x, event.rawY - event.y)
+        dismissVelocity?.addMovement(screen)
+        screen.recycle()
+    }
+
     override fun performClick(): Boolean = super.performClick()
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (!dismissDragging) return super.onTouchEvent(event)
+        if (!dismissDragging) {
+            // No child took the finger (the header): intercept
+            // is not asked again, so the claim happens here.
+            if (event.actionMasked == MotionEvent.ACTION_MOVE) {
+                claimDismissDrag(event)
+            }
+            return super.onTouchEvent(event)
+        }
+        val slop = ViewConfiguration.get(context).scaledTouchSlop
+        val travel = (event.rawY - dismissDownY - slop).coerceAtLeast(0f)
+        val fraction = DrawerDragRules.fraction(travel, slide.travelPixels())
         when (event.actionMasked) {
             MotionEvent.ACTION_MOVE -> {
-                translationY = DikcizDrawerDismiss.dragTranslation(
-                    event.rawY - dismissDownY,
-                )
+                trackDismiss(event)
+                buzzAtCommitPoint(fraction)
+                slide.dragTo(1f - fraction)
             }
             MotionEvent.ACTION_UP -> {
-                dismissDragging = false
+                trackDismiss(event)
                 performClick()
-                if (DikcizDrawerDismiss.shouldCloseOnRelease(
-                        event.rawY - dismissDownY,
-                        resources.displayMetrics.density,
-                    )
-                ) {
-                    animateClose()
-                } else {
-                    animate().translationY(0f).setDuration(SNAP_BACK_MS).start()
-                }
+                val downward = dismissVelocity?.let { tracker ->
+                    tracker.computeCurrentVelocity(VELOCITY_UNITS_PER_SECOND)
+                    tracker.yVelocity
+                } ?: 0f
+                slide.dragTo(1f - fraction)
+                finishDismissDrag(
+                    closes = DrawerDragRules.commits(fraction, downward / density()),
+                    upwardVelocity = -downward,
+                )
             }
-            MotionEvent.ACTION_CANCEL -> {
-                dismissDragging = false
-                animate().translationY(0f).setDuration(SNAP_BACK_MS).start()
-            }
+            MotionEvent.ACTION_CANCEL -> finishDismissDrag(false, 0f)
         }
         return true
     }
 
-    private fun animateClose() {
-        dismissAnimating = true
-        context.getSystemService(InputMethodManager::class.java)
-            ?.hideSoftInputFromWindow(windowToken, 0)
-        animate().translationY(height.toFloat())
-            .setDuration(CLOSE_ANIMATION_MS)
-            .withEndAction {
-                dismissAnimating = false
-                onCloseRequested?.invoke()
+    private fun finishDismissDrag(closes: Boolean, upwardVelocity: Float) {
+        dismissDragging = false
+        isClosing = closes
+        val restoreKeyboard = keyboardHiddenByDrag
+        keyboardHiddenByDrag = false
+        slide.settle(!closes, upwardVelocity) {
+            isClosing = false
+            if (closes) {
+                onDismissedByGesture?.invoke()
+            } else if (restoreKeyboard) {
+                showKeyboard()
             }
-            .start()
+        }
     }
+
+    // ---- Hardware keys (4.6) ----
+
+    private val consumedKeys = mutableSetOf<Int>()
+
+    /**
+     * Escape clears the search, then closes. With the search
+     * field focused the arrows move the marked row (Enter
+     * launches it, through the field's editor action).
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && handleKey(event.keyCode)) {
+            consumedKeys.add(event.keyCode)
+            return true
+        }
+        if (event.action == KeyEvent.ACTION_UP && consumedKeys.remove(event.keyCode)) {
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    /** Escape: clear the search first, then close. */
+    fun handleEscape(): Boolean {
+        if (!isOpen || isClosing) return false
+        if (currentQuery.isNotEmpty()) {
+            clearSearch()
+        } else {
+            onCloseRequested?.invoke()
+        }
+        return true
+    }
+
+    private fun handleKey(keyCode: Int): Boolean {
+        if (!isOpen || isClosing) return false
+        if (keyCode == KeyEvent.KEYCODE_ESCAPE) return handleEscape()
+        if (!searchInput.isFocused) return false
+        val rtl = layoutDirection == View.LAYOUT_DIRECTION_RTL
+        // Left and right belong to the text cursor once there is text.
+        val sideways = currentQuery.isEmpty() && lastEffectiveLayout.columns > 1
+        val move = when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP -> DrawerMarkNavigation.Move.Up
+            KeyEvent.KEYCODE_DPAD_DOWN -> DrawerMarkNavigation.Move.Down
+            KeyEvent.KEYCODE_DPAD_LEFT -> if (!sideways) {
+                return false
+            } else if (rtl) {
+                DrawerMarkNavigation.Move.Next
+            } else {
+                DrawerMarkNavigation.Move.Previous
+            }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> if (!sideways) {
+                return false
+            } else if (rtl) {
+                DrawerMarkNavigation.Move.Previous
+            } else {
+                DrawerMarkNavigation.Move.Next
+            }
+            else -> return false
+        }
+        moveMark(move)
+        return true
+    }
+
+    private fun moveMark(move: DrawerMarkNavigation.Move) {
+        val items = adapter.items
+        val target = DrawerMarkNavigation.target(
+            items,
+            lastEffectiveLayout.columns,
+            adapter.markedPosition,
+            move,
+        )
+        if (target !in items.indices) return
+        adapter.setMarked(target)
+        recyclerView.scrollToPosition(target)
+    }
+
+    internal val markedItem: DrawerItem?
+        get() = adapter.items.getOrNull(adapter.markedPosition)
 
     internal fun isListAtTop(): Boolean {
         if (recyclerView.visibility != View.VISIBLE) return true
@@ -757,8 +1083,10 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         },
     )
 
-    private fun applyQuery(query: String) {
+    private fun applyQuery(typed: String) {
         updateSuggestedVisibility()
+        updateChipSelection()
+        val query = DrawerChips.effectiveQuery(typed, selectedChip)
         val syncProviders = if (query.isBlank()) {
             emptyList()
         } else {
@@ -766,8 +1094,8 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         }
         val queryChanged = querySession.onQuery(
             query = query,
-            applications = applications,
-            hiddenApplications = hiddenApplications,
+            applications = chipApplications(applications),
+            hiddenApplications = chipApplications(hiddenApplications),
             inputs = currentInputs(),
             initialProviders = syncProviders,
         )
@@ -793,7 +1121,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                         .getOrNull().orEmpty()
                     post {
                         if (generation != providerGeneration ||
-                            !isOpen || currentQuery != query
+                            !isOpen || currentQuery != typed
                         ) {
                             return@post
                         }
@@ -872,26 +1200,43 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             browseSectionPositions = emptyMap()
             letterBar.setLetters(emptyList())
             letterBubble.hideBubble()
-            recyclerView.setPaddingRelative(0, 0, 0, 0)
+            recyclerView.setPaddingRelative(0, 0, uiDp(CONTENT_PADDING_DP), 0)
             items = querySession.buildSearchItems(
                 inputs = inputs,
                 copy = copy,
                 providersLoading = providersLoading,
+                noAppMessage = chipName()?.let {
+                    context.getString(
+                        R.string.dikciz_drawer_chip_empty,
+                        it,
+                        query.trim(),
+                    )
+                },
             )
         } else {
             val (browseItems, sections) = DrawerQuerySession.buildBrowseItems(
-                applications = applications,
+                applications = chipApplications(applications),
                 isGrid = layout.isGrid,
                 locale = Locale.getDefault(),
                 inputs = inputs,
                 copy = copy,
-                isLoading = isLoadingState,
+                workPauseRow = workState
+                    ?.takeIf { selectedChip == DrawerChip.Work }
+                    ?.let { DrawerItem.WorkPauseRow(it.paused, it.hasHomeRole) },
+                emptyMessage = when (selectedChip) {
+                    DrawerChip.Contacts ->
+                        context.getString(R.string.dikciz_drawer_contacts_hint)
+                    is DrawerChip.Category -> chipName()?.let {
+                        context.getString(R.string.dikciz_drawer_category_empty, it)
+                    }
+                    else -> null
+                },
             )
             browseSectionPositions = sections
             val letters = sections.keys.toList()
             letterBar.setLetters(letters)
-            val endPad = if (letters.size >= 2) uiDp(LETTER_BAR_LANE_DP) else 0
-            recyclerView.setPaddingRelative(0, 0, endPad, 0)
+            val lane = if (letters.size >= 2) LETTER_BAR_LANE_DP else 0
+            recyclerView.setPaddingRelative(0, 0, uiDp(CONTENT_PADDING_DP + lane), 0)
             items = browseItems
         }
 
@@ -914,19 +1259,15 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         val appCount = querySession.visibleApps.size
         val providerCount = querySession.displayedProviders.size
         val resultCount = appCount + providerCount
-        countView.text = if (isLoadingState && !isSearching && applications.isEmpty()) {
-            ""
-        } else {
-            resources.getQuantityString(
-                if (providerCount == 0) {
-                    R.plurals.dikciz_app_drawer_count
-                } else {
-                    R.plurals.dikciz_app_drawer_result_count
-                },
-                resultCount,
-                resultCount,
-            )
-        }
+        countView.text = resources.getQuantityString(
+            if (providerCount == 0) {
+                R.plurals.dikciz_app_drawer_count
+            } else {
+                R.plurals.dikciz_app_drawer_result_count
+            },
+            resultCount,
+            resultCount,
+        )
         clearSearchButton.visibility = if (query.isEmpty()) View.GONE else View.VISIBLE
         emptyStateView.text = if (isSearching) {
             context.getString(R.string.dikciz_drawer_no_app_matches, query.trim())
@@ -941,7 +1282,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         val showBand = isOpen &&
             drawerConfig.showSuggestions &&
             currentQuery.isBlank() &&
-            !isLoadingState &&
+            selectedChip == DrawerChip.All &&
             (suggestionEntries.isNotEmpty() || reserveSuggestionsHeight)
         val hasEntries = showBand && suggestionEntries.isNotEmpty()
         suggestedContainer.minimumHeight = if (showBand) reservedSuggestedHeightPx() else 0
@@ -966,38 +1307,188 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         return headingPx + uiDp(12) + geometry.cellHeightPx
     }
 
+    private fun chipName(): String? = when (val chip = selectedChip) {
+        DrawerChip.All -> null
+        DrawerChip.Work -> context.getString(R.string.dikciz_drawer_chip_work)
+        is DrawerChip.Category -> chip.category.title
+        DrawerChip.Ungrouped ->
+            context.getString(R.string.dikciz_drawer_chip_ungrouped)
+        DrawerChip.Contacts ->
+            context.getString(R.string.dikciz_drawer_chip_contacts)
+    }
+
+    /**
+     * All, Scopes, then Work, the categories, Ungrouped,
+     * Contacts and New. Category chips filter in place; only
+     * the scope chips in the second row write a prefix.
+     */
     private fun rebuildChips() {
         primaryChipsRow.removeAllViews()
-        val gap = uiDp(CHIP_GAP_DP)
-        val parsed = DikcizSearchGrammar.parse(currentQuery)
-        val activeScope = parsed.scope
-
-        primaryChipsRow.addView(
-            UiChip(context).configure(
-                label = context.getString(R.string.dikciz_drawer_chip_all),
-                selected = activeScope == null,
-                onClick = { applyScopePrefix("") },
-            ),
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { marginEnd = gap },
-        )
-        primaryChipsRow.addView(
-            UiChip(context).configure(
-                label = context.getString(R.string.dikciz_drawer_chip_scopes),
-                selected = scopesExpanded || activeScope != null,
-                onClick = {
+        chipViews.clear()
+        chips = DrawerChips.chips(applications, categories, contactsAvailable)
+        chips.forEach { chip ->
+            val view = when (chip) {
+                DrawerChip.All -> addChip(
+                    chip.key,
+                    context.getString(R.string.dikciz_drawer_chip_all),
+                ) {
+                    selectChip(DrawerChip.All)
+                    clearScope()
+                }
+                DrawerChip.Work -> addChip(
+                    chip.key,
+                    context.getString(R.string.dikciz_drawer_chip_work),
+                    chipIcon(UiIcon.Work),
+                ) { selectChip(chip) }
+                is DrawerChip.Category -> addChip(
+                    chip.key,
+                    chip.category.title,
+                    categoryIcon(chip.category),
+                ) { selectChip(chip) }.also { view ->
+                    view.setOnLongClickListener {
+                        onCategoryHold?.invoke(chip.category, view)
+                        true
+                    }
+                }
+                DrawerChip.Ungrouped -> addChip(
+                    chip.key,
+                    context.getString(R.string.dikciz_drawer_chip_ungrouped),
+                ) { selectChip(chip) }
+                DrawerChip.Contacts -> addChip(
+                    chip.key,
+                    context.getString(R.string.dikciz_drawer_chip_contacts),
+                ) { selectChip(chip) }
+            }
+            if (chip == DrawerChip.All) {
+                addChip(
+                    SCOPES_CHIP_KEY,
+                    context.getString(R.string.dikciz_drawer_chip_scopes),
+                ) {
                     scopesExpanded = !scopesExpanded
-                    rebuildChips()
-                },
-            ),
+                    scopeChipState = null
+                    updateChipSelection()
+                }
+            }
+        }
+        addChip(
+            NEW_CHIP_KEY,
+            context.getString(R.string.dikciz_drawer_chip_new),
+            chipIcon(UiIcon.Add),
+        ) { onNewCategoryRequested?.invoke() }.contentDescription =
+            context.getString(R.string.dikciz_drawer_new_category_title)
+        scopeChipState = null
+        updateChipSelection()
+        onChipsChanged?.invoke()
+    }
+
+    private fun addChip(
+        key: String,
+        label: String,
+        icon: Drawable? = null,
+        onClick: () -> Unit,
+    ): UiChip {
+        val chip = UiChip(context)
+        chip.tag = ChipSpec(label, icon, onClick)
+        chipViews[key] = chip
+        primaryChipsRow.addView(
+            chip,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-            ),
+            ).apply { marginEnd = uiDp(CHIP_GAP_DP) },
         )
+        return chip
+    }
 
+    private class ChipSpec(
+        val label: String,
+        val icon: Drawable?,
+        val onClick: () -> Unit,
+    )
+
+    private fun styleChip(chip: UiChip, selected: Boolean) {
+        val spec = chip.tag as? ChipSpec ?: return
+        val description = chip.contentDescription
+        chip.configure(label = spec.label, selected = selected, onClick = spec.onClick)
+        chip.isSelected = selected
+        if (spec.label != description && description != null) {
+            chip.contentDescription = description
+        }
+        spec.icon?.let { icon ->
+            chip.compoundDrawablePadding = uiDp(CHIP_ICON_GAP_DP)
+            // Absolute slots by direction: relative ones resolve
+            // only after attach and would miss the first frame.
+            if (resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL) {
+                chip.setCompoundDrawables(null, null, icon, null)
+            } else {
+                chip.setCompoundDrawables(icon, null, null, null)
+            }
+        }
+    }
+
+    private fun chipIcon(icon: UiIcon): Drawable? =
+        AppCompatResources.getDrawable(context, icon.drawableRes)
+            ?.mutate()
+            ?.apply {
+                setTint(UiTheme.current.onSurface)
+                setBounds(0, 0, uiDp(CHIP_ICON_DP), uiDp(CHIP_ICON_DP))
+            }
+
+    /** A category has no icon of its own: its first app stands in. */
+    private fun categoryIcon(category: DrawerCategory): Drawable? {
+        val member = applications.firstOrNull {
+            it.serializedTargetKey in category.memberKeys
+        } ?: return chipIcon(UiIcon.Category)
+        val size = uiDp(CHIP_ICON_DP)
+        return iconProvider?.invoke(member, size)?.apply {
+            setBounds(0, 0, size, size)
+        } ?: chipIcon(UiIcon.Category)
+    }
+
+    /**
+     * Repaint only what changed. A typed g:/in:/tag: that
+     * names a category lights its chip; the field is never
+     * written to.
+     */
+    private fun updateChipSelection() {
+        val scope = DikcizSearchGrammar.parse(currentQuery).scope
+        val typed = DrawerChips.typedCategory(currentQuery, categories)
+        val selected = buildSet {
+            typed?.let { add(DrawerChip.Category(it).key) }
+            if (selectedChip != DrawerChip.All) {
+                add(selectedChip.key)
+            } else if (scope == null && typed == null) {
+                add(DrawerChip.All.key)
+            }
+            if (scopesExpanded || scope != null) add(SCOPES_CHIP_KEY)
+        }
+        val state = Triple(scope, scopesExpanded, selected)
+        if (state == scopeChipState) return
+        val typedKey = typed?.let { DrawerChip.Category(it).key }
+        val revealTyped = typedKey != null &&
+            scopeChipState?.third?.contains(typedKey) != true
+        scopeChipState = state
+        chipViews.forEach { (key, chip) -> styleChip(chip, key in selected) }
+        if (revealTyped) {
+            chipViews[typedKey]?.let { chip ->
+                chip.post {
+                    chip.requestRectangleOnScreen(
+                        android.graphics.Rect(0, 0, chip.width, chip.height),
+                    )
+                }
+            }
+        }
+        rebuildScopeChips(scope)
+    }
+
+    private fun clearScope() {
+        if (DikcizSearchGrammar.parse(currentQuery).scope != null) {
+            applyScopePrefix("")
+        }
+    }
+
+    private fun rebuildScopeChips(activeScope: DikcizSearchScope?) {
+        val gap = uiDp(CHIP_GAP_DP)
         scopesChipsRow.removeAllViews()
         scopesChipsScroll.visibility = if (scopesExpanded) View.VISIBLE else View.GONE
         if (scopesExpanded) {
@@ -1046,7 +1537,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         searchInput.setText(next)
         searchInput.setSelection(next.length)
         searchInput.requestFocus()
-        rebuildChips()
+        updateChipSelection()
     }
 
     override fun onDetachedFromWindow() {
@@ -1108,8 +1599,12 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         const val CHIP_GAP_DP = 8
         const val EMPTY_QUERY = ""
         const val ICON_BUTTON_PADDING_DP = 8
-        const val CLOSE_ANIMATION_MS = 180L
-        const val SNAP_BACK_MS = 140L
+        const val BACK_PEEK_FRACTION = 0.08f
+        const val VELOCITY_UNITS_PER_SECOND = 1000
+        const val CHIP_ICON_DP = 16
+        const val CHIP_ICON_GAP_DP = 6
+        const val SCOPES_CHIP_KEY = "scopes"
+        const val NEW_CHIP_KEY = "new"
         const val LETTER_BAR_LANE_DP = 32
         const val LETTER_BUBBLE_END_MARGIN_DP = 56
         const val LIST_TOP_MARGIN_DP = 8

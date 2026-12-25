@@ -5,8 +5,21 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.ViewConfiguration
 import kotlin.math.abs
+
+/**
+ * The app list under a finger (PL-4.3). A swipe-up that resolves
+ * to the app list is handed over at touch slop and followed
+ * from there; [end] carries the upward release speed.
+ */
+internal interface DikcizDrawerDrag {
+    fun begin()
+    fun move(travelPixels: Float)
+    fun end(travelPixels: Float, velocityPixelsPerSecond: Float)
+    fun cancel()
+}
 
 /**
  * Recognises configurable home gestures (design §6.1, T4):
@@ -22,9 +35,9 @@ import kotlin.math.abs
  * reach the page exactly as before; a claimed gesture cancels the
  * pending child touch, so a dock swipe-up never also launches the
  * dock app under the finger. The gesture map: canvas swipes page
- * (horizontal = column, vertical = row); swipe-up opens the
- * drawer only from the dock/recents row or the bottom-edge zone.
- * A touch starting in a bundled widget's declared gesture region
+ * (horizontal = column, vertical = row); swipe-up follows
+ * the precedence table in [DikcizGesturePrecedence], and the app
+ * list it opens follows the finger. A touch starting in a bundled widget's declared gesture region
  * (letter pad) is never tracked at all.
  *
  * Presence safety: the context supplier reports keyguard/drawer/
@@ -38,6 +51,7 @@ internal class DikcizHomeGestureDetector(
     private val gestureContext: (rawX: Float, rawY: Float) -> DikcizGestureContext,
     private val onGesture: (DikcizGesture, DikcizGestureAction) -> Unit,
     private val onPaging: (PageMoveDirection) -> Unit = {},
+    private val drawerDrag: DikcizDrawerDrag? = null,
 ) {
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private val triggerDistancePixels = densityPixels(context, TRIGGER_DISTANCE_DP)
@@ -55,6 +69,9 @@ internal class DikcizHomeGestureDetector(
     // edge and the finger travels a further trigger distance.
     private var yieldedToWidgetScroll = false
     private var scrollEdgeAnchorY: Float? = null
+    private var draggingDrawer = false
+    private var drawerDragChecked = false
+    private var velocityTracker: VelocityTracker? = null
 
     private var lastTapUpTimeMilliseconds = 0L
     private var lastTapX = NO_COORDINATE
@@ -68,6 +85,8 @@ internal class DikcizHomeGestureDetector(
     }
 
     fun onTouchEvent(event: MotionEvent): Boolean {
+        track(event)
+        if (draggingDrawer) return followDrawer(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> beginCandidate(event)
             MotionEvent.ACTION_POINTER_DOWN -> {
@@ -119,6 +138,100 @@ internal class DikcizHomeGestureDetector(
         }
     }
 
+    private fun track(event: MotionEvent) {
+        if (drawerDrag == null) return
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            velocityTracker?.recycle()
+            velocityTracker = VelocityTracker.obtain()
+        }
+        // Raw coordinates: the window never moves mid-gesture,
+        // but the offset keeps the tracker in screen space.
+        val screen = MotionEvent.obtain(event)
+        screen.offsetLocation(event.rawX - event.x, event.rawY - event.y)
+        velocityTracker?.addMovement(screen)
+        screen.recycle()
+    }
+
+    private fun upwardVelocity(): Float {
+        val tracker = velocityTracker ?: return 0f
+        tracker.computeCurrentVelocity(VELOCITY_UNITS_PER_SECOND)
+        return -tracker.yVelocity
+    }
+
+    /** Distance travelled past the slop the finger had to clear. */
+    private fun drawerTravel(event: MotionEvent): Float =
+        (initialY - event.rawY - touchSlop).coerceAtLeast(0f)
+
+    /**
+     * Claim the drag for the app list the first time it is
+     * clearly an upward swipe, at touch slop instead of at the
+     * trigger distance, when precedence says app list.
+     */
+    private fun claimDrawerDrag(
+        event: MotionEvent,
+        horizontalDistance: Float,
+        verticalDistance: Float,
+    ): Boolean {
+        val drag = drawerDrag ?: return false
+        if (drawerDragChecked || sawSecondPointer ||
+            -verticalDistance <= touchSlop ||
+            -verticalDistance < abs(horizontalDistance) * DRAWER_DRAG_STEEPNESS
+        ) {
+            return false
+        }
+        drawerDragChecked = true
+        // Live context: scrollability may have been reported
+        // since the finger came down.
+        val live = gestureContext(initialX, initialY)
+        startContext = live
+        if (!opensDrawer(
+                DikcizGesturePrecedence.resolve(
+                    DikcizGesture.SwipeUp,
+                    configuration(),
+                    live,
+                ),
+            )
+        ) {
+            return false
+        }
+        isTrackingCandidate = false
+        hasClaimedGesture = true
+        draggingDrawer = true
+        yieldedToWidgetScroll = false
+        handler.removeCallbacks(longPressRunnable)
+        drag.begin()
+        drag.move(drawerTravel(event))
+        return true
+    }
+
+    private fun opensDrawer(decision: DikcizGestureDecision): Boolean =
+        decision is DikcizGestureDecision.Fire &&
+            decision.action.kind == DikcizGestureActionKind.OpenDrawer
+
+    private fun followDrawer(event: MotionEvent): Boolean {
+        val drag = drawerDrag ?: return false
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                // A lost UP: put the list back and start over.
+                drag.cancel()
+                beginCandidate(event)
+                return false
+            }
+            MotionEvent.ACTION_MOVE -> drag.move(drawerTravel(event))
+            MotionEvent.ACTION_UP -> {
+                val travel = drawerTravel(event)
+                val velocity = upwardVelocity()
+                reset()
+                drag.end(travel, velocity)
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                reset()
+                drag.cancel()
+            }
+        }
+        return true
+    }
+
     private fun continueCandidate(event: MotionEvent): Boolean {
         if (hasClaimedGesture) {
             return true
@@ -138,7 +251,8 @@ internal class DikcizHomeGestureDetector(
                 context.startOnScrollableWidget &&
                 !context.startInWidgetEdgeStrip &&
                 abs(verticalDistance) > abs(horizontalDistance) &&
-                ((verticalDistance < 0 && context.widgetCanScrollDown) ||
+                ((verticalDistance < 0 && context.widgetCanScrollDown &&
+                    !context.startInBottomZone && !context.startOnDock) ||
                     (verticalDistance > 0 && context.widgetCanScrollUp))
             ) {
                 yieldedToWidgetScroll = true
@@ -146,6 +260,9 @@ internal class DikcizHomeGestureDetector(
         }
         if (yieldedToWidgetScroll) {
             return continueWidgetScrollHandoff(event, verticalDistance)
+        }
+        if (claimDrawerDrag(event, horizontalDistance, verticalDistance)) {
+            return true
         }
         if (abs(horizontalDistance) < triggerDistancePixels &&
             abs(verticalDistance) < triggerDistancePixels
@@ -204,6 +321,15 @@ internal class DikcizHomeGestureDetector(
             DikcizGesture.SwipeDown
         }
         yieldedToWidgetScroll = false
+        // Running a list to its end pages, as before, but never
+        // throws the app list over it: that takes a new swipe.
+        if (opensDrawer(
+                DikcizGesturePrecedence.resolve(gesture, configuration(), live),
+            )
+        ) {
+            isTrackingCandidate = false
+            return false
+        }
         return fireIfAllowed(gesture)
     }
 
@@ -269,6 +395,8 @@ internal class DikcizHomeGestureDetector(
         startContext = null
         yieldedToWidgetScroll = false
         scrollEdgeAnchorY = null
+        draggingDrawer = false
+        drawerDragChecked = false
     }
 
     private fun densityPixels(context: Context, valueDP: Int): Int {
@@ -283,5 +411,7 @@ internal class DikcizHomeGestureDetector(
         private const val TAP_MAXIMUM_MILLISECONDS = 300L
         private const val DOUBLE_TAP_MILLISECONDS = 350L
         private const val DOUBLE_TAP_SLOP_PIXELS = 120F
+        private const val DRAWER_DRAG_STEEPNESS = 1.5F
+        private const val VELOCITY_UNITS_PER_SECOND = 1000
     }
 }

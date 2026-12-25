@@ -309,6 +309,11 @@ internal data class DikcizGestureContext(
     val startOnScrollableWidget: Boolean = false,
     val widgetCanScrollUp: Boolean = false,
     val widgetCanScrollDown: Boolean = false,
+    /**
+     * The HTML widget under the finger has not said yet whether
+     * it can scroll: the app list must not take the drag.
+     */
+    val widgetScrollUnknown: Boolean = false,
     /** Within the widget's left/right edge strip: always pages. */
     val startInWidgetEdgeStrip: Boolean = false,
     /**
@@ -553,39 +558,39 @@ internal sealed interface DikcizGestureDecision {
 
 internal object DikcizGesturePrecedence {
     /**
-     * The gesture map, highest precedence first:
+     * The gesture map, highest precedence first.
      *
-     * 1. Presence safety: keyguard / drawer / dialog / safe-mode /
-     *    widget editing refuse every gesture.
-     * 2. Dock/recents row: swipe-up fires the swipeUp mapping
-     *    (the drawer by default) — the row is a drawer handle, not
-     *    a paging surface. Every other dock gesture is the dock's
-     *    own (tap launches, long-press actions).
-     * 3. Agent cards own their touches. Chrome owns its touches
-     *    except a bottom-zone swipe-up, which is the bottom-edge
-     *    drawer swipe starting on the chrome row.
-     * 4. Canvas (including widgets/tiles, which cover it):
-     *    horizontal swipe changes column, vertical swipe changes
-     *    row, whenever a neighbour page exists that way. Paging
-     *    wins over mappings with `edgeOnly` (the default); an
-     *    explicit `edgeOnly: false` mapping is the owner's
-     *    deliberate takeover of that swipe from paging.
-     * 5. Bundled-widget gesture region (frequent-apps letter
-     *    pad): a touch starting in the declared rect, or while
-     *    the widget gesture is active, is the widget's outright
-     *    — no paging, mapping or drawer swipe, edge strip and
-     *    bottom zone included.
-     * 6. Scrollable bundled widget (agenda): a vertical swipe
-     *    the widget can still scroll is the widget's, before
-     *    paging; at the scroll edge the same swipe pages.
-     *    Horizontal swipes and edge-strip starts always page.
-     * 7. No neighbour that way: the mapping fires on empty space.
-     *    Widgets still own their touches, except the bottom-zone
-     *    swipe-up. The drawer mapping is the one exception to
-     *    canvas firing: swipe-up opens the drawer only from the
-     *    dock, the bottom zone, or the drawer button — never from
-     *    mid-canvas, neighbour or not — unless the owner mapped
-     *    it explicitly with `edgeOnly: false`.
+     * Every gesture: keyguard / drawer / dialog / safe-mode /
+     * widget editing refuse it (presence safety), and a touch
+     * starting in a bundled widget's declared gesture region
+     * (frequent-apps letter pad) is the widget's outright.
+     *
+     * Swipe-up (PL-4.3 table, first match):
+     * 1. Dock/taskbar or the lowest 140dp: the app list.
+     * 2. Scrollable content that can still scroll up scrolls
+     *    (edge-strip starts excluded). Agent cards and chrome
+     *    above the bottom band keep their own touches.
+     * 3. A swipe-up the owner assigned to something other than
+     *    the app list: that action (an `edgeOnly: false` app
+     *    list mapping counts, as the explicit takeover).
+     * 4. A page below: the next page.
+     * 5. Otherwise the app list, unless the owner mapped
+     *    swipe-up to `none`.
+     *
+     * Every other gesture:
+     * 1. Dock/recents row, agent cards and chrome own their
+     *    touches.
+     * 2. Scrollable widget: a vertical swipe the widget can
+     *    still scroll is the widget's, before paging; at the
+     *    scroll edge the same swipe pages. Horizontal swipes
+     *    and edge-strip starts always page.
+     * 3. Canvas paging: horizontal changes column, vertical
+     *    changes row, whenever a neighbour page exists that
+     *    way. Paging wins over mappings with `edgeOnly` (the
+     *    default); an explicit `edgeOnly: false` mapping takes
+     *    that swipe over from paging.
+     * 4. No neighbour that way: the mapping fires on empty
+     *    space. Widgets still own their touches.
      */
     fun resolve(
         gesture: DikcizGesture,
@@ -605,57 +610,35 @@ internal object DikcizGesturePrecedence {
                 return DikcizGestureDecision.Ignore("safe_mode")
             context.editing ->
                 return DikcizGestureDecision.Ignore("editing")
-            context.startOnDock -> return if (
-                gesture == DikcizGesture.SwipeUp && mapped
-            ) {
-                DikcizGestureDecision.Fire(mapping.action)
-            } else {
-                DikcizGestureDecision.Ignore("dock")
-            }
+        }
+        if (gesture == DikcizGesture.SwipeUp) {
+            return resolveSwipeUp(configuration, context)
+        }
+        when {
+            context.startOnDock ->
+                return DikcizGestureDecision.Ignore("dock")
             context.startOnCards ->
                 return DikcizGestureDecision.Ignore("agent_cards")
-            context.startOnChrome -> return if (
-                gesture == DikcizGesture.SwipeUp &&
-                context.startOnBottomChrome &&
-                context.startInBottomZone && mapped
-            ) {
-                DikcizGestureDecision.Fire(mapping.action)
-            } else {
-                DikcizGestureDecision.Ignore("chrome")
-            }
-        }
-        // Gesture region: the widget's hold-and-swipe control owns
-        // the touch from its start, before scroll handoff, paging
-        // and the bottom-zone drawer exception below.
-        if (context.startOnWidgetGestureRegion) {
-            return DikcizGestureDecision.Ignore("widget_gesture_region")
+            context.startOnChrome ->
+                return DikcizGestureDecision.Ignore("chrome")
+            context.startOnWidgetGestureRegion ->
+                return DikcizGestureDecision.Ignore("widget_gesture_region")
         }
         // Scrollable widget: vertical drags belong to the widget
         // while it can scroll that way (nested-scroll handoff:
         // at the edge, paging below takes the same swipe).
-        if (context.startOnScrollableWidget &&
-            !context.startInWidgetEdgeStrip
+        if (gesture == DikcizGesture.SwipeDown &&
+            context.startOnScrollableWidget &&
+            !context.startInWidgetEdgeStrip &&
+            context.widgetCanScrollUp
         ) {
-            val widgetScrolls = when (gesture) {
-                DikcizGesture.SwipeUp -> context.widgetCanScrollDown
-                DikcizGesture.SwipeDown -> context.widgetCanScrollUp
-                else -> false
-            }
-            if (widgetScrolls) {
-                return DikcizGestureDecision.Ignore("widget_scroll")
-            }
+            return DikcizGestureDecision.Ignore("widget_scroll")
         }
         // Canvas paging: a swipe toward an existing neighbour page
         // changes pages, including swipes starting on tiles/widgets
         // (the page canvas covers the screen, so empty-space-only
-        // paging would never fire). The bottom zone is exempt for
-        // swipe-up: that band is the drawer handle, so it never
-        // pages down a row.
+        // paging would never fire).
         val pagingDirection = when (gesture) {
-            DikcizGesture.SwipeUp ->
-                PageMoveDirection.Down.takeIf {
-                    context.hasPageBelow && !context.startInBottomZone
-                }
             DikcizGesture.SwipeDown ->
                 PageMoveDirection.Up.takeIf { context.hasPageAbove }
             DikcizGesture.SwipeLeft ->
@@ -674,25 +657,54 @@ internal object DikcizGesturePrecedence {
         if (!mapped) {
             return DikcizGestureDecision.Ignore("unmapped")
         }
-        // Drawer only from dock / bottom zone / button: a canvas
-        // swipe-up with no page below falls through to nothing,
-        // not the drawer, so canvas always means paging. An
-        // explicit edgeOnly=false mapping opts back in.
-        if (gesture == DikcizGesture.SwipeUp &&
-            mapping.action.kind == DikcizGestureActionKind.OpenDrawer &&
-            !context.startInBottomZone &&
-            !(explicitlyMapped && !mapping.edgeOnly)
-        ) {
-            return DikcizGestureDecision.Ignore("drawer_edge_only")
-        }
         if (context.startOnWidget) {
-            val bottomSwipeUp = gesture == DikcizGesture.SwipeUp &&
-                context.startInBottomZone
-            if (!bottomSwipeUp) {
-                return DikcizGestureDecision.Ignore("widget")
-            }
+            return DikcizGestureDecision.Ignore("widget")
         }
         return DikcizGestureDecision.Fire(mapping.action)
+    }
+
+    private fun resolveSwipeUp(
+        configuration: DikcizGesturesConfiguration,
+        context: DikcizGestureContext,
+    ): DikcizGestureDecision {
+        // The widget's hold-and-swipe control owns the touch
+        // from its start, bottom band included.
+        if (context.startOnWidgetGestureRegion) {
+            return DikcizGestureDecision.Ignore("widget_gesture_region")
+        }
+        val appList =
+            DikcizGestureDecision.Fire(DikcizGestureAction.OPEN_DRAWER)
+        if (context.startOnDock || context.startInBottomZone) return appList
+        if (context.startOnCards) {
+            return DikcizGestureDecision.Ignore("agent_cards")
+        }
+        if (context.startOnChrome) {
+            return DikcizGestureDecision.Ignore("chrome")
+        }
+        if (context.startOnScrollableWidget &&
+            !context.startInWidgetEdgeStrip &&
+            context.widgetCanScrollDown
+        ) {
+            return DikcizGestureDecision.Ignore("widget_scroll")
+        }
+        val assigned = configuration.mappings[DikcizGesture.SwipeUp]
+        val kind = assigned?.action?.kind
+        val assignedAction = assigned != null &&
+            kind != DikcizGestureActionKind.None &&
+            (kind != DikcizGestureActionKind.OpenDrawer || !assigned.edgeOnly)
+        if (assigned != null && assignedAction) {
+            return DikcizGestureDecision.Fire(assigned.action)
+        }
+        if (context.hasPageBelow) {
+            return DikcizGestureDecision.Paging(PageMoveDirection.Down)
+        }
+        if (kind == DikcizGestureActionKind.None) {
+            return DikcizGestureDecision.Ignore("unmapped")
+        }
+        if (context.widgetScrollUnknown) {
+            return DikcizGestureDecision.Ignore("widget_scroll_unknown")
+        }
+        return appList
     }
 }
 

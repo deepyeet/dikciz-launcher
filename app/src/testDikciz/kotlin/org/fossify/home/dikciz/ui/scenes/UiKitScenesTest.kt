@@ -173,19 +173,24 @@ class UiKitScenesTest : UiStageTest() {
         }
     }
 
-    /** PL-4.4 drawer loading state with reserved spinner slot (after 300ms delay). */
+    /** PL-4.4 no app match while providers are still answering. */
     @Test
-    fun drawerLoadingScene() {
-        captureVariant(
-            "61-drawer-loading",
-            412,
-            915,
-            afterLayout = {
-                org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
-                    .idleFor(java.time.Duration.ofMillis(350))
-            },
-        ) {
-            UiScenes.drawerLoading(context)
+    fun drawerSearchingScene() {
+        val release = java.util.concurrent.CountDownLatch(1)
+        try {
+            captureVariant(
+                "61-drawer-searching",
+                412,
+                915,
+                afterLayout = {
+                    org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+                        .idleFor(java.time.Duration.ofMillis(350))
+                },
+            ) {
+                UiScenes.drawerSearching(context, release)
+            }
+        } finally {
+            release.countDown()
         }
     }
 

@@ -37,6 +37,7 @@ import android.text.InputType
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -620,6 +621,7 @@ class DikcizHomeActivity : Activity() {
     private var dockVariablePackage: String? = null
     internal var dockVariableChangedAtMilliseconds = 0L
     internal var touchDownSinceStart = false
+    private var gestureTouchSerial = 0L
     internal val taskbarSlotChangedAt = mutableMapOf<Int, Long>()
     /**
      * Last computed frecency scores/pins (dock refresh, drawer
@@ -736,6 +738,7 @@ class DikcizHomeActivity : Activity() {
             gestureContext = ::homeGestureContext,
             onGesture = ::performGestureAction,
             onPaging = ::performPageSwipe,
+            drawerDrag = drawerGestureDrag,
         )
         appWidgetHost = object : AppWidgetHost(this, APP_WIDGET_HOST_ID) {
             override fun onCreateView(
@@ -2179,6 +2182,7 @@ class DikcizHomeActivity : Activity() {
         ) {
             if (event.actionMasked == MotionEvent.ACTION_DOWN) {
                 touchDownSinceStart = true
+                gestureTouchSerial += 1
             }
             homeLastTouchMilliseconds = SystemClock.elapsedRealtime()
             DikcizRuntimeState.homeLastTouchMilliseconds =
@@ -2230,6 +2234,12 @@ class DikcizHomeActivity : Activity() {
         super.onBackPressed()
     }
 
+    /** Predictive Back follows the list only when it is on top. */
+    private fun drawerOwnsBackProgress(): Boolean =
+        ::drawerHost.isInitialized && drawerHost.isOpen &&
+            !(::overlayHost.isInitialized && overlayHost.hasModal) &&
+            settingsHostHolder?.isOpen != true
+
     private fun handleLauncherBack(): Boolean {
         // PL-1.6: the floating layer owns Back first.
         if (::overlayHost.isInitialized && overlayHost.handleBack()) {
@@ -2237,7 +2247,7 @@ class DikcizHomeActivity : Activity() {
         }
         if (settingsHostHolder?.back() == true) return true
         if (appDrawer.isOpen) {
-            closeAppDrawer()
+            drawerHost.handleBack()
             return true
         }
         // Back gesture/button closes an expanded category
@@ -2306,10 +2316,10 @@ class DikcizHomeActivity : Activity() {
         // consumed or Android finishes the Home activity and
         // the dock row vanishes on the next launch. Overlay
         // priority only while the drawer/category popup is
-        // open, so Back closes the drawer (and its keyboard,
-        // via closeAppDrawer) in one press instead of the IME
-        // consuming the first press; at root, default priority
-        // leaves IME/dialog Back behaviour untouched.
+        // open: the drawer then orders Back itself (keyboard
+        // first, list second, on every Android version); at
+        // root, default priority leaves IME/dialog Back
+        // behaviour untouched.
         val overlay = (::overlayHost.isInitialized && overlayHost.hasModal) ||
             settingsHostHolder?.isOpen == true || appDrawer.isOpen ||
             categoriesWidgetViews.values.any {
@@ -2329,13 +2339,17 @@ class DikcizHomeActivity : Activity() {
                     override fun onBackProgressed(
                         event: android.window.BackEvent,
                     ) {
-                        if (::overlayHost.isInitialized) {
+                        if (drawerOwnsBackProgress()) {
+                            appDrawer.setBackProgress(event.progress)
+                        } else if (::overlayHost.isInitialized) {
                             overlayHost.setBackProgress(event.progress)
                         }
                     }
 
                     override fun onBackCancelled() {
-                        if (::overlayHost.isInitialized) {
+                        if (drawerOwnsBackProgress()) {
+                            appDrawer.cancelBackProgress()
+                        } else if (::overlayHost.isInitialized) {
                             overlayHost.cancelBackProgress()
                         }
                     }
@@ -10753,6 +10767,15 @@ class DikcizHomeActivity : Activity() {
         var nativeScrollable = false
         var startInWidgetEdgeStrip = false
         var startOnWidgetGestureRegion = false
+        var widgetScrollUnknown = false
+        // A page taller than the screen scrolls before anything
+        // else takes an upward swipe.
+        if (::pageScrollView.isInitialized && contains(pageScrollView) &&
+            pageScrollView.canScrollVertically(1)
+        ) {
+            nativeScrollable = true
+            nativeCanScrollDown = true
+        }
         if (::widgetContainer.isInitialized) {
             for (index in 0 until widgetContainer.childCount) {
                 val child = widgetContainer.getChildAt(index)
@@ -10775,7 +10798,7 @@ class DikcizHomeActivity : Activity() {
                         nativeScrollable = true
                         nativeCanScrollUp =
                             categoriesView.canScrollUp()
-                        nativeCanScrollDown =
+                        nativeCanScrollDown = nativeCanScrollDown ||
                             categoriesView.canScrollDown()
                         val location = IntArray(2)
                         categoriesView.getLocationOnScreen(location)
@@ -10788,6 +10811,23 @@ class DikcizHomeActivity : Activity() {
                             categoriesView.width - strip
                     }
                     val declaration = htmlView?.scrollDeclaration
+                    if (htmlView != null && declaration == null) {
+                        when (
+                            htmlView.canScrollUpwardAt(rawX, rawY, gestureTouchSerial)
+                        ) {
+                            true -> {
+                                nativeScrollable = true
+                                nativeCanScrollDown = true
+                            }
+                            null -> widgetScrollUnknown = true
+                            false -> Unit
+                        }
+                    } else if (htmlView == null && categoriesView == null &&
+                        child.hasScrollableContentAt(rawX, rawY)
+                    ) {
+                        nativeScrollable = true
+                        nativeCanScrollDown = true
+                    }
                     if (htmlView != null && declaration != null) {
                         scrollDeclaration = declaration
                         val location = IntArray(2)
@@ -10846,6 +10886,7 @@ class DikcizHomeActivity : Activity() {
                 scrollDeclaration?.canScrollDown == true ||
                 nativeCanScrollDown,
             startInWidgetEdgeStrip = startInWidgetEdgeStrip,
+            widgetScrollUnknown = widgetScrollUnknown,
             startOnWidgetGestureRegion = startOnWidgetGestureRegion,
             startInBottomZone = bottomZone,
             hasPageToLeft = columnIndex > 0,
@@ -11147,9 +11188,35 @@ class DikcizHomeActivity : Activity() {
         }
     }
 
-    internal fun openAppDrawer(source: String) {
-        if (::drawerHost.isInitialized) drawerHost.open(source)
+    internal fun openAppDrawer(source: String, initialQuery: String? = null) {
+        if (::drawerHost.isInitialized) {
+            drawerHost.open(source, initialQuery, DrawerEntrance.Tap)
+        }
     }
+
+    /** The home swipe-up, followed by the app list (PL-4.3). */
+    private val drawerGestureDrag = object : DikcizDrawerDrag {
+        override fun begin() {
+            if (::drawerHost.isInitialized) {
+                drawerHost.beginDrag(DRAWER_SOURCE_GESTURE)
+            }
+        }
+
+        override fun move(travelPixels: Float) {
+            if (::drawerHost.isInitialized) drawerHost.drag(travelPixels)
+        }
+
+        override fun end(travelPixels: Float, velocityPixelsPerSecond: Float) {
+            if (::drawerHost.isInitialized) {
+                drawerHost.endDrag(travelPixels, velocityPixelsPerSecond)
+            }
+        }
+
+        override fun cancel() = closeAppDrawer()
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
+        handleHardwareKey(event) || super.onKeyDown(keyCode, event)
 
     internal fun closeAppDrawer() {
         if (::drawerHost.isInitialized) drawerHost.close()
@@ -14068,6 +14135,7 @@ class DikcizHomeActivity : Activity() {
         const val SEMANTIC_APP_ACTION_ROOT_APP_INFO = "app-action:root-app-info"
         const val SEMANTIC_DRAWER = "drawer"
         const val SEMANTIC_DRAWER_APP_PREFIX = "drawer:app:"
+        const val SEMANTIC_DRAWER_CHIP_PREFIX = "drawer:chip:"
         const val SEMANTIC_DRAWER_APP_ACTIONS_PREFIX = "drawer:app-actions:"
         const val SEMANTIC_DRAWER_CLOSE = "drawer:close"
         const val SEMANTIC_DRAWER_EMPTY = "drawer:empty"

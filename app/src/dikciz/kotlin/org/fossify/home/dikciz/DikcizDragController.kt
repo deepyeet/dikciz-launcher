@@ -961,6 +961,9 @@ internal fun DikcizHomeActivity.installExternalDragSource(
  * [DikcizLaunchableApp] via [appProvider] at interaction time so scrolling
  * causes zero per-bind touch/accessibility listener allocation churn.
  */
+// Click and long-press reach TalkBack through the row's own
+// accessibility listeners; this listener only adds drag.
+@SuppressLint("ClickableViewAccessibility")
 internal fun DikcizHomeActivity.installDynamicExternalDragSource(
     view: View,
     surface: InteractionSurface,

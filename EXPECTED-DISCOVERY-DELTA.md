@@ -69,6 +69,7 @@ Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capt
 | `frecency_appearance_set` | PL-4.2 | discovery change: appearance scope=drawer cell (registry 353 to 355) and description |
 | `frecency_config_get` | PL-4.2 | discovery change: description gains launcher.drawer schema |
 | `frecency_config_replace` | PL-4.2 | discovery change: description gains launcher.drawer schema |
+| `frecency_gestures_get` | PL-4.3 | discovery change: description of frecency_gestures_get (swipe-up precedence table) |
 
 ## List B — answer-only (not a capture deviation)
 

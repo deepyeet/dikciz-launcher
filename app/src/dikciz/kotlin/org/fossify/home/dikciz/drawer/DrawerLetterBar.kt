@@ -7,7 +7,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
-import android.widget.TextView
+import androidx.appcompat.widget.AppCompatTextView
 import org.fossify.home.R
 import org.fossify.home.dikciz.ui.UiHaptic
 import org.fossify.home.dikciz.ui.UiHaptics
@@ -169,7 +169,7 @@ internal class DrawerLetterBar(context: Context) : View(context) {
 }
 
 /** Floating letter bubble shown while scrubbing [DrawerLetterBar]. */
-internal class DrawerLetterBubble(context: Context) : TextView(context) {
+internal class DrawerLetterBubble(context: Context) : AppCompatTextView(context) {
     init {
         gravity = Gravity.CENTER
         visibility = GONE

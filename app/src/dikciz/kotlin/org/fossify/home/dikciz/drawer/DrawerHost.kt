@@ -1,19 +1,38 @@
 package org.fossify.home.dikciz.drawer
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.graphics.Rect
+import android.app.role.RoleManager
+import android.os.Build
+import android.os.Process
 import android.os.SystemClock
+import android.os.UserHandle
+import android.os.UserManager
+import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import androidx.core.content.ContextCompat
 import org.fossify.home.R
 import org.fossify.home.dikciz.AppSurface
 import org.fossify.home.dikciz.AppTargetKey
 import org.fossify.home.dikciz.DikcizActor
 import org.fossify.home.dikciz.DikcizActorContext
 import org.fossify.home.dikciz.DikcizActorPipeline
+import org.fossify.home.dikciz.DikcizAppCategory
+import org.fossify.home.dikciz.DikcizBridgeCommands
+import org.fossify.home.dikciz.DikcizBridges
+import org.fossify.home.dikciz.DikcizCategories
+import org.fossify.home.dikciz.DikcizCategoriesConfiguration
 import org.fossify.home.dikciz.DikcizAppActionType
 import org.fossify.home.dikciz.DikcizAppDrawerView
+import org.fossify.home.dikciz.DrawerEntrance
+import org.fossify.home.dikciz.DrawerWorkState
 import org.fossify.home.dikciz.DikcizAutomationRequestException
 import org.fossify.home.dikciz.DikcizAutomationUiSuppression
 import org.fossify.home.dikciz.DikcizDrawerPriorPolicy
@@ -30,6 +49,7 @@ import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_PACKAGE_FLAGS
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_APP_ACTIONS_PREFIX
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_APP_PREFIX
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_CHIP_PREFIX
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_CLOSE
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_EMPTY
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_SEARCH
@@ -51,6 +71,7 @@ import org.fossify.home.dikciz.DikcizUserErrors
 import org.fossify.home.dikciz.InteractionSurface
 import org.fossify.home.dikciz.SearchPriorSnapshot
 import org.fossify.home.dikciz.catalogueForDisplay
+import org.fossify.home.dikciz.overlayHostOrNull
 import org.fossify.home.dikciz.dikcizScanLanding
 import org.fossify.home.dikciz.installDynamicExternalDragSource
 import org.fossify.home.dikciz.installExternalDragSource
@@ -62,8 +83,11 @@ import org.fossify.home.dikciz.refreshSearchWiring
 import org.fossify.home.dikciz.registerAutomationView
 import org.fossify.home.dikciz.showActiveDialog
 import org.fossify.home.dikciz.showAppMenu
+import org.fossify.home.dikciz.showCategoryAddApps
+import org.fossify.home.dikciz.showCategoryMenu
 import org.fossify.home.dikciz.syncGraphWiring
 import org.fossify.home.dikciz.ui.UiButtonKind
+import org.fossify.home.dikciz.ui.UiField
 import org.fossify.home.dikciz.ui.UiIcon
 import org.fossify.home.dikciz.ui.UiRow
 import org.fossify.home.dikciz.ui.UiRowTrailing
@@ -106,6 +130,10 @@ internal class DrawerHost(
     val isOpen: Boolean
         get() = view.isOpen
 
+    /** Exact-name Muse row is offered without a binder call per letter. */
+    private var museAvailable = false
+    private var profileReceiver: BroadcastReceiver? = null
+
     init {
         bindView()
     }
@@ -117,7 +145,12 @@ internal class DrawerHost(
         view.suggestionStrip.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             activity.publishSuggestionBounds()
         }
-        view.onCloseRequested = ::close
+        view.onCloseRequested = ::closeAnimated
+        view.onDismissedByGesture = ::close
+        view.onCategoryHold = ::showCategoryHoldMenu
+        view.onNewCategoryRequested = ::showNewCategory
+        view.onWorkPauseRequested = ::toggleWorkPause
+        view.onChipsChanged = { view.post(::registerChipAutomationViews) }
         view.onLaunchRequested = ::handleAppLaunch
         view.providerResultsProvider = ::queryProviders
         view.syncExactProviderLookup = ::syncExactProviderResults
@@ -185,8 +218,15 @@ internal class DrawerHost(
         }
     }
 
-    fun open(source: String, initialQuery: String? = null) {
-        if (activity.isSafeMode || view.isOpen) return
+    fun open(
+        source: String,
+        initialQuery: String? = null,
+        entrance: DrawerEntrance = DrawerEntrance.Instant,
+    ) {
+        if (activity.isSafeMode) return
+        // Asked for again while leaving: finish leaving first.
+        if (view.isOpen && view.isClosing) close()
+        if (view.isOpen) return
         val configuration = activity.homeConfiguration
         val frecency = configuration?.frecency
         val drawerConfig = configuration?.drawer ?: DikcizDrawerConfiguration()
@@ -261,7 +301,11 @@ internal class DrawerHost(
         activity.launcherContent.descendantFocusability =
             ViewGroup.FOCUS_BLOCK_DESCENDANTS
 
-        view.open(browseApps, initialQuery = initialQuery)
+        museAvailable = resolveMuseAvailable()
+        view.setChipSources(drawerCategories(), contactsAvailable())
+        view.workState = workState()
+        watchProfiles()
+        view.open(browseApps, initialQuery = initialQuery, entrance = entrance)
         activity.syncSystemBarAppearance()
         activity.refreshSystemBackCallback()
         registerAutomationViews()
@@ -275,8 +319,36 @@ internal class DrawerHost(
         activity.publishAutomationUIRendered()
     }
 
+    // ---- Finger-following open and animated close (PL-4.3) ----
+
+    fun beginDrag(source: String) {
+        open(source, entrance = DrawerEntrance.Finger)
+    }
+
+    fun drag(travelPixels: Float) {
+        view.dragOpen(travelPixels)
+    }
+
+    fun endDrag(travelPixels: Float, velocityPixelsPerSecond: Float) {
+        view.releaseOpen(travelPixels, velocityPixelsPerSecond) { opened ->
+            if (opened) activity.publishAutomationUIRendered() else close()
+        }
+    }
+
+    /** The owner asked to leave: play it, then close. */
+    fun closeAnimated() {
+        view.slideClosed(::close)
+    }
+
+    /** Back: the keyboard goes first, the list on the next one. */
+    fun handleBack() {
+        if (view.hideKeyboardIfShown()) return
+        closeAnimated()
+    }
+
     fun close() {
         if (!view.isOpen) return
+        unwatchProfiles()
         DikcizAutomationUiSuppression.clearTypedQuery()
         view.close()
         activity.syncSystemBarAppearance()
@@ -325,7 +397,175 @@ internal class DrawerHost(
         priorGeneration += 1
     }
 
+    // ---- Chips, categories and the work profile (PL-4.5) ----
+
+    private fun drawerCategories(): List<DrawerCategory> {
+        val configuration = activity.homeConfiguration ?: return emptyList()
+        return DikcizCategories.effective(configuration).map {
+            DrawerCategory(it.id, it.title, it.memberKeys)
+        }
+    }
+
+    /** Only when access was already granted: the chip never asks. */
+    private fun contactsAvailable(): Boolean {
+        val providers = activity.homeConfiguration?.searchProviders?.providers
+            ?: return false
+        return providers.any {
+            it.enabled && it.kind == DikcizSearchProviderKind.Contacts
+        } && DikcizSearchProviders.contactsPermissionGranted(
+            activity.applicationContext,
+        )
+    }
+
+    private fun showCategoryHoldMenu(category: DrawerCategory, anchor: View) {
+        val configuration = activity.homeConfiguration ?: return
+        val stored = DikcizCategories.effective(configuration)
+            .firstOrNull { it.id == category.id } ?: return
+        activity.showCategoryMenu(stored, anchor) {
+            view.selectChip(DrawerChip.Category(category))
+        }
+    }
+
+    private fun showNewCategory() {
+        val host = activity.overlayHostOrNull() ?: return
+        val field = UiField(activity).configure(
+            label = activity.getString(R.string.dikciz_drawer_new_category_hint),
+        )
+        UiDialog.show(
+            host = host,
+            title = activity.getString(R.string.dikciz_drawer_new_category_title),
+            content = field,
+            actions = listOf(
+                UiDialogAction(
+                    label = activity.getString(R.string.dikciz_dialog_cancel),
+                    dismisses = true,
+                ),
+                UiDialogAction(
+                    label = activity.getString(
+                        R.string.frecency_app_menu_new_category,
+                    ),
+                    kind = UiButtonKind.Filled,
+                    dismisses = true,
+                ) {
+                    createCategory(field.input.text.toString().trim())
+                },
+            ),
+        )
+    }
+
+    private fun createCategory(title: String) {
+        if (title.isEmpty()) return
+        var created: DikcizAppCategory? = null
+        val saved = activity.updateConfiguration { current ->
+            val existing = DikcizCategories.effective(current)
+            val category = DikcizAppCategory(
+                id = DikcizCategories.newCategoryId(title, existing),
+                title = title.take(DikcizCategoriesConfiguration.MAXIMUM_TITLE_CHARACTERS),
+            )
+            created = category
+            DikcizCategories.withCategories(current, existing + category)
+        }
+        val category = created ?: return
+        if (!saved) return
+        view.setChipSources(drawerCategories(), contactsAvailable())
+        view.selectChip(
+            DrawerChip.Category(
+                DrawerCategory(category.id, category.title, category.memberKeys),
+            ),
+        )
+        activity.showCategoryAddApps(category)
+    }
+
+    private fun otherProfiles(): List<UserHandle> =
+        activity.getSystemService(UserManager::class.java)
+            ?.userProfiles
+            ?.filter { it != Process.myUserHandle() }
+            .orEmpty()
+
+    /** Null without a work profile, or below Android 9. */
+    private fun workState(): DrawerWorkState? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null
+        val profiles = otherProfiles()
+        if (profiles.isEmpty()) return null
+        val users = activity.getSystemService(UserManager::class.java) ?: return null
+        return DrawerWorkState(
+            paused = profiles.all(users::isQuietModeEnabled),
+            hasHomeRole = hasHomeRole(),
+        )
+    }
+
+    private fun hasHomeRole(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val roles = activity.getSystemService(RoleManager::class.java)
+                ?: return false
+            return roles.isRoleHeld(RoleManager.ROLE_HOME)
+        }
+        val home = activity.packageManager.resolveActivity(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+            PackageManager.MATCH_DEFAULT_ONLY,
+        )
+        return home?.activityInfo?.packageName == activity.packageName
+    }
+
+    private fun toggleWorkPause() {
+        val state = workState() ?: return
+        if (!state.hasHomeRole) {
+            runCatching {
+                activity.startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+            }
+            return
+        }
+        val users = activity.getSystemService(UserManager::class.java) ?: return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+        runCatching {
+            otherProfiles().forEach {
+                users.requestQuietModeEnabled(!state.paused, it)
+            }
+        }.onFailure {
+            DikcizMessages.show(activity, R.string.dikciz_drawer_work_failed)
+        }
+        // The switch shows what Android reports; the profile
+        // broadcast refreshes it when the change lands.
+        view.workState = workState()
+    }
+
+    private fun watchProfiles() {
+        if (profileReceiver != null || otherProfiles().isEmpty()) return
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                view.workState = workState()
+            }
+        }
+        ContextCompat.registerReceiver(
+            activity,
+            receiver,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_MANAGED_PROFILE_AVAILABLE)
+                addAction(Intent.ACTION_MANAGED_PROFILE_UNAVAILABLE)
+            },
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        profileReceiver = receiver
+    }
+
+    private fun unwatchProfiles() {
+        profileReceiver?.let { runCatching { activity.unregisterReceiver(it) } }
+        profileReceiver = null
+    }
+
+    private fun registerChipAutomationViews() {
+        if (!view.isOpen) return
+        registerAutomationViews()
+        view.chipViews.forEach { (key, chip) ->
+            activity.registerAutomationView(SEMANTIC_DRAWER_CHIP_PREFIX + key, chip)
+        }
+        activity.publishAutomationUIRendered()
+    }
+
     fun pushSearchInputs() {
+        if (view.isOpen) {
+            view.setChipSources(drawerCategories(), contactsAvailable())
+        }
         val (catalog, newInstall) = activity.searchWiring.inputs(
             catalogAliasesEnabled = activity.homeConfiguration
                 ?.frecency?.catalogAliasesEnabled ?: true,
@@ -543,38 +783,47 @@ internal class DrawerHost(
     }
 
     /**
-     * Lightweight, zero-I/O check for exact-name local/web/muse providers
-     * already in RAM so an exact provider name ("youtube", "web", "muse")
-     * can land in slot 1 on FIRST display without ever moving visible rows
-     * after render.
+     * Lightweight check for an exact-name "search in" provider
+     * (web, Muse) from RAM, so typing its name puts it in the
+     * second place on FIRST display without ever moving
+     * visible rows after render. The other provider kinds
+     * answer with item lists and keep arriving below.
      */
     private fun syncExactProviderResults(query: String): List<DikcizSearchResult> {
         val configuration = activity.homeConfiguration ?: return emptyList()
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return emptyList()
-        val matches = mutableListOf<DikcizSearchResult>()
-        configuration.searchProviders.providers.forEachIndexed { index, provider ->
-            if (!provider.enabled || provider.kind == DikcizSearchProviderKind.Apps) {
-                return@forEachIndexed
-            }
-            val titleMatch = provider.title?.equals(trimmed, ignoreCase = true) == true
-            val idMatch = provider.id.equals(trimmed, ignoreCase = true)
-            if (titleMatch || idMatch) {
-                if (provider.kind == DikcizSearchProviderKind.Web) {
-                    matches += DikcizSearchResult(
-                        providerId = provider.id,
-                        kind = provider.kind,
-                        actionId = "web",
-                        title = "Search the web for \"$trimmed\"",
-                        subtitle = "Query leaves the device only when opened",
-                        tier = 5,
-                        score = 0.0,
-                        providerOrder = index,
-                    )
+        return configuration.searchProviders.providers.mapIndexedNotNull { index, provider ->
+            if (!provider.enabled) return@mapIndexedNotNull null
+            val named = provider.title?.equals(trimmed, ignoreCase = true) == true ||
+                provider.id.equals(trimmed, ignoreCase = true) ||
+                provider.kind.persistedValue.equals(trimmed, ignoreCase = true)
+            if (!named) return@mapIndexedNotNull null
+            when (provider.kind) {
+                DikcizSearchProviderKind.Web ->
+                    DikcizSearchProviders.webResult(provider, trimmed, index)
+                DikcizSearchProviderKind.Muse -> if (museAvailable) {
+                    DikcizSearchProviders.museResult(provider, trimmed, index)
+                } else {
+                    null
                 }
+                else -> null
             }
         }
-        return matches
+    }
+
+    private fun resolveMuseAvailable(): Boolean {
+        val providers = activity.homeConfiguration?.searchProviders?.providers
+            .orEmpty()
+        if (providers.none {
+                it.enabled && it.kind == DikcizSearchProviderKind.Muse
+            }
+        ) {
+            return false
+        }
+        return DikcizSearchProviders.museUnavailableReason(
+            activity.applicationContext,
+        ) == null
     }
 
     private fun handleProviderResult(result: DikcizSearchResult, query: String) {

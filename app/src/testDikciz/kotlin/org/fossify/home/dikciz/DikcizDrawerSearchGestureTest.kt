@@ -273,17 +273,14 @@ class DikcizDrawerSearchGestureTest {
     }
 
     @Test
-    fun canvasSwipeUpNeverOpensDrawer() {
-        // No page below: falls through to nothing, not the drawer.
-        assertTrue(
-            resolve(DikcizGesture.SwipeUp, DikcizGestureContext())
-                is DikcizGestureDecision.Ignore,
-        )
-        assertTrue(
+    fun canvasSwipeUpWithNoPageBelowOpensDrawer() {
+        // PL-4.3 table: no page below, nothing to scroll: app list.
+        assertDrawer(resolve(DikcizGesture.SwipeUp, DikcizGestureContext()))
+        assertDrawer(
             resolve(
                 DikcizGesture.SwipeUp,
                 DikcizGestureContext(startOnWidget = true),
-            ) is DikcizGestureDecision.Ignore,
+            ),
         )
         // Other canvas directions with no neighbour and no mapping.
         for (gesture in listOf(
@@ -337,38 +334,25 @@ class DikcizDrawerSearchGestureTest {
                 ) is DikcizGestureDecision.Ignore,
             )
         }
-        // An explicit swipeUp remap is honoured from the dock;
-        // mapping it to none disables the dock drawer swipe.
-        val remapped = DikcizGesturesConfiguration(
-            mapOf(
-                DikcizGesture.SwipeUp to DikcizGestureMapping(
-                    DikcizGestureAction(DikcizGestureActionKind.OpenSearch),
+        // The dock and bottom band are the guaranteed way to the
+        // app list: a remap or "none" applies to the canvas only.
+        for (action in listOf(
+            DikcizGestureAction(DikcizGestureActionKind.OpenSearch),
+            DikcizGestureAction.NONE,
+        )) {
+            assertDrawer(
+                resolve(
+                    DikcizGesture.SwipeUp,
+                    DikcizGestureContext(startOnDock = true),
+                    DikcizGesturesConfiguration(
+                        mapOf(
+                            DikcizGesture.SwipeUp to
+                                DikcizGestureMapping(action),
+                        ),
+                    ),
                 ),
-            ),
-        )
-        val decision = resolve(
-            DikcizGesture.SwipeUp,
-            DikcizGestureContext(startOnDock = true),
-            remapped,
-        )
-        assertTrue(decision is DikcizGestureDecision.Fire)
-        assertEquals(
-            DikcizGestureActionKind.OpenSearch,
-            (decision as DikcizGestureDecision.Fire).action.kind,
-        )
-        val disabled = DikcizGesturesConfiguration(
-            mapOf(
-                DikcizGesture.SwipeUp to
-                    DikcizGestureMapping(DikcizGestureAction.NONE),
-            ),
-        )
-        assertTrue(
-            resolve(
-                DikcizGesture.SwipeUp,
-                DikcizGestureContext(startOnDock = true),
-                disabled,
-            ) is DikcizGestureDecision.Ignore,
-        )
+            )
+        }
     }
 
     @Test
@@ -393,14 +377,20 @@ class DikcizDrawerSearchGestureTest {
         )) {
             assertDrawer(resolve(DikcizGesture.SwipeUp, context))
         }
-        // Page-indicator rails are chrome but not the bottom
-        // chrome row: their swipe-up is not the drawer handle.
-        assertTrue(
+        // Anything in the bottom band counts, page-indicator
+        // rails included; above it chrome keeps its touches.
+        assertDrawer(
             resolve(
                 DikcizGesture.SwipeUp,
                 DikcizGestureContext(
                     startOnChrome = true, startInBottomZone = true,
                 ),
+            ),
+        )
+        assertTrue(
+            resolve(
+                DikcizGesture.SwipeUp,
+                DikcizGestureContext(startOnChrome = true),
             ) is DikcizGestureDecision.Ignore,
         )
         // Bottom zone does not hijack other directions.

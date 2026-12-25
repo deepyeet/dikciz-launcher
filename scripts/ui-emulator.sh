@@ -176,15 +176,25 @@ flow_drawer_open_close() {
   home
   adb shell input swipe "$cx" $((H - 80)) "$cx" $((H / 3)) 500
   sleep 1
+  still 02a-opened
+  expect_drawer "flow 02 swipe up" open
+  # PL-4: the first Back hides the keyboard, the second closes.
   adb shell input keyevent BACK
   sleep 1
+  adb shell input keyevent BACK
+  sleep 1
+  expect_drawer "flow 02 second Back" closed
 }
 flow_type_start() {
   home
   adb shell input swipe "$cx" $((H - 80)) "$cx" $((H / 3)) 500
   sleep 1
-  adb shell input text "aur"
+  adb shell input text "cl"
   sleep 1
+  still 03a-typed
+  adb shell input keyevent ENTER
+  sleep 2
+  still 03b-started
   adb shell input keyevent BACK
   adb shell input keyevent BACK
   sleep 1
@@ -344,6 +354,108 @@ flow_free_space_menu() {
   sleep 1
 }
 
+# PL-4: still of the screen right now.
+still() {
+  adb shell screencap -p "/sdcard/$1.png" || true
+  adb pull "/sdcard/$1.png" "$OUT/$1.png" >/dev/null 2>&1 || true
+}
+
+# PL-4: $1 = step name, $2 = open|closed. The app list is
+# open when its search field is on screen.
+expect_drawer() {
+  if [ -n "$(find_text "Search apps by name or package")" ]; then
+    state=open
+  else
+    state=closed
+  fi
+  if [ "$state" = "$2" ]; then
+    echo "$1: app list $state"
+  else
+    echo "$1: app list $state, EXPECTED $2" >&2
+  fi
+}
+
+# PL-4.3: a finger that drags, rests and lifts. A short
+# drag returns; past 30% it opens; the same from the top
+# of the list closes it.
+flow_finger_drag() {
+  home
+  adb shell input motionevent DOWN "$cx" $((H - 90))
+  adb shell input motionevent MOVE "$cx" $((H - 90 - H * 15 / 100))
+  sleep 1
+  still 13a-drag-short
+  adb shell input motionevent UP "$cx" $((H - 90 - H * 15 / 100))
+  sleep 2
+  expect_drawer "flow 13 short drag" closed
+  adb shell input motionevent DOWN "$cx" $((H - 90))
+  adb shell input motionevent MOVE "$cx" $((H * 60 / 100))
+  adb shell input motionevent MOVE "$cx" $((H * 40 / 100))
+  sleep 1
+  still 13b-drag-held
+  adb shell input motionevent UP "$cx" $((H * 40 / 100))
+  sleep 2
+  still 13c-drag-opened
+  expect_drawer "flow 13 long drag" open
+  # Keyboard up: the first Back only hides it.
+  adb shell input keyevent BACK
+  sleep 1
+  still 13d-after-first-back
+  expect_drawer "flow 13 first Back" open
+  # From the header: each adb call takes long enough for a
+  # hold on a row or the search field to become a long press.
+  adb shell input motionevent DOWN "$cx" $((H * 12 / 100))
+  adb shell input motionevent MOVE "$cx" $((H * 45 / 100))
+  adb shell input motionevent MOVE "$cx" $((H * 70 / 100))
+  sleep 1
+  still 13e-closing-held
+  adb shell input motionevent UP "$cx" $((H * 70 / 100))
+  sleep 2
+  expect_drawer "flow 13 swipe down" closed
+  # The same from the top of the list, in one quick swipe.
+  adb shell input swipe "$cx" $((H - 90)) "$cx" $((H * 30 / 100)) 400
+  sleep 2
+  adb shell input swipe "$cx" $((H * 45 / 100)) "$cx" $((H * 85 / 100)) 300
+  sleep 2
+  expect_drawer "flow 13 list swipe down" closed
+}
+
+# PL-4.6 / 4.5: typing on Home opens the list; Escape
+# clears then closes; the New chip asks for a name.
+flow_keys_chips() {
+  home
+  adb shell input keyevent KEYCODE_C KEYCODE_L
+  sleep 2
+  still 14a-type-on-home
+  expect_drawer "flow 14 type on Home" open
+  # With the soft keyboard up the IME takes the first
+  # Escape; the next clears the query, the next closes.
+  adb shell input keyevent ESCAPE
+  sleep 1
+  still 14a2-after-first-escape
+  expect_drawer "flow 14 first Escape" open
+  adb shell input keyevent ESCAPE
+  sleep 1
+  still 14b-after-second-escape
+  expect_drawer "flow 14 second Escape" open
+  adb shell input keyevent ESCAPE
+  sleep 1
+  expect_drawer "flow 14 third Escape" closed
+  tap_text "All Android apps"
+  sleep 2
+  still 14c-chips
+  # The chip row scrolls; New is at its end.
+  for _ in 1 2; do
+    adb shell input swipe $((W - 30)) $((H * 30 / 100)) 20 $((H * 30 / 100)) 300
+  done
+  tap_text "New category"
+  sleep 2
+  still 14d-new-category
+  adb shell input keyevent BACK
+  adb shell input keyevent BACK
+  adb shell input keyevent BACK
+  sleep 1
+}
+
 flow 01-hold-drag flow_hold_drag
 flow 02-drawer-open-close flow_drawer_open_close
 flow 03-type-start flow_type_start
@@ -356,5 +468,9 @@ flow 09-dialog-keyboard flow_dialog_keyboard
 flow 10-back-halfway flow_back_halfway
 flow 11-hold-menu flow_hold_menu
 flow 12-free-space-menu flow_free_space_menu
+flow 13-finger-drag flow_finger_drag
+flow 14-keys-chips flow_keys_chips
 
+adb logcat -d -b crash >"$OUT/crash.log" || true
+echo "crash log lines: $(grep -c . "$OUT/crash.log" || true)"
 echo "films, stills and framestats in $OUT"

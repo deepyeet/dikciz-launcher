@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz.drawer
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -16,6 +17,7 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.RecyclerView
 import org.fossify.home.R
@@ -72,6 +74,9 @@ internal class DrawerAdapter(
         setHasStableIds(true)
     }
 
+    // Every keystroke replaces the whole result list and the
+    // ids are stable, so a diff would only add main-thread work.
+    @SuppressLint("NotifyDataSetChanged")
     fun submitItems(newItems: List<DrawerItem>, newMarked: Int = RecyclerView.NO_POSITION) {
         items = newItems
         markedPosition = newMarked
@@ -96,7 +101,7 @@ internal class DrawerAdapter(
         is DrawerItem.ShowAllRow -> TYPE_SHOW_ALL
         is DrawerItem.ProviderEntry -> TYPE_PROVIDER
         is DrawerItem.EmptyStateRow -> TYPE_EMPTY
-        is DrawerItem.LoadingStateRow -> TYPE_LOADING
+        is DrawerItem.SearchingRow -> TYPE_SEARCHING
         is DrawerItem.WorkPauseRow -> TYPE_WORK_PAUSE
     }
 
@@ -117,7 +122,7 @@ internal class DrawerAdapter(
             TYPE_SHOW_ALL -> ShowAllHolder(context)
             TYPE_PROVIDER -> ProviderHolder(context)
             TYPE_EMPTY -> EmptyHolder(context)
-            TYPE_LOADING -> LoadingHolder(context)
+            TYPE_SEARCHING -> SearchingHolder(context)
             TYPE_WORK_PAUSE -> WorkPauseHolder(context)
             else -> error("Unknown drawer viewType $viewType")
         }
@@ -133,8 +138,8 @@ internal class DrawerAdapter(
             is ShowAllHolder -> holder.bind(item as DrawerItem.ShowAllRow, marked)
             is ProviderHolder -> holder.bind(item as DrawerItem.ProviderEntry, marked)
             is EmptyHolder -> holder.bind(item as DrawerItem.EmptyStateRow)
-            is LoadingHolder -> holder.bind()
-            is WorkPauseHolder -> holder.bind(item as DrawerItem.WorkPauseRow, marked)
+            is SearchingHolder -> holder.bind()
+            is WorkPauseHolder -> holder.bind(item as DrawerItem.WorkPauseRow)
         }
     }
 
@@ -538,7 +543,8 @@ internal class DrawerAdapter(
             val result = item.result
             boundResult = result
             applyMarkedBackground(root, marked)
-            val drawable = root.context.getDrawable(UiIcon.Search.drawableRes)
+            val drawable = AppCompatResources
+                .getDrawable(root.context, UiIcon.Search.drawableRes)
                 ?.mutate()
                 ?.apply { setTint(UiTheme.current.onSurfaceMuted) }
             iconView.setImageDrawable(drawable)
@@ -565,7 +571,7 @@ internal class DrawerAdapter(
         private val stateView = itemView as UiState
 
         fun bind(item: DrawerItem.EmptyStateRow) {
-            val sentence = if (item.query.isNotEmpty()) {
+            val sentence = item.message ?: if (item.query.isNotEmpty()) {
                 stateView.context.getString(R.string.dikciz_drawer_no_app_matches, item.query)
             } else {
                 stateView.context.getString(R.string.dikciz_drawer_no_apps)
@@ -585,7 +591,7 @@ internal class DrawerAdapter(
         }
     }
 
-    private class LoadingHolder(context: Context) : RecyclerView.ViewHolder(
+    private class SearchingHolder(context: Context) : RecyclerView.ViewHolder(
         UiState(context).apply {
             layoutParams = RecyclerView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -601,7 +607,7 @@ internal class DrawerAdapter(
             configured = true
             stateView.configure(
                 icon = null,
-                sentence = stateView.context.getString(R.string.dikciz_drawer_loading),
+                sentence = stateView.context.getString(R.string.dikciz_drawer_searching),
                 buttonLabel = null,
                 loading = true,
             )
@@ -618,30 +624,31 @@ internal class DrawerAdapter(
     ) {
         private val row = itemView as UiRow
 
-        fun bind(item: DrawerItem.WorkPauseRow, marked: Boolean) {
+        fun bind(item: DrawerItem.WorkPauseRow) {
             val ctx = row.context
-            val title = ctx.getString(
-                if (item.paused) {
-                    R.string.dikciz_drawer_work_resume
-                } else {
-                    R.string.dikciz_drawer_work_pause
-                },
-            )
             val subtitle = when {
-                !item.hasHomeRole -> ctx.getString(R.string.dikciz_drawer_work_pause_needs_home_role)
+                !item.hasHomeRole ->
+                    ctx.getString(R.string.dikciz_drawer_work_pause_needs_home_role)
                 item.paused -> ctx.getString(R.string.dikciz_drawer_work_paused_subtitle)
                 else -> ctx.getString(R.string.dikciz_drawer_work_active_subtitle)
             }
             row.configure(
-                title = title,
+                title = ctx.getString(R.string.dikciz_drawer_work_pause),
                 subtitle = subtitle,
                 icon = UiIcon.Work,
-                trailing = if (item.hasHomeRole) UiRowTrailing.Switch else UiRowTrailing.OutsideArrow,
+                trailing = if (item.hasHomeRole) {
+                    UiRowTrailing.Switch
+                } else {
+                    UiRowTrailing.OutsideArrow
+                },
                 switchChecked = item.paused,
                 onClick = if (item.hasHomeRole) null else callbacks.onWorkPauseClick,
-                onSwitchChanged = if (item.hasHomeRole) { _ -> callbacks.onWorkPauseClick() } else null,
+                onSwitchChanged = if (item.hasHomeRole) {
+                    { _ -> callbacks.onWorkPauseClick() }
+                } else {
+                    null
+                },
             )
-            if (marked) applyMarkedBackground(row, true)
         }
     }
 
@@ -652,7 +659,7 @@ internal class DrawerAdapter(
         const val TYPE_SHOW_ALL = 3
         const val TYPE_PROVIDER = 4
         const val TYPE_EMPTY = 5
-        const val TYPE_LOADING = 6
+        const val TYPE_SEARCHING = 6
         const val TYPE_WORK_PAUSE = 7
 
         private const val GRID_PAD_H_DP = 4

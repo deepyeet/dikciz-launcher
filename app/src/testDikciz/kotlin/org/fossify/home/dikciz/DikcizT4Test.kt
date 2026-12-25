@@ -182,12 +182,13 @@ class DikcizT4Test {
                     is DikcizGestureDecision.Ignore,
             )
         }
-        // Widget owns touches except bottom-zone swipe-up.
+        // Swipe-up over a widget with nothing to scroll and no
+        // page below is the app list (PL-4.3), bottom band too.
         assertTrue(
             resolve(
                 DikcizGesture.SwipeUp,
                 DikcizGestureContext(startOnWidget = true),
-            ) is DikcizGestureDecision.Ignore,
+            ) is DikcizGestureDecision.Fire,
         )
         assertTrue(
             resolve(

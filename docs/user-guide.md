@@ -76,7 +76,9 @@ New and reset homes start with 8 columns and 6 rows. Open **Settings**, then cha
 
 ### Find, launch, or manage an installed app
 
-Tap the grid icon labelled **All Android apps** in the Home controls. You can also swipe up from the bottom 140 dp of the home screen, including the lower part of the page. Swipe down on the drawer header to close it, or use Close or Back. The Frecency mark opens utilities, including **Frecency apps** for editable bundles.
+Tap the grid icon labelled **All Android apps** in the Home controls, or swipe up on the home screen. The app list follows your finger: let go past about a third of the screen, or flick upward, and it opens. Swiping up from the dock or the bottom 140 dp always opens it. Higher up, content that can still scroll scrolls, a swipe you assigned to something else does that, and a page below is shown before the list. Swipe down from the top of the list to close it, or use Close or Back. With the keyboard up, the first Back hides it and the second closes the list.
+
+The chips under the search field filter the list: **All**, **Work** (with a work profile, including a **Pause work apps** switch), your categories, **Ungrouped**, **Contacts** (only when contact search is already allowed) and **New**. A chip never changes what you typed. Hold a category chip to rename, reorder, delete or add apps. **Scopes** shows the typed search scopes. With a hardware keyboard, start typing on Home to search; arrows move the highlighted result, Enter opens it, and Escape clears the search and then closes the list. The Frecency mark opens utilities, including **Frecency apps** for editable bundles.
 
 ![App drawer](images/user-guide/07-app-drawer.png)
 

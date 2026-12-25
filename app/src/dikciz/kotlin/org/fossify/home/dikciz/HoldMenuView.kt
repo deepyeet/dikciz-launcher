@@ -710,7 +710,7 @@ private fun DikcizHomeActivity.showRenameCategoryDialog(
     )
 }
 
-private fun DikcizHomeActivity.showCategoryAddApps(
+internal fun DikcizHomeActivity.showCategoryAddApps(
     category: DikcizAppCategory,
 ) {
     val host = overlayHostOrNull() ?: return

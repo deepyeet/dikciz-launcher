@@ -65,13 +65,16 @@ internal sealed interface DrawerItem {
     data class EmptyStateRow(
         val query: String,
         val showClear: Boolean,
+        /** Replaces the default sentence (chip-specific empties). */
+        val message: String? = null,
         override val stableId: Long = stableHash("empty"),
     ) : DrawerItem {
         override val actionable: Boolean = false
     }
 
-    data class LoadingStateRow(
-        override val stableId: Long = stableHash("loading"),
+    /** No app matched and the other sources have not answered yet. */
+    data class SearchingRow(
+        override val stableId: Long = stableHash("searching"),
     ) : DrawerItem {
         override val actionable: Boolean = false
     }
@@ -81,7 +84,8 @@ internal sealed interface DrawerItem {
         val hasHomeRole: Boolean,
         override val stableId: Long = stableHash("work_pause"),
     ) : DrawerItem {
-        override val actionable: Boolean = true
+        // A switch, not a result: Enter never flips it.
+        override val actionable: Boolean = false
     }
 
     companion object {
@@ -389,6 +393,7 @@ internal class DrawerQuerySession {
         inputs: DrawerSearchInputs,
         copy: DrawerCopy = DrawerCopy(),
         providersLoading: Boolean = false,
+        noAppMessage: String? = null,
     ): List<DrawerItem> {
         val query = activeQuery.orEmpty()
         val queryText = frozenParsed?.text.orEmpty()
@@ -398,11 +403,12 @@ internal class DrawerQuerySession {
             items += DrawerItem.EmptyStateRow(
                 query = query.trim(),
                 showClear = query.isNotEmpty(),
+                message = noAppMessage,
             )
             if (providersLoading && frozenBelowProviders.isEmpty() &&
                 frozenExactProvider == null
             ) {
-                items += DrawerItem.LoadingStateRow()
+                items += DrawerItem.SearchingRow()
             }
         } else {
             val capped = if (!expanded && frozenApps.size > APP_CAP) {
@@ -496,18 +502,18 @@ internal class DrawerQuerySession {
             inputs: DrawerSearchInputs,
             copy: DrawerCopy = DrawerCopy(),
             workPauseRow: DrawerItem.WorkPauseRow? = null,
-            isLoading: Boolean = false,
+            emptyMessage: String? = null,
         ): Pair<List<DrawerItem>, Map<String, Int>> {
             val items = mutableListOf<DrawerItem>()
             if (workPauseRow != null) {
                 items += workPauseRow
             }
             if (applications.isEmpty()) {
-                items += if (isLoading) {
-                    DrawerItem.LoadingStateRow()
-                } else {
-                    DrawerItem.EmptyStateRow(query = "", showClear = false)
-                }
+                items += DrawerItem.EmptyStateRow(
+                    query = "",
+                    showClear = false,
+                    message = emptyMessage,
+                )
                 return items to emptyMap()
             }
             val sections = DrawerAlphabet.buildSections(applications, locale)

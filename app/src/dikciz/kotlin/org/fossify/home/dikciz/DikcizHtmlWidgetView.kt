@@ -134,6 +134,37 @@ internal class DikcizHtmlWidgetView(
     var scrollDeclaration: ScrollDeclaration? = null
         private set
 
+    // PL-4.3: what the last touch-down probe found, per touch.
+    private var scrollProbeTouch = NO_PROBE
+    private var scrollProbeResult: Boolean? = null
+
+    /**
+     * Whether the content under a finger can still move up (a
+     * widget without a [scrollDeclaration]), so a swipe-up
+     * scrolls it instead of opening the app list. Reads layout
+     * only. Asked once per touch ([touchSerial]); null until
+     * the page answers.
+     */
+    fun canScrollUpwardAt(rawX: Float, rawY: Float, touchSerial: Long): Boolean? {
+        if (webView.canScrollVertically(1)) return true
+        if (scrollProbeTouch != touchSerial) {
+            scrollProbeTouch = touchSerial
+            scrollProbeResult = null
+            val location = IntArray(2)
+            getLocationOnScreen(location)
+            val scale = pageScale.takeIf { it > 0f }
+                ?: context.resources.displayMetrics.density
+            val x = (rawX - location[0]) / scale
+            val y = (rawY - location[1]) / scale
+            webView.evaluateJavascript("($SCROLL_PROBE_SCRIPT)($x,$y)") { value ->
+                if (scrollProbeTouch == touchSerial) {
+                    scrollProbeResult = value == "true"
+                }
+            }
+        }
+        return scrollProbeResult
+    }
+
     /**
      * Gesture-region declaration from widget JavaScript
      * (`gestureRegion` host command), honoured only for
@@ -1141,6 +1172,15 @@ internal class DikcizHtmlWidgetView(
         const val EVENT_APP_MENU_REJECTED = "html_app_menu_rejected"
         const val REASON_APP_MENU_REJECTED = "app_menu_rejected"
         const val COMMAND_SCROLL_REGION = "scrollRegion"
+        const val NO_PROBE = -1L
+        const val SCROLL_PROBE_SCRIPT = "function(x,y){" +
+            "var e=document.elementFromPoint(x,y);" +
+            "while(e&&e!==document.body&&e!==document.documentElement){" +
+            "if(e.tagName==='IFRAME')return true;" +
+            "var o=getComputedStyle(e).overflowY;" +
+            "if((o==='auto'||o==='scroll')&&" +
+            "e.scrollTop+e.clientHeight<e.scrollHeight-1)return true;" +
+            "e=e.parentElement;}return false;}"
         const val COMMAND_GESTURE_REGION = "gestureRegion"
         const val CONTENT_HEIGHT_REQUEST_JAVASCRIPT = "window.dikciz?.fitContent?.()"
         const val EMPTY_DOCUMENT_BYTES = 0

@@ -61,7 +61,8 @@
     "frecency_backup_restore",
     "frecency_app_shortcuts",
     "frecency_tasker_run",
-    "frecency_tasker_list"
+    "frecency_tasker_list",
+    "frecency_gestures_get"
   ],
   "answerOnly": [
     "compact answer compact",
@@ -402,6 +403,10 @@
     "description:frecency_tasker_list": {
       "unit": "Tasker-fix",
       "discoveryChange": "discovery change: descriptions of frecency_tasker_run, frecency_tasker_list"
+    },
+    "description:frecency_gestures_get": {
+      "unit": "PL-4.3",
+      "discoveryChange": "discovery change: description of frecency_gestures_get (swipe-up precedence table)"
     },
     "frecency_tasker_run result receivers": {
       "unit": "Tasker-fix",

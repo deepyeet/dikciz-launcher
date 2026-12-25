@@ -1,6 +1,8 @@
 package org.fossify.home.dikciz.ui.scenes
 
 import android.content.Context
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
@@ -141,12 +143,30 @@ internal object UiScenes {
         return list
     }
 
-    /** PL-4.4 loading state scene (reserved spinner slot). */
-    fun drawerLoading(context: Context): View {
+    /**
+     * No app matches and the other sources have not answered:
+     * [release] lets the held provider thread finish.
+     */
+    fun drawerSearching(context: Context, release: CountDownLatch): View {
         val list = DikcizAppDrawerView(context)
-        list.setLoading(true)
-        list.open(emptyList())
+        list.providerResultsProvider = {
+            release.await(10, TimeUnit.SECONDS)
+            emptyList()
+        }
+        list.open(UiFixtures.apps(8), initialQuery = "zzzz")
         return list
+    }
+
+    /** The chips the host passes in from the categories widget. */
+    private fun drawerCategories(
+        apps: List<org.fossify.home.dikciz.DikcizLaunchableApp>,
+    ) = listOf("Travel" to 0, "Media" to 6).map { (title, from) ->
+        org.fossify.home.dikciz.drawer.DrawerCategory(
+            id = title.lowercase(),
+            title = title,
+            memberKeys = apps.drop(from).take(6)
+                .mapTo(mutableSetOf()) { it.serializedTargetKey },
+        )
     }
 
     // --- helpers -------------------------------------------------
@@ -496,7 +516,17 @@ internal object UiScenes {
                 )
             }
         }
+        drawer.setChipSources(drawerCategories(apps), hasContacts = false)
+        if (work) {
+            drawer.workState = org.fossify.home.dikciz.DrawerWorkState(
+                paused = false,
+                hasHomeRole = true,
+            )
+        }
         drawer.open(apps)
+        if (work) {
+            drawer.selectChip(org.fossify.home.dikciz.drawer.DrawerChip.Work)
+        }
         if (query.isNotEmpty()) {
             drawer.searchInput.setText(query)
         }

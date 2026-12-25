@@ -92,11 +92,23 @@ object UiAudit {
     ) {
         if (view === root) return
         val rect = boundsInRoot(view, root)
-        if (rect.left < 0 || rect.top < topInsetPx ||
-            rect.right > root.width || rect.bottom > root.height
-        ) {
+        // Past a side edge inside a sideways scroller is
+        // reachable by scrolling, not cut off. The scroller
+        // itself is still checked.
+        val sideways = !scrollsSideways(view, root) &&
+            (rect.left < 0 || rect.right > root.width)
+        if (sideways || rect.top < topInsetPx || rect.bottom > root.height) {
             findings += Finding(7, path, "outside window or under system bar")
         }
+    }
+
+    private fun scrollsSideways(view: View, root: View): Boolean {
+        var parent = view.parent as? View
+        while (parent != null && parent !== root) {
+            if (parent is android.widget.HorizontalScrollView) return true
+            parent = parent.parent as? View
+        }
+        return false
     }
 
     private fun checkText(view: TextView, path: String, findings: MutableList<Finding>) {

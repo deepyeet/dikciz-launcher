@@ -800,12 +800,7 @@ internal object DikcizSearchProviders {
                 DikcizSearchProviderKind.Web -> {
                     providerStatus.put("state", "available")
                     if (text.isNotBlank()) {
-                        results += DikcizSearchResult(
-                            provider.id, provider.kind, "web",
-                            "Search the web for \"${text.trim()}\"",
-                            "Query leaves the device only when opened",
-                            tier = 5, score = 0.0, providerOrder = order,
-                        )
+                        results += webResult(provider, text, order)
                     }
                 }
                 DikcizSearchProviderKind.Contacts -> {
@@ -821,29 +816,14 @@ internal object DikcizSearchProviders {
                     }
                 }
                 DikcizSearchProviderKind.Muse -> {
-                    DikcizBridges.attach(context)
-                    when {
-                        DikcizBridges.isCorrupt() ||
-                            !DikcizBridges.state().muse.enabled ->
-                            providerStatus.put("state", "unavailable")
-                                .put("reason", "muse_bridge_disabled")
-                        DikcizBridgeCommands.packageInfo(
-                            context, DikcizBridges.MUSE_PACKAGE,
-                        ) == null ->
-                            providerStatus.put("state", "unavailable")
-                                .put("reason", "muse_not_installed")
-                        else -> {
-                            providerStatus.put("state", "available")
-                            if (text.isNotBlank()) {
-                                results += DikcizSearchResult(
-                                    provider.id, provider.kind, "muse",
-                                    "Ask Muse: \"${text.trim()}\"",
-                                    "Query is shared to Muse only " +
-                                        "when opened",
-                                    tier = 5, score = 0.0,
-                                    providerOrder = order,
-                                )
-                            }
+                    val reason = museUnavailableReason(context)
+                    if (reason != null) {
+                        providerStatus.put("state", "unavailable")
+                            .put("reason", reason)
+                    } else {
+                        providerStatus.put("state", "available")
+                        if (text.isNotBlank()) {
+                            results += museResult(provider, text, order)
                         }
                     }
                 }
@@ -882,6 +862,43 @@ internal object DikcizSearchProviders {
             DikcizSearchRanking.rank(results).take(limit),
             status,
         )
+    }
+
+    /** The single "search in" row for the web. */
+    fun webResult(
+        provider: DikcizSearchProvider,
+        text: String,
+        order: Int,
+    ): DikcizSearchResult = DikcizSearchResult(
+        provider.id, provider.kind, "web",
+        "Search the web for \"${text.trim()}\"",
+        "Query leaves the device only when opened",
+        tier = 5, score = 0.0, providerOrder = order,
+    )
+
+    /** The single "search in" row for Muse. */
+    fun museResult(
+        provider: DikcizSearchProvider,
+        text: String,
+        order: Int,
+    ): DikcizSearchResult = DikcizSearchResult(
+        provider.id, provider.kind, "muse",
+        "Ask Muse: \"${text.trim()}\"",
+        "Query is shared to Muse only when opened",
+        tier = 5, score = 0.0, providerOrder = order,
+    )
+
+    /** Why Muse cannot be offered right now, or null when it can. */
+    fun museUnavailableReason(context: Context): String? {
+        DikcizBridges.attach(context)
+        return when {
+            DikcizBridges.isCorrupt() || !DikcizBridges.state().muse.enabled ->
+                "muse_bridge_disabled"
+            DikcizBridgeCommands.packageInfo(
+                context, DikcizBridges.MUSE_PACKAGE,
+            ) == null -> "muse_not_installed"
+            else -> null
+        }
     }
 
     // T8 second gate: contacts search needs the Android
