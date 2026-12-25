@@ -5,7 +5,9 @@
     "colours": 116,
     "fixedEnglish": 95,
     "textSizes": 49,
-    "toasts": 129
+    "toasts": 2
   },
-  "toastAllowlist": {}
+  "toastAllowlist": {
+    "DikcizMessages.kt": "outside Home window or dialog window above overlay (PL-7); all other sites are kit messages"
+  }
 }

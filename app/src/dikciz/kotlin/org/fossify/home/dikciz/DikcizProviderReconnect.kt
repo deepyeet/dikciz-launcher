@@ -48,11 +48,7 @@ internal fun DikcizHomeActivity.beginProviderWidgetReconnect(
             it.provider.flattenToString() == widget.provider
         }
     if (providerInfo == null) {
-        Toast.makeText(
-            this,
-            R.string.dikciz_unavailable_widget,
-            Toast.LENGTH_SHORT,
-        ).show()
+        DikcizMessages.show(this, R.string.dikciz_unavailable_widget)
         return
     }
     val appWidgetID = appWidgetHost.allocateAppWidgetId()

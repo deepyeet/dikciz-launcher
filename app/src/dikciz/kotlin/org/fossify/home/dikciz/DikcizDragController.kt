@@ -125,7 +125,7 @@ internal fun DikcizHomeActivity.showDragBlockedNotice(
         else -> null
     }
     if (unlockLabel == null) {
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        DikcizMessages.show(this, message, long = true)
         return
     }
     DikcizDialogs.builder(this)
@@ -142,11 +142,7 @@ internal fun DikcizHomeActivity.showDragBlockedNotice(
                 BlockedState.WidgetLocked -> {
                     if (widget != null) setWidgetLocked(widget.id, false)
                 }
-                else -> Toast.makeText(
-                    this,
-                    R.string.dikciz_last_good_read_only,
-                    Toast.LENGTH_LONG,
-                ).show()
+                else -> DikcizMessages.show(this, R.string.dikciz_last_good_read_only, long = true)
             }
         }
         .setNegativeButton(android.R.string.cancel, null)
@@ -623,7 +619,7 @@ internal fun DikcizHomeActivity.showDropRejection(
         DropRejection.Collision -> R.string.dikciz_drag_rejected_collision
         DropRejection.PageFull -> R.string.dikciz_drag_rejected_page_full
     }
-    Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    DikcizMessages.show(this, message, long = true)
 }
 
 /**
@@ -1671,13 +1667,9 @@ internal fun DikcizHomeActivity.finishWidgetMoveAcrossPages(
                     renderConfiguration()
                 },
                 onFailure = { exception ->
-                    Toast.makeText(
-                        this,
-                        DikcizUserErrors.message(
+                    DikcizMessages.show(this, DikcizUserErrors.message(
                             exception, "Moving the widget failed",
-                        ),
-                        Toast.LENGTH_LONG,
-                    ).show()
+                        ), long = true)
                     renderConfiguration()
                 },
             )

@@ -629,12 +629,8 @@ internal object DikcizDataConsentPrompt {
                         onConsented()
                     }
                     .onFailure { exception ->
-                        Toast.makeText(
-                            activity,
-                            exception.message
-                                ?: "Consent could not be saved",
-                            Toast.LENGTH_LONG,
-                        ).show()
+                        DikcizMessages.show(activity, exception.message
+                                ?: "Consent could not be saved", long = true)
                     }
             }
         return dialog
@@ -698,11 +694,7 @@ internal object DikcizDataConsentPrompt {
             if (armed < 0L ||
                 SystemClock.uptimeMillis() - armed > ARM_WINDOW_MS
             ) {
-                Toast.makeText(
-                    context,
-                    "Tap $label again to confirm",
-                    Toast.LENGTH_SHORT,
-                ).show()
+                DikcizMessages.show(context, "Tap $label again to confirm")
                 return@setOnClickListener
             }
             action()

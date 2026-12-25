@@ -327,8 +327,7 @@ internal class DikcizAppActionRunner(
 
     private fun toastOnMain(message: String) {
         Handler(Looper.getMainLooper()).post {
-            Toast.makeText(context, message, Toast.LENGTH_LONG)
-                .show()
+            DikcizMessages.show(context, message, long = true)
         }
     }
 

@@ -5544,11 +5544,7 @@ internal fun DikcizHomeActivity.openAutomationSystemSettings(action: String) {
     try {
         startTrackedActivity(Intent(action))
     } catch (exception: ActivityNotFoundException) {
-        Toast.makeText(
-            this,
-            DikcizUserErrors.message(exception, "Opening system settings failed"),
-            Toast.LENGTH_LONG,
-        ).show()
+        DikcizMessages.show(this, DikcizUserErrors.message(exception, "Opening system settings failed"), long = true)
     }
 }
 

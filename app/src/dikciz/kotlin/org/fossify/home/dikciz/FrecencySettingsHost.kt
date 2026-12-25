@@ -1238,10 +1238,7 @@ internal class FrecencySettingsHost(
                         if (!activity.isFinishing &&
                             !activity.isDestroyed
                         ) {
-                            Toast.makeText(
-                                activity, message,
-                                Toast.LENGTH_LONG,
-                            ).show()
+                            DikcizMessages.show(activity, message, long = true)
                             render()
                         }
                     }
@@ -1367,11 +1364,7 @@ internal class FrecencySettingsHost(
             }
             .maxByOrNull { it.at }
         if (entry == null) {
-            Toast.makeText(
-                activity,
-                R.string.dikciz_settings_undo_none,
-                Toast.LENGTH_LONG,
-            ).show()
+            DikcizMessages.show(activity, R.string.dikciz_settings_undo_none, long = true)
             return
         }
         val dialog = DikcizDialogs.confirm(
@@ -1407,11 +1400,7 @@ internal class FrecencySettingsHost(
                         ),
                     )
                 }.onFailure { error ->
-                    Toast.makeText(
-                        activity,
-                        error.message ?: "Undo failed",
-                        Toast.LENGTH_LONG,
-                    ).show()
+                    DikcizMessages.show(activity, error.message ?: "Undo failed", long = true)
                 }
                 render()
             },
@@ -1454,11 +1443,7 @@ internal class FrecencySettingsHost(
                 digest,
             ),
         )
-        Toast.makeText(
-            activity,
-            R.string.dikciz_settings_signing_cert_copied,
-            Toast.LENGTH_SHORT,
-        ).show()
+        DikcizMessages.show(activity, R.string.dikciz_settings_signing_cert_copied)
     }
 
     private fun showTextDialog(titleRes: Int, body: String) {

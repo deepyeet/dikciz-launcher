@@ -1391,11 +1391,7 @@ class DikcizHomeActivity : Activity() {
                 DikcizActor.ownerUi("bridges"),
             )
         }.onFailure { exception ->
-            Toast.makeText(
-                this,
-                DikcizUserErrors.message(exception, "Bridges update failed"),
-                Toast.LENGTH_LONG,
-            ).show()
+            DikcizMessages.show(this, DikcizUserErrors.message(exception, "Bridges update failed"), long = true)
         }.getOrNull()
 
     /**
@@ -1642,9 +1638,7 @@ class DikcizHomeActivity : Activity() {
             val api = DikcizBridgeCommands
                 .termuxApiInfo(applicationContext)
             if (!api.runCommandApiAvailable) {
-                Toast.makeText(
-                    this, api.detail, Toast.LENGTH_LONG,
-                ).show()
+                DikcizMessages.show(this, api.detail, long = true)
                 showBridgesSettings(
                     settingsBack = SettingsBack.Keep,
                 )
@@ -1666,14 +1660,10 @@ class DikcizHomeActivity : Activity() {
             DikcizPermissionUx.GrantState.PermanentlyDenied
         ) {
             activeDialog?.dismiss()
-            Toast.makeText(
-                this,
-                "Android won't show the $permission prompt " +
+            DikcizMessages.show(this, "Android won't show the $permission prompt " +
                     "again (permanently denied). Allow it for " +
                     "Frecency under Permissions / Additional " +
-                    "permissions.",
-                Toast.LENGTH_LONG,
-            ).show()
+                    "permissions.", long = true)
             openAutomationAppSettings()
             return
         }
@@ -1691,11 +1681,7 @@ class DikcizHomeActivity : Activity() {
                 DikcizActor.ownerUi("privileged"),
             )
         }.onFailure { exception ->
-            Toast.makeText(
-                this,
-                DikcizUserErrors.message(exception, "Gate update failed"),
-                Toast.LENGTH_LONG,
-            ).show()
+            DikcizMessages.show(this, DikcizUserErrors.message(exception, "Gate update failed"), long = true)
         }.getOrNull()
 
     /** App label for a package, falling back to the package. */
@@ -1733,11 +1719,7 @@ class DikcizHomeActivity : Activity() {
                 DikcizActor.ownerUi("dataSurface"),
             )
         }.onFailure { exception ->
-            Toast.makeText(
-                this,
-                DikcizUserErrors.message(exception, "Data surface update failed"),
-                Toast.LENGTH_LONG,
-            ).show()
+            DikcizMessages.show(this, DikcizUserErrors.message(exception, "Data surface update failed"), long = true)
         }.getOrNull()
 
     /**
@@ -1768,16 +1750,12 @@ class DikcizHomeActivity : Activity() {
                     if (step.reason == "enrolment_required") {
                         enrolDomainReading(domain)
                     }
-                    Toast.makeText(
-                        this,
-                        DikcizPermissionUx.statusLine(
+                    DikcizMessages.show(this, DikcizPermissionUx.statusLine(
                             domain,
                             enrolled = true,
                             state = DikcizPermissionUx.GrantState
                                 .PermanentlyDenied,
-                        ),
-                        Toast.LENGTH_LONG,
-                    ).show()
+                        ), long = true)
                 }
                 openAutomationAppSettings()
             }
@@ -1841,16 +1819,12 @@ class DikcizHomeActivity : Activity() {
                 homeConfiguration?.let(this@DikcizHomeActivity::syncAutomationService)
             }
             DikcizPermissionUx.GrantState.PermanentlyDenied -> {
-                Toast.makeText(
-                    this,
-                    DikcizPermissionUx.statusLine(
+                DikcizMessages.show(this, DikcizPermissionUx.statusLine(
                         domain,
                         enrolled = true,
                         state = DikcizPermissionUx.GrantState
                             .PermanentlyDenied,
-                    ),
-                    Toast.LENGTH_LONG,
-                ).show()
+                    ), long = true)
                 openAutomationAppSettings()
             }
             DikcizPermissionUx.GrantState.Askable -> {
@@ -2078,9 +2052,7 @@ class DikcizHomeActivity : Activity() {
             }
             if (domain != null) {
                 val state = DikcizPermissionUx.grantState(this, domain)
-                Toast.makeText(
-                    this,
-                    when (state) {
+                DikcizMessages.show(this, when (state) {
                         DikcizPermissionUx.GrantState.Granted ->
                             "${domain.plainName.replaceFirstChar {
                                 it.uppercaseChar()
@@ -2096,9 +2068,7 @@ class DikcizHomeActivity : Activity() {
                             }} permission not granted. " +
                                 "You can grant it from the " +
                                 "widget or Data surface settings."
-                    },
-                    Toast.LENGTH_LONG,
-                ).show()
+                    }, long = true)
                 if (state ==
                     DikcizPermissionUx.GrantState.Granted
                 ) {
@@ -2128,9 +2098,7 @@ class DikcizHomeActivity : Activity() {
                 val termuxApiAbsent =
                     termuxApi != null &&
                         !termuxApi.runCommandApiAvailable
-                Toast.makeText(
-                    this,
-                    when {
+                DikcizMessages.show(this, when {
                         grantedNow ->
                             "Permission granted. Run the " +
                                 "bridge test to verify."
@@ -2145,9 +2113,7 @@ class DikcizHomeActivity : Activity() {
                                 "allow it in Android settings " +
                                 "for Frecency."
                         else -> "Permission not granted."
-                    },
-                    Toast.LENGTH_LONG,
-                ).show()
+                    }, long = true)
                 showBridgesSettings(settingsBack = SettingsBack.Keep)
             }
             reloadConfiguration(false)
@@ -2160,16 +2126,12 @@ class DikcizHomeActivity : Activity() {
                 DikcizBridges.TASKER_PERMISSION,
             ) == android.content.pm.PackageManager
                 .PERMISSION_GRANTED
-            Toast.makeText(
-                this,
-                if (grantedNow) {
+            DikcizMessages.show(this, if (grantedNow) {
                     "Tasker run-tasks permission granted"
                 } else {
                     "Tasker run-tasks permission not granted; " +
                         "grant it in Bridges settings"
-                },
-                Toast.LENGTH_LONG,
-            ).show()
+                }, long = true)
             renderedChromeShortcuts = null
             configureLauncherControl()
         }
@@ -2784,12 +2746,8 @@ class DikcizHomeActivity : Activity() {
             publishLifecycleHealth()
             if (!controlPlaneDegradedNotified) {
                 controlPlaneDegradedNotified = true
-                Toast.makeText(
-                    this,
-                    "Frecency listeners keep failing and are " +
-                        "degraded. Open Lifecycle settings to heal.",
-                    Toast.LENGTH_LONG,
-                ).show()
+                DikcizMessages.show(this, "Frecency listeners keep failing and are " +
+                        "degraded. Open Lifecycle settings to heal.", long = true)
             }
             return
         }
@@ -3690,12 +3648,8 @@ class DikcizHomeActivity : Activity() {
             val failure = exception as? HomeConfigException
                 ?: HomeConfigException("Configuration reload failed")
             lastGoodFallbackError = failure
-            Toast.makeText(
-                this,
-                DikcizUserErrors.twoLayer(failure, "Configuration update failed")
-                    .headline,
-                Toast.LENGTH_LONG,
-            ).show()
+            DikcizMessages.show(this, DikcizUserErrors.twoLayer(failure, "Configuration update failed")
+                    .headline, long = true)
             showLastGoodBanner(failure)
             return
         }
@@ -3712,11 +3666,7 @@ class DikcizHomeActivity : Activity() {
             }
             return
         }
-        Toast.makeText(
-                this,
-                DikcizUserErrors.message(exception, "Configuration update failed"),
-                Toast.LENGTH_LONG,
-            ).show()
+        DikcizMessages.show(this, DikcizUserErrors.message(exception, "Configuration update failed"), long = true)
     }
 
     /**
@@ -3802,21 +3752,13 @@ class DikcizHomeActivity : Activity() {
             mainHandler.post {
                 if (isDestroyed || isFinishing) return@post
                 result.onSuccess {
-                    Toast.makeText(
-                        this,
-                        R.string.dikciz_last_good_kept,
-                        Toast.LENGTH_LONG,
-                    ).show()
+                    DikcizMessages.show(this, R.string.dikciz_last_good_kept, long = true)
                     reloadConfiguration(true)
                 }.onFailure { error ->
-                    Toast.makeText(
-                        this,
-                        DikcizUserErrors.message(
+                    DikcizMessages.show(this, DikcizUserErrors.message(
                             error,
                             "Could not keep the working version",
-                        ),
-                        Toast.LENGTH_LONG,
-                    ).show()
+                        ), long = true)
                 }
             }
         }
@@ -4223,10 +4165,7 @@ class DikcizHomeActivity : Activity() {
                     executionId = DikcizActorPipeline.newExecutionId(),
                 )
             } catch (exception: DikcizAutomationRequestException) {
-                Toast.makeText(
-                    this, DikcizUserErrors.message(exception, "Blocked by policy"),
-                    Toast.LENGTH_SHORT,
-                ).show()
+                DikcizMessages.show(this, DikcizUserErrors.message(exception, "Blocked by policy"))
                 return
             }
         }
@@ -4237,9 +4176,7 @@ class DikcizHomeActivity : Activity() {
                 if (configuration?.pages?.any { it.id == pageId } == true) {
                     selectPage(pageId)
                 } else {
-                    Toast.makeText(
-                        this, R.string.dikciz_unavailable_app, Toast.LENGTH_SHORT,
-                    ).show()
+                    DikcizMessages.show(this, R.string.dikciz_unavailable_app)
                 }
             }
             "launchApp" -> {
@@ -4252,9 +4189,7 @@ class DikcizHomeActivity : Activity() {
                     launchableApps().none { it.component == component } ||
                     !launchExplicitComponent(component)
                 ) {
-                    Toast.makeText(
-                        this, R.string.dikciz_unavailable_app, Toast.LENGTH_SHORT,
-                    ).show()
+                    DikcizMessages.show(this, R.string.dikciz_unavailable_app)
                 }
             }
             "openMuse" -> {
@@ -4282,12 +4217,8 @@ class DikcizHomeActivity : Activity() {
                     )
                 }
                 if (opened.isFailure) {
-                    Toast.makeText(
-                        this,
-                        opened.exceptionOrNull()?.message
-                            ?: "Muse bridge unavailable",
-                        Toast.LENGTH_LONG,
-                    ).show()
+                    DikcizMessages.show(this, opened.exceptionOrNull()?.message
+                            ?: "Muse bridge unavailable", long = true)
                 }
             }
             "openUrl" -> {
@@ -4298,11 +4229,7 @@ class DikcizHomeActivity : Activity() {
                             Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)),
                         )
                     }.onFailure { exception ->
-                        Toast.makeText(
-                            this,
-                            DikcizUserErrors.message(exception, "Opening link failed"),
-                            Toast.LENGTH_LONG,
-                        ).show()
+                        DikcizMessages.show(this, DikcizUserErrors.message(exception, "Opening link failed"), long = true)
                     }
                 }
             }
@@ -5237,7 +5164,7 @@ class DikcizHomeActivity : Activity() {
             return
         }
         pendingHtmlContentFits.remove(widget.id)
-        Toast.makeText(this, R.string.dikciz_html_widget_fit_content_unavailable, Toast.LENGTH_SHORT).show()
+        DikcizMessages.show(this, R.string.dikciz_html_widget_fit_content_unavailable)
     }
 
     /**
@@ -5963,14 +5890,10 @@ class DikcizHomeActivity : Activity() {
             DikcizGraphSessionHooks.notifyUnknownStart()
         }
         if (!started) {
-            Toast.makeText(
-                this,
-                getString(
+            DikcizMessages.show(this, getString(
                     R.string.dikciz_shortcut_tile_fallback,
                     widget.title,
-                ),
-                Toast.LENGTH_SHORT,
-            ).show()
+                ))
             launchExplicitComponent(component)
         }
     }
@@ -8242,7 +8165,7 @@ class DikcizHomeActivity : Activity() {
     ): Boolean {
         if (isSafeMode) {
             dikcizLogger.warn(EVENT_SAFE_MODE_MUTATION_REJECTED)
-            Toast.makeText(this, R.string.dikciz_safe_mode_message, Toast.LENGTH_LONG).show()
+            DikcizMessages.show(this, R.string.dikciz_safe_mode_message, long = true)
             return false
         }
         val currentConfiguration = homeConfiguration ?: return false
@@ -8283,11 +8206,7 @@ class DikcizHomeActivity : Activity() {
                             FIELD_ERROR_CLASS to exception::class.java.simpleName,
                             FIELD_ERROR_SUMMARY to exception.message.orEmpty(),
                         ))
-                        Toast.makeText(
-                this,
-                DikcizUserErrors.message(exception, "Saving the selected page failed"),
-                Toast.LENGTH_LONG,
-            ).show()
+                        DikcizMessages.show(this, DikcizUserErrors.message(exception, "Saving the selected page failed"), long = true)
                         scheduleConfigurationReload()
                     },
                 )
@@ -8489,7 +8408,7 @@ class DikcizHomeActivity : Activity() {
                 EVENT_APP_SHORTCUT_REJECTED,
                 mapOf(FIELD_REASON to REASON_EMPTY_APP_LABEL),
             )
-            Toast.makeText(this, R.string.dikciz_app_shortcut_rejected, Toast.LENGTH_LONG).show()
+            DikcizMessages.show(this, R.string.dikciz_app_shortcut_rejected, long = true)
             return false
         }
         val widgetID = newWidgetIDOrShowError(title) ?: return false
@@ -8524,7 +8443,7 @@ class DikcizHomeActivity : Activity() {
             EVENT_APP_SHORTCUT_REJECTED,
             mapOf(FIELD_REASON to REASON_COMPONENT_TOO_LONG),
         )
-        Toast.makeText(this, R.string.dikciz_app_shortcut_rejected, Toast.LENGTH_LONG).show()
+        DikcizMessages.show(this, R.string.dikciz_app_shortcut_rejected, long = true)
         return null
     }
 
@@ -8548,11 +8467,7 @@ class DikcizHomeActivity : Activity() {
                 )
                 false
             } catch (exception: DikcizAutomationRequestException) {
-                Toast.makeText(
-                    this,
-                    DikcizUserErrors.message(exception, "Blocked by policy"),
-                    Toast.LENGTH_SHORT,
-                ).show()
+                DikcizMessages.show(this, DikcizUserErrors.message(exception, "Blocked by policy"))
                 true
             }
             if (!policyDenied) {
@@ -8590,16 +8505,9 @@ class DikcizHomeActivity : Activity() {
                         }
                         closeAppDrawer()
                     }
-                    "unsupported" -> Toast.makeText(
-                        this,
-                        "File results are informational; open via " +
-                            "a file manager",
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                    else -> Toast.makeText(
-                        this, "Search result unavailable",
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    "unsupported" -> DikcizMessages.show(this, "File results are informational; open via " +
+                            "a file manager")
+                    else -> DikcizMessages.show(this, "Search result unavailable")
                 }
             }
         }
@@ -8860,7 +8768,7 @@ class DikcizHomeActivity : Activity() {
         if (launchIntent != null) {
             startActivity(launchIntent)
         } else {
-            Toast.makeText(this, R.string.dikciz_assistant_not_installed, Toast.LENGTH_SHORT).show()
+            DikcizMessages.show(this, R.string.dikciz_assistant_not_installed)
             openAppDrawer(DRAWER_SOURCE_CONTROL)
         }
     }
@@ -9063,13 +8971,9 @@ class DikcizHomeActivity : Activity() {
                                     runCatching {
                                         startActivity(intent)
                                     }.onFailure { exception ->
-                                        Toast.makeText(
-                                            this,
-                                            DikcizUserErrors.message(
+                                        DikcizMessages.show(this, DikcizUserErrors.message(
                                                 exception, "Opening settings failed",
-                                            ),
-                                            Toast.LENGTH_LONG,
-                                        ).show()
+                                            ), long = true)
                                     }
                                 } ?: showDockEditSheet(index)
                         }
@@ -9096,9 +9000,7 @@ class DikcizHomeActivity : Activity() {
                     onLongPressed = { showDockEditSheet(index) },
                 ) {
                     if (!selectPage(pageId)) {
-                        Toast.makeText(
-                            this, "Page not found: $pageId", Toast.LENGTH_SHORT,
-                        ).show()
+                        DikcizMessages.show(this, "Page not found: $pageId")
                     }
                 }
             }
@@ -9147,11 +9049,7 @@ class DikcizHomeActivity : Activity() {
      */
     private fun onConnectivityTileTapped() {
         if (!connectivityFlipInFlight.compareAndSet(false, true)) {
-            Toast.makeText(
-                this,
-                "Connectivity flip already in progress",
-                Toast.LENGTH_SHORT,
-            ).show()
+            DikcizMessages.show(this, "Connectivity flip already in progress")
             return
         }
         val queued = runCatching {
@@ -9163,9 +9061,7 @@ class DikcizHomeActivity : Activity() {
                 }
                 runOnUiThread {
                     connectivityFlipInFlight.set(false)
-                    Toast.makeText(
-                        this, outcome, Toast.LENGTH_LONG,
-                    ).show()
+                    DikcizMessages.show(this, outcome, long = true)
                     renderedChromeShortcuts = null
                     renderedChromeShowLabels = null
                     configureLauncherControl()
@@ -9174,11 +9070,7 @@ class DikcizHomeActivity : Activity() {
         }
         if (queued.isFailure) {
             connectivityFlipInFlight.set(false)
-            Toast.makeText(
-                this,
-                "Connectivity flip could not start",
-                Toast.LENGTH_SHORT,
-            ).show()
+            DikcizMessages.show(this, "Connectivity flip could not start")
         }
     }
 
@@ -9206,7 +9098,7 @@ class DikcizHomeActivity : Activity() {
         val state = controller.state(toggle)
         fun apply() {
             val outcome = controller.toggle(toggle)
-            Toast.makeText(this, outcome, Toast.LENGTH_SHORT).show()
+            DikcizMessages.show(this, outcome)
             renderedChromeShortcuts = null
             renderedChromeShowLabels = null
             configureLauncherControl()
@@ -9236,9 +9128,7 @@ class DikcizHomeActivity : Activity() {
                     controlPlaneHealTimes.clear()
                     controlPlaneDegradedNotified = false
                     val outcome = controller.restartMcpListeners()
-                    Toast.makeText(
-                        this, outcome, Toast.LENGTH_SHORT,
-                    ).show()
+                    DikcizMessages.show(this, outcome)
                     renderedChromeShortcuts = null
                     renderedChromeShowLabels = null
                     configureLauncherControl()
@@ -9285,9 +9175,7 @@ class DikcizHomeActivity : Activity() {
             )
         }
         if (!updated) {
-            Toast.makeText(
-                this, "Could not save dock", Toast.LENGTH_SHORT,
-            ).show()
+            DikcizMessages.show(this, "Could not save dock")
         }
         renderedChromeShortcuts = null
         renderedChromeShowLabels = null
@@ -11113,11 +11001,7 @@ class DikcizHomeActivity : Activity() {
                     executionId = gestureExecutionId,
                 )
             } catch (exception: DikcizAutomationRequestException) {
-                Toast.makeText(
-                    this,
-                    DikcizUserErrors.message(exception, "Blocked by policy"),
-                    Toast.LENGTH_SHORT,
-                ).show()
+                DikcizMessages.show(this, DikcizUserErrors.message(exception, "Blocked by policy"))
                 return
             }
         }
@@ -11146,10 +11030,7 @@ class DikcizHomeActivity : Activity() {
                 )
                 runCatching { profileSwitchAutomation(command) }
                     .onFailure {
-                        Toast.makeText(
-                            this, "Profile unavailable",
-                            Toast.LENGTH_SHORT,
-                        ).show()
+                        DikcizMessages.show(this, "Profile unavailable")
                     }
             }
             DikcizGestureActionKind.LaunchApp -> {
@@ -11158,10 +11039,7 @@ class DikcizHomeActivity : Activity() {
                 if (component.packageName in
                     configuration.frecency.hiddenPackages
                 ) {
-                    Toast.makeText(
-                        this, R.string.dikciz_unavailable_app,
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    DikcizMessages.show(this, R.string.dikciz_unavailable_app)
                     return
                 }
                 launchExplicitComponent(component)
@@ -11186,12 +11064,8 @@ class DikcizHomeActivity : Activity() {
                         applicationContext, source, gesture, mapping,
                     )
                 ) {
-                    Toast.makeText(
-                        this,
-                        "Do Not Disturb gesture not activated; " +
-                            "re-save it as owner",
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    DikcizMessages.show(this, "Do Not Disturb gesture not activated; " +
+                            "re-save it as owner")
                     return
                 }
                 val result = DikcizDnd.toggle(applicationContext)
@@ -11202,15 +11076,12 @@ class DikcizHomeActivity : Activity() {
                         "Grant Do Not Disturb access in Settings first"
                     else -> "Do Not Disturb unavailable"
                 }
-                Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+                DikcizMessages.show(this, message)
             }
             DikcizGestureActionKind.ActivateContextMode -> {
                 // Context modes were removed in 0.53; a legacy
                 // mapping parses but is inert.
-                Toast.makeText(
-                    this, "Context modes were removed",
-                    Toast.LENGTH_SHORT,
-                ).show()
+                DikcizMessages.show(this, "Context modes were removed")
             }
         }
     }
@@ -11490,15 +11361,11 @@ class DikcizHomeActivity : Activity() {
                 refreshAppGroupTile(tile)
             }
         }
-        Toast.makeText(
-            this,
-            getString(
+        DikcizMessages.show(this, getString(
                 if (hidden) R.string.dikciz_app_hidden
                 else R.string.dikciz_app_unhidden,
                 application.label,
-            ),
-            Toast.LENGTH_SHORT,
-        ).show()
+            ))
     }
 
     /**
@@ -11521,9 +11388,7 @@ class DikcizHomeActivity : Activity() {
                 installed = true,
             )
             if (refusal != null) {
-                Toast.makeText(
-                    this, refusal, Toast.LENGTH_LONG,
-                ).show()
+                DikcizMessages.show(this, refusal, long = true)
                 return
             }
         }
@@ -11548,15 +11413,11 @@ class DikcizHomeActivity : Activity() {
         if (appDrawer.isOpen) closeAppDrawer()
         configureLauncherControl()
         refreshDock(userInitiated = true)
-        Toast.makeText(
-            this,
-            getString(
+        DikcizMessages.show(this, getString(
                 if (archived) R.string.dikciz_app_archived
                 else R.string.dikciz_app_unarchived,
                 application.label,
-            ),
-            Toast.LENGTH_LONG,
-        ).show()
+            ), long = true)
     }
 
     /**
@@ -11630,13 +11491,9 @@ class DikcizHomeActivity : Activity() {
             tile,
         )
         if (inserted) {
-            Toast.makeText(
-                this,
-                getString(
+            DikcizMessages.show(this, getString(
                     R.string.dikciz_shortcut_tile_added, title,
-                ),
-                Toast.LENGTH_SHORT,
-            ).show()
+                ))
         }
     }
 
@@ -11706,7 +11563,7 @@ class DikcizHomeActivity : Activity() {
     ): Boolean {
         val result = appActionRunner.run(action, application)
         if (action !in setOf(DikcizAppActionType.Launch, DikcizAppActionType.AppInfo) || !result.isSuccessful) {
-            Toast.makeText(this, appActionOutcomeMessage(result, application), Toast.LENGTH_LONG).show()
+            DikcizMessages.show(this, appActionOutcomeMessage(result, application), long = true)
         }
         if (action == DikcizAppActionType.Launch && result.isSuccessful) {
             closeAppDrawer()
@@ -11804,7 +11661,7 @@ class DikcizHomeActivity : Activity() {
     internal fun applyControlPortsChange(summary: TextView) {
         summary.text = controlPortsSummary(controlPorts.status())
         summary.contentDescription = summary.text
-        Toast.makeText(this, R.string.dikciz_control_ports_saved, Toast.LENGTH_SHORT).show()
+        DikcizMessages.show(this, R.string.dikciz_control_ports_saved)
         scheduleControlConfigurationRefresh()
     }
 
@@ -12043,7 +11900,7 @@ class DikcizHomeActivity : Activity() {
         } else {
             getString(R.string.dikciz_settings_grid_saved)
         }
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        DikcizMessages.show(this, message)
         return true
     }
 
@@ -12096,17 +11953,9 @@ class DikcizHomeActivity : Activity() {
                 ),
             )
         } catch (exception: DikcizUndoException) {
-            Toast.makeText(
-                this,
-                DikcizUserErrors.message(exception, "Reset failed"),
-                Toast.LENGTH_LONG,
-            ).show()
+            DikcizMessages.show(this, DikcizUserErrors.message(exception, "Reset failed"), long = true)
         } catch (exception: HomeConfigException) {
-            Toast.makeText(
-                this,
-                DikcizUserErrors.message(exception, "Reset failed"),
-                Toast.LENGTH_LONG,
-            ).show()
+            DikcizMessages.show(this, DikcizUserErrors.message(exception, "Reset failed"), long = true)
         }
     }
 
@@ -12320,7 +12169,7 @@ class DikcizHomeActivity : Activity() {
                     FIELD_WIDGET_ID to widget.id,
                 ),
             )
-            Toast.makeText(this, R.string.dikciz_unavailable_widget, Toast.LENGTH_SHORT).show()
+            DikcizMessages.show(this, R.string.dikciz_unavailable_widget)
             return
         }
         pendingProviderReconfiguration = widget
@@ -12373,7 +12222,7 @@ class DikcizHomeActivity : Activity() {
                 FIELD_WIDGET_ID to widget.id,
             ),
         )
-        Toast.makeText(this, R.string.dikciz_unavailable_widget, Toast.LENGTH_SHORT).show()
+        DikcizMessages.show(this, R.string.dikciz_unavailable_widget)
     }
 
     internal fun dialogTitleText(dialog: AlertDialog): String? =
@@ -12645,7 +12494,7 @@ class DikcizHomeActivity : Activity() {
                 EVENT_HTML_WIDGET_LIBRARY_REJECTED,
                 mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
             )
-            Toast.makeText(this, R.string.dikciz_html_widget_library_unavailable, Toast.LENGTH_LONG).show()
+            DikcizMessages.show(this, R.string.dikciz_html_widget_library_unavailable, long = true)
             emptyList()
         }
     }
@@ -12750,14 +12599,14 @@ class DikcizHomeActivity : Activity() {
                     FIELD_WIDGET_PACKAGE_ID to packageID,
                 ),
             )
-            Toast.makeText(this, R.string.dikciz_html_widget_export_failed, Toast.LENGTH_LONG).show()
+            DikcizMessages.show(this, R.string.dikciz_html_widget_export_failed, long = true)
             return
         }
         dikcizLogger.info(
             EVENT_HTML_WIDGET_LIBRARY_SAVED,
             mapOf(FIELD_WIDGET_ID to widget.id, FIELD_WIDGET_PACKAGE_ID to packageID),
         )
-        Toast.makeText(this, R.string.dikciz_html_widget_exported, Toast.LENGTH_SHORT).show()
+        DikcizMessages.show(this, R.string.dikciz_html_widget_exported)
     }
 
     internal fun addSuggestionsWidget(target: WidgetInsertionTarget) {
@@ -12912,7 +12761,7 @@ class DikcizHomeActivity : Activity() {
                 EVENT_PAGE_DELETION_REJECTED,
                 mapOf(FIELD_REASON to REASON_LAST_PAGE),
             )
-            Toast.makeText(this, R.string.dikciz_last_page, Toast.LENGTH_SHORT).show()
+            DikcizMessages.show(this, R.string.dikciz_last_page)
             return
         }
         if (page.widgets.isNotEmpty()) {
@@ -12920,7 +12769,7 @@ class DikcizHomeActivity : Activity() {
                 EVENT_PAGE_DELETION_REJECTED,
                 mapOf(FIELD_REASON to REASON_PAGE_NOT_EMPTY),
             )
-            Toast.makeText(this, R.string.dikciz_page_not_empty, Toast.LENGTH_SHORT).show()
+            DikcizMessages.show(this, R.string.dikciz_page_not_empty)
             return
         }
         // P1.5 RB5: unplaced quarantined widgets on this page are
@@ -13346,7 +13195,7 @@ class DikcizHomeActivity : Activity() {
     ): Boolean {
         if (isSafeMode) {
             dikcizLogger.warn(EVENT_SAFE_MODE_MUTATION_REJECTED)
-            Toast.makeText(this, R.string.dikciz_safe_mode_message, Toast.LENGTH_LONG).show()
+            DikcizMessages.show(this, R.string.dikciz_safe_mode_message, long = true)
             return false
         }
         if (lastGoodFallbackActive) {
@@ -13355,11 +13204,7 @@ class DikcizHomeActivity : Activity() {
             // The store gate is the backstop for paths that skip
             // this helper.
             dikcizLogger.warn(EVENT_LAST_GOOD_MUTATION_REJECTED)
-            Toast.makeText(
-                this,
-                R.string.dikciz_last_good_read_only,
-                Toast.LENGTH_LONG,
-            ).show()
+            DikcizMessages.show(this, R.string.dikciz_last_good_read_only, long = true)
             return false
         }
         var currentConfiguration = homeConfiguration ?: return false
@@ -13428,11 +13273,7 @@ class DikcizHomeActivity : Activity() {
                 }
                 return false
             }
-            Toast.makeText(
-                this,
-                DikcizUserErrors.message(exception, "Undo failed"),
-                Toast.LENGTH_LONG,
-            ).show()
+            DikcizMessages.show(this, DikcizUserErrors.message(exception, "Undo failed"), long = true)
             return false
         } catch (exception: HomeConfigException) {
             dikcizLogger.error(
@@ -13442,11 +13283,7 @@ class DikcizHomeActivity : Activity() {
                     FIELD_ERROR_SUMMARY to exception.message.orEmpty(),
                 ),
             )
-            Toast.makeText(
-                this,
-                DikcizUserErrors.message(exception, "Undo failed"),
-                Toast.LENGTH_LONG,
-            ).show()
+            DikcizMessages.show(this, DikcizUserErrors.message(exception, "Undo failed"), long = true)
             return false
         }
         cleanupRemovedProviderWidgets(currentConfiguration, updatedConfiguration)
@@ -13614,13 +13451,9 @@ class DikcizHomeActivity : Activity() {
                                 DikcizCalendarChip.viewIntent(event),
                             )
                         }.onFailure { exception ->
-                            Toast.makeText(
-                                this,
-                                DikcizUserErrors.message(
+                            DikcizMessages.show(this, DikcizUserErrors.message(
                                     exception, "Opening calendar failed",
-                                ),
-                                Toast.LENGTH_LONG,
-                            ).show()
+                                ), long = true)
                         }
                     }
                 }
@@ -13677,11 +13510,7 @@ class DikcizHomeActivity : Activity() {
                     FIELD_ERROR_SUMMARY to exception.message.orEmpty(),
                 ),
             )
-            Toast.makeText(
-                this,
-                DikcizUserErrors.message(exception, "Opening storage settings failed"),
-                Toast.LENGTH_LONG,
-            ).show()
+            DikcizMessages.show(this, DikcizUserErrors.message(exception, "Opening storage settings failed"), long = true)
         }
     }
 
@@ -13765,7 +13594,7 @@ class DikcizHomeActivity : Activity() {
             EVENT_WIDGET_ID_GENERATION_REJECTED,
             mapOf(FIELD_REASON to REASON_WIDGET_ID_CAPACITY),
         )
-        Toast.makeText(this, R.string.dikciz_widget_id_unavailable, Toast.LENGTH_LONG).show()
+        DikcizMessages.show(this, R.string.dikciz_widget_id_unavailable, long = true)
         return null
     }
 

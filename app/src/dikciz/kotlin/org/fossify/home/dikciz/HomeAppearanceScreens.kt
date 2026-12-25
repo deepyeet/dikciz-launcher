@@ -73,7 +73,7 @@ internal fun DikcizHomeActivity.showThemePicker(
             EVENT_THEME_CATALOGUE_LOAD_FAILED,
             mapOf(FIELD_ERROR_CLASS to exception::class.java.simpleName),
         )
-        Toast.makeText(this, R.string.dikciz_theme_catalogue_unavailable, Toast.LENGTH_LONG).show()
+        DikcizMessages.show(this, R.string.dikciz_theme_catalogue_unavailable, long = true)
         return
     }
     val themeState = configuration.themeState(catalog)
@@ -155,11 +155,7 @@ internal fun DikcizHomeActivity.saveSettingsPages(
     if (blank != null) {
         blank.error = getString(R.string.dikciz_page_title_blank)
         blank.requestFocus()
-        Toast.makeText(
-            this,
-            R.string.dikciz_page_title_blank,
-            Toast.LENGTH_LONG,
-        ).show()
+        DikcizMessages.show(this, R.string.dikciz_page_title_blank, long = true)
         return false
     }
     val titles = titleInputs.mapValues { (_, input) -> input.text.toString().trim() }
@@ -200,7 +196,7 @@ internal fun DikcizHomeActivity.saveSettingsGrid(gridInputs: Map<DikcizGridSetti
             )
             input.error = message
             input.requestFocus()
-            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+            DikcizMessages.show(this, message, long = true)
             return
         }
         input.error = null

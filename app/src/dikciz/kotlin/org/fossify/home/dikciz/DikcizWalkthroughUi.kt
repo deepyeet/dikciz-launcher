@@ -207,11 +207,7 @@ private fun DikcizHomeActivity.applyWalkthroughTransition(
         runCatching {
             homeConfigStore.writeFreshStarterIfAbsent()
         }.onFailure {
-            Toast.makeText(
-                this,
-                R.string.dikciz_p4_walkthrough_starter_failed,
-                Toast.LENGTH_LONG,
-            ).show()
+            DikcizMessages.show(this, R.string.dikciz_p4_walkthrough_starter_failed, long = true)
         }
     }
     DikcizWalkthroughStore.persistProgress(this, transition.next)
@@ -319,12 +315,8 @@ private fun DikcizHomeActivity.renderWalkthrough(
                             WalkthroughEvent.AdoptGrantedValid,
                         )
                     } else {
-                        Toast.makeText(
-                            this,
-                            R.string
-                                .dikciz_p4_walkthrough_adopt_missing,
-                            Toast.LENGTH_LONG,
-                        ).show()
+                        DikcizMessages.show(this, R.string
+                                .dikciz_p4_walkthrough_adopt_missing, long = true)
                         walkthroughEvent(
                             state,
                             WalkthroughEvent
@@ -480,12 +472,8 @@ private fun DikcizHomeActivity.renderWalkthroughRestore(
                         state, WalkthroughEvent.RestoreDone,
                     )
                 } else {
-                    Toast.makeText(
-                        this,
-                        R.string
-                            .dikciz_p4_walkthrough_restore_failed,
-                        Toast.LENGTH_LONG,
-                    ).show()
+                    DikcizMessages.show(this, R.string
+                            .dikciz_p4_walkthrough_restore_failed, long = true)
                     walkthroughEvent(
                         state, WalkthroughEvent.RestoreFailed,
                     )

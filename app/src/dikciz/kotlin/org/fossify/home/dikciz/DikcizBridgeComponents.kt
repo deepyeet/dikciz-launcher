@@ -357,11 +357,7 @@ internal class DikcizShareActivity : Activity() {
                                 finish()
                             } else {
                                 isEnabled = true
-                                Toast.makeText(
-                                    this@DikcizShareActivity,
-                                    "Routing failed; item kept in inbox",
-                                    Toast.LENGTH_LONG,
-                                ).show()
+                                DikcizMessages.show(this@DikcizShareActivity, "Routing failed; item kept in inbox", long = true)
                             }
                         }
                     }.apply { isDaemon = true }.start()
@@ -383,7 +379,7 @@ internal class DikcizShareActivity : Activity() {
     }
 
     private fun finishWithToast(message: String) {
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        DikcizMessages.show(this, message, long = true)
         finish()
     }
 }
@@ -570,15 +566,11 @@ internal class DikcizAskMuseReceiver : BroadcastReceiver() {
                         requireBridge = true, actor = actor,
                     )
                 }.isSuccess
-                Toast.makeText(
-                    context,
-                    if (opened) {
+                DikcizMessages.show(context, if (opened) {
                         "Sent to Muse"
                     } else {
                         "Muse bridge is off or Muse is unavailable"
-                    },
-                    Toast.LENGTH_SHORT,
-                ).show()
+                    })
                 // Refresh so the reply field clears for the next ask.
                 if (opened) DikcizAskMuse.post(context)
             }
@@ -631,11 +623,7 @@ internal class DikcizDictationActivity : Activity() {
                 .isNotEmpty()
         }.getOrDefault(false)
         if (!available) {
-            Toast.makeText(
-                this,
-                "No speech recognizer on this device; opening Muse",
-                Toast.LENGTH_LONG,
-            ).show()
+            DikcizMessages.show(this, "No speech recognizer on this device; opening Muse", long = true)
             openMuseFallback()
             finish()
             return
@@ -679,11 +667,7 @@ internal class DikcizDictationActivity : Activity() {
             )
         }.isSuccess
         if (!opened) {
-            Toast.makeText(
-                this,
-                "Muse bridge is off or Muse is unavailable",
-                Toast.LENGTH_LONG,
-            ).show()
+            DikcizMessages.show(this, "Muse bridge is off or Muse is unavailable", long = true)
         }
         finish()
     }

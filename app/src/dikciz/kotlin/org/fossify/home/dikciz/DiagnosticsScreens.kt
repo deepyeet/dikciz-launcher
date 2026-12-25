@@ -41,7 +41,7 @@ internal fun DikcizHomeActivity.showLifecycleSettings(settingsBack: SettingsBack
     val policy = state.optJSONObject("tokenPolicy") ?: JSONObject()
     val health = state.optJSONObject("health") ?: JSONObject()
     fun toast(message: String) {
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        DikcizMessages.show(this, message, long = true)
     }
     fun update(patch: JSONObject) {
         runCatching {
@@ -361,11 +361,7 @@ internal fun DikcizHomeActivity.showDiagnosticsSettings(
                     }
             }
             clipboard?.setPrimaryClip(clip)
-            Toast.makeText(
-                this@showDiagnosticsSettings,
-                R.string.dikciz_diagnostics_copied,
-                Toast.LENGTH_SHORT,
-            ).show()
+            DikcizMessages.show(this@showDiagnosticsSettings, R.string.dikciz_diagnostics_copied)
         }
         registerAutomationView("diagnostics:copy", this)
     }

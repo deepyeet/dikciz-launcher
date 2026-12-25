@@ -126,11 +126,7 @@ internal fun DikcizHomeActivity.policyDialogButton(
                 // the phone, so automation, keyboard and
                 // accessibility activation cannot confirm a
                 // security change. Arming is unchanged.
-                Toast.makeText(
-                    this@policyDialogButton,
-                    R.string.dikciz_real_touch_required,
-                    Toast.LENGTH_LONG,
-                ).show()
+                DikcizMessages.show(this@policyDialogButton, R.string.dikciz_real_touch_required, long = true)
                 announceForAccessibility(
                     getString(R.string.dikciz_real_touch_required),
                 )
@@ -182,11 +178,7 @@ internal fun DikcizHomeActivity.showPolicySettings(focusConfirmationId: String? 
                                 DikcizActor.ownerUi("policy"),
                             )
                         }.onFailure { exception ->
-                            Toast.makeText(
-                                this@showPolicySettings,
-                                DikcizUserErrors.message(exception, "Policy confirmation failed"),
-                                Toast.LENGTH_SHORT,
-                            ).show()
+                            DikcizMessages.show(this@showPolicySettings, DikcizUserErrors.message(exception, "Policy confirmation failed"))
                         }
                         showPolicySettings(settingsBack = SettingsBack.Keep)
                     },
@@ -206,11 +198,7 @@ internal fun DikcizHomeActivity.showPolicySettings(focusConfirmationId: String? 
                                 DikcizActor.ownerUi("policy"),
                             )
                         }.onFailure { exception ->
-                            Toast.makeText(
-                                this@showPolicySettings,
-                                DikcizUserErrors.message(exception, "Policy confirmation failed"),
-                                Toast.LENGTH_SHORT,
-                            ).show()
+                            DikcizMessages.show(this@showPolicySettings, DikcizUserErrors.message(exception, "Policy confirmation failed"))
                         }
                         showPolicySettings(settingsBack = SettingsBack.Keep)
                     },
@@ -246,11 +234,7 @@ internal fun DikcizHomeActivity.showPolicySettings(focusConfirmationId: String? 
                         DikcizActor.ownerUi("policy"),
                     )
                 }.onFailure { exception ->
-                    Toast.makeText(
-                        this@showPolicySettings,
-                        DikcizUserErrors.message(exception, "Policy update failed"),
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    DikcizMessages.show(this@showPolicySettings, DikcizUserErrors.message(exception, "Policy update failed"))
                 }
                 showPolicySettings(settingsBack = SettingsBack.Keep)
             },
@@ -481,11 +465,7 @@ internal fun DikcizHomeActivity.showRemoteAccessAuthSettings(settingsBack: Setti
                 authEnabled.isEnabled = updatedStatus.configured && updatedStatus.valid
                 authEnabled.isChecked = updatedStatus.enabled
                 clearButton.isEnabled = updatedStatus.configured
-                Toast.makeText(
-                    this@showRemoteAccessAuthSettings,
-                    R.string.dikciz_remote_auth_password_saved,
-                    Toast.LENGTH_SHORT,
-                ).show()
+                DikcizMessages.show(this@showRemoteAccessAuthSettings, R.string.dikciz_remote_auth_password_saved)
             } catch (_: DikcizRemoteAccessAuthException) {
                 passwordInput.error = getString(R.string.dikciz_remote_auth_password_invalid)
             } finally {
@@ -510,17 +490,9 @@ internal fun DikcizHomeActivity.showRemoteAccessAuthSettings(settingsBack: Setti
                 authEnabled.isEnabled = updatedStatus.configured && updatedStatus.valid
                 authEnabled.isChecked = updatedStatus.enabled
                 clearButton.isEnabled = updatedStatus.configured
-                Toast.makeText(
-                    this@showRemoteAccessAuthSettings,
-                    R.string.dikciz_remote_auth_password_cleared,
-                    Toast.LENGTH_SHORT,
-                ).show()
+                DikcizMessages.show(this@showRemoteAccessAuthSettings, R.string.dikciz_remote_auth_password_cleared)
             } catch (exception: DikcizRemoteAccessAuthException) {
-                Toast.makeText(
-                    this@showRemoteAccessAuthSettings,
-                    exception.message ?: getString(R.string.dikciz_remote_auth_record_error),
-                    Toast.LENGTH_SHORT,
-                ).show()
+                DikcizMessages.show(this@showRemoteAccessAuthSettings, exception.message ?: getString(R.string.dikciz_remote_auth_record_error))
             }
         }
     }
@@ -565,11 +537,7 @@ internal fun DikcizHomeActivity.showRemoteAccessAuthSettings(settingsBack: Setti
             summary.contentDescription = summary.text
         } catch (exception: DikcizRemoteAccessAuthException) {
             authEnabled.isChecked = !enabled
-            Toast.makeText(
-                this@showRemoteAccessAuthSettings,
-                exception.message ?: getString(R.string.dikciz_remote_auth_record_error),
-                Toast.LENGTH_SHORT,
-            ).show()
+            DikcizMessages.show(this@showRemoteAccessAuthSettings, exception.message ?: getString(R.string.dikciz_remote_auth_record_error))
         }
     }
     dialog = DikcizDialogs.builder(this)
@@ -653,11 +621,7 @@ internal fun DikcizHomeActivity.showTsnetSettings(settingsBack: SettingsBack = S
         }
         val authStatus = remoteAccessAuth.status()
         if (!(authStatus.enabled && authStatus.valid)) {
-            Toast.makeText(
-                this@showTsnetSettings,
-                R.string.dikciz_tsnet_requires_auth,
-                Toast.LENGTH_LONG,
-            ).show()
+            DikcizMessages.show(this@showTsnetSettings, R.string.dikciz_tsnet_requires_auth, long = true)
             return@policyDialogButton
         }
         DikcizTsnetNode.saveConfig(
@@ -748,11 +712,7 @@ internal fun DikcizHomeActivity.showControlPortsSettings(settingsBack: SettingsB
             try {
                 controlPorts.setKeepaliveEnabled(isChecked)
             } catch (_: DikcizControlPortsException) {
-                Toast.makeText(
-                    this@showControlPortsSettings,
-                    R.string.dikciz_control_ports_record_error,
-                    Toast.LENGTH_SHORT,
-                ).show()
+                DikcizMessages.show(this@showControlPortsSettings, R.string.dikciz_control_ports_record_error)
                 this.isChecked = controlPorts.status().keepaliveEnabled
                 return@setOnCheckedChangeListener
             }
@@ -816,11 +776,7 @@ internal fun DikcizHomeActivity.showControlPortsSettings(settingsBack: SettingsB
             try {
                 controlPorts.resetFromPhone()
             } catch (_: DikcizControlPortsException) {
-                Toast.makeText(
-                    this@showControlPortsSettings,
-                    R.string.dikciz_control_ports_record_error,
-                    Toast.LENGTH_SHORT,
-                ).show()
+                DikcizMessages.show(this@showControlPortsSettings, R.string.dikciz_control_ports_record_error)
                 return@setOnClickListener
             }
             val defaults = controlPorts.status()

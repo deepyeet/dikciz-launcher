@@ -190,12 +190,8 @@ internal object DikcizActivationPrompt {
                                 .onFailure { exception ->
                                     postToMain(
                                         Runnable {
-                                            Toast.makeText(
-                                                activity,
-                                                exception.message
-                                                    ?: "Activation could not be saved",
-                                                Toast.LENGTH_LONG,
-                                            ).show()
+                                            DikcizMessages.show(activity, exception.message
+                                                    ?: "Activation could not be saved", long = true)
                                         },
                                     )
                                 }

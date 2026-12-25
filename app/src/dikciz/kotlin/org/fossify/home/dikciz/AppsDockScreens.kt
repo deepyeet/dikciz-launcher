@@ -285,11 +285,7 @@ internal fun DikcizHomeActivity.showDockModePicker(settingsBack: SettingsBack = 
                     }
                 }
                 if (!saved) {
-                    Toast.makeText(
-                        this@showDockModePicker,
-                        R.string.dikciz_settings_dock_mode_failed,
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    DikcizMessages.show(this@showDockModePicker, R.string.dikciz_settings_dock_mode_failed)
                     return@setOnClickListener
                 }
                 refreshDock(userInitiated = true)
@@ -390,12 +386,8 @@ internal fun DikcizHomeActivity.showHomeReturnPicker(
                     }
                 }
                 if (!saved) {
-                    Toast.makeText(
-                        this@showHomeReturnPicker,
-                        R.string
-                            .dikciz_settings_home_return_failed,
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    DikcizMessages.show(this@showHomeReturnPicker, R.string
+                            .dikciz_settings_home_return_failed)
                     return@setOnClickListener
                 }
                 if (!popSettingsBack()) dialog.dismiss()

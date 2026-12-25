@@ -71,14 +71,10 @@ internal fun DikcizHomeActivity.appMenuController(): AppActionSheetController {
                     // session, never link across one.
                     DikcizGraphSessionHooks.notifyUnknownStart()
                 } else {
-                    Toast.makeText(
-                        this@appMenuController,
-                        getString(
+                    DikcizMessages.show(this@appMenuController, getString(
                             R.string.dikciz_app_action_outcome_target_unavailable,
                             shortcut.label,
-                        ),
-                        Toast.LENGTH_LONG,
-                    ).show()
+                        ), long = true)
                 }
             }
 
@@ -575,15 +571,11 @@ internal fun DikcizHomeActivity.layoutMutationBlocked(pageID: String?): Boolean 
     window.decorView.performHapticFeedback(
         HapticFeedbackConstants.LONG_PRESS,
     )
-    Toast.makeText(
-        this,
-        if (isSafeMode) {
+    DikcizMessages.show(this, if (isSafeMode) {
             R.string.frecency_app_menu_safe_mode
         } else {
             R.string.frecency_app_menu_page_locked
-        },
-        Toast.LENGTH_SHORT,
-    ).show()
+        })
     return true
 }
 
@@ -610,14 +602,10 @@ internal fun DikcizHomeActivity.launchWorkAppFromUI(
             graphKey = target.serializedKey(),
         )
     } else {
-        Toast.makeText(
-            this,
-            getString(
+        DikcizMessages.show(this, getString(
                 R.string.dikciz_app_action_outcome_target_unavailable,
                 label,
-            ),
-            Toast.LENGTH_LONG,
-        ).show()
+            ), long = true)
     }
     return launched
 }

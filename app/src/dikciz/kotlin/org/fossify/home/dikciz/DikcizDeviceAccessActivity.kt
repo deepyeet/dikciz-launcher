@@ -258,7 +258,7 @@ internal class DikcizDeviceAccessActivity : Activity() {
             put(FIELD_REQUIREMENT, requirement.persistedValue)
             exception?.let { put(FIELD_ERROR_CLASS, it.javaClass.simpleName) }
         })
-        Toast.makeText(this, R.string.dikciz_device_access_request_unavailable, Toast.LENGTH_LONG).show()
+        DikcizMessages.show(this, R.string.dikciz_device_access_request_unavailable, long = true)
         renderAccess()
     }
 

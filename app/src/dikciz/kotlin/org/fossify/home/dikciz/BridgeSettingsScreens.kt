@@ -47,9 +47,7 @@ internal fun DikcizHomeActivity.runBridgeTest(row: DikcizBridgeUx.Row) {
                     JSONObject().put("action", "launch"),
                 )
             }
-            Toast.makeText(
-                this,
-                DikcizBridgeUx.testResultText(
+            DikcizMessages.show(this, DikcizBridgeUx.testResultText(
                     row.test.action,
                     result.getOrNull(),
                     result.exceptionOrNull()?.let {
@@ -57,9 +55,7 @@ internal fun DikcizHomeActivity.runBridgeTest(row: DikcizBridgeUx.Row) {
                             it, "Muse could not be opened",
                         )
                     },
-                ),
-                Toast.LENGTH_LONG,
-            ).show()
+                ), long = true)
         }
         DikcizBridgeUx.TestAction.TermuxEcho -> {
             showBridgesSettings(
@@ -952,16 +948,12 @@ internal fun DikcizHomeActivity.showPrivilegedSettings(settingsBack: SettingsBac
         ) {
             val requested = DikcizShizukuClient
                 .requestPermission(applicationContext)
-            Toast.makeText(
-                this@showPrivilegedSettings,
-                if (requested) {
+            DikcizMessages.show(this@showPrivilegedSettings, if (requested) {
                     "Grant Frecency access in the Shizuku prompt"
                 } else {
                     DikcizShizukuClient
                         .status(applicationContext).detail
-                },
-                Toast.LENGTH_LONG,
-            ).show()
+                }, long = true)
         })
         addView(policyDialogButton(
             "Open Shizuku manager",
@@ -974,18 +966,10 @@ internal fun DikcizHomeActivity.showPrivilegedSettings(settingsBack: SettingsBac
             if (intent != null) {
                 runCatching { startActivity(intent) }
                     .onFailure {
-                        Toast.makeText(
-                            this@showPrivilegedSettings,
-                            "Shizuku manager could not be opened",
-                            Toast.LENGTH_LONG,
-                        ).show()
+                        DikcizMessages.show(this@showPrivilegedSettings, "Shizuku manager could not be opened", long = true)
                     }
             } else {
-                Toast.makeText(
-                    this@showPrivilegedSettings,
-                    "Shizuku is not installed",
-                    Toast.LENGTH_LONG,
-                ).show()
+                DikcizMessages.show(this@showPrivilegedSettings, "Shizuku is not installed", long = true)
             }
         })
         addView(policyDialogButton(
@@ -1342,15 +1326,11 @@ internal fun DikcizHomeActivity.showDataSurfaceSettings(settingsBack: SettingsBa
                         if (!enrolled) {
                             enrolDomainReading(uxDomain)
                         }
-                        Toast.makeText(
-                            this@showDataSurfaceSettings,
-                            DikcizPermissionUx.statusLine(
+                        DikcizMessages.show(this@showDataSurfaceSettings, DikcizPermissionUx.statusLine(
                                 uxDomain,
                                 enrolled = true,
                                 state = grantState,
-                            ),
-                            Toast.LENGTH_LONG,
-                        ).show()
+                            ), long = true)
                         openAutomationAppSettings()
                     }
                     DikcizPermissionUx.Action.Request ->
@@ -1517,11 +1497,7 @@ internal fun DikcizHomeActivity.showDataSurfaceSettings(settingsBack: SettingsBa
                     DikcizActor.ownerUi("dataSurface"),
                 )
             }.onFailure { exception ->
-                Toast.makeText(
-                    this@showDataSurfaceSettings,
-                    DikcizUserErrors.message(exception, "File index rebuild failed"),
-                    Toast.LENGTH_LONG,
-                ).show()
+                DikcizMessages.show(this@showDataSurfaceSettings, DikcizUserErrors.message(exception, "File index rebuild failed"), long = true)
             }
             showDataSurfaceSettings(settingsBack = SettingsBack.Keep)
         })

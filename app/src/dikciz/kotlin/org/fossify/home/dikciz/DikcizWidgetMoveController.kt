@@ -685,11 +685,7 @@ internal fun DikcizHomeActivity.finishWidgetMove(activeMove: ActiveWidgetMove) {
         source.locked || dragState.isWidgetDropPending
     ) {
         if (lastGoodFallbackActive) {
-            Toast.makeText(
-                this,
-                R.string.dikciz_last_good_read_only,
-                Toast.LENGTH_LONG,
-            ).show()
+            DikcizMessages.show(this, R.string.dikciz_last_good_read_only, long = true)
         }
         endHomeMoveSession()
         return
@@ -801,11 +797,7 @@ internal fun DikcizHomeActivity.finishWidgetMove(activeMove: ActiveWidgetMove) {
                         .translationX(activeMove.initialTranslationX)
                         .translationY(activeMove.initialTranslationY)
                         .setDuration(WIDGET_FEEDBACK_DURATION_MILLISECONDS).start()
-                    Toast.makeText(
-            this,
-            DikcizUserErrors.message(exception, "Moving the widget failed"),
-            Toast.LENGTH_LONG,
-        ).show()
+                    DikcizMessages.show(this, DikcizUserErrors.message(exception, "Moving the widget failed"), long = true)
                 },
             )
         }

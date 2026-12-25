@@ -1302,11 +1302,7 @@ internal fun DikcizHomeActivity.createSettingsSwitchRow(
                 reverting = true
                 switch.isChecked = !isChecked
                 reverting = false
-                Toast.makeText(
-                    this@createSettingsSwitchRow,
-                    R.string.dikciz_settings_switch_failed,
-                    Toast.LENGTH_SHORT,
-                ).show()
+                DikcizMessages.show(this@createSettingsSwitchRow, R.string.dikciz_settings_switch_failed)
             }
         }
     }
@@ -1715,7 +1711,7 @@ internal fun DikcizHomeActivity.showFullDeviceAccessRequestUnavailable(
             exception?.let { value -> put(FIELD_ERROR_CLASS, value::class.java.simpleName) }
         },
     )
-    Toast.makeText(this, R.string.dikciz_device_access_request_unavailable, Toast.LENGTH_LONG).show()
+    DikcizMessages.show(this, R.string.dikciz_device_access_request_unavailable, long = true)
     showFullDeviceAccessSetup()
 }
 
@@ -2283,7 +2279,7 @@ internal fun DikcizHomeActivity.showAppGroupDialog(
                 }
             }
             if (components.isEmpty() || components.size > AppGroupLimits.MAXIMUM_COMPONENTS) {
-                Toast.makeText(this, R.string.dikciz_app_group_rejected, Toast.LENGTH_LONG).show()
+                DikcizMessages.show(this, R.string.dikciz_app_group_rejected, long = true)
                 return@setOnClickListener
             }
             if (existingWidget == null) {
@@ -3016,7 +3012,7 @@ internal fun DikcizHomeActivity.showEditHtmlWidgetDialog(pageID: String, widget:
 }
 
 internal fun DikcizHomeActivity.showGridFailureMessage(failure: DikcizGridFailure) {
-    Toast.makeText(this, gridFailureMessageResourceID(failure), Toast.LENGTH_LONG).show()
+    DikcizMessages.show(this, gridFailureMessageResourceID(failure), long = true)
 }
 
 internal fun DikcizHomeActivity.showStorageAccessRequirement() {
@@ -3176,9 +3172,5 @@ internal fun DikcizHomeActivity.copyConfigurationErrorDiagnostics(
         }
     }
     clipboard?.setPrimaryClip(clip)
-    Toast.makeText(
-        this,
-        R.string.dikciz_diagnostics_copied,
-        Toast.LENGTH_SHORT,
-    ).show()
+    DikcizMessages.show(this, R.string.dikciz_diagnostics_copied)
 }

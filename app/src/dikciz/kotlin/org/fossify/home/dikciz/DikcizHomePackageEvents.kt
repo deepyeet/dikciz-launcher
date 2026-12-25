@@ -541,7 +541,7 @@ internal fun DikcizHomeActivity.launchExplicitComponent(
                     storedComponent.packageName,
             ),
         )
-        Toast.makeText(this, R.string.dikciz_unavailable_app, Toast.LENGTH_SHORT).show()
+        DikcizMessages.show(this, R.string.dikciz_unavailable_app)
         return false
     }
     try {
@@ -574,7 +574,7 @@ internal fun DikcizHomeActivity.launchExplicitComponent(
                 FIELD_ERROR_SUMMARY to exception.message.orEmpty(),
             ),
         )
-        Toast.makeText(this, R.string.dikciz_unavailable_app, Toast.LENGTH_SHORT).show()
+        DikcizMessages.show(this, R.string.dikciz_unavailable_app)
         return false
     } catch (exception: SecurityException) {
         // Exported=false launcher activity: the explicit
@@ -613,7 +613,7 @@ internal fun DikcizHomeActivity.launchExplicitComponent(
                 FIELD_COMPONENT_PACKAGE to component.packageName,
             ),
         )
-        Toast.makeText(this, R.string.dikciz_unavailable_app, Toast.LENGTH_SHORT).show()
+        DikcizMessages.show(this, R.string.dikciz_unavailable_app)
         return false
     }
 }
