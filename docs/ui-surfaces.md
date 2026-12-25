@@ -1,0 +1,26 @@
+# UI surfaces map (PL-0.8)
+
+Surface → file → polish unit that owns it. Paths are relative to
+`app/src/dikciz/kotlin/org/fossify/home/dikciz/` unless noted.
+Scenes are the PL-0.3 goldens in `app/src/testDikciz/goldens/`.
+
+| Surface | File(s) today | Scenes | Unit |
+|---|---|---|---|
+| Kit (colours, type, sizes, motion, parts, overlay) | `DikcizDialogs.kt`, `DikcizUiStyle.kt`, `DikcizTheme.kt`, `LauncherDesignTokens.kt`, `res/values/colors.xml` | 43, 44 | PL-1 |
+| Hold menu | `AppActionMenuModel.kt`, `AppAnchoredPopupView.kt`, `AppMenuHost.kt`, `AppFrecencyMoreSheet.kt`, `DikcizDragController.kt` | 10–16 | PL-2 |
+| Icons and labels | `DikcizAppIcon.kt`, `DikcizAppIconCache.kt`, `DikcizTheme.kt` | 01–08, 17–26 | PL-3 |
+| App list and search | `DikcizAppDrawerView.kt`, `DikcizSearchProviders.kt`, `DikcizGestures.kt` | 17–23, 40 | PL-4 |
+| Home pages | `DikcizHomeActivity.kt` (14,790 lines at 0.114.0; only shrinks) | 01–09 | PL-5 |
+| Taskbar and shortcut row | `DikcizDockView.kt`, `DikcizChrome.kt`, `AppsDockScreens.kt` | 07, 08 | PL-5 |
+| Frequent and suggestions | `DikcizFrequentSurface.kt`, `DikcizFrequentRanker.kt` | 24, 26 | PL-5 |
+| Dragging, folders, widgets | `DikcizDragController.kt`, `DikcizDragSession.kt`, `DikcizCategoriesWidgetView.kt`, `DikcizWidgetPickerCatalogue.kt` | 25, 27–32 | PL-6 |
+| Settings | `FrecencySettingsHost.kt`, `SettingsRegistry.kt`, `*Screens.kt`, `DikcizSettingsDialogs.kt` | 33–38 | PL-7 |
+| First start and backup | `DikcizWalkthroughUi.kt`, `DikcizWalkthroughMachine.kt`, `DikcizBackups.kt`, `DikcizBackupRestore.kt`, `DikcizBackupSettings.kt` | 39–42 | PL-8 |
+| Notification dots, pinning, wallpaper, gestures | `DikcizGestures.kt`, `DikcizHomeGestureDetector.kt` | 01, 33 | PL-9 |
+| Picture tests and checker | `app/src/testDikciz/kotlin/.../ui/UiStage.kt`, `UiAudit.kt`, `ui/scenes/` | all | PL-0 |
+| Emulator flows | `scripts/ui-emulator.sh` | — | PL-0.5 |
+
+Invariants P-1..P-13 live in the polish plan section 1.10.
+Tool-list capture from 0.114.0 is owed after the owner installs
+it (Gate 0); the expected discovery delta is recorded in
+`EXPECTED-DISCOVERY-DELTA.md`.
