@@ -421,6 +421,7 @@ internal class HomeConfigStore(
             searchProviders = bundledConfiguration.searchProviders,
             profiles = bundledConfiguration.profiles,
             categories = bundledConfiguration.categories,
+            appearance = bundledConfiguration.appearance,
             pages = bundledConfiguration.pages,
             quarantinedPages = emptyList(),
             quarantinedNamespaces = emptyList(),
@@ -1571,6 +1572,7 @@ internal class HomeConfigStore(
                     DikcizSearchProvidersCodec.SEARCH_PROVIDERS_KEY,
                     DikcizProfilesCodec.PROFILES_KEY,
                     DikcizCategoriesCodec.CATEGORIES_KEY,
+                    DikcizAppearanceCodec.APPEARANCE_KEY,
                 ),
                 LAUNCHER_NAMESPACE_KEY,
             ),
@@ -1582,6 +1584,9 @@ internal class HomeConfigStore(
             ),
             profiles = DikcizProfilesCodec.parseOptional(launcher, LAUNCHER_NAMESPACE_KEY),
             categories = DikcizCategoriesCodec.parseOptional(
+                launcher, LAUNCHER_NAMESPACE_KEY,
+            ),
+            appearance = DikcizAppearanceCodec.parseOptional(
                 launcher, LAUNCHER_NAMESPACE_KEY,
             ),
             launcherBackground = DikcizLauncherBackgroundCodec.parseOptional(
@@ -2345,6 +2350,10 @@ internal class HomeConfigStore(
             configuration.categories,
             "$LAUNCHER_NAMESPACE_KEY.${DikcizCategoriesCodec.CATEGORIES_KEY}",
         )
+        DikcizAppearanceCodec.validate(
+            configuration.appearance,
+            "$LAUNCHER_NAMESPACE_KEY.${DikcizAppearanceCodec.APPEARANCE_KEY}",
+        )
         DikcizProfilesCodec.validateAgainstPages(
             configuration.profiles,
             configuration.pages.map(HomePage::id).toSet() +
@@ -2782,6 +2791,17 @@ internal class HomeConfigStore(
                             },
                         )
                     }
+                    // Appearance keys exist only when changed
+                    // (plan 1.9); a default appearance writes
+                    // no namespace at all.
+                    if (!configuration.appearance.isDefault) {
+                        put(
+                            DikcizAppearanceCodec.APPEARANCE_KEY,
+                            with(DikcizAppearanceCodec) {
+                                configuration.appearance.toJson()
+                            },
+                        )
+                    }
                 },
             )
         }
@@ -2843,6 +2863,17 @@ internal class HomeConfigStore(
                             DikcizCategoriesCodec.CATEGORIES_KEY,
                             with(DikcizCategoriesCodec) {
                                 configuration.categories.toJson()
+                            },
+                        )
+                    }
+                    // Appearance keys exist only when changed
+                    // (plan 1.9); a default appearance writes
+                    // no namespace at all.
+                    if (!configuration.appearance.isDefault) {
+                        put(
+                            DikcizAppearanceCodec.APPEARANCE_KEY,
+                            with(DikcizAppearanceCodec) {
+                                configuration.appearance.toJson()
                             },
                         )
                     }
@@ -4194,6 +4225,20 @@ internal class HomeConfigStore(
             },
             { expandedLauncher.remove(DikcizCategoriesCodec.CATEGORIES_KEY) },
         )
+        launcherNamespace(
+            DikcizAppearanceCodec.APPEARANCE_KEY,
+            DikcizAppearanceConfiguration(),
+            {
+                DikcizAppearanceCodec.validate(
+                    DikcizAppearanceCodec.parseOptional(
+                        launcher,
+                        LAUNCHER_NAMESPACE_KEY,
+                    ),
+                    "$LAUNCHER_NAMESPACE_KEY.${DikcizAppearanceCodec.APPEARANCE_KEY}",
+                )
+            },
+            { expandedLauncher.remove(DikcizAppearanceCodec.APPEARANCE_KEY) },
+        )
         if (home.has(DikcizLauncherBackgroundCodec.BACKGROUND_KEY)) {
             try {
                 DikcizLauncherBackgroundCodec.parseOptional(
@@ -4314,6 +4359,8 @@ internal class HomeConfigStore(
             configuration.profiles
         NamespaceParent.LAUNCHER to DikcizCategoriesCodec.CATEGORIES_KEY ->
             configuration.categories
+        NamespaceParent.LAUNCHER to DikcizAppearanceCodec.APPEARANCE_KEY ->
+            configuration.appearance
         NamespaceParent.HOME to DikcizLauncherBackgroundCodec.BACKGROUND_KEY ->
             configuration.launcherBackground
         NamespaceParent.HOME to DikcizStyleCodec.STYLE_DEFAULTS_KEY ->

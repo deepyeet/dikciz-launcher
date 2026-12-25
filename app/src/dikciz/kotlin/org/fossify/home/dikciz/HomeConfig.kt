@@ -31,6 +31,11 @@ internal data class HomeConfiguration(
     // DikcizCategories.
     val categories: DikcizCategoriesConfiguration =
         DikcizCategoriesConfiguration(),
+    // PL-1.1/1.3 appearance (launcher.appearance): absent
+    // namespace is the default; keys serialize only when
+    // changed so untouched configs stay byte-identical.
+    val appearance: DikcizAppearanceConfiguration =
+        DikcizAppearanceConfiguration(),
     // P1.5 quarantine tiers (spec v2.1 Decision 1). Empty/null on a
     // clean load; the clean expanded document never contains these.
     val quarantinedPages: List<QuarantinedPage> = emptyList(),

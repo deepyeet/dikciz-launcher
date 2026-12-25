@@ -600,3 +600,42 @@ private fun materialYouPaletteApi31(
         ),
     )
 }
+
+/**
+ * PL-1.1 theme mapping: a theme supplies a neutral and an
+ * accent seed, not single colours. Bundled themes map to
+ * their named palettes; a theme file with its own colours
+ * keeps them for the Home background and widget style, and
+ * the other roles come from its background (neutral seed)
+ * and border (accent seed) at the fixed role tones, so a
+ * failing pair moves in lightness until it passes. The
+ * file is not rewritten.
+ */
+internal fun DikcizTheme.backgroundArgb(): Int? =
+    launcherBackground.color.let { color ->
+        runCatching {
+            DikcizThemeContrast.parseHexColor(color)
+        }.getOrNull()
+    }
+
+internal fun DikcizTheme.uiPalette(dark: Boolean): org.fossify.home.dikciz.ui.UiPalette =
+    when (id) {
+        "warm-paper" -> org.fossify.home.dikciz.ui.UiPalette.warmPaper(dark)
+        "slate" -> org.fossify.home.dikciz.ui.UiPalette.slate(dark)
+        "oled-black" -> org.fossify.home.dikciz.ui.UiPalette.oled()
+        "high-contrast" ->
+            org.fossify.home.dikciz.ui.UiPalette.highContrast(dark)
+        DikcizDynamicThemes.MATERIAL_YOU_ID,
+        DikcizDynamicThemes.SYSTEM_ID,
+        "dikciz-dark", "light" ->
+            org.fossify.home.dikciz.ui.UiPalette.default(dark)
+        else -> org.fossify.home.dikciz.ui.UiPalette.fromSeeds(
+            neutralSeed = backgroundArgb() ?: 0xFF6B6B73.toInt(),
+            accentSeed = widgetStyle.border?.color?.let { color ->
+                runCatching {
+                    DikcizThemeContrast.parseHexColor(color)
+                }.getOrNull()
+            } ?: 0xFFF8BD3C.toInt(),
+            dark = dark,
+        )
+    }
