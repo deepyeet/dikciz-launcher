@@ -327,7 +327,7 @@ class DikcizP4FullTest {
         }
         val topBar = source("DikcizTopSearchBar.kt")
         assertTrue(topBar.contains("setHintTextColor"))
-        assertTrue(topBar.contains("setBackgroundColor"))
+        assertTrue(topBar.contains("uiSearchFieldDrawable(fill = surface)"))
     }
 
     @Test

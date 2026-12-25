@@ -63,6 +63,7 @@ import org.fossify.home.dikciz.ui.applyUiType
 import org.fossify.home.dikciz.ui.uiDp
 import org.fossify.home.dikciz.ui.uiIconButtonDrawable
 import org.fossify.home.dikciz.ui.uiSearchFieldDrawable
+import org.fossify.home.dikciz.ui.uiSectionHeading
 import org.fossify.home.dikciz.ui.uiTypeReservePx
 
 /** How the list arrives: at once, by the tap movement, or under a finger. */
@@ -213,7 +214,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
      */
     val suggestionStrip = DikcizSuggestionStripView(context).apply {
         id = R.id.dikciz_drawer_suggestions
-    }.styled { recolorText(it.onSurface) }
+    }.styled { recolorText(it.onSurface, it.onSurfaceMuted) }
 
     private var suggestionsLockedForOpen: Boolean = false
     private var pendingSuggestionEntries: List<DikcizSuggestionStripView.Entry>? = null
@@ -414,13 +415,18 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             isHorizontalScrollBarEnabled = false
             visibility = View.GONE
             addView(scopesChipsRow)
+            bleedToScreenEdge()
         }
         rebuildChips()
         paletteStyles.add { rebuildChips() }
 
-        suggestedHeading = TextView(context).apply {
-            text = context.getString(R.string.dikciz_drawer_suggested_heading)
-        }.styled { applyUiType(UiTypeRole.Reason, color = it.onSurfaceMuted) }
+        // A6: the same heading as the letters below.
+        suggestedHeading = uiSectionHeading(
+            context,
+            context.getString(R.string.dikciz_drawer_suggested_heading),
+        ).apply {
+            setPadding(0, 0, 0, 0)
+        }.styled { applyUiType(UiTypeRole.Section, color = it.accent) }
 
         suggestedContainer = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -431,7 +437,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { topMargin = uiDp(4) },
+                ).apply { topMargin = uiDp(SUGGESTED_STRIP_TOP_MARGIN_DP) },
             )
         }
 
@@ -545,18 +551,25 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 HorizontalScrollView(context).apply {
                     isHorizontalScrollBarEnabled = false
                     addView(primaryChipsRow)
+                    bleedToScreenEdge()
                 },
                 LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { topMargin = uiDp(CHIPS_TOP_MARGIN_DP) },
+                ).apply {
+                    topMargin = uiDp(CHIPS_TOP_MARGIN_DP)
+                    marginEnd = -uiDp(CONTENT_PADDING_DP)
+                },
             )
             addView(
                 scopesChipsScroll,
                 LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { topMargin = uiDp(4) },
+                ).apply {
+                    topMargin = uiDp(4)
+                    marginEnd = -uiDp(CONTENT_PADDING_DP)
+                },
             )
             addView(
                 suggestedContainer,
@@ -1172,14 +1185,9 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     }
 
     private fun effectiveLayout(isSearching: Boolean): DrawerEffectiveLayout {
-        val density = resources.displayMetrics.density.takeIf { it > 0f } ?: 1f
-        val widthPx = width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
-        val screenWidthDp = (widthPx / density).toInt()
-        val usableWidthDp = (screenWidthDp - DrawerLayoutSpec.BROWSE_HORIZONTAL_INSET_DP)
-            .coerceAtLeast(DrawerLayoutSpec.MIN_GRID_CELL_DP * DrawerLayoutSpec.MIN_GRID_COLUMNS)
         return DrawerLayoutSpec.resolve(
             preference = drawerConfig.layout,
-            availableWidthDp = usableWidthDp,
+            availableWidthDp = usableGridWidthDp(),
             fontScale = resources.configuration.fontScale,
             isSearching = isSearching,
         )
@@ -1237,6 +1245,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             letterBar.setLetters(letters)
             val lane = if (letters.size >= 2) LETTER_BAR_LANE_DP else 0
             recyclerView.setPaddingRelative(0, 0, uiDp(CONTENT_PADDING_DP + lane), 0)
+            alignSuggestions(lane)
             items = browseItems
         }
 
@@ -1258,16 +1267,15 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
 
         val appCount = querySession.visibleApps.size
         val providerCount = querySession.displayedProviders.size
+        // Automation keeps the full total; people see apps (N1).
         val resultCount = appCount + providerCount
         countView.text = resources.getQuantityString(
-            if (providerCount == 0) {
-                R.plurals.dikciz_app_drawer_count
-            } else {
-                R.plurals.dikciz_app_drawer_result_count
-            },
-            resultCount,
-            resultCount,
+            R.plurals.dikciz_app_drawer_count,
+            appCount,
+            appCount,
         )
+        countView.visibility =
+            if (isSearching && appCount == 0) View.INVISIBLE else View.VISIBLE
         clearSearchButton.visibility = if (query.isEmpty()) View.GONE else View.VISIBLE
         emptyStateView.text = if (isSearching) {
             context.getString(R.string.dikciz_drawer_no_app_matches, query.trim())
@@ -1276,6 +1284,26 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         }
         emptyStateView.contentDescription = emptyStateView.text
         onResultsRendered?.invoke(resultCount)
+    }
+
+    /** A6: Suggested sits on the grid's columns and end lane. */
+    private fun alignSuggestions(laneDp: Int) {
+        suggestionStrip.columns = DrawerLayoutSpec.gridColumns(
+            usableGridWidthDp(),
+            resources.configuration.fontScale,
+        )
+        val params = suggestionStrip.layoutParams as LinearLayout.LayoutParams
+        if (params.marginEnd != uiDp(laneDp)) {
+            params.marginEnd = uiDp(laneDp)
+            suggestionStrip.layoutParams = params
+        }
+    }
+
+    private fun usableGridWidthDp(): Int {
+        val density = resources.displayMetrics.density.takeIf { it > 0f } ?: 1f
+        val widthPx = width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+        return ((widthPx / density).toInt() - DrawerLayoutSpec.BROWSE_HORIZONTAL_INSET_DP)
+            .coerceAtLeast(DrawerLayoutSpec.MIN_GRID_CELL_DP * DrawerLayoutSpec.MIN_GRID_COLUMNS)
     }
 
     private fun updateSuggestedVisibility() {
@@ -1294,17 +1322,9 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     private fun reservedSuggestedHeightPx(): Int {
         val density = resources.displayMetrics.density
         val fontScale = resources.configuration.fontScale
-        val headingPx = uiTypeReservePx(UiTypeRole.Reason, 1, density, fontScale)
-        val geometry = DikcizAppCellGeometry.compute(
-            tokens = LauncherDesignTokens.metrics(LauncherSurface.FrequentWidget),
-            fontScale = fontScale,
-            density = density,
-            columns = 1,
-            widthPx = uiDp(SUGGESTED_CELL_WIDTH_DP),
-            showMetadata = true,
-            labelLines = LauncherDesignTokens.labelLines,
-        )
-        return headingPx + uiDp(12) + geometry.cellHeightPx
+        val headingPx = uiTypeReservePx(UiTypeRole.Section, 1, density, fontScale)
+        return headingPx + uiDp(SUGGESTED_STRIP_TOP_MARGIN_DP) +
+            suggestionStrip.cellHeightPx()
     }
 
     private fun chipName(): String? = when (val chip = selectedChip) {
@@ -1578,6 +1598,12 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         }
     }
 
+    /** N2: a chip is cut by the screen, never by an inner margin. */
+    private fun HorizontalScrollView.bleedToScreenEdge() {
+        setPaddingRelative(0, 0, uiDp(CONTENT_PADDING_DP), 0)
+        clipToPadding = false
+    }
+
     private fun ImageButton.applyIconRoles(palette: UiPalette) {
         background = uiIconButtonDrawable()
         imageTintList = ColorStateList.valueOf(palette.onSurface)
@@ -1613,6 +1639,6 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         const val SEARCH_HORIZONTAL_PADDING_DP = 12
         const val SEARCH_ICON_GAP_DP = 10
         const val SEARCH_ICON_SIZE_DP = 20
-        const val SUGGESTED_CELL_WIDTH_DP = 84
+        const val SUGGESTED_STRIP_TOP_MARGIN_DP = 4
     }
 }

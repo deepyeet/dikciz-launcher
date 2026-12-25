@@ -82,7 +82,8 @@ internal fun View.uiPanelBackgroundDrawable(): Drawable {
     val palette = UiTheme.current
     val inset = uiDp(12)
     return InsetDrawable(
-        roleShape(palette.surface, 20, palette.outline),
+        // A2: a card on the wallpaper has a quiet 1dp edge.
+        roleShape(palette.surface, UiSize.CORNER_MENU_DP, palette.divider),
         inset,
         inset,
         inset,
@@ -90,10 +91,13 @@ internal fun View.uiPanelBackgroundDrawable(): Drawable {
     )
 }
 
-internal fun View.uiSearchFieldDrawable(): Drawable {
-    val palette = UiTheme.current
-    return roleShape(palette.surface, 14, palette.outline)
-}
+/**
+ * A3: the one search field shape. The corner is half the
+ * height (GradientDrawable clamps the large radius).
+ */
+internal fun View.uiSearchFieldDrawable(
+    fill: Int = UiTheme.current.surface,
+): Drawable = roleShape(fill, UiSize.CORNER_FULL_DP, UiTheme.current.outline)
 
 internal fun View.uiEmptyStateDrawable(): Drawable {
     val palette = UiTheme.current
@@ -110,11 +114,13 @@ internal fun View.uiControlPillDrawable(): Drawable {
     return StateListDrawable().apply {
         addState(
             intArrayOf(android.R.attr.state_focused),
-            roleShape(palette.surface, 20, palette.accent, 2),
+            roleShape(palette.surfaceRaised, 20, palette.accent, 2),
         )
+        // A5: a plain action is the taskbar material; an
+        // outline means a choice that is off.
         addState(
             intArrayOf(),
-            roleShape(palette.surface, 20, palette.outline),
+            roleShape(palette.surfaceRaised, 20, palette.divider),
         )
     }
 }

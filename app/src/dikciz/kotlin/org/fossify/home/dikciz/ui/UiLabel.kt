@@ -41,6 +41,23 @@ internal object UiLabelFit {
 }
 
 /**
+ * PL-3.5/A1: the shadow half of the text-on-wallpaper pair.
+ * The colour half is [UiPalette.onWallpaper].
+ */
+internal fun TextView.uiWallpaperShadow(onWallpaper: Boolean = true) {
+    if (onWallpaper) {
+        setShadowLayer(
+            uiDp(2).toFloat(),
+            0f,
+            uiDp(1).toFloat(),
+            UiTheme.current.wallpaperShadow,
+        )
+    } else {
+        setShadowLayer(0f, 0f, 0f, 0)
+    }
+}
+
+/**
  * Every app name (plan 1.7/1.8). The full name is always the
  * content description, so cut text is one hold / TalkBack
  * stop away (P-9). Height reserves the lines the surface
@@ -54,7 +71,9 @@ internal class UiLabel(context: Context) : TextView(context) {
         private set
 
     init {
-        gravity = Gravity.CENTER
+        // A4: the name sits right under its icon; a spare
+        // reserved line stays below it.
+        gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
         includeFontPadding = false
     }
 
@@ -73,16 +92,7 @@ internal class UiLabel(context: Context) : TextView(context) {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, labelSizeSp)
         setTextColor(color)
         applyUiWeight(UiTypeRole.Label.weight, typeface)
-        if (shadow) {
-            setShadowLayer(
-                uiDp(2).toFloat(),
-                0f,
-                uiDp(1).toFloat(),
-                UiTheme.current.wallpaperShadow,
-            )
-        } else {
-            setShadowLayer(0f, 0f, 0f, 0)
-        }
+        uiWallpaperShadow(shadow)
         requestLayout()
     }
 

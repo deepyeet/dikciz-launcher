@@ -15,11 +15,13 @@ import org.fossify.home.dikciz.home.PageOverviewView
 import org.fossify.home.dikciz.home.WidgetLoadingShapeView
 import org.fossify.home.dikciz.ui.UiSize
 import org.fossify.home.dikciz.ui.UiStageTest
+import org.fossify.home.dikciz.ui.scenes.UiKitScenes
 import org.fossify.home.dikciz.ui.UiTheme
 import org.fossify.home.dikciz.ui.UiTypeRole
 import org.fossify.home.dikciz.ui.applyUiType
 import org.fossify.home.dikciz.ui.uiDp
 import org.json.JSONObject
+import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -102,8 +104,29 @@ class Pl5OverviewStatesGridPictureTest : UiStageTest() {
         )
     }
 
+    /** The palette is a global: leave it dark for other tests. */
+    @After
+    fun restoreDefault() = UiKitScenes.restorePalette()
+
     @Test
-    fun pageOverviewPicture() {
+    fun pageOverviewPicture() = pageOverview("63-page-overview")
+
+    @Test
+    fun pageOverviewLightPicture() {
+        UiKitScenes.installPalette(dark = false)
+        pageOverview("63-page-overview-light")
+    }
+
+    @Test
+    fun homeStatesPicture() = homeStates("64-home-states")
+
+    @Test
+    fun homeStatesLightPicture() {
+        UiKitScenes.installPalette(dark = false)
+        homeStates("64-home-states-light")
+    }
+
+    private fun pageOverview(golden: String) {
         val noop = object : PageOverviewCallbacks {
             override fun onGoToPage(page: HomePage) = Unit
             override fun onAddPageAt(column: Int, row: Int) = Unit
@@ -125,11 +148,10 @@ class Pl5OverviewStatesGridPictureTest : UiStageTest() {
         ).apply {
             setBackgroundColor(UiTheme.current.surfaceRaised)
         }
-        capture("63-page-overview", view, widthDp = 412, heightDp = 620)
+        capture(golden, view, widthDp = 412, heightDp = 620)
     }
 
-    @Test
-    fun homeStatesPicture() {
+    private fun homeStates(golden: String) {
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(UiTheme.current.background)
@@ -186,7 +208,7 @@ class Pl5OverviewStatesGridPictureTest : UiStageTest() {
                 context.uiDp(92),
             ).apply { topMargin = context.uiDp(12) },
         )
-        capture("64-home-states", root, widthDp = 412, heightDp = 520)
+        capture(golden, root, widthDp = 412, heightDp = 520)
     }
 
     @Test

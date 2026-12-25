@@ -16,6 +16,8 @@ internal object UiSize {
     const val CORNER_CARD_DP = 16
     const val CORNER_MENU_DP = 24
     const val CORNER_DIALOG_DP = 28
+    /** Larger than any half height: a full (pill) corner. */
+    const val CORNER_FULL_DP = 999
     const val ELEVATION_CARD_DP = 0
     const val ELEVATION_CHIP_DRAG_DP = 2
     const val ELEVATION_MENU_DP = 6

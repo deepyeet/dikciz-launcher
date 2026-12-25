@@ -14,7 +14,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 
 /**
- * PL-0.3: 44 "before" scenes (plan section 5.1). Every scene is
+ * PL-0.3: 41 catalogue scenes (plan section 5.1). Every scene is
  * captured as a golden and audited; findings must be a subset
  * of the shrink-only baseline. Record mode
  * (-Pdikciz.ui.record=true) re-records goldens and baseline.
@@ -23,9 +23,9 @@ import org.robolectric.Shadows
 class UiScenesTest : UiStageTest() {
 
     @Test
-    fun fortyFourScenesExist() {
-        assertEquals(44, UiScenes.names.size)
-        assertEquals(44, UiScenes.names.distinct().size)
+    fun fortyOneScenesExist() {
+        assertEquals(41, UiScenes.names.size)
+        assertEquals(41, UiScenes.names.distinct().size)
     }
 
     @Test
@@ -47,6 +47,8 @@ class UiScenesTest : UiStageTest() {
                 findings += "$name|${finding.key()}"
             }
             capture(name, view, widthDp, heightDp)
+            // A real Home leaves its theme and icons behind.
+            UiHomeScenes.reset()
         }
         val baselineFile = File("src/testDikciz/resources/ui-audit-baseline-v1.json")
         if (uiRecordMode()) {

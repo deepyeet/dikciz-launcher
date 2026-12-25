@@ -95,7 +95,8 @@ internal class DrawerLetterBar(context: Context) : View(context) {
                 index == 0 ||
                 index == letters.lastIndex ||
                 index == activeIndex ||
-                index % stride == 0
+                // N3: a stride letter too near the last is left out.
+                (index % stride == 0 && letters.lastIndex - index >= stride)
             if (!drawThis) return@forEachIndexed
             val centerY = topPad + slotHeight * (index + 0.5f)
             textPaint.color = if (index == activeIndex) {

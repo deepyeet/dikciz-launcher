@@ -138,14 +138,18 @@ internal class UiState(context: Context) : LinearLayout(context) {
         buttonLabel: CharSequence? = null,
         loading: Boolean = false,
         onButton: (() -> Unit)? = null,
+        onWallpaper: Boolean = false,
     ): UiState {
         removeAllViews()
         val palette = UiTheme.current
+        // A1: with no card behind it, the wallpaper pair.
+        val ink =
+            if (onWallpaper) palette.onWallpaper else palette.onSurfaceMuted
         if (icon != null) {
             addView(
                 icon.imageView(
                     context,
-                    tint = palette.onSurfaceMuted,
+                    tint = ink,
                     sizeDp = UiSize.ICON_SMALL_DP,
                 ),
             )
@@ -169,7 +173,8 @@ internal class UiState(context: Context) : LinearLayout(context) {
         addView(TextView(context).apply {
             text = sentence
             gravity = Gravity.CENTER
-            applyUiType(UiTypeRole.Body, color = palette.onSurfaceMuted)
+            applyUiType(UiTypeRole.Body, color = ink)
+            uiWallpaperShadow(onWallpaper)
             maxLines = Int.MAX_VALUE
             ellipsize = null
             layoutParams = LayoutParams(

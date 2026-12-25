@@ -43,7 +43,6 @@ import org.fossify.home.dikciz.SuggestionsHomeWidget
 import org.fossify.home.dikciz.adjacentPage
 import org.fossify.home.dikciz.compactPageCoordinatesAfterDeletion
 import org.fossify.home.dikciz.overlayHostOrNull
-import org.fossify.home.dikciz.pageAddress
 import org.fossify.home.dikciz.pageDeletionAxis
 import org.fossify.home.dikciz.showCommandSheet
 import org.fossify.home.dikciz.showHtmlWidgetManager
@@ -320,6 +319,8 @@ internal object PageOverviewModel {
     }
 }
 
+private const val LOCK_MARK_DP = 12
+
 /**
  * Miniature drawing of one HomePage from its model (grid + widget cells).
  * Invented-safe: draws geometric cells from the page model, never real user icons.
@@ -340,6 +341,9 @@ internal class PageMiniPreviewView(
     private val cellPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val detailPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val diamondPath = Path()
+    private val lockMark by lazy {
+        context.getDrawable(UiIcon.Lock.drawableRes)?.mutate()
+    }
     private val rect = RectF()
     private val emptyDash by lazy {
         DashPathEffect(
@@ -447,13 +451,16 @@ internal class PageMiniPreviewView(
             canvas.drawPath(diamondPath, detailPaint)
         }
 
-        // Lock dot/badge at top-end when page is locked.
+        // Small lock at top-end when page is locked (N4).
         if (model.locked) {
-            val cx = width - uiDp(10).toFloat()
-            val cy = uiDp(9).toFloat()
-            val r = uiDp(3).toFloat()
-            detailPaint.color = palette.onSurfaceMuted
-            canvas.drawCircle(cx, cy, r, detailPaint)
+            val size = uiDp(LOCK_MARK_DP)
+            val left = width - uiDp(16)
+            val top = uiDp(3)
+            lockMark?.apply {
+                setTint(palette.onSurfaceMuted)
+                setBounds(left, top, left + size, top + size)
+                draw(canvas)
+            }
         }
     }
 
@@ -482,13 +489,13 @@ internal class PageMiniPreviewView(
                 val cx = rect.centerX()
                 val cy = rect.centerY()
                 val r = (minOf(rect.width(), rect.height()) * 0.34f).coerceAtLeast(uiDp(2).toFloat())
-                cellPaint.color = palette.accentContainer
+                cellPaint.color = palette.onSurfaceMuted
                 canvas.drawCircle(cx, cy, r, cellPaint)
             }
             is SuggestionsHomeWidget, is CategoriesHomeWidget -> {
                 cellPaint.color = palette.surfaceRaised
                 canvas.drawRoundRect(rect, radius, radius, cellPaint)
-                detailPaint.color = palette.accentContainer
+                detailPaint.color = palette.onSurfaceMuted
                 val dotCols = 4
                 val dotRows = if (rect.height() > uiDp(22)) 2 else 1
                 val stepX = rect.width() / (dotCols + 1)
@@ -543,7 +550,6 @@ internal class PageEdgeAddView(
             0f,
         )
     }
-    private var slotEnabled: Boolean = true
     private var dropHighlighted: Boolean = false
     private val iconView = UiIcon.Add.imageView(
         context,
@@ -573,10 +579,9 @@ internal class PageEdgeAddView(
         contentDesc: CharSequence,
         onClick: () -> Unit,
     ) {
-        slotEnabled = enabled
         val palette = UiTheme.current
         iconView.imageTintList = android.content.res.ColorStateList.valueOf(
-            if (enabled) palette.accent else palette.onSurfaceMuted,
+            palette.onSurfaceMuted,
         )
         alpha = if (enabled) 1f else DISABLED_ALPHA
         contentDescription = contentDesc
@@ -602,11 +607,9 @@ internal class PageEdgeAddView(
         val inset = stroke / 2f
         rect.set(inset, inset, width - inset, height - inset)
         borderPaint.strokeWidth = stroke
-        borderPaint.color = when {
-            dropHighlighted -> palette.accent
-            slotEnabled -> palette.outline
-            else -> palette.divider
-        }
+        // N4: the free slots are quieter than the pages.
+        borderPaint.color =
+            if (dropHighlighted) palette.accent else palette.divider
         borderPaint.pathEffect = if (dropHighlighted) null else dash
         canvas.drawRoundRect(
             rect,
@@ -918,7 +921,7 @@ internal class PageOverviewView(
             gravity = Gravity.CENTER
             applyUiType(
                 UiTypeRole.Label,
-                color = if (isChosen) palette.accent else palette.onSurface,
+                color = if (isChosen) palette.onAccentContainer else palette.onSurface,
             )
             isClickable = true
             isFocusable = true
@@ -1221,7 +1224,6 @@ internal class PageOverviewView(
         val isHome = chosen.id == configuration.homePageID
 
         val subtitleParts = buildList {
-            add(chosen.pageAddress())
             add(itemCountText(chosen))
             if (isHome) add(context.getString(R.string.dikciz_page_overview_home_tag))
             if (chosen.locked) add(context.getString(R.string.dikciz_page_overview_locked_tag))
@@ -1343,7 +1345,8 @@ internal class PageOverviewView(
         val base = context.getString(
             R.string.dikciz_page_overview_card_description,
             page.title,
-            page.pageAddress(),
+            page.position.column + 1,
+            page.position.row + 1,
             itemCountLabel,
         )
         return buildList {

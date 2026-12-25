@@ -1,6 +1,5 @@
 package org.fossify.home.dikciz
 
-import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -8,10 +7,12 @@ import org.fossify.home.dikciz.ui.UiFixtures
 import org.fossify.home.dikciz.ui.UiIcon
 import org.fossify.home.dikciz.ui.UiSize
 import org.fossify.home.dikciz.ui.UiStageTest
+import org.fossify.home.dikciz.ui.scenes.UiKitScenes
 import org.fossify.home.dikciz.ui.UiTheme
 import org.fossify.home.dikciz.ui.UiTypeRole
 import org.fossify.home.dikciz.ui.applyUiType
 import org.fossify.home.dikciz.ui.uiDp
+import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -46,8 +47,30 @@ class Pl5TaskbarChromeWidgetsPictureTest : UiStageTest() {
             )
         }
 
+    /** The palette is a global: leave it dark for other tests. */
+    @After
+    fun restoreDefault() = UiKitScenes.restorePalette()
+
     @Test
-    fun taskbarAndShortcutRowPicture() {
+    fun taskbarAndShortcutRowPicture() = taskbarAndShortcutRow("66-taskbar-and-shortcuts")
+
+    @Test
+    fun taskbarAndShortcutRowLightPicture() {
+        UiKitScenes.installPalette(dark = false)
+        taskbarAndShortcutRow("66-taskbar-and-shortcuts-light")
+    }
+
+    @Test
+    fun frequentAndCategoriesScene108Picture() =
+        frequentAndCategories("67-frequent-categories-108")
+
+    @Test
+    fun frequentAndCategoriesLightPicture() {
+        UiKitScenes.installPalette(dark = false)
+        frequentAndCategories("67-frequent-categories-108-light")
+    }
+
+    private fun taskbarAndShortcutRow(golden: String) {
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(UiTheme.current.background)
@@ -96,7 +119,7 @@ class Pl5TaskbarChromeWidgetsPictureTest : UiStageTest() {
         val shortcuts = listOf(
             DikcizLauncherControlView.Entry(
                 label = "Apps",
-                icon = chromeGlyphDrawable(context, UiIcon.Apps.drawableRes, glyphPx, UiTheme.current.accent),
+                icon = chromeGlyphDrawable(context, UiIcon.Apps.drawableRes, glyphPx, UiTheme.current.onSurface),
                 semanticID = "s0",
                 displayLabel = "Apps",
                 onSelected = {},
@@ -141,7 +164,6 @@ class Pl5TaskbarChromeWidgetsPictureTest : UiStageTest() {
         )
         root.addView(
             DikcizLauncherControlView(context).apply {
-                gravity = Gravity.START or Gravity.CENTER_VERTICAL
                 setEntries(shortcuts)
             },
             LinearLayout.LayoutParams(
@@ -149,11 +171,10 @@ class Pl5TaskbarChromeWidgetsPictureTest : UiStageTest() {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ),
         )
-        capture("66-taskbar-and-shortcuts", root, widthDp = 412, heightDp = 420)
+        capture(golden, root, widthDp = 412, heightDp = 420)
     }
 
-    @Test
-    fun frequentAndCategoriesScene108Picture() {
+    private fun frequentAndCategories(golden: String) {
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(UiTheme.current.background)
@@ -164,7 +185,6 @@ class Pl5TaskbarChromeWidgetsPictureTest : UiStageTest() {
             showWhyLabels = true
             showLabels = true
             gridLayout = true
-            textColorArgb = UiTheme.current.onSurface
             setEntries(
                 (0 until 8).map { i ->
                     DikcizSuggestionStripView.Entry(
@@ -232,6 +252,6 @@ class Pl5TaskbarChromeWidgetsPictureTest : UiStageTest() {
                 context.uiDp(280),
             ).apply { topMargin = context.uiDp(12) },
         )
-        capture("67-frequent-categories-108", root, widthDp = 412, heightDp = 620)
+        capture(golden, root, widthDp = 412, heightDp = 620)
     }
 }

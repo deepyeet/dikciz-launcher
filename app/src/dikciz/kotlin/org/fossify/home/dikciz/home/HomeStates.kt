@@ -73,6 +73,7 @@ internal object HomeStates {
             sentence = sentence,
             buttonLabel = buttonLabel,
             onButton = if (pageLocked) onUnlockClick else onAddClick,
+            onWallpaper = true,
         )
         return LinearLayout(context).apply {
             gravity = Gravity.CENTER
@@ -112,7 +113,7 @@ internal object HomeStates {
             background = uiSurfaceDrawable(
                 fill = palette.surface,
                 cornerDp = UiSize.CORNER_CARD_DP,
-                stroke = palette.outline,
+                stroke = palette.divider,
                 ripple = uiRippleColor(palette.accent),
             )
             contentDescription = "$title. $removeLine"
@@ -181,8 +182,8 @@ internal object HomeStates {
             setPadding(pad, pad, pad, pad)
             background = uiSurfaceDrawable(
                 fill = palette.surface,
-                cornerDp = UiSize.CORNER_CARD_DP,
-                stroke = palette.outline,
+                cornerDp = UiSize.CORNER_MENU_DP,
+                stroke = palette.divider,
             )
             contentDescription = "$widgetTitle. $headline"
             addView(
@@ -232,7 +233,7 @@ internal object HomeStates {
             background = uiSurfaceDrawable(
                 fill = palette.surfaceRaised,
                 cornerDp = UiSize.CORNER_CARD_DP,
-                stroke = palette.outline,
+                stroke = palette.divider,
             )
             elevation = uiDp(UiSize.ELEVATION_MENU_DP).toFloat()
             contentDescription = context.getString(R.string.dikciz_locked_page_indicator)
@@ -291,9 +292,17 @@ internal class WidgetLoadingShapeView(
         super.onDraw(canvas)
         if (width <= 0 || height <= 0) return
         val palette = UiTheme.current
-        val corner = uiDp(UiSize.CORNER_CARD_DP).toFloat()
+        val corner = uiDp(UiSize.CORNER_MENU_DP).toFloat()
+        cardPaint.style = Paint.Style.FILL
         cardPaint.color = palette.surface
         rect.set(0f, 0f, width.toFloat(), height.toFloat())
+        canvas.drawRoundRect(rect, corner, corner, cardPaint)
+        // A2: the same 1dp edge as every Home card.
+        val stroke = uiDp(1).toFloat()
+        cardPaint.style = Paint.Style.STROKE
+        cardPaint.strokeWidth = stroke
+        cardPaint.color = palette.divider
+        rect.inset(stroke / 2f, stroke / 2f)
         canvas.drawRoundRect(rect, corner, corner, cardPaint)
 
         barPaint.color = palette.surfaceRaised

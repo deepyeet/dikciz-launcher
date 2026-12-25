@@ -192,6 +192,8 @@ internal class DrawerAdapter(
 
     private class SectionHolder(context: Context) : RecyclerView.ViewHolder(
         uiSectionHeading(context, "").apply {
+            // A6: the list already has the screen margin.
+            setPaddingRelative(0, paddingTop, paddingEnd, paddingBottom)
             layoutParams = RecyclerView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,

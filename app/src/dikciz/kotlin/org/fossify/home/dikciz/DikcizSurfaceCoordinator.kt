@@ -1,5 +1,6 @@
 package org.fossify.home.dikciz
 
+import org.fossify.home.dikciz.home.applyFrequentInk
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.ComponentName
@@ -1947,10 +1948,7 @@ internal fun DikcizHomeActivity.bindSuggestionsWidgetsImpl() {
         view.iconSizeDp = widget.iconSizeDp
         view.gridLayout =
             widget.layoutMode == DikcizSuggestionsLayoutMode.Grid
-        view.textColorArgb = DikcizRenderedText.argb(
-            selectedWidgetStyle(widget).text?.color,
-            DikcizRenderedText.WHITE_ARGB,
-        )
+        applyFrequentInk(view, widget)
         view.setEntries(
             suggestionsEntriesForWidget(widget, view),
             dikcizSuggestionWidgetColumns(

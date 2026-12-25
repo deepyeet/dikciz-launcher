@@ -14,7 +14,13 @@ import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.children
 import org.fossify.home.R
+import org.fossify.home.dikciz.drawer.DrawerLayoutSpec
+import org.fossify.home.dikciz.ui.UiLabel
+import org.fossify.home.dikciz.ui.UiTheme
+import org.fossify.home.dikciz.ui.UiTypeRole
+import org.fossify.home.dikciz.ui.applyUiType
 import org.fossify.home.dikciz.ui.uiRowFeedbackDrawable
+import org.fossify.home.dikciz.ui.uiWallpaperShadow
 
 /**
  * Next-app suggestion strip (0.55.0): an additive predictive
@@ -76,11 +82,13 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
         private set
 
     /**
-     * Rendered label/why colour (B1). The drawer passes the
-     * palette's onSurface through [recolorText]; a themed host
-     * sets the effective style text colour.
+     * Name and reason colours. The strip lives in the app
+     * list, a plain background: no shadow there (A6).
      */
-    var textColorArgb: Int = DikcizRenderedText.WHITE_ARGB
+    var textColorArgb: Int = UiTheme.current.onSurface
+        private set
+    var reasonColorArgb: Int = UiTheme.current.onSurfaceMuted
+        private set
 
     /** PL-5.7: reasons off hides reason in both sight and TalkBack speech. */
     var showWhyLabels: Boolean = true
@@ -94,27 +102,33 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
             }
         }
 
+    /** A6: the app grid's column count; cells are that wide. */
+    var columns: Int = DrawerLayoutSpec.DEFAULT_GRID_COLUMNS
+        set(value) {
+            if (field == value) return
+            field = value.coerceAtLeast(1)
+            requestLayout()
+        }
+
     /**
-     * Set [textColorArgb] and repaint cells already built,
+     * Set the colours and repaint cells already built,
      * including their pressed and focus colours.
      */
-    fun recolorText(argb: Int) {
-        textColorArgb = argb
+    fun recolorText(name: Int, reason: Int) {
+        textColorArgb = name
+        reasonColorArgb = reason
         buttons.filterIsInstance<ViewGroup>().forEach { cell ->
             cell.background = cell.uiRowFeedbackDrawable()
             cell.children.filterIsInstance<TextView>().forEach { text ->
-                text.setTextColor(argb)
-                text.setShadowLayer(
-                    4f, 0f, 1f,
-                    DikcizRenderedText.shadowArgb(argb),
-                )
+                text.setTextColor(if (text is UiLabel) name else reason)
             }
         }
     }
 
     private val row = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER
+        gravity = Gravity.START or Gravity.TOP
+        isBaselineAligned = false
     }
 
     init {
@@ -161,122 +175,22 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
         entries = newEntries
         row.removeAllViews()
         buttons = newEntries.map { entry ->
-            val nowMs = System.currentTimeMillis()
-            val resolvedWhy = entry.reason?.let { reason ->
-                DikcizWhyLabelFormatter.format(context, reason, WhyTier.REGULAR, nowMs)
-            } ?: entry.why
-            val spokenWhy = entry.reason?.let { reason ->
-                DikcizWhyLabelFormatter.format(context, reason, WhyTier.SPOKEN, nowMs)
-            } ?: resolvedWhy
-            val reasonVisible = dikcizSuggestionWhyLabelVisible(showWhyLabels, resolvedWhy)
-            val cell = LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                background = uiRowFeedbackDrawable()
-                contentDescription = if (reasonVisible) {
-                    context.getString(
-                        R.string.dikciz_suggestion_entry_description,
-                        entry.label,
-                        spokenWhy,
-                    )
-                } else {
-                    entry.label
-                }
-                ViewCompat.setStateDescription(
-                    this,
-                    context.getString(
-                        R.string.dikciz_suggestion_entry_state,
-                    ),
-                )
-                isClickable = true
-                isLongClickable = true
-                setOnClickListener { entry.onSelected() }
-                setOnLongClickListener {
-                    entry.onLongPressed(this)
-                    true
-                }
-                DikcizAccessibilityActions.installAppActionsAction(this)
-                setPadding(
-                    densityPixels(CELL_HORIZONTAL_PADDING_DP),
-                    densityPixels(CELL_VERTICAL_PADDING_DP),
-                    densityPixels(CELL_HORIZONTAL_PADDING_DP),
-                    densityPixels(CELL_VERTICAL_PADDING_DP),
-                )
-            }
-            // FQ1: reserve icon + gap + label + why exactly;
-            // an under-reserved cell centred its content
-            // over the neighbouring row.
-            val geometry = DikcizAppCellGeometry.compute(
-                tokens = LauncherDesignTokens.metrics(
-                    LauncherSurface.FrequentWidget,
+            val cell = suggestionCell(
+                context,
+                entry,
+                showWhyLabels = showWhyLabels,
+                iconSizeDp = listIconDp(),
+                padHorizontalDp = LIST_CELL_PADDING_DP,
+                ink = DikcizCellInk(
+                    name = textColorArgb,
+                    reason = reasonColorArgb,
+                    onWallpaper = false,
                 ),
-                fontScale = resources.configuration.fontScale,
-                density = resources.displayMetrics.density,
-                columns = 1,
-                widthPx = densityPixels(CELL_WIDTH_DP),
-                showMetadata = reasonVisible,
-                labelLines = LauncherDesignTokens.labelLines,
             )
-            cell.minimumHeight = geometry.cellHeightPx +
-                densityPixels(CELL_VERTICAL_PADDING_DP) * 2
-            val iconSize = geometry.iconPx
-            cell.addView(
-                ImageView(context).apply {
-                    scaleType = ImageView.ScaleType.CENTER
-                    contentDescription = null
-                    importantForAccessibility =
-                        View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                    entry.icon?.let { setImageDrawable(it) }
-                },
-                LinearLayout.LayoutParams(iconSize, iconSize),
-            )
-            cell.addView(
-                org.fossify.home.dikciz.ui.UiLabel(context).apply {
-                    configure(
-                        name = entry.label,
-                        allowSecondLine =
-                            LauncherDesignTokens.labelLines >= 2,
-                        sizeSp = LABEL_TEXT_SP,
-                        color = textColorArgb,
-                        shadow = true,
-                    )
-                    importantForAccessibility =
-                        View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                },
-                LinearLayout.LayoutParams(
-                    densityPixels(CELL_WIDTH_DP),
-                    geometry.labelHeightPx,
-                ).apply { topMargin = geometry.gapPx },
-            )
-            if (reasonVisible) {
-                cell.addView(
-                    TextView(context).apply {
-                        text = resolvedWhy
-                        textSize = WHY_TEXT_SP
-                        setTextColor(textColorArgb)
-                        gravity = Gravity.CENTER
-                        maxLines = 1
-                        ellipsize = android.text.TextUtils.TruncateAt.END
-                        includeFontPadding = false
-                        setShadowLayer(
-                            4f, 0f, 1f,
-                            DikcizRenderedText.shadowArgb(
-                                textColorArgb,
-                            ),
-                        )
-                        importantForAccessibility =
-                            View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                    },
-                    LinearLayout.LayoutParams(
-                        densityPixels(CELL_WIDTH_DP),
-                        geometry.metadataHeightPx,
-                    ),
-                )
-            }
             row.addView(
                 cell,
                 LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    densityPixels(CELL_WIDTH_DP),
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                 ),
             )
@@ -304,23 +218,112 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
             ?: entry.icon,
     )
 
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val available = MeasureSpec.getSize(widthMeasureSpec) -
+            paddingLeft - paddingRight
+        if (available > 0 &&
+            MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED
+        ) {
+            val cellWidth = available / columns
+            buttons.forEach { cell ->
+                val params = cell.layoutParams
+                if (params != null && params.width != cellWidth) {
+                    params.width = cellWidth
+                    cell.layoutParams = params
+                }
+            }
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
     private fun densityPixels(valueDP: Int): Int =
         LauncherDesignTokens.dpToPx(
             valueDP, resources.displayMetrics.density,
         )
 
+    /** Reserved height of one cell with its reason line. */
+    fun cellHeightPx(): Int = suggestionCellHeightPx(
+        context,
+        iconDp = listIconDp(),
+        showLabels = true,
+        labelLines = suggestionLabelLines(),
+        showReason = true,
+    )
+
+    private fun listIconDp(): Int =
+        LauncherDesignTokens.metrics(LauncherSurface.HomeTile).iconDp
+
     private companion object {
         const val CELL_WIDTH_DP = 84
-        const val CELL_HORIZONTAL_PADDING_DP = 6
-        const val CELL_VERTICAL_PADDING_DP = 4
-        val LABEL_TEXT_SP: Float = LauncherDesignTokens.metrics(
-            LauncherSurface.FrequentWidget,
-        ).labelSp
-        val WHY_TEXT_SP: Float = LauncherDesignTokens.metrics(
-            LauncherSurface.FrequentWidget,
-        ).metadataSp
+        /** The grid cell's own side padding. */
+        const val LIST_CELL_PADDING_DP = 4
     }
 }
+
+/** A1: text colours of one cell, on a surface or on the wallpaper. */
+internal data class DikcizCellInk(
+    val name: Int,
+    val reason: Int,
+    val onWallpaper: Boolean,
+) {
+    companion object {
+        fun wallpaper(): DikcizCellInk = DikcizCellInk(
+            name = UiTheme.current.onWallpaper,
+            reason = UiTheme.current.onWallpaper,
+            onWallpaper = true,
+        )
+    }
+}
+
+internal fun suggestionLabelLines(): Int =
+    if (LauncherDesignTokens.labelLines >= 2) 2 else 1
+
+/**
+ * A4: icon, gap, name lines, gap, reason, padding. Every
+ * cell of a row gets at least this, so icons stay level and
+ * the unused name line falls below the reason.
+ */
+internal fun suggestionCellHeightPx(
+    context: Context,
+    iconDp: Int?,
+    showLabels: Boolean,
+    labelLines: Int,
+    showReason: Boolean,
+): Int {
+    val metrics = context.resources.displayMetrics
+    fun densityPixels(valueDP: Int): Int =
+        LauncherDesignTokens.dpToPx(valueDP, metrics.density)
+    val geometry = DikcizAppCellGeometry.compute(
+        tokens = LauncherDesignTokens.metrics(
+            LauncherSurface.FrequentWidget,
+        ),
+        fontScale = context.resources.configuration.fontScale,
+        density = metrics.density,
+        columns = 1,
+        widthPx = metrics.widthPixels,
+        showLabels = showLabels,
+        showMetadata = showReason,
+        labelLines = labelLines,
+        iconDpOverride = iconDp,
+    )
+    val name = if (showLabels) {
+        densityPixels(CELL_NAME_GAP_DP) + geometry.labelHeightPx
+    } else {
+        0
+    }
+    val reason = if (showReason) {
+        densityPixels(CELL_REASON_GAP_DP) + geometry.metadataHeightPx
+    } else {
+        0
+    }
+    return geometry.iconPx + name + reason +
+        densityPixels(CELL_VERTICAL_PADDING_DP) * 2
+}
+
+private const val CELL_NAME_GAP_DP = 4
+private const val CELL_REASON_GAP_DP = 2
+private const val CELL_VERTICAL_PADDING_DP = 4
+private const val CELL_HORIZONTAL_PADDING_DP = 6
 
 /**
  * Opaque suggestion semantic ID: slot index only, never the
@@ -377,6 +380,14 @@ internal class DikcizSuggestionsWidgetView(
     private var lastEmptyText: String = ""
     private var lastTier: WhyTier? = null
     private var lastMaxFittedCount: Int? = null
+    private var lastFit: CellFit? = null
+
+    /** What one cell can show at the widget's height. */
+    private data class CellFit(
+        val showLabels: Boolean,
+        val labelLines: Int,
+        val showReasons: Boolean,
+    )
 
     /** Unified options (0.75.0): icon size in dp, null = auto. */
     var iconSizeDp: Int? = null
@@ -385,11 +396,17 @@ internal class DikcizSuggestionsWidgetView(
     var gridLayout: Boolean = false
 
     /**
-     * Rendered label/why/empty colour (B1): the binder
-     * sets the effective widget style text colour, so a
-     * light theme draws dark text on its light surface.
+     * Name and empty-text colour, set by the binder (A1):
+     * the wallpaper pair unless the widget has a card or
+     * the user set a colour.
      */
-    var textColorArgb: Int = DikcizRenderedText.WHITE_ARGB
+    var textColorArgb: Int = UiTheme.current.onWallpaper
+
+    /** Reason colour: muted on a plain card. */
+    var reasonColorArgb: Int = UiTheme.current.onWallpaper
+
+    /** No card behind the cells: draw the wallpaper shadow. */
+    var onWallpaper: Boolean = true
 
     init {
         orientation = VERTICAL
@@ -429,7 +446,7 @@ internal class DikcizSuggestionsWidgetView(
         val fitted = fittedCapacity(lastColumns)
         val tierChanged = tier != lastTier && entries.any { it.reason != null }
         val capacityTighter = fitted != null && entries.size > fitted && fitted != lastMaxFittedCount
-        if (tierChanged || capacityTighter) {
+        if (tierChanged || capacityTighter || (lastFit != null && cellFit() != lastFit)) {
             post {
                 if (entries.isNotEmpty()) {
                     setEntries(entries, lastColumns, lastEmptyText)
@@ -438,22 +455,38 @@ internal class DikcizSuggestionsWidgetView(
         }
     }
 
+    private fun iconDp(): Int? =
+        iconSizeDp ?: if (gridLayout) GRID_ICON_DP else null
+
+    private fun cellHeightPx(fit: CellFit): Int = suggestionCellHeightPx(
+        context,
+        iconDp = iconDp(),
+        showLabels = fit.showLabels,
+        labelLines = fit.labelLines,
+        showReason = fit.showReasons,
+    )
+
+    /**
+     * A4: a widget lower than one full cell drops the
+     * reason line first, then the second name line, then
+     * the name. A line is never cut.
+     */
+    private fun cellFit(): CellFit {
+        var fit = CellFit(showLabels, suggestionLabelLines(), showWhyLabels)
+        val available = height - paddingTop - paddingBottom
+        if (available <= 0) return fit
+        if (available < cellHeightPx(fit)) fit = fit.copy(showReasons = false)
+        if (available < cellHeightPx(fit)) fit = fit.copy(labelLines = 1)
+        if (available < cellHeightPx(fit)) fit = fit.copy(showLabels = false)
+        return fit
+    }
+
     private fun fittedCapacity(columns: Int): Int? {
         if (height <= 0 || width <= 0) return null
-        val density = resources.displayMetrics.density
-        return DikcizAppCellGeometry.fittingCapacity(
-            widthPx = width - paddingLeft - paddingRight,
-            heightPx = height - paddingTop - paddingBottom,
-            columns = columns.coerceAtLeast(1),
-            tokens = LauncherDesignTokens.metrics(LauncherSurface.FrequentWidget),
-            fontScale = resources.configuration.fontScale,
-            density = density,
-            showLabels = showLabels,
-            showMetadata = showWhyLabels,
-            labelLines = LauncherDesignTokens.labelLines,
-            iconDpOverride = iconSizeDp ?: if (gridLayout) GRID_ICON_DP else null,
-            verticalPaddingPx = LauncherDesignTokens.dpToPx(8, density),
-        )
+        return DikcizAppCellGeometry.fittingRows(
+            height - paddingTop - paddingBottom,
+            cellHeightPx(cellFit()),
+        ) * columns.coerceAtLeast(1)
     }
 
     private fun cellTier(columns: Int): WhyTier {
@@ -482,16 +515,9 @@ internal class DikcizSuggestionsWidgetView(
                 TextView(context).apply {
                     bindWidgetLongPress()
                     text = emptyText
-                    textSize = 12f
-                    setTextColor(textColorArgb)
-                    alpha = 0.75f
+                    applyUiType(UiTypeRole.Body, color = textColorArgb)
                     gravity = Gravity.CENTER
-                    setShadowLayer(
-                    4f, 0f, 1f,
-                        DikcizRenderedText.shadowArgb(
-                            textColorArgb,
-                        ),
-                    )
+                    uiWallpaperShadow(onWallpaper)
                 },
                 LayoutParams(
                     LayoutParams.MATCH_PARENT,
@@ -501,6 +527,8 @@ internal class DikcizSuggestionsWidgetView(
             return
         }
         val safeColumns = columns.coerceAtLeast(1)
+        val fit = cellFit()
+        lastFit = fit
         val fittedCap = fittedCapacity(safeColumns)
         lastMaxFittedCount = fittedCap
         val visibleEntries = if (fittedCap != null && newEntries.size > fittedCap) {
@@ -512,17 +540,18 @@ internal class DikcizSuggestionsWidgetView(
         visibleEntries.chunked(safeColumns).forEach { rowEntries ->
             val rowView = LinearLayout(context).apply {
                 orientation = HORIZONTAL
-                gravity = Gravity.CENTER
+                gravity = Gravity.TOP
+                isBaselineAligned = false
                 bindWidgetLongPress()
             }
             rowEntries.forEach { entry ->
                 val cell = suggestionCell(
-                    context, entry, showWhyLabels,
-                    showLabels = showLabels,
-                    iconSizeDp = iconSizeDp,
+                    context, entry, fit.showReasons,
+                    showLabels = fit.showLabels,
+                    iconSizeDp = iconDp(),
                     whyTier = lastTier ?: WhyTier.REGULAR,
-                    gridLayout = gridLayout,
-                    textColorArgb = textColorArgb,
+                    labelLines = fit.labelLines,
+                    ink = DikcizCellInk(textColorArgb, reasonColorArgb, onWallpaper),
                 )
                 cells += cell
                 rowView.addView(
@@ -562,8 +591,9 @@ internal fun suggestionCell(
     showLabels: Boolean = true,
     iconSizeDp: Int? = null,
     whyTier: WhyTier = WhyTier.REGULAR,
-    gridLayout: Boolean = false,
-    textColorArgb: Int = DikcizRenderedText.WHITE_ARGB,
+    labelLines: Int = suggestionLabelLines(),
+    padHorizontalDp: Int = CELL_HORIZONTAL_PADDING_DP,
+    ink: DikcizCellInk = DikcizCellInk.wallpaper(),
 ): View {
     if (entry.placeholder) {
         return View(context).apply {
@@ -593,7 +623,8 @@ internal fun suggestionCell(
         )
     return LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER
+        // A4: top-aligned, so free space falls below.
+        gravity = Gravity.CENTER_HORIZONTAL
         background = uiRowFeedbackDrawable()
         contentDescription = if (
             dikcizSuggestionWhyLabelVisible(showWhyLabels, whyText)
@@ -621,32 +652,25 @@ internal fun suggestionCell(
         }
         DikcizAccessibilityActions.installAppActionsAction(this)
         setPadding(
-            densityPixels(6), densityPixels(4),
-            densityPixels(6), densityPixels(4),
+            densityPixels(padHorizontalDp),
+            densityPixels(CELL_VERTICAL_PADDING_DP),
+            densityPixels(padHorizontalDp),
+            densityPixels(CELL_VERTICAL_PADDING_DP),
         )
-        // FQ1: same reserved stack as the strip cell. The
-        // widget width is host-owned (equal-weight cells);
-        // the display width only caps the icon at its
-        // token, the heights are width-independent.
-        val geometry = DikcizAppCellGeometry.compute(
-            tokens = LauncherDesignTokens.metrics(
-                LauncherSurface.FrequentWidget,
-            ),
-            fontScale = context.resources.configuration.fontScale,
-            density = context.resources.displayMetrics.density,
-            columns = 4,
-            widthPx = context.resources.displayMetrics.widthPixels,
+        val reasonVisible =
+            dikcizSuggestionWhyLabelVisible(showWhyLabels, whyText)
+        minimumHeight = suggestionCellHeightPx(
+            context,
+            iconDp = iconSizeDp,
             showLabels = showLabels,
-            showMetadata = dikcizSuggestionWhyLabelVisible(
-                showWhyLabels, whyText,
-            ),
-            labelLines = LauncherDesignTokens.labelLines,
-            iconDpOverride = iconSizeDp
-                ?: if (gridLayout) GRID_ICON_DP else null,
+            labelLines = labelLines,
+            showReason = reasonVisible,
         )
-        minimumHeight = geometry.cellHeightPx +
-            densityPixels(4) * 2
-        val iconSize = geometry.iconPx
+        val iconSize = densityPixels(
+            iconSizeDp ?: LauncherDesignTokens.metrics(
+                LauncherSurface.FrequentWidget,
+            ).iconDp,
+        )
         addView(
             ImageView(context).apply {
                 scaleType = ImageView.ScaleType.CENTER
@@ -658,58 +682,39 @@ internal fun suggestionCell(
             LinearLayout.LayoutParams(iconSize, iconSize),
         )
         if (showLabels) addView(
-            org.fossify.home.dikciz.ui.UiLabel(context).apply {
+            UiLabel(context).apply {
                 configure(
                     name = entry.label,
-                    allowSecondLine =
-                        LauncherDesignTokens.labelLines >= 2,
-                    sizeSp = if (gridLayout) {
-                        GRID_LABEL_SP
-                    } else {
-                        LauncherDesignTokens.metrics(
-                            LauncherSurface.FrequentWidget,
-                        ).labelSp
-                    },
-                    color = textColorArgb,
-                    shadow = true,
+                    allowSecondLine = labelLines >= 2,
+                    sizeSp = GRID_LABEL_SP,
+                    color = ink.name,
+                    shadow = ink.onWallpaper,
                 )
                 importantForAccessibility =
                     View.IMPORTANT_FOR_ACCESSIBILITY_NO
             },
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                geometry.labelHeightPx,
-            ).apply { topMargin = geometry.gapPx },
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = densityPixels(CELL_NAME_GAP_DP) },
         )
-        if (dikcizSuggestionWhyLabelVisible(
-                showWhyLabels, whyText,
-            )
-        ) {
+        if (reasonVisible) {
             addView(
                 TextView(context).apply {
                     text = whyText
-                    textSize = LauncherDesignTokens.metrics(
-                        LauncherSurface.FrequentWidget,
-                    ).metadataSp
-                    setTextColor(textColorArgb)
+                    applyUiType(UiTypeRole.Reason, color = ink.reason)
                     gravity = Gravity.CENTER
                     maxLines = 1
                     ellipsize =
                         android.text.TextUtils.TruncateAt.END
-                    includeFontPadding = false
-                    setShadowLayer(
-                    4f, 0f, 1f,
-                        DikcizRenderedText.shadowArgb(
-                            textColorArgb,
-                        ),
-                    )
+                    uiWallpaperShadow(ink.onWallpaper)
                     importantForAccessibility =
                         View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 },
                 LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    geometry.metadataHeightPx,
-                ),
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = densityPixels(CELL_REASON_GAP_DP) },
             )
         }
     }

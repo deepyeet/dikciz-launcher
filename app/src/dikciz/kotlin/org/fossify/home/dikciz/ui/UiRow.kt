@@ -127,18 +127,30 @@ internal class UiRow(context: Context) : LinearLayout(context) {
             texts.addView(subtitleView)
         }
         addView(texts)
+        // A7: text never touches the right end.
+        fun addRightEnd(view: View, width: Int, height: Int) = addView(
+            view,
+            LayoutParams(width, height).apply {
+                marginStart = uiDp(UiSize.spacingDp[2])
+            },
+        )
+        val arrowSize = uiDp(UiSize.LINE_ICON_DP)
         when (trailing) {
-            UiRowTrailing.Arrow -> addView(
+            UiRowTrailing.Arrow -> addRightEnd(
                 UiIcon.ChevronRight.imageView(
                     context,
                     tint = palette.onSurfaceMuted,
                 ),
+                arrowSize,
+                arrowSize,
             )
-            UiRowTrailing.OutsideArrow -> addView(
+            UiRowTrailing.OutsideArrow -> addRightEnd(
                 UiIcon.OpenInNew.imageView(
                     context,
                     tint = palette.onSurfaceMuted,
                 ),
+                arrowSize,
+                arrowSize,
             )
             UiRowTrailing.Value -> {
                 valueView.apply {
@@ -173,12 +185,8 @@ internal class UiRow(context: Context) : LinearLayout(context) {
                     importantForAccessibility =
                         IMPORTANT_FOR_ACCESSIBILITY_NO
                     configure(palette, switchChecked)
-                    layoutParams = LayoutParams(
-                        uiDp(52),
-                        uiDp(UiSize.TOUCH_TARGET_DP),
-                    )
                 }
-                addView(switchView)
+                addRightEnd(switchView, uiDp(52), uiDp(UiSize.TOUCH_TARGET_DP))
             }
             UiRowTrailing.Nothing -> Unit
         }

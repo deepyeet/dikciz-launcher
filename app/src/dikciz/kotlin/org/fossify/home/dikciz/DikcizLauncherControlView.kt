@@ -1,6 +1,7 @@
 package org.fossify.home.dikciz
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
@@ -25,6 +26,7 @@ import org.fossify.home.dikciz.ui.applyUiType
 import org.fossify.home.dikciz.ui.uiControlPillDrawable
 import org.fossify.home.dikciz.ui.uiRowFeedbackDrawable
 import org.fossify.home.dikciz.ui.uiSurfaceDrawable
+import org.fossify.home.dikciz.ui.uiWallpaperShadow
 
 internal enum class DikcizLauncherControlAction(
     val semanticAction: String,
@@ -69,8 +71,8 @@ internal enum class DikcizLauncherControlAction(
  * - 48dp touch targets (never shrunk below 48dp).
  * - 24dp kit icons.
  * - Optional name below, max 2 lines, kit type role.
- * - Toggle buttons use a filled kit shape when on and a quiet outlined shape when off,
- *   plus TalkBack state ("On" / "Off").
+ * - A plain action is the taskbar material. A toggle is filled when on and outlined
+ *   when off, plus TalkBack state ("On" / "Off").
  * - Overflow: when entries exceed available 48dp slots, the last slot becomes "More"
  *   and opens the overflow sheet via [onOverflowClicked].
  */
@@ -108,7 +110,9 @@ internal class DikcizLauncherControlView @JvmOverloads constructor(
 
     init {
         orientation = HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
+        // A5: icons stay level under labels of any height.
+        gravity = Gravity.TOP
+        isBaselineAligned = false
     }
 
     fun setEntries(newEntries: List<Entry>) {
@@ -230,6 +234,9 @@ internal class DikcizLauncherControlView @JvmOverloads constructor(
             )
             alpha = 1f
             entry.icon?.let { icon -> setImageDrawable(icon) }
+            if (entry.toggleOn == true) {
+                imageTintList = ColorStateList.valueOf(palette.onAccentContainer)
+            }
             setOnClickListener { entry.onSelected() }
             entry.onLongPressed?.let { longPress ->
                 isLongClickable = true
@@ -286,7 +293,9 @@ internal class DikcizLauncherControlView @JvmOverloads constructor(
                         } else {
                             View.VISIBLE
                         }
-                        applyUiType(UiTypeRole.Reason, color = UiTheme.current.onSurface)
+                        // A1: no card behind the name.
+                        applyUiType(UiTypeRole.Reason, color = UiTheme.current.onWallpaper)
+                        uiWallpaperShadow()
                         gravity = Gravity.CENTER
                         maxLines = MAX_LABEL_LINES
                         ellipsize = TextUtils.TruncateAt.END
@@ -311,6 +320,17 @@ internal class DikcizLauncherControlView @JvmOverloads constructor(
         private const val MAX_LABEL_LINES = 2
     }
 }
+
+/**
+ * The name printed under an action. A shortcut cell is 48dp wide, so
+ * the app list prints a short name; TalkBack keeps the full one.
+ */
+internal fun chromeNameResource(action: DikcizChromeAction, spokenResource: Int): Int =
+    if (action == DikcizChromeAction.AppDrawer) {
+        R.string.dikciz_chrome_apps_name
+    } else {
+        spokenResource
+    }
 
 /**
  * Rasterizes a chrome glyph resource to an exact-size bitmap drawable so an

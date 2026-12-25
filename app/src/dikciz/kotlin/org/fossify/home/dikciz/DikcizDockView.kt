@@ -1,8 +1,10 @@
 package org.fossify.home.dikciz
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.provider.Settings
 import android.text.TextUtils
 import android.util.AttributeSet
 import android.view.Gravity
@@ -32,8 +34,8 @@ import org.fossify.home.dikciz.ui.uiSurfaceDrawable
  *   dockCount scrolls, with edge fade and whole-icon scroll snapping.
  * - Reason band grows with font size (short form in bar, full in hold menu); reasons off
  *   removes reason from both sight and TalkBack speech.
- * - Empty state reserves place when [reserveEmptyPlace] is true, showing
- *   "Apps you use will appear here" for new users.
+ * - Empty state reserves place when [reserveEmptyPlace] is true. Its hint asks for
+ *   usage access while that is off, and otherwise says apps will appear.
  * - Incremental diffing slides/fades changed slots without rebuilding unchanged cells;
  *   no icon moves while a finger is on the bar; placeholder slots stay empty.
  */
@@ -81,8 +83,16 @@ internal class DikcizDockView @JvmOverloads constructor(
             if (entries.isEmpty()) renderEmptyOrHide()
         }
 
-    /** When true and empty+reserved, shows "Apps you use will appear here" for new users. */
+    /** When true and empty+reserved, the bar says why it is empty. */
     var showNewUserEmptyHint: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            if (entries.isEmpty()) renderEmptyOrHide()
+        }
+
+    /** A9: usage access is off, so the hint offers to open it. */
+    var emptyHintNeedsUsageAccess: Boolean = false
         set(value) {
             if (field == value) return
             field = value
@@ -427,7 +437,13 @@ internal class DikcizDockView @JvmOverloads constructor(
         visibility = View.VISIBLE
         if (showNewUserEmptyHint) {
             val hint = TextView(context).apply {
-                text = context.getString(R.string.dikciz_taskbar_empty_new_user)
+                text = context.getString(
+                    if (emptyHintNeedsUsageAccess) {
+                        R.string.dikciz_taskbar_empty_usage_access
+                    } else {
+                        R.string.dikciz_taskbar_empty_new_user
+                    },
+                )
                 applyUiType(UiTypeRole.Body, color = UiTheme.current.onSurfaceMuted)
                 gravity = Gravity.CENTER
                 maxLines = 2
@@ -436,6 +452,7 @@ internal class DikcizDockView @JvmOverloads constructor(
                 val pad = uiDp(UiSize.spacingDp[2])
                 setPadding(pad, 0, pad, 0)
             }
+            if (emptyHintNeedsUsageAccess) offerUsageAccess(hint)
             row.addView(
                 hint,
                 LinearLayout.LayoutParams(
@@ -454,6 +471,34 @@ internal class DikcizDockView @JvmOverloads constructor(
                     densityPixels(dockHeightDp),
                 ),
             )
+        }
+    }
+
+    /** Tap, or the named TalkBack action: Android's usage-access screen. */
+    private fun offerUsageAccess(hint: View) {
+        val open = {
+            runCatching {
+                context.startActivity(
+                    Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS),
+                )
+            }.onFailure { exception ->
+                DikcizMessages.show(
+                    context,
+                    DikcizUserErrors.message(exception, "Opening settings failed"),
+                    long = true,
+                )
+            }
+            Unit
+        }
+        hint.background = hint.uiRowFeedbackDrawable()
+        hint.isFocusable = true
+        hint.setOnClickListener { open() }
+        ViewCompat.addAccessibilityAction(
+            hint,
+            context.getString(R.string.dikciz_taskbar_empty_usage_action),
+        ) { _, _ ->
+            open()
+            true
         }
     }
 

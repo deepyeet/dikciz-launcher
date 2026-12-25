@@ -1,9 +1,11 @@
 package org.fossify.home.dikciz
 
 import android.app.Activity
+import android.os.Looper
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.core.view.ViewCompat
 import java.io.File
@@ -21,6 +23,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 
 /** PL-5.5, PL-5.6, PL-5.7, and PL-5.9 unit tests. */
@@ -225,6 +228,61 @@ class Pl5TaskbarChromeWidgetsTest {
             ),
         )
         assertEquals("Notes", strip.buttons.single().contentDescription.toString())
+    }
+
+    /** E6 A4: a low Frequent drops the reason first; it cuts no line. */
+    @Test
+    fun shortFrequentDropsTheReasonBeforeTheName() {
+        // Attached, as on Home: a detached view would hold its re-render back.
+        val host = Robolectric.buildActivity(Activity::class.java).create().visible().get()
+        val view = DikcizSuggestionsWidgetView(host).apply {
+            gridLayout = true
+            setEntries(
+                listOf(
+                    DikcizSuggestionStripView.Entry(
+                        key = "a",
+                        label = "Notes",
+                        why = "Often",
+                        icon = null,
+                        semanticID = "s0",
+                        onSelected = {},
+                        onLongPressed = {},
+                    ),
+                ),
+                columns = 4,
+                emptyText = "Empty",
+            )
+        }
+
+        val frame = FrameLayout(host)
+        frame.addView(view, FrameLayout.LayoutParams(0, 0))
+        host.setContentView(frame)
+
+        // The window lays it out, at the size its grid cell would have.
+        fun textsAtHeight(heightDp: Int): List<String> {
+            val density = view.resources.displayMetrics.density
+            view.layoutParams = FrameLayout.LayoutParams(
+                (400 * density).toInt(),
+                (heightDp * density).toInt(),
+            )
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            assertEquals((heightDp * density).toInt(), view.height)
+            val found = mutableListOf<String>()
+            fun walk(node: View) {
+                if (node is TextView && node.visibility == View.VISIBLE) {
+                    found += node.text.toString()
+                }
+                if (node is ViewGroup) {
+                    (0 until node.childCount).forEach { walk(node.getChildAt(it)) }
+                }
+            }
+            walk(view)
+            return found
+        }
+
+        assertEquals(listOf("Notes", "Often"), textsAtHeight(140))
+        assertEquals(listOf("Notes"), textsAtHeight(90))
+        assertEquals(listOf("Notes", "Often"), textsAtHeight(140))
     }
 
     // --- 5.9 Bundled HTML widgets ---

@@ -455,6 +455,7 @@
     <string name="dikciz_page_search_empty">No page matches that search.</string>
     <string name="dikciz_launcher_control_title">Launcher controls</string>
     <string name="dikciz_launcher_control_app_drawer">All Android apps</string>
+    <string name="dikciz_chrome_apps_name">Apps</string>
     <string name="dikciz_page_indicator_add_before">Insert page before</string>
     <string name="dikciz_page_indicator_add_after">Insert page after</string>
     <string name="dikciz_page_indicator_home_page">Home page</string>
@@ -515,10 +516,6 @@
     <plurals name="dikciz_app_drawer_count">
         <item quantity="one">%1$d app</item>
         <item quantity="other">%1$d apps</item>
-    </plurals>
-    <plurals name="dikciz_app_drawer_result_count">
-        <item quantity="one">%1$d result</item>
-        <item quantity="other">%1$d results</item>
     </plurals>
     <string name="dikciz_app_drawer_entry_description">%1$s. Package %2$s.</string>
     <string name="dikciz_app_drawer_entry_actions_description">More actions for %1$s</string>
@@ -745,7 +742,7 @@
     <string name="dikciz_page_overview_item_count_one">1 item</string>
     <string name="dikciz_page_overview_item_count_many">%1$d items</string>
     <string name="dikciz_page_overview_item_count_empty">Empty</string>
-    <string name="dikciz_page_overview_card_description">%1$s, %2$s, %3$s</string>
+    <string name="dikciz_page_overview_card_description">%1$s, column %2$d, row %3$d, %4$s</string>
     <string name="dikciz_page_overview_delete_non_empty_title">Delete %1$s?</string>
     <string name="dikciz_page_overview_delete_non_empty_one">Delete %1$s and its 1 item?</string>
     <string name="dikciz_page_overview_delete_non_empty_many">Delete %1$s and its %2$d items?</string>
@@ -754,7 +751,7 @@
     <string name="dikciz_page_overview_created">Added %1$s</string>
     <string name="dikciz_page_overview_home_set">%1$s is now the home page</string>
     <string name="dikciz_page_overview_locked_tag">Locked</string>
-    <string name="dikciz_page_overview_home_tag">Home</string>
+    <string name="dikciz_page_overview_home_tag">Home page</string>
     <string name="dikciz_page_overview_rename_title">Rename page</string>
     <string name="dikciz_page_overview_rename_save">Save</string>
     <string name="dikciz_page_overview_cancel">Cancel</string>
@@ -770,6 +767,8 @@
     <string name="dikciz_settings_grid_dropping_named">Will be removed: %1$s</string>
     <string name="dikciz_settings_grid_preview_description">Grid preview: %1$d columns by %2$d rows. %3$s</string>
     <string name="dikciz_taskbar_empty_new_user">Apps you use will appear here</string>
+    <string name="dikciz_taskbar_empty_usage_access">Allow usage access to see your apps here</string>
+    <string name="dikciz_taskbar_empty_usage_action">Open usage access</string>
     <string name="dikciz_shortcut_more">More</string>
     <string name="dikciz_shortcut_more_description">More shortcuts</string>
     <string name="dikciz_toggle_state_on">On</string>

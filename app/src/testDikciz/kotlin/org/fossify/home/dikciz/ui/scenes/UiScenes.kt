@@ -45,28 +45,27 @@ import org.fossify.home.dikciz.ui.applyUiType
 import org.fossify.home.dikciz.ui.uiSurfaceDrawable
 
 /**
- * PL-0.3: the 44 "before" scenes of plan section 5.1, invented
+ * PL-0.3: the "before" scenes of plan section 5.1, invented
  * apps only (P-11). Where a real surface view exists it is used
  * (drawer, dock, anchored popup, categories widget, dialog
- * builder, settings registry texts); Home/folder/drag/start
- * scenes compose the same palette and tiles because those
- * surfaces live inside DikcizHomeActivity, which the PL-0.1
- * probe answers for. Later units replace compositions with
- * their hosts and re-record.
+ * builder, settings registry texts). The Home pictures come from
+ * the real activity ([UiHomeScenes], E6 A10); the menu, folder,
+ * drag, resize and start scenes still compose stand-ins. The
+ * old 09, 24 and 26 are gone: 63, 67 and 17 show those.
  */
 internal object UiScenes {
 
     val names: List<String> = listOf(
         "01-home-new", "02-home-packed", "03-home-widgets", "04-home-empty",
         "05-home-locked-hold", "06-home-broken", "07-home-taskbar-reasons",
-        "08-home-shortcut-row", "09-home-page-overview",
+        "08-home-shortcut-row",
         "10-menu-home-4shortcuts", "11-menu-work", "12-menu-system",
         "13-menu-second-page", "14-menu-folder", "15-menu-free-space",
         "16-menu-corner-small",
         "17-drawer-grid", "18-drawer-list", "19-drawer-results",
         "20-drawer-nothing", "21-drawer-category", "22-drawer-work",
         "23-drawer-half-open",
-        "24-frequent", "25-category-widget", "26-suggestions",
+        "25-category-widget",
         "27-drag-fits", "28-drag-nofit", "29-drag-folder-ring",
         "30-folder-open", "31-widget-resize", "32-widget-picker",
         "33-settings-root", "34-settings-home-grid", "35-settings-appearance",
@@ -76,15 +75,16 @@ internal object UiScenes {
     )
 
     fun build(context: Context, name: String): View = when (name) {
-        "01-home-new" -> home(context, tiles = 8, dock = true)
-        "02-home-packed" -> home(context, tiles = 24, dock = true)
+        "01-home-new" -> UiHomeScenes.build(context, UiHomeScenes.fresh())
+        "02-home-packed" -> UiHomeScenes.build(context, UiHomeScenes.packed())
         "03-home-widgets" -> home(context, tiles = 8, dock = true, widgets = true)
-        "04-home-empty" -> home(context, tiles = 0, dock = true, note = "Empty page")
-        "05-home-locked-hold" -> home(context, tiles = 8, dock = true, note = "Page locked")
-        "06-home-broken" -> home(context, tiles = 6, dock = true, broken = true)
+        "04-home-empty" -> UiHomeScenes.build(context, UiHomeScenes.empty())
+        "05-home-locked-hold" ->
+            UiHomeScenes.build(context, UiHomeScenes.lockedHold())
+        "06-home-broken" -> UiHomeScenes.build(context, UiHomeScenes.broken())
         "07-home-taskbar-reasons" -> home(context, tiles = 8, dock = true, reasons = true)
-        "08-home-shortcut-row" -> home(context, tiles = 8, dock = true, shortcutRow = true)
-        "09-home-page-overview" -> pageOverview(context)
+        "08-home-shortcut-row" ->
+            UiHomeScenes.build(context, UiHomeScenes.shortcutRow())
         "10-menu-home-4shortcuts" -> menu(context, shortcuts = 4)
         "11-menu-work" -> menu(context, shortcuts = 2, work = true)
         "12-menu-system" -> menu(context, shortcuts = 0, system = true)
@@ -104,9 +104,7 @@ internal object UiScenes {
         "21-drawer-category" -> drawer(context, query = "g:travel")
         "22-drawer-work" -> drawer(context, work = true, layout = org.fossify.home.dikciz.drawer.DrawerLayoutMode.List)
         "23-drawer-half-open" -> drawer(context, halfOpen = true)
-        "24-frequent" -> frequent(context)
         "25-category-widget" -> categoryWidget(context)
-        "26-suggestions" -> suggestions(context)
         "27-drag-fits" -> drag(context, fits = true)
         "28-drag-nofit" -> drag(context, fits = false)
         "29-drag-folder-ring" -> drag(context, fits = true, ring = true)
@@ -128,6 +126,13 @@ internal object UiScenes {
             UiKitScenes.sheetAndMessage(context, dark = true)
         else -> error("unknown scene $name")
     }
+
+    /** The list layout under the suggested strip (A10, font 1.8). */
+    fun appList(context: Context): View = drawer(
+        context,
+        layout = org.fossify.home.dikciz.drawer.DrawerLayoutMode.List,
+        withSuggestions = true,
+    )
 
     /**
      * The app list as the host builds it in light mode on a
@@ -214,24 +219,23 @@ internal object UiScenes {
         if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
     }
 
-    private fun tile(context: Context, index: Int, broken: Boolean = false): LinearLayout =
+    private fun tile(context: Context, index: Int): LinearLayout =
         LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             contentDescription = UiFixtures.labels[index % UiFixtures.labels.size]
             isClickable = true
             addView(ImageView(context).apply {
-                setImageDrawable(if (broken) null else UiFixtures.icon(index))
-                if (broken) setBackgroundColor(0xFF444444.toInt())
+                setImageDrawable(UiFixtures.icon(index))
             }, LinearLayout.LayoutParams(dp(context, 48), dp(context, 48)))
             addView(text(
                 context,
-                if (broken) "Missing app" else UiFixtures.labels[index % UiFixtures.labels.size],
+                UiFixtures.labels[index % UiFixtures.labels.size],
                 12f, 0xFFFFFFFF.toInt(),
             ).apply { gravity = Gravity.CENTER; maxLines = 1 })
         }
 
-    private fun tileGrid(context: Context, count: Int, broken: Boolean = false): LinearLayout {
+    private fun tileGrid(context: Context, count: Int): LinearLayout {
         val grid = column(context, 12)
         var index = 0
         while (index < count) {
@@ -239,7 +243,7 @@ internal object UiScenes {
             repeat(4) {
                 if (index < count) {
                     row.addView(
-                        tile(context, index, broken = broken && index == 2),
+                        tile(context, index),
                         LinearLayout.LayoutParams(0, dp(context, 84), 1f),
                     )
                     index++
@@ -277,15 +281,13 @@ internal object UiScenes {
         return dock
     }
 
+    /** Stand-in Home behind the menu, drag and folder scenes. */
     private fun home(
         context: Context,
         tiles: Int,
         dock: Boolean,
         widgets: Boolean = false,
-        note: String? = null,
-        broken: Boolean = false,
         reasons: Boolean = false,
-        shortcutRow: Boolean = false,
     ): View {
         val root = wallpaper(context)
         val column = column(context, 8)
@@ -293,27 +295,8 @@ internal object UiScenes {
             column.addView(card(context, "Invented clock widget", "09:41"))
             column.addView(card(context, "Invented weather widget", "Clear, 18 degrees"))
         }
-        if (note != null) {
-            column.addView(text(context, note, 14f, DikcizDialogPalette.MUTED))
-        }
-        column.addView(tileGrid(context, tiles, broken))
+        column.addView(tileGrid(context, tiles))
         root.addView(column)
-        if (shortcutRow) {
-            val row = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER
-            }
-            repeat(4) { index ->
-                row.addView(
-                    tile(context, index + 8),
-                    LinearLayout.LayoutParams(0, dp(context, 72), 1f),
-                )
-            }
-            root.addView(row, FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, dp(context, 76),
-                Gravity.BOTTOM,
-            ).apply { bottomMargin = dp(context, 84) })
-        }
         if (dock) {
             root.addView(dock(context, reasons), FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, dp(context, 76),
@@ -336,17 +319,6 @@ internal object UiScenes {
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             ).apply { bottomMargin = dp(context, 12) }
         }
-
-    private fun pageOverview(context: Context): View {
-        val root = panel(context)
-        val column = column(context)
-        column.addView(text(context, "Pages", 22f, bold = true))
-        repeat(3) { page ->
-            column.addView(card(context, "Page ${page + 1}", "${8 - page * 2} invented apps"))
-        }
-        root.addView(column)
-        return root
-    }
 
     private fun menu(
         context: Context,
@@ -564,15 +536,6 @@ internal object UiScenes {
         }
     }
 
-    private fun frequent(context: Context): View {
-        val root = wallpaper(context)
-        val column = column(context)
-        column.addView(card(context, "Frequent", ""))
-        column.addView(tileGrid(context, 8))
-        root.addView(column)
-        return root
-    }
-
     private fun categoryWidget(context: Context): View {
         val root = wallpaper(context)
         val widget = DikcizCategoriesWidgetView(context)
@@ -597,15 +560,6 @@ internal object UiScenes {
         root.addView(widget, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, dp(context, 420),
         ).apply { topMargin = dp(context, 48) })
-        return root
-    }
-
-    private fun suggestions(context: Context): View {
-        val root = wallpaper(context)
-        val column = column(context)
-        column.addView(text(context, "Suggested", 14f, 0xFFFFFFFF.toInt(), bold = true))
-        column.addView(tileGrid(context, 4))
-        root.addView(column)
         return root
     }
 

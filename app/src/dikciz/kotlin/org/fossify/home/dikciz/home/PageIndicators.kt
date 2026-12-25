@@ -154,10 +154,12 @@ internal class PageIndicators(private val activity: DikcizHomeActivity) {
             }
             parameters.weight = if (railInLayout) NO_WEIGHT else FULL_WEIGHT
             launcherControl.layoutParams = parameters
+            // A5: top-aligned, so the icons stay level under
+            // labels of one or two lines.
             launcherControl.gravity = if (railInLayout) {
-                Gravity.CENTER_VERTICAL
+                Gravity.TOP
             } else {
-                Gravity.CENTER_VERTICAL or Gravity.END
+                Gravity.TOP or Gravity.END
             }
         }
         indicator.setPages(pageTitles)

@@ -199,8 +199,10 @@ class UiTintTest : UiStageTest() {
                 text.currentTextColor in expected,
             )
         }
-        assertTrue(texts(strip).all { it.currentTextColor == installed.onSurface })
-        assertEquals(2, texts(strip).size)
+        assertEquals(
+            listOf(installed.onSurface, installed.onSurfaceMuted),
+            texts(strip).map { it.currentTextColor },
+        )
         assertEquals(installed.accent, focusStroke(strip.buttons.single()))
         assertEquals(cellPadding, padding(strip.buttons.single()))
     }
@@ -385,7 +387,12 @@ class UiTintTest : UiStageTest() {
                 val labels = texts(dock)
                 assertEquals(2, labels.size)
                 labels.forEach { label ->
-                    assertEquals("$mode ${label.text}", palette.onSurface, label.currentTextColor)
+                    // A1: names under the pills are on the wallpaper.
+                    assertEquals(
+                        "$mode ${label.text}",
+                        UiTheme.current.onWallpaper,
+                        label.currentTextColor,
+                    )
                 }
                 dock.buttons.forEach { button ->
                     val glyph = (button.drawable as BitmapDrawable).bitmap

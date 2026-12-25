@@ -34,7 +34,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import android.text.InputType
-import android.text.TextUtils
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
@@ -78,6 +77,9 @@ import kotlin.math.roundToInt
 import org.fossify.home.BuildConfig
 import org.fossify.home.R
 import org.fossify.home.dikciz.home.HomeStates
+import org.fossify.home.dikciz.home.applyFrequentInk
+import org.fossify.home.dikciz.home.applyWallpaperInk
+import org.fossify.home.dikciz.home.configureHomeName
 import org.fossify.home.dikciz.home.TaskbarGeometry
 import org.fossify.home.dikciz.home.buildEmptyPageView
 import org.fossify.home.dikciz.home.deletePageWithOverviewUndo
@@ -3661,12 +3663,18 @@ class DikcizHomeActivity : Activity() {
         )
         val selectedPage = configuration.selectedPage() ?: return
         val previous = renderedHomeConfiguration
+        // A1: the palette's wallpaper pair comes from this background.
         val replaceSurfaces = refreshAssets || previous == null ||
+            previous.launcherBackground != configuration.launcherBackground ||
             previous.nativeGrid != configuration.nativeGrid ||
             previous.styleDefaults != configuration.styleDefaults ||
             previous.selectedThemeID != configuration.selectedThemeID ||
             previous.appearance != configuration.appearance
         if (replaceSurfaces) {
+            applyLauncherBackground(
+                configuration.launcherBackground ?: DikcizLauncherBackground(),
+                explicit = configuration.launcherBackground != null,
+            )
             dikcizStyleRenderer.clearTypefaceCache()
             activeTheme = resolveActiveTheme(configuration)
             installUiTheme(configuration)
@@ -3700,12 +3708,6 @@ class DikcizHomeActivity : Activity() {
         renderQuarantineBanner(configuration)
         renderAgentCards()
         pageHost.indicators.configure(configuration, selectedPage)
-        if (replaceSurfaces || previous?.launcherBackground != configuration.launcherBackground) {
-            applyLauncherBackground(
-                configuration.launcherBackground ?: DikcizLauncherBackground(),
-                explicit = configuration.launcherBackground != null,
-            )
-        }
         registerAutomationView(SEMANTIC_ID_HORIZONTAL_PAGE_INDICATOR, horizontalPageIndicator)
         registerAutomationView(SEMANTIC_ID_VERTICAL_PAGE_INDICATOR, verticalPageIndicator)
         registerAutomationView(SEMANTIC_ID_PAGE_SCROLL, pageScrollView)
@@ -5002,31 +5004,22 @@ class DikcizHomeActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             addView(preview)
-            addView(TextView(this@DikcizHomeActivity).apply {
+            addView(org.fossify.home.dikciz.ui.UiLabel(this@DikcizHomeActivity).apply {
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                 ).apply {
                     topMargin = densityPixels(APP_SHORTCUT_ICON_LABEL_GAP_DP)
                 }
-                gravity = Gravity.CENTER_HORIZONTAL
-                maxLines = APP_TILE_LABEL_LINES
-                ellipsize = TextUtils.TruncateAt.END
                 // Unified options.showLabels=false hides the
                 // group title under the preview too.
-                visibility = if (widget.showLabels) {
-                    View.VISIBLE
-                } else {
-                    View.GONE
-                }
-                text = widget.title
-                setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
-                dikcizStyleRenderer.applyTextStyle(this, style)
+                visibility = if (widget.showLabels) View.VISIBLE else View.GONE
+                configureHomeName(this, widget, widget.title, style)
             })
             addView(unavailable.apply {
                 text = getString(R.string.dikciz_app_group_unavailable)
-                setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
                 dikcizStyleRenderer.applyTextStyle(this, style)
+                applyWallpaperInk(this, widget)
             })
             this.isEnabled = isEnabled
             if (isEnabled) {
@@ -5325,19 +5318,7 @@ class DikcizHomeActivity : Activity() {
                     } else {
                         View.GONE
                     }
-                    val palette =
-                        org.fossify.home.dikciz.ui.UiTheme.current
-                    configure(
-                        name = widget.title,
-                        allowSecondLine =
-                            LauncherDesignTokens.labelLines >= 2,
-                        sizeSp = style.text?.sizeSP?.toFloat()
-                            ?: org.fossify.home.dikciz.ui
-                                .UiTypeRole.Label.sizeSp,
-                        color = palette.onWallpaper,
-                        shadow = true,
-                    )
-                    dikcizStyleRenderer.applyTextStyle(this, style)
+                    configureHomeName(this, widget, widget.title, style)
                 },
             )
             configureAppShortcutAction(this, widget, component, isLaunchEnabled)
@@ -8140,7 +8121,7 @@ class DikcizHomeActivity : Activity() {
                             R.string.dikciz_launcher_control_app_drawer,
                             R.drawable.dikciz_icon_route_app_drawer,
                             CHROME_GLYPH_SIZE_DP,
-                            org.fossify.home.dikciz.ui.UiTheme.current.accent,
+                            org.fossify.home.dikciz.ui.UiTheme.current.onSurface,
                             SEMANTIC_ANDROID_APPS,
                         )
                         DikcizChromeAction.PageSearch -> ChromeActionPresentation(
@@ -8154,7 +8135,7 @@ class DikcizHomeActivity : Activity() {
                             R.string.dikciz_assistant_open,
                             R.drawable.dikciz_icon_assistant,
                             CHROME_ASSISTANT_GLYPH_SIZE_DP,
-                            org.fossify.home.dikciz.ui.UiTheme.current.accent,
+                            org.fossify.home.dikciz.ui.UiTheme.current.onSurface,
                             SEMANTIC_ASSISTANT,
                         )
                         DikcizChromeAction.LauncherControl -> ChromeActionPresentation(
@@ -8176,7 +8157,7 @@ class DikcizHomeActivity : Activity() {
                     semanticID = presentation.semanticID,
                     displayLabel = chromeDisplayLabel(
                         shortcut.kind,
-                        shortcut.label ?: getString(presentation.labelResourceID),
+                        shortcut.label ?: getString(chromeNameResource(action, presentation.labelResourceID)),
                     ),
                     onLongPressed = { anchor ->
                         showChromeButtonMenu(
@@ -8559,10 +8540,7 @@ class DikcizHomeActivity : Activity() {
             showWhyLabels = widget.showWhyLabels
             showLabels = widget.showLabels
             iconSizeDp = widget.iconSizeDp
-            textColorArgb = DikcizRenderedText.argb(
-                selectedWidgetStyle(widget).text?.color,
-                DikcizRenderedText.WHITE_ARGB,
-            )
+            applyFrequentInk(this, widget)
             // Background/empty/gap long-press opens the same
             // edit actions as the frame and move zone; cells
             // keep the app sheet (with its Edit widget entry).
@@ -9401,7 +9379,8 @@ class DikcizHomeActivity : Activity() {
                     System.currentTimeMillis()
             }
             adoptSurfaceResult(result)
-            dockView.showNewUserEmptyHint = !result.usageAvailable && result.entries.isEmpty()
+            dockView.emptyHintNeedsUsageAccess = !usageAccessGranted()
+            dockView.showNewUserEmptyHint = result.entries.isEmpty()
             dockView.setEntries(result.entries)
             registerDockAutomationViews()
             lastSuggestionEntries = result.suggestionEntries
@@ -13527,10 +13506,6 @@ class DikcizHomeActivity : Activity() {
         const val APP_GROUP_MEMBER_SIZE_DP = 76
         const val APP_GROUP_MEMBER_GAP_DP = 4
         const val APP_GROUP_MEMBER_LABEL_LINES = 2
-        val APP_TILE_LABEL_LINES: Int =
-            LauncherDesignTokens.metrics(
-                LauncherSurface.HomeTile,
-            ).labelLines
         const val APP_GROUP_PANEL_MARGIN_DP = 8
         const val APP_GROUP_PANEL_MINIMUM_WIDTH_DP = 216
         const val APP_GROUP_PANEL_OPEN_SCALE = 0.82f
