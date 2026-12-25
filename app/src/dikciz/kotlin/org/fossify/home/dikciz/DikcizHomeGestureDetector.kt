@@ -8,6 +8,7 @@ import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.ViewConfiguration
 import kotlin.math.abs
+import org.fossify.home.dikciz.home.PageMotionRules
 
 /**
  * The app list under a finger (PL-4.3). A swipe-up that resolves
@@ -16,6 +17,24 @@ import kotlin.math.abs
  */
 internal interface DikcizDrawerDrag {
     fun begin()
+    fun move(travelPixels: Float)
+    fun end(travelPixels: Float, velocityPixelsPerSecond: Float)
+    fun cancel()
+}
+
+/**
+ * The pages under a finger (PL-5.2). A swipe that pages is
+ * handed over once it passes the paging touch tolerance and
+ * followed from there; it keeps the axis it started on.
+ * [travelPixels] and the release speed are the finger's along
+ * that axis, right/down positive.
+ */
+internal interface DikcizPageDrag {
+    /** A finger on still-moving pages: the axis it now holds, or null. */
+    fun catchMovement(): PageNavigationAxis?
+
+    /** Start following toward [direction]; false when it cannot. */
+    fun begin(direction: PageMoveDirection): Boolean
     fun move(travelPixels: Float)
     fun end(travelPixels: Float, velocityPixelsPerSecond: Float)
     fun cancel()
@@ -37,7 +56,7 @@ internal interface DikcizDrawerDrag {
  * dock app under the finger. The gesture map: canvas swipes page
  * (horizontal = column, vertical = row); swipe-up follows
  * the precedence table in [DikcizGesturePrecedence], and the app
- * list it opens follows the finger. A touch starting in a bundled widget's declared gesture region
+ * list it opens follows the finger, as the pages do. A touch starting in a bundled widget's declared gesture region
  * (letter pad) is never tracked at all.
  *
  * Presence safety: the context supplier reports keyguard/drawer/
@@ -52,8 +71,10 @@ internal class DikcizHomeGestureDetector(
     private val onGesture: (DikcizGesture, DikcizGestureAction) -> Unit,
     private val onPaging: (PageMoveDirection) -> Unit = {},
     private val drawerDrag: DikcizDrawerDrag? = null,
+    private val pageDrag: DikcizPageDrag? = null,
 ) {
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private val pagingSlop = ViewConfiguration.get(context).scaledPagingTouchSlop
     private val triggerDistancePixels = densityPixels(context, TRIGGER_DISTANCE_DP)
     private val handler = Handler(Looper.getMainLooper())
 
@@ -71,6 +92,11 @@ internal class DikcizHomeGestureDetector(
     private var scrollEdgeAnchorY: Float? = null
     private var draggingDrawer = false
     private var drawerDragChecked = false
+    private var draggingPage = false
+    private var pageDragChecked = false
+    private var pageAxis = PageNavigationAxis.Horizontal
+    private var pageAnchor = NO_COORDINATE
+    private var pagePointer = 0
     private var velocityTracker: VelocityTracker? = null
 
     private var lastTapUpTimeMilliseconds = 0L
@@ -87,8 +113,12 @@ internal class DikcizHomeGestureDetector(
     fun onTouchEvent(event: MotionEvent): Boolean {
         track(event)
         if (draggingDrawer) return followDrawer(event)
+        if (draggingPage) return followPage(event)
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> beginCandidate(event)
+            MotionEvent.ACTION_DOWN -> {
+                beginCandidate(event)
+                return catchPages(event)
+            }
             MotionEvent.ACTION_POINTER_DOWN -> {
                 sawSecondPointer = true
                 handler.removeCallbacks(longPressRunnable)
@@ -139,7 +169,7 @@ internal class DikcizHomeGestureDetector(
     }
 
     private fun track(event: MotionEvent) {
-        if (drawerDrag == null) return
+        if (drawerDrag == null && pageDrag == null) return
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             velocityTracker?.recycle()
             velocityTracker = VelocityTracker.obtain()
@@ -232,6 +262,139 @@ internal class DikcizHomeGestureDetector(
         return true
     }
 
+    /**
+     * A finger on pages that are still moving takes them over
+     * where they are. Chrome, the dock and cards keep their own
+     * touches, and the movement finishes by itself.
+     */
+    private fun catchPages(event: MotionEvent): Boolean {
+        val drag = pageDrag ?: return false
+        val start = startContext ?: return false
+        if (start.drawerOpen || start.dialogOpen || start.safeMode ||
+            start.editing || start.keyguardLocked || start.startOnDock ||
+            start.startOnCards || start.startOnChrome ||
+            start.startOnWidgetGestureRegion
+        ) {
+            return false
+        }
+        val axis = drag.catchMovement() ?: return false
+        claimPage(event, axis, anchorOffset = 0f)
+        return true
+    }
+
+    private fun claimPage(
+        event: MotionEvent,
+        axis: PageNavigationAxis,
+        anchorOffset: Float,
+    ) {
+        isTrackingCandidate = false
+        hasClaimedGesture = true
+        draggingPage = true
+        pageAxis = axis
+        pagePointer = event.getPointerId(0)
+        pageAnchor = anchorOffset + when (axis) {
+            PageNavigationAxis.Horizontal -> initialX
+            PageNavigationAxis.Vertical -> initialY
+        }
+        yieldedToWidgetScroll = false
+        handler.removeCallbacks(longPressRunnable)
+    }
+
+    /**
+     * Claim a paging swipe at the paging touch tolerance. A
+     * diagonal takes its longer side and keeps it; while neither
+     * side leads, wait.
+     */
+    private fun claimPageDrag(
+        event: MotionEvent,
+        horizontalDistance: Float,
+        verticalDistance: Float,
+    ): Boolean {
+        val drag = pageDrag ?: return false
+        val across = abs(horizontalDistance)
+        val down = abs(verticalDistance)
+        if (pageDragChecked || sawSecondPointer ||
+            maxOf(across, down) <= pagingSlop ||
+            maxOf(across, down) < minOf(across, down) * PAGE_DRAG_STEEPNESS
+        ) {
+            return false
+        }
+        pageDragChecked = true
+        val horizontal = across > down
+        val distance = if (horizontal) horizontalDistance else verticalDistance
+        val axis = if (horizontal) {
+            PageNavigationAxis.Horizontal
+        } else {
+            PageNavigationAxis.Vertical
+        }
+        // A finger moving left or up asks for the next page.
+        val direction = PageMotionRules.direction(axis, if (distance < 0) 1 else -1)
+        val live = gestureContext(initialX, initialY)
+        startContext = live
+        // An HTML widget that has not said whether it scrolls
+        // gets until the trigger distance to say so.
+        if (!horizontal && live.widgetScrollUnknown) return false
+        if (!PageMotionRules.follows(direction, configuration(), live) ||
+            !drag.begin(direction)
+        ) {
+            return false
+        }
+        claimPage(event, axis, if (distance < 0) -pagingSlop.toFloat() else pagingSlop.toFloat())
+        drag.move(pageTravel(event))
+        return true
+    }
+
+    /** The claiming finger's way along the page axis. */
+    private fun pageTravel(event: MotionEvent): Float {
+        val index = event.findPointerIndex(pagePointer).coerceAtLeast(0)
+        return when (pageAxis) {
+            PageNavigationAxis.Horizontal ->
+                event.getX(index) + (event.rawX - event.x) - pageAnchor
+            PageNavigationAxis.Vertical ->
+                event.getY(index) + (event.rawY - event.y) - pageAnchor
+        }
+    }
+
+    private fun pageVelocity(): Float {
+        val tracker = velocityTracker ?: return 0f
+        tracker.computeCurrentVelocity(VELOCITY_UNITS_PER_SECOND)
+        return when (pageAxis) {
+            PageNavigationAxis.Horizontal -> tracker.getXVelocity(pagePointer)
+            PageNavigationAxis.Vertical -> tracker.getYVelocity(pagePointer)
+        }
+    }
+
+    private fun followPage(event: MotionEvent): Boolean {
+        val drag = pageDrag ?: return false
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                // A lost UP: let the pages go and start over.
+                drag.cancel()
+                beginCandidate(event)
+                return catchPages(event)
+            }
+            MotionEvent.ACTION_MOVE -> drag.move(pageTravel(event))
+            MotionEvent.ACTION_UP -> releasePage(drag, event)
+            MotionEvent.ACTION_POINTER_UP -> {
+                if (event.getPointerId(event.actionIndex) == pagePointer) {
+                    releasePage(drag, event)
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                reset()
+                drag.cancel()
+            }
+        }
+        return true
+    }
+
+    private fun releasePage(drag: DikcizPageDrag, event: MotionEvent) {
+        val travel = pageTravel(event)
+        val velocity = pageVelocity()
+        reset()
+        drag.end(travel, velocity)
+    }
+
     private fun continueCandidate(event: MotionEvent): Boolean {
         if (hasClaimedGesture) {
             return true
@@ -262,6 +425,9 @@ internal class DikcizHomeGestureDetector(
             return continueWidgetScrollHandoff(event, verticalDistance)
         }
         if (claimDrawerDrag(event, horizontalDistance, verticalDistance)) {
+            return true
+        }
+        if (claimPageDrag(event, horizontalDistance, verticalDistance)) {
             return true
         }
         if (abs(horizontalDistance) < triggerDistancePixels &&
@@ -397,6 +563,8 @@ internal class DikcizHomeGestureDetector(
         scrollEdgeAnchorY = null
         draggingDrawer = false
         drawerDragChecked = false
+        draggingPage = false
+        pageDragChecked = false
     }
 
     private fun densityPixels(context: Context, valueDP: Int): Int {
@@ -412,6 +580,7 @@ internal class DikcizHomeGestureDetector(
         private const val DOUBLE_TAP_MILLISECONDS = 350L
         private const val DOUBLE_TAP_SLOP_PIXELS = 120F
         private const val DRAWER_DRAG_STEEPNESS = 1.5F
+        private const val PAGE_DRAG_STEEPNESS = 1.2F
         private const val VELOCITY_UNITS_PER_SECOND = 1000
     }
 }

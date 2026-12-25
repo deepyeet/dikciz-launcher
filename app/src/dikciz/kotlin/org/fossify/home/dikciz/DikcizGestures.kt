@@ -301,6 +301,11 @@ internal data class DikcizGestureContext(
     val startOnBottomChrome: Boolean = false,
     val startOnWidget: Boolean = false,
     /**
+     * The widget under the finger draws web content: it keeps a
+     * swipe that pages nowhere.
+     */
+    val startOnHtmlWidget: Boolean = false,
+    /**
      * Touch started on a bundled widget that declared a vertical
      * scroll region (agenda list). Vertical drags scroll the
      * widget while it can scroll that way; horizontal drags and

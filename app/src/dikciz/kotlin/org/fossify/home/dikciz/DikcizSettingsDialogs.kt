@@ -30,7 +30,6 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.DecelerateInterpolator
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -65,7 +64,6 @@ import org.fossify.home.dikciz.DikcizHomeActivity.Companion.BRIDGE_TASKER_PERMIS
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.BRIDGE_TERMUX_PERMISSION_REQUEST_CODE
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.COMMAND_SHEET_APP_ICON_GAP_DP
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EMPTY_QUERY
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.ENABLED_WIDGET_ALPHA
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_APPEARANCE_EDITOR_OPENED
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_APPEARANCE_RESET
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_APPEARANCE_SAVED
@@ -126,8 +124,6 @@ import org.fossify.home.dikciz.DikcizHomeActivity.Companion.HTML_WIDGET_STATE_MI
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_DRAWABLE
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_PADDING
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_REJECTED_THEMES
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.PAGE_INDICATOR_AUTO_HIDE_DELAY_MILLISECONDS
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.PAGE_TRANSITION_DURATION_MILLISECONDS
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.PANEL_ROUTE_HEIGHT_DP
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.PANEL_ROUTE_HORIZONTAL_PADDING_DP
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.PANEL_ROUTE_ICON_GAP_DP
@@ -292,25 +288,6 @@ import org.json.JSONObject
  */
 
 
-internal fun DikcizHomeActivity.showPageIndicatorsTemporarily() {
-    mainHandler.removeCallbacks(hidePageIndicatorsRunnable)
-    listOf(
-        horizontalPageIndicator to horizontalIndicatorEligible,
-        verticalPageIndicator to verticalIndicatorEligible,
-    ).forEach { (indicator, eligible) ->
-        if (eligible) {
-            indicator.animate().cancel()
-            indicator.isAutoHidden = false
-            indicator.alpha = ENABLED_WIDGET_ALPHA
-            indicator.visibility = View.VISIBLE
-        }
-    }
-    mainHandler.postDelayed(
-        hidePageIndicatorsRunnable,
-        PAGE_INDICATOR_AUTO_HIDE_DELAY_MILLISECONDS,
-    )
-}
-
 internal fun DikcizHomeActivity.showCachedPage(
     configuration: HomeConfiguration,
     selectedPage: HomePage,
@@ -344,56 +321,9 @@ internal fun DikcizHomeActivity.showCachedPage(
         cachedPageCanvases[page.id] === previousCanvas
     }
     val pageCanvas = cachedPageCanvases[selectedPage.id]
-        ?: createCachedPageCanvas(configuration, selectedPage)
-    val previousTranslationX = previousCanvas.translationX
-    val previousTranslationY = previousCanvas.translationY
-    val destinationWasVisible = pageCanvas.visibility == View.VISIBLE
-    val destinationTranslationX = pageCanvas.translationX
-    val destinationTranslationY = pageCanvas.translationY
-    val animateTransition = animateTransition &&
-        previousCanvas !== pageCanvas && previousPage != null &&
-        previousCanvas.width > 0
-    cachedPageCanvases.values.forEach { canvas ->
-        canvas.animate().cancel()
-        canvas.translationX = 0f
-        canvas.translationY = 0f
-        canvas.visibility = if (canvas === pageCanvas || (animateTransition && canvas === previousCanvas)) {
-            View.VISIBLE
-        } else {
-            View.INVISIBLE
-        }
-    }
+        ?: pageHost.create(configuration, selectedPage)
+    pageHost.show(previousCanvas, previousPage, pageCanvas, selectedPage, animateTransition)
     widgetContainer = pageCanvas
-    if (animateTransition && previousPage != null) {
-        val horizontal = previousPage.position.column != selectedPage.position.column
-        val direction = if (horizontal) {
-            (selectedPage.position.column - previousPage.position.column).compareTo(0)
-        } else {
-            (selectedPage.position.row - previousPage.position.row).compareTo(0)
-        }
-        val offsetX = if (horizontal) direction * pageCanvasHost.width.toFloat() else 0f
-        val offsetY = if (horizontal) 0f else direction * pageCanvasHost.height.toFloat()
-        previousCanvas.visibility = View.VISIBLE
-        previousCanvas.translationX = previousTranslationX
-        previousCanvas.translationY = previousTranslationY
-        pageCanvas.translationX = if (destinationWasVisible) destinationTranslationX else offsetX
-        pageCanvas.translationY = if (destinationWasVisible) destinationTranslationY else offsetY
-        pageCanvas.animate()
-            .translationX(0f).translationY(0f)
-            .setDuration(PAGE_TRANSITION_DURATION_MILLISECONDS)
-            .setInterpolator(DecelerateInterpolator())
-            .start()
-        previousCanvas.animate()
-            .translationX(-offsetX).translationY(-offsetY)
-            .setDuration(PAGE_TRANSITION_DURATION_MILLISECONDS)
-            .setInterpolator(DecelerateInterpolator())
-            .withEndAction {
-                if (widgetContainer !== previousCanvas) previousCanvas.visibility = View.INVISIBLE
-                previousCanvas.translationX = 0f
-                previousCanvas.translationY = 0f
-            }
-            .start()
-    }
     providerAutomationViews.clear()
     cachedPageAutomationViews.values.forEach { views ->
         views.keys.forEach(automationViews::remove)
@@ -435,7 +365,7 @@ internal fun DikcizHomeActivity.showCachedPage(
     // previous page's nodes must not stay tappable.
     bindSuggestionsWidgets()
     bindCategoriesWidgets()
-    configurePageIndicators(configuration, selectedPage)
+    pageHost.indicators.configure(configuration, selectedPage)
     registerAutomationView(SEMANTIC_ID_PAGE_CANVAS, widgetContainer)
     setEditingControlsEnabled(!isSafeMode && !lastGoodFallbackActive)
     pageScrollView.scrollTo(SCROLL_X_ORIGIN, SCROLL_Y_ORIGIN)

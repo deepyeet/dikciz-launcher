@@ -281,6 +281,15 @@ internal object SettingsRegistry {
             "frecency.catalogAliasesEnabled",
         ),
 
+        SettingsRow(
+            id = "settings:item:page-dots",
+            screen = SettingsScreenId.HOME_GRID,
+            section = R.string.dikciz_settings_section_behaviour,
+            title = R.string.dikciz_settings_page_dots,
+            summary = R.string.dikciz_settings_page_dots_subtitle,
+            kind = RowKind.CHOICE,
+            configKey = "chrome.pageIndicatorMode",
+        ),
         switchRow(
             "settings:item:group-auto-sort",
             SettingsScreenId.HOME_GRID,

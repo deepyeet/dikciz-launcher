@@ -3,6 +3,7 @@ package org.fossify.home.dikciz
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.os.Handler
 import android.os.Bundle
 import android.os.Looper
@@ -17,6 +18,9 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 import org.fossify.home.R
+import org.fossify.home.dikciz.home.PageDotRules
+import org.fossify.home.dikciz.ui.UiHaptic
+import org.fossify.home.dikciz.ui.UiHaptics
 
 internal data class PageIndicatorInteraction(
     val action: PageIndicatorAction,
@@ -115,6 +119,7 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
     private val scrimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = SCRIM_COLOR
     }
+    private val homePath = Path()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private val pageTitles = mutableListOf<String>()
@@ -126,6 +131,14 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
     private var isPageSelectionRequested = false
     private var isTrackingTouch = false
     private var selectedPageIndex = 0
+    private var homePageIndex = NO_PAGE
+    private var isScrubbing = false
+    private var scrubAnchor = 0
+    private var scrubRequested = 0
+
+    /** A finger is on the rail: it must not fade from under it. */
+    val isHeld: Boolean
+        get() = isTrackingTouch
 
     init {
         isClickable = true
@@ -144,6 +157,7 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
     fun clear() {
         pageTitles.clear()
         selectedPageIndex = 0
+        homePageIndex = NO_PAGE
         updateContentDescription()
         invalidate()
     }
@@ -167,6 +181,13 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
         invalidate()
     }
 
+    /** The dot with the home page's own shape; negative when not on this rail. */
+    fun setHomePageIndex(index: Int) {
+        homePageIndex = index
+        updateContentDescription()
+        invalidate()
+    }
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = when (axis) {
             PageIndicatorAxis.Horizontal -> resolveSize(suggestedMinimumWidth, widthMeasureSpec)
@@ -186,28 +207,47 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
             return
         }
         drawScrim(canvas)
-        val first = firstVisibleDot()
-        val pressedIndex = if (isPressed) nearestDotIndex(initialMainAxisCoordinate()) else null
-        repeat(visibleDotCount()) { position ->
-            val index = first + position
-            val isSelected = index == selectedPageIndex
-            val isTargetPressed = index == pressedIndex
+        val pressedIndex = when {
+            isScrubbing -> selectedPageIndex
+            isPressed -> nearestDotIndex(initialMainAxisCoordinate())
+            else -> null
+        }
+        visibleDots().forEachIndexed { position, dot ->
+            val isSelected = dot.page == selectedPageIndex
+            val isTargetPressed = dot.page == pressedIndex
             val paint = when {
                 isTargetPressed -> pressedDotPaint
                 isSelected -> activeDotPaint
                 else -> inactiveDotPaint
             }
-            canvas.drawCircle(
-                dotXCoordinate(position),
-                dotYCoordinate(position),
-                if (isSelected || isTargetPressed) activeDotRadius() else inactiveDotRadius(),
-                paint,
-            )
+            val radius = dot.scale *
+                if (isSelected || isTargetPressed) activeDotRadius() else inactiveDotRadius()
+            val x = dotXCoordinate(position)
+            val y = dotYCoordinate(position)
+            if (dot.page == homePageIndex) {
+                drawHomeDot(canvas, x, y, radius, paint)
+            } else {
+                canvas.drawCircle(x, y, radius, paint)
+            }
         }
     }
 
+    /** The home page is a diamond among circles. */
+    private fun drawHomeDot(canvas: Canvas, x: Float, y: Float, radius: Float, paint: Paint) {
+        val reach = radius * HOME_DOT_REACH
+        homePath.rewind()
+        homePath.moveTo(x, y - reach)
+        homePath.lineTo(x + reach, y)
+        homePath.lineTo(x, y + reach)
+        homePath.lineTo(x - reach, y)
+        homePath.close()
+        canvas.drawPath(homePath, paint)
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (pageTitles.isEmpty() || isAutoHidden) {
+        if (pageTitles.isEmpty() ||
+            (isAutoHidden && event.actionMasked == MotionEvent.ACTION_DOWN)
+        ) {
             return false
         }
         if (isOverlay && event.actionMasked == MotionEvent.ACTION_DOWN &&
@@ -322,6 +362,7 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
         initialTouchY = event.y
         isLongPressHandled = false
         isPageSelectionRequested = false
+        isScrubbing = false
         isTrackingTouch = true
         isPressed = true
         invalidate()
@@ -332,9 +373,13 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
     }
 
     private fun continueTouch(event: MotionEvent): Boolean {
-        if (!isTrackingTouch || movementIsWithinTouchSlop(event)) {
+        if (!isTrackingTouch) return true
+        if (isScrubbing) {
+            // Sliding back to where the hold began counts too.
+            scrub(mainAxisCoordinate(event) - initialMainAxisCoordinate())
             return true
         }
+        if (movementIsWithinTouchSlop(event)) return true
         mainHandler.removeCallbacks(longPressRunnable)
         if (isPressed) {
             isPressed = false
@@ -342,6 +387,8 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
         }
         parent?.requestDisallowInterceptTouchEvent(true)
         val distance = mainAxisCoordinate(event) - initialMainAxisCoordinate()
+        // A finger that already held elsewhere does not page.
+        if (isLongPressHandled) return true
         if (!isPageSelectionRequested && abs(distance) >= pageSwitchThreshold()) {
             isPageSelectionRequested = true
             val offset = if (distance < 0F) NEXT_PAGE_OFFSET else PREVIOUS_PAGE_OFFSET
@@ -388,7 +435,30 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
         val side = pageInsertionSideFor(initialMainAxisCoordinate())
         if (side != null) {
             onPageEdgeLongPressed?.invoke(side)
+        } else if (pageTitles.size > 1) {
+            beginScrub()
         }
+    }
+
+    /** Hold on the dots, then slide: each step switches one page. */
+    private fun beginScrub() {
+        isScrubbing = true
+        scrubAnchor = nearestDotIndex(initialMainAxisCoordinate())
+        scrubRequested = selectedPageIndex
+        scrubTo(scrubAnchor)
+        invalidate()
+    }
+
+    private fun scrub(distance: Float) {
+        val step = max(dotGap(), densityPixels(SCRUB_STEP_DP))
+        scrubTo(PageDotRules.scrub(scrubAnchor, distance, step, pageTitles.size))
+    }
+
+    private fun scrubTo(index: Int) {
+        if (index == scrubRequested) return
+        scrubRequested = index
+        UiHaptics.perform(this, UiHaptic.Step)
+        requestPageSelection(index, PageIndicatorAction.Drag)
     }
 
     private fun pageIndexForTap(mainAxisCoordinate: Float): Int {
@@ -454,7 +524,8 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
 
     private fun nearestDotIndex(mainAxisCoordinate: Float): Int {
         val rawIndex = ((mainAxisCoordinate - firstDotCoordinate()) / dotGap()).roundToInt()
-        return firstVisibleDot() + rawIndex.coerceIn(0, visibleDotCount() - 1)
+        val dots = visibleDots()
+        return dots[rawIndex.coerceIn(0, dots.lastIndex)].page
     }
 
     private fun pageInsertionSideFor(mainAxisCoordinate: Float): PageInsertionSide? {
@@ -498,14 +569,15 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
         return dotGap() * (visibleDotCount() - 1).coerceAtLeast(0)
     }
 
-    private fun visibleDotCount(): Int {
-        val dotSpace = (mainAxisLength() - 2 * densityPixels(EDGE_TARGET_DP)).coerceAtLeast(0)
-        return minOf(pageTitles.size, (dotSpace / dotGap()).toInt() + 1)
-    }
+    private fun visibleDotCount(): Int = visibleDots().size
 
-    private fun firstVisibleDot(): Int {
-        val count = visibleDotCount()
-        return (selectedPageIndex - count / 2).coerceIn(0, pageTitles.size - count)
+    private fun visibleDots(): List<PageDotRules.Dot> {
+        val dotSpace = (mainAxisLength() - 2 * densityPixels(EDGE_TARGET_DP)).coerceAtLeast(0)
+        return PageDotRules.window(
+            total = pageTitles.size,
+            selected = selectedPageIndex,
+            capacity = (dotSpace / dotGap()).toInt() + 1,
+        )
     }
 
     private fun dotGap(): Float =
@@ -524,6 +596,7 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
     private fun resetTouchTracking() {
         isLongPressHandled = false
         isPageSelectionRequested = false
+        isScrubbing = false
         isTrackingTouch = false
         isPressed = false
         invalidate()
@@ -543,6 +616,15 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
             selectedPageIndex + FIRST_PAGE_POSITION,
             pageTitles.size,
             pageTitles[selectedPageIndex],
+        )
+        // The diamond, spoken.
+        ViewCompat.setStateDescription(
+            this,
+            if (selectedPageIndex == homePageIndex) {
+                context.getString(R.string.dikciz_page_indicator_home_page)
+            } else {
+                null
+            },
         )
     }
 
@@ -574,5 +656,8 @@ internal class DikcizPageIndicatorView @JvmOverloads constructor(
         const val SCRIM_RADIUS_DP = 12F
         const val SCRIM_PADDING_DP = 10F
         const val SCRIM_CROSS_PADDING_DP = 5F
+        const val NO_PAGE = -1
+        const val HOME_DOT_REACH = 1.35F
+        const val SCRUB_STEP_DP = 20F
     }
 }

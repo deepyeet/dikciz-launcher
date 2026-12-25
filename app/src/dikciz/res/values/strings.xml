@@ -180,8 +180,8 @@
     <string name="dikciz_app_group_unavailable">No apps in this group are installed.</string>
     <string name="dikciz_app_group_rejected">Choose at least one app, up to 32 apps.</string>
     <string name="dikciz_empty_page">Long press empty space for page actions.</string>
-    <string name="dikciz_horizontal_page_indicator_description">Horizontal pages. Page %1$d of %2$d: %3$s. Tap a dot to select a column. Tap empty rail space or swipe to move one column. Long press beyond the dots to create a column.</string>
-    <string name="dikciz_vertical_page_indicator_description">Vertical pages. Page %1$d of %2$d: %3$s. Tap a dot to select a row. Tap empty rail space or swipe to move one row. Long press beyond the dots to create a row.</string>
+    <string name="dikciz_horizontal_page_indicator_description">Horizontal pages. Page %1$d of %2$d: %3$s. Tap a dot to select a column. Tap empty rail space or swipe to move one column. Hold the dots and slide to run through them. Long press beyond the dots to create a column.</string>
+    <string name="dikciz_vertical_page_indicator_description">Vertical pages. Page %1$d of %2$d: %3$s. Tap a dot to select a row. Tap empty rail space or swipe to move one row. Hold the dots and slide to run through them. Long press beyond the dots to create a row.</string>
     <string name="dikciz_disabled_widget">Disabled</string>
     <string name="dikciz_html_widget_title">Empty HTML widget</string>
     <string name="dikciz_html_widget_description">Start with a blank document and edit its HTML, CSS and JavaScript.</string>
@@ -452,6 +452,12 @@
     <string name="dikciz_launcher_control_app_drawer">All Android apps</string>
     <string name="dikciz_page_indicator_add_before">Insert page before</string>
     <string name="dikciz_page_indicator_add_after">Insert page after</string>
+    <string name="dikciz_page_indicator_home_page">Home page</string>
+    <string name="dikciz_settings_page_dots">Page dots</string>
+    <string name="dikciz_settings_page_dots_subtitle">When the dots for your place among pages show</string>
+    <string name="dikciz_settings_page_dots_always">Always</string>
+    <string name="dikciz_settings_page_dots_moving">Only while moving</string>
+    <string name="dikciz_settings_page_dots_off">Off</string>
     <string name="dikciz_widget_editor_file">Widget source file</string>
     <string name="dikciz_launcher_control_add_to_page">Add to this page</string>
     <string name="dikciz_launcher_control_manage_page">Manage this page</string>

@@ -11,6 +11,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import org.fossify.home.R
+import org.fossify.home.dikciz.home.PageDotsChoice
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_SETTINGS_PAGES_SAVED
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_THEME_APPLIED
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_THEME_APPLY_REJECTED
@@ -317,6 +318,36 @@ internal fun DikcizHomeActivity.showLabelLinesPicker(
     ) { lines ->
         updateConfiguration {
             it.copy(appearance = it.appearance.copy(labelLines = lines))
+        }
+    }
+}
+
+/** PL-5.3 page dots: always, only while moving, or off. */
+internal fun DikcizHomeActivity.showPageDotsPicker(
+    settingsBack: SettingsBack = SettingsBack.Clear,
+) {
+    val current = homeConfiguration?.chrome?.pageIndicatorMode
+        ?: DikcizChromeConfiguration().pageIndicatorMode
+    showAppearanceChoice(
+        titleResource = R.string.dikciz_settings_page_dots,
+        options = listOf(
+            PageDotsChoice.Always to
+                R.string.dikciz_settings_page_dots_always,
+            PageDotsChoice.WhileMoving to
+                R.string.dikciz_settings_page_dots_moving,
+            PageDotsChoice.Off to
+                R.string.dikciz_settings_page_dots_off,
+        ),
+        current = PageDotsChoice.of(current),
+        settingsBack = settingsBack,
+    ) { choice ->
+        updateConfiguration {
+            it.copy(
+                chrome = it.chrome.copy(
+                    pageIndicatorMode =
+                        choice.modeFrom(it.chrome.pageIndicatorMode),
+                ),
+            )
         }
     }
 }

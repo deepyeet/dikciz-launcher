@@ -518,6 +518,20 @@ internal class FrecencySettingsHost(
             R.string.dikciz_settings_dock_count_subtitle,
             configuration.chrome.dockCount,
         )
+        "settings:item:page-dots" -> activity.getString(
+            when (
+                org.fossify.home.dikciz.home.PageDotsChoice.of(
+                    configuration.chrome.pageIndicatorMode,
+                )
+            ) {
+                org.fossify.home.dikciz.home.PageDotsChoice.Always ->
+                    R.string.dikciz_settings_page_dots_always
+                org.fossify.home.dikciz.home.PageDotsChoice.WhileMoving ->
+                    R.string.dikciz_settings_page_dots_moving
+                org.fossify.home.dikciz.home.PageDotsChoice.Off ->
+                    R.string.dikciz_settings_page_dots_off
+            },
+        )
         "settings:item:drawer-layout" -> activity.getString(
             when (configuration.drawer.layout) {
                 org.fossify.home.dikciz.drawer.DrawerLayoutMode.Grid ->
@@ -807,6 +821,8 @@ internal class FrecencySettingsHost(
                 activity.showIconShapePicker(back)
             "settings:item:label-lines" ->
                 activity.showLabelLinesPicker(back)
+            "settings:item:page-dots" ->
+                activity.showPageDotsPicker(back)
             "settings:item:drawer-layout" ->
                 activity.showDrawerLayoutPicker(back)
             "settings:appearance:widget" ->

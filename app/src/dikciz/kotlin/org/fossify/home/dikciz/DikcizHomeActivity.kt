@@ -77,6 +77,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import org.fossify.home.BuildConfig
 import org.fossify.home.R
+import org.fossify.home.dikciz.home.neighborPage
 import org.fossify.home.dikciz.ui.uiPanelRouteDrawable
 import org.fossify.home.dikciz.ui.uiRowFeedbackDrawable
 import org.json.JSONArray
@@ -193,7 +194,7 @@ class DikcizHomeActivity : Activity() {
             }
         }
     }
-    private lateinit var bottomChromeRow: LinearLayout
+    internal lateinit var bottomChromeRow: LinearLayout
     internal lateinit var dockView: DikcizDockView
     internal var topSearchBarView: android.widget.TextView? = null
     /** Live placed suggestions widgets by widget id (0.68.0). */
@@ -213,8 +214,8 @@ class DikcizHomeActivity : Activity() {
     internal lateinit var launcherContent: LinearLayout
     // PL-1.6: the one floating layer inside the Home window.
     internal lateinit var overlayHost: org.fossify.home.dikciz.ui.overlay.UiOverlayHost
-    private lateinit var pageArea: FrameLayout
-    private lateinit var pageAreaRow: LinearLayout
+    internal lateinit var pageArea: FrameLayout
+    internal lateinit var pageAreaRow: LinearLayout
     internal lateinit var launcherControl: DikcizLauncherControlView
     private lateinit var launcherWallpaper: ImageView
     internal var wallpaperGradient: View? = null
@@ -302,10 +303,12 @@ class DikcizHomeActivity : Activity() {
         org.fossify.home.dikciz.ui.overlay.UiOverlayHost.Entry? = null
     internal var holdMenuView: HoldMenuView? = null
     internal var settingsHostHolder: FrecencySettingsHost? = null
-    internal val cachedPageAutomationViews =
-        mutableMapOf<String, MutableMap<String, View>>()
-    internal val cachedPageCanvases = mutableMapOf<String, DikcizPageGridLayout>()
-    private val cachedPageModels = mutableMapOf<String, HomePage>()
+    /** PL-5.1: page canvases, their movement and the dot rails. */
+    internal val pageHost = org.fossify.home.dikciz.home.PageHost(this)
+    internal val cachedPageAutomationViews
+        get() = pageHost.automationViews
+    internal val cachedPageCanvases
+        get() = pageHost.canvases
     internal var renderedHomeConfiguration: HomeConfiguration? = null
     private var isConfigurationReloadPending = false
     private var hasDeferredConfigurationReload = false
@@ -396,7 +399,6 @@ class DikcizHomeActivity : Activity() {
     internal var activeDialogIsPolicy: Boolean = false
     internal var securityDialogShownAtUptime: Long = 0
     internal var pageAutomationViewCapture: MutableMap<String, View>? = null
-    private var pageBeingBuilt: HomePage? = null
     internal var visiblePermissionRequirement: DikcizDeviceAccessRequirement? = null
     internal lateinit var permissionRequests: DikcizPermissionRequests
     private var controlPlanesStarted: Boolean
@@ -475,7 +477,6 @@ class DikcizHomeActivity : Activity() {
     private val decelerateInterpolator = DecelerateInterpolator()
     private val reloadConfigurationRunnable = Runnable { reloadConfiguration(false) }
     private val pollConfigurationTreeRunnable = Runnable(::pollConfigurationTree)
-    private val cacheNeighborPageRunnable = Runnable(::cacheNextNeighborPage)
     private var configurationTreeFingerprints: Map<String, String>? = null
     // Stat work for the poll never runs on the main thread. onStartCommand for
     // the automation service runs there too, and Android kills the process when
@@ -647,9 +648,6 @@ class DikcizHomeActivity : Activity() {
     @Volatile
     internal var lastContextByPackage: Map<String, Double> =
         emptyMap()
-    internal var horizontalIndicatorEligible = false
-    internal var verticalIndicatorEligible = false
-    internal val hidePageIndicatorsRunnable = Runnable { hidePageIndicators() }
     // The control-plane start retry (flag + runnable + delay
     // policy) is runtime-owned: attached and detached bind
     // failures share it, and attach/destroy transitions cancel
@@ -738,6 +736,7 @@ class DikcizHomeActivity : Activity() {
             gestureContext = ::homeGestureContext,
             onGesture = ::performGestureAction,
             onPaging = ::performPageSwipe,
+            pageDrag = pageHost.slide,
             drawerDrag = drawerGestureDrag,
         )
         appWidgetHost = object : AppWidgetHost(this, APP_WIDGET_HOST_ID) {
@@ -1009,7 +1008,7 @@ class DikcizHomeActivity : Activity() {
             homeConfiguration = null
             renderedHomeConfiguration = null
             lastLoadedConfigurationFingerprints = null
-            runCatching { clearCachedPageCanvases() }
+            runCatching { pageHost.clear() }
         }
     }
 
@@ -1257,16 +1256,7 @@ class DikcizHomeActivity : Activity() {
         // canvas, WebViews and icon bitmaps are the frame the user
         // returns to. Neighbor pages rebuild on next selection.
         val selectedPageID = homeConfiguration?.selectedPageID
-        cachedPageCanvases.keys.toList()
-            .filter { pageID ->
-                pageID != selectedPageID &&
-                    cachedPageCanvases[pageID] !== widgetContainer
-            }
-            .forEach { pageID ->
-                cachedPageAutomationViews.remove(pageID)
-                cachedPageModels.remove(pageID)
-                cachedPageCanvases.remove(pageID)?.let(pageCanvasHost::removeView)
-            }
+        pageHost.releaseNeighbors(selectedPageID)
         pruneSuggestionsWidgetViews()
         registerSuggestionAutomationViews()
         pruneCategoriesWidgetViews()
@@ -1924,7 +1914,8 @@ class DikcizHomeActivity : Activity() {
             // flags read the just-published row.
             refreshDock()
         }
-        mainHandler.removeCallbacks(cacheNeighborPageRunnable)
+        pageHost.slide.abort()
+        pageHost.cancelPreparation()
         appWidgetHost.stopListening()
         DikcizAutomationEventBus.setConfigurationChangeListener(applicationContext, null)
         DikcizAutomationEventBus.setEventListener(applicationContext, null)
@@ -1987,7 +1978,7 @@ class DikcizHomeActivity : Activity() {
         lifecycleExecutor.shutdown()
         dockExecutor.shutdown()
         catalogueExecutor.shutdown()
-        mainHandler.removeCallbacks(hidePageIndicatorsRunnable)
+        pageHost.indicators.cancelHiding()
         // The start retry is runtime-owned: onUiDestroyed below
         // consumes/cancels it and re-drives the detached start
         // when keepalive still owes headless listeners. Removing
@@ -2455,245 +2446,6 @@ class DikcizHomeActivity : Activity() {
                 view.performClick()
             }
             false
-        }
-    }
-
-    internal fun configurePageIndicators(
-        configuration: HomeConfiguration,
-        selectedPage: HomePage,
-    ) {
-        val mode = configuration.chrome.pageIndicatorMode
-        configurePageIndicator(
-            indicator = horizontalPageIndicator,
-            axis = PageNavigationAxis.Horizontal,
-            mode = mode,
-            pageTitles = configuration.pagesByColumn().map { pages -> pages.first().title },
-            selectedIndex = configuration.columnIndex(selectedPage),
-            semanticID = SEMANTIC_ID_HORIZONTAL_PAGE_INDICATOR,
-        ) { columnIndex ->
-            configuration.pagesByColumn().getOrNull(columnIndex)
-                ?.minByOrNull { page -> abs(page.position.row - selectedPage.position.row) }
-                ?.let { page -> selectPage(page.id) }
-        }
-        configurePageIndicator(
-            indicator = verticalPageIndicator,
-            axis = PageNavigationAxis.Vertical,
-            mode = mode,
-            pageTitles = configuration.pagesInColumn(selectedPage.position.column).map(HomePage::title),
-            selectedIndex = configuration.rowIndex(selectedPage),
-            semanticID = SEMANTIC_ID_VERTICAL_PAGE_INDICATOR,
-        ) { rowIndex ->
-            configuration.pagesInColumn(selectedPage.position.column).getOrNull(rowIndex)
-                ?.let { page -> selectPage(page.id) }
-        }
-        if (mode == DikcizPageIndicatorMode.AutoHide) {
-            showPageIndicatorsTemporarily()
-        } else {
-            mainHandler.removeCallbacks(hidePageIndicatorsRunnable)
-        }
-        updateBottomChromeRowVisibility()
-    }
-
-    private fun configurePageIndicator(
-        indicator: DikcizPageIndicatorView,
-        axis: PageNavigationAxis,
-        mode: DikcizPageIndicatorMode,
-        pageTitles: List<String>,
-        selectedIndex: Int,
-        semanticID: String,
-        onPageSelectionRequested: (Int) -> Unit,
-    ) {
-        indicator.axis = axis.indicatorAxis
-        indicator.isCompact = mode != DikcizPageIndicatorMode.Auto
-        // Overlay and auto-hide rails both float over the canvas and
-        // take no layout space, identically on both axes; auto-hide
-        // additionally fades out after each page change.
-        indicator.isOverlay = mode == DikcizPageIndicatorMode.Overlay ||
-            mode == DikcizPageIndicatorMode.AutoHide
-        // Invariant grid margin (P2.1, A-25): in-layout modes
-        // (Auto/Compact) reserve the rail strip at any page
-        // count, so adding a second page never resizes cells.
-        // Below two pages the rail is INVISIBLE (space held,
-        // nothing drawn, out of the accessibility tree); page
-        // creation stays in the launcher control sheet, and
-        // automation long-press on the registered rail view
-        // still works because it remains in the hierarchy.
-        val railLayout = LauncherDesignTokens.pageRailLayout(
-            mode, pageTitles.size,
-        )
-        val eligible = railLayout.indicatorVisible
-        when (axis) {
-            PageNavigationAxis.Horizontal -> horizontalIndicatorEligible = eligible
-            PageNavigationAxis.Vertical -> verticalIndicatorEligible = eligible
-        }
-        placePageIndicator(indicator, axis, mode)
-        indicator.animate().cancel()
-        indicator.isAutoHidden = false
-        indicator.onAccessibilityFocusRequested = {
-            showPageIndicatorsTemporarily()
-        }
-        indicator.alpha = ENABLED_WIDGET_ALPHA
-        indicator.visibility = when {
-            eligible -> View.VISIBLE
-            railLayout.reservesLayoutSpace -> View.INVISIBLE
-            else -> View.GONE
-        }
-        // Only an in-layout rail earns the grid's outer-padding
-        // credit, and it earns it at any page count (A-25).
-        // Overlay rails float over the canvas and hidden rails
-        // are gone, so the grid keeps the full area in both.
-        val railInLayout = railLayout.reservesLayoutSpace
-        (cachedPageCanvases.values + widgetContainer).forEach { canvas ->
-            when (axis) {
-                PageNavigationAxis.Horizontal -> canvas.isHorizontalRailVisible = railInLayout
-                PageNavigationAxis.Vertical -> canvas.isVerticalRailVisible = railInLayout
-            }
-        }
-        if (axis == PageNavigationAxis.Horizontal) {
-            // The chrome shortcuts share the bottom row with the horizontal
-            // rail. When the rail leaves the row, stretch the shortcuts
-            // across it and keep their buttons at the end instead of
-            // jumping left.
-            val parameters = launcherControl.layoutParams as LinearLayout.LayoutParams
-            parameters.width = if (railInLayout) {
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            } else {
-                NO_SIZE
-            }
-            parameters.weight = if (railInLayout) NO_WEIGHT else FULL_WEIGHT
-            launcherControl.layoutParams = parameters
-            launcherControl.gravity = if (railInLayout) {
-                Gravity.CENTER_VERTICAL
-            } else {
-                Gravity.CENTER_VERTICAL or Gravity.END
-            }
-        }
-        indicator.setPages(pageTitles)
-        indicator.setSelectedPageIndex(selectedIndex)
-        indicator.onPageSelectionRequested = onPageSelectionRequested
-        indicator.onPageEdgeLongPressed = { side -> createPageAtRailExtremity(axis, side) }
-        indicator.onInteraction = { interaction ->
-            dikcizLogger.debug(
-                EVENT_PAGE_INDICATOR_INTERACTION,
-                mapOf(
-                    FIELD_ACTION to interaction.action.persistedValue,
-                    FIELD_PAGE_AXIS to axis.persistedValue,
-                    FIELD_FROM_PAGE_INDEX to interaction.fromPageIndex,
-                    FIELD_TO_PAGE_INDEX to interaction.toPageIndex,
-                ),
-            )
-            if (mode == DikcizPageIndicatorMode.AutoHide) {
-                showPageIndicatorsTemporarily()
-            }
-        }
-        registerAutomationView(semanticID, indicator)
-        PageInsertionSide.entries.forEach { side ->
-            registerAutomationView(pageIndicatorEdgeSemanticID(axis, side), indicator)
-        }
-    }
-
-    /**
-     * Parents a rail for [mode]: overlay rails float over the page canvas
-     * (horizontal along its bottom edge, vertical along its end edge) and
-     * take no layout space; every other mode restores the rail to its
-     * original in-layout slot at the mode's thickness.
-     */
-    private fun placePageIndicator(
-        indicator: DikcizPageIndicatorView,
-        axis: PageNavigationAxis,
-        mode: DikcizPageIndicatorMode,
-    ) {
-        val thickness = densityPixels(
-            if (mode == DikcizPageIndicatorMode.Auto) {
-                PAGE_INDICATOR_THICKNESS_DP
-            } else {
-                COMPACT_PAGE_INDICATOR_THICKNESS_DP
-            },
-        )
-        if (mode == DikcizPageIndicatorMode.Overlay ||
-            mode == DikcizPageIndicatorMode.AutoHide
-        ) {
-            if (indicator.parent !== pageArea) {
-                (indicator.parent as? ViewGroup)?.removeView(indicator)
-                pageArea.addView(indicator)
-            }
-            indicator.layoutParams = when (axis) {
-                PageNavigationAxis.Horizontal -> FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    thickness,
-                    Gravity.BOTTOM,
-                )
-                PageNavigationAxis.Vertical -> FrameLayout.LayoutParams(
-                    thickness,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    Gravity.END,
-                )
-            }
-            return
-        }
-        val homeParent: ViewGroup = when (axis) {
-            PageNavigationAxis.Horizontal -> bottomChromeRow
-            PageNavigationAxis.Vertical -> pageAreaRow
-        }
-        if (indicator.parent !== homeParent) {
-            (indicator.parent as? ViewGroup)?.removeView(indicator)
-            // Horizontal rail sits before the chrome shortcuts; vertical
-            // rail sits after the page area.
-            val index = when (axis) {
-                PageNavigationAxis.Horizontal -> 0
-                PageNavigationAxis.Vertical -> homeParent.childCount
-            }
-            homeParent.addView(indicator, index)
-        }
-        indicator.layoutParams = when (axis) {
-            PageNavigationAxis.Horizontal -> LinearLayout.LayoutParams(
-                NO_SIZE,
-                thickness,
-                FULL_WEIGHT,
-            )
-            PageNavigationAxis.Vertical -> LinearLayout.LayoutParams(
-                thickness,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-            )
-        }
-    }
-
-    private fun hidePageIndicators() {
-        if (homeConfiguration?.chrome?.pageIndicatorMode != DikcizPageIndicatorMode.AutoHide) {
-            return
-        }
-        // Fade to alpha 0 but stay VISIBLE: INVISIBLE would drop
-        // the rail from the accessibility tree and take TalkBack
-        // page navigation with it. While auto-hidden the rail
-        // passes touches through, and accessibility focus on it
-        // restores visibility (see DikcizPageIndicatorView).
-        listOf(horizontalPageIndicator, verticalPageIndicator).forEach { indicator ->
-            if (indicator.visibility == View.VISIBLE && !indicator.isAutoHidden) {
-                if (indicator.isAccessibilityFocused) {
-                    // Never fade out from under TalkBack focus;
-                    // re-check after another delay.
-                    mainHandler.postDelayed(
-                        hidePageIndicatorsRunnable,
-                        PAGE_INDICATOR_AUTO_HIDE_DELAY_MILLISECONDS,
-                    )
-                    return@forEach
-                }
-                indicator.isAutoHidden = true
-                indicator.animate()
-                    .alpha(TRANSPARENT_OPACITY)
-                    .setDuration(PAGE_INDICATOR_FADE_MILLISECONDS)
-                    .start()
-            }
-        }
-    }
-
-    private fun updateBottomChromeRowVisibility() {
-        val railInRow = horizontalPageIndicator.parent === bottomChromeRow &&
-            horizontalPageIndicator.visibility != View.GONE
-        bottomChromeRow.visibility = if (railInRow || launcherControl.visibility != View.GONE) {
-            View.VISIBLE
-        } else {
-            View.GONE
         }
     }
 
@@ -3927,7 +3679,8 @@ class DikcizHomeActivity : Activity() {
         widgetContainer.dropPreviewCell = null
         widgetContainer.isGridGuideVisible = false
         clearPendingWidgetMove()
-        if (replaceSurfaces) clearCachedPageCanvases() else reconcileCachedPageCanvases(configuration)
+        pageHost.slide.abort()
+        if (replaceSurfaces) pageHost.clear() else pageHost.reconcile(configuration)
         renderedHomeConfiguration = configuration
         val selectedPageIndex = configuration.pages.indexOf(selectedPage)
         dikcizLogger.debug(
@@ -3943,7 +3696,7 @@ class DikcizHomeActivity : Activity() {
         configureSafeModeControls()
         renderQuarantineBanner(configuration)
         renderAgentCards()
-        configurePageIndicators(configuration, selectedPage)
+        pageHost.indicators.configure(configuration, selectedPage)
         if (replaceSurfaces || previous?.launcherBackground != configuration.launcherBackground) {
             applyLauncherBackground(
                 configuration.launcherBackground ?: DikcizLauncherBackground(),
@@ -3955,7 +3708,7 @@ class DikcizHomeActivity : Activity() {
         registerAutomationView(SEMANTIC_ID_PAGE_SCROLL, pageScrollView)
         showCachedPage(configuration, selectedPage)
         refreshDock()
-        scheduleNeighborPageCache()
+        pageHost.schedulePreparation()
         // Last: a repaint registers the settings automation
         // views again, after the clear above.
         settingsHostHolder?.applyPalette()
@@ -4271,194 +4024,6 @@ class DikcizHomeActivity : Activity() {
         renderAgentCards()
     }
 
-    internal fun createCachedPageCanvas(
-        configuration: HomeConfiguration,
-        page: HomePage,
-    ): DikcizPageGridLayout {
-        val pageCanvas = DikcizPageGridLayout(this).apply {
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-            )
-            grid = configuration.nativeGrid
-            visibility = View.INVISIBLE
-        }
-        configurePageCanvas(pageCanvas)
-        val pageViews = mutableMapOf<String, View>()
-        pageAutomationViewCapture = pageViews
-        pageBeingBuilt = page
-        try {
-            if (page.widgets.isEmpty()) {
-                pageCanvas.addView(createEmptyPageView(page))
-            } else {
-                page.widgetsInPageOrder().forEach { widget ->
-                    pageCanvas.addView(
-                        createWidgetView(
-                            widget = widget,
-                            isPageLocked = page.locked,
-                        ),
-                    )
-                }
-            }
-            pageCanvas.setOnLongClickListener {
-                if (lastGoodFallbackActive) {
-                    return@setOnLongClickListener false
-                }
-                showFreeSpaceMenu(page, pageCanvas)
-                true
-            }
-        } finally {
-            pageBeingBuilt = null
-            pageAutomationViewCapture = null
-        }
-        pageCanvasHost.addView(pageCanvas)
-        cachedPageCanvases[page.id] = pageCanvas
-        cachedPageAutomationViews[page.id] = pageViews
-        cachedPageModels[page.id] = page
-        return pageCanvas
-    }
-
-    private fun clearCachedPageCanvases() {
-        pageCanvasHost.removeAllViews()
-        cachedPageCanvases.clear()
-        cachedPageAutomationViews.clear()
-        cachedPageModels.clear()
-        pruneSuggestionsWidgetViews()
-        registerSuggestionAutomationViews()
-    }
-
-    private fun reconcileCachedPageCanvases(configuration: HomeConfiguration) {
-        cachedPageCanvases.keys.toList().forEach { pageID ->
-            val previous = cachedPageModels[pageID] ?: return@forEach
-            val page = configuration.pages.firstOrNull { it.id == pageID }
-            if (page == null || page.position != previous.position || page.locked != previous.locked ||
-                page.widgets.isEmpty() != previous.widgets.isEmpty()
-            ) {
-                cachedPageAutomationViews.remove(pageID)
-                cachedPageModels.remove(pageID)
-                cachedPageCanvases.remove(pageID)?.let(pageCanvasHost::removeView)
-                return@forEach
-            }
-            val canvas = cachedPageCanvases.getValue(pageID)
-            val views = cachedPageAutomationViews.getValue(pageID).toMutableMap()
-            previous.widgets.forEach widgetLoop@ { oldWidget ->
-                val current = page.findWidget(oldWidget.id)
-                val frame = views[widgetSemanticID(oldWidget.id)] ?: return@widgetLoop
-                if (current != null && canReuseWidgetSurface(oldWidget, current)) {
-                    if (oldWidget.cell != current.cell) {
-                        (frame.layoutParams as DikcizPageGridLayout.LayoutParams).cell = current.cell
-                        frame.translationX = NO_TRANSLATION_X
-                        frame.translationY = NO_TRANSLATION_Y
-                        frame.requestLayout()
-                    }
-                } else {
-                    views.entries.removeAll { (_, view) -> viewBelongsToWidget(view, frame) }
-                    canvas.removeView(frame)
-                }
-            }
-            pageBeingBuilt = page
-            pageAutomationViewCapture = views
-            try {
-                page.widgetsInPageOrder().forEach { widget ->
-                    if (!views.containsKey(widgetSemanticID(widget.id))) {
-                        canvas.addView(createWidgetView(widget, page.locked))
-                    }
-                }
-                canvas.setOnLongClickListener {
-                    if (lastGoodFallbackActive) false else {
-                        showFreeSpaceMenu(page, canvas)
-                        true
-                    }
-                }
-            } finally {
-                pageBeingBuilt = null
-                pageAutomationViewCapture = null
-            }
-            cachedPageAutomationViews[pageID] = views
-            cachedPageModels[pageID] = page
-            refreshCachedHtmlWidgets(page, canvas)
-        }
-        // Reconcile may have removed/resized suggestion widgets:
-        // prune dead views and rebind at current capacity now,
-        // not on the next async dock refresh.
-        bindSuggestionsWidgets()
-        bindCategoriesWidgets()
-    }
-
-    private fun canReuseWidgetSurface(previous: HomeWidget, current: HomeWidget): Boolean {
-        val comparable = if (previous is HtmlHomeWidget && current is HtmlHomeWidget) {
-            current.copy(cell = previous.cell, state = previous.state, itemStates = previous.itemStates)
-        } else {
-            current.withCell(previous.cell)
-        }
-        return previous == comparable
-    }
-
-    private fun viewBelongsToWidget(view: View, frame: View): Boolean {
-        var ancestor: View? = view
-        while (ancestor != null) {
-            if (ancestor === frame) return true
-            ancestor = ancestor.parent as? View
-        }
-        return false
-    }
-
-    private fun scheduleNeighborPageCache() {
-        mainHandler.removeCallbacks(cacheNeighborPageRunnable)
-        mainHandler.postDelayed(cacheNeighborPageRunnable, PAGE_TRANSITION_DURATION_MILLISECONDS)
-    }
-
-    private fun cacheNextNeighborPage() {
-        if (!isActivityStarted || isFinishing || isDestroyed) return
-        val configuration = homeConfiguration ?: return
-        val selectedPage = configuration.selectedPage() ?: return
-        if (dragState.activeWidgetMove != null || dragState.pendingWidgetMove != null || dragState.activeWidgetResize != null ||
-            dragState.activeWidgetEdit != null || dragState.isWidgetDropPending
-        ) {
-            scheduleNeighborPageCache()
-            return
-        }
-        val neighbors = pageSelectionNeighbors(configuration, selectedPage)
-        val page = neighbors.firstOrNull { !cachedPageCanvases.containsKey(it.id) } ?: return
-        val protectedPageIDs = (neighbors.map(HomePage::id) + selectedPage.id).toSet()
-        trimCachedPageCanvases(protectedPageIDs)
-        createCachedPageCanvas(configuration, page)
-        scheduleNeighborPageCache()
-    }
-
-    private fun trimCachedPageCanvases(protectedPageIDs: Set<String>) {
-        while (cachedPageCanvases.size >= PAGE_CACHE_MAXIMUM_COUNT) {
-            val pageID = cachedPageCanvases.keys.firstOrNull { pageID ->
-                pageID !in protectedPageIDs
-            } ?: return
-            cachedPageAutomationViews.remove(pageID)
-            cachedPageModels.remove(pageID)
-            cachedPageCanvases.remove(pageID)?.let(pageCanvasHost::removeView)
-        }
-        pruneSuggestionsWidgetViews()
-        registerSuggestionAutomationViews()
-    }
-
-    private fun pageSelectionNeighbors(
-        configuration: HomeConfiguration,
-        selectedPage: HomePage,
-    ): List<HomePage> {
-        val columns = configuration.pagesByColumn()
-        val selectedColumnIndex = configuration.columnIndex(selectedPage)
-        val rows = configuration.pagesInColumn(selectedPage.position.column)
-        val selectedRowIndex = configuration.rowIndex(selectedPage)
-        return listOfNotNull(
-            columns.getOrNull(selectedColumnIndex - PAGE_CACHE_NEIGHBOR_OFFSET)
-                ?.minByOrNull { page -> abs(page.position.row - selectedPage.position.row) },
-            columns.getOrNull(selectedColumnIndex + PAGE_CACHE_NEIGHBOR_OFFSET)
-                ?.minByOrNull { page -> abs(page.position.row - selectedPage.position.row) },
-            rows.getOrNull(selectedRowIndex - PAGE_CACHE_NEIGHBOR_OFFSET),
-            rows.getOrNull(selectedRowIndex + PAGE_CACHE_NEIGHBOR_OFFSET),
-        )
-            .filter { page -> page.id != selectedPage.id }
-            .distinctBy(HomePage::id)
-    }
-
     internal fun refreshCachedHtmlWidgets(
         page: HomePage,
         pageCanvas: DikcizPageGridLayout,
@@ -4488,7 +4053,7 @@ class DikcizHomeActivity : Activity() {
         background: DikcizLauncherBackground,
         explicit: Boolean = false,
     ) {
-        configurePageCanvas(widgetContainer)
+        pageHost.configureCanvas(widgetContainer)
         window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         launcherContent.setBackgroundColor(Color.TRANSPARENT)
         val wallpaper = background.wallpaper
@@ -4533,20 +4098,6 @@ class DikcizHomeActivity : Activity() {
             .WallpaperToneJudge.bitmapTone(bitmap)
         applyWallpaperTone()
         dikcizLogger.debug(EVENT_LAUNCHER_BACKGROUND_RENDERED)
-    }
-
-    private fun configurePageCanvas(pageCanvas: DikcizPageGridLayout) {
-        pageCanvas.background = null
-        val pageEdgeInsetPixels = densityPixels(PAGE_CONTENT_EDGE_INSET_DP)
-        pageCanvas.setPadding(
-            pageEdgeInsetPixels,
-            pageEdgeInsetPixels,
-            pageEdgeInsetPixels,
-            pageEdgeInsetPixels,
-        )
-        val pageLayoutParameters = pageCanvas.layoutParams as ViewGroup.MarginLayoutParams
-        pageLayoutParameters.setMargins(NO_PADDING, NO_PADDING, NO_PADDING, NO_PADDING)
-        pageCanvas.layoutParams = pageLayoutParameters
     }
 
     private fun loadLauncherWallpaper(file: File): Bitmap? {
@@ -4609,7 +4160,7 @@ class DikcizHomeActivity : Activity() {
         dikcizLogger.info(EVENT_SAFE_MODE_RENDERED)
     }
 
-    private fun createEmptyPageView(page: HomePage): LinearLayout {
+    internal fun createEmptyPageView(page: HomePage): LinearLayout {
         return LinearLayout(this).apply {
             layoutParams = DikcizPageGridLayout.LayoutParams(fullPageCell())
             gravity = Gravity.CENTER
@@ -4633,7 +4184,7 @@ class DikcizHomeActivity : Activity() {
         }
     }
 
-    private fun createWidgetView(
+    internal fun createWidgetView(
         widget: HomeWidget,
         isPageLocked: Boolean,
     ): FrameLayout {
@@ -4988,7 +4539,7 @@ class DikcizHomeActivity : Activity() {
         widgetFrame: View,
     ) {
         val configuration = homeConfiguration ?: return
-        val page = pageBeingBuilt ?: configuration.selectedPage() ?: return
+        val page = pageHost.pageBeingBuilt ?: configuration.selectedPage() ?: return
         if (widget.showTitle) {
             // Opt-in small label; widgets carry no title chrome
             // by default.
@@ -8335,7 +7886,7 @@ class DikcizHomeActivity : Activity() {
         )
         val selectedPage = updatedConfiguration.selectedPage() ?: return false
         showCachedPage(updatedConfiguration, selectedPage, animateTransition)
-        scheduleNeighborPageCache()
+        pageHost.schedulePreparation()
         if (lastGoodFallbackActive) {
             // Navigation on the read-only snapshot is in-memory
             // only (B1): persisting the selection would rewrite
@@ -8664,7 +8215,7 @@ class DikcizHomeActivity : Activity() {
         val configuration = homeConfiguration
         if (configuration == null) {
             launcherControl.setControlsVisible(false)
-            updateBottomChromeRowVisibility()
+            pageHost.indicators.updateBottomRowVisibility()
             return
         }
         val shortcuts = visibleChromeShortcuts(configuration)
@@ -8685,7 +8236,7 @@ class DikcizHomeActivity : Activity() {
         launcherControl.setControlsVisible(!isSafeMode)
         registerChromeAutomationViews()
         registerDockAutomationViews()
-        updateBottomChromeRowVisibility()
+        pageHost.indicators.updateBottomRowVisibility()
         if (appDrawer.isOpen) {
             registerAppDrawerAutomationViews()
         }
@@ -9112,7 +8663,7 @@ class DikcizHomeActivity : Activity() {
         DikcizAccessibilityAutomation.publishSuggestionBounds(bounds)
     }
 
-    private fun pruneSuggestionsWidgetViews() =
+    internal fun pruneSuggestionsWidgetViews() =
         pruneSuggestionsWidgetViewsImpl()
 
     /** Bind cached entries into every live suggestions widget. */
@@ -10760,6 +10311,7 @@ class DikcizHomeActivity : Activity() {
                 DikcizHomeGestureDetector.ACTIVATION_HEIGHT_DP,
             )
         var startOnWidget = false
+        var startOnHtmlWidget = false
         var scrollDeclaration: DikcizHtmlWidgetView
             .ScrollDeclaration? = null
         var nativeCanScrollUp = false
@@ -10784,6 +10336,7 @@ class DikcizHomeActivity : Activity() {
                 ) {
                     startOnWidget = true
                     val htmlView = child.findHtmlWidgetView()
+                    startOnHtmlWidget = htmlView != null
                     startOnWidgetGestureRegion =
                         htmlView?.isGestureRegionStart(rawX, rawY) == true
                     // Native categories widget scrolls too:
@@ -10877,6 +10430,7 @@ class DikcizHomeActivity : Activity() {
                 contains(launcherControl)) ||
                 (::bottomChromeRow.isInitialized && contains(bottomChromeRow)),
             startOnWidget = startOnWidget,
+            startOnHtmlWidget = startOnHtmlWidget,
             startOnScrollableWidget =
                 scrollDeclaration != null || nativeScrollable,
             widgetCanScrollUp =
@@ -10903,24 +10457,7 @@ class DikcizHomeActivity : Activity() {
     private fun performPageSwipe(direction: PageMoveDirection) {
         val configuration = homeConfiguration ?: return
         val selected = configuration.selectedPage() ?: return
-        val target = when (direction) {
-            PageMoveDirection.Left, PageMoveDirection.Right -> {
-                val columns = configuration.pagesByColumn()
-                val index = configuration.columnIndex(selected) +
-                    direction.columnOffset
-                columns.getOrNull(index)
-                    ?.minByOrNull { page ->
-                        kotlin.math.abs(page.position.row - selected.position.row)
-                    }
-            }
-            PageMoveDirection.Up, PageMoveDirection.Down -> {
-                val rows = configuration.pagesInColumn(selected.position.column)
-                rows.getOrNull(
-                    configuration.rowIndex(selected) + direction.rowOffset,
-                )
-            }
-        }
-        target?.let { selectPage(it.id) }
+        configuration.neighborPage(selected.id, direction)?.let { selectPage(it.id) }
     }
 
     /** Execute one resolved gesture action (owner touch, T4). */
@@ -11551,7 +11088,7 @@ class DikcizHomeActivity : Activity() {
         return homeConfiguration?.pages?.firstOrNull { it.id == pageID }?.widgets.orEmpty()
     }
 
-    private fun pageIndicatorEdgeSemanticID(
+    internal fun pageIndicatorEdgeSemanticID(
         axis: PageNavigationAxis,
         side: PageInsertionSide,
     ): String {
