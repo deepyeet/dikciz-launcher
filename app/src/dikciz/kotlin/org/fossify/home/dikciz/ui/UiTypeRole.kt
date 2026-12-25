@@ -129,3 +129,19 @@ internal fun uiTypeReservePx(
     fontScale: Float,
 ): Int = (role.lineHeightSp * lines * density * fontScale)
     .roundToInt()
+
+/** Kit paint sized from [role] for custom canvas views (e.g. letter rail). */
+internal fun android.view.View.uiApplyPaintRole(
+    paint: android.graphics.Paint,
+    role: UiTypeRole,
+    color: Int = UiTheme.current.onSurface,
+    maxHeightPx: Float = Float.MAX_VALUE,
+) {
+    val basePx = TypedValue.applyDimension(
+        TypedValue.COMPLEX_UNIT_SP,
+        role.sizeSp,
+        resources.displayMetrics,
+    )
+    paint.textSize = minOf(basePx, maxHeightPx).coerceAtLeast(1f)
+    paint.color = color
+}

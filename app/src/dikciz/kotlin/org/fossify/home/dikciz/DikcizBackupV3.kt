@@ -535,7 +535,7 @@ internal object DikcizBackupV3 {
                 "home", selectKeys(home, SHARE_HOME_KEYS),
             )
         }
-        for (key in listOf("chrome", "gestures", "appearance")) {
+        for (key in listOf("chrome", "gestures", "appearance", "drawer")) {
             if (launcher.has(key)) {
                 selectedLauncher.put(key, launcher.opt(key))
             }

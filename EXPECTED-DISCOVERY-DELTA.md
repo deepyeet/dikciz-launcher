@@ -1,6 +1,6 @@
 # Expected discovery delta
 
-Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capture: 196 tools, 351 registry cells. The captured file is unchanged until the post-install capture; this list is the complete expected difference, with no remainder in either direction.
+Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capture: 196 tools, 355 registry cells. The captured file is unchanged until the post-install capture; this list is the complete expected difference, with no remainder in either direction.
 
 ## List A — capture-visible
 
@@ -65,6 +65,10 @@ Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capt
 | `appearanceGet`/`appearanceSet` (scope=mode) | PL-3.3 | discovery change: descriptions gain iconSize/iconShape/themedIcons/labelLines |
 | `frecency_appearance_get` | PL-1.9 | discovery change: appearance scope=mode cells (registry 351 to 353) |
 | `frecency_appearance_set` | PL-1.9 | discovery change: appearance scope=mode cells (registry 351 to 353) |
+| `frecency_appearance_get` | PL-4.2 | discovery change: appearance scope=drawer cell (registry 353 to 355) and description |
+| `frecency_appearance_set` | PL-4.2 | discovery change: appearance scope=drawer cell (registry 353 to 355) and description |
+| `frecency_config_get` | PL-4.2 | discovery change: description gains launcher.drawer schema |
+| `frecency_config_replace` | PL-4.2 | discovery change: description gains launcher.drawer schema |
 
 ## List B — answer-only (not a capture deviation)
 

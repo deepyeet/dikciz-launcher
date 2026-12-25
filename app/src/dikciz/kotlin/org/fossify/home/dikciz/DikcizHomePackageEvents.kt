@@ -109,12 +109,11 @@ internal fun DikcizHomeActivity.pruneDisplayedPackage(packageName: String) {
         )
     bindSuggestionsWidgets()
     bindCategoriesWidgets(adoptNewOrder = true)
-    if (appDrawerInitialized() && appDrawer.isOpen) {
-        appDrawer.removePackage(
+    if (appDrawerInitialized()) {
+        drawerHost.onPackageRemoved(
             packageName,
             AppTargetKey.PERSONAL_USER_SERIAL,
         )
-        registerAppDrawerAutomationViews()
     }
 }
 
@@ -288,70 +287,8 @@ internal fun DikcizHomeActivity.prewarmCatalogue(
 internal fun DikcizHomeActivity.refreshDrawerMetadata(
     applications: List<DikcizLaunchableApp>,
 ) {
-    val generation = appCatalogueGeneration
-    dockExecutor.execute {
-        val (scores, pins) =
-            runCatching { frecencyScoresByPackage() }
-                .getOrElse {
-                    emptyMap<String, Double>() to
-                        emptyMap()
-                }
-        val context = runCatching { searchContextByPackage() }
-            .getOrElse { emptyMap() }
-        // Zero-query predictive row rides the same scan.
-        val drawerSuggestions = runCatching {
-            val configuration = homeConfiguration?.frecency
-                ?: DikcizFrecencyConfiguration()
-            buildSuggestionEntries(
-                scores, applications, configuration,
-                drawer = true,
-            )
-        }.getOrElse { emptyList() }
-        mainHandler.post {
-            if (isDestroyed || isFinishing) return@post
-            if (dikcizScanLanding(
-                    generation, appCatalogueGeneration,
-                ) == DikcizScanLanding.DropStale
-            ) {
-                refreshDrawerMetadata(
-                    if (appDrawerInitialized() &&
-                        appDrawer.isOpen
-                    ) {
-                        appDrawer.displayedApplications
-                    } else {
-                        emptyList()
-                    },
-                )
-                return@post
-            }
-            lastFrecencyScores = scores
-            lastFrecencyPins = pins
-            // Cache the event-log-derived context and push
-            // fresh search inputs to mounted categories
-            // widgets even if the drawer already closed.
-            // Value-equal inputs and idle widgets make
-            // this zero-churn.
-            lastContextByPackage = context
-            pushCategoriesSearchInputs()
-            pushDrawerSearchInputs()
-            if (searchWiring.snapshot.generation !=
-                appCatalogueGeneration
-            ) {
-                refreshSearchWiring(
-                    appCatalogueGeneration,
-                    catalogueForDisplay(),
-                )
-            }
-            if (appDrawerInitialized() && appDrawer.isOpen) {
-                // Setting scores re-applies the query.
-                appDrawer.frecencyPins = pins
-                appDrawer.contextByPackage = context
-                appDrawer.frecencyScores = scores
-                appDrawer.suggestionEntries =
-                    drawerSuggestions
-                registerDrawerSuggestionAutomationViews()
-            }
-        }
+    if (appDrawerInitialized()) {
+        drawerHost.refreshMetadata(applications)
     }
 }
 
@@ -477,9 +414,8 @@ internal fun DikcizHomeActivity.onProfilePackageEvent(
                 packageOf = { it.packageName },
                 serialOf = { it.userSerialNumber },
             )
-        if (appDrawerInitialized() && appDrawer.isOpen) {
-            appDrawer.removePackage(packageName, serial)
-            registerAppDrawerAutomationViews()
+        if (appDrawerInitialized()) {
+            drawerHost.onPackageRemoved(packageName, serial)
         }
     }
     // Bind the displayed snapshot now (no synchronous
@@ -922,16 +858,9 @@ internal fun DikcizHomeActivity.withSearchWiring(
 
 /** Push the wiring fragment to the drawer, if built. */
 internal fun DikcizHomeActivity.pushDrawerSearchInputs() {
-    if (!appDrawerInitialized()) return
-    val (catalog, newInstall) = searchWiring.inputs(
-        catalogAliasesEnabled = homeConfiguration
-            ?.frecency?.catalogAliasesEnabled ?: true,
-        newInstallBoostEnabled = homeConfiguration
-            ?.frecency?.newInstallBoostEnabled ?: true,
-        nowMs = System.currentTimeMillis(),
-    )
-    appDrawer.catalogAliasesByPackage = catalog
-    appDrawer.newInstallDecayByPackage = newInstall
+    if (appDrawerInitialized()) {
+        drawerHost.pushSearchInputs()
+    }
 }
 
 /**
@@ -1070,9 +999,9 @@ internal fun DikcizHomeActivity.syncGraphWiring() {
         if (switchesOff || switchWentOff ||
             exclusionsChanged
         ) {
-            appDrawer.searchPriorSnapshot =
-                SearchPriorSnapshot.EMPTY
-            drawerPriorGeneration += 1
+            if (appDrawerInitialized()) {
+                drawerHost.clearSearchPrior()
+            }
         }
         lastSyncedGraphFrecency = frecency
     }

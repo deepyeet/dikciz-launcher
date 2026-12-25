@@ -321,6 +321,28 @@ internal fun DikcizHomeActivity.showLabelLinesPicker(
     }
 }
 
+/** PL-4.2 app list layout picker (grid default, list one switch away). */
+internal fun DikcizHomeActivity.showDrawerLayoutPicker(
+    settingsBack: SettingsBack = SettingsBack.Clear,
+) {
+    showAppearanceChoice(
+        titleResource = R.string.dikciz_settings_drawer_layout,
+        options = listOf(
+            org.fossify.home.dikciz.drawer.DrawerLayoutMode.Grid to
+                R.string.dikciz_settings_drawer_layout_grid,
+            org.fossify.home.dikciz.drawer.DrawerLayoutMode.List to
+                R.string.dikciz_settings_drawer_layout_list,
+        ),
+        current = homeConfiguration?.drawer?.layout
+            ?: org.fossify.home.dikciz.drawer.DrawerLayoutMode.Grid,
+        settingsBack = settingsBack,
+    ) { layout ->
+        updateConfiguration {
+            it.copy(drawer = it.drawer.copy(layout = layout))
+        }
+    }
+}
+
 private fun <T> DikcizHomeActivity.showAppearanceChoice(
     titleResource: Int,
     options: List<Pair<T, Int>>,

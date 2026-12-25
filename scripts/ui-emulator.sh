@@ -110,14 +110,12 @@ dismiss_onboarding_once() {
   touch "$OUT/.onboarding-dismissed"
 }
 
-# Tap the centre of the first UI element whose text or
-# content description contains $1. Best effort: a missing
-# element is reported, not fatal, because these flows are
-# input sequences with films/stills as the evidence.
-tap_text() {
+# Print the centre of the first UI element whose text or
+# content description contains $1 (nothing when absent).
+find_text() {
   adb shell uiautomator dump /sdcard/window_dump.xml >/dev/null 2>&1 || true
   adb pull /sdcard/window_dump.xml "$OUT/window_dump.xml" >/dev/null 2>&1 || true
-  coords="$(python3 - "$OUT/window_dump.xml" "$1" <<'PY'
+  python3 - "$OUT/window_dump.xml" "$1" <<'PY'
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -140,12 +138,29 @@ for node in nodes:
             print((x1 + x2) // 2, (y1 + y2) // 2)
             break
 PY
-)"
+}
+
+# Tap that element. Best effort: a missing element is
+# reported, not fatal, because these flows are input
+# sequences with films/stills as the evidence.
+tap_text() {
+  coords="$(find_text "$1")"
   if [ -n "$coords" ]; then
     # shellcheck disable=SC2086
     adb shell input tap $coords
   else
     echo "tap_text: no element containing '$1'" >&2
+  fi
+}
+
+# Press and hold that element, finger still.
+hold_text() {
+  coords="$(find_text "$1")"
+  if [ -n "$coords" ]; then
+    # shellcheck disable=SC2086
+    adb shell input swipe $coords $coords 700
+  else
+    echo "hold_text: no element containing '$1'" >&2
   fi
 }
 
@@ -272,15 +287,25 @@ flow_hold_menu() {
   # instead of an app menu (PL-2 review re-film).
   tap_text "All Android apps"
   sleep 1
-  # First app row sits above the keyboard.
-  adb shell input swipe "$cx" $((H * 38 / 100)) "$cx" $((H * 38 / 100)) 700
+  # PL-4: the app list is a grid, so hold a named cell
+  # (a fixed point can land between cells).
+  hold_text "Calendar"
   sleep 1
   adb shell screencap -p /sdcard/11-hold-menu-open.png || true
   adb pull /sdcard/11-hold-menu-open.png \
     "$OUT/11-hold-menu-open.png" >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/window_dump.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/window_dump.xml \
+    "$OUT/11-window_dump.xml" >/dev/null 2>&1 || true
+  if grep -q 'content-desc="Calendar actions"' \
+    "$OUT/11-window_dump.xml" 2>/dev/null; then
+    echo "flow 11 hold: menu open"
+  else
+    echo "flow 11 hold: MENU NOT FOUND" >&2
+  fi
   # Small screens cap the menu height and its rows
   # scroll; bring More actions into view first.
-  adb shell input swipe "$cx" $((H * 75 / 100)) "$cx" $((H * 55 / 100)) 300
+  adb shell input swipe "$cx" $((H * 85 / 100)) "$cx" $((H * 62 / 100)) 300
   sleep 1
   tap_text "More actions"
   sleep 1

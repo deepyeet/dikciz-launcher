@@ -162,12 +162,15 @@ class DikcizHomeActivity : Activity() {
     private val launcherAppsPackageCallback =
         dikcizLauncherAppsPackageCallback(this)
 
-    internal lateinit var appDrawer: DikcizAppDrawerView
+    internal lateinit var drawerHost: org.fossify.home.dikciz.drawer.DrawerHost
+
+    internal val appDrawer: DikcizAppDrawerView
+        get() = drawerHost.view
 
     // T3-2: lateinit backing-field checks are only legal inside
     // the declaring class; extracted handlers use these accessors.
     internal fun appDrawerInitialized(): Boolean =
-        ::appDrawer.isInitialized
+        ::drawerHost.isInitialized
 
     internal fun dockViewInitialized(): Boolean =
         ::dockView.isInitialized
@@ -211,9 +214,6 @@ class DikcizHomeActivity : Activity() {
     internal lateinit var overlayHost: org.fossify.home.dikciz.ui.overlay.UiOverlayHost
     private lateinit var pageArea: FrameLayout
     private lateinit var pageAreaRow: LinearLayout
-    private var drawerPreviousFocus: View? = null
-    private var homeAccessibilityBeforeDrawer = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
-    private var homeFocusBeforeDrawer = ViewGroup.FOCUS_BEFORE_DESCENDANTS
     internal lateinit var launcherControl: DikcizLauncherControlView
     private lateinit var launcherWallpaper: ImageView
     internal var wallpaperGradient: View? = null
@@ -512,12 +512,6 @@ class DikcizHomeActivity : Activity() {
         DikcizFrecencyConfiguration? = null
     internal val graphSyncLock = Any()
 
-    // R-2: bumped whenever sync clears the drawer's
-    // prior snapshot (switch off / exclusion change), so
-    // a prepare callback from before the clear — even
-    // across an off -> on toggle — cannot reinstall it.
-    @Volatile
-    internal var drawerPriorGeneration = 0L
     internal var cataloguePrewarmGeneration: Int? = null
     // Post-load rebinds by catalogue generation (package
     // events bind the pruned snapshot first, refill after).
@@ -622,8 +616,6 @@ class DikcizHomeActivity : Activity() {
     internal val registeredChromeSemanticIDs = mutableSetOf<String>()
     internal val registeredDockSemanticIDs = mutableSetOf<String>()
     internal val registeredSuggestionSemanticIDs = mutableSetOf<String>()
-    internal val registeredDrawerSuggestionSemanticIDs =
-        mutableSetOf<String>()
     /** Incumbent dock variable-slot package + when it last changed. */
     private var dockVariablePackage: String? = null
     internal var dockVariableChangedAtMilliseconds = 0L
@@ -2304,7 +2296,7 @@ class DikcizHomeActivity : Activity() {
         return true
     }
 
-    private fun refreshSystemBackCallback() {
+    internal fun refreshSystemBackCallback() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             return
         }
@@ -2438,16 +2430,9 @@ class DikcizHomeActivity : Activity() {
         safeModeResetButton = findViewById(R.id.dikciz_safe_mode_reset)
         widgetContainer = findViewById(R.id.dikciz_widget_container)
         verticalPageIndicator = findViewById(R.id.dikciz_vertical_page_indicator)
-        appDrawer = findViewById(R.id.dikciz_app_drawer)
+        val drawerView = findViewById<DikcizAppDrawerView>(R.id.dikciz_app_drawer)
         launcherControl = findViewById(R.id.dikciz_launcher_control)
-        appDrawer.iconProvider = { application, sizePixels ->
-            appIconCache.icon(application.targetKey(), sizePixels)
-        }
-        appDrawer.suggestionStrip.addOnLayoutChangeListener {
-                _, _, _, _, _, _, _, _, _ ->
-            publishSuggestionBounds()
-        }
-        bindAppDrawer()
+        drawerHost = org.fossify.home.dikciz.drawer.DrawerHost(this, drawerView)
         pageScrollView.setOnTouchListener { view, event ->
             if (isSafeMode) {
                 return@setOnTouchListener true
@@ -4853,7 +4838,7 @@ class DikcizHomeActivity : Activity() {
         LauncherDesignTokens.fontScale =
             resources.configuration.fontScale
         // The app list was inflated with the layout, before this.
-        if (::appDrawer.isInitialized) appDrawer.applyPalette()
+        if (::drawerHost.isInitialized) drawerHost.applyPalette()
         syncSystemBarAppearance()
         // Dock pills, glyphs and labels are cached by shortcut
         // list, which a palette change leaves as it was.
@@ -4869,7 +4854,7 @@ class DikcizHomeActivity : Activity() {
      * wallpaper is behind the bars there.
      */
     internal fun syncSystemBarAppearance() {
-        val pageOpen = (::appDrawer.isInitialized && appDrawer.isOpen) ||
+        val pageOpen = (::drawerHost.isInitialized && drawerHost.isOpen) ||
             settingsHostHolder?.isOpen == true
         val light = if (pageOpen) {
             !org.fossify.home.dikciz.ui.UiTheme.current.dark
@@ -7791,7 +7776,7 @@ class DikcizHomeActivity : Activity() {
         val entries = JSONArray()
         page.forEach { application ->
             val entry = JSONObject()
-                .put(KEY_SEMANTIC_ID, drawerAppSemanticID(application))
+                .put(KEY_SEMANTIC_ID, org.fossify.home.dikciz.drawer.DrawerHost.drawerAppSemanticID(application))
                 .put(KEY_LABEL, application.label.take(MAXIMUM_APP_LABEL_CHARACTERS))
                 .put(KEY_PACKAGE_NAME, application.component.packageName)
                 .put(KEY_COMPONENT, application.component.flattenToString())
@@ -7901,7 +7886,7 @@ class DikcizHomeActivity : Activity() {
             .put(KEY_PACKAGE_NAME, component.packageName)
             .put(KEY_LABEL, application.label.take(MAXIMUM_APP_LABEL_CHARACTERS))
             .put(KEY_OUTCOME, result.outcome)
-            .put(KEY_SEMANTIC_ID, drawerAppSemanticID(application))
+            .put(KEY_SEMANTIC_ID, org.fossify.home.dikciz.drawer.DrawerHost.drawerAppSemanticID(application))
         result.exitCode?.let { exitCode -> document.put(KEY_EXIT_CODE, exitCode) }
         result.backend?.let { backend ->
             document.put(
@@ -8617,319 +8602,6 @@ class DikcizHomeActivity : Activity() {
         return null
     }
 
-    private fun executeProviderResult(
-        result: DikcizSearchResult,
-        query: String,
-    ) {
-        val configuration = homeConfiguration
-        val provider = configuration?.searchProviders
-            ?.provider(result.providerId)
-        if (configuration != null && provider != null) {
-            // T5: provider execute is a configured action; policy
-            // applies as ownerUi (query text never enters policy).
-            val policyDenied = try {
-                DikcizPolicy.requireCommandTarget(
-                    DikcizActor.ownerUi("drawer"),
-                    "searchProviderExecute",
-                    JSONObject().put("providerId", result.providerId),
-                    safeMode = isSafeMode,
-                    executionId = DikcizActorPipeline.newExecutionId(),
-                )
-                false
-            } catch (exception: DikcizAutomationRequestException) {
-                DikcizMessages.show(this, DikcizUserErrors.message(exception, "Blocked by policy"))
-                true
-            }
-            if (!policyDenied) {
-                val outcome = DikcizSearchProviders.execute(
-                    applicationContext,
-                    provider,
-                    DikcizSearchProviderStore.read(applicationContext),
-                    result.actionId,
-                    query,
-                ) { component ->
-                    component.packageName !in
-                        configuration.frecency.hiddenPackages &&
-                        launchExplicitComponent(
-                            component,
-                            DikcizLaunchSource.Shortcut,
-                        )
-                }
-                when (outcome.optString("outcome")) {
-                    "launched" -> {
-                        if (result.actionId.startsWith(
-                                DikcizSearchProviders
-                                    .SHORTCUT_ACTION_PREFIX,
-                            )
-                        ) {
-                            recordLaunchEvent(
-                                result.actionId
-                                    .removePrefix(
-                                        DikcizSearchProviders
-                                            .SHORTCUT_ACTION_PREFIX,
-                                    )
-                                    .substringBefore('/'),
-                                DikcizLaunchSource.Shortcut,
-                                queryLength = query.trim().length,
-                            )
-                        }
-                        closeAppDrawer()
-                    }
-                    "unsupported" -> DikcizMessages.show(this, "File results are informational; open via " +
-                            "a file manager")
-                    else -> DikcizMessages.show(this, "Search result unavailable")
-                }
-            }
-        }
-    }
-
-    private fun bindAppDrawer() {
-        appDrawer.onCloseRequested = ::closeAppDrawer
-        appDrawer.onLaunchRequested = { application ->
-            val query = appDrawer.currentQuery
-            val source = if (query.isNotBlank()) {
-                DikcizLaunchSource.Search
-            } else {
-                DikcizLaunchSource.Drawer
-            }
-            // A-2: origin is derived, never hardcoded. An
-            // accessibility/semantic pick is automation and
-            // teaches neither graph, log nor query memory.
-            val pickOrigin =
-                DikcizLaunchOriginClassifier.searchPickOrigin(
-                    DikcizActorContext.current()?.effective?.kind,
-                    DikcizAutomationUiSuppression.clickSuppressed(
-                        SystemClock.elapsedRealtime(),
-                    ),
-                    DikcizAutomationUiSuppression
-                        .typedQueryActive(),
-                )
-            // R-3: freeze is "no learning" — query memory
-            // and the search-selection signal included,
-            // matching recordLaunchEvent's freeze gate.
-            // No frecency config means no freeze is known,
-            // as in recordLaunchEvent.
-            val pickFrecency = homeConfiguration?.frecency
-            val learnPick = DikcizDrawerPriorPolicy
-                .shouldLearnPick(
-                    pickOrigin,
-                    frozen = pickFrecency != null &&
-                        !DikcizFreeze.shouldLearn(
-                            pickFrecency,
-                            System.currentTimeMillis(),
-                        ),
-                )
-            if (application.userSerialNumber !=
-                AppTargetKey.PERSONAL_USER_SERIAL
-            ) {
-                // N4: learn + close only when the work launch
-                // actually started; failure toasts, records
-                // nothing, and leaves the drawer open.
-                val launched = launchWorkAppFromUI(
-                    application.targetKey(),
-                    application.label,
-                    source,
-                    queryLength = query.trim().length,
-                    rankShown = appDrawer.rankOf(application),
-                )
-                if (launched) {
-                    if (learnPick && query.isNotBlank()) {
-                        DikcizFrecencySignals.recordSearchSelection(
-                            applicationContext,
-                            application.component.packageName,
-                        )
-                    }
-                    // R-3: onSearchPick records on origin
-                    // alone inside the wiring, so the
-                    // freeze gate must be applied here too.
-                    if (learnPick &&
-                        query.trim().length >= 2
-                    ) {
-                        graphWiring.onSearchPick(
-                            query,
-                            application.serializedTargetKey,
-                            pickOrigin,
-                            System.currentTimeMillis(),
-                        )
-                    }
-                    closeAppDrawer()
-                }
-            } else {
-                // A-9: launch first; a failed launch teaches
-                // nothing. recordLaunchEvent inside the
-                // runner classifies the start itself.
-                val launched = runAppActionFromUI(
-                    application, DikcizAppActionType.Launch,
-                )
-                if (launched) {
-                    recordLaunchEvent(
-                        application.component.packageName,
-                        source,
-                        queryLength = query.trim().length,
-                        rankShown = appDrawer.rankOf(application),
-                        graphKey = application.serializedTargetKey,
-                    )
-                    if (learnPick && query.isNotBlank()) {
-                        // Search-selection signal: package +
-                        // day only, never the query text.
-                        DikcizFrecencySignals.recordSearchSelection(
-                            applicationContext,
-                            application.component.packageName,
-                        )
-                    }
-                    // R-3: onSearchPick records on origin
-                    // alone inside the wiring, so the
-                    // freeze gate must be applied here too.
-                    if (learnPick &&
-                        query.trim().length >= 2
-                    ) {
-                        graphWiring.onSearchPick(
-                            query,
-                            application.serializedTargetKey,
-                            pickOrigin,
-                            System.currentTimeMillis(),
-                        )
-                    }
-                }
-            }
-        }
-        appDrawer.providerResultsProvider = { query ->
-            val configuration = homeConfiguration
-            if (configuration == null) {
-                emptyList()
-            } else {
-                DikcizSearchProviders.query(
-                    applicationContext,
-                    configuration.searchProviders,
-                    DikcizSearchProviderStore.read(applicationContext),
-                    query,
-                    // Candidates carry frecency for shortcut
-                    // ranking; Apps kind itself is excluded
-                    // below (drawer owns app rows).
-                    searchAppCandidates(configuration),
-                    limit = 12,
-                    groupMembersByPackage = groupMembersByPackage(),
-                    hiddenPackages = configuration.frecency.hiddenPackages,
-                    includeKinds = DikcizSearchProviderKind.entries
-                        .filter { it != DikcizSearchProviderKind.Apps }
-                        .toSet(),
-                    // Owner drawer: custom-action rows name the
-                    // exact destination (anti-spoof, B2).
-                    includePrivateDestinations = true,
-                    conditionalRanking =
-                        configuration.frecency
-                            .providerConditionalRanking,
-                    // Owner only; MCP label-only, tier 6 same.
-                    catalogAliasesByPackage = searchWiring
-                        .inputs(
-                            configuration.frecency
-                                .catalogAliasesEnabled,
-                            configuration.frecency
-                                .newInstallBoostEnabled,
-                            System.currentTimeMillis(),
-                        ).first,
-                    tagsByPackage = configuration.frecency.tags,
-                    notesByPackage = configuration.frecency.notes,
-                    smartGroups = configuration.frecency.smartGroups,
-                    savedSearches =
-                        configuration.frecency.savedSearches,
-                ).results
-            }
-        }
-        appDrawer.onProviderResultRequested = { result, query ->
-            // App shortcuts can have side effects (send, pay,
-            // call): confirm before firing (item 4). Grammar
-            // help rows are informational.
-            when {
-                result.actionId == "grammar-help" -> Unit
-                result.actionId.startsWith(
-                    DikcizSearchProviders.SAVED_SEARCH_PREFIX,
-                ) || result.actionId.startsWith(
-                    DikcizSearchProviders.SMART_GROUP_PREFIX,
-                ) -> {
-                    val rerun = result.actionId.substringAfter(':')
-                    appDrawer.searchInput.setText(rerun)
-                    appDrawer.searchInput.setSelection(rerun.length)
-                }
-                result.actionId.startsWith(
-                    DikcizSearchProviders.SHORTCUT_ACTION_PREFIX,
-                ) -> {
-                    val confirmDialog = panelDialogBuilder()
-                        .setTitle(result.title)
-                        .setMessage(
-                            getString(
-                                R.string.dikciz_shortcut_confirm,
-                                result.subtitle ?: result.title,
-                            ),
-                        )
-                        .setPositiveButton(
-                            R.string.dikciz_shortcut_run,
-                        ) { _, _ ->
-                            executeProviderResult(result, query)
-                        }
-                        .setNegativeButton(
-                            R.string.dikciz_dialog_cancel, null,
-                        )
-                        .create()
-                    showActiveDialog(confirmDialog) {
-                        publishAutomationUIRendered()
-                    }
-                }
-                else -> executeProviderResult(result, query)
-            }
-        }
-        appDrawer.onActionsRequested = { application, anchor ->
-            showAppMenu(
-                application, AppSurface.DRAWER_ROW, anchorView = anchor,
-            )
-        }
-        appDrawer.onRowBound = { application, row, actionsButton ->
-            registerAutomationView(drawerAppSemanticID(application), row)
-            registerAutomationView(drawerAppActionsSemanticID(application), actionsButton)
-            // P2.3-T4a: hold+move drags the app to Home;
-            // the drawer closes and the activity owns the
-            // touch. Tap/hold-release keep launch/popup.
-            installExternalDragSource(
-                view = row,
-                application = application,
-                surface = InteractionSurface.DrawerCell,
-                onTap = { appDrawer.onLaunchRequested?.invoke(application) },
-                onHold = {
-                    showAppMenu(
-                        application, AppSurface.DRAWER_ROW,
-                        anchorView = row,
-                        fingerDown = true,
-                    )
-                },
-                onDragStarted = { closeAppDrawer() },
-            )
-        }
-        appDrawer.suggestionStrip.onCellBound = { entry, cell ->
-            entry.application?.let { application ->
-                installExternalDragSource(
-                    view = cell,
-                    application = application,
-                    surface = InteractionSurface.FrequentCell,
-                    onTap = { entry.onSelected() },
-                    onHold = { entry.onLongPressed(cell) },
-                    onDragStarted = { closeAppDrawer() },
-                )
-            }
-        }
-        appDrawer.onResultsRendered = { resultCount ->
-            registerDrawerSuggestionAutomationViews()
-            // The list recycles, so only rows it has actually bound may claim a semantic
-            // node. Drop the previous result's rows here and let the adapter re-register
-            // whatever the new result binds.
-            clearAppDrawerRowAutomationViews()
-            dikcizLogger.debug(
-                EVENT_APP_DRAWER_FILTERED,
-                mapOf(FIELD_RESULT_COUNT to resultCount),
-            )
-            publishAutomationUIRendered()
-        }
-    }
-
     /**
      * The assistant button launches the Muse app. When it is not installed,
      * say so and fall back to the app drawer instead of doing nothing.
@@ -9420,7 +9092,7 @@ class DikcizHomeActivity : Activity() {
                 )
             }
         }
-        if (::appDrawer.isInitialized) {
+        if (::drawerHost.isInitialized) {
             collect(appDrawer.suggestionStrip)
         }
         DikcizAccessibilityAutomation.publishSuggestionBounds(bounds)
@@ -9552,7 +9224,7 @@ class DikcizHomeActivity : Activity() {
     }
 
     /** Owner tags/notes text per package, as drawer search. */
-    private fun searchExtraTextByPackage(
+    internal fun searchExtraTextByPackage(
         config: DikcizFrecencyConfiguration,
     ): Map<String, String> {
         val base = (config.tags.keys + config.notes.keys)
@@ -11142,7 +10814,7 @@ class DikcizHomeActivity : Activity() {
             android.app.KeyguardManager::class.java,
         )
         return DikcizGestureContext(
-            drawerOpen = !::appDrawer.isInitialized || appDrawer.isOpen,
+            drawerOpen = !::drawerHost.isInitialized || drawerHost.isOpen,
             dialogOpen = activeDialog != null || isConfigurationErrorVisible,
             safeMode = isSafeMode,
             editing = dragState.activeWidgetEdit != null ||
@@ -11476,101 +11148,11 @@ class DikcizHomeActivity : Activity() {
     }
 
     internal fun openAppDrawer(source: String) {
-        if (isSafeMode || appDrawer.isOpen) {
-            return
-        }
-        val frecency = homeConfiguration?.frecency
-        val applications = launchableApps().filter { application ->
-            frecency == null ||
-                application.component.packageName !in frecency.hiddenPackages
-        }
-        // Scores compute off the open path; until they land, search
-        // ranks by label. The dock executor is the usage-scan lane.
-        appDrawer.frecencyScores = emptyMap()
-        appDrawer.frecencyPins = emptyMap()
-        appDrawer.searchAliases = frecency?.aliases ?: emptyMap()
-        pushDrawerSearchInputs() // gated snapshot, not stale maps
-        // AG-W: calculate graph/query snapshot in the
-        // background; search ranks without it until it
-        // lands, and does not re-sort on arrival.
-        syncGraphWiring()
-        appDrawer.searchPriorSnapshot =
-            SearchPriorSnapshot.EMPTY
-        // R-2: remember which switches this snapshot is
-        // built under; the late callback is per-switch.
-        val builtGraphSearch =
-            frecency?.graphSearchEnabled == true
-        val builtQueryPrior =
-            frecency?.queryPriorEnabled == true
-        val builtGeneration = drawerPriorGeneration
-        graphWiring.prepareSearch(
-            System.currentTimeMillis(),
-        ) { snapshot ->
-            mainHandler.post {
-                // A-6/R-2: a switch turned off while the
-                // snapshot was calculating must not be
-                // undone by the late callback — either
-                // switch, not only both. A snapshot built
-                // under both-on is dropped whole if one
-                // went off; next open re-prepares.
-                val current = homeConfiguration?.frecency
-                val accept = current != null &&
-                    builtGeneration ==
-                    drawerPriorGeneration &&
-                    DikcizDrawerPriorPolicy.acceptPrepared(
-                        builtGraphSearch = builtGraphSearch,
-                        builtQueryPrior = builtQueryPrior,
-                        graphSearch =
-                            current.graphSearchEnabled,
-                        queryPrior =
-                            current.queryPriorEnabled,
-                    )
-                if (appDrawer.isOpen && accept) {
-                    appDrawer.searchPriorSnapshot = snapshot
-                }
-            }
-        }
-        appDrawer.extraTextByPackage = frecency?.let { config ->
-            searchExtraTextByPackage(config)
-        } ?: emptyMap()
-        appDrawer.groupMembersByPackage = groupMembersByPackage()
-        refreshDrawerMetadata(applications)
-        drawerPreviousFocus = launcherContent.findFocus()
-        homeAccessibilityBeforeDrawer = launcherContent.importantForAccessibility
-        homeFocusBeforeDrawer = launcherContent.descendantFocusability
-        launcherContent.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-        launcherContent.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
-        appDrawer.open(applications)
-        syncSystemBarAppearance()
-        refreshSystemBackCallback()
-        registerAppDrawerAutomationViews()
-        dikcizLogger.info(
-            EVENT_APP_DRAWER_OPENED,
-            mapOf(
-                FIELD_ENTRY_COUNT to applications.size,
-                FIELD_SOURCE to source,
-            ),
-        )
-        publishAutomationUIRendered()
+        if (::drawerHost.isInitialized) drawerHost.open(source)
     }
 
     internal fun closeAppDrawer() {
-        if (!appDrawer.isOpen) {
-            return
-        }
-        DikcizAutomationUiSuppression.clearTypedQuery()
-        appDrawer.close()
-        syncSystemBarAppearance()
-        registerDrawerSuggestionAutomationViews()
-        launcherContent.importantForAccessibility = homeAccessibilityBeforeDrawer
-        launcherContent.descendantFocusability = homeFocusBeforeDrawer
-        (drawerPreviousFocus ?: launcherControl.buttons.firstOrNull() ?: launcherControl)
-            .requestFocus()
-        drawerPreviousFocus = null
-        refreshSystemBackCallback()
-        clearAppDrawerAutomationViews()
-        dikcizLogger.info(EVENT_APP_DRAWER_CLOSED)
-        publishAutomationUIRendered()
+        if (::drawerHost.isInitialized) drawerHost.close()
     }
 
     /** Correct-everywhere config write (pin/tray/demote/dont-learn). */
@@ -11591,10 +11173,7 @@ class DikcizHomeActivity : Activity() {
         if (!updated) return
         configureLauncherControl()
         refreshDock(userInitiated = true)
-        if (appDrawer.isOpen) {
-            val frecency = homeConfiguration?.frecency
-            appDrawer.searchAliases = frecency?.aliases ?: emptyMap()
-        }
+        if (::drawerHost.isInitialized) drawerHost.onFrecencyUpdated()
     }
 
     internal fun setAppHidden(
@@ -11900,12 +11479,6 @@ class DikcizHomeActivity : Activity() {
 
     internal fun appActionSemanticID(action: DikcizAppActionType): String =
         "$SEMANTIC_APP_ACTION_PREFIX${action.semanticAction}"
-
-    private fun drawerAppSemanticID(application: DikcizLaunchableApp): String =
-        "$SEMANTIC_DRAWER_APP_PREFIX${application.component.flattenToString()}"
-
-    private fun drawerAppActionsSemanticID(application: DikcizLaunchableApp): String =
-        "$SEMANTIC_DRAWER_APP_ACTIONS_PREFIX${application.component.flattenToString()}"
 
     private fun pageWidgets(pageID: String): List<HomeWidget> {
         return homeConfiguration?.pages?.firstOrNull { it.id == pageID }?.widgets.orEmpty()

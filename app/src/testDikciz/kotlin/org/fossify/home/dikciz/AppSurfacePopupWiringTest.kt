@@ -25,8 +25,10 @@ class AppSurfacePopupWiringTest {
     @Test
     fun allSurfacesRouteToUnifiedPopup() {
         val activity = source("DikcizHomeActivity.kt")
+        val drawerHost = source("drawer/DrawerHost.kt")
+        // PL-4.1 extracted drawer wiring from DikcizHomeActivity to DrawerHost.
+        assertTrue("AppSurface.DRAWER_ROW", drawerHost.contains("AppSurface.DRAWER_ROW"))
         for (surface in listOf(
-            "AppSurface.DRAWER_ROW",
             "AppSurface.FRECENT_DOCK",
             "AppSurface.SUGGESTIONS_OR_FREQUENT",
             "AppSurface.CATEGORIES_TILE",
@@ -207,10 +209,14 @@ class AppSurfacePopupWiringTest {
                 "dikciz_app_action_outcome_target_unavailable",
             ),
         )
-        // Drawer + Categories call sites in activity, Command
-        // Sheet in dialogs; no direct launchApp bypass remains.
+        // PL-4.1 moved Drawer launch wiring to DrawerHost;
+        // Categories remains in activity, Command Sheet in dialogs;
+        // no direct launchApp bypass remains.
+        val drawerHost = source("drawer/DrawerHost.kt")
+        assertTrue(drawerHost.contains("launchWorkAppFromUI("))
+        assertFalse(drawerHost.contains("AppShortcutFetcher.launchApp"))
         assertTrue(
-            activity.split("launchWorkAppFromUI(").size >= 3,
+            activity.split("launchWorkAppFromUI(").size >= 2,
         )
         val dialogs = source("DikcizSettingsDialogs.kt")
         assertTrue(dialogs.contains("launchWorkAppFromUI("))

@@ -3379,6 +3379,21 @@ internal fun DikcizHomeActivity.appearanceGetAutomation(
                     ?: JSONObject.NULL,
             )
             .put("configRevision", t4Revision(configuration))
+        "drawer" -> JSONObject()
+            .put("scope", scope)
+            .put(
+                "document",
+                with(org.fossify.home.dikciz.drawer.DikcizDrawerCodec) {
+                    configuration.drawer.toJson()
+                },
+            )
+            .put(
+                "effective",
+                with(org.fossify.home.dikciz.drawer.DikcizDrawerCodec) {
+                    configuration.drawer.effectiveJson()
+                },
+            )
+            .put("configRevision", t4Revision(configuration))
         "themeFile" -> {
             val themeId = command.request.optString("themeId")
             if (themeId.isBlank()) {
@@ -3525,6 +3540,49 @@ internal fun DikcizHomeActivity.appearanceSetAutomation(
                                     configuration.appearance
                                         .labelLines
                                 },
+                        )
+                    } catch (exception: HomeConfigException) {
+                        throw automationFailure(
+                            exception.message.orEmpty(),
+                            cause = exception,
+                        )
+                    }
+                },
+            )
+            "drawer" -> configuration.copy(
+                drawer = if (clear) {
+                    org.fossify.home.dikciz.drawer.DikcizDrawerConfiguration()
+                } else {
+                    try {
+                        val parsed = org.fossify.home.dikciz.drawer.DikcizDrawerCodec
+                            .parseOptional(
+                                JSONObject().put(
+                                    org.fossify.home.dikciz.drawer.DikcizDrawerCodec.DRAWER_KEY,
+                                    document,
+                                ),
+                                "launcher",
+                            )
+                        configuration.drawer.copy(
+                            layout = if (document!!.has("layout")) {
+                                parsed.layout
+                            } else {
+                                configuration.drawer.layout
+                            },
+                            openKeyboard = if (document.has("openKeyboard")) {
+                                parsed.openKeyboard
+                            } else {
+                                configuration.drawer.openKeyboard
+                            },
+                            showSuggestions = if (document.has("showSuggestions")) {
+                                parsed.showSuggestions
+                            } else {
+                                configuration.drawer.showSuggestions
+                            },
+                            searchHidden = if (document.has("searchHidden")) {
+                                parsed.searchHidden
+                            } else {
+                                configuration.drawer.searchHidden
+                            },
                         )
                     } catch (exception: HomeConfigException) {
                         throw automationFailure(
@@ -5428,10 +5486,7 @@ internal fun DikcizHomeActivity.clearAppearanceAutomationViews() {
 }
 
 internal fun DikcizHomeActivity.registerAppDrawerAutomationViews() {
-    registerAutomationView(SEMANTIC_DRAWER, appDrawer)
-    registerAutomationView(SEMANTIC_DRAWER_SEARCH, appDrawer.searchInput)
-    registerAutomationView(SEMANTIC_DRAWER_EMPTY, appDrawer.emptyStateView)
-    registerAutomationView(SEMANTIC_DRAWER_CLOSE, appDrawer.closeButton)
+    if (appDrawerInitialized()) drawerHost.registerAutomationViews()
 }
 
 internal fun DikcizHomeActivity.registerChromeAutomationViews() {
@@ -5559,28 +5614,7 @@ internal fun DikcizHomeActivity.registerCategoryAutomationViews() {
  */
 
 internal fun DikcizHomeActivity.registerDrawerSuggestionAutomationViews() {
-    registeredDrawerSuggestionSemanticIDs
-        .forEach(automationViews::remove)
-    registeredDrawerSuggestionSemanticIDs.clear()
-    publishSuggestionBounds()
-    if (!appDrawerInitialized() || !appDrawer.isOpen ||
-        appDrawer.currentQuery.isNotBlank() ||
-        appDrawer.suggestionStrip.entries.isEmpty()
-    ) {
-        return
-    }
-    registerAutomationView(
-        SEMANTIC_DRAWER_SUGGESTIONS, appDrawer.suggestionStrip,
-    )
-    registeredDrawerSuggestionSemanticIDs +=
-        SEMANTIC_DRAWER_SUGGESTIONS
-    appDrawer.suggestionStrip.entries
-        .forEachIndexed { index, entry ->
-            val button = appDrawer.suggestionStrip.buttons
-                .getOrNull(index) ?: return@forEachIndexed
-            registerAutomationView(entry.semanticID, button)
-            registeredDrawerSuggestionSemanticIDs += entry.semanticID
-        }
+    if (appDrawerInitialized()) drawerHost.registerSuggestionAutomationViews()
 }
 
 /**
@@ -5603,14 +5637,11 @@ internal fun DikcizHomeActivity.clearAppActionAutomationViews() {
 }
 
 internal fun DikcizHomeActivity.clearAppDrawerAutomationViews() {
-    automationViews.keys.removeAll { key -> key.startsWith(SEMANTIC_DRAWER) }
+    if (appDrawerInitialized()) drawerHost.clearAutomationViews()
 }
 
 internal fun DikcizHomeActivity.clearAppDrawerRowAutomationViews() {
-    automationViews.keys.removeAll { key ->
-        key.startsWith(SEMANTIC_DRAWER_APP_PREFIX) ||
-            key.startsWith(SEMANTIC_DRAWER_APP_ACTIONS_PREFIX)
-    }
+    if (appDrawerInitialized()) drawerHost.clearRowAutomationViews()
 }
 
 internal fun DikcizHomeActivity.clearControlPortsAutomationViews() {

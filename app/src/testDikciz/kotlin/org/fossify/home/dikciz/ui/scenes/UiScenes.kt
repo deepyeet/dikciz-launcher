@@ -92,11 +92,12 @@ internal object UiScenes {
         )
         "16-menu-corner-small" ->
             menu(context, shortcuts = 4, small = true)
-        "17-drawer-grid", "18-drawer-list" -> drawer(context)
-        "19-drawer-results" -> drawer(context, query = "aur")
-        "20-drawer-nothing" -> drawer(context, query = "zzzz")
+        "17-drawer-grid" -> drawer(context, layout = org.fossify.home.dikciz.drawer.DrawerLayoutMode.Grid, withSuggestions = true)
+        "18-drawer-list" -> drawer(context, layout = org.fossify.home.dikciz.drawer.DrawerLayoutMode.List, withSuggestions = true)
+        "19-drawer-results" -> drawer(context, query = "aur", withProviders = true)
+        "20-drawer-nothing" -> drawer(context, query = "zzzz", withProviders = true)
         "21-drawer-category" -> drawer(context, query = "g:travel")
-        "22-drawer-work" -> drawer(context, work = true)
+        "22-drawer-work" -> drawer(context, work = true, layout = org.fossify.home.dikciz.drawer.DrawerLayoutMode.List)
         "23-drawer-half-open" -> drawer(context, halfOpen = true)
         "24-frequent" -> frequent(context)
         "25-category-widget" -> categoryWidget(context)
@@ -130,9 +131,21 @@ internal object UiScenes {
      */
     fun appListLight(context: Context): View {
         UiKitScenes.installPalette(dark = true)
-        val list = drawer(context) as DikcizAppDrawerView
+        val list = drawer(
+            context,
+            layout = org.fossify.home.dikciz.drawer.DrawerLayoutMode.Grid,
+            withSuggestions = true,
+        ) as DikcizAppDrawerView
         UiKitScenes.installPalette(dark = false)
         list.applyPalette()
+        return list
+    }
+
+    /** PL-4.4 loading state scene (reserved spinner slot). */
+    fun drawerLoading(context: Context): View {
+        val list = DikcizAppDrawerView(context)
+        list.setLoading(true)
+        list.open(emptyList())
         return list
     }
 
@@ -421,18 +434,67 @@ internal object UiScenes {
         query: String = "",
         work: Boolean = false,
         halfOpen: Boolean = false,
+        layout: org.fossify.home.dikciz.drawer.DrawerLayoutMode =
+            org.fossify.home.dikciz.drawer.DrawerLayoutMode.Grid,
+        withSuggestions: Boolean = false,
+        withProviders: Boolean = false,
     ): View {
         val drawer = DikcizAppDrawerView(context)
         drawer.iconProvider = { app, _ ->
-            UiFixtures.icon(app.packageName.removePrefix("example.invented.app").toIntOrNull() ?: 0)
+            val pkgIndex = app.packageName.removePrefix("example.invented.app").toIntOrNull()
+            val letterIndex = (app.label.firstOrNull()?.uppercaseChar()?.minus('A') ?: 0)
+                .coerceIn(0, UiFixtures.labels.lastIndex)
+            UiFixtures.icon(
+                if (pkgIndex != null && pkgIndex < UiFixtures.labels.size &&
+                    UiFixtures.labels[pkgIndex].startsWith(app.label.take(1))
+                ) {
+                    pkgIndex
+                } else {
+                    letterIndex
+                },
+            )
         }
-        val apps = if (work) {
-            UiFixtures.apps(8) + (0 until 4).map { UiFixtures.app(it, work = true) }
-        } else {
-            UiFixtures.apps(24)
+        drawer.applyDrawerConfiguration(
+            org.fossify.home.dikciz.drawer.DikcizDrawerConfiguration(layout = layout),
+        )
+        val apps = when {
+            work -> UiFixtures.apps(8) + (0 until 4).map { UiFixtures.app(it, work = true) }
+            layout == org.fossify.home.dikciz.drawer.DrawerLayoutMode.Grid &&
+                query.isEmpty() && !halfOpen -> drawerGridApps()
+            else -> UiFixtures.apps(24)
         }
         drawer.groupMembersByPackage = UiFixtures.apps(6).associate {
-            it.packageName to setOf("travel")
+            it.packageName to setOf("Travel")
+        }
+        if (withSuggestions) {
+            drawer.primeSuggestionsBeforeOpen(
+                (0 until 4).map { index ->
+                    org.fossify.home.dikciz.DikcizSuggestionStripView.Entry(
+                        key = "example.invented.app$index/.Main",
+                        label = UiFixtures.labels[index],
+                        why = "Often",
+                        icon = UiFixtures.icon(index),
+                        semanticID = "launcher:drawerSuggestion:$index",
+                        onSelected = {},
+                        onLongPressed = {},
+                    )
+                },
+            )
+        }
+        if (withProviders) {
+            drawer.syncExactProviderLookup = { q ->
+                listOf(
+                    org.fossify.home.dikciz.DikcizSearchResult(
+                        providerId = "web",
+                        kind = org.fossify.home.dikciz.DikcizSearchProviderKind.Web,
+                        actionId = "web",
+                        title = "Search the web for \"${q.trim()}\"",
+                        subtitle = "Query leaves the device only when opened",
+                        tier = 5,
+                        providerOrder = 3,
+                    ),
+                )
+            }
         }
         drawer.open(apps)
         if (query.isNotEmpty()) {
@@ -447,6 +509,26 @@ internal object UiScenes {
             return root
         }
         return drawer
+    }
+
+    private fun drawerGridApps(): List<org.fossify.home.dikciz.DikcizLaunchableApp> {
+        val labels = listOf(
+            "Aurora Notes", "Amber Clock", "Atlas Maps", "Apex Tasks", "Acorn Radio",
+            "Bistro Map", "Beacon Chat", "Birch Wallet", "Breeze Weather",
+            "Cobalt Mail", "Cedar Docs", "Cinder Music", "Clover News",
+            "Delta Photos", "Drift Podcasts", "Dune Files",
+            "Ember Music", "Fable Reader", "Glacier Files", "Harbor Bank",
+        )
+        return labels.mapIndexed { index, label ->
+            val pkg = "example.invented.grid$index"
+            org.fossify.home.dikciz.DikcizLaunchableApp(
+                label = label,
+                component = android.content.ComponentName(pkg, "$pkg.Main"),
+                packageName = pkg,
+                componentString = "$pkg/$pkg.Main",
+                userSerialNumber = 0L,
+            )
+        }
     }
 
     private fun frequent(context: Context): View {

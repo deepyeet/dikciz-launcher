@@ -1,0 +1,869 @@
+package org.fossify.home.dikciz.drawer
+
+import android.graphics.Rect
+import android.os.SystemClock
+import android.view.View
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import org.fossify.home.R
+import org.fossify.home.dikciz.AppSurface
+import org.fossify.home.dikciz.AppTargetKey
+import org.fossify.home.dikciz.DikcizActor
+import org.fossify.home.dikciz.DikcizActorContext
+import org.fossify.home.dikciz.DikcizActorPipeline
+import org.fossify.home.dikciz.DikcizAppActionType
+import org.fossify.home.dikciz.DikcizAppDrawerView
+import org.fossify.home.dikciz.DikcizAutomationRequestException
+import org.fossify.home.dikciz.DikcizAutomationUiSuppression
+import org.fossify.home.dikciz.DikcizDrawerPriorPolicy
+import org.fossify.home.dikciz.DikcizFrecencyConfiguration
+import org.fossify.home.dikciz.DikcizFreeze
+import org.fossify.home.dikciz.DikcizHomeActivity
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_APP_DRAWER_CLOSED
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_APP_DRAWER_FILTERED
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_APP_DRAWER_OPENED
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIELD_ENTRY_COUNT
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIELD_RESULT_COUNT
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIELD_SOURCE
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_PACKAGE_FLAGS
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_APP_ACTIONS_PREFIX
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_APP_PREFIX
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_CLOSE
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_EMPTY
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_SEARCH
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.SEMANTIC_DRAWER_SUGGESTIONS
+import org.fossify.home.dikciz.DikcizLaunchEventLog
+import org.fossify.home.dikciz.DikcizLaunchOriginClassifier
+import org.fossify.home.dikciz.DikcizLaunchSource
+import org.fossify.home.dikciz.DikcizLaunchableApp
+import org.fossify.home.dikciz.DikcizMessages
+import org.fossify.home.dikciz.DikcizNewInstallTracker
+import org.fossify.home.dikciz.DikcizPolicy
+import org.fossify.home.dikciz.DikcizScanLanding
+import org.fossify.home.dikciz.DikcizSearchProvider
+import org.fossify.home.dikciz.DikcizSearchProviderKind
+import org.fossify.home.dikciz.DikcizSearchProviderStore
+import org.fossify.home.dikciz.DikcizSearchProviders
+import org.fossify.home.dikciz.DikcizSearchResult
+import org.fossify.home.dikciz.DikcizUserErrors
+import org.fossify.home.dikciz.InteractionSurface
+import org.fossify.home.dikciz.SearchPriorSnapshot
+import org.fossify.home.dikciz.catalogueForDisplay
+import org.fossify.home.dikciz.dikcizScanLanding
+import org.fossify.home.dikciz.installDynamicExternalDragSource
+import org.fossify.home.dikciz.installExternalDragSource
+import org.fossify.home.dikciz.launchExplicitComponent
+import org.fossify.home.dikciz.launchWorkAppFromUI
+import org.fossify.home.dikciz.panelDialogBuilder
+import org.fossify.home.dikciz.publishAutomationUIRendered
+import org.fossify.home.dikciz.refreshSearchWiring
+import org.fossify.home.dikciz.registerAutomationView
+import org.fossify.home.dikciz.showActiveDialog
+import org.fossify.home.dikciz.showAppMenu
+import org.fossify.home.dikciz.syncGraphWiring
+import org.fossify.home.dikciz.ui.UiButtonKind
+import org.fossify.home.dikciz.ui.UiIcon
+import org.fossify.home.dikciz.ui.UiRow
+import org.fossify.home.dikciz.ui.UiRowTrailing
+import org.fossify.home.dikciz.ui.overlay.UiDialog
+import org.fossify.home.dikciz.ui.overlay.UiDialogAction
+import org.fossify.home.dikciz.ui.overlay.UiMenu
+import org.fossify.home.dikciz.ui.overlay.UiMenuItem
+import org.json.JSONObject
+
+/**
+ * PL-4.1 drawer host: owns all app-drawer wiring, lifecycle, shared state
+ * (focus return, Home accessibility hiding, automation view registration,
+ * package removal, palette repainting, search-prior generation guarding,
+ * new-app badge calculation, and search-provider execution/menus) outside
+ * [DikcizHomeActivity].
+ */
+internal class DrawerHost(
+    private val activity: DikcizHomeActivity,
+    val view: DikcizAppDrawerView,
+) {
+    private var previousFocus: View? = null
+    private var homeAccessibilityBeforeDrawer: Int =
+        View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+    private var homeFocusBeforeDrawer: Int =
+        ViewGroup.FOCUS_BEFORE_DESCENDANTS
+    private val registeredSuggestionSemanticIDs = mutableSetOf<String>()
+
+    /** Incremented on graph-wiring invalidation so stale prepared priors drop. */
+    var priorGeneration: Long = 0L
+        private set
+
+    /** Packages installed <= 3 days ago and not yet opened via Frecency. */
+    @Volatile
+    private var cachedNewAppPackages: Set<String> = emptySet()
+
+    /** Off-main precomputed drawer suggestions for jump-free display before open. */
+    private var cachedDrawerSuggestions: List<org.fossify.home.dikciz.DikcizSuggestionStripView.Entry> =
+        emptyList()
+
+    val isOpen: Boolean
+        get() = view.isOpen
+
+    init {
+        bindView()
+    }
+
+    private fun bindView() {
+        view.iconProvider = { application, sizePixels ->
+            activity.appIconCache.icon(application.targetKey(), sizePixels)
+        }
+        view.suggestionStrip.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            activity.publishSuggestionBounds()
+        }
+        view.onCloseRequested = ::close
+        view.onLaunchRequested = ::handleAppLaunch
+        view.providerResultsProvider = ::queryProviders
+        view.syncExactProviderLookup = ::syncExactProviderResults
+        view.onProviderResultRequested = ::handleProviderResult
+        view.onProviderHoldRequested = ::showProviderHoldMenu
+        view.onActionsRequested = { application, anchor ->
+            activity.showAppMenu(
+                application,
+                AppSurface.DRAWER_ROW,
+                anchorView = anchor,
+            )
+        }
+        view.onRowBound = { application, row, actionsButton ->
+            activity.registerAutomationView(drawerAppSemanticID(application), row)
+            if (actionsButton != null) {
+                activity.registerAutomationView(
+                    drawerAppActionsSemanticID(application),
+                    actionsButton,
+                )
+            }
+            // Stable holder wiring (4.7): update bound app tag on every bind,
+            // install touch/accessibility drag listener ONCE per row view.
+            row.setTag(R.id.dikciz_drawer_bound_app, application)
+            if (row.getTag(R.id.dikciz_drawer_drag_installed) != true) {
+                row.setTag(R.id.dikciz_drawer_drag_installed, true)
+                activity.installDynamicExternalDragSource(
+                    view = row,
+                    surface = InteractionSurface.DrawerCell,
+                    appProvider = {
+                        row.getTag(R.id.dikciz_drawer_bound_app) as? DikcizLaunchableApp
+                    },
+                    onTap = { app -> view.onLaunchRequested?.invoke(app) },
+                    onHold = { app, anchor ->
+                        activity.showAppMenu(
+                            app,
+                            AppSurface.DRAWER_ROW,
+                            anchorView = anchor,
+                            fingerDown = true,
+                        )
+                    },
+                    onDragStarted = { close() },
+                )
+            }
+        }
+        view.suggestionStrip.onCellBound = { entry, cell ->
+            entry.application?.let { application ->
+                activity.installExternalDragSource(
+                    view = cell,
+                    application = application,
+                    surface = InteractionSurface.FrequentCell,
+                    onTap = { entry.onSelected() },
+                    onHold = { entry.onLongPressed(cell) },
+                    onDragStarted = { close() },
+                )
+            }
+        }
+        view.onResultsRendered = { resultCount ->
+            registerSuggestionAutomationViews()
+            clearRowAutomationViews()
+            activity.dikcizLogger.debug(
+                EVENT_APP_DRAWER_FILTERED,
+                mapOf(FIELD_RESULT_COUNT to resultCount),
+            )
+            activity.publishAutomationUIRendered()
+        }
+    }
+
+    fun open(source: String, initialQuery: String? = null) {
+        if (activity.isSafeMode || view.isOpen) return
+        val configuration = activity.homeConfiguration
+        val frecency = configuration?.frecency
+        val drawerConfig = configuration?.drawer ?: DikcizDrawerConfiguration()
+        val allApps = activity.launchableApps()
+        val browseApps = allApps.filter { application ->
+            frecency == null || !frecency.isHidden(application.targetKey())
+        }
+        val hiddenApps = if (drawerConfig.searchHidden && frecency != null) {
+            allApps.filter { application ->
+                frecency.isExplicitlyHidden(application.targetKey()) &&
+                    !frecency.isArchived(application.targetKey())
+            }
+        } else {
+            emptyList()
+        }
+        view.applyDrawerConfiguration(drawerConfig)
+        val suggestions = primeableSuggestions(
+            cachedDrawerSuggestions,
+            frecency,
+            browseApps.mapTo(mutableSetOf()) { it.component.packageName },
+        )
+        // Pre-fill suggestions BEFORE visible from off-main cached drawer
+        // suggestions (never main-thread disk I/O and never an empty void when
+        // cold-start suggestions are closed). Async updates while open stash
+        // until the next opening (4.2).
+        if (drawerConfig.showSuggestions && suggestions.isNotEmpty()) {
+            view.primeSuggestionsBeforeOpen(suggestions)
+        }
+        view.reserveSuggestionsHeight = drawerConfig.showSuggestions &&
+            (suggestions.isNotEmpty() || view.suggestionEntries.isNotEmpty())
+        view.frecencyScores = activity.lastFrecencyScores
+        view.frecencyPins = activity.lastFrecencyPins
+        view.contextByPackage = activity.lastContextByPackage
+        view.searchAliases = frecency?.aliases ?: emptyMap()
+        view.providerNamesById = providerNamesById()
+        view.newAppPackages = cachedNewAppPackages
+        view.hiddenApplications = hiddenApps
+        pushSearchInputs()
+
+        activity.syncGraphWiring()
+        view.searchPriorSnapshot = SearchPriorSnapshot.EMPTY
+        val builtGraphSearch = frecency?.graphSearchEnabled == true
+        val builtQueryPrior = frecency?.queryPriorEnabled == true
+        val builtGeneration = priorGeneration
+        activity.graphWiring.prepareSearch(System.currentTimeMillis()) { snapshot ->
+            activity.mainHandler.post {
+                val current = activity.homeConfiguration?.frecency
+                val accept = current != null &&
+                    builtGeneration == priorGeneration &&
+                    DikcizDrawerPriorPolicy.acceptPrepared(
+                        builtGraphSearch = builtGraphSearch,
+                        builtQueryPrior = builtQueryPrior,
+                        graphSearch = current.graphSearchEnabled,
+                        queryPrior = current.queryPriorEnabled,
+                    )
+                if (view.isOpen && accept) {
+                    view.searchPriorSnapshot = snapshot
+                }
+            }
+        }
+        view.extraTextByPackage = frecency?.let { config ->
+            activity.searchExtraTextByPackage(config)
+        } ?: emptyMap()
+        view.groupMembersByPackage = activity.groupMembersByPackage()
+        refreshMetadata(browseApps)
+
+        previousFocus = activity.launcherContent.findFocus()
+        homeAccessibilityBeforeDrawer = activity.launcherContent.importantForAccessibility
+        homeFocusBeforeDrawer = activity.launcherContent.descendantFocusability
+        activity.launcherContent.importantForAccessibility =
+            View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        activity.launcherContent.descendantFocusability =
+            ViewGroup.FOCUS_BLOCK_DESCENDANTS
+
+        view.open(browseApps, initialQuery = initialQuery)
+        activity.syncSystemBarAppearance()
+        activity.refreshSystemBackCallback()
+        registerAutomationViews()
+        activity.dikcizLogger.info(
+            EVENT_APP_DRAWER_OPENED,
+            mapOf(
+                FIELD_ENTRY_COUNT to browseApps.size,
+                FIELD_SOURCE to source,
+            ),
+        )
+        activity.publishAutomationUIRendered()
+    }
+
+    fun close() {
+        if (!view.isOpen) return
+        DikcizAutomationUiSuppression.clearTypedQuery()
+        view.close()
+        activity.syncSystemBarAppearance()
+        registerSuggestionAutomationViews()
+        activity.launcherContent.importantForAccessibility =
+            homeAccessibilityBeforeDrawer
+        activity.launcherContent.descendantFocusability =
+            homeFocusBeforeDrawer
+        (previousFocus
+            ?: activity.launcherControl.buttons.firstOrNull()
+            ?: activity.launcherControl)
+            .requestFocus()
+        previousFocus = null
+        activity.refreshSystemBackCallback()
+        clearAutomationViews()
+        activity.dikcizLogger.info(EVENT_APP_DRAWER_CLOSED)
+        activity.publishAutomationUIRendered()
+    }
+
+    fun clearSearch() {
+        view.clearSearch()
+    }
+
+    fun applyPalette() {
+        view.applyPalette()
+    }
+
+    fun applyDrawerConfiguration(configuration: DikcizDrawerConfiguration) {
+        view.applyDrawerConfiguration(configuration)
+    }
+
+    fun onFrecencyUpdated() {
+        if (!view.isOpen) return
+        val frecency = activity.homeConfiguration?.frecency
+        view.searchAliases = frecency?.aliases ?: emptyMap()
+    }
+
+    fun onPackageRemoved(packageName: String, userSerialNumber: Long) {
+        if (!view.isOpen) return
+        view.removePackage(packageName, userSerialNumber)
+        registerAutomationViews()
+    }
+
+    fun clearSearchPrior() {
+        view.searchPriorSnapshot = SearchPriorSnapshot.EMPTY
+        priorGeneration += 1
+    }
+
+    fun pushSearchInputs() {
+        val (catalog, newInstall) = activity.searchWiring.inputs(
+            catalogAliasesEnabled = activity.homeConfiguration
+                ?.frecency?.catalogAliasesEnabled ?: true,
+            newInstallBoostEnabled = activity.homeConfiguration
+                ?.frecency?.newInstallBoostEnabled ?: true,
+            nowMs = System.currentTimeMillis(),
+        )
+        view.catalogAliasesByPackage = catalog
+        view.newInstallDecayByPackage = newInstall
+        view.providerNamesById = providerNamesById()
+        activity.homeConfiguration?.drawer?.let(view::applyDrawerConfiguration)
+    }
+
+    fun refreshMetadata(applications: List<DikcizLaunchableApp>) {
+        val generation = activity.appCatalogueGeneration
+        activity.dockExecutor.execute {
+            val (scores, pins) = runCatching { activity.frecencyScoresByPackage() }
+                .getOrElse { emptyMap<String, Double>() to emptyMap() }
+            val context = runCatching { activity.searchContextByPackage() }
+                .getOrElse { emptyMap() }
+            val drawerSuggestions = runCatching {
+                val configuration = activity.homeConfiguration?.frecency
+                    ?: DikcizFrecencyConfiguration()
+                activity.buildSuggestionEntries(
+                    scores, applications, configuration, drawer = true,
+                )
+            }.getOrElse { emptyList() }
+            val freshBadges = computeNewAppBadges(applications)
+            activity.mainHandler.post {
+                if (activity.isDestroyed || activity.isFinishing) return@post
+                if (dikcizScanLanding(
+                        generation,
+                        activity.appCatalogueGeneration,
+                    ) == DikcizScanLanding.DropStale
+                ) {
+                    refreshMetadata(
+                        if (view.isOpen) view.displayedApplications else emptyList(),
+                    )
+                    return@post
+                }
+                activity.lastFrecencyScores = scores
+                activity.lastFrecencyPins = pins
+                activity.lastContextByPackage = context
+                cachedNewAppPackages = freshBadges
+                cachedDrawerSuggestions = drawerSuggestions
+                activity.pushCategoriesSearchInputs()
+                pushSearchInputs()
+                if (activity.searchWiring.snapshot.generation !=
+                    activity.appCatalogueGeneration
+                ) {
+                    activity.refreshSearchWiring(
+                        activity.appCatalogueGeneration,
+                        activity.catalogueForDisplay(),
+                    )
+                }
+                if (view.isOpen) {
+                    // Order rule (4.4): setters never re-rank the active query;
+                    // scores count from the next typed letter, suggestions fill
+                    // only into the reserved slot or stash for next open.
+                    view.frecencyPins = pins
+                    view.contextByPackage = context
+                    view.frecencyScores = scores
+                    view.newAppPackages = freshBadges
+                    view.onAsyncSuggestionsArrived(drawerSuggestions)
+                    registerSuggestionAutomationViews()
+                }
+            }
+        }
+    }
+
+    fun registerAutomationViews() {
+        activity.registerAutomationView(SEMANTIC_DRAWER, view)
+        activity.registerAutomationView(SEMANTIC_DRAWER_SEARCH, view.searchInput)
+        activity.registerAutomationView(SEMANTIC_DRAWER_EMPTY, view.emptyStateView)
+        activity.registerAutomationView(SEMANTIC_DRAWER_CLOSE, view.closeButton)
+    }
+
+    fun registerSuggestionAutomationViews() {
+        registeredSuggestionSemanticIDs.forEach(activity.automationViews::remove)
+        registeredSuggestionSemanticIDs.clear()
+        activity.publishSuggestionBounds()
+        if (!view.isOpen ||
+            view.currentQuery.isNotBlank() ||
+            view.suggestionStrip.entries.isEmpty() ||
+            view.suggestionStrip.visibility != View.VISIBLE
+        ) {
+            return
+        }
+        activity.registerAutomationView(
+            SEMANTIC_DRAWER_SUGGESTIONS,
+            view.suggestionStrip,
+        )
+        registeredSuggestionSemanticIDs += SEMANTIC_DRAWER_SUGGESTIONS
+        view.suggestionStrip.entries.forEachIndexed { index, entry ->
+            val button = view.suggestionStrip.buttons.getOrNull(index)
+                ?: return@forEachIndexed
+            activity.registerAutomationView(entry.semanticID, button)
+            registeredSuggestionSemanticIDs += entry.semanticID
+        }
+    }
+
+    fun clearAutomationViews() {
+        activity.automationViews.keys.removeAll { key -> key.startsWith(SEMANTIC_DRAWER) }
+    }
+
+    fun clearRowAutomationViews() {
+        activity.automationViews.keys.removeAll { key ->
+            key.startsWith(SEMANTIC_DRAWER_APP_PREFIX) ||
+                key.startsWith(SEMANTIC_DRAWER_APP_ACTIONS_PREFIX)
+        }
+    }
+
+    private fun handleAppLaunch(application: DikcizLaunchableApp) {
+        val query = view.currentQuery
+        val source = if (query.isNotBlank()) {
+            DikcizLaunchSource.Search
+        } else {
+            DikcizLaunchSource.Drawer
+        }
+        val pickOrigin = DikcizLaunchOriginClassifier.searchPickOrigin(
+            DikcizActorContext.current()?.effective?.kind,
+            DikcizAutomationUiSuppression.clickSuppressed(SystemClock.elapsedRealtime()),
+            DikcizAutomationUiSuppression.typedQueryActive(),
+        )
+        val pickFrecency = activity.homeConfiguration?.frecency
+        val learnPick = DikcizDrawerPriorPolicy.shouldLearnPick(
+            pickOrigin,
+            frozen = pickFrecency != null &&
+                !DikcizFreeze.shouldLearn(pickFrecency, System.currentTimeMillis()),
+        )
+        if (application.userSerialNumber != AppTargetKey.PERSONAL_USER_SERIAL) {
+            val launched = activity.launchWorkAppFromUI(
+                application.targetKey(),
+                application.label,
+                source,
+                queryLength = query.trim().length,
+                rankShown = view.rankOf(application),
+            )
+            if (launched) {
+                cachedNewAppPackages = cachedNewAppPackages - application.packageName
+                if (learnPick && query.isNotBlank()) {
+                    org.fossify.home.dikciz.DikcizFrecencySignals.recordSearchSelection(
+                        activity.applicationContext,
+                        application.component.packageName,
+                    )
+                }
+                if (learnPick && query.trim().length >= 2) {
+                    activity.graphWiring.onSearchPick(
+                        query,
+                        application.serializedTargetKey,
+                        pickOrigin,
+                        System.currentTimeMillis(),
+                    )
+                }
+                close()
+            }
+        } else {
+            val launched = activity.runAppActionFromUI(
+                application,
+                DikcizAppActionType.Launch,
+            )
+            if (launched) {
+                cachedNewAppPackages = cachedNewAppPackages - application.packageName
+                activity.recordLaunchEvent(
+                    application.component.packageName,
+                    source,
+                    queryLength = query.trim().length,
+                    rankShown = view.rankOf(application),
+                    graphKey = application.serializedTargetKey,
+                )
+                if (learnPick && query.isNotBlank()) {
+                    org.fossify.home.dikciz.DikcizFrecencySignals.recordSearchSelection(
+                        activity.applicationContext,
+                        application.component.packageName,
+                    )
+                }
+                if (learnPick && query.trim().length >= 2) {
+                    activity.graphWiring.onSearchPick(
+                        query,
+                        application.serializedTargetKey,
+                        pickOrigin,
+                        System.currentTimeMillis(),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun queryProviders(query: String): List<DikcizSearchResult> {
+        val configuration = activity.homeConfiguration ?: return emptyList()
+        return DikcizSearchProviders.query(
+            activity.applicationContext,
+            configuration.searchProviders,
+            DikcizSearchProviderStore.read(activity.applicationContext),
+            query,
+            activity.searchAppCandidates(configuration),
+            limit = 12,
+            groupMembersByPackage = activity.groupMembersByPackage(),
+            hiddenPackages = configuration.frecency.hiddenPackages,
+            includeKinds = DikcizSearchProviderKind.entries
+                .filter { it != DikcizSearchProviderKind.Apps }
+                .toSet(),
+            includePrivateDestinations = true,
+            conditionalRanking = configuration.frecency.providerConditionalRanking,
+            catalogAliasesByPackage = activity.searchWiring.inputs(
+                configuration.frecency.catalogAliasesEnabled,
+                configuration.frecency.newInstallBoostEnabled,
+                System.currentTimeMillis(),
+            ).first,
+            tagsByPackage = configuration.frecency.tags,
+            notesByPackage = configuration.frecency.notes,
+            smartGroups = configuration.frecency.smartGroups,
+            savedSearches = configuration.frecency.savedSearches,
+        ).results
+    }
+
+    /**
+     * Lightweight, zero-I/O check for exact-name local/web/muse providers
+     * already in RAM so an exact provider name ("youtube", "web", "muse")
+     * can land in slot 1 on FIRST display without ever moving visible rows
+     * after render.
+     */
+    private fun syncExactProviderResults(query: String): List<DikcizSearchResult> {
+        val configuration = activity.homeConfiguration ?: return emptyList()
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return emptyList()
+        val matches = mutableListOf<DikcizSearchResult>()
+        configuration.searchProviders.providers.forEachIndexed { index, provider ->
+            if (!provider.enabled || provider.kind == DikcizSearchProviderKind.Apps) {
+                return@forEachIndexed
+            }
+            val titleMatch = provider.title?.equals(trimmed, ignoreCase = true) == true
+            val idMatch = provider.id.equals(trimmed, ignoreCase = true)
+            if (titleMatch || idMatch) {
+                if (provider.kind == DikcizSearchProviderKind.Web) {
+                    matches += DikcizSearchResult(
+                        providerId = provider.id,
+                        kind = provider.kind,
+                        actionId = "web",
+                        title = "Search the web for \"$trimmed\"",
+                        subtitle = "Query leaves the device only when opened",
+                        tier = 5,
+                        score = 0.0,
+                        providerOrder = index,
+                    )
+                }
+            }
+        }
+        return matches
+    }
+
+    private fun handleProviderResult(result: DikcizSearchResult, query: String) {
+        when {
+            result.actionId == "grammar-help" -> Unit
+            result.actionId.startsWith(DikcizSearchProviders.SAVED_SEARCH_PREFIX) ||
+                result.actionId.startsWith(DikcizSearchProviders.SMART_GROUP_PREFIX) -> {
+                val rerun = result.actionId.substringAfter(':')
+                view.searchInput.setText(rerun)
+                view.searchInput.setSelection(rerun.length)
+            }
+            result.actionId.startsWith(DikcizSearchProviders.SHORTCUT_ACTION_PREFIX) -> {
+                val confirmDialog = activity.panelDialogBuilder()
+                    .setTitle(result.title)
+                    .setMessage(
+                        activity.getString(
+                            R.string.dikciz_shortcut_confirm,
+                            result.subtitle ?: result.title,
+                        ),
+                    )
+                    .setPositiveButton(R.string.dikciz_shortcut_run) { _, _ ->
+                        executeProviderResult(result, query)
+                    }
+                    .setNegativeButton(R.string.dikciz_dialog_cancel, null)
+                    .create()
+                activity.showActiveDialog(confirmDialog) {
+                    activity.publishAutomationUIRendered()
+                }
+            }
+            else -> executeProviderResult(result, query)
+        }
+    }
+
+    private fun executeProviderResult(result: DikcizSearchResult, query: String) {
+        val configuration = activity.homeConfiguration ?: return
+        val provider = configuration.searchProviders.provider(result.providerId) ?: return
+        val policyDenied = try {
+            DikcizPolicy.requireCommandTarget(
+                DikcizActor.ownerUi("drawer"),
+                "searchProviderExecute",
+                JSONObject().put("providerId", result.providerId),
+                safeMode = activity.isSafeMode,
+                executionId = DikcizActorPipeline.newExecutionId(),
+            )
+            false
+        } catch (exception: DikcizAutomationRequestException) {
+            DikcizMessages.show(
+                activity,
+                DikcizUserErrors.message(exception, "Blocked by policy"),
+            )
+            true
+        }
+        if (policyDenied) return
+        val outcome = DikcizSearchProviders.execute(
+            activity.applicationContext,
+            provider,
+            DikcizSearchProviderStore.read(activity.applicationContext),
+            result.actionId,
+            query,
+        ) { component ->
+            component.packageName !in configuration.frecency.hiddenPackages &&
+                activity.launchExplicitComponent(
+                    component,
+                    DikcizLaunchSource.Shortcut,
+                )
+        }
+        when (outcome.optString("outcome")) {
+            "launched" -> {
+                if (result.actionId.startsWith(DikcizSearchProviders.SHORTCUT_ACTION_PREFIX)) {
+                    activity.recordLaunchEvent(
+                        result.actionId
+                            .removePrefix(DikcizSearchProviders.SHORTCUT_ACTION_PREFIX)
+                            .substringBefore('/'),
+                        DikcizLaunchSource.Shortcut,
+                        queryLength = query.trim().length,
+                    )
+                }
+                close()
+            }
+            "unsupported" -> DikcizMessages.show(
+                activity,
+                R.string.dikciz_drawer_provider_file_info,
+            )
+            else -> DikcizMessages.show(
+                activity,
+                R.string.dikciz_drawer_provider_unavailable,
+            )
+        }
+    }
+
+    /**
+     * PL-4.4 provider row hold menu: "Set up search providers" + "Do not show".
+     * "Do not show" persists by disabling the provider in `launcher.searchProviders`
+     * (where provider config already lives; byte-identical when unused).
+     */
+    private fun showProviderHoldMenu(result: DikcizSearchResult, anchor: View) {
+        val configuration = activity.homeConfiguration ?: return
+        val provider = configuration.searchProviders.provider(result.providerId)
+        val entries = mutableListOf<UiMenuItem>()
+        entries += UiMenuItem(
+            title = activity.getString(R.string.dikciz_drawer_provider_setup),
+            icon = UiIcon.Tune,
+            onClick = { showSearchProvidersSetupDialog() },
+        )
+        if (provider != null && provider.kind != DikcizSearchProviderKind.Apps) {
+            entries += UiMenuItem(
+                title = activity.getString(R.string.dikciz_drawer_provider_hide),
+                icon = UiIcon.VisibilityOff,
+                onClick = { disableProvider(provider) },
+            )
+        }
+        UiMenu(activity).show(
+            host = activity.overlayHost,
+            header = activity.getString(R.string.dikciz_drawer_provider_menu_title),
+            firstPage = entries,
+            anchor = anchorRectInOverlay(anchor),
+        )
+    }
+
+    private fun disableProvider(provider: DikcizSearchProvider) {
+        val saved = activity.updateConfiguration { current ->
+            val updatedProviders = current.searchProviders.providers.map { item ->
+                if (item.id == provider.id) item.copy(enabled = false) else item
+            }
+            current.copy(
+                searchProviders = current.searchProviders.copy(
+                    providers = updatedProviders,
+                ),
+            )
+        }
+        if (saved) {
+            view.hideProviderFromCurrentResults(provider.id)
+            DikcizMessages.show(
+                activity,
+                activity.getString(
+                    R.string.dikciz_drawer_provider_hidden_message,
+                    provider.title ?: provider.id,
+                ),
+            )
+        }
+    }
+
+    private fun showSearchProvidersSetupDialog() {
+        val configuration = activity.homeConfiguration ?: return
+        val listColumn = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        configuration.searchProviders.providers
+            .filter { it.kind != DikcizSearchProviderKind.Apps }
+            .forEach { provider ->
+                val title = provider.title ?: provider.id.replaceFirstChar { it.uppercase() }
+                listColumn.addView(
+                    UiRow(activity).configure(
+                        title = title,
+                        trailing = UiRowTrailing.Switch,
+                        switchChecked = provider.enabled,
+                        onSwitchChanged = { enabled ->
+                            activity.updateConfiguration { current ->
+                                val next = current.searchProviders.providers.map { item ->
+                                    if (item.id == provider.id) {
+                                        item.copy(enabled = enabled)
+                                    } else {
+                                        item
+                                    }
+                                }
+                                current.copy(
+                                    searchProviders = current.searchProviders.copy(
+                                        providers = next,
+                                    ),
+                                )
+                            }
+                        },
+                    ),
+                )
+            }
+        val scroll = ScrollView(activity).apply { addView(listColumn) }
+        UiDialog.show(
+            host = activity.overlayHost,
+            title = activity.getString(R.string.dikciz_drawer_provider_setup_title),
+            content = scroll,
+            actions = listOf(
+                UiDialogAction(
+                    label = activity.getString(R.string.dikciz_dialog_close),
+                    kind = UiButtonKind.Filled,
+                    dismisses = true,
+                ),
+            ),
+        )
+    }
+
+    private fun anchorRectInOverlay(anchor: View): Rect? {
+        if (anchor.width <= 0 || anchor.height <= 0) return null
+        val hostLoc = IntArray(2)
+        val anchorLoc = IntArray(2)
+        activity.overlayHost.getLocationOnScreen(hostLoc)
+        anchor.getLocationOnScreen(anchorLoc)
+        val left = anchorLoc[0] - hostLoc[0]
+        val top = anchorLoc[1] - hostLoc[1]
+        return Rect(left, top, left + anchor.width, top + anchor.height)
+    }
+
+    private fun providerNamesById(): Map<String, String> {
+        val providers = activity.homeConfiguration?.searchProviders?.providers
+            ?: return emptyMap()
+        return providers.associate { provider ->
+            provider.id to (provider.title ?: provider.id)
+        }
+    }
+
+    /**
+     * PL-4.2 new-app mark: installed after Frecency's own first install,
+     * age <= 3 days, and not yet launched via Frecency's launch log.
+     */
+    private fun computeNewAppBadges(
+        applications: List<DikcizLaunchableApp>,
+    ): Set<String> {
+        val nowMs = System.currentTimeMillis()
+        val appContext = activity.applicationContext
+        val launcherInstalledMs = runCatching {
+            appContext.packageManager
+                .getPackageInfo(activity.packageName, NO_PACKAGE_FLAGS)
+                .firstInstallTime
+        }.getOrDefault(0L)
+        if (launcherInstalledMs <= 0L) return emptySet()
+        val recent = mutableListOf<Pair<String, Long>>()
+        for (app in applications) {
+            if (app.userSerialNumber != AppTargetKey.PERSONAL_USER_SERIAL) continue
+            val installedMs = runCatching {
+                appContext.packageManager
+                    .getPackageInfo(app.packageName, NO_PACKAGE_FLAGS)
+                    .firstInstallTime
+            }.getOrDefault(0L)
+            if (isWithinNewBadgeWindow(installedMs, launcherInstalledMs, nowMs)) {
+                recent += app.packageName to installedMs
+            }
+        }
+        if (recent.isEmpty()) return emptySet()
+        val events = runCatching { DikcizLaunchEventLog.read(appContext) }
+            .getOrElse { emptyList() }
+        return recent.mapNotNull { (pkg, installedMs) ->
+            val launches = DikcizNewInstallTracker.launchesSinceInstall(
+                events,
+                pkg,
+                installedMs,
+            )
+            if (launches == 0) pkg else null
+        }.toSet()
+    }
+
+    private fun drawerAppSemanticID(application: DikcizLaunchableApp): String =
+        "$SEMANTIC_DRAWER_APP_PREFIX${application.component.flattenToString()}"
+
+    private fun drawerAppActionsSemanticID(application: DikcizLaunchableApp): String =
+        "$SEMANTIC_DRAWER_APP_ACTIONS_PREFIX${application.component.flattenToString()}"
+
+    companion object {
+        const val NEW_BADGE_WINDOW_MS: Long = 3L * 24L * 60L * 60L * 1000L
+
+        fun drawerAppSemanticID(application: DikcizLaunchableApp): String =
+            "$SEMANTIC_DRAWER_APP_PREFIX${application.component.flattenToString()}"
+
+        /**
+         * The cache is from before this opening: apply today's blocks again so
+         * an app hidden, excluded or removed since then never shows.
+         */
+        fun primeableSuggestions(
+            cached: List<org.fossify.home.dikciz.DikcizSuggestionStripView.Entry>,
+            frecency: DikcizFrecencyConfiguration?,
+            browsePackages: Set<String>,
+        ): List<org.fossify.home.dikciz.DikcizSuggestionStripView.Entry> {
+            if (frecency?.suggestionsEnabled == false) return emptyList()
+            val blocked = frecency?.let {
+                it.hiddenPackages + it.excludedPackages + it.dontLearnPackages
+            }.orEmpty()
+            return cached.filter { entry ->
+                val packageName = entry.application?.component?.packageName
+                    ?: return@filter true
+                packageName in browsePackages && packageName !in blocked
+            }
+        }
+
+        fun isWithinNewBadgeWindow(
+            firstInstallMs: Long,
+            launcherFirstRunMs: Long,
+            nowMs: Long,
+        ): Boolean =
+            firstInstallMs > 0L &&
+                firstInstallMs > launcherFirstRunMs &&
+                nowMs >= firstInstallMs &&
+                (nowMs - firstInstallMs) <= NEW_BADGE_WINDOW_MS
+    }
+}

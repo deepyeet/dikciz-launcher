@@ -518,6 +518,14 @@ internal class FrecencySettingsHost(
             R.string.dikciz_settings_dock_count_subtitle,
             configuration.chrome.dockCount,
         )
+        "settings:item:drawer-layout" -> activity.getString(
+            when (configuration.drawer.layout) {
+                org.fossify.home.dikciz.drawer.DrawerLayoutMode.Grid ->
+                    R.string.dikciz_settings_drawer_layout_grid
+                org.fossify.home.dikciz.drawer.DrawerLayoutMode.List ->
+                    R.string.dikciz_settings_drawer_layout_list
+            },
+        )
         "settings:item:usage-access" -> activity.getString(
             if (activity.usageAccessGranted()) {
                 R.string.dikciz_settings_usage_access_granted
@@ -577,6 +585,9 @@ internal class FrecencySettingsHost(
         "appearance.haptics" -> configuration.appearance.haptics
         "appearance.themedIcons" ->
             configuration.appearance.themedIcons
+        "drawer.openKeyboard" -> configuration.drawer.openKeyboard
+        "drawer.showSuggestions" -> configuration.drawer.showSuggestions
+        "drawer.searchHidden" -> configuration.drawer.searchHidden
         else -> false
     }
 
@@ -693,6 +704,21 @@ internal class FrecencySettingsHost(
                         themedIcons = enabled,
                     ),
                 )
+                "drawer.openKeyboard" -> current.copy(
+                    drawer = current.drawer.copy(
+                        openKeyboard = enabled,
+                    ),
+                )
+                "drawer.showSuggestions" -> current.copy(
+                    drawer = current.drawer.copy(
+                        showSuggestions = enabled,
+                    ),
+                )
+                "drawer.searchHidden" -> current.copy(
+                    drawer = current.drawer.copy(
+                        searchHidden = enabled,
+                    ),
+                )
                 else -> current
             }
         }
@@ -781,6 +807,8 @@ internal class FrecencySettingsHost(
                 activity.showIconShapePicker(back)
             "settings:item:label-lines" ->
                 activity.showLabelLinesPicker(back)
+            "settings:item:drawer-layout" ->
+                activity.showDrawerLayoutPicker(back)
             "settings:appearance:widget" ->
                 activity.showDefaultAppearanceDialog(
                     AppearanceDefaultScope.Widget, back,

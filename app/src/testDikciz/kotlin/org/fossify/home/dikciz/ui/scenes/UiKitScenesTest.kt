@@ -173,6 +173,22 @@ class UiKitScenesTest : UiStageTest() {
         }
     }
 
+    /** PL-4.4 drawer loading state with reserved spinner slot (after 300ms delay). */
+    @Test
+    fun drawerLoadingScene() {
+        captureVariant(
+            "61-drawer-loading",
+            412,
+            915,
+            afterLayout = {
+                org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+                    .idleFor(java.time.Duration.ofMillis(350))
+            },
+        ) {
+            UiScenes.drawerLoading(context)
+        }
+    }
+
     private fun captureSmallPhone(
         name: String,
         fontScale: Float,
@@ -191,6 +207,7 @@ class UiKitScenesTest : UiStageTest() {
         heightDp: Int,
         fontScale: Float = 1.0f,
         allowed: Set<String> = emptySet(),
+        afterLayout: () -> Unit = {},
         build: () -> View,
     ) {
         try {
@@ -198,6 +215,8 @@ class UiKitScenesTest : UiStageTest() {
             // the kit parts are built.
             applyFontScale(fontScale)
             val view = build()
+            layout(view, widthDp, heightDp)
+            afterLayout()
             layout(view, widthDp, heightDp)
             val findings = UiAudit.audit(view)
                 .filterNot { it.key() in allowed }

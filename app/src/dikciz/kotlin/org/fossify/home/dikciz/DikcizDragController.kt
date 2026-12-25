@@ -955,6 +955,158 @@ internal fun DikcizHomeActivity.installExternalDragSource(
     }
 }
 
+/**
+ * PL-4.7 holder-stable variant of [installExternalDragSource]: installed ONCE
+ * per recycled RecyclerView ViewHolder row, resolving the currently bound
+ * [DikcizLaunchableApp] via [appProvider] at interaction time so scrolling
+ * causes zero per-bind touch/accessibility listener allocation churn.
+ */
+internal fun DikcizHomeActivity.installDynamicExternalDragSource(
+    view: View,
+    surface: InteractionSurface,
+    appProvider: () -> DikcizLaunchableApp?,
+    onTap: (DikcizLaunchableApp) -> Unit,
+    onHold: (DikcizLaunchableApp, View) -> Unit,
+    onDragStarted: () -> Unit = {},
+) {
+    dragState.externalDragSourceViews += view
+    DikcizAccessibilityActions.installActions(
+        view,
+        listOf(
+            LauncherAccessibilityActions.APP_ACTIONS_LABEL to {
+                val app = appProvider()
+                if (app != null) {
+                    onHold(app, view)
+                    appActionSheetController?.setFingerDown(false)
+                    true
+                } else {
+                    false
+                }
+            },
+            getString(R.string.dikciz_drag_add_to_home) to {
+                val app = appProvider()
+                if (app != null) {
+                    addExternalTileToHome(app)
+                } else {
+                    false
+                }
+            },
+        ),
+    )
+    var downRawX = 0f
+    var downRawY = 0f
+    var held = false
+    var dragging = false
+    var cancelled = false
+    var holdRunnable: Runnable? = null
+    fun clearHold() {
+        holdRunnable?.let(mainHandler::removeCallbacks)
+        holdRunnable = null
+    }
+    view.setOnTouchListener { _, event ->
+        val application = appProvider() ?: return@setOnTouchListener false
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downRawX = event.rawX
+                downRawY = event.rawY
+                held = false
+                dragging = false
+                cancelled = false
+                clearHold()
+                val runnable = Runnable {
+                    val current = appProvider() ?: return@Runnable
+                    held = true
+                    view.parent?.requestDisallowInterceptTouchEvent(true)
+                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    val lift = dragLiftScale()
+                    view.scaleX = lift
+                    view.scaleY = lift
+                    onHold(current, view)
+                }
+                holdRunnable = runnable
+                mainHandler.postDelayed(runnable, dragTuning().holdTimeoutMs)
+                true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (cancelled) return@setOnTouchListener false
+                if (dragging) {
+                    updateExternalDrag(event.rawX, event.rawY)
+                    return@setOnTouchListener true
+                }
+                val slop = dragTuning().touchSlopPx
+                val moved = abs(event.rawX - downRawX) > slop ||
+                    abs(event.rawY - downRawY) > slop
+                if (!moved) return@setOnTouchListener true
+                if (!held) {
+                    clearHold()
+                    cancelled = true
+                    view.scaleX = 1f
+                    view.scaleY = 1f
+                    return@setOnTouchListener false
+                }
+                if (beginExternalDrag(
+                        application, surface,
+                        event.rawX, event.rawY,
+                        sourceOwnsTouch = false,
+                    )
+                ) {
+                    dragging = true
+                    view.scaleX = 1f
+                    view.scaleY = 1f
+                    appActionSheetController?.dismissForDrag()
+                    onDragStarted()
+                    true
+                } else {
+                    cancelled = true
+                    view.scaleX = 1f
+                    view.scaleY = 1f
+                    appActionSheetController?.dismissAll(restoreFocus = false)
+                    false
+                }
+            }
+            MotionEvent.ACTION_UP -> {
+                clearHold()
+                view.parent?.requestDisallowInterceptTouchEvent(false)
+                view.scaleX = 1f
+                view.scaleY = 1f
+                when {
+                    dragging -> {
+                        dragging = false
+                        finishExternalDrag()
+                        true
+                    }
+                    cancelled -> false
+                    held -> {
+                        appActionSheetController?.setFingerDown(false)
+                        true
+                    }
+                    else -> {
+                        onTap(application)
+                        true
+                    }
+                }
+            }
+            MotionEvent.ACTION_CANCEL,
+            MotionEvent.ACTION_POINTER_DOWN,
+            -> {
+                clearHold()
+                view.parent?.requestDisallowInterceptTouchEvent(false)
+                view.scaleX = 1f
+                view.scaleY = 1f
+                if (dragging) {
+                    dragging = false
+                    cancelExternalDrag()
+                } else if (held) {
+                    appActionSheetController?.dismissAll(restoreFocus = false)
+                }
+                cancelled = true
+                true
+            }
+            else -> false
+        }
+    }
+}
+
 /** TalkBack "Add to Home": first free cell, one save. */
 internal fun DikcizHomeActivity.addExternalTileToHome(
     application: DikcizLaunchableApp,

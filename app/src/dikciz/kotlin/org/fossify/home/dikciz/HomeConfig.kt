@@ -39,6 +39,10 @@ internal data class HomeConfiguration(
     // PL-2.5 own names (launcher.appNames): absent is the
     // default; keys serialize only when a name exists.
     val appNames: Map<String, String> = emptyMap(),
+    // PL-4.2 drawer options (launcher.drawer): absent is the
+    // default; keys serialize only when non-default (P-3).
+    val drawer: org.fossify.home.dikciz.drawer.DikcizDrawerConfiguration =
+        org.fossify.home.dikciz.drawer.DikcizDrawerConfiguration(),
     // P1.5 quarantine tiers (spec v2.1 Decision 1). Empty/null on a
     // clean load; the clean expanded document never contains these.
     val quarantinedPages: List<QuarantinedPage> = emptyList(),

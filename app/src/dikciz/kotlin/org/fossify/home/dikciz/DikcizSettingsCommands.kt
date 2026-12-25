@@ -42,7 +42,7 @@ internal object DikcizSettingsCommands {
     )
 
     val APPEARANCE_SCOPES = listOf(
-        "widgetDefault", "background", "themeFile", "mode",
+        "widgetDefault", "background", "themeFile", "mode", "drawer",
     )
 
     private fun text(maximum: Int, description: String? = null): JSONObject =
@@ -108,10 +108,11 @@ internal object DikcizSettingsCommands {
             TYPE_APPEARANCE_GET, "frecency_appearance_get",
             "Read appearance by scope: widgetDefault (default widget " +
                 "style), background (launcher background), mode " +
-                "(light/dark/system, reduceMotion, haptics, iconSize small|standard|large, iconShape system|circle|roundedSquare|square, themedIcons, labelLines 1|2), themeFile " +
+                "(light/dark/system, reduceMotion, haptics, iconSize small|standard|large, iconShape system|circle|roundedSquare|square, themedIcons, labelLines 1|2), drawer " +
+                "(layout grid|list, openKeyboard, showSuggestions, searchHidden), themeFile " +
                 "(one theme document by themeId; explicit " +
                 "command.appearanceGet grant only, never bundle " +
-                "authority). launcher.read.v5 for the first two scopes.",
+                "authority). launcher.read.v5 for the non-themeFile scopes.",
             mapOf(
                 "scope" to enumeration(*APPEARANCE_SCOPES.toTypedArray()),
                 "themeId" to text(128),
@@ -120,12 +121,12 @@ internal object DikcizSettingsCommands {
         ),
         DikcizNativeCommands.Definition(
             TYPE_APPEARANCE_SET, "frecency_appearance_set",
-            "Write appearance by scope: widgetDefault, background or " +
-                "mode (launcher.edit.v6). document is the style/background " +
+            "Write appearance by scope: widgetDefault, background, " +
+                "mode or drawer (launcher.edit.v6). document is the style/background " +
                 "object, or {mode light|dark|system, reduceMotion, " +
-                "haptics, iconSize, iconShape, themedIcons, labelLines} for scope=mode; " +
-                "object; clear=true resets background to none or the " +
-                "widget default style to factory. scope=themeFile is " +
+                "haptics, iconSize, iconShape, themedIcons, labelLines} for scope=mode, " +
+                "or {layout grid|list, openKeyboard, showSuggestions, searchHidden} for scope=drawer; " +
+                "clear=true resets the scope to factory defaults. scope=themeFile is " +
                 "refused: theme-file write has no undo pre-image this " +
                 "tranche. Optional expectedConfigRevision CAS; " +
                 "undo-journalled.",

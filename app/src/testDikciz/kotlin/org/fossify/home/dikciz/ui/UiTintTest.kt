@@ -10,7 +10,10 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageButton
 import android.widget.ImageView
-import android.widget.ListView
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import org.fossify.home.dikciz.drawer.DikcizDrawerConfiguration
+import org.fossify.home.dikciz.drawer.DrawerLayoutMode
 import android.widget.TextView
 import java.io.File
 import org.fossify.home.R
@@ -184,7 +187,12 @@ class UiTintTest : UiStageTest() {
         val searchField = drawer.searchInput.parent as View
         assertEquals(installed.surface, fill(searchField.background))
         assertTrue(searchField.paddingLeft > 0)
-        val expected = setOf(installed.onSurface, installed.onSurfaceMuted)
+        val expected = setOf(
+            installed.onSurface,
+            installed.onSurfaceMuted,
+            installed.accent,
+            installed.onAccentContainer,
+        )
         texts(drawer).forEach { text ->
             assertTrue(
                 "${text.text}: ${Integer.toHexString(text.currentTextColor)}",
@@ -209,7 +217,7 @@ class UiTintTest : UiStageTest() {
         drawer.applyPalette()
         layout(drawer)
 
-        assertEquals(SCROLLED_ROW, list.firstVisiblePosition)
+        assertEquals(SCROLLED_ROW, firstVisiblePosition(list))
         assertSame(row, list.getChildAt(0))
     }
 
@@ -225,7 +233,7 @@ class UiTintTest : UiStageTest() {
         drawer.applyPalette()
         layout(drawer)
 
-        assertEquals(SCROLLED_ROW, list.firstVisiblePosition)
+        assertEquals(SCROLLED_ROW, firstVisiblePosition(list))
         assertEquals(top, list.getChildAt(0).top)
         assertNotSame(row, list.getChildAt(0))
         assertEquals(light.onSurface, tint(overflow(drawer)))
@@ -233,9 +241,11 @@ class UiTintTest : UiStageTest() {
 
     private fun scrolledDrawer(): DikcizAppDrawerView {
         val drawer = openDrawer(apps = UiFixtures.labels.size)
-        list(drawer).setSelectionFromTop(SCROLLED_ROW, SCROLLED_OFFSET)
+        val rv = list(drawer)
+        (rv.layoutManager as LinearLayoutManager)
+            .scrollToPositionWithOffset(SCROLLED_ROW, SCROLLED_OFFSET)
         layout(drawer)
-        assertEquals(SCROLLED_ROW, list(drawer).firstVisiblePosition)
+        assertEquals(SCROLLED_ROW, firstVisiblePosition(rv))
         return drawer
     }
 
@@ -253,7 +263,7 @@ class UiTintTest : UiStageTest() {
                     listOf(
                         DikcizSearchResult(
                             providerId = "invented",
-                            kind = DikcizSearchProviderKind.entries.first(),
+                            kind = DikcizSearchProviderKind.Settings,
                             actionId = "invented",
                             title = "Invented result",
                             subtitle = "Invented",
@@ -268,10 +278,11 @@ class UiTintTest : UiStageTest() {
                 val list = list(drawer)
                 repeat(PROVIDER_WAIT_STEPS) {
                     Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
-                    if (list.adapter.count == 0) Thread.sleep(10)
+                    if ((list.adapter?.itemCount ?: 0) < 2) Thread.sleep(10)
                 }
                 layout(drawer)
-                val row = list.getChildAt(0) as ViewGroup
+                // Row 0 is the "No app matches" UiState; row 1 is the provider row.
+                val row = list.getChildAt(1) as ViewGroup
                 val icon = row.getChildAt(0) as ImageView
 
                 assertEquals(it.onSurfaceMuted, inked(icon.drawable))
@@ -387,6 +398,9 @@ class UiTintTest : UiStageTest() {
 
     private fun openDrawer(apps: Int = 3): DikcizAppDrawerView {
         val drawer = DikcizAppDrawerView(context)
+        drawer.applyDrawerConfiguration(
+            DikcizDrawerConfiguration(layout = DrawerLayoutMode.List),
+        )
         drawer.iconProvider = { _, _ -> UiFixtures.icon(0) }
         host(drawer)
         drawer.open(UiFixtures.apps(apps))
@@ -422,8 +436,11 @@ class UiTintTest : UiStageTest() {
     private fun texts(view: View): List<TextView> =
         descendants(view).filterIsInstance<TextView>().toList()
 
-    private fun list(drawer: DikcizAppDrawerView): ListView =
-        descendants(drawer).filterIsInstance<ListView>().first()
+    private fun list(drawer: DikcizAppDrawerView): RecyclerView =
+        descendants(drawer).filterIsInstance<RecyclerView>().first()
+
+    private fun firstVisiblePosition(rv: RecyclerView): Int =
+        (rv.layoutManager as LinearLayoutManager).findFirstVisibleItemPosition()
 
     private fun clearButton(drawer: DikcizAppDrawerView): ImageButton {
         val field = drawer.searchInput.parent as ViewGroup
@@ -434,8 +451,13 @@ class UiTintTest : UiStageTest() {
         (drawer.searchInput.parent as ViewGroup).getChildAt(0) as ImageView
 
     private fun overflow(drawer: DikcizAppDrawerView): ImageButton {
-        val row = list(drawer).getChildAt(0) as ViewGroup
-        return row.getChildAt(row.childCount - 1) as ImageButton
+        val rv = list(drawer)
+        for (i in 0 until rv.childCount) {
+            val child = rv.getChildAt(i) as? ViewGroup ?: continue
+            val last = child.getChildAt(child.childCount - 1)
+            if (last is ImageButton) return last
+        }
+        error("No overflow ImageButton found in drawer list")
     }
 
     private fun tint(view: ImageView): Int? = view.imageTintList?.defaultColor

@@ -8,4 +8,7 @@
     <item name="dikciz_drawer_suggestions" type="id" />
     <item name="dikciz_suggestions" type="id" />
     <item name="dikciz_categories" type="id" />
+    <!-- Stable holder binding tag for drawer rows (zero per-bind drag listener churn). -->
+    <item name="dikciz_drawer_bound_app" type="id" />
+    <item name="dikciz_drawer_drag_installed" type="id" />
 </resources>

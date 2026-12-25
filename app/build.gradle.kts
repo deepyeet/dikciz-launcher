@@ -206,6 +206,8 @@ dependencies {
     // service, no enrolment facade. See HARDENING.md.
     add("dikcizImplementation", "dev.rikka.shizuku:api:13.1.5")
     add("dikcizImplementation", "dev.rikka.shizuku:provider:13.1.5")
+    // PL-4 app list RecyclerView: pinned and checksum-verified below.
+    add("dikcizImplementation", libs.androidx.recyclerview)
     // Embedded tsnet node AAR: a build artifact of tsnet/ (see
     // scripts/build-tsnet-aar.sh), never committed. Builds without it
     // are identical except the default-off feature reports
@@ -235,6 +237,7 @@ val dikcizSdkDependencyHashes = mapOf(
     "dev.rikka.shizuku:provider:13.1.5" to "b0f18cd9812464ec171c53cac93a819fe411718a3965c311f01eb4de265381b3",
     "dev.rikka.shizuku:aidl:13.1.5" to "33fe7191cdd69fcb66d649264f3b0c47acb2f3d6343afc05b98dbbff6f221963",
     "dev.rikka.shizuku:shared:13.1.5" to "4659642c9339be0a26e9c65bb8648f7ad6d8f4a465f557993ccbc78802381635",
+    "androidx.recyclerview:recyclerview:1.2.1" to "a1ea0329ee6d938305dfd0f8ce5c48dea2aac14e5606d23e7fb60afcfb655d6e",
 )
 listOf("DikcizDebug", "DikcizRelease", "DikcizMinified").forEach { variant ->
     val verification = tasks.register("verify${variant}SdkDependencies") {

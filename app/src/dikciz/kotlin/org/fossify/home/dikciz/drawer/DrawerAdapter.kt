@@ -1,0 +1,667 @@
+package org.fossify.home.dikciz.drawer
+
+import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.Drawable
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.core.view.ViewCompat
+import androidx.recyclerview.widget.RecyclerView
+import org.fossify.home.R
+import org.fossify.home.dikciz.DikcizLaunchableApp
+import org.fossify.home.dikciz.DikcizSearchResult
+import org.fossify.home.dikciz.LauncherDesignTokens
+import org.fossify.home.dikciz.LauncherSurface
+import org.fossify.home.dikciz.ui.UiIcon
+import org.fossify.home.dikciz.ui.UiLabel
+import org.fossify.home.dikciz.ui.UiRow
+import org.fossify.home.dikciz.ui.UiRowTrailing
+import org.fossify.home.dikciz.ui.UiSize
+import org.fossify.home.dikciz.ui.UiState
+import org.fossify.home.dikciz.ui.UiTheme
+import org.fossify.home.dikciz.ui.UiTypeRole
+import org.fossify.home.dikciz.ui.applyUiType
+import org.fossify.home.dikciz.ui.uiDp
+import org.fossify.home.dikciz.ui.uiIconButtonDrawable
+import org.fossify.home.dikciz.ui.uiRowFeedbackDrawable
+import org.fossify.home.dikciz.ui.uiSectionHeading
+import org.fossify.home.dikciz.ui.uiSurfaceDrawable
+
+internal data class DrawerAdapterCallbacks(
+    val iconProvider: (DikcizLaunchableApp, Int) -> Drawable?,
+    val onAppClick: (DikcizLaunchableApp) -> Unit,
+    val onAppLongClick: (DikcizLaunchableApp, View) -> Unit,
+    val onAppBound: (DikcizLaunchableApp, View, View?) -> Unit,
+    val onShowAllClick: () -> Unit,
+    val onProviderClick: (DikcizSearchResult) -> Unit,
+    val onProviderLongClick: (DikcizSearchResult, View) -> Unit,
+    val onClearSearchClick: () -> Unit,
+    val onWorkPauseClick: () -> Unit = {},
+)
+
+/**
+ * PL-4.2/4.4/4.7 RecyclerView adapter with stable IDs and stable ViewHolders.
+ *
+ * Listeners are wired ONCE inside each ViewHolder's constructor reading its
+ * mutable `bound` field, so scrolling or typing causes zero per-row listener
+ * allocation churn (4.7). Icons are fetched through [callbacks] at exact
+ * rendered pixel sizes (PL-3 pipeline, never decoded on the main thread).
+ */
+internal class DrawerAdapter(
+    private val callbacks: DrawerAdapterCallbacks,
+) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+
+    var items: List<DrawerItem> = emptyList()
+        private set
+
+    var markedPosition: Int = RecyclerView.NO_POSITION
+        private set
+
+    init {
+        setHasStableIds(true)
+    }
+
+    fun submitItems(newItems: List<DrawerItem>, newMarked: Int = RecyclerView.NO_POSITION) {
+        items = newItems
+        markedPosition = newMarked
+        notifyDataSetChanged()
+    }
+
+    fun setMarked(position: Int) {
+        if (position == markedPosition) return
+        val previous = markedPosition
+        markedPosition = position
+        if (previous in items.indices) notifyItemChanged(previous)
+        if (position in items.indices) notifyItemChanged(position)
+    }
+
+    override fun getItemCount(): Int = items.size
+
+    override fun getItemId(position: Int): Long = items[position].stableId
+
+    override fun getItemViewType(position: Int): Int = when (val item = items[position]) {
+        is DrawerItem.SectionHeader -> TYPE_SECTION
+        is DrawerItem.AppEntry -> if (item.grid) TYPE_GRID_APP else TYPE_LIST_APP
+        is DrawerItem.ShowAllRow -> TYPE_SHOW_ALL
+        is DrawerItem.ProviderEntry -> TYPE_PROVIDER
+        is DrawerItem.EmptyStateRow -> TYPE_EMPTY
+        is DrawerItem.LoadingStateRow -> TYPE_LOADING
+        is DrawerItem.WorkPauseRow -> TYPE_WORK_PAUSE
+    }
+
+    fun spanSize(position: Int, spanCount: Int): Int {
+        val item = items.getOrNull(position) ?: return spanCount
+        return if (item is DrawerItem.AppEntry && item.grid) 1 else spanCount
+    }
+
+    override fun onCreateViewHolder(
+        parent: ViewGroup,
+        viewType: Int,
+    ): RecyclerView.ViewHolder {
+        val context = parent.context
+        return when (viewType) {
+            TYPE_SECTION -> SectionHolder(context)
+            TYPE_GRID_APP -> GridAppHolder(context)
+            TYPE_LIST_APP -> ListAppHolder(context)
+            TYPE_SHOW_ALL -> ShowAllHolder(context)
+            TYPE_PROVIDER -> ProviderHolder(context)
+            TYPE_EMPTY -> EmptyHolder(context)
+            TYPE_LOADING -> LoadingHolder(context)
+            TYPE_WORK_PAUSE -> WorkPauseHolder(context)
+            else -> error("Unknown drawer viewType $viewType")
+        }
+    }
+
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+        val item = items[position]
+        val marked = position == markedPosition
+        when (holder) {
+            is SectionHolder -> holder.bind(item as DrawerItem.SectionHeader)
+            is GridAppHolder -> holder.bind(item as DrawerItem.AppEntry, marked)
+            is ListAppHolder -> holder.bind(item as DrawerItem.AppEntry, marked)
+            is ShowAllHolder -> holder.bind(item as DrawerItem.ShowAllRow, marked)
+            is ProviderHolder -> holder.bind(item as DrawerItem.ProviderEntry, marked)
+            is EmptyHolder -> holder.bind(item as DrawerItem.EmptyStateRow)
+            is LoadingHolder -> holder.bind()
+            is WorkPauseHolder -> holder.bind(item as DrawerItem.WorkPauseRow, marked)
+        }
+    }
+
+    private fun applyMarkedBackground(view: View, marked: Boolean) {
+        val palette = UiTheme.current
+        view.background = if (marked) {
+            view.uiSurfaceDrawable(
+                fill = Color.TRANSPARENT,
+                cornerDp = UiSize.CORNER_CARD_DP,
+                stroke = palette.accent,
+                strokeDp = 2,
+            )
+        } else {
+            view.uiRowFeedbackDrawable()
+        }
+    }
+
+    private fun highlightedText(
+        label: String,
+        matchedIndices: Set<Int>,
+    ): CharSequence {
+        if (matchedIndices.isEmpty()) return label
+        val palette = UiTheme.current
+        val builder = SpannableStringBuilder(label)
+        var start = -1
+        for (i in 0..label.length) {
+            val inside = i < label.length && i in matchedIndices
+            if (inside && start < 0) {
+                start = i
+            } else if (!inside && start >= 0) {
+                builder.setSpan(
+                    ForegroundColorSpan(palette.accent),
+                    start,
+                    i,
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                )
+                builder.setSpan(
+                    StyleSpan(Typeface.BOLD),
+                    start,
+                    i,
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                )
+                start = -1
+            }
+        }
+        return builder
+    }
+
+    // ---- ViewHolders (stable listeners in init) ----------------------------
+
+    private class SectionHolder(context: Context) : RecyclerView.ViewHolder(
+        uiSectionHeading(context, "").apply {
+            layoutParams = RecyclerView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+            ViewCompat.setAccessibilityHeading(this, true)
+        },
+    ) {
+        private val heading = itemView as TextView
+
+        fun bind(item: DrawerItem.SectionHeader) {
+            heading.text = item.letter
+            heading.contentDescription = if (item.letter == DrawerAlphabet.SYMBOLS_SECTION) {
+                heading.context.getString(R.string.dikciz_drawer_section_symbols)
+            } else {
+                item.letter
+            }
+        }
+    }
+
+    private inner class GridAppHolder(context: Context) : RecyclerView.ViewHolder(
+        LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            background = uiRowFeedbackDrawable()
+            isClickable = true
+            isFocusable = true
+            isLongClickable = true
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+            val padH = uiDp(GRID_PAD_H_DP)
+            val padV = uiDp(GRID_PAD_V_DP)
+            setPadding(padH, padV, padH, padV)
+            minimumWidth = uiDp(UiSize.TOUCH_TARGET_DP)
+            minimumHeight = uiDp(UiSize.TOUCH_TARGET_DP)
+            layoutParams = RecyclerView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        },
+    ) {
+        private val root = itemView as LinearLayout
+        private val iconView = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        private val labelView = UiLabel(context).apply {
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        private val newBadgeView = TextView(context).apply {
+            gravity = Gravity.CENTER
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            visibility = View.GONE
+            applyUiType(UiTypeRole.Reason, color = UiTheme.current.accent)
+            text = context.getString(R.string.dikciz_drawer_badge_new)
+        }
+        private var boundApp: DikcizLaunchableApp? = null
+
+        init {
+            val iconDp = LauncherDesignTokens.metrics(LauncherSurface.HomeTile).iconDp
+            val iconPx = root.uiDp(iconDp)
+            root.addView(iconView, LinearLayout.LayoutParams(iconPx, iconPx))
+            root.addView(
+                labelView,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = root.uiDp(GRID_LABEL_GAP_DP) },
+            )
+            root.addView(
+                newBadgeView,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = root.uiDp(2) },
+            )
+            root.setOnClickListener { boundApp?.let(callbacks.onAppClick) }
+            root.setOnLongClickListener {
+                boundApp?.let { app -> callbacks.onAppLongClick(app, root) }
+                true
+            }
+        }
+
+        fun bind(item: DrawerItem.AppEntry, marked: Boolean) {
+            boundApp = item.app
+            applyMarkedBackground(root, marked)
+            val iconDp = LauncherDesignTokens.metrics(LauncherSurface.HomeTile).iconDp
+            val iconPx = root.uiDp(iconDp)
+            val iconLp = iconView.layoutParams
+            if (iconLp.width != iconPx || iconLp.height != iconPx) {
+                iconLp.width = iconPx
+                iconLp.height = iconPx
+                iconView.layoutParams = iconLp
+            }
+            iconView.setImageDrawable(callbacks.iconProvider(item.app, iconPx))
+            labelView.configure(
+                name = item.app.label,
+                allowSecondLine = LauncherDesignTokens.labelLines >= 2,
+                sizeSp = UiTypeRole.Label.sizeSp,
+                color = UiTheme.current.onSurface,
+                shadow = false,
+            )
+            newBadgeView.visibility = if (item.isNew) View.VISIBLE else View.GONE
+            root.contentDescription = item.contentDescription
+            callbacks.onAppBound(item.app, root, null)
+        }
+    }
+
+    private inner class ListAppHolder(context: Context) : RecyclerView.ViewHolder(
+        LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = uiRowFeedbackDrawable()
+            isClickable = true
+            isFocusable = true
+            isLongClickable = true
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+            minimumHeight = uiDp(LIST_MIN_HEIGHT_DP)
+            val padH = uiDp(LIST_PAD_H_DP)
+            val padV = uiDp(LIST_PAD_V_DP)
+            setPadding(padH, padV, padH, padV)
+            layoutParams = RecyclerView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        },
+    ) {
+        private val root = itemView as LinearLayout
+        private val iconView = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        private val labelView = UiLabel(context).apply {
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        private val subtitleView = TextView(context).apply {
+            applyUiType(UiTypeRole.Body, color = UiTheme.current.onSurfaceMuted)
+            maxLines = Int.MAX_VALUE
+            ellipsize = null
+            visibility = View.GONE
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        private val overflowButton = ImageButton(context).apply {
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setImageResource(UiIcon.MoreVert.drawableRes)
+            background = uiIconButtonDrawable()
+            imageTintList = ColorStateList.valueOf(UiTheme.current.onSurface)
+            val pad = uiDp(ICON_BUTTON_PADDING_DP)
+            setPadding(pad, pad, pad, pad)
+        }
+        private var boundApp: DikcizLaunchableApp? = null
+
+        init {
+            val iconPx = root.uiDp(UiSize.ICON_LIST_DP)
+            root.addView(iconView, LinearLayout.LayoutParams(iconPx, iconPx))
+            val textColumn = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                importantForAccessibility =
+                    View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                val gap = uiDp(LIST_LABEL_GAP_DP)
+                setPadding(gap, 0, gap, 0)
+            }
+            textColumn.addView(
+                labelView,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ),
+            )
+            textColumn.addView(
+                subtitleView,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = root.uiDp(2) },
+            )
+            root.addView(
+                textColumn,
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+            )
+            val touchPx = root.uiDp(UiSize.TOUCH_TARGET_DP)
+            root.addView(overflowButton, LinearLayout.LayoutParams(touchPx, touchPx))
+
+            root.setOnClickListener { boundApp?.let(callbacks.onAppClick) }
+            root.setOnLongClickListener {
+                boundApp?.let { app -> callbacks.onAppLongClick(app, root) }
+                true
+            }
+            overflowButton.setOnClickListener {
+                boundApp?.let { app -> callbacks.onAppLongClick(app, overflowButton) }
+            }
+        }
+
+        fun bind(item: DrawerItem.AppEntry, marked: Boolean) {
+            boundApp = item.app
+            applyMarkedBackground(root, marked)
+            val iconPx = root.uiDp(UiSize.ICON_LIST_DP)
+            iconView.setImageDrawable(callbacks.iconProvider(item.app, iconPx))
+            val displayLabel = highlightedText(item.app.label, item.matchedIndices)
+            labelView.configure(
+                name = displayLabel,
+                allowSecondLine = true,
+                sizeSp = UiTypeRole.Row.sizeSp,
+                color = UiTheme.current.onSurface,
+                shadow = false,
+            )
+            if (item.subtitle.isNullOrBlank()) {
+                subtitleView.visibility = View.GONE
+            } else {
+                subtitleView.text = item.subtitle
+                subtitleView.visibility = View.VISIBLE
+            }
+            root.contentDescription = item.contentDescription
+            overflowButton.contentDescription = root.context.getString(
+                R.string.dikciz_app_drawer_entry_actions_description,
+                item.app.label,
+            )
+            callbacks.onAppBound(item.app, root, overflowButton)
+        }
+    }
+
+    private inner class ShowAllHolder(context: Context) : RecyclerView.ViewHolder(
+        LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = uiRowFeedbackDrawable()
+            isClickable = true
+            isFocusable = true
+            minimumHeight = uiDp(UiSize.TOUCH_TARGET_DP)
+            val padH = uiDp(LIST_PAD_H_DP)
+            val padV = uiDp(LIST_PAD_V_DP)
+            setPadding(padH, padV, padH, padV)
+            layoutParams = RecyclerView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        },
+    ) {
+        private val root = itemView as LinearLayout
+        private val labelView = TextView(context).apply {
+            applyUiType(UiTypeRole.Button, color = UiTheme.current.accent)
+        }
+
+        init {
+            val icon = UiIcon.ExpandMore.imageView(
+                context,
+                tint = UiTheme.current.accent,
+                sizeDp = UiSize.LINE_ICON_DP,
+            )
+            val iconSlot = root.uiDp(UiSize.ICON_LIST_DP)
+            val iconMargin = (iconSlot - root.uiDp(UiSize.LINE_ICON_DP)) / 2
+            root.addView(
+                icon,
+                LinearLayout.LayoutParams(
+                    root.uiDp(UiSize.LINE_ICON_DP),
+                    root.uiDp(UiSize.LINE_ICON_DP),
+                ).apply {
+                    marginStart = iconMargin
+                    marginEnd = iconMargin
+                },
+            )
+            root.addView(
+                labelView,
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginStart = root.uiDp(LIST_LABEL_GAP_DP)
+                },
+            )
+            root.setOnClickListener { callbacks.onShowAllClick() }
+        }
+
+        fun bind(item: DrawerItem.ShowAllRow, marked: Boolean) {
+            applyMarkedBackground(root, marked)
+            val text = root.context.getString(R.string.dikciz_drawer_show_all, item.totalCount)
+            labelView.text = text
+            root.contentDescription = text
+        }
+    }
+
+    private inner class ProviderHolder(context: Context) : RecyclerView.ViewHolder(
+        LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = uiRowFeedbackDrawable()
+            isClickable = true
+            isFocusable = true
+            isLongClickable = true
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+            minimumHeight = uiDp(LIST_MIN_HEIGHT_DP)
+            val padH = uiDp(LIST_PAD_H_DP)
+            val padV = uiDp(LIST_PAD_V_DP)
+            setPadding(padH, padV, padH, padV)
+            layoutParams = RecyclerView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        },
+    ) {
+        private val root = itemView as LinearLayout
+        // Child 0 is the icon ImageView (UiTintTest.providerRowGlyphIsMutedSearch).
+        private val iconView = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        private val titleView = TextView(context).apply {
+            applyUiType(UiTypeRole.Row, color = UiTheme.current.onSurface)
+            maxLines = Int.MAX_VALUE
+            ellipsize = null
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        private val subtitleView = TextView(context).apply {
+            applyUiType(UiTypeRole.Body, color = UiTheme.current.onSurfaceMuted)
+            maxLines = Int.MAX_VALUE
+            ellipsize = null
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        private var boundResult: DikcizSearchResult? = null
+
+        init {
+            val iconPx = root.uiDp(UiSize.ICON_LIST_DP)
+            val pad = root.uiDp(8)
+            iconView.setPadding(pad, pad, pad, pad)
+            root.addView(iconView, LinearLayout.LayoutParams(iconPx, iconPx))
+            val texts = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                importantForAccessibility =
+                    View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                val gap = uiDp(LIST_LABEL_GAP_DP)
+                setPadding(gap, 0, gap, 0)
+            }
+            texts.addView(titleView)
+            texts.addView(
+                subtitleView,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = root.uiDp(2) },
+            )
+            root.addView(
+                texts,
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+            )
+            root.setOnClickListener { boundResult?.let(callbacks.onProviderClick) }
+            root.setOnLongClickListener {
+                boundResult?.let { result -> callbacks.onProviderLongClick(result, root) }
+                true
+            }
+        }
+
+        fun bind(item: DrawerItem.ProviderEntry, marked: Boolean) {
+            val result = item.result
+            boundResult = result
+            applyMarkedBackground(root, marked)
+            val drawable = root.context.getDrawable(UiIcon.Search.drawableRes)
+                ?.mutate()
+                ?.apply { setTint(UiTheme.current.onSurfaceMuted) }
+            iconView.setImageDrawable(drawable)
+            titleView.text = result.title
+            if (result.subtitle.isNullOrBlank()) {
+                subtitleView.visibility = View.GONE
+                root.contentDescription = result.title
+            } else {
+                subtitleView.text = result.subtitle
+                subtitleView.visibility = View.VISIBLE
+                root.contentDescription = "${result.title}, ${result.subtitle}"
+            }
+        }
+    }
+
+    private inner class EmptyHolder(context: Context) : RecyclerView.ViewHolder(
+        UiState(context).apply {
+            layoutParams = RecyclerView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        },
+    ) {
+        private val stateView = itemView as UiState
+
+        fun bind(item: DrawerItem.EmptyStateRow) {
+            val sentence = if (item.query.isNotEmpty()) {
+                stateView.context.getString(R.string.dikciz_drawer_no_app_matches, item.query)
+            } else {
+                stateView.context.getString(R.string.dikciz_drawer_no_apps)
+            }
+            val buttonLabel = if (item.showClear) {
+                stateView.context.getString(R.string.dikciz_drawer_clear_button)
+            } else {
+                null
+            }
+            stateView.configure(
+                icon = UiIcon.Search,
+                sentence = sentence,
+                buttonLabel = buttonLabel,
+                loading = false,
+                onButton = if (item.showClear) callbacks.onClearSearchClick else null,
+            )
+        }
+    }
+
+    private class LoadingHolder(context: Context) : RecyclerView.ViewHolder(
+        UiState(context).apply {
+            layoutParams = RecyclerView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        },
+    ) {
+        private val stateView = itemView as UiState
+        private var configured = false
+
+        fun bind() {
+            if (configured) return
+            configured = true
+            stateView.configure(
+                icon = null,
+                sentence = stateView.context.getString(R.string.dikciz_drawer_loading),
+                buttonLabel = null,
+                loading = true,
+            )
+        }
+    }
+
+    private inner class WorkPauseHolder(context: Context) : RecyclerView.ViewHolder(
+        UiRow(context).apply {
+            layoutParams = RecyclerView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        },
+    ) {
+        private val row = itemView as UiRow
+
+        fun bind(item: DrawerItem.WorkPauseRow, marked: Boolean) {
+            val ctx = row.context
+            val title = ctx.getString(
+                if (item.paused) {
+                    R.string.dikciz_drawer_work_resume
+                } else {
+                    R.string.dikciz_drawer_work_pause
+                },
+            )
+            val subtitle = when {
+                !item.hasHomeRole -> ctx.getString(R.string.dikciz_drawer_work_pause_needs_home_role)
+                item.paused -> ctx.getString(R.string.dikciz_drawer_work_paused_subtitle)
+                else -> ctx.getString(R.string.dikciz_drawer_work_active_subtitle)
+            }
+            row.configure(
+                title = title,
+                subtitle = subtitle,
+                icon = UiIcon.Work,
+                trailing = if (item.hasHomeRole) UiRowTrailing.Switch else UiRowTrailing.OutsideArrow,
+                switchChecked = item.paused,
+                onClick = if (item.hasHomeRole) null else callbacks.onWorkPauseClick,
+                onSwitchChanged = if (item.hasHomeRole) { _ -> callbacks.onWorkPauseClick() } else null,
+            )
+            if (marked) applyMarkedBackground(row, true)
+        }
+    }
+
+    companion object {
+        const val TYPE_SECTION = 0
+        const val TYPE_GRID_APP = 1
+        const val TYPE_LIST_APP = 2
+        const val TYPE_SHOW_ALL = 3
+        const val TYPE_PROVIDER = 4
+        const val TYPE_EMPTY = 5
+        const val TYPE_LOADING = 6
+        const val TYPE_WORK_PAUSE = 7
+
+        private const val GRID_PAD_H_DP = 4
+        private const val GRID_PAD_V_DP = 8
+        private const val GRID_LABEL_GAP_DP = 6
+        private const val LIST_MIN_HEIGHT_DP = 56
+        private const val LIST_PAD_H_DP = 8
+        private const val LIST_PAD_V_DP = 6
+        private const val LIST_LABEL_GAP_DP = 12
+        private const val ICON_BUTTON_PADDING_DP = 8
+    }
+}

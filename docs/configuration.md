@@ -305,6 +305,8 @@ Optional `launcher.*` namespaces, same strictness as chrome/frecency: unknown ke
 
 `launcher.appearance` also holds the PL-3 icon and name options, each written only when changed from its default: `iconSize` (`small` 40dp, `standard` 48dp default, `large` 56dp), `iconShape` (`system` default, `circle`, `roundedSquare`, `square`), `themedIcons` (tinted monochrome icons where the app provides one, default off) and `labelLines` (app name lines, 2 default, 1 restores one line). They are read and written through `appearanceGet`/`appearanceSet` with `scope: mode` and through the whole-document config commands.
 
+`launcher.drawer` holds the PL-4 app list options, each written only when changed from its default (an untouched configuration omits the namespace so it stays byte-identical): `layout` (`grid` default, or `list`), `openKeyboard` (raise keyboard after the app list opens, default `true`), `showSuggestions` (reserved Suggested row above browse content, default `true`) and `searchHidden` (find explicitly hidden apps by exact full-name search only, never in browse, default `false`). Read and written through `appearanceGet`/`appearanceSet` with `scope: drawer`, through Settings > Search and predictions, and through the whole-document config commands (`frecency_config_get` / `frecency_config_replace`).
+
 `launcher.profiles` holds named views over the shared page set. Absent means one implicit all-pages `default` profile. Pages in no profile are reported as unassigned, not silently dropped; explicit page selection to a profile-hidden page still renders it.
 
 ```json

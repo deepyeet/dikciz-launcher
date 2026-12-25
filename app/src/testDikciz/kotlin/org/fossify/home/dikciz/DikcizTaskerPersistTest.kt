@@ -150,7 +150,7 @@ class DikcizTaskerPersistTest {
         assertFalse(cells.single().readOnly)
         assertFalse(cells.single().safeModeAllowed)
         assertFalse(cells.single().widgetAllowed)
-        assertEquals(353, DikcizCommandRegistry.CELLS.size)
+        assertEquals(355, DikcizCommandRegistry.CELLS.size)
         assertEquals(
             setOf("confirmId", "dryRun", "timeoutMs"),
             DikcizAutomationControlPlane.COMMAND_KEYS

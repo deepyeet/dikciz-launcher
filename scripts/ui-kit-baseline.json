@@ -3,8 +3,8 @@
     "alertDialogs": 120,
     "buttons": 77,
     "colours": 35,
-    "fixedEnglish": 95,
-    "textSizes": 41,
+    "fixedEnglish": 94,
+    "textSizes": 33,
     "toasts": 2
   },
   "toastAllowlist": {

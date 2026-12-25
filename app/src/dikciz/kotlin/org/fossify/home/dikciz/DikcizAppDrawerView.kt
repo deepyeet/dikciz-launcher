@@ -1,42 +1,63 @@
 package org.fossify.home.dikciz
 
-import android.content.ComponentName
 import android.content.Context
-import android.graphics.Typeface
+import android.content.res.ColorStateList
 import android.graphics.drawable.Drawable
 import android.text.Editable
 import android.text.InputType
-import android.text.TextUtils
 import android.text.TextWatcher
-import android.util.AttributeSet
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
-import android.widget.BaseAdapter
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ListView
 import android.widget.TextView
+import android.util.AttributeSet
 import androidx.core.view.ViewCompat
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import org.fossify.home.R
+import org.fossify.home.dikciz.drawer.DikcizDrawerConfiguration
+import org.fossify.home.dikciz.drawer.DrawerAdapter
+import org.fossify.home.dikciz.drawer.DrawerAdapterCallbacks
+import org.fossify.home.dikciz.drawer.DrawerCopy
+import org.fossify.home.dikciz.drawer.DrawerEffectiveLayout
+import org.fossify.home.dikciz.drawer.DrawerItem
+import org.fossify.home.dikciz.drawer.DrawerLayoutMode
+import org.fossify.home.dikciz.drawer.DrawerLayoutSpec
+import org.fossify.home.dikciz.drawer.DrawerLetterBar
+import org.fossify.home.dikciz.drawer.DrawerLetterBubble
+import org.fossify.home.dikciz.drawer.DrawerQuerySession
+import org.fossify.home.dikciz.drawer.DrawerSearchInputs
+import org.fossify.home.dikciz.ui.UiChip
+import org.fossify.home.dikciz.ui.UiIcon
 import org.fossify.home.dikciz.ui.UiPalette
-import org.fossify.home.dikciz.ui.uiEmptyStateDrawable
+import org.fossify.home.dikciz.ui.UiSize
+import org.fossify.home.dikciz.ui.UiTheme
+import org.fossify.home.dikciz.ui.UiTypeRole
+import org.fossify.home.dikciz.ui.applyUiType
+import org.fossify.home.dikciz.ui.uiDp
 import org.fossify.home.dikciz.ui.uiIconButtonDrawable
-import org.fossify.home.dikciz.ui.uiRowFeedbackDrawable
 import org.fossify.home.dikciz.ui.uiSearchFieldDrawable
+import org.fossify.home.dikciz.ui.uiTypeReservePx
 
 /**
- * The native launcher app drawer. It is a recycling [ListView] over the real Android
- * launcher catalogue and never hosts a WebView, so app enumeration stays a native surface.
+ * The native launcher app drawer (PL-4). Built on [RecyclerView] with stable
+ * IDs and stable ViewHolders, grid default with list option, locale collation
+ * sections + 48dp letter rail, reserved-height Suggested row, order-stable
+ * search results, and kit drawing throughout. Never hosts a WebView.
  */
 internal class DikcizAppDrawerView @JvmOverloads constructor(
     context: Context,
@@ -46,164 +67,150 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
     var onLaunchRequested: ((DikcizLaunchableApp) -> Unit)? = null
     var onActionsRequested: ((DikcizLaunchableApp, View) -> Unit)? = null
     var onCloseRequested: (() -> Unit)? = null
-    var onRowBound: ((DikcizLaunchableApp, View, View) -> Unit)? = null
+    var onRowBound: ((DikcizLaunchableApp, View, View?) -> Unit)? = null
     var onResultsRendered: ((Int) -> Unit)? = null
 
     /**
-     * Non-app search provider results for a query (settings,
-     * actions, web, contacts, files), supplied by the activity.
-     * App results stay the drawer's own frecency-ranked rows, so
-     * the provider must exclude the apps kind to avoid duplicates.
+     * Non-app search provider results for a query (settings, actions, web,
+     * contacts, files), run off-main by this view and delivered below already-
+     * displayed rows so nothing shifts under the user's finger.
      */
     var providerResultsProvider: ((String) -> List<DikcizSearchResult>)? = null
+    var syncExactProviderLookup: ((String) -> List<DikcizSearchResult>)? = null
     var onProviderResultRequested: ((DikcizSearchResult, String) -> Unit)? = null
-    private var providerResults: List<DikcizSearchResult> = emptyList()
+    var onProviderHoldRequested: ((DikcizSearchResult, View) -> Unit)? = null
 
-    // Provider queries (settings/actions/web/contacts/files plus
-    // the private-state read) run off the main thread: typing
-    // must not wait on disk or contact scans. A generation
-    // counter guards delivery — a result computed for an older
-    // query, or after close, is dropped instead of rendering
-    // under the current query. Volatile: the executor thread
-    // reads it before invoking the provider, so a queued query
-    // already superseded (newer keystroke, close, detach) is
-    // skipped without paying the provider scan at all.
-    private var providerExecutor: ExecutorService? = null
-
-    @Volatile
-    private var providerGeneration = 0
-    private var providerQuery: String? = null
-
-    /** Resolves a row icon at the requested pixel size; backed by the icon cache. */
+    /** Resolves an app icon at the exact pixel size via the PL-3 icon cache. */
     var iconProvider: ((DikcizLaunchableApp, Int) -> Drawable?)? = null
 
     val searchInput: EditText
     val closeButton: ImageButton
     val emptyStateView: TextView
 
-    private val appList: ListView
-    private val adapter = ApplicationAdapter()
+    internal val recyclerView: RecyclerView
+    private val layoutManager: GridLayoutManager
+    private val adapter: DrawerAdapter
+    private val letterBar: DrawerLetterBar
+    private val letterBubble: DrawerLetterBubble
     private val clearSearchButton: ImageButton
     private val countView: TextView
-    private val emptyState: View
+    private val suggestedContainer: LinearLayout
+    private val suggestedHeading: TextView
+    private val primaryChipsRow: LinearLayout
+    private val scopesChipsScroll: HorizontalScrollView
+    private val scopesChipsRow: LinearLayout
+
+    private var drawerConfig: DikcizDrawerConfiguration = DikcizDrawerConfiguration()
+    private var scopesExpanded: Boolean = false
+    private var isLoadingState: Boolean = false
+    private var providersLoading: Boolean = false
+
     private var applications: List<DikcizLaunchableApp> = emptyList()
+    var hiddenApplications: List<DikcizLaunchableApp> = emptyList()
+
+    private val querySession = DrawerQuerySession()
+    private var browseSectionPositions: Map<String, Int> = emptyMap()
+    private var lastEffectiveLayout: DrawerEffectiveLayout =
+        DrawerEffectiveLayout(isGrid = true, columns = DrawerLayoutSpec.DEFAULT_GRID_COLUMNS)
+
+    private var providerExecutor: ExecutorService? = null
+
+    @Volatile
+    private var providerGeneration = 0
+    private var providerQuery: String? = null
+
     private var dismissDownX = 0f
     private var dismissDownY = 0f
     private var dismissStartedAtListTop = false
     private var dismissDragging = false
     private var dismissAnimating = false
-    private var visibleApplications: List<DikcizLaunchableApp> = emptyList()
 
-    /**
-     * Frecency scores by package for search ranking. Setting them
-     * re-applies the current query: scores arrive asynchronously
-     * after open, and a query typed before they land must re-rank
-     * instead of keeping label order until the next keystroke.
-     */
+    // ---- Search inputs (order rule 4.4: setters NEVER re-rank the active query) ----
+
     var frecencyScores: Map<String, Double> = emptyMap()
-        set(value) {
-            field = value
-            if (isOpen) applyQuery(currentQuery)
-        }
-
-    /** Pin index by package; pins rank first within a match tier. */
     var frecencyPins: Map<String, Int> = emptyMap()
-
-    /** Context multipliers by package (capped 2x in the ranker). */
     var contextByPackage: Map<String, Double> = emptyMap()
-
-    /** Owner search aliases: lowercase token -> package. */
     var searchAliases: Map<String, String> = emptyMap()
-
-    /** Package -> group titles it belongs to (in:/g: search). */
     var groupMembersByPackage: Map<String, Set<String>> = emptyMap()
-    /** Owner tags/notes text per package (tranche D search). */
     var extraTextByPackage: Map<String, String> = emptyMap()
+    var catalogAliasesByPackage: Map<String, List<DikcizCatalogAliasEntry>> = emptyMap()
+    var newInstallDecayByPackage: Map<String, Double> = emptyMap()
+    var newAppPackages: Set<String> = emptySet()
+    var providerNamesById: Map<String, String> = emptyMap()
 
-    /**
-     * Catalog aliases by base package (AN-W1a), already
-     * gated by `catalogAliasesEnabled` at the host.
-     * Setting re-applies an open query, like scores.
-     */
-    var catalogAliasesByPackage:
-        Map<String, List<DikcizCatalogAliasEntry>> = emptyMap()
-        set(value) {
-            field = value
-            if (isOpen) applyQuery(currentQuery)
-        }
-
-    /** New-install decay by package (AN-W1a). */
-    var newInstallDecayByPackage: Map<String, Double> =
-        emptyMap()
-        set(value) {
-            field = value
-            if (isOpen) applyQuery(currentQuery)
-        }
-
-    /**
-     * AG-W search prior snapshot (graph + query memory),
-     * prepared in the background when the drawer opens.
-     * Setting it does NOT re-apply the query: the list
-     * is not re-sorted when it arrives; it counts from
-     * the next letter on. Empty while switches are off,
-     * so search is identical to before.
-     */
     @Volatile
-    var searchPriorSnapshot: SearchPriorSnapshot =
-        SearchPriorSnapshot.EMPTY
+    var searchPriorSnapshot: SearchPriorSnapshot = SearchPriorSnapshot.EMPTY
 
-    /**
-     * Role colours of the parts built once. The view is inflated
-     * with the layout, before the host installs the owner's
-     * palette, so [applyPalette] paints them again from it.
-     */
     private val paletteStyles = mutableListOf<(UiPalette) -> Unit>()
-
-    /** The palette the parts and rows were last painted from. */
-    private var appliedPalette =
-        org.fossify.home.dikciz.ui.UiTheme.current
+    private var appliedPalette: UiPalette = UiTheme.current
 
     /**
-     * Zero-query predictive row (0.55.0): frecency/transition
-     * suggestions above the alphabetical list, visible only
-     * while the query is blank. The list itself never
-     * reorders — additive surface, spatial stability, and the
-     * list order must not leak a usage ranking. The strip is
-     * usage-ordered like the dock, so it carries its own view
-     * ID for snapshot/screenshot/a11y redaction.
+     * Zero-query predictive row: reserved height above browse content so
+     * nothing jumps when suggestions land, and frozen once populated until the
+     * next opening (4.2). Keeps view ID [R.id.dikciz_drawer_suggestions] for
+     * redaction and automation bounds.
      */
     val suggestionStrip = DikcizSuggestionStripView(context).apply {
         id = R.id.dikciz_drawer_suggestions
     }.styled { recolorText(it.onSurface) }
 
-    var suggestionEntries: List<DikcizSuggestionStripView.Entry> =
-        emptyList()
+    private var suggestionsLockedForOpen: Boolean = false
+    private var pendingSuggestionEntries: List<DikcizSuggestionStripView.Entry>? = null
+    var reserveSuggestionsHeight: Boolean = false
+
+    var suggestionEntries: List<DikcizSuggestionStripView.Entry> = emptyList()
         set(value) {
             field = value
             suggestionStrip.setEntries(value)
-            updateSuggestionStripVisibility()
+            updateSuggestedVisibility()
         }
 
-    private fun updateSuggestionStripVisibility() {
-        suggestionStrip.visibility = if (
-            isOpen && currentQuery.isBlank() &&
-            suggestionEntries.isNotEmpty()
-        ) {
-            View.VISIBLE
-        } else {
-            View.GONE
+    /** Pre-populate suggestions before the drawer becomes visible (no jump). */
+    fun primeSuggestionsBeforeOpen(entries: List<DikcizSuggestionStripView.Entry>) {
+        pendingSuggestionEntries = null
+        suggestionEntries = entries
+        suggestionsLockedForOpen = entries.isNotEmpty()
+    }
+
+    /**
+     * Async metadata arrival while open: if the reserved row is already filled
+     * for this opening, or no space was reserved, stash for the NEXT opening so
+     * nothing jumps under the user's finger. An empty reserved row fills in
+     * place without shifting anything below it.
+     */
+    fun onAsyncSuggestionsArrived(entries: List<DikcizSuggestionStripView.Entry>) {
+        if (suggestionsLockedForOpen || (isOpen && !reserveSuggestionsHeight)) {
+            pendingSuggestionEntries = entries
+            return
+        }
+        suggestionEntries = entries
+        suggestionsLockedForOpen = true
+    }
+
+    fun applyDrawerConfiguration(config: DikcizDrawerConfiguration) {
+        val changed = drawerConfig != config
+        drawerConfig = config
+        if (changed && isOpen) {
+            updateSuggestedVisibility()
+            renderCurrentState(scrollToTop = false)
+        }
+    }
+
+    fun setLoading(loading: Boolean) {
+        if (isLoadingState == loading) return
+        isLoadingState = loading
+        if (isOpen) {
+            renderCurrentState(scrollToTop = false)
         }
     }
 
     /** Rank the app currently holds in the visible list, -1 if absent. */
     fun rankOf(application: DikcizLaunchableApp): Int =
-        visibleApplications.indexOfFirst {
-            it.component == application.component
-        }
+        querySession.visibleApps.indexOfFirst { it.component == application.component }
 
-    val currentQuery: String get() = searchInput.text?.toString().orEmpty()
+    val currentQuery: String
+        get() = searchInput.text?.toString().orEmpty()
 
-    /** Rows currently listed (post-prune), for scan reruns. */
     val displayedApplications: List<DikcizLaunchableApp>
         get() = applications
 
@@ -211,76 +218,73 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         get() = visibility == View.VISIBLE
 
     init {
-        // The drawer covers the page, so it must swallow touches that would otherwise
-        // reach the page canvas underneath it.
         isClickable = true
         isFocusableInTouchMode = true
-        ViewCompat.setAccessibilityPaneTitle(this, context.getString(R.string.dikciz_app_drawer_title))
+        ViewCompat.setAccessibilityPaneTitle(
+            this,
+            context.getString(R.string.dikciz_app_drawer_title),
+        )
         styled { setBackgroundColor(it.background) }
         visibility = View.GONE
 
         val title = TextView(context).apply {
-            setTypeface(typeface, Typeface.BOLD)
             text = context.getString(R.string.dikciz_app_drawer_title)
-            textSize = TITLE_TEXT_SIZE_SP
-        }.styled { setTextColor(it.onSurface) }
+        }.styled { applyUiType(UiTypeRole.DialogTitle, color = it.onSurface) }
+
         countView = TextView(context).apply {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             setSingleLine()
-            textSize = COUNT_TEXT_SIZE_SP
-        }.styled { setTextColor(it.onSurfaceMuted) }
+        }.styled { applyUiType(UiTypeRole.Body, color = it.onSurfaceMuted) }
+
         val titleColumn = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             addView(title)
             addView(countView)
         }
-        closeButton = iconButton(R.drawable.dikciz_icon_close).styled {
+
+        closeButton = iconButton(UiIcon.Close.drawableRes).styled {
             applyIconRoles(it)
         }.apply {
             contentDescription = context.getString(R.string.dikciz_app_drawer_close)
             setOnClickListener { onCloseRequested?.invoke() }
         }
+
         val header = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
             orientation = LinearLayout.HORIZONTAL
             addView(
                 titleColumn,
-                LinearLayout.LayoutParams(
-                    NO_SIZE,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    TITLE_WEIGHT,
-                ),
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
             )
-            addView(
-                closeButton,
-                LinearLayout.LayoutParams(
-                    densityPixels(ICON_BUTTON_SIZE_DP),
-                    densityPixels(ICON_BUTTON_SIZE_DP),
-                ),
-            )
+            val touchPx = uiDp(UiSize.TOUCH_TARGET_DP)
+            addView(closeButton, LinearLayout.LayoutParams(touchPx, touchPx))
         }
 
         searchInput = EditText(context).apply {
-            // The field's boundary is drawn by the surrounding pill, so the platform
-            // underline would read as a second, competing edge.
             background = null
             contentDescription = context.getString(R.string.dikciz_app_drawer_search)
-            hint = context.getString(R.string.dikciz_app_drawer_search)
-            imeOptions = EditorInfo.IME_ACTION_SEARCH
+            hint = context.getString(R.string.dikciz_drawer_search_hint)
+            imeOptions = EditorInfo.IME_ACTION_GO
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            setOnEditorActionListener { _, actionId, _ ->
-                if (actionId == EditorInfo.IME_ACTION_SEARCH ||
+            gravity = Gravity.CENTER_VERTICAL
+            minHeight = uiDp(UiSize.TOUCH_TARGET_DP)
+            setPadding(0, 0, 0, 0)
+            setSingleLine()
+            setOnEditorActionListener { _, actionId, event ->
+                when {
+                    // A hardware Enter reports key down, repeats and key
+                    // up here; only the first key down launches.
+                    event != null && (
+                        event.action != KeyEvent.ACTION_DOWN || event.repeatCount > 0
+                        ) -> true
                     actionId == EditorInfo.IME_ACTION_GO ||
-                    actionId == EditorInfo.IME_ACTION_DONE
-                ) {
-                    launchFirstResult()
-                } else {
-                    false
+                        actionId == EditorInfo.IME_ACTION_SEARCH ||
+                        actionId == EditorInfo.IME_ACTION_DONE ||
+                        actionId == EditorInfo.IME_NULL ||
+                        event?.keyCode == KeyEvent.KEYCODE_ENTER -> launchFirstResult()
+                    else -> false
                 }
             }
-            setPadding(NO_SIZE, NO_SIZE, NO_SIZE, NO_SIZE)
-            setSingleLine()
-            textSize = SEARCH_TEXT_SIZE_SP
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(
                     value: CharSequence?,
@@ -301,325 +305,337 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 override fun afterTextChanged(value: Editable?) = Unit
             })
         }.styled {
+            applyUiType(UiTypeRole.Row, color = it.onSurface)
             setHintTextColor(it.onSurfaceMuted)
-            setTextColor(it.onSurface)
         }
-        clearSearchButton = iconButton(R.drawable.dikciz_icon_clear).styled {
+
+        clearSearchButton = iconButton(UiIcon.Close.drawableRes).styled {
             applyIconRoles(it)
         }.apply {
             contentDescription = context.getString(R.string.dikciz_app_drawer_search_clear)
             visibility = View.GONE
-            setOnClickListener { searchInput.setText(EMPTY_QUERY) }
+            setOnClickListener { clearSearch() }
         }
+
         val searchField = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
             orientation = LinearLayout.HORIZONTAL
-            setPadding(
-                densityPixels(SEARCH_HORIZONTAL_PADDING_DP),
-                NO_SIZE,
-                densityPixels(SEARCH_HORIZONTAL_PADDING_DP),
-                NO_SIZE,
-            )
+            val padH = uiDp(SEARCH_HORIZONTAL_PADDING_DP)
+            setPadding(padH, 0, padH, 0)
             addView(
                 ImageView(context).apply {
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                    setImageDrawable(context.getDrawable(R.drawable.dikciz_icon_search))
+                    setImageResource(UiIcon.Search.drawableRes)
                 }.styled {
-                    imageTintList = android.content.res.ColorStateList
-                        .valueOf(it.onSurfaceMuted)
+                    imageTintList = ColorStateList.valueOf(it.onSurfaceMuted)
                 },
                 LinearLayout.LayoutParams(
-                    densityPixels(SEARCH_ICON_SIZE_DP),
-                    densityPixels(SEARCH_ICON_SIZE_DP),
+                    uiDp(SEARCH_ICON_SIZE_DP),
+                    uiDp(SEARCH_ICON_SIZE_DP),
                 ),
             )
             addView(
                 searchInput,
                 LinearLayout.LayoutParams(
-                    NO_SIZE,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    SEARCH_INPUT_WEIGHT,
+                    0,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    1f,
                 ).apply {
-                    marginStart = densityPixels(SEARCH_ICON_GAP_DP)
-                    marginEnd = densityPixels(SEARCH_ICON_GAP_DP)
+                    marginStart = uiDp(SEARCH_ICON_GAP_DP)
+                    marginEnd = uiDp(SEARCH_ICON_GAP_DP)
                 },
             )
-            addView(
-                clearSearchButton,
-                LinearLayout.LayoutParams(
-                    densityPixels(SEARCH_CLEAR_SIZE_DP),
-                    densityPixels(SEARCH_CLEAR_SIZE_DP),
-                ),
-            )
+            val touchPx = uiDp(UiSize.TOUCH_TARGET_DP)
+            addView(clearSearchButton, LinearLayout.LayoutParams(touchPx, touchPx))
         }.styled { background = uiSearchFieldDrawable() }
 
-        emptyStateView = TextView(context).apply {
-            contentDescription = context.getString(R.string.dikciz_app_drawer_empty)
-            gravity = Gravity.CENTER
-            setTypeface(typeface, Typeface.BOLD)
-            text = context.getString(R.string.dikciz_app_drawer_empty)
-            textSize = EMPTY_TITLE_TEXT_SIZE_SP
-        }.styled { setTextColor(it.onSurface) }
-        emptyState = LinearLayout(context).apply {
-            gravity = Gravity.CENTER
-            orientation = LinearLayout.VERTICAL
-            setPadding(
-                densityPixels(EMPTY_PADDING_DP),
-                densityPixels(EMPTY_PADDING_DP),
-                densityPixels(EMPTY_PADDING_DP),
-                densityPixels(EMPTY_PADDING_DP),
-            )
+        primaryChipsRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        scopesChipsRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        scopesChipsScroll = HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
             visibility = View.GONE
-            addView(emptyStateView)
-            addView(
-                TextView(context).apply {
-                    gravity = Gravity.CENTER
-                    text = context.getString(R.string.dikciz_app_drawer_empty_hint)
-                    textSize = EMPTY_HINT_TEXT_SIZE_SP
-                }.styled { setTextColor(it.onSurfaceMuted) },
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { topMargin = densityPixels(EMPTY_HINT_GAP_DP) },
-            )
-        }.styled { background = uiEmptyStateDrawable() }
-
-        appList = ListView(context).apply {
-            divider = null
-            dividerHeight = NO_SIZE
-            isVerticalScrollBarEnabled = true
-            adapter = this@DikcizAppDrawerView.adapter
+            addView(scopesChipsRow)
         }
-        val listArea = FrameLayout(context).apply {
-            addView(
-                appList,
-                LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                ),
-            )
-            addView(
-                emptyState,
-                LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    Gravity.CENTER,
-                ).apply {
-                    marginStart = densityPixels(EMPTY_SIDE_MARGIN_DP)
-                    marginEnd = densityPixels(EMPTY_SIDE_MARGIN_DP)
-                },
-            )
-        }
+        rebuildChips()
+        paletteStyles.add { rebuildChips() }
 
-        val content = LinearLayout(context).apply {
+        suggestedHeading = TextView(context).apply {
+            text = context.getString(R.string.dikciz_drawer_suggested_heading)
+        }.styled { applyUiType(UiTypeRole.Reason, color = it.onSurfaceMuted) }
+
+        suggestedContainer = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(
-                densityPixels(CONTENT_PADDING_DP),
-                densityPixels(CONTENT_PADDING_DP),
-                densityPixels(CONTENT_PADDING_DP),
-                NO_SIZE,
-            )
-            addView(header)
-            addView(
-                searchField,
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    densityPixels(SEARCH_FIELD_HEIGHT_DP),
-                ).apply { topMargin = densityPixels(SEARCH_FIELD_TOP_MARGIN_DP) },
-            )
-            addView(
-                scopeChipsRow(),
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { topMargin = densityPixels(SEARCH_FIELD_TOP_MARGIN_DP) },
-            )
+            visibility = View.GONE
+            addView(suggestedHeading)
             addView(
                 suggestionStrip,
                 LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { topMargin = densityPixels(LIST_TOP_MARGIN_DP) },
+                ).apply { topMargin = uiDp(4) },
+            )
+        }
+
+        // Hidden semantic anchor keeping SEMANTIC_DRAWER_EMPTY & UiTintTest intact.
+        emptyStateView = TextView(context).apply {
+            text = context.getString(R.string.dikciz_app_drawer_empty)
+            contentDescription = text
+            visibility = View.GONE
+        }.styled { applyUiType(UiTypeRole.Body, color = it.onSurface) }
+
+        adapter = DrawerAdapter(
+            DrawerAdapterCallbacks(
+                iconProvider = { app, sizePx -> iconProvider?.invoke(app, sizePx) },
+                onAppClick = { app -> onLaunchRequested?.invoke(app) },
+                onAppLongClick = { app, anchor -> onActionsRequested?.invoke(app, anchor) },
+                onAppBound = { app, row, overflow -> onRowBound?.invoke(app, row, overflow) },
+                onShowAllClick = { expandShowAll() },
+                onProviderClick = { result ->
+                    onProviderResultRequested?.invoke(result, currentQuery)
+                },
+                onProviderLongClick = { result, anchor ->
+                    onProviderHoldRequested?.invoke(result, anchor)
+                },
+                onClearSearchClick = { clearSearch() },
+            ),
+        )
+
+        layoutManager = GridLayoutManager(context, DrawerLayoutSpec.DEFAULT_GRID_COLUMNS).apply {
+            spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                override fun getSpanSize(position: Int): Int =
+                    adapter.spanSize(position, spanCount)
+            }
+        }
+
+        recyclerView = RecyclerView(context).apply {
+            layoutManager = this@DikcizAppDrawerView.layoutManager
+            adapter = this@DikcizAppDrawerView.adapter
+            itemAnimator = null
+            clipToPadding = false
+            isVerticalScrollBarEnabled = true
+        }
+
+        letterBar = DrawerLetterBar(context).apply {
+            visibility = View.GONE
+        }.styled { applyPalette() }
+
+        letterBubble = DrawerLetterBubble(context).styled { applyPalette() }
+
+        letterBar.onLetterSelected = { letter, centerY ->
+            browseSectionPositions[letter]?.let { position ->
+                layoutManager.scrollToPositionWithOffset(position, 0)
+            }
+            letterBubble.showLetter(letter, centerY, recyclerView.height)
+        }
+        letterBar.onScrubFinished = { letterBubble.hideBubble() }
+
+        val listArea = FrameLayout(context).apply {
+            addView(
+                recyclerView,
+                LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                ),
+            )
+            addView(
+                letterBar,
+                LayoutParams(
+                    uiDp(UiSize.TOUCH_TARGET_DP),
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    Gravity.END,
+                ),
+            )
+            val bubblePx = uiDp(DrawerLetterBubble.BUBBLE_SIZE_DP)
+            addView(
+                letterBubble,
+                LayoutParams(bubblePx, bubblePx, Gravity.END or Gravity.TOP).apply {
+                    marginEnd = uiDp(LETTER_BUBBLE_END_MARGIN_DP)
+                },
+            )
+            addView(
+                emptyStateView,
+                LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.CENTER,
+                ),
+            )
+        }
+
+        val content = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            val pad = uiDp(CONTENT_PADDING_DP)
+            setPadding(pad, pad, pad, 0)
+            addView(header)
+            addView(
+                searchField,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    uiDp(SEARCH_FIELD_HEIGHT_DP),
+                ).apply { topMargin = uiDp(SEARCH_FIELD_TOP_MARGIN_DP) },
+            )
+            addView(
+                HorizontalScrollView(context).apply {
+                    isHorizontalScrollBarEnabled = false
+                    addView(primaryChipsRow)
+                },
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = uiDp(CHIPS_TOP_MARGIN_DP) },
+            )
+            addView(
+                scopesChipsScroll,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = uiDp(4) },
+            )
+            addView(
+                suggestedContainer,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = uiDp(LIST_TOP_MARGIN_DP) },
             )
             addView(
                 listArea,
                 LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
-                    NO_SIZE,
-                    LIST_WEIGHT,
-                ).apply { topMargin = densityPixels(LIST_TOP_MARGIN_DP) },
+                    0,
+                    1f,
+                ).apply { topMargin = uiDp(LIST_TOP_MARGIN_DP) },
             )
         }
         addView(
             content,
-            LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
+            LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
         )
     }
 
-    /**
-     * Scope chips (item 4): tapping inserts/replaces the scope
-     * prefix in the query, so grammar is discoverable without
-     * memorising prefixes. Chips are plain buttons with real
-     * labels for TalkBack.
-     */
-    private fun scopeChipsRow(): View {
-        val row = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-        }
-        val chips = listOf(
-            "All" to "",
-            "Apps" to "a:",
-            "Groups" to "g:",
-            "Settings" to "s:",
-            "Actions" to ">",
-            "Files" to "f:",
-            "Calendar" to "e:",
-            "Help" to "?",
-        )
-        for ((label, prefix) in chips) {
-            row.addView(
-                TextView(context).apply {
-                    text = label
-                    contentDescription = "Search scope $label"
-                    textSize = COUNT_TEXT_SIZE_SP
-                    setPadding(
-                        densityPixels(10), densityPixels(6),
-                        densityPixels(10), densityPixels(6),
-                    )
-                    isClickable = true
-                    isFocusable = true
-                    setOnClickListener { applyScopePrefix(prefix) }
-                }.styled { setTextColor(it.onSurface) },
-            )
-        }
-        return android.widget.HorizontalScrollView(context).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(row)
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (w > 0 && w != oldw && isOpen) {
+            renderCurrentState(scrollToTop = false)
         }
     }
 
-    private fun applyScopePrefix(prefix: String) {
-        val parsed = DikcizSearchGrammar.parse(currentQuery)
-        val rest = parsed.text
-        val next = when {
-            prefix.isEmpty() -> rest
-            prefix == ">" || prefix == "?" ->
-                if (rest.isEmpty()) prefix else "$prefix $rest"
-            else -> prefix + rest
-        }
-        searchInput.setText(next)
-        searchInput.setSelection(next.length)
-        searchInput.requestFocus()
-    }
-
-    fun open(loadedApplications: List<DikcizLaunchableApp>) {
+    fun open(
+        loadedApplications: List<DikcizLaunchableApp>,
+        initialQuery: String? = null,
+    ) {
         applications = loadedApplications
+        querySession.reset()
+        providersLoading = false
+        scopesExpanded = false
         animate().cancel()
         translationY = 0f
+        alpha = 1f
         dismissDragging = false
         dismissAnimating = false
-        searchInput.setText(EMPTY_QUERY)
+        // Apply any suggestions stashed during the previous opening before visible.
+        pendingSuggestionEntries?.let { stashed ->
+            pendingSuggestionEntries = null
+            suggestionEntries = stashed
+            suggestionsLockedForOpen = stashed.isNotEmpty()
+        }
+        val startQuery = initialQuery.orEmpty()
+        if (currentQuery != startQuery) {
+            searchInput.setText(startQuery)
+            searchInput.setSelection(startQuery.length)
+        }
         visibility = View.VISIBLE
         bringToFront()
-        applyQuery(EMPTY_QUERY)
-        // Every open path (dock/bottom-edge swipe-up, drawer
-        // button, shortcut) lands ready to type: focus the search
-        // field and raise the keyboard. Posted because the window
-        // may not have focus yet in the gesture dispatch that
-        // opened the drawer, and showSoftInput before focus lands
-        // is dropped.
-        searchInput.requestFocus()
-        searchInput.post {
-            if (isOpen) {
-                searchInput.requestFocus()
-                context.getSystemService(InputMethodManager::class.java)
-                    ?.showSoftInput(
-                        searchInput,
-                        InputMethodManager.SHOW_IMPLICIT,
-                    )
+        rebuildChips()
+        applyQuery(startQuery)
+        if (drawerConfig.openKeyboard || startQuery.isNotEmpty()) {
+            searchInput.requestFocus()
+            searchInput.post {
+                if (isOpen && (drawerConfig.openKeyboard || currentQuery.isNotEmpty())) {
+                    searchInput.requestFocus()
+                    context.getSystemService(InputMethodManager::class.java)
+                        ?.showSoftInput(searchInput, InputMethodManager.SHOW_IMPLICIT)
+                }
             }
         }
     }
 
-    /** Clear the search text without opening or closing. */
     fun clearSearch() {
         if (searchInput.text?.isNotEmpty() == true) {
             searchInput.setText(EMPTY_QUERY)
         }
     }
 
-    /**
-     * Drop the [userSerialNumber] copy of [packageName]
-     * (uninstall while the drawer is open), preserving the
-     * current query: the remaining results re-rank under
-     * it immediately. Serial-scoped both ways: removing
-     * the personal copy must not hide the work copy.
-     */
-    fun removePackage(
-        packageName: String,
-        userSerialNumber: Long,
-    ) {
+    fun removePackage(packageName: String, userSerialNumber: Long) {
         applications = applications.withoutPackageCopy(
             packageName,
             userSerialNumber,
             packageOf = { it.component.packageName },
             serialOf = { it.userSerialNumber },
         )
-        if (userSerialNumber !=
-            AppTargetKey.PERSONAL_USER_SERIAL
-        ) {
-            // Work-profile removal: personal surfaces keyed
-            // by package (suggestions, scores) still hold
-            // the personal copy and must not be pruned.
-            if (isOpen) applyQuery(currentQuery)
-            return
-        }
-        suggestionEntries = suggestionEntries.withoutPackage(
+        hiddenApplications = hiddenApplications.withoutPackageCopy(
             packageName,
-        ) { dikcizComponentKeyPackage(it.key) }
-        catalogAliasesByPackage =
-            catalogAliasesByPackage - packageName
-        newInstallDecayByPackage =
-            newInstallDecayByPackage - packageName
-        // The scores setter re-applies the current query
-        // while open, re-ranking the remaining rows.
-        frecencyScores = frecencyScores - packageName
+            userSerialNumber,
+            packageOf = { it.component.packageName },
+            serialOf = { it.userSerialNumber },
+        )
+        querySession.removePackage(packageName, userSerialNumber)
+        if (userSerialNumber == AppTargetKey.PERSONAL_USER_SERIAL) {
+            suggestionEntries = suggestionEntries.withoutPackage(packageName) {
+                dikcizComponentKeyPackage(it.key)
+            }
+            catalogAliasesByPackage = catalogAliasesByPackage - packageName
+            newInstallDecayByPackage = newInstallDecayByPackage - packageName
+            frecencyScores = frecencyScores - packageName
+        }
+        if (isOpen) {
+            renderCurrentState(scrollToTop = false)
+        }
+    }
+
+    fun hideProviderFromCurrentResults(providerId: String) {
+        if (querySession.hideProvider(providerId) && isOpen) {
+            renderCurrentState(scrollToTop = false)
+        }
     }
 
     fun close() {
-        // Closing always resets the search: a reopened or
-        // home-returned drawer must never resurrect the
-        // last query (open() also clears, defence in depth
-        // for snapshot/TalkBack state while closed).
         clearSearch()
         animate().cancel()
         translationY = 0f
+        alpha = 1f
         dismissDragging = false
         dismissAnimating = false
-        context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(windowToken, 0)
+        context.getSystemService(InputMethodManager::class.java)
+            ?.hideSoftInputFromWindow(windowToken, 0)
         visibility = View.GONE
         applications = emptyList()
-        visibleApplications = emptyList()
-        providerResults = emptyList()
+        hiddenApplications = emptyList()
+        querySession.reset()
+        browseSectionPositions = emptyMap()
         providerGeneration += 1
         providerQuery = null
+        providersLoading = false
         frecencyScores = emptyMap()
         frecencyPins = emptyMap()
         catalogAliasesByPackage = emptyMap()
         newInstallDecayByPackage = emptyMap()
+        suggestionsLockedForOpen = false
+        pendingSuggestionEntries = null
         suggestionEntries = emptyList()
-        adapter.notifyDataSetChanged()
+        letterBubble.hideBubble()
+        adapter.submitItems(emptyList())
     }
 
-
-    /**
-     * Swipe down closes the drawer: from the header/search area,
-     * or pulling the list down while it is already at its top
-     * (overscroll). The drawer follows the finger; release past
-     * the threshold animates it away, a short drag snaps back.
-     * Taps and list scrolling are untouched until the drag is
-     * unambiguously a downward pull.
-     */
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
         if (dismissAnimating) return true
         when (event.actionMasked) {
@@ -628,7 +644,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 dismissDownY = event.rawY
                 dismissDragging = false
                 dismissStartedAtListTop = isListAtTop() ||
-                    event.y < appListTopInDrawer()
+                    event.y < listTopInDrawer()
             }
             MotionEvent.ACTION_MOVE -> {
                 if (!dismissDragging && DikcizDrawerDismiss.shouldIntercept(
@@ -639,8 +655,6 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                     )
                 ) {
                     dismissDragging = true
-                    // Children (search field, list) must not keep
-                    // the gesture once the drawer owns it.
                     parent?.requestDisallowInterceptTouchEvent(true)
                     return true
                 }
@@ -652,6 +666,8 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         return dismissDragging
     }
 
+    override fun performClick(): Boolean = super.performClick()
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (!dismissDragging) return super.onTouchEvent(event)
         when (event.actionMasked) {
@@ -662,6 +678,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             }
             MotionEvent.ACTION_UP -> {
                 dismissDragging = false
+                performClick()
                 if (DikcizDrawerDismiss.shouldCloseOnRelease(
                         event.rawY - dismissDownY,
                         resources.displayMetrics.density,
@@ -669,14 +686,12 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 ) {
                     animateClose()
                 } else {
-                    animate().translationY(0f)
-                        .setDuration(SNAP_BACK_MS).start()
+                    animate().translationY(0f).setDuration(SNAP_BACK_MS).start()
                 }
             }
             MotionEvent.ACTION_CANCEL -> {
                 dismissDragging = false
-                animate().translationY(0f)
-                    .setDuration(SNAP_BACK_MS).start()
+                animate().translationY(0f).setDuration(SNAP_BACK_MS).start()
             }
         }
         return true
@@ -695,16 +710,14 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             .start()
     }
 
-    private fun isListAtTop(): Boolean {
-        if (appList.visibility != View.VISIBLE) return true
-        if (appList.firstVisiblePosition > 0) return false
-        val first = appList.getChildAt(0) ?: return true
-        return first.top >= appList.paddingTop
+    internal fun isListAtTop(): Boolean {
+        if (recyclerView.visibility != View.VISIBLE) return true
+        return !recyclerView.canScrollVertically(-1)
     }
 
-    private fun appListTopInDrawer(): Int {
+    private fun listTopInDrawer(): Int {
         var top = 0
-        var view: View = appList
+        var view: View = recyclerView
         while (view !== this) {
             top += view.top
             view = view.parent as? View ?: break
@@ -712,136 +725,62 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         return top
     }
 
-    fun visibleApplication(index: Int): DikcizLaunchableApp? = visibleApplications.getOrNull(index)
+    fun visibleApplication(index: Int): DikcizLaunchableApp? =
+        querySession.visibleApps.getOrNull(index)
+
+    private fun currentInputs(): DrawerSearchInputs = DrawerSearchInputs(
+        frecencyScores = frecencyScores,
+        frecencyPins = frecencyPins,
+        contextByPackage = contextByPackage,
+        searchAliases = searchAliases,
+        groupMembersByPackage = groupMembersByPackage,
+        extraTextByPackage = extraTextByPackage,
+        catalogAliasesByPackage = catalogAliasesByPackage,
+        newInstallDecayByPackage = newInstallDecayByPackage,
+        searchPriorSnapshot = searchPriorSnapshot,
+        newAppPackages = newAppPackages,
+        providerNamesById = providerNamesById,
+    )
+
+    private fun drawerCopy(): DrawerCopy = DrawerCopy(
+        work = context.getString(R.string.dikciz_drawer_label_work),
+        hidden = context.getString(R.string.dikciz_drawer_label_hidden),
+        newMark = context.getString(R.string.dikciz_drawer_badge_new),
+        categoryFormat = { title ->
+            context.getString(R.string.dikciz_drawer_label_category, title)
+        },
+        yourNameForFormat = { original ->
+            context.getString(R.string.dikciz_drawer_label_your_name_for, original)
+        },
+        alsoCalledFormat = { alias ->
+            context.getString(R.string.dikciz_drawer_label_also_called, alias)
+        },
+    )
 
     private fun applyQuery(query: String) {
-        updateSuggestionStripVisibility()
-        // Search ranking: fuzzy score first, pins then frecency
-        // break ties, even before async frecency scores land (or
-        // without usage access at all). Empty query keeps the
-        // alphabetical drawer. Single pass: each app is scored
-        // once, non-matches drop, survivors decorated-sort.
-        visibleApplications = if (query.isBlank()) {
-            applications
+        updateSuggestedVisibility()
+        val syncProviders = if (query.isBlank()) {
+            emptyList()
         } else {
-            // Grammar (item 4): scope prefixes/operators parse
-            // here; the app list searches the remaining text,
-            // provider rows get the scoped query in the activity.
-            val rawParsed = DikcizSearchGrammar.parse(query)
-            // g: scope: text names a group, not an app label.
-            val parsed = if (
-                rawParsed.scope == DikcizSearchScope.Groups &&
-                rawParsed.groupFilter == null &&
-                rawParsed.text.isNotBlank()
-            ) {
-                rawParsed.copy(
-                    groupFilter = rawParsed.text, text = "",
-                )
-            } else {
-                rawParsed
-            }
-            val aliasPackages = parsed.aliasPackages(searchAliases)
-            if (parsed.scope != null &&
-                parsed.scope != DikcizSearchScope.Apps &&
-                parsed.scope != DikcizSearchScope.Groups
-            ) {
-                // Scoped away from apps: no app rows.
-                emptyList()
-            } else {
-                // One hash + one bucket lookup per letter.
-                val queryAffinities = searchPriorSnapshot
-                    .queryAffinities(parsed.text)
-                DikcizFrecencyScoring.rankSearchMatchingBy(
-                    applications.filter { application ->
-                        parsed.matchesGroup(
-                            application.component.packageName,
-                            groupMembersByPackage,
-                        ) && !parsed.isExcluded(
-                            application.label,
-                            application.component.packageName,
-                        ) && parsed.matchesExact(
-                            application.label,
-                            application.component.packageName,
-                        )
-                    },
-                    parsed.text,
-                    label = { it.label },
-                    packageName = { it.component.packageName },
-                    component = {
-                        it.component.flattenToString()
-                    },
-                    score = {
-                        frecencyScores[it.component.packageName]
-                            ?: 0.0
-                    },
-                    pinIndex = {
-                        frecencyPins[it.component.packageName]
-                    },
-                    contextMultiplier = {
-                        contextByPackage[it.component.packageName]
-                            ?: 1.0
-                    },
-                    aliasMatch = {
-                        it.component.packageName in aliasPackages
-                    },
-                    extraText = {
-                        extraTextByPackage[
-                            it.component.packageName
-                        ].orEmpty()
-                    },
-                    catalogAliases = {
-                        catalogAliasesByPackage[
-                            DikcizAliasCatalog.basePackageName(
-                                it.component.packageName,
-                            )
-                        ].orEmpty()
-                    },
-                    newInstallDecay = {
-                        newInstallDecayByPackage[
-                            it.component.packageName
-                        ] ?: 0.0
-                    },
-                    // B4: switches off / empty snapshot pay
-                    // no per-item key or map work at all.
-                    graphAffinity = if (
-                        searchPriorSnapshot.hasGraph
-                    ) {
-                        { app: DikcizLaunchableApp ->
-                            searchPriorSnapshot.graphByKey[
-                                app.serializedTargetKey
-                            ] ?: 0.0
-                        }
-                    } else {
-                        { 0.0 }
-                    },
-                    queryAffinity = if (
-                        queryAffinities.isNotEmpty()
-                    ) {
-                        { app: DikcizLaunchableApp ->
-                            queryAffinities[
-                                app.serializedTargetKey
-                            ] ?: 0.0
-                        }
-                    } else {
-                        { 0.0 }
-                    },
-                )
-            }
+            syncExactProviderLookup?.invoke(query).orEmpty()
         }
+        val queryChanged = querySession.onQuery(
+            query = query,
+            applications = applications,
+            hiddenApplications = hiddenApplications,
+            inputs = currentInputs(),
+            initialProviders = syncProviders,
+        )
         if (query.isBlank()) {
             providerGeneration += 1
             providerQuery = null
-            providerResults = emptyList()
+            providersLoading = false
         } else if (query != providerQuery) {
-            // New query: stale provider rows must not render under
-            // it while the fresh query runs off-main. Re-applying
-            // the same query (frecency scores landing) keeps the
-            // in-flight or delivered provider rows.
             providerQuery = query
-            providerResults = emptyList()
             val generation = ++providerGeneration
             val provider = providerResultsProvider
             if (provider != null) {
+                providersLoading = true
                 val executor = providerExecutor
                     ?: Executors.newSingleThreadExecutor { runnable ->
                         Thread(runnable, "dikciz-drawer-providers").apply {
@@ -849,9 +788,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                         }
                     }.also { providerExecutor = it }
                 executor.execute {
-                    if (generation != providerGeneration) {
-                        return@execute
-                    }
+                    if (generation != providerGeneration) return@execute
                     val results = runCatching { provider(query) }
                         .getOrNull().orEmpty()
                     post {
@@ -860,46 +797,256 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                         ) {
                             return@post
                         }
-                        providerResults = results
-                        renderResults(query)
+                        providersLoading = false
+                        querySession.onLateProviders(query, results, providerNamesById)
+                        renderCurrentState(scrollToTop = false)
                     }
                 }
+            } else {
+                providersLoading = false
             }
         }
-        renderResults(query)
+        if (queryChanged || isOpen) {
+            renderCurrentState(scrollToTop = queryChanged)
+        }
     }
 
-    /** IME Search/Enter launches the top result, app or provider. */
+    private fun expandShowAll() {
+        if (querySession.expandAll()) {
+            renderCurrentState(scrollToTop = false)
+        }
+    }
+
+    /** IME Go / Enter launches the marked or first actionable row always. */
     private fun launchFirstResult(): Boolean {
-        visibleApplications.firstOrNull()?.let { application ->
-            onLaunchRequested?.invoke(application)
-            return true
-        }
-        providerResults.firstOrNull()?.let { result ->
-            onProviderResultRequested?.invoke(result, currentQuery)
-            return true
-        }
-        return false
+        val items = adapter.items
+        val marked = adapter.markedPosition
+            .takeIf { it in items.indices && items[it].actionable }
+            ?.let { items[it] }
+        val target = marked ?: items.firstOrNull { it.actionable } ?: return false
+        return activateItem(target)
     }
 
-    private fun renderResults(query: String) {
-        val resultCount = visibleApplications.size + providerResults.size
-        // Provider rows are not apps: once they are included the
-        // count says "results", not "apps".
-        countView.text = resources.getQuantityString(
-            if (providerResults.isEmpty()) {
-                R.plurals.dikciz_app_drawer_count
-            } else {
-                R.plurals.dikciz_app_drawer_result_count
-            },
-            resultCount,
-            resultCount,
+    private fun activateItem(item: DrawerItem): Boolean = when (item) {
+        is DrawerItem.AppEntry -> {
+            onLaunchRequested?.invoke(item.app)
+            true
+        }
+        is DrawerItem.ProviderEntry -> {
+            onProviderResultRequested?.invoke(item.result, currentQuery)
+            true
+        }
+        is DrawerItem.ShowAllRow -> {
+            expandShowAll()
+            true
+        }
+        else -> false
+    }
+
+    private fun effectiveLayout(isSearching: Boolean): DrawerEffectiveLayout {
+        val density = resources.displayMetrics.density.takeIf { it > 0f } ?: 1f
+        val widthPx = width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+        val screenWidthDp = (widthPx / density).toInt()
+        val usableWidthDp = (screenWidthDp - DrawerLayoutSpec.BROWSE_HORIZONTAL_INSET_DP)
+            .coerceAtLeast(DrawerLayoutSpec.MIN_GRID_CELL_DP * DrawerLayoutSpec.MIN_GRID_COLUMNS)
+        return DrawerLayoutSpec.resolve(
+            preference = drawerConfig.layout,
+            availableWidthDp = usableWidthDp,
+            fontScale = resources.configuration.fontScale,
+            isSearching = isSearching,
         )
+    }
+
+    private fun renderCurrentState(scrollToTop: Boolean) {
+        val query = currentQuery
+        val isSearching = query.isNotBlank()
+        val layout = effectiveLayout(isSearching)
+        lastEffectiveLayout = layout
+        if (layoutManager.spanCount != layout.columns) {
+            layoutManager.spanCount = layout.columns
+        }
+        val inputs = currentInputs()
+        val copy = drawerCopy()
+        val items: List<DrawerItem>
+        if (isSearching) {
+            browseSectionPositions = emptyMap()
+            letterBar.setLetters(emptyList())
+            letterBubble.hideBubble()
+            recyclerView.setPaddingRelative(0, 0, 0, 0)
+            items = querySession.buildSearchItems(
+                inputs = inputs,
+                copy = copy,
+                providersLoading = providersLoading,
+            )
+        } else {
+            val (browseItems, sections) = DrawerQuerySession.buildBrowseItems(
+                applications = applications,
+                isGrid = layout.isGrid,
+                locale = Locale.getDefault(),
+                inputs = inputs,
+                copy = copy,
+                isLoading = isLoadingState,
+            )
+            browseSectionPositions = sections
+            val letters = sections.keys.toList()
+            letterBar.setLetters(letters)
+            val endPad = if (letters.size >= 2) uiDp(LETTER_BAR_LANE_DP) else 0
+            recyclerView.setPaddingRelative(0, 0, endPad, 0)
+            items = browseItems
+        }
+
+        val firstActionable = if (isSearching) {
+            items.indexOfFirst { it.actionable }
+        } else {
+            RecyclerView.NO_POSITION
+        }
+        val marked = if (scrollToTop) {
+            firstActionable
+        } else {
+            adapter.markedPosition.takeIf { it in items.indices && items[it].actionable }
+                ?: firstActionable
+        }
+        adapter.submitItems(items, marked)
+        if (scrollToTop) {
+            layoutManager.scrollToPositionWithOffset(0, 0)
+        }
+
+        val appCount = querySession.visibleApps.size
+        val providerCount = querySession.displayedProviders.size
+        val resultCount = appCount + providerCount
+        countView.text = if (isLoadingState && !isSearching && applications.isEmpty()) {
+            ""
+        } else {
+            resources.getQuantityString(
+                if (providerCount == 0) {
+                    R.plurals.dikciz_app_drawer_count
+                } else {
+                    R.plurals.dikciz_app_drawer_result_count
+                },
+                resultCount,
+                resultCount,
+            )
+        }
         clearSearchButton.visibility = if (query.isEmpty()) View.GONE else View.VISIBLE
-        emptyState.visibility = if (resultCount == 0) View.VISIBLE else View.GONE
-        appList.visibility = if (resultCount == 0) View.GONE else View.VISIBLE
-        adapter.notifyDataSetChanged()
+        emptyStateView.text = if (isSearching) {
+            context.getString(R.string.dikciz_drawer_no_app_matches, query.trim())
+        } else {
+            context.getString(R.string.dikciz_drawer_no_apps)
+        }
+        emptyStateView.contentDescription = emptyStateView.text
         onResultsRendered?.invoke(resultCount)
+    }
+
+    private fun updateSuggestedVisibility() {
+        val showBand = isOpen &&
+            drawerConfig.showSuggestions &&
+            currentQuery.isBlank() &&
+            !isLoadingState &&
+            (suggestionEntries.isNotEmpty() || reserveSuggestionsHeight)
+        val hasEntries = showBand && suggestionEntries.isNotEmpty()
+        suggestedContainer.minimumHeight = if (showBand) reservedSuggestedHeightPx() else 0
+        suggestedContainer.visibility = if (showBand) View.VISIBLE else View.GONE
+        suggestedHeading.visibility = if (hasEntries) View.VISIBLE else View.INVISIBLE
+        suggestionStrip.visibility = if (hasEntries) View.VISIBLE else View.INVISIBLE
+    }
+
+    private fun reservedSuggestedHeightPx(): Int {
+        val density = resources.displayMetrics.density
+        val fontScale = resources.configuration.fontScale
+        val headingPx = uiTypeReservePx(UiTypeRole.Reason, 1, density, fontScale)
+        val geometry = DikcizAppCellGeometry.compute(
+            tokens = LauncherDesignTokens.metrics(LauncherSurface.FrequentWidget),
+            fontScale = fontScale,
+            density = density,
+            columns = 1,
+            widthPx = uiDp(SUGGESTED_CELL_WIDTH_DP),
+            showMetadata = true,
+            labelLines = LauncherDesignTokens.labelLines,
+        )
+        return headingPx + uiDp(12) + geometry.cellHeightPx
+    }
+
+    private fun rebuildChips() {
+        primaryChipsRow.removeAllViews()
+        val gap = uiDp(CHIP_GAP_DP)
+        val parsed = DikcizSearchGrammar.parse(currentQuery)
+        val activeScope = parsed.scope
+
+        primaryChipsRow.addView(
+            UiChip(context).configure(
+                label = context.getString(R.string.dikciz_drawer_chip_all),
+                selected = activeScope == null,
+                onClick = { applyScopePrefix("") },
+            ),
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { marginEnd = gap },
+        )
+        primaryChipsRow.addView(
+            UiChip(context).configure(
+                label = context.getString(R.string.dikciz_drawer_chip_scopes),
+                selected = scopesExpanded || activeScope != null,
+                onClick = {
+                    scopesExpanded = !scopesExpanded
+                    rebuildChips()
+                },
+            ),
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+
+        scopesChipsRow.removeAllViews()
+        scopesChipsScroll.visibility = if (scopesExpanded) View.VISIBLE else View.GONE
+        if (scopesExpanded) {
+            val scopes = listOf(
+                Triple(R.string.dikciz_drawer_scope_apps, "a:", DikcizSearchScope.Apps),
+                Triple(R.string.dikciz_drawer_scope_groups, "g:", DikcizSearchScope.Groups),
+                Triple(R.string.dikciz_drawer_scope_settings, "s:", DikcizSearchScope.Settings),
+                Triple(R.string.dikciz_drawer_scope_actions, ">", DikcizSearchScope.Actions),
+                Triple(R.string.dikciz_drawer_scope_files, "f:", DikcizSearchScope.Files),
+                Triple(R.string.dikciz_drawer_scope_calendar, "e:", DikcizSearchScope.Calendar),
+                Triple(R.string.dikciz_drawer_scope_help, "?", DikcizSearchScope.Help),
+            )
+            scopes.forEachIndexed { index, (labelRes, prefix, scope) ->
+                val label = context.getString(labelRes)
+                val chip = UiChip(context).configure(
+                    label = label,
+                    selected = activeScope == scope,
+                    onClick = { applyScopePrefix(prefix) },
+                )
+                chip.contentDescription = context.getString(
+                    R.string.dikciz_drawer_scope_description,
+                    label,
+                )
+                scopesChipsRow.addView(
+                    chip,
+                    LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ).apply {
+                        if (index < scopes.lastIndex) marginEnd = gap
+                    },
+                )
+            }
+        }
+    }
+
+    private fun applyScopePrefix(prefix: String) {
+        val parsed = DikcizSearchGrammar.parse(currentQuery)
+        val rest = parsed.text
+        val next = when {
+            prefix.isEmpty() -> rest
+            prefix == ">" || prefix == "?" ->
+                if (rest.isEmpty()) prefix else "$prefix $rest"
+            else -> prefix + rest
+        }
+        searchInput.setText(next)
+        searchInput.setSelection(next.length)
+        searchInput.requestFocus()
+        rebuildChips()
     }
 
     override fun onDetachedFromWindow() {
@@ -910,272 +1057,67 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         super.onDetachedFromWindow()
     }
 
-    /** Paints [this] from the palette now and on every [applyPalette]. */
     private fun <T : View> T.styled(style: T.(UiPalette) -> Unit): T {
-        style(org.fossify.home.dikciz.ui.UiTheme.current)
+        style(UiTheme.current)
         paletteStyles.add { palette -> style(palette) }
         return this
     }
 
     /**
-     * Repaint after the host installs a palette. Rows and their
-     * overflow buttons are rebuilt rather than repainted, at the
-     * same scroll position. The host installs on every full
-     * re-render, so an unchanged palette does nothing.
+     * Repaint after the host installs a palette. Unchanged palette is a no-op
+     * (preserves ViewHolders and scroll position); changed palette repaints all
+     * surfaces and rebuilds recycled holders at the exact scroll offset.
      */
     fun applyPalette() {
-        val palette = org.fossify.home.dikciz.ui.UiTheme.current
+        val palette = UiTheme.current
         if (palette == appliedPalette) return
         appliedPalette = palette
         paletteStyles.forEach { style -> style(palette) }
-        val scroll = appList.onSaveInstanceState()
-        appList.adapter = adapter
-        appList.onRestoreInstanceState(scroll)
+        val firstPos = layoutManager.findFirstVisibleItemPosition()
+        val firstTop = if (firstPos != RecyclerView.NO_POSITION) {
+            recyclerView.getChildAt(0)?.top?.minus(recyclerView.paddingTop) ?: 0
+        } else {
+            0
+        }
+        recyclerView.recycledViewPool.clear()
+        recyclerView.adapter = null
+        recyclerView.adapter = adapter
+        if (firstPos != RecyclerView.NO_POSITION) {
+            layoutManager.scrollToPositionWithOffset(firstPos, firstTop)
+        }
     }
 
     private fun ImageButton.applyIconRoles(palette: UiPalette) {
         background = uiIconButtonDrawable()
-        imageTintList =
-            android.content.res.ColorStateList.valueOf(palette.onSurface)
+        imageTintList = ColorStateList.valueOf(palette.onSurface)
     }
 
     private fun iconButton(iconResourceID: Int): ImageButton {
         return ImageButton(context).apply {
             scaleType = ImageView.ScaleType.CENTER_INSIDE
-            setImageDrawable(context.getDrawable(iconResourceID))
-            applyIconRoles(org.fossify.home.dikciz.ui.UiTheme.current)
-            setPadding(
-                densityPixels(ICON_BUTTON_PADDING_DP),
-                densityPixels(ICON_BUTTON_PADDING_DP),
-                densityPixels(ICON_BUTTON_PADDING_DP),
-                densityPixels(ICON_BUTTON_PADDING_DP),
-            )
-        }
-    }
-
-    private fun densityPixels(valueDP: Int): Int {
-        return LauncherDesignTokens.dpToPx(
-            valueDP, resources.displayMetrics.density,
-        )
-    }
-
-    private inner class ApplicationAdapter : BaseAdapter() {
-        override fun getCount(): Int =
-            visibleApplications.size + providerResults.size
-
-        override fun getItem(position: Int): Any? =
-            visibleApplications.getOrNull(position)
-                ?: providerResults.getOrNull(
-                    position - visibleApplications.size,
-                )
-
-        override fun getItemId(position: Int): Long = position.toLong()
-
-        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-            val row = convertView as? LinearLayout ?: createRow()
-            if (position >= visibleApplications.size) {
-                return bindProviderRow(
-                    row,
-                    providerResults[position - visibleApplications.size],
-                )
-            }
-            val application = visibleApplications[position]
-            val icon = row.getChildAt(ROW_ICON_INDEX) as ImageView
-            val labels = row.getChildAt(ROW_LABELS_INDEX) as LinearLayout
-            val overflow = row.getChildAt(ROW_OVERFLOW_INDEX) as ImageButton
-            val label = labels.getChildAt(LABEL_TITLE_INDEX) as TextView
-            val packageLabel = labels.getChildAt(LABEL_PACKAGE_INDEX) as TextView
-            icon.setImageDrawable(
-                iconProvider?.invoke(application, densityPixels(ROW_ICON_SIZE_DP)),
-            )
-            label.text = application.label
-            packageLabel.text = application.component.packageName
-            row.contentDescription = context.getString(
-                R.string.dikciz_app_drawer_entry_description,
-                application.label,
-                application.component.packageName,
-            )
-            // The row owns its own click instead of the list item click, so a real touch
-            // and an automation tap on the row take the same path and the pressed state
-            // renders on the row itself.
-            row.setOnClickListener { onLaunchRequested?.invoke(application) }
-            row.setOnLongClickListener {
-                onActionsRequested?.invoke(application, row)
-                true
-            }
-            overflow.visibility = View.VISIBLE
-            overflow.importantForAccessibility =
-                View.IMPORTANT_FOR_ACCESSIBILITY_YES
-            overflow.contentDescription = context.getString(
-                R.string.dikciz_app_drawer_entry_actions_description,
-                application.label,
-            )
-            overflow.setOnClickListener { onActionsRequested?.invoke(application, overflow) }
-            onRowBound?.invoke(application, row, overflow)
-            return row
-        }
-
-        private fun bindProviderRow(
-            row: LinearLayout,
-            result: DikcizSearchResult,
-        ): View {
-            val icon = row.getChildAt(ROW_ICON_INDEX) as ImageView
-            val labels = row.getChildAt(ROW_LABELS_INDEX) as LinearLayout
-            val overflow = row.getChildAt(ROW_OVERFLOW_INDEX) as ImageButton
-            val label = labels.getChildAt(LABEL_TITLE_INDEX) as TextView
-            val packageLabel = labels.getChildAt(LABEL_PACKAGE_INDEX) as TextView
-            // Tinted on the drawable: the view is recycled for app icons.
-            icon.setImageDrawable(
-                context.getDrawable(R.drawable.dikciz_icon_search)
-                    ?.mutate()
-                    ?.apply {
-                        setTint(
-                            org.fossify.home.dikciz.ui.UiTheme.current
-                                .onSurfaceMuted,
-                        )
-                    },
-            )
-            label.text = result.title
-            packageLabel.text = result.subtitle
-            row.contentDescription = "${result.title}, ${result.subtitle}"
-            val query = currentQuery
-            row.setOnClickListener {
-                onProviderResultRequested?.invoke(result, query)
-            }
-            row.setOnLongClickListener(null)
-            overflow.visibility = View.INVISIBLE
-            overflow.importantForAccessibility =
-                View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            overflow.setOnClickListener(null)
-            return row
-        }
-
-        private fun createRow(): LinearLayout {
-            val row = LinearLayout(context).apply {
-                background = uiRowFeedbackDrawable()
-                gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = densityPixels(ROW_MINIMUM_HEIGHT_DP)
-                orientation = LinearLayout.HORIZONTAL
-                setPadding(
-                    densityPixels(ROW_HORIZONTAL_PADDING_DP),
-                    densityPixels(ROW_VERTICAL_PADDING_DP),
-                    densityPixels(ROW_HORIZONTAL_PADDING_DP),
-                    densityPixels(ROW_VERTICAL_PADDING_DP),
-                )
-            }
-            row.importantForAccessibility =
-                View.IMPORTANT_FOR_ACCESSIBILITY_YES
-            row.addView(
-                ImageView(context).apply {
-                    importantForAccessibility =
-                        View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                },
-                LinearLayout.LayoutParams(
-                    densityPixels(ROW_ICON_SIZE_DP),
-                    densityPixels(ROW_ICON_SIZE_DP),
-                ),
-            )
-            val labels = LinearLayout(context).apply {
-                importantForAccessibility =
-                    View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-                orientation = LinearLayout.VERTICAL
-                setPadding(
-                    densityPixels(ROW_LABEL_GAP_DP),
-                    NO_SIZE,
-                    densityPixels(ROW_LABEL_GAP_DP),
-                    NO_SIZE,
-                )
-            }
-            labels.addView(
-                TextView(context).apply {
-                    ellipsize = TextUtils.TruncateAt.END
-                    setSingleLine()
-                    setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
-                    textSize = ROW_LABEL_TEXT_SIZE_SP
-                },
-            )
-            labels.addView(
-                TextView(context).apply {
-                    // The package is the row's disambiguator, so it is truncated in the
-                    // middle to keep both the vendor prefix and the app segment visible.
-                    ellipsize = TextUtils.TruncateAt.MIDDLE
-                    setSingleLine()
-                    setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
-                    textSize = ROW_PACKAGE_TEXT_SIZE_SP
-                },
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { topMargin = densityPixels(ROW_PACKAGE_GAP_DP) },
-            )
-            row.addView(
-                labels,
-                LinearLayout.LayoutParams(
-                    NO_SIZE,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    LABELS_WEIGHT,
-                ),
-            )
-            row.addView(
-                iconButton(R.drawable.dikciz_icon_overflow),
-                LinearLayout.LayoutParams(
-                    densityPixels(ICON_BUTTON_SIZE_DP),
-                    densityPixels(ICON_BUTTON_SIZE_DP),
-                ),
-            )
-            return row
+            setImageResource(iconResourceID)
+            applyIconRoles(UiTheme.current)
+            val pad = uiDp(ICON_BUTTON_PADDING_DP)
+            setPadding(pad, pad, pad, pad)
         }
     }
 
     private companion object {
         const val CONTENT_PADDING_DP = 16
-        const val COUNT_TEXT_SIZE_SP = 13F
-        const val EMPTY_HINT_GAP_DP = 6
-        const val EMPTY_HINT_TEXT_SIZE_SP = 13F
-        const val EMPTY_PADDING_DP = 24
+        const val CHIPS_TOP_MARGIN_DP = 10
+        const val CHIP_GAP_DP = 8
         const val EMPTY_QUERY = ""
-        const val EMPTY_SIDE_MARGIN_DP = 8
-        const val EMPTY_TITLE_TEXT_SIZE_SP = 16F
         const val ICON_BUTTON_PADDING_DP = 8
-        const val ICON_BUTTON_SIZE_DP = 48
         const val CLOSE_ANIMATION_MS = 180L
         const val SNAP_BACK_MS = 140L
-        const val LABELS_WEIGHT = 1F
-        const val LABEL_PACKAGE_INDEX = 1
-        const val LABEL_TITLE_INDEX = 0
-        const val LIST_TOP_MARGIN_DP = 10
-        const val LIST_WEIGHT = 1F
-        const val NO_SIZE = 0
-        const val ROW_HORIZONTAL_PADDING_DP = 8
-        const val ROW_ICON_INDEX = 0
-        val ROW_ICON_SIZE_DP: Int = LauncherDesignTokens.metrics(
-            LauncherSurface.DrawerList,
-        ).iconDp
-        const val ROW_LABELS_INDEX = 1
-        val ROW_LABEL_GAP_DP: Int = LauncherDesignTokens.metrics(
-            LauncherSurface.DrawerList,
-        ).iconLabelGapDp
-        val ROW_LABEL_TEXT_SIZE_SP: Float =
-            LauncherDesignTokens.metrics(
-                LauncherSurface.DrawerList,
-            ).labelSp
-        const val ROW_MINIMUM_HEIGHT_DP = 72
-        const val ROW_OVERFLOW_INDEX = 2
-        const val ROW_PACKAGE_GAP_DP = 2
-        val ROW_PACKAGE_TEXT_SIZE_SP: Float =
-            LauncherDesignTokens.metrics(
-                LauncherSurface.DrawerList,
-            ).metadataSp
-        const val ROW_VERTICAL_PADDING_DP = 10
-        const val SEARCH_CLEAR_SIZE_DP = 48
+        const val LETTER_BAR_LANE_DP = 32
+        const val LETTER_BUBBLE_END_MARGIN_DP = 56
+        const val LIST_TOP_MARGIN_DP = 8
         const val SEARCH_FIELD_HEIGHT_DP = 50
         const val SEARCH_FIELD_TOP_MARGIN_DP = 14
         const val SEARCH_HORIZONTAL_PADDING_DP = 12
         const val SEARCH_ICON_GAP_DP = 10
         const val SEARCH_ICON_SIZE_DP = 20
-        const val SEARCH_INPUT_WEIGHT = 1F
-        const val SEARCH_TEXT_SIZE_SP = 16F
-        const val TITLE_TEXT_SIZE_SP = 24F
-        const val TITLE_WEIGHT = 1F
+        const val SUGGESTED_CELL_WIDTH_DP = 84
     }
 }

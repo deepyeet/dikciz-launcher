@@ -26,6 +26,16 @@
     <string name="dikciz_settings_section_pages">Pages</string>
     <string name="dikciz_settings_section_grid">Grid</string>
     <string name="dikciz_settings_section_search">Search</string>
+    <string name="dikciz_settings_drawer_layout">App list layout</string>
+    <string name="dikciz_settings_drawer_layout_subtitle">Show apps in a grid or a single-column list</string>
+    <string name="dikciz_settings_drawer_layout_grid">Grid</string>
+    <string name="dikciz_settings_drawer_layout_list">List</string>
+    <string name="dikciz_settings_drawer_open_keyboard">Open keyboard with app list</string>
+    <string name="dikciz_settings_drawer_open_keyboard_subtitle">Raise the keyboard automatically after the app list opens</string>
+    <string name="dikciz_settings_drawer_show_suggestions">Show suggested row</string>
+    <string name="dikciz_settings_drawer_show_suggestions_subtitle">Show predicted apps above the app list</string>
+    <string name="dikciz_settings_drawer_search_hidden">Find hidden apps by full name</string>
+    <string name="dikciz_settings_drawer_search_hidden_subtitle">Hidden apps stay out of browse and appear only when you type their full name</string>
     <string name="dikciz_settings_section_ranking">Ranking</string>
     <string name="dikciz_settings_section_appearance">Appearance</string>
     <string name="dikciz_settings_appearance_mode">Light or dark</string>
