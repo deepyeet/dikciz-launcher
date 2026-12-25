@@ -868,6 +868,7 @@ internal class FrecencySettingsHost(
                 setText(page.title)
                 setSelectAllOnFocus(true)
                 minHeight = activity.densityPixels(MIN_TOUCH_DP)
+                paintFromPalette()
             }
             titleInputs[page.id] = input
             column.addView(input)
@@ -909,6 +910,7 @@ internal class FrecencySettingsHost(
                 setText(setting.read(configuration.nativeGrid).toString())
                 setSelectAllOnFocus(true)
                 minHeight = activity.densityPixels(MIN_TOUCH_DP)
+                paintFromPalette()
             }
             gridInputs[setting] = input
             column.addView(input)
@@ -1583,6 +1585,18 @@ internal class FrecencySettingsHost(
         }
     }
 
+    /**
+     * Text, hint and underline from the launcher palette: the
+     * activity theme behind the field is always dark.
+     */
+    private fun EditText.paintFromPalette() {
+        val palette = org.fossify.home.dikciz.ui.UiTheme.current
+        setTextColor(palette.onSurface)
+        setHintTextColor(palette.onSurfaceMuted)
+        backgroundTintList =
+            android.content.res.ColorStateList.valueOf(palette.outline)
+    }
+
     private fun searchFieldView(): EditText {
         val field = EditText(activity).apply {
             hint = activity.getString(
@@ -1592,13 +1606,7 @@ internal class FrecencySettingsHost(
             setText(searchQuery)
             setSelection(searchQuery.length)
             minHeight = activity.densityPixels(MIN_TOUCH_DP)
-            // The activity theme is always dark: colour from
-            // the launcher palette instead.
-            val palette = org.fossify.home.dikciz.ui.UiTheme.current
-            setTextColor(palette.onSurface)
-            setHintTextColor(palette.onSurfaceMuted)
-            backgroundTintList =
-                android.content.res.ColorStateList.valueOf(palette.outline)
+            paintFromPalette()
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(
                     s: CharSequence?, start: Int, count: Int,

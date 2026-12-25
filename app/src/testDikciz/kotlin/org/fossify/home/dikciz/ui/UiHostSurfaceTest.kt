@@ -7,8 +7,11 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Button
+import android.widget.CompoundButton
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.view.WindowCompat
 import org.fossify.home.R
@@ -21,6 +24,7 @@ import org.fossify.home.dikciz.DikcizMessages
 import org.fossify.home.dikciz.HomeConfiguration
 import org.fossify.home.dikciz.HomePage
 import org.fossify.home.dikciz.PagePosition
+import org.fossify.home.dikciz.SettingsScreenId
 import org.fossify.home.dikciz.openSettingsHost
 import org.fossify.home.dikciz.settingsHost
 import org.json.JSONObject
@@ -38,8 +42,9 @@ import org.robolectric.Shadows
  * PL-1 closeout: what the home activity puts over its own
  * window. The app list and the settings pages are added or
  * raised after the overlay host; messages must still be on
- * top of them, settings text must follow the launcher mode,
- * and the system-bar icons must be dark on their light page.
+ * top of them, all settings text must follow the launcher
+ * mode, and the system-bar icons must be dark on their light
+ * page.
  */
 @RunWith(RobolectricTestRunner::class)
 class UiHostSurfaceTest : UiStageTest() {
@@ -133,6 +138,66 @@ class UiHostSurfaceTest : UiStageTest() {
         assertEquals(light.background, settingsBackground(activity))
         assertSearchField(activity, light)
     }
+
+    // --- settings rows ---------------------------------------------
+
+    @Test
+    fun settingsTextInLightModeOnNightSystem() {
+        RuntimeEnvironment.setQualifiers("+night")
+        assertEverySettingsScreen(activity(UiMode.Light), light)
+    }
+
+    @Test
+    fun settingsTextInDarkModeOnDaySystem() {
+        RuntimeEnvironment.setQualifiers("+notnight")
+        assertEverySettingsScreen(activity(UiMode.Dark), dark)
+    }
+
+    /**
+     * Everything written straight on a settings page takes a
+     * palette colour: the activity theme behind it is always
+     * dark. Plain buttons are left out: they carry their own
+     * dark fill. Panel-route rows are buttons without one.
+     */
+    private fun assertEverySettingsScreen(
+        activity: DikcizHomeActivity,
+        palette: UiPalette,
+    ) {
+        var switches = 0
+        var inputs = 0
+        val wrong = mutableListOf<String>()
+        SettingsScreenId.entries.forEach { screen ->
+            activity.openSettingsHost(screen)
+            idle()
+            descendants(settingsPage(activity))
+                .filterIsInstance<TextView>()
+                .filterNot { it.isPlainButton() }
+                .forEach { view ->
+                    if (view is CompoundButton) switches++
+                    if (view is EditText) {
+                        inputs++
+                        if (view.currentHintTextColor != palette.onSurfaceMuted) {
+                            wrong += "$screen hint of ${view.hint}"
+                        }
+                    }
+                    if (view.currentTextColor != palette.onSurface &&
+                        view.currentTextColor != palette.onSurfaceMuted
+                    ) {
+                        wrong += "$screen ${view.javaClass.simpleName} " +
+                            "${view.text.ifEmpty { view.hint }}"
+                    }
+                }
+            activity.settingsHost().close()
+        }
+        // The walk reached the widgets it is about.
+        assertTrue("no switches seen", switches > 0)
+        assertTrue("no inputs seen", inputs > 1)
+        assertEquals("", wrong.joinToString("\n"))
+    }
+
+    private fun TextView.isPlainButton(): Boolean =
+        this is Button && this !is CompoundButton &&
+            getTag(R.id.dikciz_preserve_background) != true
 
     // --- system bars -----------------------------------------------
 
@@ -265,11 +330,20 @@ class UiHostSurfaceTest : UiStageTest() {
         assertEquals(palette.outline, field.backgroundTintList?.defaultColor)
     }
 
-    /** The settings page is the parent of the field's scroller. */
-    private fun settingsBackground(activity: DikcizHomeActivity): Int {
-        val page = searchField(activity).parent.parent.parent as View
-        return (page.background as ColorDrawable).color
+    /** The settings page is the last child added before any drawer. */
+    private fun settingsPage(activity: DikcizHomeActivity): View {
+        val root = root(activity)
+        return (0 until root.childCount)
+            .map { root.getChildAt(it) }
+            .single { child ->
+                child.visibility == View.VISIBLE && child is FrameLayout &&
+                    child.childCount == 1 && child.getChildAt(0) is ScrollView &&
+                    child.isClickable
+            }
     }
+
+    private fun settingsBackground(activity: DikcizHomeActivity): Int =
+        (settingsPage(activity).background as ColorDrawable).color
 
     private fun assertBars(activity: DikcizHomeActivity, light: Boolean) {
         val bars = WindowCompat.getInsetsController(

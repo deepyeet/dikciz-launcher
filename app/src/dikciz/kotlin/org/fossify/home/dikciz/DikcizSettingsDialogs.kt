@@ -1298,6 +1298,8 @@ internal fun DikcizHomeActivity.createSettingsSwitchRow(
     switch = SwitchCompat(this).apply {
         text = title
         contentDescription = "$title. $subtitle"
+        // The activity theme is always dark.
+        setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
         isChecked = checked
         setOnCheckedChangeListener { _, isChecked ->
             if (reverting) return@setOnCheckedChangeListener
