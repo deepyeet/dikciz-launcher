@@ -4,6 +4,9 @@ package org.fossify.home.dikciz
 // Mechanical move: bodies verbatim, receiver is the Activity; no behavior change.
 // P2.3-T3 replaces this sheet with the resize-frame toolbar.
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -17,9 +20,11 @@ import org.fossify.home.dikciz.DikcizHomeActivity.Companion.WIDGET_EDIT_ACTION_W
 
 internal fun DikcizHomeActivity.createWidgetEditButtons(widget: HomeWidget, widgetView: View): LinearLayout {
     // Resize-frame toolbar (P2.3-T3b): Style, Edit, Lock,
-    // Remove. Resize and Move buttons are gone; handles
-    // are on the frame and hold+move drags. Semantic IDs
-    // for the four commands are unchanged.
+    // Remove, plus App info for widgets that belong to
+    // an app (plan 1.8 widget row, PL-2 review). Resize
+    // and Move buttons are gone; handles are on the
+    // frame and hold+move drags. Semantic IDs for the
+    // four commands are unchanged.
     return LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         val appearanceAction = Button(this@createWidgetEditButtons).apply {
@@ -96,6 +101,60 @@ internal fun DikcizHomeActivity.createWidgetEditButtons(widget: HomeWidget, widg
             },
         )
         addView(createWidgetActionRow(secondaryActions))
+        val appTarget = when (widget) {
+            is ProviderHomeWidget ->
+                AppTargetKey.parse(widget.provider)
+            is AppHomeWidget ->
+                AppTargetKey.parse(widget.component)
+            else -> null
+        }
+        if (appTarget != null) {
+            val appInfoAction =
+                Button(this@createWidgetEditButtons).apply {
+                    isAllCaps = false
+                    text = getString(
+                        R.string.frecency_app_menu_app_info,
+                    )
+                    contentDescription = text
+                    setOnClickListener {
+                        dismissWidgetEditActions()
+                        openWidgetAppInfo(appTarget)
+                    }
+                    registerAutomationView(
+                        appInfoSemanticID(widget.id), this,
+                    )
+                }
+            addView(createWidgetActionRow(listOf(appInfoAction)))
+        }
+    }
+}
+
+/** App info for the widget's own copy (work-aware). */
+internal fun DikcizHomeActivity.openWidgetAppInfo(
+    target: AppTargetKey,
+) {
+    val intent = Intent(
+        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+    )
+        .setData(
+            Uri.fromParts("package", target.packageName, null),
+        )
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    AppShortcutFetcher.userHandleFor(this, target)?.let {
+        intent.putExtra(Intent.EXTRA_USER, it)
+    }
+    if (runCatching { startActivity(intent) }.isSuccess) {
+        DikcizGraphSessionHooks.notifyUnknownStart()
+    } else {
+        DikcizMessages.show(
+            this,
+            getString(
+                R.string
+                    .dikciz_app_action_outcome_target_unavailable,
+                target.packageName,
+            ),
+            long = true,
+        )
     }
 }
 

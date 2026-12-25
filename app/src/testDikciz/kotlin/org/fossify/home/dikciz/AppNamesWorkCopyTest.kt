@@ -84,6 +84,98 @@ class AppNamesWorkCopyTest {
     }
 
     @Test
+    fun newPersonalEntryHidesOnlyPersonalCopy() {
+        // PL-2 review S2: a new personal entry was the
+        // bare package, which also hid the work copy.
+        val personalKey = frecencyKeyFor(app().targetKey())
+        assertEquals("example.aurora#u0", personalKey)
+        val config = DikcizFrecencyConfiguration(
+            hidden = listOf(personalKey),
+            dontLearn = listOf(personalKey),
+            demotions = mapOf(personalKey to 0.25),
+        )
+        assertTrue(config.isHidden(app().targetKey()))
+        assertFalse(config.isHidden(app(10L).targetKey()))
+        assertFalse(config.isDontLearn(app(10L).targetKey()))
+        assertEquals(1.0, config.demotionFor(app(10L).targetKey()), 0.0)
+        assertEquals(
+            0.25, config.demotionFor(app().targetKey()), 0.0,
+        )
+    }
+
+    @Test
+    fun pinAndMembershipEntriesNameOneCopy() {
+        val personal = app().targetKey()
+        val work = app(10L).targetKey()
+        // Bare component pin is the personal copy only.
+        assertTrue(pinEntryMatches(personal.serializedKey(), personal))
+        assertFalse(pinEntryMatches(personal.serializedKey(), work))
+        assertTrue(pinEntryMatches(work.serializedKey(), work))
+        // Old bare package pin still applies to both.
+        assertTrue(pinEntryMatches("example.aurora", work))
+        assertFalse(
+            membershipEntryMatches(personal.serializedKey(), work),
+        )
+        assertTrue(
+            membershipEntryMatches(work.serializedKey(), work),
+        )
+    }
+
+    @Test
+    fun removingOneCopyKeepsSharedEntryForOther() {
+        val personal = app().targetKey()
+        val work = app(10L).targetKey()
+        assertEquals(
+            listOf(work.serializedKey()),
+            entriesAfterRemoving(
+                listOf("example.aurora"), personal,
+                listOf(work), ::frecencyEntryMatches,
+                ::frecencyKeyFor,
+            ).map {
+                // frecency key of work is its serialized key
+                it
+            },
+        )
+        assertEquals(
+            listOf("example.aurora#u0"),
+            entriesAfterRemoving(
+                listOf("example.aurora"), work,
+                listOf(personal), ::frecencyEntryMatches,
+                ::frecencyKeyFor,
+            ),
+        )
+        assertEquals(
+            emptyList<String>(),
+            entriesAfterRemoving(
+                listOf(work.serializedKey()), work,
+                listOf(personal), ::frecencyEntryMatches,
+                ::frecencyKeyFor,
+            ),
+        )
+    }
+
+    @Test
+    fun categoryHoldsBothCopies() {
+        val personal = app().targetKey().serializedKey()
+        val work = app(10L).targetKey().serializedKey()
+        val category = DikcizAppCategory(
+            id = "notes", title = "Notes",
+            components = listOf(personal, work),
+        )
+        // Serialized work member validates (was rejected
+        // by the component pattern) and both copies are
+        // distinct members.
+        DikcizCategoriesCodec.validateCategory(category, "test")
+        assertEquals(setOf(personal, work), category.memberKeys)
+        val moved = DikcizCategories.moved(
+            listOf(category), work, "notes", null,
+        )
+        assertEquals(
+            listOf(personal), moved?.single()?.components,
+        )
+    }
+
+    @Test
     fun workKeysValidate() {
         val workKey = app(10L).targetKey().serializedKey()
         DikcizFrecencyCodec.validate(

@@ -138,31 +138,60 @@ internal object DikcizAppCatalogue {
     }
 
     fun groupMembers(
-        packageManager: PackageManager,
+        context: Context,
         launcherPackageName: String,
         savedComponents: List<String>,
     ): List<DikcizLaunchableApp> {
-        val components = savedComponents.mapNotNull(ComponentName::unflattenFromString)
+        // Members are serialized keys (PL-2.6 review):
+        // `pkg/cls#u<serial>` resolves the work copy via
+        // LauncherApps, never the personal fallback.
+        val targets = savedComponents.mapNotNull {
+            AppTargetKey.parse(it)
+        }
+        val personal = targets.filter { !it.isWorkProfile }
+        val components = personal.mapNotNull {
+            ComponentName.unflattenFromString(it.componentName)
+        }
         val applications = components.groupBy { it.packageName }.flatMap { (packageName, members) ->
-            load(packageManager, launcherPackageName, packageName, members.toSet())
+            load(context.packageManager, launcherPackageName, packageName, members.toSet())
         }.associateBy(DikcizLaunchableApp::component)
+        val work = targets.filter { it.isWorkProfile }
+        val workByKey = if (work.isEmpty()) {
+            emptyMap()
+        } else {
+            loadAllProfiles(context, launcherPackageName)
+                .associateBy { it.serializedTargetKey }
+        }
         // A saved component that no longer resolves (app
         // update renamed its launcher activity) must not
         // drop the member while the package is installed:
         // substitute the package's current launchable
-        // activity, deduped against exact matches.
+        // activity of the same copy, deduped.
         val fallbackByPackage =
             mutableMapOf<String, DikcizLaunchableApp?>()
-        val resolved = components.mapNotNull { component ->
-            applications[component] ?: fallbackByPackage
-                .getOrPut(component.packageName) {
-                    load(
-                        packageManager, launcherPackageName,
-                        component.packageName, emptySet(),
-                    ).firstOrNull()
-                }
+        val resolved = targets.mapNotNull { target ->
+            if (target.isWorkProfile) {
+                workByKey[target.serializedKey()]
+                    ?: workByKey.values.firstOrNull {
+                        it.packageName == target.packageName &&
+                            it.userSerialNumber ==
+                            target.userSerialNumber
+                    }
+            } else {
+                val component = ComponentName
+                    .unflattenFromString(target.componentName)
+                component?.let { applications[it] }
+                    ?: fallbackByPackage
+                        .getOrPut(target.packageName) {
+                            load(
+                                context.packageManager,
+                                launcherPackageName,
+                                target.packageName, emptySet(),
+                            ).firstOrNull()
+                        }
+            }
         }
-        return resolved.distinctBy { it.component }
+        return resolved.distinctBy { it.serializedTargetKey }
     }
 
     /**

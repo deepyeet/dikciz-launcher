@@ -269,9 +269,7 @@ internal fun DikcizHomeActivity.showAppMenu(
         shortcuts = emptyList(),
         frecencyFlags = AppFrecencyFlags(
             isPinned = frecency?.pins?.any {
-                it == application.componentString ||
-                    it == packageName ||
-                    it == target.serializedKey()
+                pinEntryMatches(it, target)
             } == true,
             isDemoted = frecency?.let {
                 it.demotionFor(target) < 1.0
@@ -279,11 +277,7 @@ internal fun DikcizHomeActivity.showAppMenu(
             isDontLearn = frecency?.isDontLearn(target) == true,
             inProjectTray = frecency
                 ?.activeTempPins(System.currentTimeMillis())
-                ?.any {
-                    it.pin == application.componentString ||
-                        it.pin == packageName ||
-                        it.pin == target.serializedKey()
-                } == true,
+                ?.any { pinEntryMatches(it.pin, target) } == true,
             isHidden = frecency?.isHidden(target) == true,
             isArchived = frecency?.isArchived(target) == true,
             canForceStop = isForceStopAvailable(),
@@ -640,20 +634,31 @@ private fun DikcizHomeActivity.togglePin(
     }
 }
 
+/** Other copies of the same package (PL-2.6 review). */
+internal fun DikcizHomeActivity.otherCopies(
+    target: AppTargetKey,
+): List<AppTargetKey> = launchableApps()
+    .filter {
+        it.packageName == target.packageName &&
+            it.targetKey() != target
+    }
+    .map { it.targetKey() }
+    .distinct()
+
 private fun DikcizHomeActivity.applyPin(
     request: AppActionRequest,
-    application: DikcizLaunchableApp,
+    @Suppress("UNUSED_PARAMETER") application: DikcizLaunchableApp,
     flags: AppFrecencyFlags,
 ) {
     val key = request.target.serializedKey()
+    val others = otherCopies(request.target)
     updateFrecencyCorrection { config ->
         config.copy(
             pins = if (flags.isPinned) {
-                config.pins.filter {
-                    it != key &&
-                        it != application.componentString &&
-                        it != application.packageName
-                }
+                entriesAfterRemoving(
+                    config.pins, request.target, others,
+                    ::pinEntryMatches,
+                ) { it.serializedKey() }
             } else {
                 (config.pins + key).distinct()
             },
@@ -681,14 +686,37 @@ private fun DikcizHomeActivity.toggleDemote(
 
 private fun DikcizHomeActivity.applyDemote(
     request: AppActionRequest,
-    application: DikcizLaunchableApp,
+    @Suppress("UNUSED_PARAMETER") application: DikcizLaunchableApp,
     flags: AppFrecencyFlags,
 ) {
     val key = frecencyKeyFor(request.target)
+    val others = otherCopies(request.target)
     updateFrecencyCorrection { config ->
         config.copy(
             demotions = if (flags.isDemoted) {
-                config.demotions - key - application.packageName
+                // An old bare-package demotion also named
+                // the other copy: keep it for that copy.
+                val kept = config.demotions.filterKeys {
+                    !frecencyEntryMatches(it, request.target)
+                }
+                val shared = config.demotions.entries
+                    .firstOrNull {
+                        frecencyEntryMatches(it.key, request.target) &&
+                            others.any { other ->
+                                frecencyEntryMatches(it.key, other)
+                            }
+                    }
+                if (shared == null) {
+                    kept
+                } else {
+                    kept + others
+                        .filter {
+                            frecencyEntryMatches(shared.key, it)
+                        }
+                        .associate {
+                            frecencyKeyFor(it) to shared.value
+                        }
+                }
             } else {
                 config.demotions + (key to DEMOTED_WEIGHT)
             },
@@ -716,16 +744,18 @@ private fun DikcizHomeActivity.toggleDontLearn(
 
 private fun DikcizHomeActivity.applyDontLearn(
     request: AppActionRequest,
-    application: DikcizLaunchableApp,
+    @Suppress("UNUSED_PARAMETER") application: DikcizLaunchableApp,
     flags: AppFrecencyFlags,
 ) {
     val key = frecencyKeyFor(request.target)
+    val others = otherCopies(request.target)
     updateFrecencyCorrection { config ->
         config.copy(
             dontLearn = if (flags.isDontLearn) {
-                config.dontLearn.filter {
-                    it != key && it != application.packageName
-                }
+                entriesAfterRemoving(
+                    config.dontLearn, request.target, others,
+                    ::frecencyEntryMatches, ::frecencyKeyFor,
+                )
             } else {
                 (config.dontLearn + key).distinct()
             },
@@ -740,19 +770,20 @@ private fun DikcizHomeActivity.toggleProjectTray(
     showUndo: Boolean = true,
 ) {
     val key = request.target.serializedKey()
+    val others = otherCopies(request.target)
     updateFrecencyCorrection { config ->
         config.copy(
             tempPins = if (flags.inProjectTray) {
-                config.tempPins.filter {
-                    it.pin != key &&
-                        it.pin != application.componentString &&
-                        it.pin != application.packageName
+                config.tempPins.flatMap { tempPin ->
+                    entriesAfterRemoving(
+                        listOf(tempPin.pin), request.target,
+                        others, ::pinEntryMatches,
+                    ) { it.serializedKey() }
+                        .map { tempPin.copy(pin = it) }
                 }
             } else {
                 config.tempPins.filter {
-                    it.pin != key &&
-                        it.pin != application.componentString &&
-                        it.pin != application.packageName
+                    !pinEntryMatches(it.pin, request.target)
                 } + DikcizTempPin(
                     pin = key,
                     expiresAtEpochMilliseconds =
@@ -953,8 +984,7 @@ private fun DikcizHomeActivity.showAddToCategory(
     }
     categories.forEach { category ->
         val member = category.components.any {
-            it == component ||
-                it == application.componentString
+            membershipEntryMatches(it, request.target)
         }
         column.addView(
             UiRow(this).configure(
@@ -1145,8 +1175,7 @@ private fun DikcizHomeActivity.showAddToFolder(
     }
     folders.forEach { (page, folder) ->
         val member = folder.components.any {
-            it == component ||
-                it == application.componentString
+            membershipEntryMatches(it, request.target)
         }
         column.addView(
             UiRow(this).configure(
@@ -1209,8 +1238,8 @@ private fun DikcizHomeActivity.addToFolder(
                         widget is AppGroupHomeWidget
                     ) {
                         widget.copy(
-                            components = widget.components +
-                                component,
+                            components = (widget.components +
+                                component).distinct(),
                         )
                     } else {
                         widget

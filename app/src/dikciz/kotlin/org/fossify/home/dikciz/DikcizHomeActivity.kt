@@ -5561,7 +5561,7 @@ class DikcizHomeActivity : Activity() {
             appCatalogueGeneration
         }
         val members = try {
-            DikcizAppCatalogue.groupMembers(packageManager, packageName, components)
+            DikcizAppCatalogue.groupMembers(this, packageName, components)
         } catch (exception: SecurityException) {
             dikcizLogger.warn(
                 EVENT_APP_CATALOGUE_LOAD_REJECTED,
@@ -8161,6 +8161,9 @@ class DikcizHomeActivity : Activity() {
     internal fun lockSemanticID(widgetID: String): String =
         "${widgetSemanticID(widgetID)}$SEMANTIC_WIDGET_ACTION_SEPARATOR$SEMANTIC_ACTION_LOCK"
 
+    internal fun appInfoSemanticID(widgetID: String): String =
+        "${widgetSemanticID(widgetID)}$SEMANTIC_WIDGET_ACTION_SEPARATOR$SEMANTIC_ACTION_APP_INFO"
+
     internal fun moveHandleSemanticID(widgetID: String): String =
         "${widgetSemanticID(widgetID)}$SEMANTIC_WIDGET_ACTION_SEPARATOR$SEMANTIC_ACTION_MOVE_HANDLE"
 
@@ -9686,8 +9689,8 @@ class DikcizHomeActivity : Activity() {
             .distinctBy {
                 it.component.packageName to it.userSerialNumber
             }
-        val byPackage = catalogue.associateBy {
-            it.component.packageName
+        val byKey = catalogue.associateBy {
+            it.serializedTargetKey
         }
         fun ordered(
             apps: List<DikcizLaunchableApp>,
@@ -9723,7 +9726,7 @@ class DikcizHomeActivity : Activity() {
             )
         }
         val categories = DikcizCategories.effective(configuration)
-        val grouped = DikcizCategories.groupedPackages(categories)
+        val grouped = DikcizCategories.groupedKeys(categories)
         val columns = widget.columns
             ?: DikcizCategoriesWidgetView.DEFAULT_COLUMNS
         val sections = mutableListOf<DikcizCategorySection>()
@@ -9742,9 +9745,12 @@ class DikcizHomeActivity : Activity() {
             )
         }
         for (category in categories) {
+            // Members are serialized keys: resolve the
+            // named copy, never whichever copy of the
+            // package the catalogue listed last.
             val members = category.components
-                .mapNotNull { byPackage[it.substringBefore('/')] }
-                .distinctBy { it.component.packageName }
+                .mapNotNull { byKey[it] }
+                .distinctBy { it.serializedTargetKey }
             sections += DikcizCategorySection(
                 categoryId = category.id,
                 title = category.title,
@@ -9753,7 +9759,7 @@ class DikcizHomeActivity : Activity() {
             )
         }
         val ungrouped = catalogue.filter {
-            it.component.packageName !in grouped
+            it.serializedTargetKey !in grouped
         }
         sections += DikcizCategorySection(
             categoryId = null,
@@ -9778,16 +9784,24 @@ class DikcizHomeActivity : Activity() {
         // Dragging within Ungrouped is a no-op; only the top
         // row dropped on Ungrouped ungroups everywhere.
         if (entry.ungrouped && toCategoryId == null) return
+        val memberKey = if (
+            entry.userSerialNumber ==
+            AppTargetKey.PERSONAL_USER_SERIAL
+        ) {
+            entry.component
+        } else {
+            "${entry.component}#u${entry.userSerialNumber}"
+        }
         DikcizCategories.moved(
             DikcizCategories.effective(configuration),
-            entry.component,
+            memberKey,
             entry.sourceCategoryId,
             toCategoryId,
         ) ?: return
         updateConfiguration { current ->
             val next = DikcizCategories.moved(
                 DikcizCategories.effective(current),
-                entry.component,
+                memberKey,
                 entry.sourceCategoryId,
                 toCategoryId,
             ) ?: return@updateConfiguration current
@@ -11535,20 +11549,23 @@ class DikcizHomeActivity : Activity() {
         hidden: Boolean,
         showMessage: Boolean = true,
     ) {
-        // PL-2.6: the work copy names itself; the
-        // personal copy keeps the bare package form.
-        // Unhiding clears every form that named this
-        // copy, including an old bare-package entry.
+        // PL-2.6 review: each copy names itself
+        // (personal is pkg#u0, never bare package).
+        // Unhiding one copy rewrites an old shared
+        // entry to the other copy instead of
+        // unhiding both.
         val target = application.targetKey()
         val key = frecencyKeyFor(target)
+        val others = otherCopies(target)
         val updated = updateConfiguration { configuration ->
             val frecency = configuration.frecency
             val nextHidden = if (hidden) {
                 (frecency.hidden + key).distinct()
             } else {
-                frecency.hidden.filter {
-                    !frecencyEntryMatches(it, target)
-                }
+                entriesAfterRemoving(
+                    frecency.hidden, target, others,
+                    ::frecencyEntryMatches, ::frecencyKeyFor,
+                )
             }
             configuration.copy(frecency = frecency.copy(hidden = nextHidden))
         }
@@ -11607,13 +11624,16 @@ class DikcizHomeActivity : Activity() {
                         System.currentTimeMillis(),
                     )
                 } else {
+                    val target = application.targetKey()
                     configuration.frecency.copy(
                         archived = configuration.frecency.archived
-                            .filter {
-                                !frecencyEntryMatches(
-                                    it.packageName,
-                                    application.targetKey(),
-                                )
+                            .flatMap { entry ->
+                                entriesAfterRemoving(
+                                    listOf(entry.packageName),
+                                    target, otherCopies(target),
+                                    ::frecencyEntryMatches,
+                                    ::frecencyKeyFor,
+                                ).map { entry.copy(packageName = it) }
                             },
                     )
                 },
@@ -14665,6 +14685,7 @@ class DikcizHomeActivity : Activity() {
         const val PNG_QUALITY = 100
         const val SEMANTIC_ACTION_APP = "app"
         const val SEMANTIC_ACTION_APP_GROUP = "app-group"
+        const val SEMANTIC_ACTION_APP_INFO = "app-info"
         const val SEMANTIC_ACTION_APPEARANCE = "appearance"
         const val SEMANTIC_ACTION_DELETE = "delete"
         const val SEMANTIC_ACTION_EDIT = "edit"

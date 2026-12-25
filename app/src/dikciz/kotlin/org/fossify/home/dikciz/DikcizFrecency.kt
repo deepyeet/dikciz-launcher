@@ -236,9 +236,9 @@ internal data class DikcizFrecencyConfiguration(
     }
 
     // PL-2.6 work copies: a new entry names one copy
-    // (serialized target key for work, bare package for
-    // personal, unchanged). An old bare-package entry
-    // still applies to both copies, so nothing appears
+    // (serialized target key for work, pkg#u0 for
+    // personal). An old bare-package entry still
+    // applies to both copies, so nothing appears
     // unasked. Package-level sets above stay package
     // level for redaction/automation privacy.
     fun isHidden(target: AppTargetKey): Boolean =

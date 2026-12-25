@@ -189,13 +189,60 @@ internal fun frecencyEntryMatches(
 ): Boolean = target.isHiddenBy(setOf(entry))
 
 /**
- * Key a new frecency entry is stored under: the work
- * copy names itself; the personal copy keeps the bare
- * package form existing configs already carry.
+ * Key a new frecency entry is stored under (PL-2.6
+ * review): each copy names itself. The personal copy is
+ * `pkg#u0`, never the bare package — a bare package is
+ * the old form that applies to both copies, so writing
+ * it for a personal hide/pin/demote would also hit the
+ * work copy. Old bare entries still apply to both.
  */
 internal fun frecencyKeyFor(target: AppTargetKey): String =
     if (target.isWorkProfile) {
         target.serializedKey()
     } else {
-        target.packageName
+        "${target.packageName}#u${AppTargetKey.PERSONAL_USER_SERIAL}"
     }
+
+/**
+ * Pin/tray entry matching: a serialized key names one
+ * copy, a bare component is the personal copy (its
+ * serialized form), and only an old bare package entry
+ * applies to both copies.
+ */
+internal fun pinEntryMatches(
+    entry: String,
+    target: AppTargetKey,
+): Boolean =
+    entry == target.serializedKey() ||
+        entry == target.packageName ||
+        entry == frecencyKeyFor(target)
+
+/**
+ * Membership (category/folder) matching: the stored
+ * serialized key names one copy; a bare component is
+ * the personal copy only, never the work copy.
+ */
+internal fun membershipEntryMatches(
+    entry: String,
+    target: AppTargetKey,
+): Boolean = entry == target.serializedKey()
+
+/**
+ * Remove [target] from stored [entries] without
+ * un-applying the other copies: an old entry that also
+ * named another copy is rewritten to that copy's own
+ * key ([keyFor]), so nothing appears unasked.
+ */
+internal fun entriesAfterRemoving(
+    entries: List<String>,
+    target: AppTargetKey,
+    others: List<AppTargetKey>,
+    matches: (String, AppTargetKey) -> Boolean,
+    keyFor: (AppTargetKey) -> String,
+): List<String> = entries.flatMap { entry ->
+    if (!matches(entry, target)) {
+        listOf(entry)
+    } else {
+        others.filter { matches(entry, it) }.map(keyFor)
+    }
+}.distinct()

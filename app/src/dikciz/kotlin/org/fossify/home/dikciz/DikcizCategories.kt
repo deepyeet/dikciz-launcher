@@ -12,7 +12,10 @@ import org.json.JSONObject
  * (no manual tiles), `categoryManage` edits it over MCP, and
  * dragging an app between sections of the widget edits the
  * same membership. An app may belong to several categories;
- * "ungrouped" means its package is in none of them.
+ * "ungrouped" means that copy is in none of them. Members
+ * are serialized target keys (PL-2.6 review): a work copy
+ * is `pkg/cls#u<serial>`, the personal copy the bare
+ * component, so both copies can be members.
  *
  * Configuration lives under `launcher.categories`. Absent
  * namespace means implicit categories derived from the enabled
@@ -29,11 +32,15 @@ internal data class DikcizAppCategory(
     val title: String,
     val components: List<String> = emptyList(),
 ) {
-    /** Member packages: membership identity is per package. */
+    /** Member packages (redaction/search stay per package). */
     val packages: Set<String>
         get() = components.mapTo(mutableSetOf()) {
             it.substringBefore('/')
         }
+
+    /** Member copies: serialized target keys. */
+    val memberKeys: Set<String>
+        get() = components.toSet()
 
     fun toJson(): JSONObject = JSONObject()
         .put("id", id)
@@ -93,6 +100,12 @@ internal object DikcizCategories {
     ): Set<String> =
         categories.flatMapTo(mutableSetOf()) { it.packages }
 
+    /** Copies in at least one effective category. */
+    fun groupedKeys(
+        categories: List<DikcizAppCategory>,
+    ): Set<String> =
+        categories.flatMapTo(mutableSetOf()) { it.memberKeys }
+
     /**
      * The configuration with [categories] as the materialised
      * list. Every write goes through here so the first write
@@ -144,22 +157,17 @@ internal object DikcizCategories {
         toCategoryId: String?,
     ): List<DikcizAppCategory>? {
         if (fromCategoryId != null && fromCategoryId == toCategoryId) return null
-        val packageName = component.substringBefore('/')
         var changed = false
         val next = categories.map { category ->
             var components = category.components
             val isSource = category.id == fromCategoryId ||
                 (fromCategoryId == null && toCategoryId == null)
-            if (isSource &&
-                components.any { it.substringBefore('/') == packageName }
-            ) {
-                components = components.filterNot {
-                    it.substringBefore('/') == packageName
-                }
+            if (isSource && component in components) {
+                components = components.filterNot { it == component }
                 changed = true
             }
             if (category.id == toCategoryId &&
-                components.none { it.substringBefore('/') == packageName }
+                component !in components
             ) {
                 components = components + component
                 changed = true
@@ -300,7 +308,7 @@ internal object DikcizCategoriesCodec {
                     "components",
             )
         }
-        val packages = mutableSetOf<String>()
+        val members = mutableSetOf<String>()
         for (component in category.components) {
             DikcizStrictJson.validateText(
                 component, "$context.components",
@@ -308,9 +316,14 @@ internal object DikcizCategoriesCodec {
                     .MAXIMUM_COMPONENT_CHARACTERS,
                 DikcizStrictJson.COMPONENT_PATTERN,
             )
-            if (!packages.add(component.substringBefore('/'))) {
+            // Both copies may be members; the same copy
+            // twice (same package and serial, any
+            // activity) is a duplicate (PL-2.6 review).
+            val copyKey = component.substringBefore('/') +
+                "#" + component.substringAfter("#u", "0")
+            if (!members.add(copyKey)) {
                 throw HomeConfigException(
-                    "$context.components has duplicate packages",
+                    "$context.components has duplicate members",
                 )
             }
         }

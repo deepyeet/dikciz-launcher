@@ -256,14 +256,34 @@ flow_hold_menu() {
   home
   adb shell input keyevent BACK
   sleep 1
-  # First suggested app tile, top-left of the grid.
-  adb shell input swipe $((W / 8)) $((H * 18 / 100)) $((W / 8)) $((H * 18 / 100)) 700
+  # Open the app list and hold an app row: holding the
+  # suggested-grid widget on Home opened its resize bar
+  # instead of an app menu (PL-2 review re-film).
+  adb shell input swipe "$cx" $((H - 80)) "$cx" $((H / 3)) 500
+  sleep 1
+  adb shell input keyevent BACK
+  sleep 1
+  adb shell input swipe "$cx" $((H * 40 / 100)) "$cx" $((H * 40 / 100)) 700
   sleep 1
   adb shell screencap -p /sdcard/11-hold-menu-open.png || true
   adb pull /sdcard/11-hold-menu-open.png \
     "$OUT/11-hold-menu-open.png" >/dev/null 2>&1 || true
   tap_text "More actions"
   sleep 1
+  # Second page still + text evidence (PL-2 review:
+  # the tap previously missed and page two was never
+  # emulator-verified).
+  adb shell screencap -p /sdcard/11b-hold-menu-page2.png || true
+  adb pull /sdcard/11b-hold-menu-page2.png \
+    "$OUT/11b-hold-menu-page2.png" >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/window_dump.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/window_dump.xml \
+    "$OUT/11b-window_dump.xml" >/dev/null 2>&1 || true
+  if grep -qi "More actions" "$OUT/11b-window_dump.xml" 2>/dev/null; then
+    echo "flow 11 second page: More actions title present"
+  else
+    echo "flow 11 second page: TITLE NOT FOUND" >&2
+  fi
   adb shell input keyevent BACK
   sleep 1
   adb shell input keyevent BACK

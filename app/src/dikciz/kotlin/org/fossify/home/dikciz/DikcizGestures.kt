@@ -21,9 +21,11 @@ internal object DikcizStrictJson {
     val ID_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9_.-]{0,79}")
     val PACKAGE_PATTERN =
         Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")
+    // Optional `#u<serial>` suffix: a work copy's
+    // serialized key (PL-2.6 membership).
     val COMPONENT_PATTERN = Regex(
         "[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+/" +
-            "[A-Za-z0-9_.$]+",
+            "[A-Za-z0-9_.$]+(#u[0-9]+)?",
     )
 
     fun requireOnlyKeys(document: JSONObject, keys: Set<String>, context: String) {

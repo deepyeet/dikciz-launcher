@@ -301,6 +301,8 @@ Optional `launcher.*` namespaces, same strictness as chrome/frecency: unknown ke
 }
 ```
 
+`launcher.appNames` holds your own app names (PL-2.5): a map from serialized target key (`pkg/cls` for the personal copy, `pkg/cls#u<serial>` for a work copy) to a name of at most 40 characters, at most 512 entries. Absent or empty means original names everywhere; search finds both the own name and the original. Own names are included in backups and left out when a layout is shared, because names can be private. Read and written through the whole-document config commands (`frecency_config_get` / `frecency_config_replace`); there is no separate app-names tool.
+
 `launcher.profiles` holds named views over the shared page set. Absent means one implicit all-pages `default` profile. Pages in no profile are reported as unassigned, not silently dropped; explicit page selection to a profile-hidden page still renders it.
 
 ```json

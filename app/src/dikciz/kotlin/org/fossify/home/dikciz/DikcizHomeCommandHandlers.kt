@@ -245,6 +245,7 @@ internal fun DikcizHomeActivity.clearWidgetEditAutomationViews(widgetID: String)
         editSemanticID(widgetID),
         deleteSemanticID(widgetID),
         lockSemanticID(widgetID),
+        appInfoSemanticID(widgetID),
     ).forEach(automationViews::remove)
 }
 

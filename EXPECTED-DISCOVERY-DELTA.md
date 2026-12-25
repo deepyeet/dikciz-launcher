@@ -60,6 +60,10 @@ Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capt
 | `frecency_app_shortcuts` | P2.2 | discovery change: userSerial on frecency_app_shortcuts/shortcut_launch/shortcut_pin |
 | `frecency_tasker_run` | Tasker-fix | discovery change: descriptions of frecency_tasker_run, frecency_tasker_list |
 | `frecency_tasker_list` | Tasker-fix | discovery change: descriptions of frecency_tasker_run, frecency_tasker_list |
+| `frecency_config_get` | PL-2.5 | discovery change: descriptions of frecency_config_get, frecency_config_replace (launcher.appNames schema) |
+| `frecency_config_replace` | PL-2.5 | discovery change: descriptions of frecency_config_get, frecency_config_replace (launcher.appNames schema) |
+| `frecency_appearance_get` | PL-1.9 | discovery change: appearance scope=mode cells (registry 351 to 353) |
+| `frecency_appearance_set` | PL-1.9 | discovery change: appearance scope=mode cells (registry 351 to 353) |
 
 ## List B — answer-only (not a capture deviation)
 
