@@ -29,6 +29,7 @@ import org.fossify.home.dikciz.SettingsScreenId
 import org.fossify.home.dikciz.WhyReason
 import org.fossify.home.dikciz.ui.UiFixtures
 import org.fossify.home.dikciz.ui.UiStageTest
+import org.fossify.home.dikciz.ui.UiTheme
 
 /**
  * PL-0.3: the 44 "before" scenes of plan section 5.1, invented
@@ -110,8 +111,22 @@ internal object UiScenes {
         "41-restore-preview" -> restorePreview(context)
         "42-backup-list" -> backupList(context)
         "43-kit-parts" -> UiKitScenes.parts(context, dark = true)
-        "44-kit-overlays" -> UiKitScenes.overlays(context, dark = true)
+        "44-kit-overlays" ->
+            UiKitScenes.sheetAndMessage(context, dark = true)
         else -> error("unknown scene $name")
+    }
+
+    /**
+     * The app list as the host builds it in light mode on a
+     * phone whose system night is on: inflated under the
+     * start-up dark palette, then repainted (F14).
+     */
+    fun appListLight(context: Context): View {
+        UiKitScenes.installPalette(dark = true)
+        val list = drawer(context) as DikcizAppDrawerView
+        UiKitScenes.installPalette(dark = false)
+        list.applyPalette()
+        return list
     }
 
     // --- helpers -------------------------------------------------
@@ -129,6 +144,12 @@ internal object UiScenes {
 
     private fun panel(context: Context): FrameLayout =
         FrameLayout(context).apply { setBackgroundColor(DikcizDialogPalette.BACKGROUND) }
+
+    /** Page of the settings host and first start (33 to 39). */
+    private fun page(context: Context): FrameLayout =
+        FrameLayout(context).apply {
+            setBackgroundColor(UiTheme.current.background)
+        }
 
     private fun column(context: Context, paddingDp: Int = 16): LinearLayout =
         LinearLayout(context).apply {
@@ -521,7 +542,7 @@ internal object UiScenes {
     }
 
     private fun settings(context: Context, screen: SettingsScreenId): View {
-        val root = panel(context)
+        val root = page(context)
         val column = column(context)
         column.addView(text(context, context.getString(screen.title), 24f, bold = true))
         column.addView(text(
@@ -558,7 +579,7 @@ internal object UiScenes {
     }
 
     private fun settingsSearch(context: Context): View {
-        val root = panel(context)
+        val root = page(context)
         val column = column(context)
         column.addView(EditText(context).apply {
             hint = "Search settings"
@@ -606,7 +627,7 @@ internal object UiScenes {
     }
 
     private fun welcome(context: Context): View {
-        val root = panel(context)
+        val root = page(context)
         val column = column(context, 24).apply { gravity = Gravity.CENTER_HORIZONTAL }
         column.addView(text(context, "Frecency", 32f, bold = true))
         column.addView(text(

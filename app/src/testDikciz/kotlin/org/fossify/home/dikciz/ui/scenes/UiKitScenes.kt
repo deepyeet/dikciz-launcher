@@ -34,10 +34,15 @@ import org.fossify.home.dikciz.ui.uiSectionHeading
 
 /**
  * PL-1 kit sheet scenes: every part in every state, and
- * menu/sheet/dialog/message on the overlay host, in light
- * and dark. Invented apps only (P-11).
+ * menu, sheet with message, and dialog on the overlay host,
+ * in light and dark. Invented apps only (P-11).
  */
 internal object UiKitScenes {
+
+    private const val PART_GAP_DP = 8
+
+    /** Default stage of the overlay scenes, width to height, dp. */
+    val PHONE = 412 to 915
 
     fun installPalette(dark: Boolean) {
         UiTheme.install(
@@ -117,65 +122,52 @@ internal object UiKitScenes {
         column.addView(uiSectionHeading(context, "Buttons and chips"))
         val largeFont =
             context.resources.configuration.fontScale > 1.15f
-        val buttonRow = LinearLayout(context).apply {
-            orientation = if (largeFont) {
-                LinearLayout.VERTICAL
-            } else {
-                LinearLayout.HORIZONTAL
-            }
-        }
-        buttonRow.addView(
-            weighted(
+        column.addView(
+            gapped(
+                context,
+                stacked = largeFont,
                 UiButton.create(
                     context,
-                    "Uninstall",
+                    "Add to Home",
                     UiButtonKind.Filled,
                 ),
-            ),
-        )
-        buttonRow.addView(
-            weighted(
                 UiButton.create(context, "Keep", UiButtonKind.Quiet),
-            ),
-        )
-        buttonRow.addView(
-            weighted(
                 UiButton.create(context, "Close", UiButtonKind.Text),
             ),
         )
-        if (largeFont) {
-            for (index in 0 until buttonRow.childCount) {
-                buttonRow.getChildAt(index).layoutParams =
-                    LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
-                    )
-            }
-        }
-        column.addView(buttonRow)
-        val buttonRow2 = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-        }
-        buttonRow2.addView(
-            weighted(
-                UiButton.create(
+        column.addView(
+            below(
+                gapped(
                     context,
-                    "Delete",
-                    UiButtonKind.Delete,
+                    stacked = largeFont,
+                    UiButton.create(
+                        context,
+                        "Delete",
+                        UiButtonKind.Delete,
+                    ),
                 ),
             ),
         )
-        buttonRow2.addView(
-            weighted(
-                UiButton.create(
+        column.addView(
+            below(
+                gapped(
                     context,
-                    "Disabled",
-                    UiButtonKind.Filled,
-                    enabled = false,
+                    stacked = largeFont,
+                    UiButton.create(
+                        context,
+                        "Disabled",
+                        UiButtonKind.Filled,
+                        enabled = false,
+                    ),
+                    UiButton.create(
+                        context,
+                        "Disabled quiet",
+                        UiButtonKind.Quiet,
+                        enabled = false,
+                    ),
                 ),
             ),
         )
-        column.addView(buttonRow2)
         val chipRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -183,16 +175,24 @@ internal object UiKitScenes {
         chipRow.addView(
             weighted(UiChip(context).configure("Travel", selected = true)),
         )
-        chipRow.addView(weighted(UiChip(context).configure("Work")))
+        chipRow.addView(
+            weighted(UiChip(context).configure("Work")).apply {
+                (layoutParams as LinearLayout.LayoutParams)
+                    .marginStart = uiDp(PART_GAP_DP)
+            },
+        )
         chipRow.addView(
             UiBadge(context).configure(3).apply {
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT,
-                ).apply { gravity = Gravity.CENTER_VERTICAL }
+                ).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    marginStart = uiDp(PART_GAP_DP)
+                }
             },
         )
-        column.addView(chipRow)
+        column.addView(below(chipRow))
         column.addView(uiSectionHeading(context, "Field and choice"))
         column.addView(
             UiField(context).configure(
@@ -271,7 +271,59 @@ internal object UiKitScenes {
         return root
     }
 
-    fun overlays(context: Context, dark: Boolean): View {
+    /**
+     * The sheet with a message above it. [size] is the stage
+     * in dp: the host is laid out first, so menu width and
+     * the sheet and dialog height caps follow this stage.
+     */
+    fun sheetAndMessage(
+        context: Context,
+        dark: Boolean,
+        size: Pair<Int, Int> = PHONE,
+    ): View {
+        val (root, host) = overlayStage(
+            context,
+            dark,
+            "Kit sheet and message",
+            size,
+        )
+        UiSheet.show(
+            host,
+            "Choose a category",
+            UiChoice(context).configure(
+                options = listOf("Travel", "Work", "Music"),
+                selected = setOf(0),
+                multiple = false,
+            ) {},
+        )
+        UiMessage.showUndo(host, "Removed from Home") {}
+        settleAnimations(root)
+        return root
+    }
+
+    fun dialog(
+        context: Context,
+        dark: Boolean,
+        size: Pair<Int, Int> = PHONE,
+    ): View {
+        val (root, host) = overlayStage(context, dark, "Kit dialog", size)
+        UiDialog.confirm(
+            host = host,
+            title = "Uninstall Aurora Notes?",
+            message = "The app and its data are removed.",
+            confirmLabel = "Uninstall",
+            destructive = true,
+        ) {}
+        settleAnimations(root)
+        return root
+    }
+
+    private fun overlayStage(
+        context: Context,
+        dark: Boolean,
+        heading: String,
+        size: Pair<Int, Int>,
+    ): Pair<FrameLayout, UiOverlayHost> {
         installPalette(dark)
         val palette = UiTheme.current
         val root = FrameLayout(context).apply {
@@ -283,11 +335,7 @@ internal object UiKitScenes {
             setPadding(pad, pad, pad, pad)
         }
         content.addView(TextView(context).apply {
-            text = if (dark) {
-                "Kit overlays, dark"
-            } else {
-                "Kit overlays, light"
-            }
+            text = "$heading, ${if (dark) "dark" else "light"}"
             applyUiType(UiTypeRole.Title, color = palette.onSurface)
         })
         content.addView(
@@ -299,6 +347,15 @@ internal object UiKitScenes {
             ),
         )
         root.addView(content)
+        val host = addHost(context, root, size)
+        return root to host
+    }
+
+    private fun addHost(
+        context: Context,
+        root: FrameLayout,
+        size: Pair<Int, Int>,
+    ): UiOverlayHost {
         val host = UiOverlayHost(context)
         root.addView(
             host,
@@ -307,45 +364,34 @@ internal object UiKitScenes {
                 FrameLayout.LayoutParams.MATCH_PARENT,
             ),
         )
-        UiSheet.show(
-            host,
-            "Choose a category",
-            UiChoice(context).configure(
-                options = listOf("Travel", "Work", "Music"),
-                selected = setOf(0),
-                multiple = false,
-            ) {},
+        val width = context.uiDp(size.first)
+        val height = context.uiDp(size.second)
+        root.measure(
+            View.MeasureSpec.makeMeasureSpec(
+                width,
+                View.MeasureSpec.EXACTLY,
+            ),
+            View.MeasureSpec.makeMeasureSpec(
+                height,
+                View.MeasureSpec.EXACTLY,
+            ),
         )
-        UiDialog.confirm(
-            host = host,
-            title = "Uninstall Aurora Notes?",
-            message = "The app and its data are removed.",
-            confirmLabel = "Uninstall",
-            destructive = true,
-        ) {}
-        UiMessage.showUndo(host, "Removed from Home") {}
-        settleAnimations(root)
-        return root
+        root.layout(0, 0, width, height)
+        return host
     }
 
     fun menu(
         context: Context,
         dark: Boolean,
         secondPage: Boolean = false,
+        size: Pair<Int, Int> = PHONE,
     ): View {
         installPalette(dark)
         val palette = UiTheme.current
         val root = FrameLayout(context).apply {
             setBackgroundColor(palette.background)
         }
-        val host = UiOverlayHost(context)
-        root.addView(
-            host,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT,
-            ),
-        )
+        val host = addHost(context, root, size)
         UiMenu(context).show(
             host = host,
             header = "Aurora Notes",
@@ -373,6 +419,51 @@ internal object UiKitScenes {
         }
         settleAnimations(root)
         return root
+    }
+
+    /**
+     * Parts side by side at their own width, or full width one
+     * under another at large font, [PART_GAP_DP] apart either
+     * way. No baseline alignment: it pushes a wrapped label
+     * out of the row.
+     */
+    private fun gapped(
+        context: Context,
+        stacked: Boolean,
+        vararg parts: View,
+    ): LinearLayout = LinearLayout(context).apply {
+        orientation = if (stacked) {
+            LinearLayout.VERTICAL
+        } else {
+            LinearLayout.HORIZONTAL
+        }
+        isBaselineAligned = false
+        parts.forEachIndexed { index, part ->
+            val view = weighted(part)
+            val params =
+                view.layoutParams as LinearLayout.LayoutParams
+            params.weight = 0f
+            params.width = if (stacked) {
+                LinearLayout.LayoutParams.MATCH_PARENT
+            } else {
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            }
+            if (index > 0) {
+                if (stacked) {
+                    params.topMargin = uiDp(PART_GAP_DP)
+                } else {
+                    params.marginStart = uiDp(PART_GAP_DP)
+                }
+            }
+            addView(view)
+        }
+    }
+
+    private fun below(view: View): View = view.apply {
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { topMargin = uiDp(PART_GAP_DP) }
     }
 
     private fun spaced(view: View): View = view.apply {

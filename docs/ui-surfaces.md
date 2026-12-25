@@ -1,3 +1,11 @@
+---
+title: "UI surfaces map"
+description: "Find which source files draw each Frecency surface, which golden pictures show it and which interface polish unit owns the change."
+permalink: /ui-surfaces/
+nav_order: 4
+parent: "Source development"
+---
+
 # UI surfaces map (PL-0.8)
 
 Surface → file → polish unit that owns it. Paths are relative to
