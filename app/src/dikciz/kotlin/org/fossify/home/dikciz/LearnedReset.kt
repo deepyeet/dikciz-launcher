@@ -108,21 +108,40 @@ internal object LearnedReset {
     var restoreInProgress: Boolean = false
         private set
 
-    // PL-0.6 (F3e): reset and restore claim against each
-    // other atomically. A reset that claimed first still
-    // loses to a restore that starts during its graph
-    // wait (epoch part aborts, graph part is generation-
-    // guarded in the wiring), but it reports that honestly
-    // instead of deleting restored files; a second reset
+    /**
+     * PL-0.6 review (F3e): bumped at every restore start,
+     * under [claimLock] + the epoch lock. A reset captures
+     * it at claim time and threads it to both halves; if
+     * it changed by the time either half runs — including
+     * a restore that already finished, when
+     * [restoreInProgress] is false again — that half is
+     * superseded and must not delete restored stores.
+     * The graph wiring reads this same counter, so the
+     * two halves cannot disagree about which restore won.
+     */
+    @Volatile
+    var restoreGeneration: Long = 0L
+        private set
+
+    // Reset and restore claim against each other
+    // atomically: onStoresReplacing takes claimLock too,
+    // so a reset either claims before a restore starts
+    // (and is then superseded by generation) or sees the
+    // restore flag and refuses whole. A second reset
     // refuses instead of interleaving two clears.
+    // Lock order everywhere: wiring restoreLock, then
+    // claimLock, then the epoch lock; never reversed.
     private val claimLock = Any()
     private var resetClaimed = false
+    private var restoreDepth = 0
 
     fun reset(
         filesDir: File,
-        epochClear: (File) -> List<String> = { clearAll(it) },
-        graphClear: () -> ClearResult?,
+        epochClear: (File, Long) -> List<String> =
+            { dir, generation -> clearAll(dir, generation) },
+        graphClear: (Long) -> ClearResult?,
     ): Result {
+        val generationAtClaim: Long
         synchronized(claimLock) {
             // F3b: Reset during restore refuses whole; no
             // graph clear, no epoch file deletes, restored
@@ -140,15 +159,25 @@ internal object LearnedReset {
                 )
             }
             resetClaimed = true
+            generationAtClaim = restoreGeneration
         }
         try {
-            val graphResult = graphClear()
-            if (restoreInProgress) {
+            val graphResult = graphClear(generationAtClaim)
+            // A restore that started during the graph wait
+            // wins even if it already finished: the flag
+            // alone would read false again here and the
+            // epoch half would delete restored stores.
+            if (restoreInProgress ||
+                generationAtClaim != restoreGeneration
+            ) {
                 return Result(
                     listOf("restore in progress"), graphResult,
                 )
             }
-            return Result(epochClear(filesDir), graphResult)
+            return Result(
+                epochClear(filesDir, generationAtClaim),
+                graphResult,
+            )
         } finally {
             synchronized(claimLock) { resetClaimed = false }
         }
@@ -159,13 +188,20 @@ internal object LearnedReset {
      * delete [storePaths]. Returns names that could not
      * be deleted. AG-W files are never touched here.
      */
-    fun clearAll(filesDir: File): List<String> =
+    fun clearAll(
+        filesDir: File,
+        expectedGeneration: Long = restoreGeneration,
+    ): List<String> =
         DikcizLearnedEpoch.withLock {
-            // PL-0.6: the restore flag is set under this
-            // same lock (onStoresReplacing), so a restore
-            // that started after reset's claim is seen
-            // here and no restored epoch file is deleted.
-            if (restoreInProgress) {
+            // The restore flag and generation are set under
+            // this same lock (onStoresReplacing), so the
+            // check and the deletes are atomic against a
+            // restore starting, and a restore that started
+            // and finished after the reset claimed is seen
+            // by generation. No restored file is deleted.
+            if (restoreInProgress ||
+                expectedGeneration != restoreGeneration
+            ) {
                 return@withLock listOf("restore in progress")
             }
             DikcizLearnedEpoch.bumpLocked()
@@ -186,23 +222,32 @@ internal object LearnedReset {
      * restored files.
      */
     fun onStoresReplacing() {
-        // Flag under the epoch lock, before invalidate:
-        // clearAll checks it under the same lock, so the
-        // two cannot interleave (PL-0.6).
-        DikcizLearnedEpoch.withLock {
-            restoreInProgress = true
-            DikcizLearnedEpoch.bumpLocked()
-            DikcizSurfaceStateHolder.clearForReset()
-            DikcizDockRowState.clearForReset()
+        // claimLock makes flag+generation atomic against
+        // a reset claim; the epoch lock makes them atomic
+        // against clearAll's check-and-delete. Depth, not
+        // a boolean: overlapping restores (apply then
+        // rollback) must not clear each other's flag.
+        synchronized(claimLock) {
+            DikcizLearnedEpoch.withLock {
+                restoreDepth += 1
+                restoreInProgress = true
+                restoreGeneration += 1
+                DikcizLearnedEpoch.bumpLocked()
+                DikcizSurfaceStateHolder.clearForReset()
+                DikcizDockRowState.clearForReset()
+            }
         }
     }
 
     fun onStoresReplaced() {
-        DikcizLearnedEpoch.withLock {
-            DikcizLearnedEpoch.bumpLocked()
-            DikcizSurfaceStateHolder.clearForReset()
-            DikcizDockRowState.clearForReset()
-            restoreInProgress = false
+        synchronized(claimLock) {
+            DikcizLearnedEpoch.withLock {
+                DikcizLearnedEpoch.bumpLocked()
+                DikcizSurfaceStateHolder.clearForReset()
+                DikcizDockRowState.clearForReset()
+                if (restoreDepth > 0) restoreDepth -= 1
+                restoreInProgress = restoreDepth > 0
+            }
         }
     }
 }

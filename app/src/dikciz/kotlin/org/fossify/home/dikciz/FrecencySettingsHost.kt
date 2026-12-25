@@ -1151,29 +1151,51 @@ internal class FrecencySettingsHost(
                 Thread({
                     val result = LearnedReset.reset(
                         activity.filesDir,
-                        epochClear = { dir ->
+                        epochClear = { dir, generation ->
                             // F3b: epoch bump + deletes on
                             // the main thread, as E6
                             // required; graph wait already
-                            // happened off-main above.
+                            // happened off-main above. The
+                            // claim-time generation travels
+                            // with it: if a restore started
+                            // (and even finished) while this
+                            // sat in the main queue, the
+                            // clear refuses instead of
+                            // deleting restored stores.
                             val epochLatch = CountDownLatch(1)
                             var failed: List<String> =
                                 emptyList()
                             activity.mainHandler.post {
                                 failed = LearnedReset
-                                    .clearAll(dir)
+                                    .clearAll(dir, generation)
                                 epochLatch.countDown()
                             }
-                            epochLatch.await(
-                                5, TimeUnit.SECONDS,
-                            )
-                            failed
+                            val finished = try {
+                                epochLatch.await(
+                                    5, TimeUnit.SECONDS,
+                                )
+                            } catch (_: InterruptedException) {
+                                Thread.currentThread()
+                                    .interrupt()
+                                false
+                            }
+                            // Timeout is not success: the
+                            // queued clear may still run
+                            // later (generation-guarded),
+                            // but this reset reports
+                            // incomplete, never complete.
+                            if (finished) {
+                                failed
+                            } else {
+                                listOf("epoch clear timed out")
+                            }
                         },
-                        graphClear = {
+                        graphClear = { generation ->
                         val latch = CountDownLatch(1)
                         var graphResult: ClearResult? = null
                         activity.graphWiring.clearAll(
                             System.currentTimeMillis(),
+                            generation,
                         ) {
                             graphResult = it
                             latch.countDown()

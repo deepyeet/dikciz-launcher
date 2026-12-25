@@ -1625,4 +1625,133 @@ class DikcizGraphWiringTest {
             dir.deleteRecursively()
         }
     }
+
+    // PL-0.6 review S1: a reset claimed before a restore
+    // that starts AND finishes during its graph wait must
+    // not delete restored epoch stores. The flag alone
+    // reads false again by then; generation decides.
+    @Test
+    fun resetSupersededByFinishedRestoreKeepsEpochStores() {
+        val dir = createTempDir("reset-finished-restore")
+        try {
+            LearnedReset.storePaths.forEach { path ->
+                val file = File(dir, path)
+                file.parentFile?.mkdirs()
+                file.writeText("restored")
+            }
+            val result = LearnedReset.reset(dir) {
+                LearnedReset.onStoresReplacing()
+                LearnedReset.onStoresReplaced()
+                ClearResult(false, false, false)
+            }
+            assertFalse(result.complete)
+            assertEquals(
+                listOf("restore in progress"),
+                result.failedPaths,
+            )
+            LearnedReset.storePaths.forEach {
+                assertEquals("restored", File(dir, it).readText())
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    // PL-0.6 review S1: epoch clear carrying a stale
+    // generation after a finished restore deletes nothing.
+    @Test
+    fun epochClearWithStaleGenerationDeletesNothing() {
+        val dir = createTempDir("epoch-stale-generation")
+        try {
+            LearnedReset.storePaths.forEach { path ->
+                val file = File(dir, path)
+                file.parentFile?.mkdirs()
+                file.writeText("restored")
+            }
+            val stale = LearnedReset.restoreGeneration
+            LearnedReset.onStoresReplacing()
+            LearnedReset.onStoresReplaced()
+            assertEquals(
+                listOf("restore in progress"),
+                LearnedReset.clearAll(dir, stale),
+            )
+            LearnedReset.storePaths.forEach {
+                assertEquals("restored", File(dir, it).readText())
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    // PL-0.6 review S1: a superseded clear must not drop
+    // the marker a newer clear (queued after the restore)
+    // wrote for itself.
+    @Test
+    fun supersededClearKeepsNewerClearMarker() {
+        val files = FakeFiles()
+        files.graph = "restored-graph"
+        files.query = "restored-query"
+        val queue = mutableListOf<Runnable>()
+        val wiring = wiring(
+            files = files, executor = Executor { queue += it },
+        )
+        var first: ClearResult? = null
+        var second: ClearResult? = null
+        wiring.clearAll(t0) { first = it }
+        wiring.onStoresReplacing()
+        files.graph = "restored-graph"
+        files.query = "restored-query"
+        wiring.onStoresReplaced()
+        // Newer reset after the restore: writes the marker
+        // again for itself. Its task is queued last.
+        wiring.clearAll(t0 + 1_000) { second = it }
+        assertTrue(files.marker)
+        // Run only the first clear task (queue order:
+        // first clear, replaced RAM drop, second clear —
+        // run until first reports, then stop).
+        while (first == null && queue.isNotEmpty()) {
+            queue.removeAt(0).run()
+        }
+        assertEquals(ClearResult(false, false, false), first)
+        assertTrue(
+            "newer clear marker must survive",
+            files.marker,
+        )
+        assertEquals("restored-graph", files.graph)
+        while (queue.isNotEmpty()) queue.removeAt(0).run()
+        assertEquals(ClearResult(true, true, true), second)
+        assertNull(files.graph)
+        assertFalse(files.marker)
+    }
+
+    // PL-0.6 review S1: apply-then-rollback — the first
+    // restore's queued replaced task must not clear the
+    // replacing flag while the second restore is running.
+    @Test
+    fun staleReplacedTaskKeepsSecondRestoreWindow() {
+        val files = FakeFiles()
+        files.graph = "restored-graph"
+        files.query = "restored-query"
+        val queue = mutableListOf<Runnable>()
+        val wiring = wiring(
+            files = files, executor = Executor { queue += it },
+        )
+        wiring.onStoresReplacing()
+        wiring.onStoresReplaced()
+        // Rollback restore starts before the queued
+        // replaced task runs.
+        wiring.onStoresReplacing()
+        while (queue.isNotEmpty()) queue.removeAt(0).run()
+        // Still inside the second restore: a clear queued
+        // now is superseded by its task, marker dropped,
+        // restored stores intact.
+        var result: ClearResult? = null
+        wiring.clearAll(t0) { result = it }
+        while (queue.isNotEmpty()) queue.removeAt(0).run()
+        assertEquals(ClearResult(false, false, false), result)
+        assertFalse(files.marker)
+        assertEquals("restored-graph", files.graph)
+        wiring.onStoresReplaced()
+        while (queue.isNotEmpty()) queue.removeAt(0).run()
+    }
 }

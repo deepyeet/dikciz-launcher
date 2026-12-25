@@ -268,25 +268,42 @@ internal class DikcizGraphWiring(
     @Volatile private var storesReplacing = false
 
     /**
-     * PL-0.6 (F3e): bumped when a restore starts. A clear
-     * queued before the restore captures the generation;
-     * if it changed by the time the task runs, the clear
-     * is superseded and must not delete restored stores
-     * even though storesReplacing is false again.
+     * PL-0.6 review (F3e): serializes every graph-file
+     * check-and-mutate section (clear, marker handling,
+     * off-deletion, prune, persist, load) against the
+     * restore announcements, which run on the restore
+     * thread, not the graph executor. Without it a clear
+     * task could pass the generation check, a restore
+     * could then announce, write restored stores and
+     * finish, and the clear would delete them. With it,
+     * either the mutation completes before the announce
+     * (restore writes after, and wins) or it observes
+     * the flag/generation and skips. The generation
+     * itself lives in [LearnedReset] so the epoch half
+     * of a reset judges the same restore. Lock order:
+     * restoreLock, then LearnedReset's claim/epoch locks.
      */
-    @Volatile private var restoreGeneration = 0L
+    private val restoreLock = Any()
 
     /**
-     * F3: a Reset clear has been requested but its graph
-     * task has not finished. Set synchronously in
-     * [clearAll] before enqueue, so a search/surface read
-     * or a switch sync that interleaves with a hung graph
-     * thread cannot adopt or reload the pre-Reset graph.
-     * Cleared by the clear task itself, whenever it runs:
-     * a timed-out Reset therefore stays marked and is
+     * F3: Reset clears requested but whose graph tasks
+     * have not finished. Counted, not a boolean: one
+     * clear finishing must not unmark a second queued
+     * clear, and a superseded clear must not drop the
+     * marker a newer clear wrote. Incremented
+     * synchronously in [clearAll] before enqueue, so a
+     * search/surface read or a switch sync that
+     * interleaves with a hung graph thread cannot adopt
+     * or reload the pre-Reset graph. Decremented by
+     * each clear task itself, whenever it runs: a
+     * timed-out Reset therefore stays marked and is
      * deleted at that next opportunity.
      */
-    @Volatile private var resetPending = false
+    @Volatile private var pendingClearCount = 0
+    private var latestClearSeq = 0L
+
+    private fun resetPending(): Boolean =
+        pendingClearCount > 0
 
     private var blocked: Set<String> = emptySet()
     private var clearPicksKeys: Set<String> = emptySet()
@@ -378,128 +395,137 @@ internal class DikcizGraphWiring(
         newFlags: GraphFlags,
         nowMs: Long,
     ) {
-        val old = flags
-        flags = newFlags
-        lastNowMs = nowMs
-        if (old != newFlags) {
-            // Any switch change re-arms deletion checks
-            // and clears the key-failure latch (A-4).
-            graphDeletionPending = true
-            queryDeletionPending = true
-            queryKeyUnavailable = false
-            snapshot = SearchPriorSnapshot.EMPTY
-        }
-        if (resetPending) {
-            // The queued clear decides file state under
-            // these newest flags; loading or deleting here
-            // could resurrect or race it.
-            snapshot = SearchPriorSnapshot.EMPTY
-            return
-        }
-        if (!storesReplacing && files.resetMarkerExists()) {
-            // F3b: a Reset timed out and the process died
-            // before the clear ran. Delete graph, query
-            // and key before any load; marker removed
-            // only when all three verifiably succeed.
-            dropRamStores()
-            val graphOk = runCatching { files.deleteGraph() }
-                .getOrDefault(false)
-            val queryOk = runCatching { files.deleteQuery() }
-                .getOrDefault(false)
-            val keyOk = runCatching { keyProvider.delete() }
-                .getOrDefault(false)
-            graphDeletionPending = !graphOk
-            queryDeletionPending = !(queryOk && keyOk)
-            graphBootstrapped = true
-            if (graphOk && queryOk && keyOk) {
-                files.deleteResetMarker()
-            } else {
+        synchronized(restoreLock) {
+            val old = flags
+            flags = newFlags
+            lastNowMs = nowMs
+            if (old != newFlags) {
+                // Any switch change re-arms deletion checks
+                // and clears the key-failure latch (A-4).
+                graphDeletionPending = true
+                queryDeletionPending = true
+                queryKeyUnavailable = false
+                snapshot = SearchPriorSnapshot.EMPTY
+            }
+            if (resetPending()) {
+                // The queued clear decides file state under
+                // these newest flags; loading or deleting here
+                // could resurrect or race it.
                 snapshot = SearchPriorSnapshot.EMPTY
                 return
             }
-        }
-        // Off-deletion is the owner's explicit off being
-        // honoured, not new learning: it runs in Safe
-        // Mode too, and on first sync over stale files.
-        if (!newFlags.graphRecording) {
-            deleteGraphLocked()
-        }
-        if (!newFlags.queryPrior) {
-            deleteQueryLocked()
-        }
-        if (!enabled || storesReplacing) {
-            snapshot = SearchPriorSnapshot.EMPTY
-            return
-        }
-        if (newFlags.graphRecording && graph == null) {
-            loadGraph(
-                nowMs,
-                bootstrap = newFlags.graphSearch &&
-                    !graphBootstrapped,
-            )
-        }
-        if (newFlags.queryPrior && queryStore == null &&
-            !queryKeyUnavailable
-        ) {
-            loadQuery(nowMs)
-        }
-        if (!newFlags.anyOn) {
-            snapshot = SearchPriorSnapshot.EMPTY
+            if (!storesReplacing && files.resetMarkerExists()) {
+                // F3b: a Reset timed out and the process died
+                // before the clear ran. Delete graph, query
+                // and key before any load; marker removed
+                // only when all three verifiably succeed.
+                dropRamStores()
+                val graphOk = runCatching { files.deleteGraph() }
+                    .getOrDefault(false)
+                val queryOk = runCatching { files.deleteQuery() }
+                    .getOrDefault(false)
+                val keyOk = runCatching { keyProvider.delete() }
+                    .getOrDefault(false)
+                graphDeletionPending = !graphOk
+                queryDeletionPending = !(queryOk && keyOk)
+                graphBootstrapped = true
+                if (graphOk && queryOk && keyOk) {
+                    files.deleteResetMarker()
+                } else {
+                    snapshot = SearchPriorSnapshot.EMPTY
+                    return
+                }
+            }
+            // Off-deletion is the owner's explicit off being
+            // honoured, not new learning: it runs in Safe
+            // Mode too, and on first sync over stale files.
+            if (!newFlags.graphRecording) {
+                deleteGraphLocked()
+            }
+            if (!newFlags.queryPrior) {
+                deleteQueryLocked()
+            }
+            if (!enabled || storesReplacing) {
+                snapshot = SearchPriorSnapshot.EMPTY
+                return
+            }
+            if (newFlags.graphRecording && graph == null) {
+                loadGraph(
+                    nowMs,
+                    bootstrap = newFlags.graphSearch &&
+                        !graphBootstrapped,
+                )
+            }
+            if (newFlags.queryPrior && queryStore == null &&
+                !queryKeyUnavailable
+            ) {
+                loadQuery(nowMs)
+            }
+            if (!newFlags.anyOn) {
+                snapshot = SearchPriorSnapshot.EMPTY
+            }
+
         }
     }
 
     private fun deleteGraphLocked() {
-        graph = null
-        recentStarts.clear()
-        sessionEnded = true
-        graphDirty = false
-        graphBootstrapped = false
-        // R-4: a task queued before a restore must not
-        // delete the restored graph file. Deletion stays
-        // pending; the first post-restore sync reconciles
-        // under the restored config (restore wins, IF-01).
-        if (storesReplacing) {
-            graphDeletionPending = true
-            return
-        }
-        if (!graphDeletionPending && !files.graphExists()) {
-            return
-        }
-        val ok = runCatching { files.deleteGraph() }
-            .getOrDefault(false)
-        graphDeletionPending = !ok
-        if (ok) {
-            log("graph learning off: learned graph deleted")
-        } else {
-            log("graph learning off: graph delete failed, retrying")
+        synchronized(restoreLock) {
+            graph = null
+            recentStarts.clear()
+            sessionEnded = true
+            graphDirty = false
+            graphBootstrapped = false
+            // R-4: a task queued before a restore must not
+            // delete the restored graph file. Deletion stays
+            // pending; the first post-restore sync reconciles
+            // under the restored config (restore wins, IF-01).
+            if (storesReplacing) {
+                graphDeletionPending = true
+                return
+            }
+            if (!graphDeletionPending && !files.graphExists()) {
+                return
+            }
+            val ok = runCatching { files.deleteGraph() }
+                .getOrDefault(false)
+            graphDeletionPending = !ok
+            if (ok) {
+                log("graph learning off: learned graph deleted")
+            } else {
+                log("graph learning off: graph delete failed, retrying")
+            }
+
         }
     }
 
     private fun deleteQueryLocked() {
-        queryStore = null
-        queryKey?.fill(0)
-        queryKey = null
-        queryDirty = false
-        queryKeyUnavailable = false
-        // R-4: as deleteGraphLocked — no file or key
-        // mutation during the restore window; pending
-        // stays set for the post-restore sync.
-        if (storesReplacing) {
-            queryDeletionPending = true
-            return
-        }
-        if (!queryDeletionPending && !files.queryExists()) {
-            return
-        }
-        val fileOk = runCatching { files.deleteQuery() }
-            .getOrDefault(false)
-        val keyOk = runCatching { keyProvider.delete() }
-            .getOrDefault(false)
-        queryDeletionPending = !(fileOk && keyOk)
-        if (fileOk && keyOk) {
-            log("query memory off: memory and key deleted")
-        } else {
-            log("query memory off: delete failed, retrying")
+        synchronized(restoreLock) {
+            queryStore = null
+            queryKey?.fill(0)
+            queryKey = null
+            queryDirty = false
+            queryKeyUnavailable = false
+            // R-4: as deleteGraphLocked — no file or key
+            // mutation during the restore window; pending
+            // stays set for the post-restore sync.
+            if (storesReplacing) {
+                queryDeletionPending = true
+                return
+            }
+            if (!queryDeletionPending && !files.queryExists()) {
+                return
+            }
+            val fileOk = runCatching { files.deleteQuery() }
+                .getOrDefault(false)
+            val keyOk = runCatching { keyProvider.delete() }
+                .getOrDefault(false)
+            queryDeletionPending = !(fileOk && keyOk)
+            if (fileOk && keyOk) {
+                log("query memory off: memory and key deleted")
+            } else {
+                log("query memory off: delete failed, retrying")
+            }
+
         }
     }
 
@@ -679,31 +705,37 @@ internal class DikcizGraphWiring(
     }
 
     private fun pruneGraphFileLocked(nowMs: Long) {
-        // R-4: no file mutation in the restore window.
-        if (storesReplacing) return
-        val text = runCatching { files.readGraph() }
-            .getOrNull() ?: return
-        val engine = DikcizAppGraphEngine.fromSerialized(
-            text, nowMs, emptySet(),
-        )
-        if (!pruneGraphEngine(engine)) return
-        val ok = runCatching {
-            files.writeGraph(engine.serialize(nowMs))
-        }.isSuccess
-        if (!ok) log("graph prune write failed")
+        synchronized(restoreLock) {
+            // R-4: no file mutation in the restore window.
+            if (storesReplacing) return
+            val text = runCatching { files.readGraph() }
+                .getOrNull() ?: return
+            val engine = DikcizAppGraphEngine.fromSerialized(
+                text, nowMs, emptySet(),
+            )
+            if (!pruneGraphEngine(engine)) return
+            val ok = runCatching {
+                files.writeGraph(engine.serialize(nowMs))
+            }.isSuccess
+            if (!ok) log("graph prune write failed")
+
+        }
     }
 
     private fun pruneQueryFileLocked(nowMs: Long) {
-        // R-4: no file mutation in the restore window.
-        if (storesReplacing) return
-        val text = runCatching { files.readQuery() }
-            .getOrNull() ?: return
-        val pruned = DikcizQueryPriorStore.pruneSerialized(
-            text, blocked + clearPicksKeys, nowMs,
-        ) ?: return
-        val ok = runCatching { files.writeQuery(pruned) }
-            .isSuccess
-        if (!ok) log("query memory prune write failed")
+        synchronized(restoreLock) {
+            // R-4: no file mutation in the restore window.
+            if (storesReplacing) return
+            val text = runCatching { files.readQuery() }
+                .getOrNull() ?: return
+            val pruned = DikcizQueryPriorStore.pruneSerialized(
+                text, blocked + clearPicksKeys, nowMs,
+            ) ?: return
+            val ok = runCatching { files.writeQuery(pruned) }
+                .isSuccess
+            if (!ok) log("query memory prune write failed")
+
+        }
     }
 
     // -------------------------------------------------
@@ -711,47 +743,73 @@ internal class DikcizGraphWiring(
     // -------------------------------------------------
 
     override fun onStoresReplacing() {
-        // F3b: a pending reset marker must not delete
-        // the restored graph later. Finish the part a
-        // backup never carries (query + key) now, then
-        // drop the marker; restore replaces the graph.
-        if (files.resetMarkerExists()) {
-            val graphOk = runCatching { files.deleteGraph() }
-                .getOrDefault(false)
-            val queryOk = runCatching { files.deleteQuery() }
-                .getOrDefault(false)
-            val keyOk = runCatching { keyProvider.delete() }
-                .getOrDefault(false)
-            if (graphOk && queryOk && keyOk) {
-                files.deleteResetMarker()
-                resetPending = false
+        // Under restoreLock, atomic against a clear task's
+        // check-and-delete and against clearAll's queueing
+        // preamble: a clear either finished before this
+        // announce (restore writes after it and wins) or
+        // observes the flag/generation and is superseded.
+        synchronized(restoreLock) {
+            // F3b: a pending reset marker must not delete
+            // the restored graph later. Finish the part a
+            // backup never carries (query + key) now, then
+            // drop the marker; restore replaces the graph.
+            // The queued clear stays counted as pending
+            // until its task runs and reports superseded;
+            // unmarking here would let reads adopt the
+            // pre-reset graph in between.
+            if (files.resetMarkerExists()) {
+                val graphOk = runCatching { files.deleteGraph() }
+                    .getOrDefault(false)
+                val queryOk = runCatching { files.deleteQuery() }
+                    .getOrDefault(false)
+                val keyOk = runCatching { keyProvider.delete() }
+                    .getOrDefault(false)
+                if (graphOk && queryOk && keyOk) {
+                    files.deleteResetMarker()
+                }
             }
+            storesReplacing = true
+            snapshot = SearchPriorSnapshot.EMPTY
+            // IF-16: P3a memories/epoch too, no file
+            // deletes. Also bumps the shared restore
+            // generation the epoch half judges by.
+            LearnedReset.onStoresReplacing()
         }
-        storesReplacing = true
-        restoreGeneration += 1
-        snapshot = SearchPriorSnapshot.EMPTY
-        // IF-16: P3a memories/epoch too, no file deletes.
-        LearnedReset.onStoresReplacing()
     }
 
     override fun onStoresReplaced() {
         // IF-16: again after replacement, synchronously,
         // so a write planned during the window drops.
         LearnedReset.onStoresReplaced()
+        val generationAtReplaced =
+            LearnedReset.restoreGeneration
         executor.execute {
-            // Drop RAM and dirty state; the next sync
-            // with the restored config loads the restored
-            // graph or deletes it when the restored
-            // switches are off. Reloading here under the
-            // pre-restore flags could bootstrap/write a
-            // graph the restored config never asked for.
-            dropRamStores()
-            graphDeletionPending = true
-            queryDeletionPending = true
-            queryKeyUnavailable = false
-            graphBootstrapped = false
-            exclusionsReconciled = false
-            storesReplacing = false
+            synchronized(restoreLock) {
+                // A newer restore announced after this one
+                // finished (apply, then rollback): its
+                // replaced task clears the flag, not this
+                // stale one. Clearing here would open the
+                // window mid-restore.
+                if (generationAtReplaced !=
+                    LearnedReset.restoreGeneration
+                ) {
+                    return@synchronized
+                }
+                // Drop RAM and dirty state; the next sync
+                // with the restored config loads the
+                // restored graph or deletes it when the
+                // restored switches are off. Reloading
+                // here under the pre-restore flags could
+                // bootstrap/write a graph the restored
+                // config never asked for.
+                dropRamStores()
+                graphDeletionPending = true
+                queryDeletionPending = true
+                queryKeyUnavailable = false
+                graphBootstrapped = false
+                exclusionsReconciled = false
+                storesReplacing = false
+            }
         }
     }
 
@@ -781,7 +839,7 @@ internal class DikcizGraphWiring(
                 return@execute
             }
             if (!enabled || storesReplacing ||
-                resetPending || !flags.graphRecording
+                resetPending() || !flags.graphRecording
             ) {
                 return@execute
             }
@@ -821,7 +879,7 @@ internal class DikcizGraphWiring(
         executor.execute {
             lastNowMs = atMs
             if (!enabled || storesReplacing ||
-                resetPending || !flags.queryPrior
+                resetPending() || !flags.queryPrior
             ) {
                 return@execute
             }
@@ -850,7 +908,7 @@ internal class DikcizGraphWiring(
         executor.execute {
             lastNowMs = nowMs
             val result = if (!enabled || storesReplacing ||
-                resetPending || !flags.anyOn
+                resetPending() || !flags.anyOn
             ) {
                 SearchPriorSnapshot.EMPTY
             } else {
@@ -963,7 +1021,7 @@ internal class DikcizGraphWiring(
         keyByPackage: Map<String, String>,
         nowMs: Long,
     ): SurfaceGraphFollow? {
-        if (resetPending) {
+        if (resetPending()) {
             // F3: never adopt the pre-Reset graph, and do
             // not wait out a hung graph thread for it.
             return if (enabled && flags.graphSurfaces) {
@@ -980,7 +1038,7 @@ internal class DikcizGraphWiring(
                 lastNowMs = nowMs
                 result = if (!enabled || !flags.graphSurfaces) {
                     null
-                } else if (storesReplacing || resetPending) {
+                } else if (storesReplacing || resetPending()) {
                     zeroFollow(keyByPackage)
                 } else {
                     runCatching {
@@ -1088,37 +1146,43 @@ internal class DikcizGraphWiring(
         keys: Set<String>,
         nowMs: Long,
     ) {
-        // R-4: no file mutation in the restore window.
-        if (storesReplacing) return
-        val text = runCatching { files.readGraph() }
-            .getOrNull() ?: return
-        val engine = DikcizAppGraphEngine.fromSerialized(
-            text, nowMs, emptySet(),
-        )
-        val had = engine.nodeKeys().any { key ->
-            AppTargetKey.parse(key)?.isHiddenBy(keys) == true
+        synchronized(restoreLock) {
+            // R-4: no file mutation in the restore window.
+            if (storesReplacing) return
+            val text = runCatching { files.readGraph() }
+                .getOrNull() ?: return
+            val engine = DikcizAppGraphEngine.fromSerialized(
+                text, nowMs, emptySet(),
+            )
+            val had = engine.nodeKeys().any { key ->
+                AppTargetKey.parse(key)?.isHiddenBy(keys) == true
+            }
+            if (!had) return
+            engine.prune(keys)
+            engine.updateBlockedKeys(blocked)
+            runCatching {
+                files.writeGraph(engine.serialize(nowMs))
+            }.onFailure { log("graph prune write failed") }
+
         }
-        if (!had) return
-        engine.prune(keys)
-        engine.updateBlockedKeys(blocked)
-        runCatching {
-            files.writeGraph(engine.serialize(nowMs))
-        }.onFailure { log("graph prune write failed") }
     }
 
     private fun pruneQueryFileForLocked(
         keys: Set<String>,
         nowMs: Long,
     ) {
-        // R-4: no file mutation in the restore window.
-        if (storesReplacing) return
-        val text = runCatching { files.readQuery() }
-            .getOrNull() ?: return
-        val pruned = DikcizQueryPriorStore.pruneSerialized(
-            text, keys, nowMs,
-        ) ?: return
-        runCatching { files.writeQuery(pruned) }
-            .onFailure { log("query memory prune write failed") }
+        synchronized(restoreLock) {
+            // R-4: no file mutation in the restore window.
+            if (storesReplacing) return
+            val text = runCatching { files.readQuery() }
+                .getOrNull() ?: return
+            val pruned = DikcizQueryPriorStore.pruneSerialized(
+                text, keys, nowMs,
+            ) ?: return
+            runCatching { files.writeQuery(pruned) }
+                .onFailure { log("query memory prune write failed") }
+
+        }
     }
 
     /**
@@ -1130,69 +1194,118 @@ internal class DikcizGraphWiring(
      */
     fun clearAll(
         nowMs: Long,
+        expectedGeneration: Long =
+            LearnedReset.restoreGeneration,
         done: (ClearResult) -> Unit = {},
     ) {
-        // Synchronous mark + snapshot drop (F3), before
-        // the task can be delayed behind a hung thread.
-        resetPending = true
-        snapshot = SearchPriorSnapshot.EMPTY
-        // F3b: durable marker first, so process death
-        // before the clear task runs cannot resurrect
-        // the deleted graph/picks on next startup.
-        files.writeResetMarker()
-        val generationAtQueue = restoreGeneration
-        executor.execute {
-          try {
-            lastNowMs = nowMs
-            // R-4 + PL-0.6: a Reset queued before a
-            // restore must not delete the restored
-            // stores, even if the restore already
-            // finished (generation changed). Report
-            // not-cleared honestly; restore wins and
-            // the marker is dropped so a later startup
-            // cannot delete the restored graph either.
-            if (storesReplacing ||
-                generationAtQueue != restoreGeneration
+        // Queueing preamble under restoreLock, atomic
+        // against a restore announce: capture of the
+        // generation, the pending mark and the durable
+        // marker cannot straddle a restore start. A reset
+        // claimed before a restore threads its claim-time
+        // generation in, so a restore that started and
+        // finished before this call still supersedes it.
+        var seq = -1L
+        synchronized(restoreLock) {
+            // Generation alone decides here, not the flag:
+            // a reset claimed after a restore finished but
+            // before its queued RAM-drop task cleared the
+            // flag carries the current generation and its
+            // task queues behind that drop, so it must
+            // proceed. A clear queued mid-restore with the
+            // current generation is still superseded by
+            // the flag check in its task if it runs before
+            // the replaced task.
+            if (expectedGeneration ==
+                LearnedReset.restoreGeneration
             ) {
+                seq = ++latestClearSeq
+                pendingClearCount += 1
                 snapshot = SearchPriorSnapshot.EMPTY
-                files.deleteResetMarker()
-                log("reset skipped: restore superseded it")
-                done(ClearResult(false, false, false))
-                return@execute
+                // F3b: durable marker first, so process
+                // death before the clear task runs cannot
+                // resurrect the deleted graph/picks on
+                // next startup.
+                files.writeResetMarker()
             }
-            dropRamStores()
-            val graphOk = runCatching { files.deleteGraph() }
-                .getOrDefault(false)
-            val queryOk = runCatching { files.deleteQuery() }
-                .getOrDefault(false)
-            val keyOk = runCatching { keyProvider.delete() }
-                .getOrDefault(false)
-            graphDeletionPending = !graphOk
-            queryDeletionPending = !(queryOk && keyOk)
-            // No bootstrap resurrection after Reset: the
-            // next load waits for a switch toggle.
-            graphBootstrapped = true
-            if (enabled && !storesReplacing &&
-                flags.graphRecording
-            ) {
-                graph = DikcizAppGraphEngine().also {
-                    it.updateBlockedKeys(blocked)
+        }
+        if (seq < 0L) {
+            // Already superseded at queue time: no marker
+            // written, nothing marked pending, report
+            // not-cleared honestly; restore wins.
+            log("reset skipped: restore superseded it")
+            executor.execute {
+                done(ClearResult(false, false, false))
+            }
+            return
+        }
+        executor.execute {
+            var result = ClearResult(false, false, false)
+            try {
+                // Check-and-delete under restoreLock: a
+                // restore announce cannot slip between the
+                // generation check and the deletes, write
+                // restored stores, and have this task
+                // delete them.
+                synchronized(restoreLock) {
+                    lastNowMs = nowMs
+                    if (storesReplacing ||
+                        expectedGeneration !=
+                        LearnedReset.restoreGeneration
+                    ) {
+                        snapshot = SearchPriorSnapshot.EMPTY
+                        // Drop the marker only if it is
+                        // still this clear's: a newer clear
+                        // queued after the restore wrote
+                        // the same file for itself, and
+                        // deleting it would lose that
+                        // reset if the process then died.
+                        if (seq == latestClearSeq) {
+                            files.deleteResetMarker()
+                        }
+                        log("reset skipped: restore superseded it")
+                        return@synchronized
+                    }
+                    dropRamStores()
+                    val graphOk =
+                        runCatching { files.deleteGraph() }
+                            .getOrDefault(false)
+                    val queryOk =
+                        runCatching { files.deleteQuery() }
+                            .getOrDefault(false)
+                    val keyOk =
+                        runCatching { keyProvider.delete() }
+                            .getOrDefault(false)
+                    graphDeletionPending = !graphOk
+                    queryDeletionPending = !(queryOk && keyOk)
+                    // No bootstrap resurrection after
+                    // Reset: the next load waits for a
+                    // switch toggle.
+                    graphBootstrapped = true
+                    if (enabled && flags.graphRecording) {
+                        graph = DikcizAppGraphEngine().also {
+                            it.updateBlockedKeys(blocked)
+                        }
+                    }
+                    queryKeyUnavailable =
+                        !keyOk && flags.queryPrior
+                    snapshot = SearchPriorSnapshot.EMPTY
+                    if (enabled && flags.queryPrior && keyOk) {
+                        loadQuery(nowMs)
+                    }
+                    if (graphOk && queryOk && keyOk &&
+                        seq == latestClearSeq
+                    ) {
+                        files.deleteResetMarker()
+                    }
+                    result = ClearResult(graphOk, queryOk, keyOk)
+                }
+            } finally {
+                synchronized(restoreLock) {
+                    pendingClearCount -= 1
                 }
             }
-            queryKeyUnavailable = !keyOk && flags.queryPrior
-            snapshot = SearchPriorSnapshot.EMPTY
-            if (enabled && !storesReplacing &&
-                flags.queryPrior && keyOk
-            ) {
-                loadQuery(nowMs)
-            }
-            if (graphOk && queryOk && keyOk) {
-                files.deleteResetMarker()
-            }
-            done(ClearResult(graphOk, queryOk, keyOk))
-          } finally {
-            resetPending = false
-          }
+            done(result)
         }
     }
 
@@ -1233,40 +1346,43 @@ internal class DikcizGraphWiring(
     }
 
     private fun persist(nowMs: Long, force: Boolean = false) {
-        if (storesReplacing || resetPending || !enabled) return
-        if (!force && nowMs - lastWriteMs < WRITE_THROTTLE_MS) {
-            return
-        }
-        var wrote = false
-        if (graphDirty) {
-            val engine = graph
-            if (engine != null) {
-                val ok = runCatching {
-                    files.writeGraph(engine.serialize(nowMs))
-                }.isSuccess
-                if (ok) {
-                    graphDirty = false
-                    wrote = true
-                } else {
-                    log("graph write failed")
+        synchronized(restoreLock) {
+            if (storesReplacing || resetPending() || !enabled) return
+            if (!force && nowMs - lastWriteMs < WRITE_THROTTLE_MS) {
+                return
+            }
+            var wrote = false
+            if (graphDirty) {
+                val engine = graph
+                if (engine != null) {
+                    val ok = runCatching {
+                        files.writeGraph(engine.serialize(nowMs))
+                    }.isSuccess
+                    if (ok) {
+                        graphDirty = false
+                        wrote = true
+                    } else {
+                        log("graph write failed")
+                    }
                 }
             }
-        }
-        if (queryDirty) {
-            val store = queryStore
-            if (store != null) {
-                val ok = runCatching {
-                    files.writeQuery(store.serialize(nowMs))
-                }.isSuccess
-                if (ok) {
-                    queryDirty = false
-                    wrote = true
-                } else {
-                    log("query memory write failed")
+            if (queryDirty) {
+                val store = queryStore
+                if (store != null) {
+                    val ok = runCatching {
+                        files.writeQuery(store.serialize(nowMs))
+                    }.isSuccess
+                    if (ok) {
+                        queryDirty = false
+                        wrote = true
+                    } else {
+                        log("query memory write failed")
+                    }
                 }
             }
+            if (wrote) lastWriteMs = nowMs
+
         }
-        if (wrote) lastWriteMs = nowMs
     }
 
     companion object {
