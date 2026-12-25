@@ -383,7 +383,7 @@ internal class DikcizCategoriesWidgetView(context: Context) :
             imageTintList = android.content.res.ColorStateList
                 .valueOf(
                     org.fossify.home.dikciz.ui.UiTheme.current
-                        .onSurfaceMuted,
+                        .onSurface,
                 )
             contentDescription =
                 context.getString(R.string.dikciz_app_drawer_search_clear)

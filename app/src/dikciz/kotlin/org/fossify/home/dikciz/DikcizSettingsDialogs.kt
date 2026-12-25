@@ -1241,6 +1241,9 @@ internal fun DikcizHomeActivity.createSettingsNavRow(
             R.drawable.dikciz_icon_chevron,
             NO_DRAWABLE,
         )
+        compoundDrawableTintList = android.content.res.ColorStateList.valueOf(
+            org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted,
+        )
         setPadding(
             densityPixels(PANEL_ROUTE_HORIZONTAL_PADDING_DP),
             densityPixels(SETTINGS_NAV_ROW_VERTICAL_PADDING_DP),

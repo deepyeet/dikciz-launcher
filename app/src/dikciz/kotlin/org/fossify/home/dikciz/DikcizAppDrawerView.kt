@@ -28,6 +28,7 @@ import androidx.core.view.ViewCompat
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import org.fossify.home.R
+import org.fossify.home.dikciz.ui.UiPalette
 import org.fossify.home.dikciz.ui.uiEmptyStateDrawable
 import org.fossify.home.dikciz.ui.uiIconButtonDrawable
 import org.fossify.home.dikciz.ui.uiRowFeedbackDrawable
@@ -152,6 +153,13 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         SearchPriorSnapshot.EMPTY
 
     /**
+     * Role colours of the parts built once. The view is inflated
+     * with the layout, before the host installs the owner's
+     * palette, so [applyPalette] paints them again from it.
+     */
+    private val paletteStyles = mutableListOf<(UiPalette) -> Unit>()
+
+    /**
      * Zero-query predictive row (0.55.0): frecency/transition
      * suggestions above the alphabetical list, visible only
      * while the query is blank. The list itself never
@@ -162,7 +170,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
      */
     val suggestionStrip = DikcizSuggestionStripView(context).apply {
         id = R.id.dikciz_drawer_suggestions
-    }
+    }.styled { recolorText(it.onSurface) }
 
     var suggestionEntries: List<DikcizSuggestionStripView.Entry> =
         emptyList()
@@ -204,27 +212,27 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         isClickable = true
         isFocusableInTouchMode = true
         ViewCompat.setAccessibilityPaneTitle(this, context.getString(R.string.dikciz_app_drawer_title))
-        setBackgroundColor(org.fossify.home.dikciz.ui.UiTheme.current.background)
+        styled { setBackgroundColor(it.background) }
         visibility = View.GONE
 
         val title = TextView(context).apply {
-            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
             setTypeface(typeface, Typeface.BOLD)
             text = context.getString(R.string.dikciz_app_drawer_title)
             textSize = TITLE_TEXT_SIZE_SP
-        }
+        }.styled { setTextColor(it.onSurface) }
         countView = TextView(context).apply {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             setSingleLine()
-            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
             textSize = COUNT_TEXT_SIZE_SP
-        }
+        }.styled { setTextColor(it.onSurfaceMuted) }
         val titleColumn = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             addView(title)
             addView(countView)
         }
-        closeButton = iconButton(R.drawable.dikciz_icon_close).apply {
+        closeButton = iconButton(R.drawable.dikciz_icon_close).styled {
+            applyIconRoles(it)
+        }.apply {
             contentDescription = context.getString(R.string.dikciz_app_drawer_close)
             setOnClickListener { onCloseRequested?.invoke() }
         }
@@ -266,10 +274,8 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                     false
                 }
             }
-            setHintTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
             setPadding(NO_SIZE, NO_SIZE, NO_SIZE, NO_SIZE)
             setSingleLine()
-            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
             textSize = SEARCH_TEXT_SIZE_SP
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(
@@ -290,14 +296,18 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
 
                 override fun afterTextChanged(value: Editable?) = Unit
             })
+        }.styled {
+            setHintTextColor(it.onSurfaceMuted)
+            setTextColor(it.onSurface)
         }
-        clearSearchButton = iconButton(R.drawable.dikciz_icon_clear).apply {
+        clearSearchButton = iconButton(R.drawable.dikciz_icon_clear).styled {
+            applyIconRoles(it)
+        }.apply {
             contentDescription = context.getString(R.string.dikciz_app_drawer_search_clear)
             visibility = View.GONE
             setOnClickListener { searchInput.setText(EMPTY_QUERY) }
         }
         val searchField = LinearLayout(context).apply {
-            background = uiSearchFieldDrawable()
             gravity = Gravity.CENTER_VERTICAL
             orientation = LinearLayout.HORIZONTAL
             setPadding(
@@ -310,11 +320,9 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 ImageView(context).apply {
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     setImageDrawable(context.getDrawable(R.drawable.dikciz_icon_search))
-                    imageTintList =
-                        android.content.res.ColorStateList.valueOf(
-                            org.fossify.home.dikciz.ui.UiTheme
-                                .current.onSurfaceMuted,
-                        )
+                }.styled {
+                    imageTintList = android.content.res.ColorStateList
+                        .valueOf(it.onSurfaceMuted)
                 },
                 LinearLayout.LayoutParams(
                     densityPixels(SEARCH_ICON_SIZE_DP),
@@ -339,18 +347,16 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                     densityPixels(SEARCH_CLEAR_SIZE_DP),
                 ),
             )
-        }
+        }.styled { background = uiSearchFieldDrawable() }
 
         emptyStateView = TextView(context).apply {
             contentDescription = context.getString(R.string.dikciz_app_drawer_empty)
             gravity = Gravity.CENTER
-            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
             setTypeface(typeface, Typeface.BOLD)
             text = context.getString(R.string.dikciz_app_drawer_empty)
             textSize = EMPTY_TITLE_TEXT_SIZE_SP
-        }
+        }.styled { setTextColor(it.onSurface) }
         emptyState = LinearLayout(context).apply {
-            background = uiEmptyStateDrawable()
             gravity = Gravity.CENTER
             orientation = LinearLayout.VERTICAL
             setPadding(
@@ -364,16 +370,15 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             addView(
                 TextView(context).apply {
                     gravity = Gravity.CENTER
-                    setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
                     text = context.getString(R.string.dikciz_app_drawer_empty_hint)
                     textSize = EMPTY_HINT_TEXT_SIZE_SP
-                },
+                }.styled { setTextColor(it.onSurfaceMuted) },
                 LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                 ).apply { topMargin = densityPixels(EMPTY_HINT_GAP_DP) },
             )
-        }
+        }.styled { background = uiEmptyStateDrawable() }
 
         appList = ListView(context).apply {
             divider = null
@@ -472,9 +477,6 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                 TextView(context).apply {
                     text = label
                     contentDescription = "Search scope $label"
-                    setTextColor(
-                        org.fossify.home.dikciz.ui.UiTheme.current.onSurface,
-                    )
                     textSize = COUNT_TEXT_SIZE_SP
                     setPadding(
                         densityPixels(10), densityPixels(6),
@@ -483,7 +485,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
                     isClickable = true
                     isFocusable = true
                     setOnClickListener { applyScopePrefix(prefix) }
-                },
+                }.styled { setTextColor(it.onSurface) },
             )
         }
         return android.widget.HorizontalScrollView(context).apply {
@@ -904,16 +906,34 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
         super.onDetachedFromWindow()
     }
 
+    /** Paints [this] from the palette now and on every [applyPalette]. */
+    private fun <T : View> T.styled(style: T.(UiPalette) -> Unit): T {
+        style(org.fossify.home.dikciz.ui.UiTheme.current)
+        paletteStyles.add { palette -> style(palette) }
+        return this
+    }
+
+    /**
+     * Repaint after the host installs a palette. Rows and their
+     * overflow buttons are rebuilt rather than repainted.
+     */
+    fun applyPalette() {
+        val palette = org.fossify.home.dikciz.ui.UiTheme.current
+        paletteStyles.forEach { style -> style(palette) }
+        appList.adapter = adapter
+    }
+
+    private fun ImageButton.applyIconRoles(palette: UiPalette) {
+        background = uiIconButtonDrawable()
+        imageTintList =
+            android.content.res.ColorStateList.valueOf(palette.onSurface)
+    }
+
     private fun iconButton(iconResourceID: Int): ImageButton {
         return ImageButton(context).apply {
-            background = uiIconButtonDrawable()
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             setImageDrawable(context.getDrawable(iconResourceID))
-            imageTintList = android.content.res.ColorStateList
-                .valueOf(
-                    org.fossify.home.dikciz.ui.UiTheme.current
-                        .onSurface,
-                )
+            applyIconRoles(org.fossify.home.dikciz.ui.UiTheme.current)
             setPadding(
                 densityPixels(ICON_BUTTON_PADDING_DP),
                 densityPixels(ICON_BUTTON_PADDING_DP),
@@ -994,8 +1014,16 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
             val overflow = row.getChildAt(ROW_OVERFLOW_INDEX) as ImageButton
             val label = labels.getChildAt(LABEL_TITLE_INDEX) as TextView
             val packageLabel = labels.getChildAt(LABEL_PACKAGE_INDEX) as TextView
+            // Tinted on the drawable: the view is recycled for app icons.
             icon.setImageDrawable(
-                context.getDrawable(R.drawable.dikciz_icon_search),
+                context.getDrawable(R.drawable.dikciz_icon_search)
+                    ?.mutate()
+                    ?.apply {
+                        setTint(
+                            org.fossify.home.dikciz.ui.UiTheme.current
+                                .onSurfaceMuted,
+                        )
+                    },
             )
             label.text = result.title
             packageLabel.text = result.subtitle

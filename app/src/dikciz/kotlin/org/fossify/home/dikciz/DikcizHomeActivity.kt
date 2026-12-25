@@ -4797,6 +4797,8 @@ class DikcizHomeActivity : Activity() {
             reduceMotion = appearance.reduceMotion,
             hapticsEnabled = appearance.haptics,
         )
+        // The app list was inflated with the layout, before this.
+        if (::appDrawer.isInitialized) appDrawer.applyPalette()
     }
 
     private fun resolveActiveTheme(configuration: HomeConfiguration): DikcizTheme? {

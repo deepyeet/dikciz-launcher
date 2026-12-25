@@ -6,11 +6,13 @@ import android.graphics.drawable.Drawable
 import android.util.AttributeSet
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.ViewCompat
+import androidx.core.view.children
 import org.fossify.home.R
 import org.fossify.home.dikciz.ui.uiRowFeedbackDrawable
 
@@ -74,11 +76,25 @@ internal class DikcizSuggestionStripView @JvmOverloads constructor(
         private set
 
     /**
-     * Rendered label/why colour (B1). The drawer strip
-     * keeps the default: the drawer surface is fixed dark.
-     * A themed host sets the effective style text colour.
+     * Rendered label/why colour (B1). The drawer passes the
+     * palette's onSurface through [recolorText]; a themed host
+     * sets the effective style text colour.
      */
     var textColorArgb: Int = DikcizRenderedText.WHITE_ARGB
+
+    /** Set [textColorArgb] and repaint cells already built. */
+    fun recolorText(argb: Int) {
+        textColorArgb = argb
+        buttons.filterIsInstance<ViewGroup>().forEach { cell ->
+            cell.children.filterIsInstance<TextView>().forEach { text ->
+                text.setTextColor(argb)
+                text.setShadowLayer(
+                    4f, 0f, 1f,
+                    DikcizRenderedText.shadowArgb(argb),
+                )
+            }
+        }
+    }
 
     private val row = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
