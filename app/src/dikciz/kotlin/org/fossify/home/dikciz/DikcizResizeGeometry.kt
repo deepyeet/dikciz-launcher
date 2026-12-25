@@ -46,6 +46,30 @@ internal enum class DikcizResizeFillAxis {
     Height,
 }
 
+/**
+ * Pure resize rules for one widget (PL-6.4): min/max spans, allowed
+ * resize axes, and placement lattice steps (for app icons & folders so
+ * columns stay in line). No Android types.
+ */
+internal data class WidgetResizeConstraints(
+    val minColumnSpan: Int = DikcizGridRectangle.MINIMUM_SPAN,
+    val minRowSpan: Int = DikcizGridRectangle.MINIMUM_SPAN,
+    val maxColumnSpan: Int = Int.MAX_VALUE,
+    val maxRowSpan: Int = Int.MAX_VALUE,
+    val allowHorizontal: Boolean = true,
+    val allowVertical: Boolean = true,
+    val columnStep: Int = 1,
+    val rowStep: Int = 1,
+) {
+    val isResizable: Boolean get() = allowHorizontal || allowVertical
+}
+
+/** Outside placement for the width and height fill buttons (PL-6.4). */
+internal data class ResizeFillButtonRects(
+    val widthButton: DpRect,
+    val heightButton: DpRect,
+)
+
 internal object DikcizResizeGeometry {
 
     /**
@@ -262,15 +286,301 @@ internal object DikcizResizeGeometry {
         current: DikcizGridRectangle,
         axis: DikcizResizeFillAxis,
         grid: DikcizNativeGrid,
+    ): DikcizGridRectangle = filledCell(current, axis, grid, WidgetResizeConstraints())
+
+    /**
+     * Fill width/height honouring [constraints] (PL-6.4): respects allowed
+     * axes, max span, and app/folder lattice column steps.
+     */
+    fun filledCell(
+        current: DikcizGridRectangle,
+        axis: DikcizResizeFillAxis,
+        grid: DikcizNativeGrid,
+        constraints: WidgetResizeConstraints,
     ): DikcizGridRectangle = when (axis) {
-        DikcizResizeFillAxis.Width -> current.copy(
-            column = 0,
-            columnSpan = grid.columns,
+        DikcizResizeFillAxis.Width -> {
+            if (!constraints.allowHorizontal) {
+                current
+            } else {
+                val step = constraints.columnStep.coerceAtLeast(1)
+                val maxSpan = minOf(grid.columns, constraints.maxColumnSpan)
+                    .let { (it / step) * step }
+                    .coerceAtLeast(constraints.minColumnSpan.coerceAtMost(grid.columns))
+                val column = if (maxSpan >= grid.columns) {
+                    0
+                } else {
+                    current.column.coerceIn(0, grid.columns - maxSpan)
+                        .let { (it / step) * step }
+                }
+                current.copy(column = column, columnSpan = maxSpan)
+            }
+        }
+        DikcizResizeFillAxis.Height -> {
+            if (!constraints.allowVertical) {
+                current
+            } else {
+                val step = constraints.rowStep.coerceAtLeast(1)
+                val maxSpan = minOf(grid.rows, constraints.maxRowSpan)
+                    .let { (it / step) * step }
+                    .coerceAtLeast(constraints.minRowSpan.coerceAtMost(grid.rows))
+                val row = if (maxSpan >= grid.rows) {
+                    0
+                } else {
+                    current.row.coerceIn(0, grid.rows - maxSpan)
+                        .let { (it / step) * step }
+                }
+                current.copy(row = row, rowSpan = maxSpan)
+            }
+        }
+    }
+
+    /**
+     * Constraints for an app tile or folder (PL-6.4): resizes ONLY in
+     * placement column steps so columns stay in line (e.g. step 2 on an
+     * 8-column grid -> spans 2, 4, 6, 8 at even columns).
+     */
+    fun constraintsForAppOrFolder(
+        grid: DikcizNativeGrid,
+    ): WidgetResizeConstraints {
+        val appSpan = DikcizWidgetSpans.app(grid)
+        val colStep = appSpan.columnSpan.coerceAtLeast(1)
+        val rowStep = appSpan.rowSpan.coerceAtLeast(1)
+        return WidgetResizeConstraints(
+            minColumnSpan = colStep.coerceAtMost(grid.columns),
+            minRowSpan = rowStep.coerceAtMost(grid.rows),
+            maxColumnSpan = (grid.columns / colStep) * colStep,
+            maxRowSpan = (grid.rows / rowStep) * rowStep,
+            allowHorizontal = true,
+            allowVertical = true,
+            columnStep = colStep,
+            rowStep = rowStep,
         )
-        DikcizResizeFillAxis.Height -> current.copy(
-            row = 0,
-            rowSpan = grid.rows,
+    }
+
+    /**
+     * Constraints from Android AppWidgetProviderInfo resize metadata (PL-6.4):
+     * [resizeMode] uses Android bit flags (1 = horizontal, 2 = vertical, 3 = both, 0 = none).
+     */
+    fun constraintsForProviderWidget(
+        resizeMode: Int,
+        minResizeWidthDp: Int,
+        minResizeHeightDp: Int,
+        maxResizeWidthDp: Int,
+        maxResizeHeightDp: Int,
+        cellWidthDp: Float,
+        cellHeightDp: Float,
+        grid: DikcizNativeGrid,
+    ): WidgetResizeConstraints {
+        val allowH = (resizeMode and RESIZE_MODE_HORIZONTAL) != 0
+        val allowV = (resizeMode and RESIZE_MODE_VERTICAL) != 0
+        val safeCellW = cellWidthDp.takeIf { it.isFinite() && it > 0f } ?: 48f
+        val safeCellH = cellHeightDp.takeIf { it.isFinite() && it > 0f } ?: 48f
+        val minCols = if (minResizeWidthDp > 0) {
+            kotlin.math.ceil(minResizeWidthDp / safeCellW).toInt()
+                .coerceIn(MINIMUM_SPAN, grid.columns)
+        } else {
+            MINIMUM_SPAN
+        }
+        val minRows = if (minResizeHeightDp > 0) {
+            kotlin.math.ceil(minResizeHeightDp / safeCellH).toInt()
+                .coerceIn(MINIMUM_SPAN, grid.rows)
+        } else {
+            MINIMUM_SPAN
+        }
+        val maxCols = if (maxResizeWidthDp > 0) {
+            kotlin.math.floor(maxResizeWidthDp / safeCellW).toInt()
+                .coerceIn(minCols, grid.columns)
+        } else {
+            grid.columns
+        }
+        val maxRows = if (maxResizeHeightDp > 0) {
+            kotlin.math.floor(maxResizeHeightDp / safeCellH).toInt()
+                .coerceIn(minRows, grid.rows)
+        } else {
+            grid.rows
+        }
+        return WidgetResizeConstraints(
+            minColumnSpan = minCols,
+            minRowSpan = minRows,
+            maxColumnSpan = maxCols,
+            maxRowSpan = maxRows,
+            allowHorizontal = allowH,
+            allowVertical = allowV,
         )
+    }
+
+    /** Which resize handles are active for [constraints]. */
+    fun allowedHandles(
+        constraints: WidgetResizeConstraints,
+    ): Set<WidgetResizeHandle> = when {
+        constraints.allowHorizontal && constraints.allowVertical ->
+            WidgetResizeHandle.entries.toSet()
+        constraints.allowHorizontal ->
+            setOf(WidgetResizeHandle.Left, WidgetResizeHandle.Right)
+        constraints.allowVertical ->
+            setOf(WidgetResizeHandle.Top, WidgetResizeHandle.Bottom)
+        else -> emptySet()
+    }
+
+    /** Handles filtered by [allowedHandles], for hit-testing only active handles. */
+    fun handleAt(
+        frame: DpRect,
+        xDp: Float,
+        yDp: Float,
+        tuning: GestureTuning,
+        allowed: Set<WidgetResizeHandle>,
+    ): WidgetResizeHandle? = handleAt(frame, xDp, yDp, tuning)?.takeIf { it in allowed }
+
+    /** Exact `"3 × 2"` size badge text (PL-6.4). */
+    fun sizeLabel(cell: DikcizGridRectangle): String =
+        "${cell.columnSpan} × ${cell.rowSpan}"
+
+    /**
+     * Resizes [initial] by ([deltaColumns], [deltaRows]) while enforcing
+     * [constraints] (allowed directions, min/max spans, and placement steps).
+     */
+    fun resizedCell(
+        initial: DikcizGridRectangle,
+        handle: WidgetResizeHandle,
+        deltaColumns: Int,
+        deltaRows: Int,
+        grid: DikcizNativeGrid,
+        constraints: WidgetResizeConstraints,
+    ): DikcizGridRectangle {
+        val colStep = constraints.columnStep.coerceAtLeast(1)
+        val rowStep = constraints.rowStep.coerceAtLeast(1)
+        val minCols = constraints.minColumnSpan.coerceIn(MINIMUM_SPAN, grid.columns)
+        val maxCols = constraints.maxColumnSpan.coerceIn(minCols, grid.columns)
+        val minRows = constraints.minRowSpan.coerceIn(MINIMUM_SPAN, grid.rows)
+        val maxRows = constraints.maxRowSpan.coerceIn(minRows, grid.rows)
+
+        var column = initial.column
+        var endColumn = initial.endColumn
+        if (constraints.allowHorizontal) {
+            val snappedDeltaX = roundToStep(deltaColumns, colStep)
+            when (handle.horizontalDirection) {
+                ResizeDirection.Negative -> {
+                    column = (initial.column + snappedDeltaX)
+                        .coerceIn(0, (endColumn - minCols).coerceAtLeast(0))
+                    column = snapDownToStep(column, colStep)
+                    val span = (endColumn - column).coerceIn(minCols, maxCols)
+                    column = (endColumn - snapToStepSpan(span, colStep, minCols, maxCols))
+                        .coerceIn(0, grid.columns - minCols)
+                }
+                ResizeDirection.Positive -> {
+                    endColumn = (initial.endColumn + snappedDeltaX)
+                        .coerceIn(column + minCols, grid.columns)
+                    val span = (endColumn - column).coerceIn(minCols, maxCols)
+                    endColumn = (column + snapToStepSpan(span, colStep, minCols, maxCols))
+                        .coerceIn(column + minCols, grid.columns)
+                }
+                ResizeDirection.None -> Unit
+            }
+        }
+
+        var row = initial.row
+        var endRow = initial.endRow
+        if (constraints.allowVertical) {
+            val snappedDeltaY = roundToStep(deltaRows, rowStep)
+            when (handle.verticalDirection) {
+                ResizeDirection.Negative -> {
+                    row = (initial.row + snappedDeltaY)
+                        .coerceIn(0, (endRow - minRows).coerceAtLeast(0))
+                    row = snapDownToStep(row, rowStep)
+                    val span = (endRow - row).coerceIn(minRows, maxRows)
+                    row = (endRow - snapToStepSpan(span, rowStep, minRows, maxRows))
+                        .coerceIn(0, grid.rows - minRows)
+                }
+                ResizeDirection.Positive -> {
+                    endRow = (initial.endRow + snappedDeltaY)
+                        .coerceIn(row + minRows, grid.rows)
+                    val span = (endRow - row).coerceIn(minRows, maxRows)
+                    endRow = (row + snapToStepSpan(span, rowStep, minRows, maxRows))
+                        .coerceIn(row + minRows, grid.rows)
+                }
+                ResizeDirection.None -> Unit
+            }
+        }
+
+        return DikcizGridRectangle(
+            column = column,
+            row = row,
+            columnSpan = (endColumn - column).coerceIn(MINIMUM_SPAN, grid.columns - column),
+            rowSpan = (endRow - row).coerceIn(MINIMUM_SPAN, grid.rows - row),
+        )
+    }
+
+    /**
+     * Computes the next candidate rectangle from a live pointer cell during a
+     * handle drag, honouring [constraints] (PL-6.4).
+     */
+    fun resizedCellFromPointer(
+        current: DikcizGridRectangle,
+        handle: WidgetResizeHandle,
+        pointerColumn: Int,
+        pointerRow: Int,
+        grid: DikcizNativeGrid,
+        constraints: WidgetResizeConstraints,
+    ): DikcizGridRectangle {
+        val deltaCols = when (handle.horizontalDirection) {
+            ResizeDirection.Negative -> pointerColumn - current.column
+            ResizeDirection.Positive -> (pointerColumn + 1) - current.endColumn
+            ResizeDirection.None -> 0
+        }
+        val deltaRows = when (handle.verticalDirection) {
+            ResizeDirection.Negative -> pointerRow - current.row
+            ResizeDirection.Positive -> (pointerRow + 1) - current.endRow
+            ResizeDirection.None -> 0
+        }
+        return resizedCell(current, handle, deltaCols, deltaRows, grid, constraints)
+    }
+
+    /**
+     * Places the two fill buttons (Width, Height) OUTSIDE [frame] so they
+     * never cover widget content or handles (PL-6.4). Prefers the side with
+     * space outside the frame (below or above for side-by-side pair), staying
+     * strictly inside [screen].
+     */
+    fun fillButtonRects(
+        frame: DpRect,
+        screen: DpRect,
+        buttonSizeDp: Float = HANDLE_TARGET_DP,
+        gapDp: Float = FILL_BUTTON_GAP_DP,
+    ): ResizeFillButtonRects {
+        val pairWidth = buttonSizeDp * 2f + gapDp
+        val left = (frame.centerX - pairWidth / 2f).coerceIn(
+            screen.left + gapDp,
+            maxOf(screen.left + gapDp, screen.right - pairWidth - gapDp),
+        )
+        val belowTop = frame.bottom + gapDp
+        val aboveTop = frame.top - gapDp - buttonSizeDp
+        val top = when {
+            belowTop + buttonSizeDp <= screen.bottom -> belowTop
+            aboveTop >= screen.top -> aboveTop
+            else -> (screen.bottom - buttonSizeDp - gapDp).coerceAtLeast(screen.top)
+        }
+        val widthRect = DpRect(left, top, left + buttonSizeDp, top + buttonSizeDp)
+        val heightRect = DpRect(
+            left + buttonSizeDp + gapDp,
+            top,
+            left + pairWidth,
+            top + buttonSizeDp,
+        )
+        return ResizeFillButtonRects(widthRect, heightRect)
+    }
+
+    private fun roundToStep(delta: Int, step: Int): Int {
+        if (step <= 1) return delta
+        return kotlin.math.round(delta.toDouble() / step).toInt() * step
+    }
+
+    private fun snapDownToStep(value: Int, step: Int): Int =
+        if (step <= 1) value else (value / step) * step
+
+    private fun snapToStepSpan(span: Int, step: Int, minSpan: Int, maxSpan: Int): Int {
+        if (step <= 1) return span.coerceIn(minSpan, maxSpan)
+        val snapped = ((span + step / 2) / step) * step
+        return snapped.coerceIn(minSpan, maxSpan)
     }
 
     private fun targetSize(
@@ -284,4 +594,8 @@ internal object DikcizResizeGeometry {
 
     private const val HANDLES_PER_SIDE = 3f
     private const val MINIMUM_SPAN = DikcizGridRectangle.MINIMUM_SPAN
+    private const val HANDLE_TARGET_DP = HomeInteractionController.HANDLE_TARGET_DP
+    private const val FILL_BUTTON_GAP_DP = 8f
+    private const val RESIZE_MODE_HORIZONTAL = 1
+    private const val RESIZE_MODE_VERTICAL = 2
 }

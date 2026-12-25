@@ -23,6 +23,7 @@ class HoldMenuModelTest {
                 HoldMenuAction.AddApps,
                 HoldMenuAction.MoreActions,
             ) to listOf(
+                HoldMenuAction.Resize,
                 HoldMenuAction.SortByUse,
                 HoldMenuAction.TakeAllOut,
                 HoldMenuAction.Remove,

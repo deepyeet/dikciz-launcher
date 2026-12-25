@@ -404,7 +404,6 @@ internal fun DikcizHomeActivity.showWidgetEditActions(requestedWidget: HomeWidge
     clearPendingWidgetMove()
     dismissWidgetEditActions()
     beginWidgetResize(widget, widgetView)
-    showResizeFrameOverlay(widget, widgetView)
     val actionsView = LinearLayout(this).apply {
         gravity = Gravity.CENTER
         orientation = LinearLayout.HORIZONTAL
@@ -471,206 +470,177 @@ internal fun DikcizHomeActivity.showHtmlWidgetActions(pageID: String, widgetID: 
     showWidgetEditActions(widget, frame)
 }
 
-internal fun DikcizHomeActivity.showAppGroupContents(widget: AppGroupHomeWidget) {
+internal fun DikcizHomeActivity.showAppGroupContents(
+    widget: AppGroupHomeWidget,
+    startRenaming: Boolean = false,
+) {
     val configuration = homeConfiguration ?: return
     val page = configuration.selectedPage() ?: return
     val semanticID = appGroupSemanticID(widget.id)
-    val tile = cachedPageAutomationViews[page.id]?.get(semanticID) as? AppGroupTile ?: return
-    // Hidden members leave the group dialog like the preview;
-    // showing them here leaked them to snapshot/screenshot
-    // actors and contradicted the preview count.
-    val hidden = hiddenPackages()
-    val visibleMembers = tile.applications.filter {
-        it.component.packageName !in hidden
+    val tile = cachedPageAutomationViews[page.id]?.get(semanticID) as? AppGroupTile
+    val host = overlayHostOrNull() ?: return
+    val canEdit = !(page.locked || widget.locked || isSafeMode)
+    var currentGroup = widget
+    var entry: org.fossify.home.dikciz.ui.overlay.UiOverlayHost.Entry? = null
+    fun dismissFolder(animate: Boolean = true) {
+        entry?.let { host.dismiss(it, animate = animate) }
+        entry = null
     }
-    // Group internal order (0.71.0): auto-sort pins,
-    // frecency + prediction, hysteresis-stable; same
-    // order as the tile preview.
-    val applications = orderedGroupMembers(widget, visibleMembers)
-    val visibleArea = Rect().also(pageCanvasHost::getWindowVisibleDisplayFrame)
-    val margin = densityPixels(APP_GROUP_PANEL_MARGIN_DP)
-    visibleArea.inset(margin, margin)
-    if (visibleArea.isEmpty) return
-    val memberSpace = densityPixels(
-        appGroupMemberSizeDp(widget) + 2 * APP_GROUP_MEMBER_GAP_DP,
-    )
-    val maxColumns = ((visibleArea.width() - 2 * standardPadding()) / memberSpace).coerceAtLeast(1)
-    // Unified options.columns overrides the square-ish
-    // auto layout, still bounded by the visible width.
-    val columns = (widget.columns
-        ?: ceil(sqrt(applications.size.toDouble())).toInt())
-        .coerceIn(1, maxColumns)
-    val desiredWidth = (columns * memberSpace + 2 * standardPadding())
-        .coerceAtLeast(densityPixels(APP_GROUP_PANEL_MINIMUM_WIDTH_DP))
-        .coerceAtMost(visibleArea.width())
-    lateinit var dialog: AlertDialog
-    val canDragMember = !(page.locked || widget.locked || isSafeMode)
-    val folderWindow: (() -> android.view.Window?)? =
-        if (canDragMember) {
-            { dialog.window }
-        } else {
-            null
+    lateinit var panel: org.fossify.home.dikciz.folders.FolderPanelView
+    fun rebindMembers() {
+        val latestPage = homeConfiguration?.pages?.firstOrNull { it.id == page.id } ?: page
+        val latest = latestPage.findWidget(currentGroup.id) as? AppGroupHomeWidget ?: currentGroup
+        currentGroup = latest
+        val hidden = hiddenPackages()
+        val resolved = resolveAppGroupMembers(latest.components)
+            .filter { it.component.packageName !in hidden }
+        val ordered = orderedGroupMembers(latest, resolved)
+        val iconPx = densityPixels(org.fossify.home.dikciz.ui.UiSize.ICON_STANDARD_DP)
+        val entries = ordered.map { app ->
+            val icon = appIconCache.icon(app.targetKey(), iconPx)
+                ?: appIconCache.packageIcon(app.component.packageName, iconPx)
+                ?: checkNotNull(getDrawable(android.R.drawable.sym_def_app_icon))
+            org.fossify.home.dikciz.folders.FolderPanelView.MemberEntry(
+                app = app,
+                component = app.component.flattenToShortString(),
+                icon = icon,
+                showLabel = latest.showLabels,
+            )
         }
-    val contents = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER_HORIZONTAL
-        setPadding(standardPadding(), standardPadding(), standardPadding(), standardPadding())
-        if (applications.isEmpty()) {
-            addView(createPanelSubtitle(getString(R.string.dikciz_app_group_unavailable)))
-            return@apply
+        automationViews.keys.removeAll {
+            it.startsWith("$semanticID$SEMANTIC_APP_GROUP_MEMBER_SEPARATOR")
         }
-        applications.chunked(columns).forEach { row ->
-            addView(LinearLayout(this@showAppGroupContents).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                row.forEach { application ->
-                    addView(
-                        createAppGroupMember(page.id, widget, application, folderWindow) {
-                            dialog.dismiss()
+        val columns = (latest.columns
+            ?: org.fossify.home.dikciz.folders.FolderPanelView.DEFAULT_COLUMNS)
+            .coerceIn(1, org.fossify.home.dikciz.folders.FolderPanelView.MAX_COLUMNS)
+        panel.bindMembers(
+            members = entries,
+            columns = columns,
+            onTap = { item ->
+                dismissFolder(animate = false)
+                launchExplicitComponent(item.app.component)
+            },
+            onBindMemberView = { index, item, memberView ->
+                fun openMemberMenu() {
+                    showAppMenu(
+                        item.app,
+                        AppSurface.GROUP_MEMBER,
+                        anchorView = memberView,
+                        fingerDown = true,
+                        pageId = page.id,
+                        widgetId = latest.id,
+                        isWidgetLocked = !canEdit,
+                        onEdit = {
+                            dismissFolder(animate = false)
+                            showEditAppGroupDialog(latest)
+                        },
+                        onRemove = {
+                            val stored = latest.components.firstOrNull {
+                                ComponentName.unflattenFromString(it) == item.app.component
+                            }
+                            stored?.let {
+                                dismissFolder(animate = false)
+                                confirmAppGroupMemberRemoval(latest, item.app.label, it)
+                            }
+                        },
+                        onMoveToPage = {
+                            dismissFolder(animate = false)
+                            moveAppGroupMemberToPage(
+                                page.id, latest.id, item.app, cell = null,
+                            )
                         },
                     )
                 }
-            })
-        }
-    }
-    dialog = panelDialogBuilder()
-        .setTitle(widget.title)
-        .setView(DikcizGroupPanelScrollView(this).apply { addView(contents) })
-        .setNegativeButton(R.string.dikciz_dialog_close, null)
-        .setPositiveButton(R.string.dikciz_widget_edit) { _, _ -> showEditAppGroupDialog(widget) }
-        .create()
-    dialog.window?.setWindowAnimations(0)
-    dialog.setCanceledOnTouchOutside(true)
-    showActiveDialog(
-        dialog,
-        onShown = {
-            positionAppGroupPanel(dialog, tile, visibleArea, desiredWidth)
-            registerAutomationView(semanticID, contents)
-        },
-        onDismiss = {
-            if (dragState.externalDrag?.sourceGroupId == widget.id) {
-                cancelExternalDrag()
-            }
-            automationViews.keys.removeAll { it.startsWith("$semanticID$SEMANTIC_APP_GROUP_MEMBER_SEPARATOR") }
-            if (automationViews[semanticID] === contents) registerAutomationView(semanticID, tile)
-        },
-    )
-}
-
-internal fun DikcizHomeActivity.createAppGroupMember(
-    pageID: String,
-    widget: AppGroupHomeWidget,
-    application: DikcizLaunchableApp,
-    folderWindow: (() -> android.view.Window?)?,
-    onSelected: () -> Unit,
-): View {
-    val component = application.component.flattenToShortString()
-    val iconCapDp = widget.iconSizeDp ?: DikcizHomeActivity.APP_SHORTCUT_ICON_MAXIMUM_DP
-    val icon = appIconCache.icon(
-        application.targetKey(),
-        densityPixels(iconCapDp),
-    ) ?: appIconCache.packageIcon(
-        application.component.packageName,
-        densityPixels(iconCapDp),
-    ) ?: checkNotNull(getDrawable(android.R.drawable.sym_def_app_icon))
-    return DikcizAppShortcutTileView(
-        this,
-        densityPixels(DikcizHomeActivity.APP_SHORTCUT_ICON_LABEL_GAP_DP),
-        densityPixels(iconCapDp),
-        standardLabelHeightPixels = tileLabelReservePixels(),
-    ).apply {
-        layoutParams = LinearLayout.LayoutParams(
-            densityPixels(appGroupMemberSizeDp(widget)),
-            densityPixels(appGroupMemberSizeDp(widget)),
-        ).apply {
-            marginStart = densityPixels(DikcizHomeActivity.APP_GROUP_MEMBER_GAP_DP)
-            marginEnd = densityPixels(DikcizHomeActivity.APP_GROUP_MEMBER_GAP_DP)
-            topMargin = densityPixels(DikcizHomeActivity.APP_GROUP_MEMBER_GAP_DP)
-            bottomMargin = densityPixels(DikcizHomeActivity.APP_GROUP_MEMBER_GAP_DP)
-        }
-        contentDescription = application.label
-        foreground = uiRowFeedbackDrawable()
-        addView(android.widget.ImageView(this@createAppGroupMember).apply {
-            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-            setImageDrawable(icon)
-        })
-        addView(
-            org.fossify.home.dikciz.ui.UiLabel(
-                this@createAppGroupMember,
-            ).apply {
-                visibility = if (widget.showLabels) {
-                    View.VISIBLE
+                if (!canEdit) {
+                    memberView.setOnLongClickListener {
+                        openMemberMenu()
+                        setHoldMenuFingerDown(false)
+                        true
+                    }
                 } else {
-                    View.GONE
+                    installFolderPanelMemberDragSource(
+                        member = memberView,
+                        panel = panel,
+                        pageID = page.id,
+                        group = latest,
+                        memberIndex = index,
+                        application = item.app,
+                        canReorderOwnOrder = !(latest.autoSort
+                            ?: homeConfiguration?.chrome?.groupAutoSort ?: true),
+                        callbacks = FolderMemberDragCallbacks(
+                            onReorder = { fromIndex, toIndex ->
+                                val saved = updateSelectedPage { currentPage ->
+                                    currentPage.reorderedAppGroupMembers(latest.id, fromIndex, toIndex)
+                                }
+                                if (saved) rebindMembers()
+                            },
+                            onMenu = { openMemberMenu() },
+                            onMenuLift = { setHoldMenuFingerDown(false) },
+                            onMenuCancel = {
+                                appActionSheetController?.dismissAll(restoreFocus = false)
+                            },
+                            onDismissFolder = { dismissFolder(animate = false) },
+                        ),
+                    )
                 }
-                configure(
-                    name = application.label,
-                    allowSecondLine =
-                        LauncherDesignTokens.labelLines >= 2,
+                DikcizAccessibilityActions.installAppActionsAction(memberView) {
+                    openMemberMenu()
+                    setHoldMenuFingerDown(false)
+                    true
+                }
+                registerAutomationView(
+                    appGroupMemberSemanticID(latest.id, item.component),
+                    memberView,
                 )
             },
         )
-        setOnClickListener {
-            onSelected()
-            launchExplicitComponent(application.component)
-        }
-        val memberView = this
-        fun openMemberMenu() {
-            showAppMenu(
-                application,
-                AppSurface.GROUP_MEMBER,
-                anchorView = memberView,
-                fingerDown = true,
-                pageId = pageID,
-                widgetId = widget.id,
-                isWidgetLocked = folderWindow == null,
-                onEdit = { showEditAppGroupDialog(widget) },
-                onRemove = {
-                    val stored = widget.components.firstOrNull {
-                        ComponentName.unflattenFromString(it) ==
-                            application.component
-                    }
-                    stored?.let {
-                        confirmAppGroupMemberRemoval(
-                            widget, application.label, it,
-                        )
-                    }
-                },
-                onMoveToPage = {
-                    moveAppGroupMemberToPage(
-                        pageID, widget.id, application, cell = null,
-                    )
-                },
-            )
-        }
-        if (folderWindow == null) {
-            setOnLongClickListener {
-                openMemberMenu()
-                setHoldMenuFingerDown(false)
-                true
-            }
-        } else {
-            installGroupMemberDragSource(
-                member = this,
-                pageID = pageID,
-                group = widget,
-                application = application,
-                folderWindow = folderWindow,
-                onMenu = { openMemberMenu() },
-                onMenuLift = { setHoldMenuFingerDown(false) },
-                onMenuCancel = {
-                    appActionSheetController
-                        ?.dismissAll(restoreFocus = false)
-                },
-                onDismissFolder = onSelected,
-            )
-        }
-        DikcizAccessibilityActions.installAppActionsAction(this) {
-            openMemberMenu()
-            setHoldMenuFingerDown(false)
-            true
-        }
-        registerAutomationView(appGroupMemberSemanticID(widget.id, component), this)
     }
+    panel = org.fossify.home.dikciz.folders.FolderPanelView(
+        context = this,
+        title = widget.title,
+        initialByUse = widget.autoSort ?: configuration.chrome.groupAutoSort,
+        canEdit = canEdit,
+        startRenaming = startRenaming && canEdit,
+        onRename = { newTitle ->
+            val maxLen = homeConfiguration?.limits?.maxTitleCharacters ?: newTitle.length
+            val clamped = newTitle.take(maxLen).trim()
+            if (clamped.isNotEmpty()) {
+                updateSelectedPage { currentPage ->
+                    currentPage.replaceWidget(currentGroup.id) { existing ->
+                        (existing as? AppGroupHomeWidget)?.copy(title = clamped) ?: existing
+                    }
+                }
+            }
+        },
+        onToggleOrder = { byUse ->
+            val saved = updateSelectedPage { currentPage ->
+                currentPage.replaceWidget(currentGroup.id) { existing ->
+                    (existing as? AppGroupHomeWidget)?.copy(autoSort = byUse) ?: existing
+                }
+            }
+            if (saved) rebindMembers()
+        },
+        onClose = { dismissFolder() },
+    )
+    rebindMembers()
+    entry = host.showDialog(
+        card = panel,
+        name = widget.title,
+        cancellable = true,
+        onDismiss = {
+            if (panel.header.isRenaming) {
+                panel.header.commitRename()
+            }
+            automationViews.keys.removeAll {
+                it.startsWith("$semanticID$SEMANTIC_APP_GROUP_MEMBER_SEPARATOR")
+            }
+            if (automationViews[semanticID] === panel && tile != null) {
+                registerAutomationView(semanticID, tile)
+            }
+        },
+    )
+    registerAutomationView(semanticID, panel)
+    publishAutomationUIRendered()
 }
 
 internal fun DikcizHomeActivity.showAppGroupMemberMenu(

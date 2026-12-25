@@ -820,7 +820,15 @@ internal fun DikcizHomeActivity.finishWidgetMove(activeMove: ActiveWidgetMove) {
     val swapID = activeMove.swapPartnerID
     val combineTarget = activeMove.combineTargetID?.let(page::findWidget)
     val components = combineTarget?.let { groupedComponents(source, it) }
-    val groupTitle = getString(R.string.dikciz_app_group_default_title)
+    val createdNewFolder = combineTarget != null &&
+        combineTarget !is AppGroupHomeWidget && components != null
+    val groupTitle = if (combineTarget is AppGroupHomeWidget) {
+        combineTarget.title
+    } else if (components != null) {
+        defaultNewFolderTitle(components)
+    } else {
+        getString(R.string.dikciz_folder_default_title)
+    }
     val groupID = if (combineTarget is AppGroupHomeWidget) combineTarget.id else {
         if (components != null) newWidgetID(groupTitle) else null
     }
@@ -1005,6 +1013,13 @@ internal fun DikcizHomeActivity.finishWidgetMove(activeMove: ActiveWidgetMove) {
                     syncAutomationService(updated)
                     if (configurationFileObservers.isNotEmpty()) replaceConfigurationObservers(updated)
                     renderConfiguration()
+                    if (createdNewFolder && groupID != null) {
+                        val created = updated.pages.firstOrNull { it.id == page.id }
+                            ?.findWidget(groupID) as? AppGroupHomeWidget
+                        if (created != null) {
+                            showAppGroupContents(created, startRenaming = true)
+                        }
+                    }
                 },
                 onFailure = { exception ->
                     // Save failed: play item and any swap partner back to original place + say so.
@@ -1242,6 +1257,9 @@ internal fun DikcizHomeActivity.moveAppGroupMemberToPage(
     cell: DikcizGridRectangle?,
     targetPageID: String = pageID,
 ): Boolean {
+    val before = homeConfiguration
+    val previousGroup = before?.pages?.firstOrNull { it.id == pageID }
+        ?.findWidget(groupID) as? AppGroupHomeWidget
     val saved = updateConfiguration { configuration ->
         val sourcePage = configuration.pages.firstOrNull { it.id == pageID && !it.locked }
         val destinationPage = configuration.pages.firstOrNull { it.id == targetPageID && !it.locked }
@@ -1302,7 +1320,12 @@ internal fun DikcizHomeActivity.moveAppGroupMemberToPage(
                 .copy(selectedPageID = targetPageID)
         }
     }
-    if (saved) dikcizLogger.info(EVENT_APP_GROUP_MEMBER_MOVED, mapOf(FIELD_WIDGET_ID to groupID))
+    if (saved) {
+        if (before != null && previousGroup != null) {
+            notifyFolderDissolvedIfNeeded(previousGroup, before)
+        }
+        dikcizLogger.info(EVENT_APP_GROUP_MEMBER_MOVED, mapOf(FIELD_WIDGET_ID to groupID))
+    }
     return saved
 }
 
@@ -1314,7 +1337,11 @@ internal fun DikcizHomeActivity.combineAppGroupMember(
     targetWidgetID: String,
 ): Boolean {
     if (sourcePageID == targetPageID && groupID == targetWidgetID) return false
-    val groupTitle = getString(R.string.dikciz_app_group_default_title)
+    val before = homeConfiguration
+    val previousGroup = before?.pages?.firstOrNull { it.id == sourcePageID }
+        ?.findWidget(groupID) as? AppGroupHomeWidget
+    var createdNewFolder = false
+    var createdFolderID: String? = null
     var applied = false
     val saved = updateConfiguration { configuration ->
         val sourcePage = configuration.pages.firstOrNull { it.id == sourcePageID && !it.locked }
@@ -1340,6 +1367,13 @@ internal fun DikcizHomeActivity.combineAppGroupMember(
                 cell = target.cell,
             )
             val components = groupedComponents(sourceTile, target)
+            val groupTitle = if (target is AppGroupHomeWidget) {
+                target.title
+            } else if (components != null) {
+                defaultNewFolderTitle(components)
+            } else {
+                getString(R.string.dikciz_folder_default_title)
+            }
             val destGroupID = if (target is AppGroupHomeWidget) {
                 target.id
             } else {
@@ -1349,6 +1383,8 @@ internal fun DikcizHomeActivity.combineAppGroupMember(
                 configuration
             } else {
                 applied = true
+                createdNewFolder = target !is AppGroupHomeWidget
+                createdFolderID = destGroupID
                 val remainingSource = sourcePage.withoutAppGroupMember(
                     groupID,
                     component,
@@ -1376,6 +1412,16 @@ internal fun DikcizHomeActivity.combineAppGroupMember(
         }
     }
     if (saved && applied) {
+        if (before != null && previousGroup != null) {
+            notifyFolderDissolvedIfNeeded(previousGroup, before)
+        }
+        if (createdNewFolder && createdFolderID != null) {
+            val created = homeConfiguration?.pages?.firstOrNull { it.id == targetPageID }
+                ?.findWidget(createdFolderID!!) as? AppGroupHomeWidget
+            if (created != null) {
+                showAppGroupContents(created, startRenaming = true)
+            }
+        }
         dikcizLogger.info(EVENT_APP_GROUP_MEMBER_MOVED, mapOf(FIELD_WIDGET_ID to groupID))
     }
     return saved && applied

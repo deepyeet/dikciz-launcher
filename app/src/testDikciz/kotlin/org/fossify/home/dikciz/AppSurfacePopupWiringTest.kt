@@ -155,11 +155,11 @@ class AppSurfacePopupWiringTest {
                 "isWidgetLocked = isEditingLocked",
             ),
         )
-        // PL-6.1 extracted createAppGroupMember to DikcizSettingsDialogs
-        // and replaced DikcizAppGroupMemberDrag with folderWindow.
+        // PL-6.5a hosts folder members in FolderPanelView inside UiOverlayHost
+        // (no AlertDialog window); lock state still threads through !canEdit.
         assertTrue(
             source("DikcizSettingsDialogs.kt")
-                .contains("isWidgetLocked = folderWindow == null"),
+                .contains("isWidgetLocked = !canEdit"),
         )
         assertTrue(
             host.contains(

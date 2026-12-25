@@ -322,6 +322,12 @@ internal fun canSwapWidgetCells(source: HomeWidget, target: HomeWidget): Boolean
     if (groupedComponents(source, target) != null) {
         return false
     }
+    // PL-6.5a: dragging an app onto a folder that already has it, is full,
+    // or dragging a shortcut onto a folder refuses with a clear reason
+    // instead of silently swapping cells.
+    if (target is AppGroupHomeWidget && combineRefusalReason(source, target) != null) {
+        return false
+    }
     return source.cell.columnSpan == target.cell.columnSpan &&
         source.cell.rowSpan == target.cell.rowSpan
 }
@@ -356,12 +362,55 @@ internal fun HomePage.widgetAtCell(
     }
 }
 
+/** Why dragging [source] onto [target] cannot form/join a folder (PL-6.5a, P-7). */
+internal enum class CombineRefusal {
+    AlreadyInFolder,
+    FolderFull,
+    ShortcutCannotCombine,
+}
+
+/**
+ * Returns the explicit refusal reason when an app/shortcut tile cannot merge into
+ * [target], or null if no specific folder-combine refusal applies.
+ */
+internal fun combineRefusalReason(
+    source: HomeWidget,
+    target: HomeWidget,
+): CombineRefusal? {
+    if (source is QuarantinedHomeWidget || target is QuarantinedHomeWidget) {
+        return null
+    }
+    if (source !is AppHomeWidget) {
+        return null
+    }
+    if (target !is AppHomeWidget && target !is AppGroupHomeWidget) {
+        return null
+    }
+    // PL-6.5a: shortcut stays shortcut — never strip shortcutId into a plain folder entry.
+    if (source.shortcutId != null || (target is AppHomeWidget && target.shortcutId != null)) {
+        return CombineRefusal.ShortcutCannotCombine
+    }
+    val existing = when (target) {
+        is AppHomeWidget -> listOf(target.component)
+        is AppGroupHomeWidget -> target.components
+        else -> return null
+    }
+    // PL-6.5a: already-in apps not duplicated AND source not deleted then.
+    if (source.component in existing) {
+        return CombineRefusal.AlreadyInFolder
+    }
+    if (existing.size >= AppGroupLimits.MAXIMUM_COMPONENTS) {
+        return CombineRefusal.FolderFull
+    }
+    return null
+}
+
 /**
  * The app components a drop would put in one group, target first, in drop order.
  *
- * Returns null when the pair cannot be grouped. Only an app tile is a valid
- * source, and only an app tile or an existing group is a valid target, because
- * every other widget owns its own content and has nothing to merge.
+ * Returns null when the pair cannot be grouped (non-app, shortcut, already in
+ * folder, or at the 32-app limit). Only a plain app tile may combine with a
+ * plain app tile or an existing folder.
  */
 internal fun groupedComponents(source: HomeWidget, target: HomeWidget): List<String>? {
     if (source is QuarantinedHomeWidget || target is QuarantinedHomeWidget) {
@@ -370,13 +419,13 @@ internal fun groupedComponents(source: HomeWidget, target: HomeWidget): List<Str
     if (source !is AppHomeWidget) {
         return null
     }
+    if (combineRefusalReason(source, target) != null) {
+        return null
+    }
     val existing = when (target) {
         is AppHomeWidget -> listOf(target.component)
         is AppGroupHomeWidget -> target.components
         else -> return null
-    }
-    if (source.component in existing) {
-        return existing
     }
     val combined = existing + source.component
     if (combined.size > AppGroupLimits.MAXIMUM_COMPONENTS) {
@@ -425,12 +474,12 @@ internal fun HomePage.withCombinedAppGroup(
 }
 
 /**
- * Removes one component from a group, collapsing the group when one is left.
+ * Removes one component from a group, dissolving the folder when one or zero remain.
  *
- * A group of one is just an app tile, so the last removal replaces the group
- * with an [AppHomeWidget] in the same cell rather than leaving a group that
- * opens a popup holding a single icon. The widget keeps its ID, so a script or
- * an HTML widget addressing that cell keeps working across the collapse.
+ * - 2+ remaining: folder stays with [remaining].
+ * - 1 remaining: folder collapses into an [AppHomeWidget] in the same cell, keeping
+ *   the widget ID so scripts/HTML addressing that cell keep working.
+ * - 0 remaining (last app out of a 1-app folder): removes the empty folder from the page.
  */
 internal fun HomePage.withoutAppGroupMember(
     groupID: String,
@@ -439,8 +488,11 @@ internal fun HomePage.withoutAppGroupMember(
 ): HomePage {
     val group = findWidget(groupID) as? AppGroupHomeWidget ?: return this
     val remaining = group.components.filterNot { candidate -> candidate == component }
-    if (remaining.isEmpty() || remaining.size == group.components.size) {
+    if (remaining.size == group.components.size) {
         return this
+    }
+    if (remaining.isEmpty()) {
+        return copy(widgets = widgets.filterNot { it.id == groupID })
     }
     if (remaining.size > SINGLE_APP_GROUP_MEMBER) {
         return replaceWidget(groupID) { group.copy(components = remaining) }
@@ -459,6 +511,25 @@ internal fun HomePage.withoutAppGroupMember(
             locked = group.locked,
         )
     }
+}
+
+/** Reorders members inside a folder in Own-order mode (PL-6.5a/b, one save). */
+internal fun HomePage.reorderedAppGroupMembers(
+    groupID: String,
+    fromIndex: Int,
+    toIndex: Int,
+): HomePage {
+    val group = findWidget(groupID) as? AppGroupHomeWidget ?: return this
+    if (fromIndex !in group.components.indices ||
+        toIndex !in group.components.indices ||
+        fromIndex == toIndex
+    ) {
+        return this
+    }
+    val updated = group.components.toMutableList()
+    val moved = updated.removeAt(fromIndex)
+    updated.add(toIndex, moved)
+    return replaceWidget(groupID) { group.copy(components = updated, autoSort = false) }
 }
 
 private const val SINGLE_APP_GROUP_MEMBER = 1

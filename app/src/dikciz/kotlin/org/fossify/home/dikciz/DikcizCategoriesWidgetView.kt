@@ -723,39 +723,23 @@ internal class DikcizCategoriesWidgetView(context: Context) :
             expandedKey = null
             return
         }
-        // Popup panel inset from every edge so the scrim
-        // (tap-outside target) is always reachable; member
-        // grid scrolls inside the panel, bubbles stay
-        // rendered behind the dimmed scrim.
+        // E6 check-2 P3: category folder opens in the same kit panel header
+        // (kit ArrowBack 48dp, DialogTitle, A2 corner 24 + 1dp divider, 48dp icons, UiLabel).
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             background = uiPanelBackgroundDrawable()
-            setPadding(dp(10), dp(8), dp(10), dp(10))
+            val pad = dp(org.fossify.home.dikciz.ui.UiSize.SCREEN_MARGIN_DP)
+            setPadding(pad, dp(10), pad, dp(12))
             isClickable = true
             setOnClickListener { /* inside popup: keep open */ }
         }
-        val header = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        header.addView(TextView(context).apply {
-            text = "‹"
-            textSize = 22f
-            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
-            setPadding(dp(8), dp(2), dp(8), dp(2))
-            contentDescription =
-                context.getString(R.string.dikciz_categories_title)
-            isClickable = true
-            isFocusable = true
-            foreground = uiRowFeedbackDrawable()
-            setOnClickListener { collapseExpanded() }
-        })
-        header.addView(TextView(context).apply {
-            text = "${section.title}  ${section.entries.size}"
-            textSize = 16f
-            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-        })
+        val header = org.fossify.home.dikciz.folders.FolderPanelHeaderView(
+            context = context,
+            title = section.title,
+            countBadge = section.entries.size,
+            canRename = false,
+            onBack = { collapseExpanded() },
+        )
         panel.addView(header, matchWrap())
         if (editingEnabled) {
             panel.addView(dropChipRow(section), matchWrap())

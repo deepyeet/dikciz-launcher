@@ -203,6 +203,13 @@ internal fun DikcizHomeActivity.dismissWidgetEditWhenTouchedOutside(event: Motio
     if (isTouchInsideView(event, activeEdit.widgetView)) {
         return
     }
+    if (dragState.resizeFrameView?.isTouchOnFillButton(event.rawX, event.rawY) == true) {
+        return
+    }
+    val frame = dragState.resizeFrameView?.frameOutlineView
+    if (frame != null && rawPointInsideView(frame, event.rawX, event.rawY)) {
+        return
+    }
     dismissWidgetEditActions()
 }
 

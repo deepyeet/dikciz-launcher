@@ -1,91 +1,98 @@
 package org.fossify.home.dikciz
 
-// Widget resize code extracted from DikcizHomeActivity (P2.3-T2).
-// Mechanical move: bodies verbatim, receiver is the Activity; no behavior change.
-// Drag state lives in DikcizDragState (activity.dragState).
+// PL-6.4 widget resize controller:
+// - ONE frame moves with every step (ResizeFrameOverlayView)
+// - Live "3 × 2" cell size label
+// - One step = one UiHaptic.Step buzz (kit haptics)
+// - Each lift saved = one Undo step (DR-2); cancel reverts unchanged (DR-1)
+// - Widget min/max/allowed directions honoured (AppWidgetProviderInfo + lattice)
+// - Two fill buttons OUTSIDE widget content
+// - App icons and folders resize only in placement steps (columns stay in line)
 
 import android.graphics.Rect
-import android.graphics.drawable.Drawable
-import android.view.Gravity
+import android.os.Build
 import android.view.MotionEvent
 import android.view.View
-import android.widget.Button
-import android.widget.FrameLayout
 import kotlin.math.roundToInt
 import org.fossify.home.R
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIELD_REASON
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIELD_WIDGET_ID
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_PADDING
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.WIDGET_RESIZE_WIDTH_FILL_TAG
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.WIDGET_RESIZE_POINT_RADIUS_DP
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.WIDGET_RESIZE_OUTLINE_WIDTH_DP
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.WIDGET_RESIZE_HEIGHT_FILL_TAG
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.WIDGET_RESIZE_HEIGHT_FILL_CONTROL_MARGIN_DP
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.WIDGET_RESIZE_FILL_CONTROL_SIZE_DP
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.WIDGET_RESIZE_FILL_CONTROL_MARGIN_DP
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.WIDGET_RESIZE_ELEVATION_DP
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.WIDGET_CORNER_RADIUS_DP
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_ELEVATION
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NEXT_CELL_EDGE
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIRST_CELL_INDEX
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIELD_ROW_SPAN
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIELD_RESIZE_HANDLE
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIELD_RESIZE_FILL_AXIS
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIELD_COLUMN_SPAN
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_WIDGET_RESIZE_STARTED
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_WIDGET_RESIZE_SAVE_REJECTED
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_WIDGET_RESIZE_REJECTED
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_WIDGET_RESIZE_POINTER_UPDATED
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_WIDGET_RESIZE_HANDLE_SELECTED
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_WIDGET_RESIZE_FILLED
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_WIDGET_RESIZE_CANCELLED
 import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_WIDGET_RESIZED
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_WIDGET_RESIZE_CANCELLED
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_WIDGET_RESIZE_FILLED
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_WIDGET_RESIZE_HANDLE_SELECTED
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_WIDGET_RESIZE_POINTER_UPDATED
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_WIDGET_RESIZE_REJECTED
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_WIDGET_RESIZE_SAVE_REJECTED
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.EVENT_WIDGET_RESIZE_STARTED
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIELD_COLUMN_SPAN
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIELD_REASON
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIELD_RESIZE_FILL_AXIS
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIELD_RESIZE_HANDLE
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIELD_ROW_SPAN
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.FIELD_WIDGET_ID
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_ELEVATION
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.WIDGET_RESIZE_ELEVATION_DP
+import org.fossify.home.dikciz.DikcizHomeActivity.Companion.WIDGET_RESIZE_POINT_RADIUS_DP
 import org.fossify.home.dikciz.DikcizHomeActivity.WidgetResizeFillAxis
+import org.fossify.home.dikciz.ui.UiHaptic
+import org.fossify.home.dikciz.ui.UiHaptics
 
-internal fun DikcizHomeActivity.createWidgetWidthFillButton(widget: HomeWidget, widgetView: View): Button {
-    return Button(this).apply {
-        layoutParams = FrameLayout.LayoutParams(
-            densityPixels(WIDGET_RESIZE_FILL_CONTROL_SIZE_DP),
-            densityPixels(WIDGET_RESIZE_FILL_CONTROL_SIZE_DP),
-            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
-        ).apply {
-            bottomMargin = densityPixels(WIDGET_RESIZE_FILL_CONTROL_MARGIN_DP)
+/** Resolves PL-6.4 resize constraints (min/max/axes/lattice steps) for [widget]. */
+internal fun DikcizHomeActivity.resizeConstraintsFor(
+    widget: HomeWidget,
+): WidgetResizeConstraints {
+    val grid = nativeGrid()
+    return when (widget) {
+        is AppHomeWidget, is AppGroupHomeWidget ->
+            DikcizResizeGeometry.constraintsForAppOrFolder(grid)
+        is ProviderHomeWidget -> {
+            val info = providerInfoFor(widget)
+            if (info == null) {
+                WidgetResizeConstraints(
+                    maxColumnSpan = grid.columns,
+                    maxRowSpan = grid.rows,
+                )
+            } else {
+                val density = resources.displayMetrics.density
+                val oneCell = widgetContainer.cellBounds(
+                    DikcizGridRectangle(0, 0, 1, 1),
+                )
+                val cellWidthDp = (oneCell.width / density).takeIf { it > 0f } ?: 48f
+                val cellHeightDp = (oneCell.height / density).takeIf { it > 0f } ?: 48f
+                val minW = (info.minResizeWidth / density).roundToInt()
+                val minH = (info.minResizeHeight / density).roundToInt()
+                val maxW = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    (info.maxResizeWidth / density).roundToInt()
+                } else {
+                    0
+                }
+                val maxH = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    (info.maxResizeHeight / density).roundToInt()
+                } else {
+                    0
+                }
+                DikcizResizeGeometry.constraintsForProviderWidget(
+                    resizeMode = info.resizeMode,
+                    minResizeWidthDp = minW,
+                    minResizeHeightDp = minH,
+                    maxResizeWidthDp = maxW,
+                    maxResizeHeightDp = maxH,
+                    cellWidthDp = cellWidthDp,
+                    cellHeightDp = cellHeightDp,
+                    grid = grid,
+                )
+            }
         }
-        contentDescription = getString(R.string.dikciz_widget_resize_fill_width, widget.title)
-        minHeight = NO_PADDING
-        minWidth = NO_PADDING
-        setPadding(NO_PADDING, NO_PADDING, NO_PADDING, NO_PADDING)
-        tag = WIDGET_RESIZE_WIDTH_FILL_TAG
-        text = getString(R.string.dikciz_widget_resize_fill_width_symbol)
-        visibility = View.GONE
-        setOnClickListener { fillWidgetResize(widget.id, widgetView, WidgetResizeFillAxis.Width) }
-    }
-}
-
-internal fun DikcizHomeActivity.createWidgetHeightFillButton(widget: HomeWidget, widgetView: View): Button {
-    return Button(this).apply {
-        layoutParams = FrameLayout.LayoutParams(
-            densityPixels(WIDGET_RESIZE_FILL_CONTROL_SIZE_DP),
-            densityPixels(WIDGET_RESIZE_FILL_CONTROL_SIZE_DP),
-            Gravity.CENTER_VERTICAL or Gravity.END,
-        ).apply {
-            rightMargin = densityPixels(WIDGET_RESIZE_HEIGHT_FILL_CONTROL_MARGIN_DP)
-        }
-        contentDescription = getString(R.string.dikciz_widget_resize_fill_height, widget.title)
-        minHeight = NO_PADDING
-        minWidth = NO_PADDING
-        setPadding(NO_PADDING, NO_PADDING, NO_PADDING, NO_PADDING)
-        tag = WIDGET_RESIZE_HEIGHT_FILL_TAG
-        text = getString(R.string.dikciz_widget_resize_fill_height_symbol)
-        visibility = View.GONE
-        setOnClickListener { fillWidgetResize(widget.id, widgetView, WidgetResizeFillAxis.Height) }
+        else -> WidgetResizeConstraints(
+            maxColumnSpan = grid.columns,
+            maxRowSpan = grid.rows,
+        )
     }
 }
 
 internal fun DikcizHomeActivity.beginWidgetResize(
     widget: HomeWidget,
     widgetView: View,
-    resizeHandles: Set<WidgetResizeHandle> = WidgetResizeHandle.entries.toSet(),
+    resizeHandles: Set<WidgetResizeHandle>? = null,
 ) {
     if (selectedPageOrWidgetIsLocked(widget.id)) {
         return
@@ -99,27 +106,32 @@ internal fun DikcizHomeActivity.beginWidgetResize(
         return
     }
     dismissWidgetEditActions()
+    val constraints = resizeConstraintsFor(widget)
+    val allowedHandles = resizeHandles ?: DikcizResizeGeometry.allowedHandles(constraints)
+    if (allowedHandles.isEmpty()) {
+        UiHaptics.perform(widgetView, UiHaptic.Refused)
+        DikcizMessages.show(this, R.string.dikciz_resize_cannot_resize)
+    }
     dragState.activeWidgetResize = ActiveWidgetResize(
         widgetID = widget.id,
         widgetView = widgetView,
         initialBackground = widgetView.background,
         isWidgetEnabled = widget.enabled,
-        resizeHandles = resizeHandles,
+        resizeHandles = allowedHandles,
+        constraints = constraints,
         initialCell = widget.cell,
         targetCell = widget.cell,
     )
     widgetView.elevation = densityPixels(WIDGET_RESIZE_ELEVATION_DP).toFloat()
     widgetContainer.isGridGuideVisible = true
     setWidgetMoveGestureZoneInteractive(widget.id, false)
-    setWidgetResizeFillControlsVisible(widget.id, widgetView, true)
     widgetView.background = createWidgetBackground(
         isEnabled = widget.enabled,
         style = selectedWidgetStyle(widget),
     )
-    (widgetView as? DikcizWidgetFrameLayout)?.resizeOverlay = createWidgetResizeOverlay(
-        widget = widget,
-        resizeHandles = resizeHandles,
-    )
+    // PL-6.4: single moving frame in overlay (no duplicate WidgetResizeSelectionDrawable).
+    (widgetView as? DikcizWidgetFrameLayout)?.resizeOverlay = null
+    showResizeFrameOverlay(widget, widgetView, constraints)
     dikcizLogger.debug(
         EVENT_WIDGET_RESIZE_STARTED,
         mapOf(FIELD_WIDGET_ID to widget.id),
@@ -156,9 +168,7 @@ internal fun DikcizHomeActivity.handleWidgetResizeTouch(widgetView: View, event:
         MotionEvent.ACTION_CANCEL,
         MotionEvent.ACTION_POINTER_DOWN,
         -> {
-            // Cancelled grab reverts to its start cell; it
-            // must not be saved when the frame later closes
-            // (P2.3 review). UP keeps the preview.
+            // Cancelled grab reverts to its start cell; nothing is saved (DR-1).
             val hadActiveGesture = dragState.activeWidgetResizeGesture != null
             cancelWidgetResizeGesture()
             setWidgetTouchInterceptionBlocked(widgetView, false)
@@ -166,10 +176,17 @@ internal fun DikcizHomeActivity.handleWidgetResizeTouch(widgetView: View, event:
         }
 
         MotionEvent.ACTION_UP -> {
-            val hadActiveGesture = dragState.activeWidgetResizeGesture != null
+            val gesture = dragState.activeWidgetResizeGesture
+            val hadActiveGesture = gesture != null
             dragState.activeWidgetResizeGesture = null
             endResizeSession()
             setWidgetTouchInterceptionBlocked(widgetView, false)
+            // PL-6.4: each lift saves as one Undo step (DR-2) while keeping frame open.
+            if (gesture != null && activeResize.targetCell != gesture.startCell) {
+                commitWidgetResizeStep(activeResize)
+            } else {
+                setWidgetResizeRejected(activeResize, false)
+            }
             return hadActiveGesture
         }
     }
@@ -184,7 +201,7 @@ internal fun DikcizHomeActivity.shouldCaptureWidgetResizeTouch(widgetView: View,
     if (dragState.activeWidgetResizeGesture != null) {
         return true
     }
-    if (isTouchInsideWidgetResizeFillControl(widgetView, event)) {
+    if (dragState.resizeFrameView?.isTouchOnFillButton(event.rawX, event.rawY) == true) {
         return false
     }
     return event.actionMasked == MotionEvent.ACTION_DOWN &&
@@ -199,10 +216,10 @@ internal fun DikcizHomeActivity.routeWidgetResizeTouch(event: MotionEvent): Bool
     if (event.actionMasked != MotionEvent.ACTION_DOWN) {
         return false
     }
-    if (!isTouchInsideView(event, activeResize.widgetView)) {
+    if (dragState.resizeFrameView?.isTouchOnFillButton(event.rawX, event.rawY) == true) {
         return false
     }
-    if (isTouchInsideWidgetResizeFillControl(event, activeResize.widgetView)) {
+    if (!isTouchInsideView(event, activeResize.widgetView)) {
         return false
     }
     val handle = resizeHandleAtScreen(
@@ -213,22 +230,6 @@ internal fun DikcizHomeActivity.routeWidgetResizeTouch(event: MotionEvent): Bool
     setWidgetTouchInterceptionBlocked(activeResize.widgetView, true)
     beginWidgetResizeGesture(handle, event)
     return true
-}
-
-internal fun DikcizHomeActivity.isTouchInsideWidgetResizeFillControl(event: MotionEvent, widgetView: View): Boolean {
-    return WidgetResizeFillAxis.entries.any { axis ->
-        val control = widgetView.findViewWithTag<Button>(axis.viewTag) ?: return@any false
-        control.visibility == View.VISIBLE && isTouchInsideView(event, control)
-    }
-}
-
-internal fun DikcizHomeActivity.isTouchInsideWidgetResizeFillControl(widgetView: View, event: MotionEvent): Boolean {
-    return WidgetResizeFillAxis.entries.any { axis ->
-        val control = widgetView.findViewWithTag<Button>(axis.viewTag) ?: return@any false
-        control.visibility == View.VISIBLE &&
-            event.x >= control.left && event.x <= control.right &&
-            event.y >= control.top && event.y <= control.bottom
-    }
 }
 
 internal fun DikcizHomeActivity.resizeHandleAtScreen(
@@ -279,6 +280,7 @@ internal fun DikcizHomeActivity.resizeHandleAt(
 
 internal fun DikcizHomeActivity.beginWidgetResizeGesture(handle: WidgetResizeHandle, event: MotionEvent) {
     val activeResize = dragState.activeWidgetResize ?: return
+    if (handle !in activeResize.resizeHandles) return
     if (dragState.activeWidgetResizeGesture == null) {
         // One drag at a time (P2.3-T3a): a refused grab
         // starts no gesture and changes nothing.
@@ -296,6 +298,7 @@ internal fun DikcizHomeActivity.beginWidgetResizeGesture(handle: WidgetResizeHan
         initialRawY = event.rawY,
         startCell = activeResize.targetCell,
     )
+    UiHaptics.perform(activeResize.widgetView, UiHaptic.DragBegins)
     dikcizLogger.debug(
         EVENT_WIDGET_RESIZE_HANDLE_SELECTED,
         mapOf(
@@ -306,9 +309,8 @@ internal fun DikcizHomeActivity.beginWidgetResizeGesture(handle: WidgetResizeHan
 }
 
 /**
- * Ends the current resize grab as a cancel: preview
- * reverts to the grab's start cell and nothing from this
- * grab is saved when the frame closes (P2.3 review).
+ * Ends the current resize grab as a cancel: preview and single frame
+ * revert to the grab's start cell and nothing from this grab is saved (DR-1).
  */
 internal fun DikcizHomeActivity.cancelWidgetResizeGesture() {
     val gesture = dragState.activeWidgetResizeGesture
@@ -318,19 +320,17 @@ internal fun DikcizHomeActivity.cancelWidgetResizeGesture() {
     val startCell = gesture?.startCell ?: return
     if (activeResize.targetCell != startCell) {
         activeResize.targetCell = startCell
-        activeResize.hasChanged =
-            startCell != activeResize.initialCell
+        activeResize.hasChanged = startCell != activeResize.initialCell
         applyWidgetCell(activeResize.widgetView, startCell)
     }
     setWidgetResizeRejected(activeResize, false)
+    updateResizeFrameOverlay(activeResize.targetCell, activeResize.widgetView, rejected = false)
 }
 
 /**
- * Snaps the resize to whole cells. The pointer chooses a cell edge, the candidate is
- * validated against the page, and an illegal candidate leaves the widget where it is
- * and turns the outline to the rejection colour.
+ * Snaps the resize to whole cells (or placement steps for apps/folders),
+ * moves the ONE frame + "3 × 2" badge on every step, and buzzes once per step.
  */
-
 internal fun DikcizHomeActivity.updateWidgetResize(event: MotionEvent) {
     val activeResize = dragState.activeWidgetResize ?: return
     val gesture = dragState.activeWidgetResizeGesture ?: return
@@ -346,7 +346,11 @@ internal fun DikcizHomeActivity.updateWidgetResize(event: MotionEvent) {
         target = candidate,
     )
     if (placement is DikcizGridPlacement.Rejected) {
+        val wasRejected = activeResize.isRejected
         setWidgetResizeRejected(activeResize, true)
+        if (!wasRejected) {
+            UiHaptics.perform(activeResize.widgetView, UiHaptic.LimitReached)
+        }
         dikcizLogger.debug(
             EVENT_WIDGET_RESIZE_REJECTED,
             mapOf(
@@ -360,6 +364,9 @@ internal fun DikcizHomeActivity.updateWidgetResize(event: MotionEvent) {
     activeResize.targetCell = candidate
     activeResize.hasChanged = candidate != activeResize.initialCell
     applyWidgetCell(activeResize.widgetView, candidate)
+    updateResizeFrameOverlay(candidate, activeResize.widgetView, rejected = false)
+    // PL-6.4: one step = one buzz (kit haptics).
+    UiHaptics.perform(activeResize.widgetView, UiHaptic.Step)
     dikcizLogger.debug(
         EVENT_WIDGET_RESIZE_POINTER_UPDATED,
         mapOf(
@@ -384,48 +391,19 @@ internal fun DikcizHomeActivity.resizeCandidateCell(
         (event.rawX - containerBounds.left).roundToInt(),
         (event.rawY - containerBounds.top).roundToInt(),
     )
-    val current = activeResize.targetCell
-    var column = current.column
-    var endColumn = current.endColumn
-    when (gesture.handle.horizontalDirection) {
-        ResizeDirection.Negative -> column = pointerColumn.coerceIn(
-            FIRST_CELL_INDEX,
-            endColumn - DikcizGridRectangle.MINIMUM_SPAN,
-        )
-
-        ResizeDirection.Positive -> endColumn = (pointerColumn + NEXT_CELL_EDGE).coerceIn(
-            column + DikcizGridRectangle.MINIMUM_SPAN,
-            nativeGrid().columns,
-        )
-
-        ResizeDirection.None -> Unit
-    }
-    var row = current.row
-    var endRow = current.endRow
-    when (gesture.handle.verticalDirection) {
-        ResizeDirection.Negative -> row = pointerRow.coerceIn(
-            FIRST_CELL_INDEX,
-            endRow - DikcizGridRectangle.MINIMUM_SPAN,
-        )
-
-        ResizeDirection.Positive -> endRow = (pointerRow + NEXT_CELL_EDGE).coerceIn(
-            row + DikcizGridRectangle.MINIMUM_SPAN,
-            nativeGrid().rows,
-        )
-
-        ResizeDirection.None -> Unit
-    }
-    return DikcizGridRectangle(
-        column = column,
-        row = row,
-        columnSpan = endColumn - column,
-        rowSpan = endRow - row,
+    return DikcizResizeGeometry.resizedCellFromPointer(
+        current = activeResize.targetCell,
+        handle = gesture.handle,
+        pointerColumn = pointerColumn,
+        pointerRow = pointerRow,
+        grid = nativeGrid(),
+        constraints = activeResize.constraints,
     )
 }
 
 internal fun DikcizHomeActivity.setWidgetResizeRejected(activeResize: ActiveWidgetResize, isRejected: Boolean) {
-    val overlay = (activeResize.widgetView as? DikcizWidgetFrameLayout)?.resizeOverlay
-    (overlay as? WidgetResizeSelectionDrawable)?.isRejected = isRejected
+    activeResize.isRejected = isRejected
+    dragState.resizeFrameView?.isRejected = isRejected
 }
 
 /** Re-lays the widget onto a cell without persisting anything. */
@@ -439,8 +417,61 @@ internal fun DikcizHomeActivity.applyWidgetCell(widgetView: View, cell: DikcizGr
     )
 }
 
+/**
+ * PL-6.4: persists one resize lift (or fill tap) as exactly ONE Undo step (DR-2),
+ * keeping the resize frame open at the newly saved cell for further adjustments.
+ */
+internal fun DikcizHomeActivity.commitWidgetResizeStep(
+    activeResize: ActiveWidgetResize,
+): Boolean {
+    val resizedCell = activeResize.targetCell
+    if (resizedCell == activeResize.initialCell) {
+        activeResize.hasChanged = false
+        return true
+    }
+    val saved = updateSelectedPage { page ->
+        page.replaceWidget(activeResize.widgetID) { currentWidget ->
+            currentWidget.withCell(resizedCell)
+        }
+    }
+    if (!saved) {
+        activeResize.targetCell = activeResize.initialCell
+        activeResize.hasChanged = false
+        applyWidgetCell(activeResize.widgetView, activeResize.initialCell)
+        updateResizeFrameOverlay(activeResize.initialCell, activeResize.widgetView, rejected = false)
+        UiHaptics.perform(activeResize.widgetView, UiHaptic.Refused)
+        dikcizLogger.warn(
+            EVENT_WIDGET_RESIZE_SAVE_REJECTED,
+            mapOf(FIELD_WIDGET_ID to activeResize.widgetID),
+        )
+        return false
+    }
+    activeResize.initialCell = resizedCell
+    activeResize.hasChanged = false
+    setWidgetResizeRejected(activeResize, false)
+    updateResizeFrameOverlay(resizedCell, activeResize.widgetView, rejected = false)
+    UiHaptics.perform(activeResize.widgetView, UiHaptic.Done)
+    dikcizLogger.info(
+        EVENT_WIDGET_RESIZED,
+        mapOf(
+            FIELD_COLUMN_SPAN to resizedCell.columnSpan,
+            FIELD_ROW_SPAN to resizedCell.rowSpan,
+            FIELD_WIDGET_ID to activeResize.widgetID,
+        ),
+    )
+    publishAutomationUIRendered()
+    return true
+}
+
 internal fun DikcizHomeActivity.finishWidgetResizeWhenTouchedOutside(event: MotionEvent): Boolean {
     val activeResize = dragState.activeWidgetResize ?: return false
+    if (dragState.resizeFrameView?.isTouchOnFillButton(event.rawX, event.rawY) == true) {
+        return false
+    }
+    val frame = dragState.resizeFrameView?.frameOutlineView
+    if (frame != null && rawPointInsideView(frame, event.rawX, event.rawY)) {
+        return false
+    }
     if (isTouchInsideView(event, activeResize.widgetView)) {
         return false
     }
@@ -464,6 +495,7 @@ internal fun DikcizHomeActivity.endResizeSession() {
 
 internal fun DikcizHomeActivity.clearWidgetResizeState() {
     endResizeSession()
+    hideResizeFrameOverlay()
     val activeResize = dragState.activeWidgetResize ?: return
     setWidgetTouchInterceptionBlocked(activeResize.widgetView, false)
     activeResize.widgetView.elevation = NO_ELEVATION
@@ -472,7 +504,6 @@ internal fun DikcizHomeActivity.clearWidgetResizeState() {
     dragState.activeWidgetResizeGesture = null
     widgetContainer.isGridGuideVisible = false
     setWidgetMoveGestureZoneInteractive(activeResize.widgetID, true)
-    setWidgetResizeFillControlsVisible(activeResize.widgetID, activeResize.widgetView, false)
     activeResize.widgetView.background = activeResize.initialBackground
     val widget = homeConfiguration?.pages?.asSequence()
         ?.flatMap { it.widgets.asSequence() }?.firstOrNull { it.id == activeResize.widgetID }
@@ -486,8 +517,10 @@ internal fun DikcizHomeActivity.finishWidgetResize(activeResize: ActiveWidgetRes
     if (dragState.activeWidgetResize?.widgetID != activeResize.widgetID) {
         return
     }
+    val hasUncommitted = activeResize.hasChanged && activeResize.targetCell != activeResize.initialCell
+    val resizedCell = activeResize.targetCell
     clearWidgetResizeState()
-    if (!activeResize.hasChanged) {
+    if (!hasUncommitted) {
         dikcizLogger.debug(
             EVENT_WIDGET_RESIZE_CANCELLED,
             mapOf(FIELD_WIDGET_ID to activeResize.widgetID),
@@ -495,7 +528,6 @@ internal fun DikcizHomeActivity.finishWidgetResize(activeResize: ActiveWidgetRes
         publishAutomationUIRendered()
         return
     }
-    val resizedCell = activeResize.targetCell
     if (!updateSelectedPage { page ->
             page.replaceWidget(activeResize.widgetID) { currentWidget ->
                 currentWidget.withCell(resizedCell)
@@ -520,24 +552,7 @@ internal fun DikcizHomeActivity.finishWidgetResize(activeResize: ActiveWidgetRes
     publishAutomationUIRendered()
 }
 
-internal fun DikcizHomeActivity.setWidgetResizeFillControlsVisible(
-    widgetID: String,
-    widgetView: View,
-    isVisible: Boolean,
-) {
-    WidgetResizeFillAxis.entries.forEach { axis ->
-        val control = widgetView.findViewWithTag<Button>(axis.viewTag) ?: return@forEach
-        control.visibility = if (isVisible) View.VISIBLE else View.GONE
-        val semanticID = resizeFillSemanticID(widgetID, axis)
-        if (isVisible) {
-            registerAutomationView(semanticID, control)
-        } else {
-            automationViews.remove(semanticID)
-        }
-    }
-}
-
-/** Grows the widget to the full grid extent on one axis, when that stays legal. */
+/** Grows the widget to the full allowed grid extent on one axis; saves as one Undo step. */
 internal fun DikcizHomeActivity.fillWidgetResize(
     widgetID: String,
     widgetView: View,
@@ -552,17 +567,16 @@ internal fun DikcizHomeActivity.fillWidgetResize(
     }
     val grid = nativeGrid()
     val current = activeResize.targetCell
-    val filled = when (axis) {
-        WidgetResizeFillAxis.Width -> current.copy(
-            column = FIRST_CELL_INDEX,
-            columnSpan = grid.columns,
-        )
-
-        WidgetResizeFillAxis.Height -> current.copy(
-            row = FIRST_CELL_INDEX,
-            rowSpan = grid.rows,
-        )
+    val fillAxis = when (axis) {
+        WidgetResizeFillAxis.Width -> DikcizResizeFillAxis.Width
+        WidgetResizeFillAxis.Height -> DikcizResizeFillAxis.Height
     }
+    val filled = DikcizResizeGeometry.filledCell(
+        current = current,
+        axis = fillAxis,
+        grid = grid,
+        constraints = activeResize.constraints,
+    )
     val page = homeConfiguration?.selectedPage() ?: return
     val placement = DikcizGridLayoutEngine.resizeCandidate(
         grid = grid,
@@ -572,6 +586,7 @@ internal fun DikcizHomeActivity.fillWidgetResize(
     )
     if (placement is DikcizGridPlacement.Rejected) {
         setWidgetResizeRejected(activeResize, true)
+        UiHaptics.perform(widgetView, UiHaptic.Refused)
         dikcizLogger.warn(
             EVENT_WIDGET_RESIZE_REJECTED,
             mapOf(
@@ -585,37 +600,15 @@ internal fun DikcizHomeActivity.fillWidgetResize(
     }
     setWidgetResizeRejected(activeResize, false)
     activeResize.targetCell = filled
-    activeResize.hasChanged = true
+    activeResize.hasChanged = filled != activeResize.initialCell
     applyWidgetCell(widgetView, filled)
+    updateResizeFrameOverlay(filled, widgetView, rejected = false)
+    commitWidgetResizeStep(activeResize)
     dikcizLogger.info(
         EVENT_WIDGET_RESIZE_FILLED,
         mapOf(
             FIELD_RESIZE_FILL_AXIS to axis.persistedValue,
             FIELD_WIDGET_ID to widgetID,
         ),
-    )
-}
-
-/**
- * The span a new item asks for, bounded by the current grid. Insertion resolves the
- * real anchor, so the returned column and row are placeholders only.
- */
-
-internal fun DikcizHomeActivity.createWidgetResizeOverlay(
-    widget: HomeWidget,
-    resizeHandles: Set<WidgetResizeHandle>,
-): Drawable {
-    val frameStyle = dikcizStyleRenderer.resolveWidgetFrameStyle(
-        style = selectedWidgetStyle(widget),
-        isEnabled = widget.enabled,
-        defaultCornerRadiusPixels = densityPixels(WIDGET_CORNER_RADIUS_DP).toFloat(),
-    )
-    return WidgetResizeSelectionDrawable(
-        cornerRadiusPixels = frameStyle.cornerRadiusPixels,
-        outlineWidthPixels = densityPixels(WIDGET_RESIZE_OUTLINE_WIDTH_DP).toFloat(),
-        pointRadiusPixels = densityPixels(WIDGET_RESIZE_POINT_RADIUS_DP).toFloat(),
-        pointColor = getColor(R.color.dikciz_resize_point),
-        rejectedColor = getColor(R.color.dikciz_resize_rejected),
-        resizeHandles = resizeHandles,
     )
 }

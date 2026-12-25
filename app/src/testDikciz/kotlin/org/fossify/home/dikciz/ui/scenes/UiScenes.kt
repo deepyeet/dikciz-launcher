@@ -677,49 +677,70 @@ internal object UiScenes {
     }
 
     private fun folderOpen(context: Context): View {
-        val root = home(context, tiles = 8, dock = true)
-        val sheet = column(context).apply {
-            background = GradientDrawable().apply {
-                cornerRadius = dp(context, 24).toFloat()
-                setColor(DikcizUiStyle.BACKGROUND)
-            }
-            addView(text(context, "Travel", 18f, bold = true))
-            addView(tileGrid(context, 9))
+        val root = home(context, tiles = 8, dock = true) as FrameLayout
+        val scrim = View(context).apply {
+            setBackgroundColor(0x88000000.toInt())
         }
-        (root as FrameLayout).addView(sheet, FrameLayout.LayoutParams(
-            dp(context, 340), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER,
-        ))
+        root.addView(
+            scrim,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            ),
+        )
+        val panel = org.fossify.home.dikciz.folders.FolderPanelView(
+            context = context,
+            title = "Travel",
+            initialByUse = false,
+            canEdit = true,
+            startRenaming = false,
+            onRename = {},
+            onToggleOrder = {},
+            onClose = {},
+        )
+        val entries = (0 until 8).map { idx ->
+            val app = UiFixtures.app(idx)
+            org.fossify.home.dikciz.folders.FolderPanelView.MemberEntry(
+                app = app,
+                component = app.component.flattenToShortString(),
+                icon = UiFixtures.icon(idx),
+                showLabel = true,
+            )
+        }
+        panel.bindMembers(entries, onTap = {})
+        root.addView(
+            panel,
+            FrameLayout.LayoutParams(
+                dp(context, 360),
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER,
+            ),
+        )
         return root
     }
 
     private fun widgetResize(context: Context): View {
-        val root = home(context, tiles = 4, dock = true, widgets = true)
-        val frame = View(context).apply {
-            background = GradientDrawable().apply {
-                cornerRadius = dp(context, 16).toFloat()
-                setStroke(dp(context, 3), DikcizDialogPalette.ACCENT)
-            }
-            contentDescription = "Resize invented widget"
-        }
-        (root as FrameLayout).addView(frame, FrameLayout.LayoutParams(
-            dp(context, 360), dp(context, 150),
-        ).apply { leftMargin = dp(context, 24); topMargin = dp(context, 24) })
-        val sheet = column(context).apply {
-            background = GradientDrawable().apply {
-                cornerRadius = dp(context, 16).toFloat()
-                setColor(DikcizUiStyle.BACKGROUND)
-            }
-            addView(text(context, "Widget", 16f, bold = true))
-            listOf("Set up", "Style", "Lock", "Remove").forEach { row ->
-                addView(text(context, row, 16f).apply {
-                    isClickable = true
-                    setPadding(0, dp(context, 14), 0, dp(context, 14))
-                })
-            }
-        }
-        root.addView(sheet, FrameLayout.LayoutParams(
-            dp(context, 280), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER,
-        ))
+        val root = home(context, tiles = 4, dock = true, widgets = true) as FrameLayout
+        val overlay = org.fossify.home.dikciz.ResizeFrameOverlayView(
+            context = context,
+            widgetTitle = "Invented clock",
+            constraints = org.fossify.home.dikciz.WidgetResizeConstraints(),
+            tuning = org.fossify.home.dikciz.GestureTuning(holdTimeoutMs = 500L),
+            onFillWidth = {},
+            onFillHeight = {},
+        )
+        overlay.updateLayout(
+            widgetRectDp = org.fossify.home.dikciz.DpRect(12f, 12f, 400f, 192f),
+            screenRectDp = org.fossify.home.dikciz.DpRect(0f, 0f, 412f, 915f),
+            cell = org.fossify.home.dikciz.DikcizGridRectangle(0, 0, 8, 2),
+        )
+        root.addView(
+            overlay,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            ),
+        )
         return root
     }
 

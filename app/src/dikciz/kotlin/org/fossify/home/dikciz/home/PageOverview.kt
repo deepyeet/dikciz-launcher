@@ -649,6 +649,7 @@ internal class PageOverviewView(
     private val callbacks: PageOverviewCallbacks,
     private val onDragSessionBegin: ((String, (DragCancelReason) -> Unit) -> Boolean)? = null,
     private val onDragSessionEnd: (() -> Unit)? = null,
+    private val onLockedPageDrag: ((HomePage) -> Unit)? = null,
 ) : LinearLayout(context) {
 
     var chosenPageId: String = initialChosenPageId
@@ -968,7 +969,14 @@ internal class PageOverviewView(
         var armed = false
         var cancelled = false
         val armDrag = Runnable {
-            if (page.locked || cancelled) return@Runnable
+            if (cancelled) return@Runnable
+            if (page.locked) {
+                // E6 check-2 P1 (P-7): never refuse a locked-page drag silently.
+                UiHaptics.perform(cardContainer, UiHaptic.Refused)
+                DikcizMessages.show(context, R.string.dikciz_drag_blocked_page_locked)
+                onLockedPageDrag?.invoke(page)
+                return@Runnable
+            }
             if (onDragSessionBegin?.invoke(page.id) {
                     armed = false
                     cancelled = true

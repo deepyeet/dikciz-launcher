@@ -94,8 +94,8 @@ internal class DikcizDragState {
     /** Whole-widget hold candidate (P2.3-T3b), if any. */
     var wholeWidgetHold: WholeWidgetHold? = null
 
-    /** Resize frame overlay view (P2.3-T3b), if shown. */
-    var resizeFrameView: android.view.View? = null
+    /** Resize frame overlay view (PL-6.4: single moving frame + outside fill buttons), if shown. */
+    var resizeFrameView: ResizeFrameOverlayView? = null
 
     /**
      * Widget the resize frame belongs to, recorded when

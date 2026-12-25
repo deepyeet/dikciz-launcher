@@ -59,9 +59,11 @@ internal data class ActiveWidgetResize(
     val initialBackground: Drawable?,
     val isWidgetEnabled: Boolean,
     val resizeHandles: Set<WidgetResizeHandle>,
-    val initialCell: DikcizGridRectangle,
+    val constraints: WidgetResizeConstraints = WidgetResizeConstraints(),
+    var initialCell: DikcizGridRectangle,
     var targetCell: DikcizGridRectangle,
     var hasChanged: Boolean = false,
+    var isRejected: Boolean = false,
 )
 
 internal data class PendingWidgetMove(

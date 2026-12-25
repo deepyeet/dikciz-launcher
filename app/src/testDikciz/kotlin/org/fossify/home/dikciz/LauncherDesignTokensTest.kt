@@ -467,15 +467,14 @@ class P21AccessibilityReviewTest {
 
     @Test
     fun groupMemberAppActionsRequireDrag() {
-        // P2.2 + PL-6.1: folderWindow is null when locked/safe-mode, and touch
+        // P2.2 + PL-6.5a: canEdit is false when locked/safe-mode, and touch
         // then opens the popup editing-disabled (A-14), so
         // TalkBack App actions is always installed and opens
         // the same anchored popup; the move chip/Edit stay
-        // disabled inside it via isWidgetLocked = folderWindow == null
+        // disabled inside it via isWidgetLocked = !canEdit
         // (DR-1: Remove answers to the target page alone).
-        // Extracted to DikcizSettingsDialogs in PL-6.1.
         val dialogs = source("DikcizSettingsDialogs.kt")
-        assertTrue(dialogs.contains("isWidgetLocked = folderWindow == null"))
+        assertTrue(dialogs.contains("isWidgetLocked = !canEdit"))
         assertTrue(dialogs.contains("openMemberMenu()"))
     }
 

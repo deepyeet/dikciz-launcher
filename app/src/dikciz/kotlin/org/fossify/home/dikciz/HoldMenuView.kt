@@ -196,6 +196,8 @@ internal class HoldMenuView(
                     R.string.frecency_hold_add_apps
                 HoldMenuAction.MoreActions ->
                     R.string.frecency_app_menu_more_actions
+                HoldMenuAction.Resize ->
+                    R.string.frecency_hold_resize
                 HoldMenuAction.SortByUse ->
                     R.string.frecency_hold_sort_by_use
                 HoldMenuAction.TakeAllOut ->
@@ -248,6 +250,7 @@ internal class HoldMenuView(
         HoldMenuAction.AddApps, HoldMenuAction.AddButton,
         HoldMenuAction.AddWidget -> UiIcon.Add
         HoldMenuAction.MoreActions -> UiIcon.MoreHoriz
+        HoldMenuAction.Resize -> UiIcon.GridView
         HoldMenuAction.SortByUse -> UiIcon.Sort
         HoldMenuAction.TakeAllOut -> UiIcon.OpenInNew
         HoldMenuAction.Remove, HoldMenuAction.DeleteCategory ->
@@ -485,6 +488,7 @@ internal fun DikcizHomeActivity.showFolderMenu(
             HoldMenuAction.Open -> showAppGroupContents(widget)
             HoldMenuAction.Rename -> showRenameWidgetDialog(widget)
             HoldMenuAction.AddApps -> showEditAppGroupDialog(widget)
+            HoldMenuAction.Resize -> showWidgetEditActions(widget, anchor)
             HoldMenuAction.SortByUse -> {
                 val previous = widget.autoSort
                 updateConfiguration { configuration ->

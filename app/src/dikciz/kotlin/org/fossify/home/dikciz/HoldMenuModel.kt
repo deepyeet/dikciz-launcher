@@ -20,6 +20,7 @@ internal enum class HoldMenuAction {
     Rename,
     AddApps,
     MoreActions,
+    Resize,
     SortByUse,
     TakeAllOut,
     Remove,
@@ -121,6 +122,7 @@ internal object HoldMenuBuilder {
                     row(HoldMenuAction.MoreActions, opensPage = true),
                 ),
                 secondPage = listOf(
+                    layoutRow(HoldMenuAction.Resize),
                     row(HoldMenuAction.SortByUse),
                     layoutRow(HoldMenuAction.TakeAllOut),
                     layoutRow(HoldMenuAction.Remove),

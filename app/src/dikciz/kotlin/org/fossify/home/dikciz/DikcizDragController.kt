@@ -328,9 +328,43 @@ internal fun DikcizHomeActivity.dragDropPage(
                 canSwapWidgetCells(source, widget),
             canCombine = source != null &&
                 groupedComponents(source, widget) != null,
+            combineRefusal = source?.let {
+                combineRefusalReason(it, widget)
+            },
         )
     },
 )
+
+/** PL-6.5a: names a newly created folder after a common category, else "Folder". */
+internal fun DikcizHomeActivity.defaultNewFolderTitle(
+    components: List<String>,
+): String {
+    val categories = homeConfiguration?.let { DikcizCategories.effective(it) }.orEmpty()
+    return org.fossify.home.dikciz.folders.FolderNaming.defaultName(
+        components = components,
+        categories = categories,
+        fallbackTitle = getString(R.string.dikciz_folder_default_title),
+    )
+}
+
+/** PL-6.5a: dissolving a folder offers Undo in the kit message bar (P-8). */
+internal fun DikcizHomeActivity.notifyFolderDissolvedIfNeeded(
+    previousGroup: AppGroupHomeWidget,
+    before: HomeConfiguration,
+) {
+    if (!org.fossify.home.dikciz.folders.FolderNaming.willDissolveAfterRemoval(
+            previousGroup.components.size,
+        )
+    ) {
+        return
+    }
+    DikcizMessages.showUndo(
+        this,
+        getString(R.string.dikciz_folder_dissolved, previousGroup.title),
+    ) {
+        updateConfiguration { before }
+    }
+}
 
 internal const val VIRTUAL_EMPTY_PAGE_INDEX = -1
 
@@ -1171,6 +1205,18 @@ internal fun DikcizHomeActivity.showDropRejection(details: DropPlanDetails) {
         return
     }
     UiHaptics.perform(window.decorView, UiHaptic.Refused)
+    details.combineRefusal?.let { refusal ->
+        val text = when (refusal) {
+            CombineRefusal.AlreadyInFolder ->
+                getString(R.string.dikciz_folder_already_in)
+            CombineRefusal.FolderFull ->
+                getString(R.string.dikciz_folder_full, AppGroupLimits.MAXIMUM_COMPONENTS)
+            CombineRefusal.ShortcutCannotCombine ->
+                getString(R.string.dikciz_folder_shortcut_stays)
+        }
+        DikcizMessages.show(this, text, long = true)
+        return
+    }
     val reason = rejected?.reason ?: DropRejection.Collision
     when (reason) {
         DropRejection.Blocked ->
@@ -1299,6 +1345,13 @@ internal fun DikcizHomeActivity.insertExternalOrGroupMemberOnNewPage(
     val pageTitle = getString(R.string.dikciz_new_page)
     val sourceGroupId = drag.sourceGroupId
     val sourceGroupPageId = drag.sourceGroupPageId
+    val before = configuration
+    val previousSourceGroup = if (sourceGroupId != null && sourceGroupPageId != null) {
+        configuration.pages.firstOrNull { it.id == sourceGroupPageId }
+            ?.findWidget(sourceGroupId) as? AppGroupHomeWidget
+    } else {
+        null
+    }
     var applied = false
     val saved = updateConfiguration { current ->
         val withNewPage = org.fossify.home.dikciz.home.PageOverviewModel.createPageAt(
@@ -1342,6 +1395,9 @@ internal fun DikcizHomeActivity.insertExternalOrGroupMemberOnNewPage(
                 .replacePage(pending.id) { created -> created.copy(widgets = listOf(tile)) }
                 .copy(selectedPageID = pending.id)
         }
+    }
+    if (saved && applied && previousSourceGroup != null) {
+        notifyFolderDissolvedIfNeeded(previousSourceGroup, before)
     }
     return saved && applied
 }
@@ -1469,7 +1525,12 @@ internal fun DikcizHomeActivity.combineExternalTile(
     val span = DikcizWidgetSpans.app(nativeGrid())
     val source = externalSourceWidget(drag, span)
     val components = groupedComponents(source, target) ?: return false
-    val groupTitle = getString(R.string.dikciz_app_group_default_title)
+    val createdNewFolder = target !is AppGroupHomeWidget
+    val groupTitle = if (target is AppGroupHomeWidget) {
+        target.title
+    } else {
+        defaultNewFolderTitle(components)
+    }
     val groupID = if (target is AppGroupHomeWidget) {
         target.id
     } else {
@@ -1507,6 +1568,13 @@ internal fun DikcizHomeActivity.combineExternalTile(
                     groupTitle, components,
                 )
             }
+        }
+    }
+    if (saved && applied && createdNewFolder) {
+        val created = homeConfiguration?.pages?.firstOrNull { it.id == page.id }
+            ?.findWidget(groupID) as? AppGroupHomeWidget
+        if (created != null) {
+            showAppGroupContents(created, startRenaming = true)
         }
     }
     return saved && applied
@@ -1733,26 +1801,38 @@ internal fun DikcizHomeActivity.installExternalDragSource(
 }
 
 /**
- * PL-6.1 folder member drag source: replaces DikcizAppGroupMemberDrag
- * so folder drags run through the one drag controller + planner.
- * While dragging inside the folder window the tile moves locally;
- * crossing outside hides the folder window and hands off to Home's
- * drop planner (fits, no-fit, combine, top targets, edge turns).
+ * PL-6.5b folder panel member drag source: lives inside the Home window's
+ * [UiOverlayHost] so folder drags run through the ONE drag controller +
+ * planner with zero cross-window touch hacks.
+ *
+ * - Inside the folder panel (Own-order mode): highlights the hovered member
+ *   slot and reorders on release as one save = one Undo step (DR-2).
+ * - Crossing outside the folder panel: dismisses the folder overlay and
+ *   transfers the drag session seamlessly to Home's [beginExternalDrag]
+ *   (same page, across pages / offered empty page, into another folder, or
+ *   top targets), with [routeDragTouch] owning the remainder of the touch.
+ * - Cancelling anywhere leaves layout untouched (DR-1).
  */
+internal data class FolderMemberDragCallbacks(
+    val onReorder: (fromIndex: Int, toIndex: Int) -> Unit,
+    val onMenu: () -> Unit,
+    val onMenuLift: () -> Unit,
+    val onMenuCancel: () -> Unit,
+    val onDismissFolder: () -> Unit,
+)
+
 @SuppressLint("ClickableViewAccessibility")
-internal fun DikcizHomeActivity.installGroupMemberDragSource(
+internal fun DikcizHomeActivity.installFolderPanelMemberDragSource(
     member: View,
+    panel: org.fossify.home.dikciz.folders.FolderPanelView,
     pageID: String,
     group: AppGroupHomeWidget,
+    memberIndex: Int,
     application: DikcizLaunchableApp,
-    folderWindow: () -> android.view.Window?,
-    onMenu: () -> Unit,
-    onMenuLift: () -> Unit,
-    onMenuCancel: () -> Unit,
-    onDismissFolder: () -> Unit,
+    canReorderOwnOrder: Boolean,
+    callbacks: FolderMemberDragCallbacks,
 ) {
     val touchSlop = dragTuning().touchSlopPx
-    val location = IntArray(2)
     var hasTouch = false
     var armed = false
     var dragging = false
@@ -1760,62 +1840,38 @@ internal fun DikcizHomeActivity.installGroupMemberDragSource(
     var cancelled = false
     var startX = 0f
     var startY = 0f
-    var savedDimAmount = 0f
-    var savedDecorAlpha = 1f
-    var windowHidden = false
+    var hoverSlotIndex = -1
 
-    fun hideFolderWindow() {
-        if (windowHidden) return
-        val win = folderWindow() ?: return
-        savedDimAmount = win.attributes.dimAmount
-        savedDecorAlpha = win.decorView.alpha
-        win.setDimAmount(0f)
-        win.decorView.alpha = 0f
-        windowHidden = true
-    }
-
-    fun restoreFolderWindow() {
-        if (!windowHidden) return
-        windowHidden = false
-        folderWindow()?.let { win ->
-            win.setDimAmount(savedDimAmount)
-            win.decorView.alpha = savedDecorAlpha
+    fun clearHoverHighlight() {
+        if (hoverSlotIndex in panel.memberViews.indices) {
+            panel.memberViews[hoverSlotIndex].second.alpha = 1f
         }
-    }
-
-    fun isOutsideFolder(x: Float, y: Float): Boolean {
-        val decor = folderWindow()?.decorView ?: return false
-        decor.getLocationOnScreen(location)
-        return x < location[0] || x >= location[0] + decor.width ||
-            y < location[1] || y >= location[1] + decor.height
+        hoverSlotIndex = -1
     }
 
     fun releaseVisuals() {
+        clearHoverHighlight()
         member.isPressed = false
-        member.scaleX = 1f
-        member.scaleY = 1f
+        animateDragLift(member, lifted = false)
         member.translationX = 0f
         member.translationY = 0f
         member.parent?.requestDisallowInterceptTouchEvent(false)
         hasTouch = false
         armed = false
         dragging = false
-        liftedOutside = false
-        restoreFolderWindow()
     }
 
     member.setOnLongClickListener {
         if (hasTouch) {
             armed = true
             member.isPressed = true
-            val lift = dragLiftScale()
-            member.scaleX = lift
-            member.scaleY = lift
+            animateDragLift(member, lifted = true)
+            UiHaptics.perform(member, UiHaptic.MenuOpens)
             member.parent?.requestDisallowInterceptTouchEvent(true)
-            onMenu()
+            callbacks.onMenu()
         } else {
-            onMenu()
-            onMenuLift()
+            callbacks.onMenu()
+            callbacks.onMenuLift()
         }
         true
     }
@@ -1824,12 +1880,13 @@ internal fun DikcizHomeActivity.installGroupMemberDragSource(
             MotionEvent.ACTION_DOWN -> {
                 hasTouch = true
                 cancelled = false
+                liftedOutside = false
                 startX = event.rawX
                 startY = event.rawY
                 false
             }
             MotionEvent.ACTION_MOVE -> {
-                if (cancelled || !armed) return@setOnTouchListener false
+                if (cancelled || !armed || liftedOutside) return@setOnTouchListener false
                 if (!dragging &&
                     maxOf(abs(event.rawX - startX), abs(event.rawY - startY)) > touchSlop
                 ) {
@@ -1842,19 +1899,19 @@ internal fun DikcizHomeActivity.installGroupMemberDragSource(
                         return@setOnTouchListener false
                     }
                     dragging = true
-                    onMenuCancel()
+                    callbacks.onMenuCancel()
+                    UiHaptics.perform(member, UiHaptic.DragBegins)
                 }
                 if (dragging) {
-                    if (!liftedOutside && isOutsideFolder(event.rawX, event.rawY)) {
-                        hideFolderWindow()
+                    if (!rawPointInsideView(panel, event.rawX, event.rawY)) {
+                        clearHoverHighlight()
                         val transferred = beginExternalDrag(
                             application = application,
                             surface = InteractionSurface.GroupMember,
                             rawX = event.rawX,
                             rawY = event.rawY,
                             transferSession = true,
-                            sourceOwnsTouch = true,
-                            onDragEnded = { restoreFolderWindow() },
+                            sourceOwnsTouch = false,
                             sourceGroupPageId = pageID,
                             sourceGroupId = group.id,
                             owner = DragOwner.GROUP_MEMBER,
@@ -1862,49 +1919,59 @@ internal fun DikcizHomeActivity.installGroupMemberDragSource(
                         )
                         if (transferred) {
                             liftedOutside = true
-                            member.translationX = 0f
-                            member.translationY = 0f
-                        } else {
-                            restoreFolderWindow()
+                            releaseVisuals()
+                            callbacks.onDismissFolder()
+                            return@setOnTouchListener true
                         }
-                    } else if (liftedOutside) {
-                        updateExternalDrag(event.rawX, event.rawY)
                     } else {
                         member.translationX = event.rawX - startX
                         member.translationY = event.rawY - startY
+                        if (canReorderOwnOrder) {
+                            val slot = panel.memberIndexAt(event.rawX, event.rawY)
+                            if (slot != hoverSlotIndex) {
+                                clearHoverHighlight()
+                                if (slot in panel.memberViews.indices && slot != memberIndex) {
+                                    hoverSlotIndex = slot
+                                    panel.memberViews[slot].second.alpha = 0.55f
+                                    UiHaptics.perform(panel, UiHaptic.Step)
+                                }
+                            }
+                        }
                     }
                 }
                 true
             }
             MotionEvent.ACTION_UP -> {
+                if (liftedOutside) return@setOnTouchListener false
                 val wasArmed = armed
                 val moved = dragging
-                val wasOutside = liftedOutside
+                val targetSlot = hoverSlotIndex
                 releaseVisuals()
-                if (wasOutside && !cancelled) {
-                    finishExternalDrag()
-                    onDismissFolder()
-                } else if (moved) {
+                if (moved && !cancelled) {
                     endDragSession()
+                    if (canReorderOwnOrder && targetSlot >= 0 && targetSlot != memberIndex) {
+                        callbacks.onReorder(memberIndex, targetSlot)
+                    }
                 } else if (wasArmed && !cancelled) {
-                    onMenuLift()
+                    callbacks.onMenuLift()
                 }
                 wasArmed
             }
             MotionEvent.ACTION_CANCEL,
             MotionEvent.ACTION_POINTER_DOWN,
             -> {
+                if (liftedOutside) {
+                    // Folder panel dismissed during transfer: routeDragTouch owns the drag.
+                    return@setOnTouchListener false
+                }
                 val wasArmed = armed
                 val wasDragging = dragging
-                val wasOutside = liftedOutside
                 cancelled = true
                 releaseVisuals()
-                if (wasOutside) {
-                    cancelExternalDrag()
-                } else if (wasDragging) {
+                if (wasDragging) {
                     endDragSession()
                 } else if (wasArmed) {
-                    onMenuCancel()
+                    callbacks.onMenuCancel()
                 }
                 wasArmed
             }
@@ -1916,17 +1983,11 @@ internal fun DikcizHomeActivity.installGroupMemberDragSource(
             override fun onViewAttachedToWindow(v: View) = Unit
 
             override fun onViewDetachedFromWindow(v: View) {
-                if (liftedOutside) {
-                    liftedOutside = false
-                    dragging = false
-                    cancelled = true
-                    cancelExternalDrag()
-                } else if (dragging) {
+                if (!liftedOutside && dragging) {
                     dragging = false
                     cancelled = true
                     endDragSession()
                 }
-                restoreFolderWindow()
             }
         },
     )
@@ -2297,6 +2358,9 @@ internal fun DikcizHomeActivity.wholeWidgetHoldSuppressed(
     rawX: Float,
     rawY: Float,
 ): Boolean {
+    if (overlayHostOrNull()?.hasModal == true) {
+        return true
+    }
     if (appDrawerInitialized() && appDrawer.isOpen) {
         return true
     }
@@ -2429,101 +2493,104 @@ internal fun DikcizHomeActivity.clearWholeWidgetHold(
 }
 
 /**
- * Resize frame overlay (T3b): eight disjoint 48dp handle
- * targets in a layer above the page, geometry from
- * DikcizResizeGeometry, so a 1x1 widget still has eight
- * separate targets reaching outside its bounds. Handle
- * views carry semantic IDs and TalkBack labels; touches
- * are routed in dispatch (routeResizeFrameTouch) because
- * handles lie outside the widget. The frame's free
- * middle drags the widget.
+ * PL-6.4 single moving resize frame overlay: one kit-styled frame in the
+ * home root overlay with allowed handles, live "3 × 2" size badge, and
+ * two Fill Width / Fill Height buttons OUTSIDE the widget content.
+ * Moves with every resize step via [updateResizeFrameOverlay].
  */
 internal fun DikcizHomeActivity.showResizeFrameOverlay(
     widget: HomeWidget,
     widgetView: View,
+    constraints: WidgetResizeConstraints = resizeConstraintsFor(widget),
 ) {
     hideResizeFrameOverlay()
     val root = findViewById<FrameLayout>(R.id.dikciz_home_root)
         ?: return
-    val density = resources.displayMetrics.density
-    val location = IntArray(2)
-    widgetView.getLocationOnScreen(location)
-    val rootLocation = IntArray(2)
-    root.getLocationOnScreen(rootLocation)
-    val widgetRect = DpRect(
-        left = (location[0] - rootLocation[0]) / density,
-        top = (location[1] - rootLocation[1]) / density,
-        right = (location[0] - rootLocation[0] + widgetView.width) / density,
-        bottom = (location[1] - rootLocation[1] + widgetView.height) / density,
-    )
-    val screen = DpRect(
-        0f, 0f,
-        root.width / density,
-        root.height / density,
-    )
-    val tuning = dragTuning()
-    val frame = DikcizResizeGeometry.frameRect(
-        widgetRect, screen, tuning,
-    )
-    val container = FrameLayout(this).apply {
-        contentDescription = getString(
-            R.string.dikciz_widget_resize_frame_description,
-            widget.title,
-        )
-        background = GradientDrawable().apply {
-            setColor(0x00000000)
-            setStroke(
-                densityPixels(2),
-                DikcizUiStyle.ACCENT,
+    val overlay = ResizeFrameOverlayView(
+        context = this,
+        widgetTitle = widget.title,
+        constraints = constraints,
+        tuning = dragTuning(),
+        onFillWidth = {
+            fillWidgetResize(
+                widget.id,
+                widgetView,
+                DikcizHomeActivity.WidgetResizeFillAxis.Width,
             )
-            cornerRadius = densityPixels(8).toFloat()
-        }
-        elevation = densityPixels(14).toFloat()
-    }
-    val targets = DikcizResizeGeometry.handleTargets(frame, tuning)
-    for ((handle, target) in targets) {
-        val handleView = View(this).apply {
-            contentDescription = getString(
-                R.string.dikciz_widget_resize_handle_description,
-                handle.semanticSuffix,
+        },
+        onFillHeight = {
+            fillWidgetResize(
+                widget.id,
+                widgetView,
+                DikcizHomeActivity.WidgetResizeFillAxis.Height,
             )
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(DikcizUiStyle.ACCENT)
-                setStroke(densityPixels(2), DikcizUiStyle.BACKGROUND)
-            }
-            tag = handle
-        }
-        val sizePx = (target.width * density).roundToInt()
-        val dotPx = densityPixels(14)
-        container.addView(
-            handleView,
-            FrameLayout.LayoutParams(dotPx, dotPx).apply {
-                leftMargin = ((target.left - frame.left) * density)
-                    .roundToInt() + (sizePx - dotPx) / 2
-                topMargin = ((target.top - frame.top) * density)
-                    .roundToInt() + (sizePx - dotPx) / 2
-            },
-        )
-        registerAutomationView(
-            resizeHandleSemanticID(widget.id, handle),
-            handleView,
-        )
-    }
-    root.addView(
-        container,
-        FrameLayout.LayoutParams(
-            (frame.width * density).roundToInt(),
-            (frame.height * density).roundToInt(),
-        ).apply {
-            leftMargin = (frame.left * density).roundToInt()
-            topMargin = (frame.top * density).roundToInt()
         },
     )
-    dragState.resizeFrameView = container
+    root.addView(
+        overlay,
+        FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+        ),
+    )
+    dragState.resizeFrameView = overlay
     dragState.resizeFrameWidgetID = widget.id
-    registerAutomationView(resizeFrameSemanticID(widget.id), container)
-    registerAutomationView(resizeSemanticID(widget.id), container)
+    registerAutomationView(resizeFrameSemanticID(widget.id), overlay.frameOutlineView)
+    registerAutomationView(resizeSemanticID(widget.id), overlay.frameOutlineView)
+    for ((handle, handleView) in overlay.handleViews) {
+        registerAutomationView(resizeHandleSemanticID(widget.id, handle), handleView)
+    }
+    if (constraints.allowHorizontal) {
+        registerAutomationView(
+            resizeFillSemanticID(widget.id, DikcizHomeActivity.WidgetResizeFillAxis.Width),
+            overlay.fillWidthButton,
+        )
+    }
+    if (constraints.allowVertical) {
+        registerAutomationView(
+            resizeFillSemanticID(widget.id, DikcizHomeActivity.WidgetResizeFillAxis.Height),
+            overlay.fillHeightButton,
+        )
+    }
+    updateResizeFrameOverlay(widget.cell, widgetView, rejected = false)
+}
+
+/** Moves the single resize frame, handles, "3 × 2" label, and outside fill buttons for [cell]. */
+internal fun DikcizHomeActivity.updateResizeFrameOverlay(
+    cell: DikcizGridRectangle,
+    widgetView: View,
+    rejected: Boolean = false,
+) {
+    val overlay = dragState.resizeFrameView ?: return
+    val root = findViewById<FrameLayout>(R.id.dikciz_home_root) ?: return
+    val density = resources.displayMetrics.density
+    val rootLoc = IntArray(2)
+    root.getLocationOnScreen(rootLoc)
+    val containerLoc = IntArray(2)
+    widgetContainer.getLocationOnScreen(containerLoc)
+    val bounds = widgetContainer.cellBounds(cell)
+    val leftPx = (containerLoc[0] - rootLoc[0] + widgetContainer.paddingLeft + bounds.left).toFloat()
+    val topPx = (containerLoc[1] - rootLoc[1] + widgetContainer.paddingTop + bounds.top).toFloat()
+    val widgetRect = if (bounds.width > 0 && bounds.height > 0) {
+        DpRect(
+            left = leftPx / density,
+            top = topPx / density,
+            right = (leftPx + bounds.width) / density,
+            bottom = (topPx + bounds.height) / density,
+        )
+    } else {
+        val loc = IntArray(2)
+        widgetView.getLocationOnScreen(loc)
+        DpRect(
+            left = (loc[0] - rootLoc[0]) / density,
+            top = (loc[1] - rootLoc[1]) / density,
+            right = (loc[0] - rootLoc[0] + widgetView.width) / density,
+            bottom = (loc[1] - rootLoc[1] + widgetView.height) / density,
+        )
+    }
+    val screen = DpRect(0f, 0f, root.width / density, root.height / density)
+    overlay.isRejected = rejected
+    overlay.updateLayout(widgetRect, screen, cell)
 }
 
 internal fun DikcizHomeActivity.hideResizeFrameOverlay() {
@@ -2543,13 +2610,16 @@ internal fun DikcizHomeActivity.hideResizeFrameOverlay() {
                 resizeHandleSemanticID(widgetID, handle),
             )
         }
+        for (axis in DikcizHomeActivity.WidgetResizeFillAxis.entries) {
+            automationViews.remove(resizeFillSemanticID(widgetID, axis))
+        }
     }
 }
 
 /**
- * Frame touches in dispatch: a handle grab resizes, the
- * free middle drags the widget, outside closes (handled
- * by the existing outside-touch paths).
+ * Frame touches in dispatch: outside fill buttons pass through to their
+ * click listeners, allowed handle grabs resize, the free middle drags
+ * the widget, and outside touches close the frame.
  */
 internal fun DikcizHomeActivity.routeResizeFrameTouch(
     event: MotionEvent,
@@ -2559,7 +2629,11 @@ internal fun DikcizHomeActivity.routeResizeFrameTouch(
         return handleWidgetResizeTouch(activeResize.widgetView, event)
     }
     if (event.actionMasked != MotionEvent.ACTION_DOWN) return false
-    val frame = dragState.resizeFrameView ?: return false
+    val overlay = dragState.resizeFrameView ?: return false
+    if (overlay.isTouchOnFillButton(event.rawX, event.rawY)) {
+        return false
+    }
+    val frame = overlay.frameOutlineView
     val location = IntArray(2)
     frame.getLocationOnScreen(location)
     val density = resources.displayMetrics.density
@@ -2572,7 +2646,7 @@ internal fun DikcizHomeActivity.routeResizeFrameTouch(
     val yDp = (event.rawY - location[1]) / density
     if (!frameRect.contains(xDp, yDp)) return false
     val handle = DikcizResizeGeometry.handleAt(
-        frameRect, xDp, yDp, dragTuning(),
+        frameRect, xDp, yDp, dragTuning(), activeResize.resizeHandles,
     )
     if (handle != null) {
         setWidgetTouchInterceptionBlocked(activeResize.widgetView, true)
@@ -2726,7 +2800,15 @@ internal fun DikcizHomeActivity.finishWidgetMoveAcrossPages(
         renderConfiguration()
         return
     }
-    val groupTitle = getString(R.string.dikciz_app_group_default_title)
+    val createdNewFolder = combineTarget != null &&
+        combineTarget !is AppGroupHomeWidget && components != null
+    val groupTitle = if (combineTarget is AppGroupHomeWidget) {
+        combineTarget.title
+    } else if (components != null) {
+        defaultNewFolderTitle(components)
+    } else {
+        getString(R.string.dikciz_folder_default_title)
+    }
     val groupID = if (combineTarget is AppGroupHomeWidget) {
         combineTarget.id
     } else if (components != null) {
@@ -2846,6 +2928,13 @@ internal fun DikcizHomeActivity.finishWidgetMoveAcrossPages(
                     homeConfiguration = updated
                     syncAutomationService(updated)
                     renderConfiguration()
+                    if (createdNewFolder && groupID != null) {
+                        val created = updated.pages.firstOrNull { it.id == targetPage.id }
+                            ?.findWidget(groupID) as? AppGroupHomeWidget
+                        if (created != null) {
+                            showAppGroupContents(created, startRenaming = true)
+                        }
+                    }
                 },
                 onFailure = { exception ->
                     DikcizMessages.show(this, DikcizUserErrors.message(

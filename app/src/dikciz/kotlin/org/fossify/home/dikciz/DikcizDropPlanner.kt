@@ -41,6 +41,8 @@ internal data class DropPageItem(
     val canSwap: Boolean = false,
     /** Caller-computed: grouping this pair is legal. */
     val canCombine: Boolean = false,
+    /** Caller-computed: why combine was refused (PL-6.5a, P-7). */
+    val combineRefusal: CombineRefusal? = null,
 )
 
 /** The page under the finger. */
@@ -154,6 +156,8 @@ internal data class DropPlanDetails(
     val requiredSpan: DikcizGridSpan,
     /** Span of an occupied item under the pointer when sizes differ. */
     val conflictingSpan: DikcizGridSpan? = null,
+    /** Explicit reason when combining into a folder/app was refused (PL-6.5a). */
+    val combineRefusal: CombineRefusal? = null,
 )
 
 internal object DikcizDropPlanner {
@@ -374,6 +378,7 @@ internal object DikcizDropPlanner {
             candidateCell = candidate,
             requiredSpan = span,
             conflictingSpan = conflictingSpan,
+            combineRefusal = pointerItem?.takeIf { !it.locked }?.combineRefusal,
         )
     }
 }

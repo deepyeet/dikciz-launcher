@@ -482,7 +482,6 @@ class DikcizHomeActivity : Activity() {
     private var hasPendingDefaultHomePageSelection = false
     private var hasPendingRenderingAssetChange = false
     internal val mainHandler = Handler(Looper.getMainLooper())
-    private val decelerateInterpolator = DecelerateInterpolator()
     private val reloadConfigurationRunnable = Runnable { reloadConfiguration(false) }
     private val pollConfigurationTreeRunnable = Runnable(::pollConfigurationTree)
     private var configurationTreeFingerprints: Map<String, String>? = null
@@ -4325,8 +4324,6 @@ class DikcizHomeActivity : Activity() {
                         ),
                     )
                 }
-                addView(createWidgetWidthFillButton(widget, this))
-                addView(createWidgetHeightFillButton(widget, this))
             }
         }.also { view ->
             registerAutomationView(widgetSemanticID(widget.id), view)
@@ -5186,43 +5183,6 @@ class DikcizHomeActivity : Activity() {
         }
     }
 
-    internal fun positionAppGroupPanel(dialog: AlertDialog, tile: View, area: Rect, width: Int) {
-        val window = dialog.window ?: return
-        val decor = window.decorView
-        decor.measure(
-            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(area.height(), View.MeasureSpec.AT_MOST),
-        )
-        val height = decor.measuredHeight.coerceIn(1, area.height())
-        val anchor = IntArray(2).also(tile::getLocationOnScreen)
-        val tileX = anchor[0] + tile.width / 2
-        val tileY = anchor[1] + tile.height / 2
-        val left = (tileX - width / 2).coerceIn(area.left, area.right - width)
-        val top = (tileY - height / 2).coerceIn(area.top, area.bottom - height)
-        window.attributes = window.attributes.apply {
-            gravity = Gravity.CENTER
-            x = left + width / 2 - area.centerX()
-            y = top + height / 2 - area.centerY()
-            this.width = width
-            this.height = height
-        }
-        decor.pivotX = (tileX - left).toFloat()
-        decor.pivotY = (tileY - top).toFloat()
-        decor.scaleX = APP_GROUP_PANEL_OPEN_SCALE
-        decor.scaleY = APP_GROUP_PANEL_OPEN_SCALE
-        decor.animate().scaleX(1f).scaleY(1f)
-            .setDuration(APP_GROUP_PANEL_ANIMATION_MS)
-            .setInterpolator(decelerateInterpolator)
-            .start()
-    }
-
-    /** Opened-group member cell: grows past 76dp for big icons. */
-    internal fun appGroupMemberSizeDp(widget: AppGroupHomeWidget): Int =
-        maxOf(
-            APP_GROUP_MEMBER_SIZE_DP,
-            (widget.iconSizeDp ?: APP_SHORTCUT_ICON_MAXIMUM_DP) + 28,
-        )
-
     internal fun appGroupSurvivorTitle(
         group: AppGroupHomeWidget,
         extractedComponent: String,
@@ -5254,6 +5214,7 @@ class DikcizHomeActivity : Activity() {
     }
 
     private fun removeAppGroupMember(widget: AppGroupHomeWidget, component: String) {
+        val before = homeConfiguration
         val remaining = widget.components.filterNot { candidate -> candidate == component }
         val willCollapse = remaining.size <= SINGLE_APP_GROUP_MEMBER
         val didRemove = updateSelectedPage { page ->
@@ -5266,6 +5227,9 @@ class DikcizHomeActivity : Activity() {
         }
         if (!didRemove) {
             return
+        }
+        if (before != null && willCollapse) {
+            notifyFolderDissolvedIfNeeded(widget, before)
         }
         dikcizLogger.info(
             if (willCollapse) EVENT_APP_GROUP_COLLAPSED else EVENT_APP_GROUP_MEMBER_REMOVED,

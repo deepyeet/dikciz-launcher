@@ -252,6 +252,18 @@
     <string name="dikciz_drag_new_folder">New folder</string>
     <string name="dikciz_drag_add_to_folder">Add to %1$s</string>
     <string name="dikciz_drag_empty_page_hint">Drop here for a new page</string>
+    <string name="dikciz_folder_default_title">Folder</string>
+    <string name="dikciz_folder_order_own">Own order</string>
+    <string name="dikciz_folder_order_by_use">By use</string>
+    <string name="dikciz_folder_rename_hint">Folder name</string>
+    <string name="dikciz_folder_dissolved">Folder %1$s dissolved</string>
+    <string name="dikciz_folder_already_in">Already in this folder</string>
+    <string name="dikciz_folder_full">Folder is full (%1$d apps max)</string>
+    <string name="dikciz_folder_shortcut_stays">Shortcuts stay on the home screen</string>
+    <string name="dikciz_folder_close">Close folder</string>
+    <string name="frecency_hold_resize">Resize</string>
+    <string name="dikciz_resize_size_description">%1$d by %2$d cells</string>
+    <string name="dikciz_resize_cannot_resize">This widget cannot be resized</string>
     <string name="dikciz_widget_resize_frame_description">Resize %1$s</string>
     <string name="dikciz_widget_resize_handle_description">Resize handle %1$s</string>
     <string name="dikciz_widget_edit">Edit</string>
@@ -261,7 +273,7 @@
     <string name="dikciz_widget_lock_input_description">Lock %1$s</string>
     <string name="dikciz_widget_reference_label">%1$s\n%2$s [%3$s]</string>
     <string name="dikciz_widget_id_unavailable">Frecency cannot generate another unique widget ID with this configuration limit.</string>
-    <string name="dikciz_widget_resize_fill_width_symbol">&lt;-&gt;</string>
+    <string name="dikciz_widget_resize_fill_width_symbol">↔</string>
     <string name="dikciz_widget_resize_fill_height_symbol">↕</string>
     <string name="dikciz_widget_resize_fill_width">Fill page width for %1$s</string>
     <string name="dikciz_widget_resize_fill_height">Fill page height for %1$s</string>

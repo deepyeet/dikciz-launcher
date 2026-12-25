@@ -335,4 +335,155 @@ class DikcizResizeGeometryTest {
             ),
         )
     }
+
+    @Test
+    fun appAndFolderConstraintsUseLatticeColumnStepsSoColumnsStayInLine() {
+        val grid8 = DikcizNativeGrid(columns = 8, rows = 6, gapDP = 8, outerPaddingDP = 12)
+        val appConstraints = DikcizResizeGeometry.constraintsForAppOrFolder(grid8)
+        assertEquals(2, appConstraints.columnStep)
+        assertEquals(2, appConstraints.minColumnSpan)
+        assertEquals(1, appConstraints.rowStep)
+        assertTrue(appConstraints.allowHorizontal)
+        assertTrue(appConstraints.allowVertical)
+
+        // Resizing right by +2 steps cleanly on the 2-column lattice (2 -> 4, aligned on columns 0,2,4,6).
+        val initial = DikcizGridRectangle(2, 1, 2, 1)
+        val stepped = DikcizResizeGeometry.resizedCell(
+            initial = initial,
+            handle = WidgetResizeHandle.Right,
+            deltaColumns = 2,
+            deltaRows = 0,
+            grid = grid8,
+            constraints = appConstraints,
+        )
+        assertEquals(0, stepped.column % 2)
+        assertEquals(0, stepped.columnSpan % 2)
+        assertEquals(DikcizGridRectangle(2, 1, 4, 1), stepped)
+
+        // Resizing right by +1 never lands on an odd span (columns stay in line).
+        val oddDelta = DikcizResizeGeometry.resizedCell(
+            initial = initial,
+            handle = WidgetResizeHandle.Right,
+            deltaColumns = 1,
+            deltaRows = 0,
+            grid = grid8,
+            constraints = appConstraints,
+        )
+        assertEquals(0, oddDelta.column % 2)
+        assertEquals(0, oddDelta.columnSpan % 2)
+
+        // Resizing left by -2 snaps left edge to column 0 (span 4), keeping columns in line.
+        val steppedLeft = DikcizResizeGeometry.resizedCell(
+            initial = initial,
+            handle = WidgetResizeHandle.Left,
+            deltaColumns = -2,
+            deltaRows = 0,
+            grid = grid8,
+            constraints = appConstraints,
+        )
+        assertEquals(DikcizGridRectangle(0, 1, 4, 1), steppedLeft)
+
+        // Narrow 4-col grid has 1-column app lattice step.
+        val grid4 = DikcizNativeGrid(columns = 4, rows = 5, gapDP = 8, outerPaddingDP = 12)
+        val narrow = DikcizResizeGeometry.constraintsForAppOrFolder(grid4)
+        assertEquals(1, narrow.columnStep)
+        assertEquals(1, narrow.minColumnSpan)
+    }
+
+    @Test
+    fun providerWidgetConstraintsHonourDirectionsAndMinMax() {
+        val grid = DikcizNativeGrid(columns = 8, rows = 6, gapDP = 8, outerPaddingDP = 12)
+        // Horizontal-only widget: only Left and Right handles allowed.
+        val horizontalOnly = DikcizResizeGeometry.constraintsForProviderWidget(
+            grid = grid,
+            resizeMode = android.appwidget.AppWidgetProviderInfo.RESIZE_HORIZONTAL,
+            minResizeWidthDp = 160,
+            minResizeHeightDp = 0,
+            maxResizeWidthDp = 320,
+            maxResizeHeightDp = 0,
+            cellWidthDp = 50f,
+            cellHeightDp = 80f,
+        )
+        assertTrue(horizontalOnly.allowHorizontal)
+        assertFalse(horizontalOnly.allowVertical)
+        assertEquals(
+            setOf(WidgetResizeHandle.Left, WidgetResizeHandle.Right),
+            DikcizResizeGeometry.allowedHandles(horizontalOnly),
+        )
+        assertEquals(4, horizontalOnly.minColumnSpan)
+        assertEquals(6, horizontalOnly.maxColumnSpan)
+
+        // Trying to drag vertically on horizontal-only widget leaves rowSpan unchanged.
+        val initial = DikcizGridRectangle(2, 2, 4, 2)
+        val clamped = DikcizResizeGeometry.resizedCell(
+            initial = initial,
+            handle = WidgetResizeHandle.BottomRight,
+            deltaColumns = 4,
+            deltaRows = 3,
+            grid = grid,
+            constraints = horizontalOnly,
+        )
+        assertEquals(DikcizGridRectangle(2, 2, 6, 2), clamped)
+
+        // Fill height on horizontal-only widget is a no-op; fill width respects maxColumnSpan.
+        assertEquals(
+            initial,
+            DikcizResizeGeometry.filledCell(initial, DikcizResizeFillAxis.Height, grid, horizontalOnly),
+        )
+        assertEquals(
+            DikcizGridRectangle(2, 2, 6, 2),
+            DikcizResizeGeometry.filledCell(initial, DikcizResizeFillAxis.Width, grid, horizontalOnly),
+        )
+
+        // Vertical-only widget: only Top and Bottom handles allowed.
+        val verticalOnly = DikcizResizeGeometry.constraintsForProviderWidget(
+            grid = grid,
+            resizeMode = android.appwidget.AppWidgetProviderInfo.RESIZE_VERTICAL,
+            minResizeWidthDp = 0,
+            minResizeHeightDp = 150,
+            maxResizeWidthDp = 0,
+            maxResizeHeightDp = 300,
+            cellWidthDp = 50f,
+            cellHeightDp = 80f,
+        )
+        assertEquals(
+            setOf(WidgetResizeHandle.Top, WidgetResizeHandle.Bottom),
+            DikcizResizeGeometry.allowedHandles(verticalOnly),
+        )
+        assertEquals(2, verticalOnly.minRowSpan)
+        assertEquals(3, verticalOnly.maxRowSpan)
+
+        // Non-resizable widget: zero handles.
+        val fixed = DikcizResizeGeometry.constraintsForProviderWidget(
+            grid = grid,
+            resizeMode = android.appwidget.AppWidgetProviderInfo.RESIZE_NONE,
+            minResizeWidthDp = 0,
+            minResizeHeightDp = 0,
+            maxResizeWidthDp = 0,
+            maxResizeHeightDp = 0,
+            cellWidthDp = 50f,
+            cellHeightDp = 80f,
+        )
+        assertTrue(DikcizResizeGeometry.allowedHandles(fixed).isEmpty())
+    }
+
+    @Test
+    fun sizeLabelAndOutsideFillButtonRects() {
+        assertEquals("3 × 2", DikcizResizeGeometry.sizeLabel(DikcizGridRectangle(0, 0, 3, 2)))
+        assertEquals("8 × 1", DikcizResizeGeometry.sizeLabel(DikcizGridRectangle(0, 0, 8, 1)))
+
+        val screen = DpRect(0f, 0f, 412f, 720f)
+        val frame = DpRect(80f, 220f, 332f, 400f)
+        val rects = DikcizResizeGeometry.fillButtonRects(
+            frame = frame,
+            screen = screen,
+            buttonSizeDp = 48f,
+            gapDp = 8f,
+        )
+        assertTrue("fill width on screen", screen.containsRect(rects.widthButton))
+        assertTrue("fill height on screen", screen.containsRect(rects.heightButton))
+        assertFalse("fill width outside widget frame", frame.overlapsInterior(rects.widthButton))
+        assertFalse("fill height outside widget frame", frame.overlapsInterior(rects.heightButton))
+        assertFalse("fill buttons disjoint", rects.widthButton.overlapsInterior(rects.heightButton))
+    }
 }
