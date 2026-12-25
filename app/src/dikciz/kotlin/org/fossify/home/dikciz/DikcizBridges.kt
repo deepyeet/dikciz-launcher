@@ -209,6 +209,15 @@ internal object DikcizBridges {
     const val TASKER_PERMISSION = "net.dinglisch.android.tasker.PERMISSION_RUN_TASKS"
     const val MUSE_PACKAGE = "com.facebook.aura"
 
+    /**
+     * Tasker's external-access action. It is the same for every
+     * package variant: the market build (TASKER_PACKAGE_MARKET,
+     * "...taskerm") listens on this action too. An action built from
+     * the installed package name has no receiver there, and Android
+     * drops such a broadcast without any error.
+     */
+    const val TASKER_ACTION_TASK = "net.dinglisch.android.tasker.ACTION_TASK"
+
     const val ERROR_DISABLED = "bridge_disabled"
     const val ERROR_NOT_ENROLLED = "bridge_not_enrolled"
     const val ERROR_SUSPENDED = "bridge_grant_suspended"

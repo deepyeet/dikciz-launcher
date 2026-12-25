@@ -757,9 +757,9 @@ internal object DikcizBridgeUx {
                     "Allow External Access in Tasker " +
                         "(Misc settings)",
                     PrereqState.Unknown,
-                    "Frecency cannot read Tasker's setting; " +
-                        "a submitted run that does not fire " +
-                        "usually means it is off.",
+                    "Frecency cannot read Tasker's setting. If a " +
+                        "submitted run does not fire, check that the " +
+                        "task exists and this setting is on.",
                 ),
                 Prereq(
                     "Proxy paired (optional, for tasker " +

@@ -129,6 +129,9 @@ internal object DikcizBridgeCommands {
                 "grant only, no bundle, and the phone-only Tasker gate (Bridges settings or the Tasker " +
                 "chrome switch) must be on. Variables are bounded lowercase local variables with " +
                 "string/number/boolean values, sent as Tasker %name values; parameters map to %par1..%par8. " +
+                "The broadcast action is always net.dinglisch.android.tasker.ACTION_TASK, also for the " +
+                "market package net.dinglisch.android.taskerm. A receiver is verified before sending: with " +
+                "none the call fails tasker_no_receiver and nothing is sent. " +
                 "Outcome is submitted, never delivered or completed: Tasker completion broadcasts are " +
                 "unauthenticated and are not trusted. Audit records the task name and variable names, never values.",
             mapOf(
@@ -157,7 +160,10 @@ internal object DikcizBridgeCommands {
         DikcizNativeCommands.Definition(
             DikcizBridges.TYPE_TASKER_LIST, "frecency_tasker_list",
             "List Tasker projects/profiles/tasks/scenes (kind, id, name) and global variable names " +
-                "(names only, never values) via the vendored proxy on 127.0.0.1:1821. " +
+                "(names only, never values) via the vendored proxy on 127.0.0.1:1821. Global names come " +
+                "from the proxy's varlist route (globalsSource=varlist). When that read fails, the rest " +
+                "of the list is still returned with globalsSource=unavailable and an error code: the " +
+                "empty globals array is then not evidence that no globals exist. " +
                 "Requires the phone-only Tasker gate on and a paired proxy token; gate off refuses " +
                 "before any socket. Explicit command.taskerList grant only; no bundle. Each read makes " +
                 "Tasker write its full configuration to shared storage " +
@@ -1892,6 +1898,24 @@ internal object DikcizBridgeCommands {
         return Triple(names, values, bare)
     }
 
+    private fun taskerRunIntent(
+        taskerPackage: String,
+        taskName: String,
+        names: List<String>,
+        values: List<String>,
+    ): Intent {
+        val intent = Intent(DikcizBridges.TASKER_ACTION_TASK)
+            .setPackage(taskerPackage)
+            .setData(Uri.parse("id:" + DikcizBridges.newId("")))
+            .putExtra("version_number", "1.1")
+            .putExtra("task_name", taskName)
+        if (names.isNotEmpty()) {
+            intent.putStringArrayListExtra("varNames", ArrayList(names))
+            intent.putStringArrayListExtra("varValues", ArrayList(values))
+        }
+        return intent
+    }
+
     private fun taskerRun(
         context: Context,
         request: JSONObject,
@@ -1923,25 +1947,22 @@ internal object DikcizBridgeCommands {
                     "and enable Tasker Misc > Allow External Access",
             )
         }
-        val intent = Intent("$taskerPackage.ACTION_TASK")
-            .setPackage(taskerPackage)
-            .setData(
-                Uri.parse(
-                    "id:" + DikcizBridges.newId(""),
-                ),
-            )
-            .putExtra("version_number", "1.1")
-            .putExtra("task_name", taskName)
-        if (names.isNotEmpty()) {
-            intent.putStringArrayListExtra(
-                "varNames", ArrayList(names),
-            )
-            intent.putStringArrayListExtra(
-                "varValues", ArrayList(values),
-            )
-        }
+        val intent = taskerRunIntent(taskerPackage, taskName, names, values)
         if (request.has("priority")) {
             intent.putExtra("task_priority", request.getInt("priority"))
+        }
+        // Android drops an unreceived broadcast silently, so
+        // "submitted" is only claimed with a receiver to take it.
+        val receivers = context.packageManager
+            .queryBroadcastReceivers(intent, 0).size
+        if (receivers == 0) {
+            recordTaskerRun(taskName, "no_receiver", bareNames)
+            throw DikcizAutomationRequestException(
+                "tasker_no_receiver",
+                "No broadcast receiver for action " +
+                    "${DikcizBridges.TASKER_ACTION_TASK} in package " +
+                    "$taskerPackage; nothing was sent",
+            )
         }
         context.sendBroadcast(intent)
         recordTaskerRun(taskName, "submitted", bareNames)
@@ -1949,6 +1970,7 @@ internal object DikcizBridgeCommands {
             .put("outcome", "submitted")
             .put("state", "submitted")
             .put("delivered", false)
+            .put("receivers", receivers)
             .put("task", taskName)
             .put("taskName", taskName)
             .put("variablesSent", JSONArray(bareNames))
@@ -1958,10 +1980,11 @@ internal object DikcizBridgeCommands {
             )
             .put(
                 "detail",
-                "Broadcast sent to Tasker external access. Completion " +
-                    "is not authenticated by Tasker and is not claimed; " +
-                    "if nothing fires, check Tasker Misc > Allow " +
-                    "External Access.",
+                "Broadcast receiver verified present and the " +
+                    "broadcast sent. Completion is not authenticated " +
+                    "by Tasker and is not claimed; if nothing fires, " +
+                    "check that the task exists under that exact name " +
+                    "and that Tasker Misc > Allow External Access is on.",
             )
     }
 
@@ -1993,8 +2016,9 @@ internal object DikcizBridgeCommands {
         .put(
             "externalAccessDetail",
             "Tasker Misc > Allow External Access cannot be read " +
-                "by Frecency and is not probed; a submitted run " +
-                "that does not fire usually means it is off.",
+                "by Frecency and is not probed. If a run reports " +
+                "submitted and nothing fires, check that the task " +
+                "exists and that this setting is on.",
         )
         .put("gateEnabled", gateEnabled)
         .put("bridgeEnabled", gateEnabled)

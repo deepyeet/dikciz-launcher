@@ -58,6 +58,8 @@ Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capt
 | `frecency_backup_create` | P3b | discovery change: backup v3 preset/includeHistory/includeWallpaper and replaceHistory |
 | `frecency_backup_restore` | P3b | discovery change: backup v3 preset/includeHistory/includeWallpaper and replaceHistory |
 | `frecency_app_shortcuts` | P2.2 | discovery change: userSerial on frecency_app_shortcuts/shortcut_launch/shortcut_pin |
+| `frecency_tasker_run` | Tasker-fix | discovery change: descriptions of frecency_tasker_run, frecency_tasker_list |
+| `frecency_tasker_list` | Tasker-fix | discovery change: descriptions of frecency_tasker_run, frecency_tasker_list |
 
 ## List B — answer-only (not a capture deviation)
 
@@ -93,5 +95,12 @@ Capture baseline: `53e6ac5c`, 195 tools, 350 registry cells. Expected after capt
 | `drag:target:app-info` | P2.3 |
 | `widget:<id>:resize-frame` | P2.3 |
 | `widget:<id>:resize-handle:<handle>` | P2.3 |
+| `frecency_tasker_run result receivers` | Tasker-fix |
+| `frecency_tasker_run error tasker_no_receiver` | Tasker-fix |
+| `frecency_tasker_run lastRun outcome no_receiver` | Tasker-fix |
+| `frecency_tasker_list result globalsSource` | Tasker-fix |
+| `frecency_tasker_list result globalsOmitted` | Tasker-fix |
+| `frecency_tasker_list result globalsError` | Tasker-fix |
+| `frecency_tasker_list result globalsDetail` | Tasker-fix |
 
 At capture: review the live diff against List A only. Any List A difference not listed here, and any listed List A difference absent from the capture, is a finding. List B appearing in answers is expected and must not be treated as a capture deviation.

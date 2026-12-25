@@ -105,6 +105,7 @@ def test_registry_covers_every_documented_command_type():
             "DikcizCompactSnapshot.kt",
             "DikcizAutomationControlPlane.kt",
             "SettingsRegistry.kt", "DikcizDragController.kt",
+            "DikcizTaskerProxy.kt",
         )
     )
     for tool in delta["tools"] + delta["descriptions"]:

@@ -59,7 +59,9 @@
     "frecency_frecency_update",
     "frecency_backup_create",
     "frecency_backup_restore",
-    "frecency_app_shortcuts"
+    "frecency_app_shortcuts",
+    "frecency_tasker_run",
+    "frecency_tasker_list"
   ],
   "answerOnly": [
     "compact answer compact",
@@ -91,7 +93,14 @@
     "drag:target:uninstall",
     "drag:target:app-info",
     "widget:<id>:resize-frame",
-    "widget:<id>:resize-handle:<handle>"
+    "widget:<id>:resize-handle:<handle>",
+    "frecency_tasker_run result receivers",
+    "frecency_tasker_run error tasker_no_receiver",
+    "frecency_tasker_run lastRun outcome no_receiver",
+    "frecency_tasker_list result globalsSource",
+    "frecency_tasker_list result globalsOmitted",
+    "frecency_tasker_list result globalsError",
+    "frecency_tasker_list result globalsDetail"
   ],
   "units": {
     "frecency_find_act": {
@@ -384,6 +393,42 @@
     },
     "widget:<id>:resize-handle:<handle>": {
       "unit": "P2.3",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "description:frecency_tasker_run": {
+      "unit": "Tasker-fix",
+      "discoveryChange": "discovery change: descriptions of frecency_tasker_run, frecency_tasker_list"
+    },
+    "description:frecency_tasker_list": {
+      "unit": "Tasker-fix",
+      "discoveryChange": "discovery change: descriptions of frecency_tasker_run, frecency_tasker_list"
+    },
+    "frecency_tasker_run result receivers": {
+      "unit": "Tasker-fix",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "frecency_tasker_run error tasker_no_receiver": {
+      "unit": "Tasker-fix",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "frecency_tasker_run lastRun outcome no_receiver": {
+      "unit": "Tasker-fix",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "frecency_tasker_list result globalsSource": {
+      "unit": "Tasker-fix",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "frecency_tasker_list result globalsOmitted": {
+      "unit": "Tasker-fix",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "frecency_tasker_list result globalsError": {
+      "unit": "Tasker-fix",
+      "discoveryChange": "answer-only; not a capture deviation"
+    },
+    "frecency_tasker_list result globalsDetail": {
+      "unit": "Tasker-fix",
       "discoveryChange": "answer-only; not a capture deviation"
     }
   }

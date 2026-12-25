@@ -131,6 +131,28 @@ plain errors, and the last outcome (task and variable names
 only) is kept for status/settings. Audit records the task
 name and variable names, never values.
 
+The broadcast action is always
+`net.dinglisch.android.tasker.ACTION_TASK`, also when the
+installed package is the market variant
+`net.dinglisch.android.taskerm`; only the target package
+differs. An action built from the market package name has no
+receiver and Android drops it without an error, which is why
+earlier releases reported `submitted` for runs that went
+nowhere on that variant. Frecency now checks for a receiver
+before sending. With none, the call fails
+`tasker_no_receiver`, naming the action and package, nothing
+is sent and the last outcome is `no_receiver`. A `submitted`
+result carries `receivers`, the number found.
+
+If a run does not fire, check in this order:
+
+1. `tasker_no_receiver`: the installed Tasker offers no
+   receiver for the action. Allow External Access is not the
+   first suspect.
+2. `submitted` but nothing happens: check that a task with
+   that exact name exists, then that Tasker Misc > Allow
+   External Access is on.
+
 `taskerStatus` (explicit `command.taskerStatus` only,
 read-only) reports installed/package/version, run-tasks
 permission, gate state, `externalAccess: "unknown"` (Tasker's
@@ -156,6 +178,19 @@ hardcoded `127.0.0.1:1821` — no host/port configuration exists
 in the MCP surface — with short timeouts, a response size cap
 and no redirects. The gate is checked before any socket:
 gate-off reads refuse without connecting.
+
+`taskerList` global variable names come from the proxy's
+`POST /vars/list` route, not from the configuration backup:
+Tasker keeps globals outside it. Only names are returned,
+without the leading `%`, sorted and de-duplicated, never
+values. `globalsSource` is `varlist` on success, and
+`globalsOmitted` counts entries left out because they were not
+plain variable names, were over 128 characters or were past
+2000 names. If that read fails (for example an older asset
+answering 405, or a proxy error), the rest of the list is
+still returned with `globalsSource: "unavailable"`,
+`globalsError` and `globalsDetail`. The empty `globals` array
+then says nothing about which globals exist.
 
 The vendored asset is route-stripped phone-side, not just in
 Frecency's tool surface: the upstream `%TaskerMCP_AllowRemote`

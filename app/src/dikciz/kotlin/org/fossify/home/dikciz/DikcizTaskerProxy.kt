@@ -76,6 +76,9 @@ internal object DikcizTaskerProxy {
     private const val MAX_EXPORTS_KEPT = 10
     const val MAX_BACKUP_BYTES = 8 * 1024 * 1024
     private const val MAX_SMALL_RESPONSE_BYTES = 256 * 1024
+    private const val MAX_GLOBAL_NAMES = 2_000
+    private const val MAX_GLOBAL_NAME_LENGTH = 128
+    private val GLOBAL_NAME_FORMAT = Regex("[\\p{L}\\p{N}_]+")
     const val MAX_INLINE_XML_BYTES = 1024 * 1024
     const val MAX_ENTITY_XML_BYTES = 1024 * 1024
     const val PERSIST_WARNING =
@@ -718,19 +721,6 @@ internal object DikcizTaskerProxy {
         return result
     }
 
-    internal fun globalNames(document: Document): List<String> {
-        val names = mutableListOf<String>()
-        val variables = document.getElementsByTagName("Variable")
-        for (index in 0 until variables.length) {
-            val element = variables.item(index) as? Element
-                ?: continue
-            val name = childText(element, "nme")
-                ?: childText(element, "name") ?: continue
-            names += name.removePrefix("%")
-        }
-        return names.sorted()
-    }
-
     private fun childText(element: Element, tag: String): String? =
         childTextRaw(element, tag)?.trim()?.ifEmpty { null }
 
@@ -745,6 +735,66 @@ internal object DikcizTaskerProxy {
             child = child.nextSibling
         }
         return null
+    }
+
+    private data class GlobalNames(
+        val names: List<String>,
+        val omitted: Int,
+    )
+
+    /**
+     * Global variable names from the proxy's varlist route. Globals
+     * live outside the Tasker configuration, so the backup XML
+     * cannot name them. Names only: an entry that is not a plain
+     * variable name (for example "name=value"), is over-long or
+     * is past the count cap is left out and counted.
+     */
+    private fun fetchGlobalNames(transport: Transport): GlobalNames {
+        val token = requireToken()
+        val response = transport.request(
+            "POST", "/vars/list", token,
+            MAX_SMALL_RESPONSE_BYTES, ByteArray(0),
+        )
+        requireOk(response, "global variable list")
+        val array = runCatching {
+            JSONObject(response.text()).getJSONArray("globals")
+        }.getOrNull() ?: throw ProxyException(
+            "tasker_proxy_error",
+            "Tasker proxy global variable list carried no " +
+                "globals array.",
+        )
+        val entries = (0 until array.length()).map { array.opt(it) }
+        val usable = entries.mapNotNull { entry ->
+            (entry as? String)?.removePrefix("%")?.takeIf {
+                it.length <= MAX_GLOBAL_NAME_LENGTH &&
+                    GLOBAL_NAME_FORMAT.matches(it) && it != token
+            }
+        }
+        val unique = usable.distinct().sorted()
+        val names = unique.take(MAX_GLOBAL_NAMES)
+        return GlobalNames(
+            names,
+            entries.size - usable.size + unique.size - names.size,
+        )
+    }
+
+    /**
+     * Adds the globals fields. A failed read never fails the whole
+     * list, and is labelled so the empty array is not read as "no
+     * globals".
+     */
+    private fun putGlobals(result: JSONObject, transport: Transport) {
+        try {
+            val globals = fetchGlobalNames(transport)
+            result.put("globals", JSONArray(globals.names))
+                .put("globalsSource", "varlist")
+                .put("globalsOmitted", globals.omitted)
+        } catch (exception: ProxyException) {
+            result.put("globals", JSONArray())
+                .put("globalsSource", "unavailable")
+                .put("globalsError", exception.code)
+                .put("globalsDetail", exception.message)
+        }
     }
 
     fun list(
@@ -773,16 +823,12 @@ internal object DikcizTaskerProxy {
             }
             return array
         }
-        return JSONObject()
+        val result = JSONObject()
             .put("outcome", "ok")
             .put("projects", array("project"))
             .put("profiles", array("profile"))
             .put("tasks", array("task"))
             .put("scenes", array("scene"))
-            .put(
-                "globals",
-                JSONArray(globalNames(backup.document)),
-            )
             .put(
                 "counts",
                 JSONObject()
@@ -803,6 +849,8 @@ internal object DikcizTaskerProxy {
             .put("backupBytes", backup.bytes)
             .put("sharedBackupFile", backup.sharedFileOutcome)
             .put("detail", sharedFileNote(backup.sharedFileOutcome))
+        putGlobals(result, transport)
+        return result
     }
 
     fun get(

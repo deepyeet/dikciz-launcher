@@ -239,6 +239,10 @@ class DikcizTranche098Test {
         assertEquals("6.3.13", status.getString("version"))
         assertTrue(status.getBoolean("runTasksPermission"))
         assertEquals("unknown", status.getString("externalAccess"))
+        assertFalse(
+            status.getString("externalAccessDetail")
+                .contains("usually means"),
+        )
         assertFalse(status.getBoolean("gateEnabled"))
         assertEquals(
             "not_configured",

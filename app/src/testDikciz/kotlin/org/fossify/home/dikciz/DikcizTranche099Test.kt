@@ -163,13 +163,109 @@ class DikcizTranche099Test {
         assertTrue(notice.contains("Luis Sanchez"))
     }
 
+    /** /backup as the live phone answers it, plus a varlist reply. */
+    private fun listTransport(
+        varlist: () -> DikcizTaskerProxy.Response,
+    ): DikcizTaskerProxy.Transport =
+        fakeTransport { method, path, bearer ->
+            assertEquals(token, bearer)
+            if (path == "/vars/list") {
+                assertEquals("POST", method)
+                varlist()
+            } else {
+                assertEquals("GET", method)
+                assertEquals("/backup", path)
+                ok(backupXml())
+            }
+        }
+
+    private fun globalsOf(list: JSONObject): List<String> {
+        val array = list.getJSONArray("globals")
+        return (0 until array.length()).map { array.getString(it) }
+    }
+
+    @Test
+    fun globalsComeFromVarlistAsSortedBareNames() {
+        val list = DikcizTaskerProxy.list(
+            "task",
+            listTransport {
+                ok(
+                    """{"globals":["%Zeta","%TaskerMCP_Token",""" +
+                        """"Home","%Home","%Zürich",""" +
+                        """"%Leak=secret-value","%","",7,""" +
+                        """"%${"n".repeat(129)}","%$token"]}""",
+                )
+            },
+        )
+
+        assertEquals(
+            listOf("Home", "TaskerMCP_Token", "Zeta", "Zürich"),
+            globalsOf(list),
+        )
+        assertEquals("varlist", list.getString("globalsSource"))
+        // value-shaped, bare "%", empty, number, over-long, token;
+        // the duplicate is merged, not counted.
+        assertEquals(6, list.getInt("globalsOmitted"))
+        assertFalse(list.has("globalsError"))
+        assertFalse(list.toString().contains("secret-value"))
+        assertFalse(list.toString().contains(token))
+        // The kind filter narrows entities, not globals.
+        assertEquals(0, list.getJSONArray("projects").length())
+        assertEquals(2, list.getJSONArray("tasks").length())
+    }
+
+    @Test
+    fun globalNameCountIsBounded() {
+        val names = (0..2_000).joinToString(",") {
+            "\"%V${it.toString().padStart(4, '0')}\""
+        }
+        val list = DikcizTaskerProxy.list(
+            null, listTransport { ok("""{"globals":[$names]}""") },
+        )
+
+        assertEquals(2_000, list.getJSONArray("globals").length())
+        assertEquals(1, list.getInt("globalsOmitted"))
+    }
+
+    @Test
+    fun failedVarlistKeepsTheListAndIsNotEmptyEvidence() {
+        val failures = mapOf<
+            String,
+            () -> DikcizTaskerProxy.Response,
+            >(
+            "tasker_proxy_read_only_asset" to
+                { DikcizTaskerProxy.Response(405, ByteArray(0)) },
+            "tasker_proxy_error" to
+                { DikcizTaskerProxy.Response(500, ByteArray(0)) },
+            "tasker_proxy_down" to {
+                throw DikcizTaskerProxy.ProxyException(
+                    "tasker_proxy_down", "unreachable",
+                )
+            },
+        )
+        val bodies = listOf("not json", "{}", """{"globals":"a"}""")
+        val cases = failures.map { it.key to it.value } +
+            bodies.map { body ->
+                "tasker_proxy_error" to { ok(body) }
+            }
+        for ((code, reply) in cases) {
+            val list = DikcizTaskerProxy.list(null, listTransport(reply))
+
+            assertEquals("ok", list.getString("outcome"))
+            assertEquals(2, list.getJSONArray("tasks").length())
+            assertEquals(0, list.getJSONArray("globals").length())
+            assertEquals(
+                "unavailable", list.getString("globalsSource"),
+            )
+            assertEquals(code, list.getString("globalsError"))
+            assertTrue(list.getString("globalsDetail").isNotEmpty())
+        }
+    }
+
     @Test
     fun listGetExportRedactTokenAndReportSharedFile() {
-        val transport = fakeTransport { method, path, bearer ->
-            assertEquals(token, bearer)
-            assertEquals("GET", method)
-            assertEquals("/backup", path)
-            ok(backupXml())
+        val transport = listTransport {
+            ok("""{"globals":["%Home","%TaskerMCP_Token"]}""")
         }
         val list = DikcizTaskerProxy.list(null, transport)
         assertEquals(2, list.getJSONObject("counts").getInt("tasks"))
