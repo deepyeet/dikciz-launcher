@@ -58,6 +58,7 @@ class UiStageSmokeTest : UiStageTest() {
             val ok = activity != null && !activity.isFinishing
             controller.destroy()
             ok
+        // detekt: probe - a negative answer is recorded, not a failure
         } catch (expected: Throwable) {
             // Negative answer is a recorded fact, not a gate failure:
             // PL-0.3 scenes build per surface from hosts/views.
