@@ -166,23 +166,28 @@ class UiHostSurfaceTest : UiStageTest() {
         var switches = 0
         var inputs = 0
         val wrong = mutableListOf<String>()
+        val allowedTextColors = setOf(
+            palette.onSurface,
+            palette.onSurfaceMuted,
+            palette.accent,
+            palette.error,
+        )
         SettingsScreenId.entries.forEach { screen ->
             activity.openSettingsHost(screen)
             idle()
-            descendants(settingsPage(activity))
+            val page = settingsPage(activity)
+            switches += descendants(page).count { it is CompoundButton || it is UiSwitchView }
+            descendants(page)
                 .filterIsInstance<TextView>()
                 .filterNot { it.isPlainButton() }
                 .forEach { view ->
-                    if (view is CompoundButton) switches++
                     if (view is EditText) {
                         inputs++
                         if (view.currentHintTextColor != palette.onSurfaceMuted) {
                             wrong += "$screen hint of ${view.hint}"
                         }
                     }
-                    if (view.currentTextColor != palette.onSurface &&
-                        view.currentTextColor != palette.onSurfaceMuted
-                    ) {
+                    if (view.currentTextColor !in allowedTextColors) {
                         wrong += "$screen ${view.javaClass.simpleName} " +
                             "${view.text.ifEmpty { view.hint }}"
                     }
@@ -327,20 +332,16 @@ class UiHostSurfaceTest : UiStageTest() {
         val field = searchField(activity)
         assertEquals(palette.onSurface, field.currentTextColor)
         assertEquals(palette.onSurfaceMuted, field.currentHintTextColor)
-        assertEquals(palette.outline, field.backgroundTintList?.defaultColor)
+        val pill = field.parent as View
+        val shape = pill.background as android.graphics.drawable.GradientDrawable
+        assertEquals(palette.surface, shape.color?.defaultColor)
     }
 
-    /** The settings page is the last child added before any drawer. */
-    private fun settingsPage(activity: DikcizHomeActivity): View {
-        val root = root(activity)
-        return (0 until root.childCount)
-            .map { root.getChildAt(it) }
-            .single { child ->
-                child.visibility == View.VISIBLE && child is FrameLayout &&
-                    child.childCount == 1 && child.getChildAt(0) is ScrollView &&
-                    child.isClickable
-            }
-    }
+    /** The settings host page view inside the home root. */
+    private fun settingsPage(activity: DikcizHomeActivity): View =
+        checkNotNull(activity.settingsHost().hostView) {
+            "settings host view missing"
+        }
 
     private fun settingsBackground(activity: DikcizHomeActivity): Int =
         (settingsPage(activity).background as ColorDrawable).color

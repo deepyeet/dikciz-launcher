@@ -87,6 +87,41 @@ internal class ResizeFrameOverlayView(
     )
 
     private val borderView: FrameBorderView = FrameBorderView(context)
+    private var actionBarView: View? = null
+    private var lastWidgetRectDp: DpRect? = null
+    private var lastScreenRectDp: DpRect? = null
+    private var lastCell: DikcizGridRectangle? = null
+
+    /**
+     * PL-6 S3: attach a kit horizontal widget action bar (Style/Edit/Lock/Remove)
+     * inside this overlay so [updateLayout] keeps it clear of both the widget
+     * frame and the outside fill buttons without using a legacy PopupWindow.
+     */
+    fun attachActionBar(bar: View) {
+        detachActionBar()
+        (bar.parent as? android.view.ViewGroup)?.removeView(bar)
+        actionBarView = bar
+        addView(
+            bar,
+            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT),
+        )
+        val wRect = lastWidgetRectDp
+        val sRect = lastScreenRectDp
+        val cell = lastCell
+        if (wRect != null && sRect != null && cell != null) {
+            updateLayout(wRect, sRect, cell)
+        }
+    }
+
+    fun detachActionBar() {
+        actionBarView?.let { removeView(it) }
+        actionBarView = null
+    }
+
+    fun isTouchOnActionBar(rawX: Float, rawY: Float): Boolean =
+        actionBarView?.let {
+            it.visibility == VISIBLE && rawPointInsideView(it, rawX, rawY)
+        } == true
 
     init {
         clipChildren = false
@@ -168,12 +203,15 @@ internal class ResizeFrameOverlayView(
         )
     }
 
-    /** Moves the frame, handles, "3 × 2" badge, and outside fill buttons in lockstep. */
+    /** Moves the frame, handles, "3 × 2" badge, outside fill buttons, and action bar in lockstep. */
     fun updateLayout(
         widgetRectDp: DpRect,
         screenRectDp: DpRect,
         cell: DikcizGridRectangle,
     ) {
+        lastWidgetRectDp = widgetRectDp
+        lastScreenRectDp = screenRectDp
+        lastCell = cell
         val density = resources.displayMetrics.density
         val frame = DikcizResizeGeometry.frameRect(widgetRectDp, screenRectDp, tuning)
         currentFrameDp = frame
@@ -300,7 +338,80 @@ internal class ResizeFrameOverlayView(
                 }
             }
         }
+        layoutActionBar(
+            ActionBarLayoutContext(
+                frameL = frameL,
+                frameT = frameT,
+                frameW = frameW,
+                frameH = frameH,
+                fillTopPx = fillTopPx,
+                btnPx = btnPx,
+                fillBelowFrame = fillBelowFrame,
+                badgeFitsOpposite = badgeFitsOpposite,
+                badgeH = badgeH,
+                gapPx = gapPx,
+                screenWPx = screenWPx,
+                screenHPx = (screenRectDp.height * density).roundToInt(),
+            ),
+        )
         requestLayout()
+    }
+
+    private data class ActionBarLayoutContext(
+        val frameL: Int,
+        val frameT: Int,
+        val frameW: Int,
+        val frameH: Int,
+        val fillTopPx: Int,
+        val btnPx: Int,
+        val fillBelowFrame: Boolean,
+        val badgeFitsOpposite: Boolean,
+        val badgeH: Int,
+        val gapPx: Int,
+        val screenWPx: Int,
+        val screenHPx: Int,
+    )
+
+    private fun layoutActionBar(ctx: ActionBarLayoutContext) {
+        val bar = actionBarView ?: return
+        val maxBarW = (ctx.screenWPx - 2 * ctx.gapPx).coerceAtLeast(1)
+        bar.measure(
+            MeasureSpec.makeMeasureSpec(maxBarW, MeasureSpec.AT_MOST),
+            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+        )
+        val barW = bar.measuredWidth.coerceAtMost(maxBarW)
+        val barH = bar.measuredHeight
+        val barLeft = (ctx.frameL + (ctx.frameW - barW) / 2)
+            .coerceIn(ctx.gapPx, (ctx.screenWPx - barW - ctx.gapPx).coerceAtLeast(ctx.gapPx))
+        val barTop = if (ctx.fillBelowFrame) {
+            val belowFill = ctx.fillTopPx + ctx.btnPx + ctx.gapPx
+            val aboveAnchor = if (ctx.badgeFitsOpposite) {
+                ctx.frameT - ctx.gapPx - ctx.badgeH - ctx.gapPx
+            } else {
+                ctx.frameT - ctx.gapPx
+            }
+            when {
+                belowFill + barH <= ctx.screenHPx - ctx.gapPx -> belowFill
+                aboveAnchor - barH >= ctx.gapPx -> aboveAnchor - barH
+                else -> (ctx.screenHPx - barH - ctx.gapPx).coerceAtLeast(ctx.gapPx)
+            }
+        } else {
+            val belowAnchor = if (ctx.badgeFitsOpposite) {
+                ctx.frameT + ctx.frameH + ctx.gapPx + ctx.badgeH + ctx.gapPx
+            } else {
+                ctx.frameT + ctx.frameH + ctx.gapPx
+            }
+            val aboveFill = ctx.fillTopPx - ctx.gapPx - barH
+            when {
+                belowAnchor + barH <= ctx.screenHPx - ctx.gapPx -> belowAnchor
+                aboveFill >= ctx.gapPx -> aboveFill
+                else -> ctx.gapPx
+            }
+        }
+        bar.layoutParams = LayoutParams(barW, LayoutParams.WRAP_CONTENT).apply {
+            leftMargin = barLeft
+            topMargin = barTop
+        }
     }
 
     /** True when raw screen coordinates hit one of the outside fill buttons. */

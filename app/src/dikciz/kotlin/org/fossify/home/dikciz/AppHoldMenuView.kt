@@ -88,6 +88,7 @@ internal class AppHoldMenuView(
             cornerDp = UiSize.CORNER_MENU_DP,
             stroke = palette.divider,
         )
+        clipToOutline = true
         elevation = uiDp(UiSize.ELEVATION_MENU_DP).toFloat()
         val vertical = uiDp(UiSize.spacingDp[1])
         setPadding(0, vertical, 0, vertical)
@@ -295,10 +296,14 @@ internal class AppHoldMenuView(
 
     private fun buildSecondPageHeader(): View {
         val palette = UiTheme.current
+        // N5: 4dp start padding puts the 24dp back arrow centered inside its 48dp
+        // target at 16..40dp (aligned with row icons), and 4dp gap starts the title
+        // at 56dp (4 + 48 + 4), matching UiRow text start (16 + 24 + 16 = 56dp).
+        val alignPad = uiDp(UiSize.spacingDp[0])
         val header = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPaddingRelative(0, 0, uiDp(UiSize.SCREEN_MARGIN_DP), 0)
+            setPaddingRelative(alignPad, 0, uiDp(UiSize.SCREEN_MARGIN_DP), 0)
         }
         val back = FrameLayout(context).apply {
             isClickable = true
@@ -330,18 +335,23 @@ internal class AppHoldMenuView(
             }
         }
         header.addView(back)
-        header.addView(TextView(context).apply {
-            // F18: second-page title is dialogTitle.
-            text = context.getString(
-                R.string.frecency_app_menu_more_actions,
-            )
-            applyUiType(
-                UiTypeRole.DialogTitle,
-                color = palette.onSurface,
-            )
-            maxLines = 2
-            ellipsize = TextUtils.TruncateAt.END
-        })
+        header.addView(
+            TextView(context).apply {
+                // F18: second-page title is dialogTitle.
+                text = context.getString(
+                    R.string.frecency_app_menu_more_actions,
+                )
+                applyUiType(
+                    UiTypeRole.DialogTitle,
+                    color = palette.onSurface,
+                )
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+            },
+            LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = alignPad
+            },
+        )
         ViewCompat.setAccessibilityHeading(header, true)
         return header
     }

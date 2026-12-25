@@ -36,6 +36,7 @@ import org.fossify.home.dikciz.DikcizDockView
 import org.fossify.home.dikciz.DikcizUiStyle
 import org.fossify.home.dikciz.SettingsRegistry
 import org.fossify.home.dikciz.SettingsScreenId
+import org.fossify.home.dikciz.settingsHost
 import org.fossify.home.dikciz.WhyReason
 import org.fossify.home.dikciz.ui.UiFixtures
 import org.fossify.home.dikciz.ui.UiStageTest
@@ -831,67 +832,60 @@ internal object UiScenes {
         )
     }
 
-    private fun settings(context: Context, screen: SettingsScreenId): View {
-        val root = page(context)
-        val column = column(context)
-        column.addView(text(context, context.getString(screen.title), 24f, bold = true))
-        column.addView(text(
-            context, context.getString(screen.subtitle), 14f, DikcizDialogPalette.MUTED,
-        ))
-        SettingsRegistry.rows
-            .filter { it.screen == screen && it.rendered }
-            .take(12)
-            .forEach { row ->
-                val rowView = column(context, 12).apply {
-                    background = GradientDrawable().apply {
-                        cornerRadius = dp(context, 12).toFloat()
-                        setColor(DikcizDialogPalette.SURFACE)
+    /** Real FrecencySettingsHost view for golden pictures (PL-7.1/7.2). */
+    fun settings(
+        context: Context,
+        screen: SettingsScreenId,
+        mode: org.fossify.home.dikciz.ui.UiMode = org.fossify.home.dikciz.ui.UiMode.Dark,
+        searchQuery: String? = null,
+        isDefaultHome: Boolean = true,
+        learnedApps: Boolean = false,
+    ): View {
+        var capturedHostView: View? = null
+        UiHomeScenes.build(
+            context,
+            UiHomeScene(
+                mode = mode,
+                configure = { cfg ->
+                    if (learnedApps) {
+                        cfg.copy(
+                            frecency = cfg.frecency.copy(
+                                pins = listOf(UiHomeScenes.component(0), UiHomeScenes.component(1)),
+                                demotions = mapOf("example.invented.app2" to 0.5),
+                                dontLearn = listOf("example.invented.app3"),
+                            ),
+                        )
+                    } else {
+                        cfg
                     }
-                    isClickable = true
-                    minimumHeight = dp(context, 48)
-                    contentDescription = context.getString(row.title)
-                    addView(text(context, context.getString(row.title), 16f))
-                    row.summary?.let { summary ->
-                        addView(text(
-                            context, context.getString(summary), 14f,
-                            DikcizDialogPalette.MUTED,
-                        ))
+                },
+                after = { activity ->
+                    val host = activity.settingsHost()
+                    host.defaultHomeCheck = { isDefaultHome }
+                    host.open(screen)
+                    if (!searchQuery.isNullOrEmpty()) {
+                        host.searchInputView?.setText(searchQuery)
                     }
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
-                    ).apply { topMargin = dp(context, 8) }
-                }
-                column.addView(rowView)
-            }
-        root.addView(column)
-        return root
+                    capturedHostView = host.hostView
+                },
+            ),
+        )
+        val view = checkNotNull(capturedHostView) { "settings host view not created" }
+        (view.parent as? android.view.ViewGroup)?.removeView(view)
+        return FrameLayout(context).apply {
+            val w = dp(context, 412)
+            val h = dp(context, 915)
+            minimumWidth = w
+            minimumHeight = h
+            addView(view, FrameLayout.LayoutParams(w, h))
+        }
     }
 
-    private fun settingsSearch(context: Context): View {
-        val root = page(context)
-        val column = column(context)
-        column.addView(EditText(context).apply {
-            hint = "Search settings"
-            setText("dock")
-            setTextColor(DikcizDialogPalette.FOREGROUND)
-            setHintTextColor(DikcizDialogPalette.MUTED)
-        })
-        SettingsRegistry.rows
-            .filter { it.rendered }
-            .take(6)
-            .forEach { row ->
-                column.addView(text(context, context.getString(row.title), 16f).apply {
-                    isClickable = true
-                    setPadding(0, dp(context, 14), 0, dp(context, 14))
-                })
-            }
-        root.addView(column)
-        return root
-    }
+    private fun settingsSearch(context: Context): View =
+        settings(context, SettingsScreenId.ROOT, searchQuery = "dock")
 
     private fun choiceSheet(context: Context): View {
-        val root = settings(context, SettingsScreenId.APPEARANCE)
+        val root = settings(context, SettingsScreenId.APPEARANCE) as FrameLayout
         val sheet = column(context).apply {
             background = GradientDrawable().apply {
                 cornerRadius = dp(context, 24).toFloat()
@@ -909,7 +903,7 @@ internal object UiScenes {
                 })
             }
         }
-        (root as FrameLayout).addView(sheet, FrameLayout.LayoutParams(
+        root.addView(sheet, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM,
         ))

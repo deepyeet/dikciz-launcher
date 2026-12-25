@@ -92,12 +92,14 @@ object UiAudit {
     ) {
         if (view === root) return
         val rect = boundsInRoot(view, root)
-        // Past a side edge inside a sideways scroller is
-        // reachable by scrolling, not cut off. The scroller
-        // itself is still checked.
+        // Past a side edge inside a sideways scroller, or past the
+        // bottom inside a vertical ScrollView, is reachable by
+        // scrolling, not cut off. The scroller itself is still checked.
         val sideways = !scrollsSideways(view, root) &&
             (rect.left < 0 || rect.right > root.width)
-        if (sideways || rect.top < topInsetPx || rect.bottom > root.height) {
+        val vertical = !scrollsVertically(view, root) &&
+            (rect.top < topInsetPx || rect.bottom > root.height)
+        if (sideways || vertical) {
             findings += Finding(7, path, "outside window or under system bar")
         }
     }
@@ -106,6 +108,15 @@ object UiAudit {
         var parent = view.parent as? View
         while (parent != null && parent !== root) {
             if (parent is android.widget.HorizontalScrollView) return true
+            parent = parent.parent as? View
+        }
+        return false
+    }
+
+    private fun scrollsVertically(view: View, root: View): Boolean {
+        var parent = view.parent as? View
+        while (parent != null && parent !== root) {
+            if (parent is android.widget.ScrollView) return true
             parent = parent.parent as? View
         }
         return false

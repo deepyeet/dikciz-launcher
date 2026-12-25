@@ -1,8 +1,9 @@
 package org.fossify.home.dikciz
 
-// Widget edit-actions sheet extracted from DikcizHomeActivity (P2.3-T2).
-// Mechanical move: bodies verbatim, receiver is the Activity; no behavior change.
-// P2.3-T3 replaces this sheet with the resize-frame toolbar.
+// Widget edit-actions bar (PL-6 S3): kit card anchored cleanly inside
+// ResizeFrameOverlayView clear of the widget frame and outside fill
+// buttons, replacing the legacy PopupWindow and raw Buttons while
+// preserving all widget edit semantic IDs.
 
 import android.content.Intent
 import android.net.Uri
@@ -11,121 +12,155 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
-import android.widget.PopupWindow
 import org.fossify.home.R
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.NO_PADDING
-import org.fossify.home.dikciz.DikcizHomeActivity.Companion.WIDGET_EDIT_ACTION_WEIGHT
+import org.fossify.home.dikciz.ui.UiButton
+import org.fossify.home.dikciz.ui.UiButtonKind
+import org.fossify.home.dikciz.ui.UiSize
+import org.fossify.home.dikciz.ui.UiTheme
+import org.fossify.home.dikciz.ui.uiDp
+import org.fossify.home.dikciz.ui.uiSurfaceDrawable
 
-internal fun DikcizHomeActivity.createWidgetEditButtons(widget: HomeWidget, widgetView: View): LinearLayout {
-    // Resize-frame toolbar (P2.3-T3b): Style, Edit, Lock,
-    // Remove, plus App info for widgets that belong to
-    // an app (plan 1.8 widget row, PL-2 review). Resize
-    // and Move buttons are gone; handles are on the
-    // frame and hold+move drags. Semantic IDs for the
-    // four commands are unchanged.
-    return LinearLayout(this).apply {
+internal fun DikcizHomeActivity.createWidgetEditBar(
+    widget: HomeWidget,
+    widgetView: View,
+): View {
+    val palette = UiTheme.current
+    val row = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
-        val appearanceAction = Button(this@createWidgetEditButtons).apply {
-            isAllCaps = false
-            text = getString(R.string.dikciz_widget_style)
-            contentDescription = text
-            setOnClickListener {
-                dismissWidgetEditActions()
-                showWidgetAppearanceDialog(widget)
-            }
-            registerAutomationView(appearanceActionSemanticID(widget.id), this)
+        gravity = Gravity.CENTER_VERTICAL
+    }
+    val gap = uiDp(UiSize.spacingDp[0])
+    fun addAction(button: View) {
+        val params = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply {
+            if (row.childCount > 0) marginStart = gap
         }
-        addView(createWidgetActionRow(listOf(appearanceAction)))
-        val editAction = when (widget) {
-            is HtmlHomeWidget -> createWidgetEditButton(widget) {
-                homeConfiguration?.selectedPage()?.let { page ->
-                    showEditHtmlWidgetDialog(page.id, widget)
-                }
-            }
-            is AppHomeWidget -> createWidgetEditButton(widget) { showEditAppWidgetDialog(widget) }
-            is AppGroupHomeWidget -> createWidgetEditButton(widget) { showEditAppGroupDialog(widget) }
-            is ProviderHomeWidget -> createWidgetEditButton(widget) { showEditProviderWidgetDialog(widget) }
-            is SuggestionsHomeWidget -> createWidgetEditButton(widget) {
-                showEditSuggestionsWidgetDialog(widget)
-            }
-            is CategoriesHomeWidget -> createWidgetEditButton(widget) {
-                showEditCategoriesWidgetDialog(widget)
-            }
-            // Unreachable: long-press is suppressed on the
-            // placeholder; Details is the only edit surface.
-            is QuarantinedHomeWidget -> createWidgetEditButton(widget) {
-                showQuarantineItemDetails(widget)
+        row.addView(button, params)
+    }
+
+    val appearanceAction = UiButton.create(
+        this,
+        getString(R.string.dikciz_widget_style),
+        UiButtonKind.Text,
+    ) {
+        dismissWidgetEditActions()
+        showWidgetAppearanceDialog(widget)
+    }
+    registerAutomationView(appearanceActionSemanticID(widget.id), appearanceAction)
+    addAction(appearanceAction)
+
+    val editAction: View = when (widget) {
+        is HtmlHomeWidget -> createWidgetEditButton(widget) {
+            homeConfiguration?.selectedPage()?.let { page ->
+                showEditHtmlWidgetDialog(page.id, widget)
             }
         }
-        addView(createWidgetActionRow(listOfNotNull(editAction)))
-        if (widget is HtmlHomeWidget) {
-            val fitContentAction = Button(this@createWidgetEditButtons).apply {
-                isAllCaps = false
-                text = getString(R.string.dikciz_html_widget_fit_content)
-                contentDescription = getString(
-                    R.string.dikciz_html_widget_fit_content_description,
-                    widget.title,
-                )
-                setOnClickListener { requestHtmlWidgetContentFit(widget, widgetView) }
-                registerAutomationView(htmlWidgetFitContentSemanticID(widget.id), this)
-            }
-            addView(createWidgetActionRow(listOf(fitContentAction)))
+        is AppHomeWidget -> createWidgetEditButton(widget) { showEditAppWidgetDialog(widget) }
+        is AppGroupHomeWidget -> createWidgetEditButton(widget) { showEditAppGroupDialog(widget) }
+        is ProviderHomeWidget -> createWidgetEditButton(widget) { showEditProviderWidgetDialog(widget) }
+        is SuggestionsHomeWidget -> createWidgetEditButton(widget) {
+            showEditSuggestionsWidgetDialog(widget)
         }
-        val secondaryActions = listOf(
-            Button(this@createWidgetEditButtons).apply {
-                isAllCaps = false
-                text = getString(
-                    if (widget.locked) {
-                        R.string.dikciz_widget_unlock
-                    } else {
-                        R.string.dikciz_widget_lock
-                    },
-                )
-                setOnClickListener {
-                    dismissWidgetEditActions()
-                    setWidgetLocked(widget.id, !widget.locked)
-                }
-                registerAutomationView(lockSemanticID(widget.id), this)
+        is CategoriesHomeWidget -> createWidgetEditButton(widget) {
+            showEditCategoriesWidgetDialog(widget)
+        }
+        is QuarantinedHomeWidget -> createWidgetEditButton(widget) {
+            showQuarantineItemDetails(widget)
+        }
+    }
+    addAction(editAction)
+
+    if (widget is HtmlHomeWidget) {
+        val fitContentAction = UiButton.create(
+            this,
+            getString(R.string.dikciz_html_widget_fit_content),
+            UiButtonKind.Text,
+        ) {
+            requestHtmlWidgetContentFit(widget, widgetView)
+        }.apply {
+            contentDescription = getString(
+                R.string.dikciz_html_widget_fit_content_description,
+                widget.title,
+            )
+        }
+        registerAutomationView(htmlWidgetFitContentSemanticID(widget.id), fitContentAction)
+        addAction(fitContentAction)
+    }
+
+    val lockAction = UiButton.create(
+        this,
+        getString(
+            if (widget.locked) {
+                R.string.dikciz_widget_unlock
+            } else {
+                R.string.dikciz_widget_lock
             },
-            Button(this@createWidgetEditButtons).apply {
-                isAllCaps = false
-                text = getString(R.string.dikciz_drag_target_remove)
-                contentDescription = getString(R.string.dikciz_drag_target_remove)
-                setOnClickListener {
-                    dismissWidgetEditActions()
-                    deleteTopLevelWidget(widget.id)
-                }
-                registerAutomationView(deleteSemanticID(widget.id), this)
-            },
+        ),
+        UiButtonKind.Text,
+    ) {
+        dismissWidgetEditActions()
+        setWidgetLocked(widget.id, !widget.locked)
+    }
+    registerAutomationView(lockSemanticID(widget.id), lockAction)
+    addAction(lockAction)
+
+    val removeAction = UiButton.create(
+        this,
+        getString(R.string.dikciz_drag_target_remove),
+        UiButtonKind.Delete,
+    ) {
+        dismissWidgetEditActions()
+        deleteTopLevelWidget(widget.id)
+    }
+    registerAutomationView(deleteSemanticID(widget.id), removeAction)
+    addAction(removeAction)
+
+    val appTarget = when (widget) {
+        is ProviderHomeWidget -> AppTargetKey.parse(widget.provider)
+        is AppHomeWidget -> AppTargetKey.parse(widget.component)
+        else -> null
+    }
+    if (appTarget != null) {
+        val appInfoAction = UiButton.create(
+            this,
+            getString(R.string.frecency_app_menu_app_info),
+            UiButtonKind.Text,
+        ) {
+            dismissWidgetEditActions()
+            openWidgetAppInfo(appTarget)
+        }
+        registerAutomationView(appInfoSemanticID(widget.id), appInfoAction)
+        addAction(appInfoAction)
+    }
+
+    val scroller = HorizontalScrollView(this).apply {
+        isHorizontalScrollBarEnabled = false
+        addView(row)
+    }
+    return FrameLayout(this).apply {
+        isClickable = true
+        elevation = uiDp(UiSize.ELEVATION_MENU_DP).toFloat()
+        background = uiSurfaceDrawable(
+            fill = palette.surfaceRaised,
+            cornerDp = UiSize.CORNER_MENU_DP,
+            stroke = palette.divider,
+            strokeDp = 1,
         )
-        addView(createWidgetActionRow(secondaryActions))
-        val appTarget = when (widget) {
-            is ProviderHomeWidget ->
-                AppTargetKey.parse(widget.provider)
-            is AppHomeWidget ->
-                AppTargetKey.parse(widget.component)
-            else -> null
-        }
-        if (appTarget != null) {
-            val appInfoAction =
-                Button(this@createWidgetEditButtons).apply {
-                    isAllCaps = false
-                    text = getString(
-                        R.string.frecency_app_menu_app_info,
-                    )
-                    contentDescription = text
-                    setOnClickListener {
-                        dismissWidgetEditActions()
-                        openWidgetAppInfo(appTarget)
-                    }
-                    registerAutomationView(
-                        appInfoSemanticID(widget.id), this,
-                    )
-                }
-            addView(createWidgetActionRow(listOf(appInfoAction)))
-        }
+        val padH = uiDp(UiSize.spacingDp[1])
+        val padV = uiDp(UiSize.spacingDp[0])
+        setPadding(padH, padV, padH, padV)
+        addView(
+            scroller,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
     }
 }
 
@@ -149,8 +184,7 @@ internal fun DikcizHomeActivity.openWidgetAppInfo(
         DikcizMessages.show(
             this,
             getString(
-                R.string
-                    .dikciz_app_action_outcome_target_unavailable,
+                R.string.dikciz_app_action_outcome_target_unavailable,
                 target.packageName,
             ),
             long = true,
@@ -158,44 +192,18 @@ internal fun DikcizHomeActivity.openWidgetAppInfo(
     }
 }
 
-internal fun DikcizHomeActivity.createWidgetActionRow(actionViews: List<View>): LinearLayout {
-    return LinearLayout(this).apply {
-        layoutParams = LinearLayout.LayoutParams(
-            NO_PADDING,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            actionViews.size.toFloat(),
-        )
-        gravity = Gravity.CENTER_HORIZONTAL
-        orientation = LinearLayout.HORIZONTAL
-        actionViews.forEach { actionView ->
-            if (actionView is Button) {
-                DikcizUiStyle.button(actionView)
-                actionView.gravity = Gravity.CENTER
-                actionView.isSingleLine = true
-            }
-            addView(
-                actionView,
-                LinearLayout.LayoutParams(
-                    NO_PADDING,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    WIDGET_EDIT_ACTION_WEIGHT,
-                ),
-            )
-        }
-    }
-}
-
-internal fun DikcizHomeActivity.createWidgetEditButton(widget: HomeWidget, onEdit: () -> Unit): Button {
-    return Button(this).apply {
-        isAllCaps = false
-        text = getString(R.string.dikciz_widget_edit)
-        contentDescription = getString(R.string.dikciz_widget_edit)
-        setOnClickListener {
-            dismissWidgetEditActions()
-            onEdit()
-        }
-        registerAutomationView(editSemanticID(widget.id), this)
-    }
+internal fun DikcizHomeActivity.createWidgetEditButton(
+    widget: HomeWidget,
+    onEdit: () -> Unit,
+): View = UiButton.create(
+    this,
+    getString(R.string.dikciz_widget_edit),
+    UiButtonKind.Text,
+) {
+    dismissWidgetEditActions()
+    onEdit()
+}.also {
+    registerAutomationView(editSemanticID(widget.id), it)
 }
 
 internal fun DikcizHomeActivity.dismissWidgetEditWhenTouchedOutside(event: MotionEvent) {
@@ -203,7 +211,13 @@ internal fun DikcizHomeActivity.dismissWidgetEditWhenTouchedOutside(event: Motio
     if (isTouchInsideView(event, activeEdit.widgetView)) {
         return
     }
+    if (rawPointInsideView(activeEdit.actionsView, event.rawX, event.rawY)) {
+        return
+    }
     if (dragState.resizeFrameView?.isTouchOnFillButton(event.rawX, event.rawY) == true) {
+        return
+    }
+    if (dragState.resizeFrameView?.isTouchOnActionBar(event.rawX, event.rawY) == true) {
         return
     }
     val frame = dragState.resizeFrameView?.frameOutlineView
@@ -216,6 +230,7 @@ internal fun DikcizHomeActivity.dismissWidgetEditWhenTouchedOutside(event: Motio
 internal fun DikcizHomeActivity.dismissWidgetEditActions() {
     val activeEdit = dragState.activeWidgetEdit ?: return
     dragState.activeWidgetEdit = null
+    dragState.resizeFrameView?.detachActionBar()
     hideResizeFrameOverlay()
     // Closing the frame persists the resize as one save.
     dragState.activeWidgetResize?.let { activeResize ->
@@ -224,30 +239,5 @@ internal fun DikcizHomeActivity.dismissWidgetEditActions() {
         }
     }
     clearWidgetEditAutomationViews(activeEdit.widgetID)
-    activeEdit.actionsPopup.dismiss()
     publishAutomationUIRendered()
 }
-
-internal fun DikcizHomeActivity.clearDismissedWidgetEdit(actionsPopup: PopupWindow, widgetID: String) {
-    if (dragState.activeWidgetEdit?.actionsPopup !== actionsPopup) {
-        return
-    }
-    dragState.activeWidgetEdit = null
-    hideResizeFrameOverlay()
-    dragState.activeWidgetResize?.let { activeResize ->
-        if (activeResize.widgetID == widgetID) {
-            finishWidgetResize(activeResize)
-        }
-    }
-    clearWidgetEditAutomationViews(widgetID)
-    publishAutomationUIRendered()
-}
-
-/**
- * Forgets every control the widget action sheet registered.
- *
- * A control left behind keeps answering a snapshot after its sheet is gone,
- * so a remote client sees a button that is no longer on screen. The two
- * dismissal paths share this list because keeping two copies is what let
- * `move` and `addBlock` be forgotten from one of them.
- */

@@ -185,17 +185,75 @@ internal object SettingsRegistry {
 
         // Home and grid. Page/grid inputs are a custom section
         // under these rows; the save buttons keep their IDs.
+        // No heading repeats its only row (7.2).
         dialogRow(
             "settings:item:pages", SettingsScreenId.HOME_GRID,
-            R.string.dikciz_settings_section_pages,
+            null,
             R.string.dikciz_settings_row_pages,
             R.string.dikciz_settings_row_pages_subtitle,
         ),
         dialogRow(
             "settings:item:grid", SettingsScreenId.HOME_GRID,
-            R.string.dikciz_settings_section_grid,
+            null,
             R.string.dikciz_settings_row_grid,
             R.string.dikciz_settings_row_grid_subtitle,
+        ),
+        SettingsRow(
+            id = "settings:item:page-dots",
+            screen = SettingsScreenId.HOME_GRID,
+            section = null,
+            title = R.string.dikciz_settings_page_dots,
+            summary = R.string.dikciz_settings_page_dots_subtitle,
+            kind = RowKind.CHOICE,
+            configKey = "chrome.pageIndicatorMode",
+        ),
+        dialogRow(
+            "settings:item:lock-layout", SettingsScreenId.HOME_GRID,
+            null,
+            R.string.dikciz_settings_lock_layout,
+            R.string.dikciz_settings_lock_layout_subtitle,
+        ),
+        SettingsRow(
+            id = "settings:home-return",
+            screen = SettingsScreenId.HOME_GRID,
+            section = R.string.dikciz_settings_section_behaviour,
+            title = R.string.dikciz_settings_home_return_title,
+            summary = R.string.dikciz_settings_home_return_subtitle,
+            kind = RowKind.CHOICE,
+            configKey = "chrome.rememberLastPage",
+        ),
+        switchRow(
+            "settings:item:unlock-page",
+            SettingsScreenId.HOME_GRID,
+            R.string.dikciz_settings_section_behaviour,
+            R.string.dikciz_settings_unlock_page,
+            R.string.dikciz_settings_unlock_page_subtitle,
+            "frecency.unlockPageAutoSelect",
+        ),
+        switchRow(
+            "settings:item:group-auto-sort",
+            SettingsScreenId.HOME_GRID,
+            R.string.dikciz_settings_section_behaviour,
+            R.string.dikciz_settings_group_auto_sort,
+            R.string.dikciz_settings_group_auto_sort_subtitle,
+            "chrome.groupAutoSort",
+        ),
+        switchRow(
+            "settings:item:calendar-chip",
+            SettingsScreenId.HOME_GRID,
+            R.string.dikciz_settings_section_behaviour,
+            R.string.dikciz_settings_calendar_chip,
+            R.string.dikciz_settings_calendar_chip_subtitle,
+            "frecency.calendarChip",
+        ),
+        SettingsRow(
+            id = "settings:item:undo",
+            screen = SettingsScreenId.HOME_GRID,
+            section = R.string.dikciz_settings_section_behaviour,
+            title = R.string.dikciz_settings_undo,
+            summary = R.string.dikciz_settings_undo_subtitle,
+            kind = RowKind.CHOICE,
+            guarded = true,
         ),
         dialogRow(
             "settings:save-pages", SettingsScreenId.HOME_GRID,
@@ -222,7 +280,7 @@ internal object SettingsRegistry {
             R.string.dikciz_settings_row_grid,
         ),
 
-        // Search and predictions.
+        // Search and predictions (grouped cleanly: Search, Ranking, Learning).
         switchRow(
             "settings:top-search-bar",
             SettingsScreenId.SEARCH_PREDICTIONS,
@@ -264,6 +322,15 @@ internal object SettingsRegistry {
             R.string.dikciz_settings_drawer_search_hidden_subtitle,
             "drawer.searchHidden",
         ),
+        SettingsRow(
+            id = "settings:item:usage-access",
+            screen = SettingsScreenId.SEARCH_PREDICTIONS,
+            section = R.string.dikciz_settings_section_search,
+            title = R.string.dikciz_settings_usage_access,
+            summary = R.string.dikciz_settings_usage_access_subtitle,
+            kind = RowKind.CHOICE,
+            guarded = true,
+        ),
         switchRow(
             "settings:new-install-boost",
             SettingsScreenId.SEARCH_PREDICTIONS,
@@ -280,41 +347,6 @@ internal object SettingsRegistry {
             R.string.dikciz_settings_catalog_aliases_subtitle,
             "frecency.catalogAliasesEnabled",
         ),
-
-        SettingsRow(
-            id = "settings:item:page-dots",
-            screen = SettingsScreenId.HOME_GRID,
-            section = R.string.dikciz_settings_section_behaviour,
-            title = R.string.dikciz_settings_page_dots,
-            summary = R.string.dikciz_settings_page_dots_subtitle,
-            kind = RowKind.CHOICE,
-            configKey = "chrome.pageIndicatorMode",
-        ),
-        switchRow(
-            "settings:item:group-auto-sort",
-            SettingsScreenId.HOME_GRID,
-            R.string.dikciz_settings_section_behaviour,
-            R.string.dikciz_settings_group_auto_sort,
-            R.string.dikciz_settings_group_auto_sort_subtitle,
-            "chrome.groupAutoSort",
-        ),
-        switchRow(
-            "settings:item:calendar-chip",
-            SettingsScreenId.HOME_GRID,
-            R.string.dikciz_settings_section_behaviour,
-            R.string.dikciz_settings_calendar_chip,
-            R.string.dikciz_settings_calendar_chip_subtitle,
-            "frecency.calendarChip",
-        ),
-        switchRow(
-            "settings:item:unlock-page",
-            SettingsScreenId.HOME_GRID,
-            R.string.dikciz_settings_section_behaviour,
-            R.string.dikciz_settings_unlock_page,
-            R.string.dikciz_settings_unlock_page_subtitle,
-            "frecency.unlockPageAutoSelect",
-        ),
-
         switchRow(
             "settings:item:suggestions",
             SettingsScreenId.SEARCH_PREDICTIONS,
@@ -371,22 +403,13 @@ internal object SettingsRegistry {
             R.string.dikciz_settings_bluetooth_context_subtitle,
             "frecency.bluetoothContext",
         ),
-        SettingsRow(
-            id = "settings:item:usage-access",
-            screen = SettingsScreenId.SEARCH_PREDICTIONS,
-            section = R.string.dikciz_settings_section_search,
-            title = R.string.dikciz_settings_usage_access,
-            summary = R.string.dikciz_settings_usage_access_subtitle,
-            kind = RowKind.CHOICE,
-            guarded = true,
-        ),
         // AG-W learning switches (F2, IF-08/IF-09):
         // exactly one row per key, guarded, configKey so
         // automation needs config-write authority.
         switchRow(
             "settings:item:graph-search",
             SettingsScreenId.SEARCH_PREDICTIONS,
-            R.string.dikciz_settings_section_ranking,
+            R.string.dikciz_settings_section_learning,
             R.string.dikciz_settings_graph_search,
             R.string.dikciz_settings_graph_search_subtitle,
             "frecency.graphSearchEnabled",
@@ -395,7 +418,7 @@ internal object SettingsRegistry {
         switchRow(
             "settings:item:query-memory",
             SettingsScreenId.SEARCH_PREDICTIONS,
-            R.string.dikciz_settings_section_ranking,
+            R.string.dikciz_settings_section_learning,
             R.string.dikciz_settings_query_prior,
             R.string.dikciz_settings_query_prior_subtitle,
             "frecency.queryPriorEnabled",
@@ -404,7 +427,7 @@ internal object SettingsRegistry {
         switchRow(
             "settings:item:graph-surfaces",
             SettingsScreenId.SEARCH_PREDICTIONS,
-            R.string.dikciz_settings_section_ranking,
+            R.string.dikciz_settings_section_learning,
             R.string.dikciz_settings_graph_surfaces,
             R.string.dikciz_settings_graph_surfaces_subtitle,
             "frecency.graphSurfacesEnabled",
@@ -413,7 +436,7 @@ internal object SettingsRegistry {
         SettingsRow(
             id = "settings:item:dynamic-frequent",
             screen = SettingsScreenId.SEARCH_PREDICTIONS,
-            section = R.string.dikciz_settings_section_ranking,
+            section = R.string.dikciz_settings_section_learning,
             title = R.string.dikciz_settings_dynamic_frequent,
             summary = R.string.dikciz_settings_dynamic_frequent_subtitle,
             kind = RowKind.INFO,
@@ -423,67 +446,72 @@ internal object SettingsRegistry {
             SettingsScreenId.LEARNED,
         ),
 
-        // What Frecency learned. Lists are a custom section;
-        // these rows are their headings and the reset.
+        // What Frecency learned. Lists and reset are drawn by
+        // renderLearnedSection with icons, one empty state and
+        // reset at the bottom (no duplicate headings).
         SettingsRow(
             id = "settings:item:learned-pinned",
             screen = SettingsScreenId.LEARNED,
-            section = R.string.dikciz_settings_section_learned,
+            section = null,
             title = R.string.dikciz_settings_learned_pinned,
             kind = RowKind.INFO,
         ),
         SettingsRow(
             id = "settings:item:learned-demoted",
             screen = SettingsScreenId.LEARNED,
-            section = R.string.dikciz_settings_section_learned,
+            section = null,
             title = R.string.dikciz_settings_learned_demoted,
             kind = RowKind.INFO,
         ),
         SettingsRow(
             id = "settings:item:learned-not-learned",
             screen = SettingsScreenId.LEARNED,
-            section = R.string.dikciz_settings_section_learned,
+            section = null,
             title = R.string.dikciz_settings_learned_not_learned,
             kind = RowKind.INFO,
         ),
         SettingsRow(
             id = "settings:item:reset-learned",
             screen = SettingsScreenId.LEARNED,
-            section = R.string.dikciz_settings_section_learned,
+            section = null,
             title = R.string.dikciz_settings_reset_learned,
             summary = R.string.dikciz_settings_reset_learned_subtitle,
             kind = RowKind.CHOICE,
             guarded = true,
         ),
 
-        // Appearance.
+        // Appearance (no section heading repeating screen title).
         dialogRow(
             "settings:themes", SettingsScreenId.APPEARANCE,
-            R.string.dikciz_settings_section_appearance,
+            null,
             R.string.dikciz_settings_themes,
+            R.string.dikciz_settings_themes_subtitle,
         ),
         dialogRow(
             "settings:item:appearance-mode",
             SettingsScreenId.APPEARANCE,
-            R.string.dikciz_settings_section_appearance,
+            null,
             R.string.dikciz_settings_appearance_mode,
+            R.string.dikciz_settings_appearance_mode_subtitle,
         ),
         dialogRow(
             "settings:item:icon-size",
             SettingsScreenId.APPEARANCE,
-            R.string.dikciz_settings_section_appearance,
+            null,
             R.string.dikciz_settings_icon_size,
+            R.string.dikciz_settings_icon_size_subtitle,
         ),
         dialogRow(
             "settings:item:icon-shape",
             SettingsScreenId.APPEARANCE,
-            R.string.dikciz_settings_section_appearance,
+            null,
             R.string.dikciz_settings_icon_shape,
+            R.string.dikciz_settings_icon_shape_subtitle,
         ),
         switchRow(
             "settings:item:themed-icons",
             SettingsScreenId.APPEARANCE,
-            R.string.dikciz_settings_section_appearance,
+            null,
             R.string.dikciz_settings_themed_icons,
             R.string.dikciz_settings_themed_icons_subtitle,
             "appearance.themedIcons",
@@ -491,13 +519,27 @@ internal object SettingsRegistry {
         dialogRow(
             "settings:item:label-lines",
             SettingsScreenId.APPEARANCE,
-            R.string.dikciz_settings_section_appearance,
+            null,
             R.string.dikciz_settings_label_lines,
+            R.string.dikciz_settings_label_lines_subtitle,
+        ),
+        dialogRow(
+            "settings:item:wallpaper",
+            SettingsScreenId.APPEARANCE,
+            null,
+            R.string.dikciz_settings_wallpaper,
+            R.string.dikciz_settings_wallpaper_subtitle,
+        ),
+        dialogRow(
+            "settings:appearance:widget", SettingsScreenId.APPEARANCE,
+            null,
+            R.string.dikciz_appearance_widget_default_title,
+            R.string.dikciz_settings_widget_style_subtitle,
         ),
         switchRow(
             "settings:item:reduce-motion",
             SettingsScreenId.APPEARANCE,
-            R.string.dikciz_settings_section_appearance,
+            null,
             R.string.dikciz_settings_reduce_motion,
             R.string.dikciz_settings_reduce_motion_subtitle,
             "appearance.reduceMotion",
@@ -505,49 +547,23 @@ internal object SettingsRegistry {
         switchRow(
             "settings:item:haptics",
             SettingsScreenId.APPEARANCE,
-            R.string.dikciz_settings_section_appearance,
+            null,
             R.string.dikciz_settings_haptics,
             R.string.dikciz_settings_haptics_subtitle,
             "appearance.haptics",
-        ),
-        dialogRow(
-            "settings:appearance:widget", SettingsScreenId.APPEARANCE,
-            R.string.dikciz_settings_section_appearance,
-            R.string.dikciz_appearance_widget_default_title,
         ),
         familyRow(
             "settings:appearance:", SettingsScreenId.APPEARANCE,
             R.string.dikciz_settings_screen_appearance,
         ),
 
-        // Gestures and dock.
-        dialogRow(
-            "settings:dock-mode", SettingsScreenId.GESTURES_DOCK,
-            R.string.dikciz_settings_section_dock,
-            R.string.dikciz_settings_dock_mode_title,
-        ),
-        SettingsRow(
-            id = "settings:home-return",
-            screen = SettingsScreenId.GESTURES_DOCK,
-            section = R.string.dikciz_settings_section_dock,
-            title = R.string.dikciz_settings_home_return_title,
-            kind = RowKind.CHOICE,
-            configKey = "chrome.rememberLastPage",
-        ),
-        switchRow(
-            "settings:dock-show-reasons",
-            SettingsScreenId.GESTURES_DOCK,
-            R.string.dikciz_settings_section_dock,
-            R.string.dikciz_settings_dock_show_reasons,
-            R.string.dikciz_settings_dock_show_reasons_subtitle,
-            "chrome.dockShowReasons",
-        ),
-
+        // Gestures and dock (grouped cleanly: Gestures then Dock and taskbar).
         SettingsRow(
             id = "settings:item:gesture-swipe-up",
             screen = SettingsScreenId.GESTURES_DOCK,
             section = R.string.dikciz_settings_section_gestures,
             title = R.string.dikciz_settings_gesture_swipe_up,
+            summary = R.string.dikciz_settings_gesture_row_subtitle,
             kind = RowKind.CHOICE,
             configKey = "gestures.swipeUp",
         ),
@@ -556,6 +572,7 @@ internal object SettingsRegistry {
             screen = SettingsScreenId.GESTURES_DOCK,
             section = R.string.dikciz_settings_section_gestures,
             title = R.string.dikciz_settings_gesture_swipe_down,
+            summary = R.string.dikciz_settings_gesture_row_subtitle,
             kind = RowKind.CHOICE,
             configKey = "gestures.swipeDown",
         ),
@@ -564,6 +581,7 @@ internal object SettingsRegistry {
             screen = SettingsScreenId.GESTURES_DOCK,
             section = R.string.dikciz_settings_section_gestures,
             title = R.string.dikciz_settings_gesture_swipe_left,
+            summary = R.string.dikciz_settings_gesture_row_subtitle,
             kind = RowKind.CHOICE,
             configKey = "gestures.swipeLeft",
         ),
@@ -572,6 +590,7 @@ internal object SettingsRegistry {
             screen = SettingsScreenId.GESTURES_DOCK,
             section = R.string.dikciz_settings_section_gestures,
             title = R.string.dikciz_settings_gesture_swipe_right,
+            summary = R.string.dikciz_settings_gesture_row_subtitle,
             kind = RowKind.CHOICE,
             configKey = "gestures.swipeRight",
         ),
@@ -580,6 +599,7 @@ internal object SettingsRegistry {
             screen = SettingsScreenId.GESTURES_DOCK,
             section = R.string.dikciz_settings_section_gestures,
             title = R.string.dikciz_settings_gesture_double_tap,
+            summary = R.string.dikciz_settings_gesture_row_subtitle,
             kind = RowKind.CHOICE,
             configKey = "gestures.doubleTapEmpty",
         ),
@@ -588,6 +608,7 @@ internal object SettingsRegistry {
             screen = SettingsScreenId.GESTURES_DOCK,
             section = R.string.dikciz_settings_section_gestures,
             title = R.string.dikciz_settings_gesture_long_press,
+            summary = R.string.dikciz_settings_gesture_row_subtitle,
             kind = RowKind.CHOICE,
             configKey = "gestures.longPressEmpty",
         ),
@@ -596,6 +617,7 @@ internal object SettingsRegistry {
             screen = SettingsScreenId.GESTURES_DOCK,
             section = R.string.dikciz_settings_section_gestures,
             title = R.string.dikciz_settings_gesture_two_finger_up,
+            summary = R.string.dikciz_settings_gesture_row_subtitle,
             kind = RowKind.CHOICE,
             configKey = "gestures.twoFingerSwipeUp",
         ),
@@ -604,16 +626,32 @@ internal object SettingsRegistry {
             screen = SettingsScreenId.GESTURES_DOCK,
             section = R.string.dikciz_settings_section_gestures,
             title = R.string.dikciz_settings_gesture_two_finger_down,
+            summary = R.string.dikciz_settings_gesture_row_subtitle,
             kind = RowKind.CHOICE,
             configKey = "gestures.twoFingerSwipeDown",
+        ),
+        dialogRow(
+            "settings:dock-mode", SettingsScreenId.GESTURES_DOCK,
+            R.string.dikciz_settings_section_dock,
+            R.string.dikciz_settings_dock_mode_title,
+            R.string.dikciz_settings_dock_mode_subtitle,
         ),
         SettingsRow(
             id = "settings:item:dock-count",
             screen = SettingsScreenId.GESTURES_DOCK,
             section = R.string.dikciz_settings_section_dock,
             title = R.string.dikciz_settings_dock_count,
+            summary = R.string.dikciz_settings_dock_count_subtitle,
             kind = RowKind.CHOICE,
             configKey = "chrome.dockCount",
+        ),
+        switchRow(
+            "settings:dock-show-reasons",
+            SettingsScreenId.GESTURES_DOCK,
+            R.string.dikciz_settings_section_dock,
+            R.string.dikciz_settings_dock_show_reasons,
+            R.string.dikciz_settings_dock_show_reasons_subtitle,
+            "chrome.dockShowReasons",
         ),
         switchRow(
             "settings:item:dock-labels",
@@ -632,34 +670,26 @@ internal object SettingsRegistry {
             "frecency.dockVariableSlotEnabled",
         ),
 
-        // Apps.
+        // Apps (two-row group: no section heading).
         dialogRow(
             "settings:hidden-apps", SettingsScreenId.APPS,
-            R.string.dikciz_settings_section_apps,
+            null,
             R.string.dikciz_hidden_apps,
+            R.string.dikciz_settings_hidden_apps_subtitle,
         ),
         dialogRow(
             "settings:archived-apps", SettingsScreenId.APPS,
-            R.string.dikciz_settings_section_apps,
+            null,
             R.string.dikciz_settings_row_archived,
+            R.string.dikciz_settings_archived_apps_subtitle,
         ),
 
-        // Backup.
+        // Backup (no heading repeating its only row).
         dialogRow(
             "settings:backups", SettingsScreenId.BACKUP,
-            R.string.dikciz_settings_section_backup,
+            null,
             R.string.dikciz_settings_backup,
             R.string.dikciz_settings_backup_subtitle,
-            guarded = true,
-        ),
-
-        SettingsRow(
-            id = "settings:item:undo",
-            screen = SettingsScreenId.BACKUP,
-            section = R.string.dikciz_settings_section_backup,
-            title = R.string.dikciz_settings_undo,
-            summary = R.string.dikciz_settings_undo_subtitle,
-            kind = RowKind.CHOICE,
             guarded = true,
         ),
 
@@ -694,6 +724,7 @@ internal object SettingsRegistry {
             SettingsScreenId.POWER_AUTOMATION,
             R.string.dikciz_settings_section_automation,
             R.string.dikciz_settings_row_remote_auth,
+            R.string.dikciz_settings_row_remote_auth_subtitle,
             guarded = true,
         ),
         dialogRow(
@@ -701,6 +732,7 @@ internal object SettingsRegistry {
             SettingsScreenId.POWER_AUTOMATION,
             R.string.dikciz_settings_section_automation,
             R.string.dikciz_settings_row_control_ports,
+            R.string.dikciz_settings_row_control_ports_subtitle,
             guarded = true,
         ),
         dialogRow(
@@ -708,30 +740,35 @@ internal object SettingsRegistry {
             SettingsScreenId.POWER_AUTOMATION,
             R.string.dikciz_settings_section_automation,
             R.string.dikciz_settings_row_tsnet,
+            R.string.dikciz_settings_row_tsnet_subtitle,
             guarded = true,
         ),
         dialogRow(
             "settings:policy", SettingsScreenId.POWER_AUTOMATION,
             R.string.dikciz_settings_section_automation,
             R.string.dikciz_settings_row_policy,
+            R.string.dikciz_settings_row_policy_subtitle,
             guarded = true,
         ),
         dialogRow(
             "settings:bridges", SettingsScreenId.POWER_AUTOMATION,
             R.string.dikciz_settings_section_automation,
             R.string.dikciz_settings_row_bridges,
+            R.string.dikciz_settings_row_bridges_subtitle,
             guarded = true,
         ),
         dialogRow(
             "settings:privileged", SettingsScreenId.POWER_AUTOMATION,
             R.string.dikciz_settings_section_automation,
             R.string.dikciz_settings_row_privileged,
+            R.string.dikciz_settings_row_privileged_subtitle,
             guarded = true,
         ),
         dialogRow(
             "settings:dataSurface", SettingsScreenId.POWER_AUTOMATION,
             R.string.dikciz_settings_section_automation,
             R.string.dikciz_settings_row_data_surface,
+            R.string.dikciz_settings_row_data_surface_subtitle,
             guarded = true,
         ),
         dialogRow(
@@ -739,6 +776,7 @@ internal object SettingsRegistry {
             SettingsScreenId.POWER_AUTOMATION,
             R.string.dikciz_settings_section_automation,
             R.string.dikciz_settings_row_html_widgets,
+            R.string.dikciz_settings_row_html_widgets_subtitle,
         ),
         dialogRow(
             "settings:diagnostics", SettingsScreenId.POWER_AUTOMATION,
@@ -750,22 +788,26 @@ internal object SettingsRegistry {
             "settings:lifecycle", SettingsScreenId.POWER_AUTOMATION,
             R.string.dikciz_settings_section_diagnostics,
             R.string.dikciz_settings_row_lifecycle,
+            R.string.dikciz_settings_row_lifecycle_subtitle,
         ),
         dialogRow(
             "settings:logging", SettingsScreenId.POWER_AUTOMATION,
             R.string.dikciz_settings_section_diagnostics,
             R.string.dikciz_settings_logging,
-        ),
-        dialogRow(
-            "settings:reset", SettingsScreenId.POWER_AUTOMATION,
-            R.string.dikciz_settings_section_reset,
-            R.string.dikciz_settings_reset,
-            guarded = true,
+            R.string.dikciz_settings_row_logging_subtitle,
         ),
         dialogRow(
             "settings:safe-mode", SettingsScreenId.POWER_AUTOMATION,
             R.string.dikciz_settings_section_reset,
             R.string.dikciz_settings_safe_mode,
+            R.string.dikciz_settings_row_safe_mode_subtitle,
+            guarded = true,
+        ),
+        dialogRow(
+            "settings:reset", SettingsScreenId.POWER_AUTOMATION,
+            R.string.dikciz_settings_section_reset,
+            R.string.dikciz_settings_reset,
+            R.string.dikciz_settings_row_reset_subtitle,
             guarded = true,
         ),
         // Dialog-internal rows: registered for ST-5/search,
@@ -940,42 +982,44 @@ internal object SettingsRegistry {
             rendered = false,
         ),
 
-        // About.
+        // About (no section heading repeating screen title).
         SettingsRow(
             id = "settings:item:version",
             screen = SettingsScreenId.ABOUT,
-            section = R.string.dikciz_settings_section_about,
+            section = null,
             title = R.string.dikciz_settings_row_version,
             kind = RowKind.INFO,
         ),
         SettingsRow(
-            id = "settings:item:signing-cert",
-            screen = SettingsScreenId.ABOUT,
-            section = R.string.dikciz_settings_section_about,
-            title = R.string.dikciz_settings_signing_cert,
-            summary = R.string.dikciz_settings_signing_cert_subtitle,
-            kind = RowKind.CHOICE,
-        ),
-        SettingsRow(
             id = "settings:item:privacy",
             screen = SettingsScreenId.ABOUT,
-            section = R.string.dikciz_settings_section_about,
+            section = null,
             title = R.string.dikciz_settings_privacy,
+            summary = R.string.dikciz_settings_privacy_subtitle,
             kind = RowKind.CHOICE,
         ),
         SettingsRow(
             id = "settings:item:licenses",
             screen = SettingsScreenId.ABOUT,
-            section = R.string.dikciz_settings_section_about,
+            section = null,
             title = R.string.dikciz_settings_licenses,
+            summary = R.string.dikciz_settings_licenses_subtitle,
             kind = RowKind.CHOICE,
         ),
         SettingsRow(
             id = "settings:item:crash-report",
             screen = SettingsScreenId.ABOUT,
-            section = R.string.dikciz_settings_section_about,
+            section = null,
             title = R.string.dikciz_settings_crash_report,
             summary = R.string.dikciz_settings_crash_report_subtitle,
+            kind = RowKind.CHOICE,
+        ),
+        SettingsRow(
+            id = "settings:item:signing-cert",
+            screen = SettingsScreenId.ABOUT,
+            section = null,
+            title = R.string.dikciz_settings_signing_cert,
+            summary = R.string.dikciz_settings_signing_cert_subtitle,
             kind = RowKind.CHOICE,
         ),
     )

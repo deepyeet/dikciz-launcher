@@ -115,7 +115,7 @@
     <string name="dikciz_settings_pages">Pages</string>
     <string name="dikciz_settings_page_name">Page name</string>
     <string name="dikciz_page_title_blank">Page name cannot be blank.</string>
-    <string name="dikciz_settings_page_name_for">Page name for %1$s (%2$s)</string>
+    <string name="dikciz_settings_page_name_for">Page name for %1$s (column %2$d, row %3$d)</string>
     <string name="dikciz_settings_save_pages">Save page changes</string>
     <string name="dikciz_settings_reset">Reset Frecency home</string>
     <string name="dikciz_settings_safe_mode">Restart in safe mode</string>
@@ -463,7 +463,7 @@
     <string name="dikciz_page_search_open_description">Search Frecency pages</string>
     <string name="dikciz_page_search_title">Go to page</string>
     <string name="dikciz_page_search_query">Search pages by name or address</string>
-    <string name="dikciz_page_search_entry">%1$s (%2$s)</string>
+    <string name="dikciz_page_search_entry">%1$s (column %2$d, row %3$d)</string>
     <string name="dikciz_page_search_empty">No page matches that search.</string>
     <string name="dikciz_launcher_control_title">Launcher controls</string>
     <string name="dikciz_launcher_control_app_drawer">All Android apps</string>
@@ -597,7 +597,7 @@
     <string name="dikciz_app_action_outcome_force_stop_failed">Force stop of %1$s failed.</string>
     <string name="dikciz_app_action_outcome_target_unavailable">%1$s is unavailable.</string>
     <string name="dikciz_app_action_outcome_android_rejected">Android rejected the request for %1$s.</string>
-    <string name="dikciz_page_menu_title">Page: %1$s (%2$s)</string>
+    <string name="dikciz_page_menu_title">Page: %1$s (column %2$d, row %3$d)</string>
     <string name="dikciz_page_menu_section_add">Add to this page</string>
     <string name="dikciz_page_menu_section_page">Manage this page</string>
     <string name="dikciz_page_menu_section_arrange">Move this page</string>

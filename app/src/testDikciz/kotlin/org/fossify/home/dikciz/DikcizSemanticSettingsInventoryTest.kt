@@ -98,4 +98,53 @@ class DikcizSemanticSettingsInventoryTest {
             )
         }
     }
+
+    @Test
+    fun all44PinnedSemanticSettingsValuesMatchConstantsAndRegistry() {
+        val stream = javaClass.getResourceAsStream(
+            "/semantic-settings-values-v1.json",
+        ) ?: error("semantic-settings-values-v1.json missing")
+        val json = org.json.JSONObject(
+            stream.bufferedReader().use { it.readText() },
+        )
+        val pinned = json.keys().asSequence()
+            .associateWith { json.getString(it) }
+        assertEquals(44, pinned.size)
+
+        val definedValues = linkedMapOf<String, String>()
+        DikcizHomeActivity::class.java.declaredFields.forEach { field ->
+            if (field.name.startsWith("SEMANTIC_SETTINGS_") &&
+                java.lang.reflect.Modifier.isStatic(field.modifiers) &&
+                field.type == String::class.java
+            ) {
+                field.isAccessible = true
+                definedValues[field.name] = field.get(null) as String
+            }
+        }
+        DikcizDeviceAccessActivity::class.java.declaredFields.forEach { field ->
+            if (field.name.startsWith("SEMANTIC_SETTINGS_") &&
+                java.lang.reflect.Modifier.isStatic(field.modifiers) &&
+                field.type == String::class.java
+            ) {
+                field.isAccessible = true
+                definedValues[field.name] = field.get(null) as String
+            }
+        }
+
+        pinned.forEach { (constantName, expectedValue) ->
+            assertEquals(
+                "constant $constantName value drifted",
+                expectedValue,
+                definedValues[constantName],
+            )
+            assertTrue(
+                "pinned value $expectedValue ($constantName) not registered",
+                SettingsRegistry.byId(expectedValue) != null,
+            )
+            assertTrue(
+                "pinned value $expectedValue ($constantName) not resolvable",
+                SettingsRegistry.resolve(expectedValue) != null,
+            )
+        }
+    }
 }

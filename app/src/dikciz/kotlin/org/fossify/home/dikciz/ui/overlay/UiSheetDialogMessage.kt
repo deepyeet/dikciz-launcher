@@ -52,6 +52,7 @@ internal object UiSheet {
                     )
                 }
             elevation = uiDp(UiSize.ELEVATION_MENU_DP).toFloat()
+            clipToOutline = true
             isClickable = true
             setPadding(
                 0,
@@ -148,6 +149,7 @@ internal object UiDialog {
                 cornerDp = UiSize.CORNER_DIALOG_DP,
             )
             elevation = uiDp(UiSize.ELEVATION_MENU_DP).toFloat()
+            clipToOutline = true
             isClickable = true
             val padding = uiDp(UiSize.spacingDp[4])
             setPadding(padding, padding, padding, padding)
@@ -290,6 +292,7 @@ internal object UiMessage {
                 stroke = palette.divider,
             )
             elevation = uiDp(UiSize.ELEVATION_MENU_DP).toFloat()
+            clipToOutline = true
             isClickable = true
             minimumHeight = uiDp(UiSize.TOUCH_TARGET_DP)
             val start = uiDp(UiSize.SCREEN_MARGIN_DP)
@@ -369,11 +372,27 @@ internal object UiMessage {
 }
 
 
-/** Scroll view capped at a maximum height (sheet 75%). */
+/**
+ * Scroll view capped at a maximum height (sheet 75%, menu 60%).
+ * Draws a 24dp bottom fade into the card surface colour while more
+ * content follows below the viewport (N5, shared by menus and sheets).
+ */
 internal class CappedScrollView(
     context: Context,
     private val maxHeightPx: Int,
+    private val fadeColorProvider: () -> Int = { UiTheme.current.surfaceRaised },
 ) : ScrollView(context) {
+    private val fadePaint = android.graphics.Paint()
+    private var lastFadeTop: Float = Float.NaN
+    private var lastFadeBottom: Float = Float.NaN
+    private var lastFadeColor: Int = 0
+
+    internal val bottomFadeHeightPx: Int
+        get() = uiDp(BOTTOM_FADE_DP)
+
+    internal val isShowingBottomFade: Boolean
+        get() = canScrollVertically(1)
+
     override fun onMeasure(
         widthMeasureSpec: Int,
         heightMeasureSpec: Int,
@@ -391,5 +410,39 @@ internal class CappedScrollView(
             heightMeasureSpec
         }
         super.onMeasure(widthMeasureSpec, capped)
+    }
+
+    override fun dispatchDraw(canvas: android.graphics.Canvas) {
+        super.dispatchDraw(canvas)
+        if (width <= 0 || height <= 0 || !canScrollVertically(1)) return
+        val fadePx = bottomFadeHeightPx
+        if (fadePx <= 0) return
+        val insetPx = uiDp(UiSize.spacingDp[1]).toFloat()
+        val left = (scrollX + paddingLeft).toFloat() + insetPx
+        val right = (scrollX + width - paddingRight).toFloat() - insetPx
+        val bottom = (scrollY + height - paddingBottom).toFloat()
+        val top = (bottom - fadePx).coerceAtLeast((scrollY + paddingTop).toFloat())
+        if (right <= left || bottom <= top) return
+        val fadeColor = fadeColorProvider()
+        val transparent = fadeColor and 0x00FFFFFF
+        if (lastFadeTop != top || lastFadeBottom != bottom || lastFadeColor != fadeColor) {
+            fadePaint.shader = android.graphics.LinearGradient(
+                0f,
+                top,
+                0f,
+                bottom,
+                transparent,
+                fadeColor,
+                android.graphics.Shader.TileMode.CLAMP,
+            )
+            lastFadeTop = top
+            lastFadeBottom = bottom
+            lastFadeColor = fadeColor
+        }
+        canvas.drawRect(left, top, right, bottom, fadePaint)
+    }
+
+    internal companion object {
+        const val BOTTOM_FADE_DP = 24
     }
 }

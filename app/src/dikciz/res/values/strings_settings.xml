@@ -3,17 +3,17 @@
      per-unit string files stay where they are (E6 decision 6). -->
 <resources>
     <string name="dikciz_settings_screen_home_grid">Home and grid</string>
-    <string name="dikciz_settings_screen_home_grid_subtitle">Pages, grid size and page behaviour</string>
+    <string name="dikciz_settings_screen_home_grid_subtitle">Pages, grid size, return page and undo</string>
     <string name="dikciz_settings_screen_search">Search and predictions</string>
     <string name="dikciz_settings_screen_search_subtitle">Suggestions, ranking and what Frecency learned</string>
     <string name="dikciz_settings_screen_appearance">Appearance</string>
     <string name="dikciz_settings_screen_appearance_subtitle">Themes, labels and widget style</string>
     <string name="dikciz_settings_screen_gestures_dock">Gestures and dock</string>
-    <string name="dikciz_settings_screen_gestures_dock_subtitle">Swipes, taskbar and home return</string>
+    <string name="dikciz_settings_screen_gestures_dock_subtitle">Swipes and taskbar</string>
     <string name="dikciz_settings_screen_apps">Apps</string>
     <string name="dikciz_settings_screen_apps_subtitle">Hidden and archived apps</string>
     <string name="dikciz_settings_screen_backup">Backup</string>
-    <string name="dikciz_settings_screen_backup_subtitle">Encrypted backup, restore and undo</string>
+    <string name="dikciz_settings_screen_backup_subtitle">Encrypted backup and restore</string>
     <string name="dikciz_settings_screen_power">Power and automation</string>
     <string name="dikciz_settings_screen_power_subtitle">Automation access, bridges, diagnostics and reset</string>
     <string name="dikciz_settings_screen_about">About</string>
@@ -22,10 +22,14 @@
     <string name="dikciz_settings_screen_learned_subtitle">Pinned, demoted and not-learned apps</string>
 
     <string name="dikciz_settings_back">Back</string>
+    <string name="dikciz_settings_close">Close settings</string>
+    <string name="dikciz_settings_make_home_title">Make Frecency your Home app</string>
+    <string name="dikciz_settings_make_home_subtitle">Open Android settings to choose Frecency as your default Home screen</string>
 
     <string name="dikciz_settings_section_pages">Pages</string>
     <string name="dikciz_settings_section_grid">Grid</string>
     <string name="dikciz_settings_section_search">Search</string>
+    <string name="dikciz_settings_section_learning">Learning</string>
     <string name="dikciz_settings_drawer_layout">App list layout</string>
     <string name="dikciz_settings_drawer_layout_subtitle">Show apps in a grid or a single-column list</string>
     <string name="dikciz_settings_drawer_layout_grid">Grid</string>
@@ -73,26 +77,61 @@
     <string name="dikciz_settings_section_learned">Learned</string>
 
     <string name="dikciz_settings_row_pages">Pages</string>
-    <string name="dikciz_settings_row_pages_subtitle">Rename pages</string>
+    <string name="dikciz_settings_row_pages_subtitle">Arrange, rename and lock pages</string>
     <string name="dikciz_settings_row_grid">Grid</string>
     <string name="dikciz_settings_row_grid_subtitle">Columns, rows and spacing for every page</string>
+    <string name="dikciz_settings_row_grid_value">%1$d × %2$d</string>
+    <string name="dikciz_settings_lock_layout">Lock layout</string>
+    <string name="dikciz_settings_lock_layout_subtitle">Lock or unlock widgets on the current page</string>
+    <string name="dikciz_settings_lock_layout_locked">Page locked</string>
+    <string name="dikciz_settings_lock_layout_unlocked">Unlocked</string>
+    <string name="dikciz_settings_wallpaper">Wallpaper</string>
+    <string name="dikciz_settings_wallpaper_subtitle">Choose a wallpaper in Android</string>
+    <string name="dikciz_settings_themes_subtitle">Choose colours and look for Frecency</string>
+    <string name="dikciz_settings_icon_size_subtitle">Size of app icons on Home</string>
+    <string name="dikciz_settings_icon_shape_subtitle">Mask shape applied to app icons</string>
+    <string name="dikciz_settings_label_lines_subtitle">Maximum lines for app names under icons</string>
+    <string name="dikciz_settings_widget_style_subtitle">Default background, corners and padding for widgets</string>
+    <string name="dikciz_settings_home_return_subtitle">Which page opens when you press Home</string>
+    <string name="dikciz_settings_dock_mode_subtitle">Choose how apps are picked for the taskbar</string>
+    <string name="dikciz_settings_hidden_apps_subtitle">Apps hidden from the app list</string>
+    <string name="dikciz_settings_archived_apps_subtitle">Apps archived and hidden until restored</string>
     <string name="dikciz_settings_row_automation_access">Automation access</string>
     <string name="dikciz_settings_row_automation_access_subtitle">Grants and system access for automation</string>
     <string name="dikciz_settings_full_access_subtitle">Includes finding and tapping things in other apps.</string>
     <string name="dikciz_settings_row_remote_auth">Remote access</string>
+    <string name="dikciz_settings_row_remote_auth_subtitle">Allow remote clients with a bearer token</string>
     <string name="dikciz_settings_row_control_ports">Control ports</string>
+    <string name="dikciz_settings_row_control_ports_subtitle">Local ports for automation tools (MCP and WebSocket)</string>
     <string name="dikciz_settings_row_tsnet">Tsnet</string>
+    <string name="dikciz_settings_row_tsnet_subtitle">Reach Frecency over your private Tailscale network (tsnet)</string>
     <string name="dikciz_settings_row_policy">Policy</string>
+    <string name="dikciz_settings_row_policy_subtitle">Rules for what automation may do and when to ask</string>
     <string name="dikciz_settings_row_bridges">Bridges</string>
+    <string name="dikciz_settings_row_bridges_subtitle">Connect Tasker, Termux and other apps</string>
     <string name="dikciz_settings_row_privileged">Accessibility, notifications and Shizuku</string>
+    <string name="dikciz_settings_row_privileged_subtitle">Control notifications and other apps when allowed</string>
     <string name="dikciz_settings_row_data_surface">Data surface</string>
+    <string name="dikciz_settings_row_data_surface_subtitle">Choose what data HTML widgets may read</string>
     <string name="dikciz_settings_row_lifecycle">Token lifecycle</string>
+    <string name="dikciz_settings_row_lifecycle_subtitle">Set how long remote access tokens last</string>
     <string name="dikciz_settings_row_html_widgets">HTML widgets</string>
+    <string name="dikciz_settings_row_html_widgets_subtitle">Manage installed HTML widget packages</string>
+    <string name="dikciz_settings_row_logging_subtitle">Choose how much detail to keep in local logs</string>
+    <string name="dikciz_settings_row_reset_subtitle">Replace your Home layout with the starter layout</string>
+    <string name="dikciz_settings_row_safe_mode_subtitle">Restart with widgets and automation paused</string>
+    <string name="dikciz_settings_safe_mode_confirm_title">Restart in Safe Mode?</string>
+    <string name="dikciz_settings_safe_mode_confirm_message">Frecency restarts with widgets and automation paused so you can fix a broken layout or configuration.</string>
+    <string name="dikciz_settings_safe_mode_confirm_button">Restart in Safe Mode</string>
     <string name="dikciz_settings_row_device_access">Device access</string>
     <string name="dikciz_settings_row_device_access_subtitle">Guided setup for device permissions</string>
     <string name="dikciz_settings_row_version">Version</string>
     <string name="dikciz_settings_root_subtitle">Frecency settings</string>
     <string name="dikciz_settings_row_archived">Archived apps</string>
+    <string name="dikciz_settings_privacy_subtitle">What stays on this phone and what is never sent</string>
+    <string name="dikciz_settings_licenses_subtitle">Licences for third-party libraries and icons</string>
+    <string name="dikciz_settings_learned_empty_all">Nothing pinned, demoted or excluded yet.</string>
+    <string name="dikciz_settings_gesture_row_subtitle">Choose what happens for this gesture</string>
     <string name="dikciz_settings_power_intro">Automation and power tools. Changes here can grant access to this phone; most rows ask first or need a real touch.</string>
     <!-- P3a-T4 consumer screens -->
     <string name="dikciz_settings_section_behaviour">Behaviour</string>
@@ -142,7 +181,7 @@
     <string name="dikciz_settings_gesture_two_finger_up">Two-finger swipe up</string>
     <string name="dikciz_settings_gesture_two_finger_down">Two-finger swipe down</string>
     <string name="dikciz_settings_gesture_none">Nothing</string>
-    <string name="dikciz_settings_gesture_open_drawer">Open app drawer</string>
+    <string name="dikciz_settings_gesture_open_drawer">Open app list</string>
     <string name="dikciz_settings_gesture_open_search">Open search</string>
     <string name="dikciz_settings_gesture_needs_setup">%1$s — set up in automation</string>
     <string name="dikciz_settings_gesture_action_page">Go to a page</string>

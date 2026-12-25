@@ -52,6 +52,7 @@ internal class HoldMenuView(
             cornerDp = UiSize.CORNER_MENU_DP,
             stroke = palette.divider,
         )
+        clipToOutline = true
         elevation = uiDp(UiSize.ELEVATION_MENU_DP).toFloat()
         val vertical = uiDp(UiSize.spacingDp[1])
         setPadding(0, vertical, 0, vertical)

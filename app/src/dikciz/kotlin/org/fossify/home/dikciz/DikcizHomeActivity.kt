@@ -50,7 +50,6 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.PopupWindow
 import android.widget.RadioButton
 import android.widget.ScrollView
 import android.widget.Spinner
@@ -2192,9 +2191,7 @@ class DikcizHomeActivity : Activity() {
         if (routeResizeFrameTouch(event)) {
             return true
         }
-        if (dragState.session.active == null &&
-            homeGestureDetector.onTouchEvent(event)
-        ) {
+        if (dragState.session.active == null && !isSettingsOrModalOpen() && homeGestureDetector.onTouchEvent(event)) {
             cancelPendingTouchDelivery(event)
             return true
         }
@@ -2390,6 +2387,7 @@ class DikcizHomeActivity : Activity() {
         androidx.core.view.ViewCompat
             .setOnApplyWindowInsetsListener(homeRoot) { _, insets ->
                 overlayHost.applyWindowInsets(insets)
+                settingsHostHolder?.applyWindowInsets(insets)
                 insets
             }
         bottomChromeRow = findViewById(R.id.dikciz_bottom_chrome_row)
@@ -10238,7 +10236,7 @@ class DikcizHomeActivity : Activity() {
         )
         return DikcizGestureContext(
             drawerOpen = !::drawerHost.isInitialized || drawerHost.isOpen,
-            dialogOpen = activeDialog != null || isConfigurationErrorVisible,
+            dialogOpen = activeDialog != null || isConfigurationErrorVisible || isSettingsOrModalOpen(),
             safeMode = isSafeMode,
             editing = dragState.activeWidgetEdit != null ||
                 dragState.activeWidgetResize != null || dragState.activeWidgetMove != null ||

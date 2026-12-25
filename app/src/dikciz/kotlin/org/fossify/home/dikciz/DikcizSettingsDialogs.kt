@@ -39,7 +39,6 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.PopupWindow
 import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
@@ -405,62 +404,17 @@ internal fun DikcizHomeActivity.showWidgetEditActions(requestedWidget: HomeWidge
     clearPendingWidgetMove()
     dismissWidgetEditActions()
     beginWidgetResize(widget, widgetView)
-    val actionsView = LinearLayout(this).apply {
-        gravity = Gravity.CENTER
-        orientation = LinearLayout.HORIZONTAL
-        setPadding(standardPadding(), standardPadding(), standardPadding(), standardPadding())
-        background = android.graphics.drawable.GradientDrawable().apply {
-            cornerRadius = densityPixels(WIDGET_EDIT_CORNER_RADIUS_DP).toFloat()
-            setColor(DikcizUiStyle.BACKGROUND)
-        }
-        addView(createWidgetEditButtons(widget, widgetView))
-    }
-    val actionsPopup = PopupWindow(
-        actionsView,
-        LinearLayout.LayoutParams.WRAP_CONTENT,
-        LinearLayout.LayoutParams.WRAP_CONTENT,
-        true,
-    ).apply {
-        isOutsideTouchable = true
-    }
-    actionsPopup.setOnDismissListener {
-        clearDismissedWidgetEdit(actionsPopup, widget.id)
-    }
-    dragState.activeWidgetEdit = ActiveWidgetEdit(widget.id, widgetView, actionsView, actionsPopup)
-    val popupPlacement = showWidgetEditActionsPopup(actionsPopup, actionsView, widgetView)
+    val actionsView = createWidgetEditBar(widget, widgetView)
+    dragState.activeWidgetEdit = ActiveWidgetEdit(widget.id, widgetView, actionsView)
+    dragState.resizeFrameView?.attachActionBar(actionsView)
     dikcizLogger.debug(
         EVENT_WIDGET_EDIT_ACTIONS_SHOWN,
         mapOf(
-            FIELD_POPUP_PLACEMENT to popupPlacement,
+            FIELD_POPUP_PLACEMENT to POPUP_PLACEMENT_BELOW,
             FIELD_WIDGET_ID to widget.id,
         ),
     )
     publishAutomationUIRendered()
-}
-
-internal fun DikcizHomeActivity.showWidgetEditActionsPopup(
-    actionsPopup: PopupWindow,
-    actionsView: View,
-    widgetView: View,
-): String {
-    actionsView.measure(
-        View.MeasureSpec.makeMeasureSpec(pageScrollView.width, View.MeasureSpec.AT_MOST),
-        View.MeasureSpec.makeMeasureSpec(pageScrollView.height, View.MeasureSpec.AT_MOST),
-    )
-    val pageBounds = Rect()
-    val widgetBounds = Rect()
-    pageScrollView.getGlobalVisibleRect(pageBounds)
-    widgetView.getGlobalVisibleRect(widgetBounds)
-    if (widgetBounds.bottom + actionsView.measuredHeight <= pageBounds.bottom) {
-        actionsPopup.showAsDropDown(widgetView)
-        return POPUP_PLACEMENT_BELOW
-    }
-    actionsPopup.showAsDropDown(
-        widgetView,
-        NO_PADDING,
-        -widgetView.height - actionsView.measuredHeight,
-    )
-    return POPUP_PLACEMENT_ABOVE
 }
 
 internal fun DikcizHomeActivity.showHtmlWidgetActions(pageID: String, widgetID: String) {
@@ -849,7 +803,14 @@ internal fun DikcizHomeActivity.showPageMenu(page: HomePage) {
         }
     }
     dialog = DikcizDialogs.builder(this)
-        .setTitle(getString(R.string.dikciz_page_menu_title, page.title, page.pageAddress()))
+        .setTitle(
+            getString(
+                R.string.dikciz_page_menu_title,
+                page.title,
+                page.position.column + 1,
+                page.position.row + 1,
+            ),
+        )
         .setView(ScrollView(this).apply { addView(actionList) })
         .setNegativeButton(R.string.dikciz_dialog_cancel, null)
         .create()
@@ -1396,7 +1357,12 @@ internal fun DikcizHomeActivity.showLauncherControlSheet() {
         // carries page position through the indicator rails, not through a label.
         addView(
             createPanelSubtitle(
-                getString(R.string.dikciz_page_menu_title, page.title, page.pageAddress()),
+                getString(
+                    R.string.dikciz_page_menu_title,
+                    page.title,
+                    page.position.column + 1,
+                    page.position.row + 1,
+                ),
             ),
         )
         // Version is a label, not a button: it was a disabled
@@ -1483,7 +1449,8 @@ internal fun DikcizHomeActivity.showPageSearchSheet() {
                 label = getString(
                     R.string.dikciz_page_search_entry,
                     page.title,
-                    page.pageAddress(),
+                    page.position.column + 1,
+                    page.position.row + 1,
                 ),
                 iconResourceID = R.drawable.dikciz_icon_route_page,
                 isDestructive = false,
@@ -1656,7 +1623,8 @@ internal fun DikcizHomeActivity.showRenamePageDialog(page: HomePage) {
         contentDescription = getString(
             R.string.dikciz_settings_page_name_for,
             page.title,
-            page.pageAddress(),
+            page.position.column + 1,
+            page.position.row + 1,
         )
         setText(page.title)
         setSelectAllOnFocus(true)

@@ -283,7 +283,7 @@ internal class DikcizAppDrawerView @JvmOverloads constructor(
 
         val title = TextView(context).apply {
             text = context.getString(R.string.dikciz_app_drawer_title)
-        }.styled { applyUiType(UiTypeRole.DialogTitle, color = it.onSurface) }
+        }.styled { applyUiType(UiTypeRole.Title, color = it.onSurface) }
 
         countView = TextView(context).apply {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE

@@ -2,6 +2,9 @@
 <!-- P3a-T3 settings search texts. -->
 <resources>
     <string name="dikciz_settings_search_label">Search settings</string>
+    <string name="dikciz_settings_search_clear">Clear</string>
     <string name="dikciz_settings_search_no_results">No setting found</string>
+    <string name="dikciz_settings_search_no_results_query">No settings match “%1$s”.</string>
+    <string name="dikciz_settings_search_show_all">Show all %1$d</string>
     <string name="dikciz_settings_search_path">%1$s › %2$s</string>
 </resources>

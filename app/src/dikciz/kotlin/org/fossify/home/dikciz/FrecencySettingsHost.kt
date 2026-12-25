@@ -1,43 +1,75 @@
 package org.fossify.home.dikciz
 
 import android.app.AlertDialog
+import android.app.role.RoleManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Build
-import java.io.File
-import java.security.MessageDigest
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
+import android.provider.Settings
 import android.text.Editable
 import android.text.InputType
+import android.text.SpannableString
+import android.text.Spanned
 import android.text.TextWatcher
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
+import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import java.io.File
+import java.security.MessageDigest
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.fossify.home.BuildConfig
 import org.fossify.home.R
+import org.fossify.home.dikciz.drawer.DrawerMatchHighlight
 import org.fossify.home.dikciz.home.GridPreviewModel
 import org.fossify.home.dikciz.home.GridPreviewView
 import org.fossify.home.dikciz.home.showPageOverview
+import org.fossify.home.dikciz.ui.UiButton
+import org.fossify.home.dikciz.ui.UiButtonKind
+import org.fossify.home.dikciz.ui.UiField
+import org.fossify.home.dikciz.ui.UiIcon
+import org.fossify.home.dikciz.ui.UiMotion
+import org.fossify.home.dikciz.ui.UiPalette
+import org.fossify.home.dikciz.ui.UiRow
+import org.fossify.home.dikciz.ui.UiRowTrailing
+import org.fossify.home.dikciz.ui.UiSize
+import org.fossify.home.dikciz.ui.UiState
+import org.fossify.home.dikciz.ui.UiTheme
+import org.fossify.home.dikciz.ui.UiTypeRole
+import org.fossify.home.dikciz.ui.applyUiType
+import org.fossify.home.dikciz.ui.ensureTouchTarget
+import org.fossify.home.dikciz.ui.overlay.UiDialog
+import org.fossify.home.dikciz.ui.uiDp
+import org.fossify.home.dikciz.ui.uiIconButtonDrawable
+import org.fossify.home.dikciz.ui.uiRippleColor
+import org.fossify.home.dikciz.ui.uiSearchFieldDrawable
+import org.fossify.home.dikciz.ui.uiSectionHeading
+import org.fossify.home.dikciz.ui.uiSurfaceDrawable
 
 /**
- * Settings host (P3a-T1): one full-screen view inside the home
- * activity — no new activity, no fragments — drawing its
- * screens from [SettingsRegistry]. Rows open the same dialogs
- * as before, with Back returning to the host screen they came
- * from. ST-5: [activate] navigates to a row's screen itself,
- * then does what a tap on the row does, with the same checks
- * the tap path already applied.
+ * Settings host (P3a-T1, PL-7.1): one full-screen view inside the
+ * home activity — no new activity, no fragments — drawing its
+ * screens from [SettingsRegistry] using kit components ([UiRow],
+ * [UiTypeRole.Title], [uiSectionHeading], pill search bar).
+ * ST-5: [activate] navigates to a row's screen itself, then does
+ * what a tap on the row does, with the same checks the tap path
+ * already applied.
  */
 internal enum class RowResult {
     /** The row's action ran. */
@@ -55,19 +87,52 @@ internal class FrecencySettingsHost(
 ) {
     private val stack = SettingsBackStack()
     private var rootView: FrameLayout? = null
+    private var shellColumn: LinearLayout? = null
+    private var headerSlot: FrameLayout? = null
+    private var searchSlot: FrameLayout? = null
+    private var searchBox: LinearLayout? = null
+    private var searchIcon: ImageView? = null
+    private var searchClearButton: FrameLayout? = null
+    private var searchClearIcon: ImageView? = null
+    private var scrollView: ScrollView? = null
     private var content: LinearLayout? = null
     private var titleInputs = linkedMapOf<String, EditText>()
     private var gridInputs = linkedMapOf<DikcizGridSetting, EditText>()
     private var pendingRestore: List<String>? = null
     private var searchQuery: String = ""
+    private var suppressSearchWatcher: Boolean = false
+    private var showAllSearchResults: Boolean = false
     private var searchField: EditText? = null
     private var pendingCrashReport: String? = null
+    private var lastInsets: WindowInsetsCompat? = null
+    private var activeHighlightView: View? = null
+    private var activeHighlightClear: Runnable? = null
+
+    internal var lastHighlightedRowId: String? = null
+        private set
+
+    internal var defaultHomeCheck: () -> Boolean = ::isDefaultHomeApp
+
+    internal val hostView: FrameLayout?
+        get() = rootView
+
+    internal val searchInputView: EditText?
+        get() = searchField
+
+    internal val searchClearView: View?
+        get() = searchClearButton
+
+    internal val scrollContainer: ScrollView?
+        get() = scrollView
+
+    internal val headerContainer: FrameLayout?
+        get() = headerSlot
 
     var isOpen: Boolean = false
         private set
 
     /** Palette the page was last painted with. */
-    private var paintedPalette: org.fossify.home.dikciz.ui.UiPalette? = null
+    private var paintedPalette: UiPalette? = null
 
     val currentScreen: SettingsScreenId get() = stack.current
 
@@ -84,6 +149,7 @@ internal class FrecencySettingsHost(
         if (!isOpen) {
             isOpen = true
             activity.syncSystemBarAppearance()
+            activity.refreshSystemBackCallback()
             rootView?.visibility = View.VISIBLE
             pendingRestore?.let { saved ->
                 stack.restore(saved)
@@ -110,10 +176,13 @@ internal class FrecencySettingsHost(
     fun close() {
         if (!isOpen) return
         isOpen = false
+        clearActiveHighlight()
         activity.syncSystemBarAppearance()
+        activity.refreshSystemBackCallback()
         rootView?.visibility = View.GONE
         stack.clear()
-        searchQuery = ""
+        setSearchQuerySilently("")
+        showAllSearchResults = false
         activity.clearSettingsAutomationViews()
         activity.publishAutomationUIRendered()
     }
@@ -121,11 +190,28 @@ internal class FrecencySettingsHost(
     /** The page outlives a light/dark switch: paint it again. */
     fun applyPalette() {
         val page = rootView ?: return
-        val palette = org.fossify.home.dikciz.ui.UiTheme.current
+        val palette = UiTheme.current
         if (palette == paintedPalette) return
         paintedPalette = palette
         page.setBackgroundColor(palette.background)
+        paintSearchChrome(palette)
         if (isOpen) render()
+    }
+
+    /** Forward system-bar / cutout / IME insets to keep content clear of bars. */
+    fun applyWindowInsets(insets: WindowInsetsCompat) {
+        lastInsets = insets
+        val shell = shellColumn ?: return
+        val scroll = scrollView ?: return
+        val bars = insets.getInsets(
+            WindowInsetsCompat.Type.systemBars() or
+                WindowInsetsCompat.Type.displayCutout(),
+        )
+        val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+        val bottomInset = maxOf(bars.bottom, ime.bottom)
+        shell.setPadding(bars.left, bars.top, bars.right, 0)
+        val extraBottom = activity.uiDp(UiSize.spacingDp[4])
+        scroll.setPadding(0, 0, 0, bottomInset + extraBottom)
     }
 
     /** Home pressed: closes dialog and host, as dialogs did. */
@@ -137,8 +223,8 @@ internal class FrecencySettingsHost(
 
     /**
      * Back, in order: open dialog (handled by the dialog's own
-     * cancel path before this is reached), dirty page/grid
-     * input, one screen up, close the host.
+     * cancel path before this is reached), active search query,
+     * dirty page/grid input, one screen up, close the host.
      */
     fun back(): Boolean {
         if (!isOpen) return false
@@ -147,8 +233,9 @@ internal class FrecencySettingsHost(
             return true
         }
         if (searchQuery.isNotEmpty()) {
-            searchQuery = ""
-            render()
+            setSearchQuerySilently("")
+            showAllSearchResults = false
+            renderBody()
             return true
         }
         if (hasUnsavedInput()) {
@@ -247,21 +334,62 @@ internal class FrecencySettingsHost(
         render()
     }
 
+    private fun clearActiveHighlight() {
+        val view = activeHighlightView
+        val clear = activeHighlightClear
+        if (view != null && clear != null) {
+            view.removeCallbacks(clear)
+            restoreRowBackground(view)
+        }
+        activeHighlightView = null
+        activeHighlightClear = null
+    }
+
+    private fun restoreRowBackground(view: View) {
+        val palette = UiTheme.current
+        view.background = view.uiSurfaceDrawable(
+            fill = Color.TRANSPARENT,
+            cornerDp = UiSize.CORNER_CARD_DP,
+            ripple = uiRippleColor(palette.accent),
+        )
+    }
+
     private fun focusRow(rowId: String) {
-        activity.automationViews[rowId]?.let { view ->
-            view.post {
-                view.requestFocus()
-                view.requestRectangleOnScreen(
-                    android.graphics.Rect(0, 0, view.width, view.height),
-                    true,
-                )
+        val view = activity.automationViews[rowId] ?: return
+        view.post {
+            view.requestFocus()
+            view.requestRectangleOnScreen(
+                android.graphics.Rect(0, 0, view.width, view.height),
+                true,
+            )
+        }
+    }
+
+    private fun highlightRow(rowId: String) {
+        val view = activity.automationViews[rowId] ?: return
+        clearActiveHighlight()
+        lastHighlightedRowId = rowId
+        val palette = UiTheme.current
+        view.background = view.uiSurfaceDrawable(
+            fill = palette.accentContainer,
+            cornerDp = UiSize.CORNER_CARD_DP,
+            ripple = uiRippleColor(palette.accent),
+        )
+        val clear = Runnable {
+            restoreRowBackground(view)
+            if (activeHighlightView === view) {
+                activeHighlightView = null
+                activeHighlightClear = null
             }
         }
+        activeHighlightView = view
+        activeHighlightClear = clear
+        view.postDelayed(clear, HIGHLIGHT_DURATION_MS)
     }
 
     private fun ensureView() {
         if (rootView != null) return
-        val palette = org.fossify.home.dikciz.ui.UiTheme.current
+        val palette = UiTheme.current
         paintedPalette = palette
         val host = FrameLayout(activity).apply {
             setBackgroundColor(palette.background)
@@ -269,17 +397,82 @@ internal class FrecencySettingsHost(
             isClickable = true
             isFocusable = true
         }
+        // Constrained column up to 640dp centered on wide screens (plan 1.4).
+        val maxColPx = activity.uiDp(UiSize.SETTINGS_COLUMN_MAX_WIDTH_DP)
+        val shell = object : LinearLayout(activity) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val availW = MeasureSpec.getSize(widthMeasureSpec)
+                val mode = MeasureSpec.getMode(widthMeasureSpec)
+                val constrained = if (mode != MeasureSpec.UNSPECIFIED && availW > maxColPx) {
+                    MeasureSpec.makeMeasureSpec(maxColPx, MeasureSpec.EXACTLY)
+                } else {
+                    widthMeasureSpec
+                }
+                super.onMeasure(constrained, heightMeasureSpec)
+            }
+        }.apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
+        val header = FrameLayout(activity)
+        val searchContainer = FrameLayout(activity).apply {
+            val hPad = activity.uiDp(UiSize.SCREEN_MARGIN_DP)
+            val vPad = activity.uiDp(UiSize.spacingDp[1])
+            setPadding(hPad, vPad, hPad, vPad)
+        }
+        searchContainer.addView(
+            buildPersistentSearchBar(palette),
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+
         val column = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
         }
+        val scroller = ScrollView(activity).apply {
+            isFillViewport = true
+            clipToPadding = false
+            setPadding(0, 0, 0, activity.uiDp(UiSize.spacingDp[4]))
+            addView(
+                column,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ),
+            )
+        }
+
+        shell.addView(
+            header,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        shell.addView(
+            searchContainer,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        shell.addView(
+            scroller,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f,
+            ),
+        )
+
         host.addView(
-            ScrollView(activity).apply {
-                isFillViewport = true
-                addView(column)
-            },
+            shell,
             FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
+                Gravity.CENTER_HORIZONTAL,
             ),
         )
         val parent = activity.findViewById<FrameLayout>(
@@ -293,34 +486,214 @@ internal class FrecencySettingsHost(
             ),
         )
         rootView = host
+        shellColumn = shell
+        headerSlot = header
+        searchSlot = searchContainer
+        scrollView = scroller
         content = column
+        val initialInsets = lastInsets ?: ViewCompat.getRootWindowInsets(parent)
+        if (initialInsets != null) {
+            applyWindowInsets(initialInsets)
+        }
+    }
+
+    /**
+     * Persistent kit pill search bar (PL-7.1): constructed ONCE and
+     * never rebuilt while typing, so field identity, focus, IME
+     * session and cursor stay untouched.
+     *
+     * B5 / §10.2.6: NOT semantic-registered (on-device only).
+     */
+    private fun buildPersistentSearchBar(palette: UiPalette): View {
+        val leadingIcon = UiIcon.Search.imageView(
+            activity,
+            tint = palette.onSurfaceMuted,
+            sizeDp = SEARCH_ICON_DP,
+        )
+        searchIcon = leadingIcon
+
+        val field = EditText(activity).apply {
+            hint = activity.getString(R.string.dikciz_settings_search_label)
+            contentDescription = hint
+            applyUiType(UiTypeRole.Row, color = palette.onSurface)
+            setHintTextColor(palette.onSurfaceMuted)
+            background = null
+            isSingleLine = true
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+            inputType = InputType.TYPE_CLASS_TEXT or
+                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            gravity = Gravity.CENTER_VERTICAL
+            minHeight = uiDp(UiSize.TOUCH_TARGET_DP)
+            setPadding(0, 0, 0, 0)
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(
+                    s: CharSequence?, start: Int, count: Int,
+                    after: Int,
+                ) = Unit
+
+                override fun onTextChanged(
+                    s: CharSequence?, start: Int, before: Int,
+                    count: Int,
+                ) = Unit
+
+                override fun afterTextChanged(s: Editable?) {
+                    if (suppressSearchWatcher) return
+                    val query = s?.toString().orEmpty()
+                    if (query != searchQuery) {
+                        searchQuery = query
+                        showAllSearchResults = false
+                        updateClearButtonVisibility()
+                        renderBody()
+                    }
+                }
+            })
+        }
+        searchField = field
+
+        val clearGlyph = UiIcon.Close.imageView(
+            activity,
+            tint = palette.onSurfaceMuted,
+            sizeDp = SEARCH_ICON_DP,
+        )
+        searchClearIcon = clearGlyph
+        val clearBtn = FrameLayout(activity).apply {
+            isClickable = true
+            isFocusable = true
+            ensureTouchTarget()
+            background = uiIconButtonDrawable()
+            contentDescription = activity.getString(
+                R.string.dikciz_settings_search_clear,
+            )
+            visibility = View.GONE
+            addView(
+                clearGlyph,
+                FrameLayout.LayoutParams(
+                    uiDp(SEARCH_ICON_DP),
+                    uiDp(SEARCH_ICON_DP),
+                    Gravity.CENTER,
+                ),
+            )
+            setOnClickListener {
+                field.setText("")
+                field.requestFocus()
+            }
+        }
+        searchClearButton = clearBtn
+
+        val box = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = uiDp(UiSize.TOUCH_TARGET_DP)
+            background = uiSearchFieldDrawable(fill = palette.surface)
+            val startPad = uiDp(SEARCH_START_PADDING_DP)
+            val endPad = uiDp(UiSize.spacingDp[0])
+            setPaddingRelative(startPad, 0, endPad, 0)
+            addView(
+                leadingIcon,
+                LinearLayout.LayoutParams(
+                    uiDp(SEARCH_ICON_DP),
+                    uiDp(SEARCH_ICON_DP),
+                ).apply { marginEnd = uiDp(UiSize.spacingDp[2]) },
+            )
+            addView(
+                field,
+                LinearLayout.LayoutParams(
+                    0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    1f,
+                ),
+            )
+            val touchPx = uiDp(UiSize.TOUCH_TARGET_DP)
+            addView(
+                clearBtn,
+                LinearLayout.LayoutParams(touchPx, touchPx),
+            )
+        }
+        searchBox = box
+        return box
+    }
+
+    private fun paintSearchChrome(palette: UiPalette) {
+        searchBox?.background = searchBox?.uiSearchFieldDrawable(fill = palette.surface)
+        searchIcon?.imageTintList =
+            android.content.res.ColorStateList.valueOf(palette.onSurfaceMuted)
+        searchClearIcon?.imageTintList =
+            android.content.res.ColorStateList.valueOf(palette.onSurfaceMuted)
+        searchClearButton?.background = searchClearButton?.uiIconButtonDrawable()
+        searchField?.apply {
+            applyUiType(UiTypeRole.Row, color = palette.onSurface)
+            setHintTextColor(palette.onSurfaceMuted)
+        }
+    }
+
+    private fun setSearchQuerySilently(value: String) {
+        searchQuery = value
+        val field = searchField
+        if (field != null && field.text?.toString() != value) {
+            suppressSearchWatcher = true
+            field.setText(value)
+            field.setSelection(value.length)
+            suppressSearchWatcher = false
+        }
+        updateClearButtonVisibility()
+    }
+
+    private fun updateClearButtonVisibility() {
+        searchClearButton?.visibility =
+            if (searchQuery.isEmpty()) View.GONE else View.VISIBLE
     }
 
     private fun render() {
+        val headerHost = headerSlot ?: return
+        val searchHost = searchSlot ?: return
+        val screen = stack.current
+        headerHost.removeAllViews()
+        headerHost.addView(
+            header(screen),
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        searchHost.visibility =
+            if (screen == SettingsScreenId.ROOT) View.VISIBLE else View.GONE
+        updateClearButtonVisibility()
+        scrollView?.scrollTo(0, 0)
+        renderBody()
+    }
+
+    /**
+     * Rebuilds ONLY the scrollable body below the persistent header and
+     * search bar. Never touches [searchField].
+     */
+    private fun renderBody() {
         val column = content ?: return
         val configuration = activity.homeConfiguration ?: return
+        clearActiveHighlight()
         column.removeAllViews()
         titleInputs = linkedMapOf()
         gridInputs = linkedMapOf()
         activity.clearSettingsAutomationViews()
+        // Keep subscreen back button registered after clear.
+        headerSlot?.findViewWithTag<View>(TAG_BACK_BUTTON)?.let { backBtn ->
+            activity.registerAutomationView("settings:item:back", backBtn)
+        }
         val screen = stack.current
-        column.setPadding(
-            activity.standardPadding(),
-            activity.standardPadding(),
-            activity.standardPadding(),
-            activity.standardPadding(),
-        )
-        column.addView(header(screen))
-        if (screen == SettingsScreenId.ROOT) {
-            column.addView(searchFieldView())
-            if (searchQuery.isNotBlank()) {
-                renderSearchResults(column)
-                activity.publishAutomationUIRendered()
-                return
-            }
+        if (screen == SettingsScreenId.ROOT && searchQuery.isNotBlank()) {
+            renderSearchResults(column)
+            activity.publishAutomationUIRendered()
+            return
+        }
+        if (screen == SettingsScreenId.ROOT && !defaultHomeCheck()) {
+            column.addView(defaultHomeCard())
         }
         if (screen == SettingsScreenId.POWER_AUTOMATION) {
             column.addView(introText())
+        }
+        if (screen == SettingsScreenId.LEARNED) {
+            renderLearnedSection(column, configuration)
+            activity.publishAutomationUIRendered()
+            return
         }
         var lastSection: Int? = null
         SettingsRegistry.of(screen)
@@ -329,124 +702,294 @@ internal class FrecencySettingsHost(
                 if (row.section != null && row.section != lastSection) {
                     lastSection = row.section
                     column.addView(
-                        activity.createSettingsSectionHeading(
+                        uiSectionHeading(
+                            activity,
                             activity.getString(row.section),
-                        ),
+                        ).apply {
+                            ViewCompat.setAccessibilityHeading(this, true)
+                        },
                     )
                 }
-                column.addView(
-                    rowView(row, configuration),
-                    activity.panelRouteLayoutParameters(),
-                )
+                column.addView(rowView(row, configuration))
             }
         if (screen == SettingsScreenId.HOME_GRID) {
             renderHomeGridSection(column, configuration)
-        }
-        if (screen == SettingsScreenId.LEARNED) {
-            renderLearnedSection(column, configuration)
         }
         activity.publishAutomationUIRendered()
     }
 
     private fun header(screen: SettingsScreenId): View {
+        val palette = UiTheme.current
         val row = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
+        val vPad = activity.uiDp(UiSize.spacingDp[2])
         if (screen != SettingsScreenId.ROOT) {
-            row.addView(Button(activity).apply {
-                text = activity.getString(R.string.dikciz_settings_back)
-                contentDescription = text
-                minHeight = activity.densityPixels(MIN_TOUCH_DP)
+            // N5: 4dp start padding + 48dp back target + 4dp gap = 56dp title start,
+            // placing the 24dp back arrow at 16..40dp aligned with row icons.
+            val alignPad = activity.uiDp(UiSize.spacingDp[0])
+            row.setPaddingRelative(
+                alignPad,
+                vPad,
+                activity.uiDp(UiSize.SCREEN_MARGIN_DP),
+                vPad,
+            )
+            val backButton = FrameLayout(activity).apply {
+                tag = TAG_BACK_BUTTON
+                isClickable = true
+                isFocusable = true
+                ensureTouchTarget()
+                background = uiIconButtonDrawable()
+                contentDescription = activity.getString(
+                    R.string.dikciz_settings_back,
+                )
+                addView(
+                    UiIcon.ArrowBack.imageView(
+                        activity,
+                        tint = palette.onSurface,
+                    ),
+                    FrameLayout.LayoutParams(
+                        uiDp(UiSize.LINE_ICON_DP),
+                        uiDp(UiSize.LINE_ICON_DP),
+                        Gravity.CENTER,
+                    ),
+                )
                 setOnClickListener { back() }
                 activity.registerAutomationView(
                     "settings:item:back", this,
                 )
-            })
+            }
+            val touchPx = activity.uiDp(UiSize.TOUCH_TARGET_DP)
+            row.addView(backButton, LinearLayout.LayoutParams(touchPx, touchPx))
+            row.addView(
+                TextView(activity).apply {
+                    text = activity.getString(screen.title)
+                    contentDescription = text
+                    applyUiType(UiTypeRole.Title, color = palette.onSurface)
+                    maxLines = Int.MAX_VALUE
+                    ellipsize = null
+                    ViewCompat.setAccessibilityHeading(this, true)
+                },
+                LinearLayout.LayoutParams(
+                    0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    1f,
+                ).apply { marginStart = alignPad },
+            )
+        } else {
+            val hPad = activity.uiDp(UiSize.SCREEN_MARGIN_DP)
+            row.setPaddingRelative(
+                hPad,
+                vPad,
+                activity.uiDp(UiSize.spacingDp[0]),
+                vPad,
+            )
+            row.addView(
+                TextView(activity).apply {
+                    text = activity.getString(screen.title)
+                    contentDescription = text
+                    applyUiType(UiTypeRole.Title, color = palette.onSurface)
+                    maxLines = Int.MAX_VALUE
+                    ellipsize = null
+                    ViewCompat.setAccessibilityHeading(this, true)
+                },
+                LinearLayout.LayoutParams(
+                    0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    1f,
+                ),
+            )
+            val touchPx = activity.uiDp(UiSize.TOUCH_TARGET_DP)
+            val closeButton = FrameLayout(activity).apply {
+                isClickable = true
+                isFocusable = true
+                ensureTouchTarget()
+                background = uiIconButtonDrawable()
+                contentDescription = activity.getString(
+                    R.string.dikciz_settings_close,
+                )
+                addView(
+                    UiIcon.Close.imageView(
+                        activity,
+                        tint = palette.onSurface,
+                    ),
+                    FrameLayout.LayoutParams(
+                        uiDp(UiSize.LINE_ICON_DP),
+                        uiDp(UiSize.LINE_ICON_DP),
+                        Gravity.CENTER,
+                    ),
+                )
+                setOnClickListener { close() }
+            }
+            row.addView(closeButton, LinearLayout.LayoutParams(touchPx, touchPx))
         }
-        row.addView(TextView(activity).apply {
-            text = activity.getString(screen.title)
-            contentDescription = text
-            setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
-            textSize = TITLE_TEXT_SP
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            ViewCompat.setAccessibilityHeading(this, true)
-        })
         return row
+    }
+
+    private fun defaultHomeCard(): View {
+        val palette = UiTheme.current
+        val margin = activity.uiDp(UiSize.SCREEN_MARGIN_DP)
+        val wrapper = FrameLayout(activity).apply {
+            setPadding(
+                margin,
+                activity.uiDp(UiSize.spacingDp[1]),
+                margin,
+                activity.uiDp(UiSize.spacingDp[2]),
+            )
+        }
+        val card = UiRow(activity).configure(
+            title = activity.getString(R.string.dikciz_settings_make_home_title),
+            subtitle = activity.getString(R.string.dikciz_settings_make_home_subtitle),
+            icon = UiIcon.Home,
+            trailing = UiRowTrailing.OutsideArrow,
+            onClick = {
+                runCatching {
+                    activity.startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+                }
+            },
+        ).apply {
+            background = uiSurfaceDrawable(
+                fill = palette.accentContainer,
+                cornerDp = UiSize.CORNER_CARD_DP,
+                ripple = uiRippleColor(palette.accent),
+            )
+        }
+        wrapper.addView(
+            card,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        return wrapper
+    }
+
+    private fun isDefaultHomeApp(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val roles = activity.getSystemService(RoleManager::class.java)
+                ?: return false
+            return roles.isRoleHeld(RoleManager.ROLE_HOME)
+        }
+        val home = activity.packageManager.resolveActivity(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+            PackageManager.MATCH_DEFAULT_ONLY,
+        )
+        return home?.activityInfo?.packageName == activity.packageName
     }
 
     private fun introText(): TextView = TextView(activity).apply {
         text = activity.getString(R.string.dikciz_settings_power_intro)
         contentDescription = text
-        setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted)
+        applyUiType(UiTypeRole.Body, color = UiTheme.current.onSurfaceMuted)
+        maxLines = Int.MAX_VALUE
+        ellipsize = null
+        val hPad = uiDp(UiSize.SCREEN_MARGIN_DP)
+        val vPad = uiDp(UiSize.spacingDp[1])
+        setPadding(hPad, vPad, hPad, vPad)
     }
 
     private fun rowView(
         row: SettingsRow,
         configuration: HomeConfiguration,
     ): View = when (row.kind) {
-        RowKind.SWITCH -> activity.createSettingsSwitchRow(
-            title = activity.getString(row.title),
-            subtitle = row.summary?.let { activity.getString(it) }
-                .orEmpty(),
-            checked = switchChecked(row, configuration),
-            semanticID = row.id,
-        ) { enabled -> setSwitch(row, enabled) }
+        RowKind.SWITCH -> {
+            lateinit var switchRow: UiRow
+            switchRow = UiRow(activity).configure(
+                title = activity.getString(row.title),
+                subtitle = row.summary?.let { activity.getString(it) },
+                trailing = UiRowTrailing.Switch,
+                switchChecked = switchChecked(row, configuration),
+                onSwitchChanged = { enabled ->
+                    if (!setSwitch(row, enabled)) {
+                        switchRow.switchChecked = !enabled
+                        DikcizMessages.show(
+                            activity,
+                            R.string.dikciz_settings_switch_failed,
+                        )
+                    }
+                },
+            )
+            activity.registerAutomationView(row.id, switchRow)
+            switchRow
+        }
 
         RowKind.INFO -> infoRow(row)
-        else -> activity.createSettingsNavRow(
-            title = rowTitle(row, configuration),
-            subtitle = rowSubtitle(row, configuration),
-        ) { performRow(row) }.also {
-            activity.registerAutomationView(row.id, it)
+
+        else -> {
+            val trailing = rowTrailing(row)
+            UiRow(activity).configure(
+                title = rowTitle(row, configuration),
+                subtitle = rowSubtitle(row, configuration),
+                icon = groupIconFor(row),
+                trailing = trailing,
+                value = if (trailing == UiRowTrailing.Value) {
+                    rowValue(row, configuration)
+                } else {
+                    null
+                },
+                destructive = row.id in DESTRUCTIVE_ROW_IDS,
+                onClick = { performRow(row) },
+            ).also {
+                activity.registerAutomationView(row.id, it)
+            }
         }
     }
 
-    private fun infoRow(row: SettingsRow): View = TextView(activity).apply {
-        val value = when (row.id) {
+    private fun groupIconFor(row: SettingsRow): UiIcon? =
+        if (row.screen == SettingsScreenId.ROOT) {
+            when (row.target) {
+                SettingsScreenId.HOME_GRID -> UiIcon.Home
+                SettingsScreenId.SEARCH_PREDICTIONS -> UiIcon.Search
+                SettingsScreenId.APPEARANCE -> UiIcon.Palette
+                SettingsScreenId.GESTURES_DOCK -> UiIcon.ViewList
+                SettingsScreenId.APPS -> UiIcon.Apps
+                SettingsScreenId.BACKUP -> UiIcon.SettingsBackupRestore
+                SettingsScreenId.POWER_AUTOMATION -> UiIcon.Tune
+                SettingsScreenId.ABOUT -> UiIcon.Info
+                else -> null
+            }
+        } else {
+            null
+        }
+
+    /**
+     * Five fixed right ends (§1.7):
+     * - Arrow: opens a screen inside Frecency
+     * - Switch: toggles (handled above)
+     * - Value: opens a choice
+     * - OutsideArrow: leaves Frecency (Android settings / wallpaper)
+     * - Nothing: acts at once (copy, undo, restart, reset, info)
+     */
+    private fun rowTrailing(row: SettingsRow): UiRowTrailing = when {
+        row.kind == RowKind.OPEN_SCREEN -> UiRowTrailing.Arrow
+        row.id in OUTSIDE_ARROW_ROW_IDS -> UiRowTrailing.OutsideArrow
+        row.id in IMMEDIATE_ACTION_ROW_IDS -> UiRowTrailing.Nothing
+        row.id in VALUE_CHOICE_ROW_IDS || gestureFor(row.id) != null ->
+            UiRowTrailing.Value
+        else -> UiRowTrailing.Arrow
+    }
+
+    private fun infoRow(row: SettingsRow): View {
+        val subtitle = when (row.id) {
             "settings:item:version" ->
                 "${BuildConfig.VERSION_NAME} (${BuildConfig.FLAVOR})"
-            "settings:item:dynamic-frequent" -> ""
-            else -> ""
+            else -> row.summary?.let { activity.getString(it) }
         }
-        text = listOf(
-            activity.getString(row.title),
-            value,
-            row.summary?.let { activity.getString(it) }.orEmpty(),
-        ).filter { it.isNotEmpty() }.joinToString(": ")
-        contentDescription = text
-        setTextColor(org.fossify.home.dikciz.ui.UiTheme.current.onSurface)
-        minHeight = activity.densityPixels(MIN_TOUCH_DP)
-        gravity = Gravity.CENTER_VERTICAL
-        activity.registerAutomationView(row.id, this)
+        return UiRow(activity).configure(
+            title = activity.getString(row.title),
+            subtitle = subtitle,
+            trailing = UiRowTrailing.Nothing,
+        ).apply {
+            isClickable = false
+            activity.registerAutomationView(row.id, this)
+        }
     }
 
     private fun rowTitle(
         row: SettingsRow,
         configuration: HomeConfiguration,
     ): String = when (row.id) {
-        "settings:themes" -> activity.getString(
-            R.string.dikciz_settings_themes_button,
-            activity.themeSelectionDescription(configuration),
-        )
-        "settings:dock-mode" -> activity.getString(
-            R.string.dikciz_settings_dock_mode,
-            activity.getString(
-                activity.dockModeLabelResourceID(
-                    DikcizProfiles.effectiveChrome(configuration)
-                        .dockMode,
-                ),
-            ),
-        )
-        "settings:home-return" -> activity.getString(
-            R.string.dikciz_settings_home_return,
-            activity.homeReturnModeLabel(
-                DikcizHomeReturnPageMode.fromRememberLastPage(
-                    configuration.chrome.rememberLastPage,
-                ),
-                configuration,
-            ),
-        )
         "settings:hidden-apps" -> activity.getString(
             R.string.dikciz_hidden_apps_button,
             configuration.frecency.hidden.size,
@@ -455,10 +998,103 @@ internal class FrecencySettingsHost(
             R.string.dikciz_archived_apps_button,
             configuration.frecency.archived.size,
         )
-        "settings:item:dock-count" -> activity.getString(
-            R.string.dikciz_settings_dock_count,
-        )
         else -> activity.getString(row.title)
+    }
+
+    private fun rowValue(
+        row: SettingsRow,
+        configuration: HomeConfiguration,
+    ): String? = when (row.id) {
+        "settings:item:grid" -> activity.getString(
+            R.string.dikciz_settings_row_grid_value,
+            configuration.nativeGrid.columns,
+            configuration.nativeGrid.rows,
+        )
+        "settings:item:lock-layout" -> activity.getString(
+            if (configuration.selectedPage()?.locked == true) {
+                R.string.dikciz_settings_lock_layout_locked
+            } else {
+                R.string.dikciz_settings_lock_layout_unlocked
+            },
+        )
+        "settings:themes" -> activity.themeSelectionDescription(configuration)
+        "settings:item:appearance-mode" -> activity.getString(
+            when (
+                UiTheme.markedMode(
+                    mode = configuration.appearance.mode,
+                    dark = UiTheme.current.dark,
+                )
+            ) {
+                org.fossify.home.dikciz.ui.UiMode.Light ->
+                    R.string.dikciz_settings_appearance_mode_light
+                org.fossify.home.dikciz.ui.UiMode.Dark ->
+                    R.string.dikciz_settings_appearance_mode_dark
+                org.fossify.home.dikciz.ui.UiMode.System ->
+                    R.string.dikciz_settings_appearance_mode_system
+            },
+        )
+        "settings:item:icon-size" -> activity.getString(
+            when (configuration.appearance.iconSize) {
+                IconSize.Small -> R.string.dikciz_settings_icon_size_small
+                IconSize.Standard -> R.string.dikciz_settings_icon_size_standard
+                IconSize.Large -> R.string.dikciz_settings_icon_size_large
+            },
+        )
+        "settings:item:icon-shape" -> activity.getString(
+            when (configuration.appearance.iconShape) {
+                IconShape.System -> R.string.dikciz_settings_icon_shape_system
+                IconShape.Circle -> R.string.dikciz_settings_icon_shape_circle
+                IconShape.RoundedSquare -> R.string.dikciz_settings_icon_shape_rounded
+                IconShape.Square -> R.string.dikciz_settings_icon_shape_square
+            },
+        )
+        "settings:item:label-lines" -> activity.getString(
+            if (configuration.appearance.labelLines == 1) {
+                R.string.dikciz_settings_label_lines_one
+            } else {
+                R.string.dikciz_settings_label_lines_two
+            },
+        )
+        "settings:dock-mode" -> activity.getString(
+            activity.dockModeLabelResourceID(
+                DikcizProfiles.effectiveChrome(configuration).dockMode,
+            ),
+        )
+        "settings:home-return" -> activity.homeReturnModeLabel(
+            DikcizHomeReturnPageMode.fromRememberLastPage(
+                configuration.chrome.rememberLastPage,
+            ),
+            configuration,
+        )
+        "settings:item:dock-count" -> configuration.chrome.dockCount.toString()
+        "settings:item:page-dots" -> activity.getString(
+            when (
+                org.fossify.home.dikciz.home.PageDotsChoice.of(
+                    configuration.chrome.pageIndicatorMode,
+                )
+            ) {
+                org.fossify.home.dikciz.home.PageDotsChoice.Always ->
+                    R.string.dikciz_settings_page_dots_always
+                org.fossify.home.dikciz.home.PageDotsChoice.WhileMoving ->
+                    R.string.dikciz_settings_page_dots_moving
+                org.fossify.home.dikciz.home.PageDotsChoice.Off ->
+                    R.string.dikciz_settings_page_dots_off
+            },
+        )
+        "settings:item:drawer-layout" -> activity.getString(
+            when (configuration.drawer.layout) {
+                org.fossify.home.dikciz.drawer.DrawerLayoutMode.Grid ->
+                    R.string.dikciz_settings_drawer_layout_grid
+                org.fossify.home.dikciz.drawer.DrawerLayoutMode.List ->
+                    R.string.dikciz_settings_drawer_layout_list
+            },
+        )
+        else -> gestureFor(row.id)?.let { gesture ->
+            gestureTargetLabel(
+                configuration.gestures.mapping(gesture).action,
+                configuration,
+            )
+        }
     }
 
     private fun gestureFor(rowId: String): DikcizGesture? =
@@ -504,6 +1140,33 @@ internal class FrecencySettingsHost(
         },
     )
 
+    private fun gestureTargetLabel(
+        action: DikcizGestureAction,
+        configuration: HomeConfiguration,
+    ): String {
+        val base = gestureActionLabel(action.kind)
+        return when (action.kind) {
+            DikcizGestureActionKind.SelectPage -> {
+                val pageTitle = action.pageId?.let { id ->
+                    configuration.pages.firstOrNull { it.id == id }?.title
+                }
+                if (pageTitle.isNullOrBlank()) base else "$base: $pageTitle"
+            }
+            DikcizGestureActionKind.LaunchApp -> {
+                val pkg = action.component?.substringBefore('/')
+                if (pkg.isNullOrBlank()) base else "$base: ${appLabel(pkg)}"
+            }
+            DikcizGestureActionKind.SwitchProfile -> {
+                val profileTitle = action.profileId?.let { id ->
+                    configuration.profiles.profiles
+                        .firstOrNull { it.id == id }?.title ?: id
+                }
+                if (profileTitle.isNullOrBlank()) base else "$base: $profileTitle"
+            }
+            else -> base
+        }
+    }
+
     private fun rowSubtitle(
         row: SettingsRow,
         configuration: HomeConfiguration,
@@ -512,36 +1175,13 @@ internal class FrecencySettingsHost(
             DikcizProfiles.activeDockModeOverride(configuration)
                 ?.let { override ->
                     activity.getString(
-                        R.string
-                            .dikciz_settings_dock_mode_profile_override,
+                        R.string.dikciz_settings_dock_mode_profile_override,
                         override.title,
                     )
-                }
+                } ?: row.summary?.let { activity.getString(it) }
         "settings:item:dock-count" -> activity.getString(
             R.string.dikciz_settings_dock_count_subtitle,
             configuration.chrome.dockCount,
-        )
-        "settings:item:page-dots" -> activity.getString(
-            when (
-                org.fossify.home.dikciz.home.PageDotsChoice.of(
-                    configuration.chrome.pageIndicatorMode,
-                )
-            ) {
-                org.fossify.home.dikciz.home.PageDotsChoice.Always ->
-                    R.string.dikciz_settings_page_dots_always
-                org.fossify.home.dikciz.home.PageDotsChoice.WhileMoving ->
-                    R.string.dikciz_settings_page_dots_moving
-                org.fossify.home.dikciz.home.PageDotsChoice.Off ->
-                    R.string.dikciz_settings_page_dots_off
-            },
-        )
-        "settings:item:drawer-layout" -> activity.getString(
-            when (configuration.drawer.layout) {
-                org.fossify.home.dikciz.drawer.DrawerLayoutMode.Grid ->
-                    R.string.dikciz_settings_drawer_layout_grid
-                org.fossify.home.dikciz.drawer.DrawerLayoutMode.List ->
-                    R.string.dikciz_settings_drawer_layout_list
-            },
         )
         "settings:item:usage-access" -> activity.getString(
             if (activity.usageAccessGranted()) {
@@ -550,11 +1190,7 @@ internal class FrecencySettingsHost(
                 R.string.dikciz_settings_usage_access_off
             },
         )
-        else -> gestureFor(row.id)?.let { gesture ->
-            gestureActionLabel(
-                configuration.gestures.mapping(gesture).action.kind,
-            )
-        } ?: row.summary?.let { activity.getString(it) }
+        else -> row.summary?.let { activity.getString(it) }
     }
 
     private fun switchChecked(
@@ -812,6 +1448,10 @@ internal class FrecencySettingsHost(
                 onDismiss = { render() },
             )
             "settings:item:grid" -> focusRow("settings:save-page-grid")
+            "settings:item:lock-layout" -> {
+                val page = activity.homeConfiguration?.selectedPage()
+                if (page != null) activity.showWidgetLocksDialog(page)
+            }
             "settings:themes" -> activity.showThemePicker(back)
             "settings:item:appearance-mode" ->
                 activity.showAppearanceModePicker(back)
@@ -821,6 +1461,7 @@ internal class FrecencySettingsHost(
                 activity.showIconShapePicker(back)
             "settings:item:label-lines" ->
                 activity.showLabelLinesPicker(back)
+            "settings:item:wallpaper" -> openWallpaperPicker()
             "settings:item:page-dots" ->
                 activity.showPageDotsPicker(back)
             "settings:item:drawer-layout" ->
@@ -866,9 +1507,9 @@ internal class FrecencySettingsHost(
                 activity.showLifecycleSettings(back)
             "settings:logging" -> activity.showLoggingSettings(back)
             "settings:reset" -> activity.showResetConfirmation(back)
-            "settings:safe-mode" -> activity.restartInMode(true)
+            "settings:safe-mode" -> confirmSafeMode()
             "settings:item:usage-access" -> activity.startActivity(
-                Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS),
+                Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS),
             )
             "settings:item:dock-count" -> showDockCountChooser()
             "settings:item:undo" -> confirmUndo()
@@ -883,6 +1524,54 @@ internal class FrecencySettingsHost(
             else -> gestureFor(row.id)?.let { showGestureChooser(it) }
                 ?: Unit
         }
+    }
+
+    private fun openWallpaperPicker() {
+        val intent = Intent(Intent.ACTION_SET_WALLPAPER)
+        runCatching {
+            activity.startActivity(
+                Intent.createChooser(
+                    intent,
+                    activity.getString(R.string.dikciz_settings_wallpaper),
+                ),
+            )
+        }
+    }
+
+    private fun confirmSafeMode() {
+        val overlay = activity.overlayHostOrNull()
+        if (overlay != null) {
+            UiDialog.confirm(
+                host = overlay,
+                title = activity.getString(
+                    R.string.dikciz_settings_safe_mode_confirm_title,
+                ),
+                message = activity.getString(
+                    R.string.dikciz_settings_safe_mode_confirm_message,
+                ),
+                confirmLabel = activity.getString(
+                    R.string.dikciz_settings_safe_mode_confirm_button,
+                ),
+                destructive = true,
+                onConfirm = { activity.restartInMode(true) },
+            )
+            return
+        }
+        val dialog = DikcizDialogs.confirm(
+            context = activity,
+            title = activity.getString(
+                R.string.dikciz_settings_safe_mode_confirm_title,
+            ),
+            message = activity.getString(
+                R.string.dikciz_settings_safe_mode_confirm_message,
+            ),
+            confirmLabel = activity.getString(
+                R.string.dikciz_settings_safe_mode_confirm_button,
+            ),
+            role = DikcizButtonRole.Destructive,
+            onConfirm = { activity.restartInMode(true) },
+        )
+        showHostDialog(dialog, DikcizButtonRole.Destructive)
     }
 
     private fun openBackup(back: SettingsBack) {
@@ -907,72 +1596,102 @@ internal class FrecencySettingsHost(
         column: LinearLayout,
         configuration: HomeConfiguration,
     ) {
+        val hPad = activity.uiDp(UiSize.SCREEN_MARGIN_DP)
+        val vGap = activity.uiDp(UiSize.spacingDp[2])
         column.addView(
-            activity.createSettingsSectionHeading(
+            uiSectionHeading(
+                activity,
                 activity.getString(R.string.dikciz_settings_pages),
-            ),
+            ).apply { ViewCompat.setAccessibilityHeading(this, true) },
         )
+        val pagesWrap = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(hPad, 0, hPad, 0)
+        }
         configuration.pages.forEach { page ->
-            val input = EditText(activity).apply {
-                contentDescription = activity.getString(
-                    R.string.dikciz_settings_page_name_for,
-                    page.title,
-                    page.pageAddress(),
-                )
-                hint = activity.getString(
-                    R.string.dikciz_settings_page_name,
-                )
-                setText(page.title)
-                setSelectAllOnFocus(true)
-                minHeight = activity.densityPixels(MIN_TOUCH_DP)
-                paintFromPalette()
-            }
-            titleInputs[page.id] = input
-            column.addView(input)
+            val label = activity.getString(
+                R.string.dikciz_settings_page_name_for,
+                page.title,
+                page.position.column + 1,
+                page.position.row + 1,
+            )
+            val field = UiField(activity).configure(
+                label = label,
+                value = page.title,
+                hint = activity.getString(R.string.dikciz_settings_page_name),
+            )
+            field.input.setSelectAllOnFocus(true)
+            titleInputs[page.id] = field.input
+            pagesWrap.addView(
+                field,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { bottomMargin = vGap },
+            )
             activity.registerAutomationView(
-                activity.settingsPageTitleSemanticID(page.id), input,
+                activity.settingsPageTitleSemanticID(page.id),
+                field.input,
             )
         }
-        column.addView(Button(activity).apply {
-            text = activity.getString(R.string.dikciz_settings_save_pages)
-            contentDescription = text
-            minHeight = activity.densityPixels(MIN_TOUCH_DP)
-            setOnClickListener {
-                if (activity.saveSettingsPages(titleInputs)) render()
-            }
-            activity.registerAutomationView(
-                "settings:save-pages", this,
-            )
-        })
-        column.addView(
-            activity.createSettingsSectionHeading(
-                activity.getString(R.string.dikciz_settings_page_grid),
+        val savePagesButton = UiButton.create(
+            activity,
+            activity.getString(R.string.dikciz_settings_save_pages),
+            UiButtonKind.Quiet,
+        ) {
+            if (activity.saveSettingsPages(titleInputs)) render()
+        }
+        activity.registerAutomationView("settings:save-pages", savePagesButton)
+        pagesWrap.addView(
+            savePagesButton,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
             ),
         )
-        column.addView(TextView(activity).apply {
-            text = activity.getString(
-                R.string.dikciz_settings_page_grid_hint,
-            )
-            contentDescription = text
-            setTextColor(
-                org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted,
-            )
-        })
+        column.addView(pagesWrap)
+
+        column.addView(
+            uiSectionHeading(
+                activity,
+                activity.getString(R.string.dikciz_settings_page_grid),
+            ).apply { ViewCompat.setAccessibilityHeading(this, true) },
+        )
+        val gridWrap = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(hPad, 0, hPad, 0)
+        }
+        gridWrap.addView(
+            TextView(activity).apply {
+                text = activity.getString(R.string.dikciz_settings_page_grid_hint)
+                contentDescription = text
+                applyUiType(UiTypeRole.Body, color = UiTheme.current.onSurfaceMuted)
+                maxLines = Int.MAX_VALUE
+                ellipsize = null
+            },
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { bottomMargin = vGap },
+        )
         DikcizGridSetting.entries.forEach { setting ->
-            val input = EditText(activity).apply {
-                contentDescription =
-                    activity.getString(setting.labelResourceID)
-                hint = activity.getString(setting.labelResourceID)
-                inputType = InputType.TYPE_CLASS_NUMBER
-                setText(setting.read(configuration.nativeGrid).toString())
-                setSelectAllOnFocus(true)
-                minHeight = activity.densityPixels(MIN_TOUCH_DP)
-                paintFromPalette()
-            }
-            gridInputs[setting] = input
-            column.addView(input)
+            val field = UiField(activity).configure(
+                label = activity.getString(setting.labelResourceID),
+                value = setting.read(configuration.nativeGrid).toString(),
+                inputType = InputType.TYPE_CLASS_NUMBER,
+            )
+            field.input.setSelectAllOnFocus(true)
+            gridInputs[setting] = field.input
+            gridWrap.addView(
+                field,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { bottomMargin = vGap },
+            )
             activity.registerAutomationView(
-                activity.settingsGridSemanticID(setting), input,
+                activity.settingsGridSemanticID(setting),
+                field.input,
             )
         }
         val visualPreview = GridPreviewView(activity).apply {
@@ -980,24 +1699,24 @@ internal class FrecencySettingsHost(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             ).apply {
-                topMargin = activity.densityPixels(8)
-                bottomMargin = activity.densityPixels(8)
+                topMargin = vGap
+                bottomMargin = vGap
             }
         }
-        column.addView(visualPreview)
+        gridWrap.addView(visualPreview)
         val preview = TextView(activity).apply {
-            setTextColor(
-                org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted,
-            )
+            applyUiType(UiTypeRole.Body, color = UiTheme.current.onSurfaceMuted)
+            maxLines = Int.MAX_VALUE
+            ellipsize = null
         }
-        column.addView(preview)
+        gridWrap.addView(preview)
         val droppedNames = TextView(activity).apply {
-            setTextColor(
-                org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted,
-            )
+            applyUiType(UiTypeRole.Body, color = UiTheme.current.error)
+            maxLines = Int.MAX_VALUE
+            ellipsize = null
             visibility = View.GONE
         }
-        column.addView(droppedNames)
+        gridWrap.addView(droppedNames)
         fun updatePreview() {
             val candidate = parseCandidateGrid(configuration)
             if (candidate == null) {
@@ -1020,9 +1739,7 @@ internal class FrecencySettingsHost(
                     R.string.dikciz_settings_grid_dropping_named,
                     names,
                 )
-                droppedNames.setTextColor(
-                    org.fossify.home.dikciz.ui.UiTheme.current.error,
-                )
+                droppedNames.setTextColor(UiTheme.current.error)
                 droppedNames.text = dropText
                 droppedNames.contentDescription = dropText
                 droppedNames.visibility = View.VISIBLE
@@ -1033,9 +1750,7 @@ internal class FrecencySettingsHost(
                     dropText,
                 )
             } else {
-                droppedNames.setTextColor(
-                    org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted,
-                )
+                droppedNames.setTextColor(UiTheme.current.onSurfaceMuted)
                 droppedNames.visibility = View.GONE
                 visualPreview.contentDescription = activity.getString(
                     R.string.dikciz_settings_grid_preview_description,
@@ -1063,17 +1778,22 @@ internal class FrecencySettingsHost(
             })
         }
         updatePreview()
-        column.addView(Button(activity).apply {
-            text = activity.getString(
-                R.string.dikciz_settings_save_page_grid,
-            )
-            contentDescription = text
-            minHeight = activity.densityPixels(MIN_TOUCH_DP)
-            setOnClickListener { activity.saveSettingsGrid(gridInputs) }
-            activity.registerAutomationView(
-                "settings:save-page-grid", this,
-            )
-        })
+        val saveGridButton = UiButton.create(
+            activity,
+            activity.getString(R.string.dikciz_settings_save_page_grid),
+            UiButtonKind.Filled,
+        ) {
+            activity.saveSettingsGrid(gridInputs)
+        }
+        activity.registerAutomationView("settings:save-page-grid", saveGridButton)
+        gridWrap.addView(
+            saveGridButton,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = vGap },
+        )
+        column.addView(gridWrap)
     }
 
     private fun hasUnsavedInput(): Boolean {
@@ -1195,91 +1915,134 @@ internal class FrecencySettingsHost(
         }
     }
 
+    /**
+     * Learned apps screen (PL-7.2): icons on every app row, ONE empty
+     * state when all three lists are empty (no repeated "Nothing here"
+     * blocks or duplicate headings), and "Reset learned history" at
+     * the bottom.
+     */
     private fun renderLearnedSection(
         column: LinearLayout,
         configuration: HomeConfiguration,
     ) {
         val frecency = configuration.frecency
-        learnedList(
-            column,
-            R.string.dikciz_settings_learned_pinned,
-            frecency.pins.map { it.substringBefore('/') },
-        ) { pkg ->
-            activity.updateConfiguration { current ->
-                current.copy(
-                    frecency = current.frecency.copy(
-                        pins = current.frecency.pins.filterNot {
-                            it.substringBefore('/') == pkg
-                        },
-                    ),
-                )
+        val pinned = frecency.pins.map { it.substringBefore('/') }.distinct()
+        val demoted = frecency.demotions.keys.distinct()
+        val notLearned = frecency.dontLearn.distinct()
+        if (pinned.isEmpty() && demoted.isEmpty() && notLearned.isEmpty()) {
+            val emptyState = UiState(activity).configure(
+                icon = UiIcon.History,
+                sentence = activity.getString(
+                    R.string.dikciz_settings_learned_empty_all,
+                ),
+            )
+            column.addView(emptyState)
+            activity.registerAutomationView("settings:item:learned-pinned", emptyState)
+            activity.registerAutomationView("settings:item:learned-demoted", emptyState)
+            activity.registerAutomationView("settings:item:learned-not-learned", emptyState)
+        } else {
+            if (pinned.isNotEmpty()) {
+                learnedList(
+                    column = column,
+                    semanticId = "settings:item:learned-pinned",
+                    titleRes = R.string.dikciz_settings_learned_pinned,
+                    packages = pinned,
+                ) { pkg ->
+                    activity.updateConfiguration { current ->
+                        current.copy(
+                            frecency = current.frecency.copy(
+                                pins = current.frecency.pins.filterNot {
+                                    it.substringBefore('/') == pkg
+                                },
+                            ),
+                        )
+                    }
+                }
+            }
+            if (demoted.isNotEmpty()) {
+                learnedList(
+                    column = column,
+                    semanticId = "settings:item:learned-demoted",
+                    titleRes = R.string.dikciz_settings_learned_demoted,
+                    packages = demoted,
+                ) { pkg ->
+                    activity.updateConfiguration { current ->
+                        current.copy(
+                            frecency = current.frecency.copy(
+                                demotions = current.frecency.demotions - pkg,
+                            ),
+                        )
+                    }
+                }
+            }
+            if (notLearned.isNotEmpty()) {
+                learnedList(
+                    column = column,
+                    semanticId = "settings:item:learned-not-learned",
+                    titleRes = R.string.dikciz_settings_learned_not_learned,
+                    packages = notLearned,
+                ) { pkg ->
+                    activity.updateConfiguration { current ->
+                        current.copy(
+                            frecency = current.frecency.copy(
+                                dontLearn = current.frecency.dontLearn - pkg,
+                            ),
+                        )
+                    }
+                }
             }
         }
-        learnedList(
-            column,
-            R.string.dikciz_settings_learned_demoted,
-            frecency.demotions.keys.toList(),
-        ) { pkg ->
-            activity.updateConfiguration { current ->
-                current.copy(
-                    frecency = current.frecency.copy(
-                        demotions = current.frecency.demotions - pkg,
-                    ),
-                )
-            }
-        }
-        learnedList(
-            column,
-            R.string.dikciz_settings_learned_not_learned,
-            frecency.dontLearn,
-        ) { pkg ->
-            activity.updateConfiguration { current ->
-                current.copy(
-                    frecency = current.frecency.copy(
-                        dontLearn = current.frecency.dontLearn - pkg,
-                    ),
-                )
-            }
+        // Reset learned history always sits at the bottom.
+        SettingsRegistry.byId("settings:item:reset-learned")?.let { resetRow ->
+            column.addView(
+                UiRow(activity).configure(
+                    title = activity.getString(resetRow.title),
+                    subtitle = resetRow.summary?.let { activity.getString(it) },
+                    icon = UiIcon.Delete,
+                    trailing = UiRowTrailing.Nothing,
+                    destructive = true,
+                    onClick = { confirmResetLearned() },
+                ).also {
+                    activity.registerAutomationView(resetRow.id, it)
+                },
+            )
         }
     }
 
     private fun learnedList(
         column: LinearLayout,
+        semanticId: String,
         titleRes: Int,
         packages: List<String>,
         onRemove: (String) -> Unit,
     ) {
-        column.addView(
-            activity.createSettingsSectionHeading(
-                activity.getString(titleRes),
-            ),
-        )
-        if (packages.isEmpty()) {
-            column.addView(TextView(activity).apply {
-                text = activity.getString(
-                    R.string.dikciz_settings_learned_empty,
-                )
-                contentDescription = text
-                setTextColor(
-                    org.fossify.home.dikciz.ui.UiTheme.current
-                        .onSurfaceMuted,
-                )
-            })
-            return
+        val heading = uiSectionHeading(
+            activity,
+            activity.getString(titleRes),
+        ).apply {
+            ViewCompat.setAccessibilityHeading(this, true)
         }
-        packages.distinct().forEach { pkg ->
+        activity.registerAutomationView(semanticId, heading)
+        column.addView(heading)
+        val iconPx = activity.uiDp(UiSize.ICON_LIST_DP)
+        packages.forEach { pkg ->
             val label = appLabel(pkg)
+            val iconDrawable = activity.appIconCache.packageIcon(pkg, iconPx)
             column.addView(
-                activity.createSettingsNavRow(
+                UiRow(activity).configure(
                     title = label,
                     subtitle = activity.getString(
                         R.string.dikciz_settings_learned_remove,
                     ),
-                ) {
-                    onRemove(pkg)
-                    render()
-                },
-                activity.panelRouteLayoutParameters(),
+                    icon = null,
+                    iconDrawable = iconDrawable,
+                    iconSizeDp = UiSize.ICON_LIST_DP,
+                    trailing = UiRowTrailing.Nothing,
+                    onClick = {
+                        onRemove(pkg)
+                        renderBody()
+                    },
+                ),
             )
         }
     }
@@ -1315,38 +2078,18 @@ internal class FrecencySettingsHost(
                     val result = LearnedReset.reset(
                         activity.filesDir,
                         epochClear = { dir, generation ->
-                            // F3b: epoch bump + deletes on
-                            // the main thread, as E6
-                            // required; graph wait already
-                            // happened off-main above. The
-                            // claim-time generation travels
-                            // with it: if a restore started
-                            // (and even finished) while this
-                            // sat in the main queue, the
-                            // clear refuses instead of
-                            // deleting restored stores.
                             val epochLatch = CountDownLatch(1)
-                            var failed: List<String> =
-                                emptyList()
+                            var failed: List<String> = emptyList()
                             activity.mainHandler.post {
-                                failed = LearnedReset
-                                    .clearAll(dir, generation)
+                                failed = LearnedReset.clearAll(dir, generation)
                                 epochLatch.countDown()
                             }
                             val finished = try {
-                                epochLatch.await(
-                                    5, TimeUnit.SECONDS,
-                                )
+                                epochLatch.await(5, TimeUnit.SECONDS)
                             } catch (_: InterruptedException) {
-                                Thread.currentThread()
-                                    .interrupt()
+                                Thread.currentThread().interrupt()
                                 false
                             }
-                            // Timeout is not success: the
-                            // queued clear may still run
-                            // later (generation-guarded),
-                            // but this reset reports
-                            // incomplete, never complete.
                             if (finished) {
                                 failed
                             } else {
@@ -1354,53 +2097,47 @@ internal class FrecencySettingsHost(
                             }
                         },
                         graphClear = { generation ->
-                        val latch = CountDownLatch(1)
-                        var graphResult: ClearResult? = null
-                        activity.graphWiring.clearAll(
-                            System.currentTimeMillis(),
-                            generation,
-                        ) {
-                            graphResult = it
-                            latch.countDown()
-                        }
-                        val finished = try {
-                            latch.await(2, TimeUnit.SECONDS)
-                        // detekt: interrupt means not finished;
-                        // reset reports incomplete, never success
-                        } catch (_: InterruptedException) {
-                            Thread.currentThread().interrupt()
-                            false
-                        }
-                        if (finished) graphResult else null
+                            val latch = CountDownLatch(1)
+                            var graphResult: ClearResult? = null
+                            activity.graphWiring.clearAll(
+                                System.currentTimeMillis(),
+                                generation,
+                            ) {
+                                graphResult = it
+                                latch.countDown()
+                            }
+                            val finished = try {
+                                latch.await(2, TimeUnit.SECONDS)
+                            // detekt: interrupt means not finished;
+                            // reset reports incomplete, never success
+                            } catch (_: InterruptedException) {
+                                Thread.currentThread().interrupt()
+                                false
+                            }
+                            if (finished) graphResult else null
                         },
                     )
                     activity.mainHandler.post {
                         val parts = mutableListOf<String>()
                         if (!result.graphCleared) {
                             parts += activity.getString(
-                                R.string
-                                    .dikciz_settings_reset_learned_graph_pending,
+                                R.string.dikciz_settings_reset_learned_graph_pending,
                             )
                         }
                         if (result.failedPaths.isNotEmpty()) {
                             parts += activity.getString(
-                                R.string
-                                    .dikciz_settings_reset_learned_failed,
-                                result.failedPaths
-                                    .joinToString(),
+                                R.string.dikciz_settings_reset_learned_failed,
+                                result.failedPaths.joinToString(),
                             )
                         }
                         val message = if (parts.isEmpty()) {
                             activity.getString(
-                                R.string
-                                    .dikciz_settings_reset_learned_done,
+                                R.string.dikciz_settings_reset_learned_done,
                             )
                         } else {
                             parts.joinToString(". ")
                         }
-                        if (!activity.isFinishing &&
-                            !activity.isDestroyed
-                        ) {
+                        if (!activity.isFinishing && !activity.isDestroyed) {
                             DikcizMessages.show(activity, message, long = true)
                             render()
                         }
@@ -1447,11 +2184,9 @@ internal class FrecencySettingsHost(
                         DikcizGesture.LongPressEmpty ->
                             R.string.dikciz_settings_gesture_long_press
                         DikcizGesture.TwoFingerSwipeUp ->
-                            R.string
-                                .dikciz_settings_gesture_two_finger_up
+                            R.string.dikciz_settings_gesture_two_finger_up
                         DikcizGesture.TwoFingerSwipeDown ->
-                            R.string
-                                .dikciz_settings_gesture_two_finger_down
+                            R.string.dikciz_settings_gesture_two_finger_down
                     },
                 ),
             )
@@ -1459,8 +2194,7 @@ internal class FrecencySettingsHost(
                 if (which < selectable.size) {
                     val kind = selectable[which]
                     activity.updateConfiguration { config ->
-                        val mappings = config.gestures.mappings
-                            .toMutableMap()
+                        val mappings = config.gestures.mappings.toMutableMap()
                         if (kind == DikcizGestureActionKind.None &&
                             gesture != DikcizGesture.SwipeUp
                         ) {
@@ -1471,19 +2205,12 @@ internal class FrecencySettingsHost(
                                 edgeOnly = current.edgeOnly,
                             )
                         }
-                        val updated = DikcizGesturesConfiguration(
-                            mappings,
-                        )
-                        DikcizGesturesCodec.validate(
-                            updated, "settings.gestures",
-                        )
+                        val updated = DikcizGesturesConfiguration(mappings)
+                        DikcizGesturesCodec.validate(updated, "settings.gestures")
                         config.copy(gestures = updated)
                     }
                     render()
                 }
-                // Parameterised actions (page/profile/app/DND/
-                // mode) need their target or authoring switch;
-                // they are set up in automation, not bypassed here.
             }
             .create()
             .also { showHostDialog(it) }
@@ -1534,19 +2261,15 @@ internal class FrecencySettingsHost(
             context = activity,
             title = activity.getString(R.string.dikciz_settings_undo),
             message = entry.summary,
-            confirmLabel = activity.getString(
-                R.string.dikciz_settings_undo,
-            ),
+            confirmLabel = activity.getString(R.string.dikciz_settings_undo),
             role = DikcizButtonRole.Destructive,
             onConfirm = {
                 runCatching {
                     val store = activity.homeConfigStore
                     val current = store.configurationDocument(
-                        activity.homeConfiguration
-                            ?: error("no configuration"),
+                        activity.homeConfiguration ?: error("no configuration"),
                     )
-                    val revision = DikcizCanonicalJson
-                        .structuralRevision(current)
+                    val revision = DikcizCanonicalJson.structuralRevision(current)
                     val restore = DikcizUndoJournal.restoreDocument(
                         entry, journal.preimage(entry),
                     )
@@ -1555,8 +2278,7 @@ internal class FrecencySettingsHost(
                         DikcizUndoContext(
                             actorLabel = "owner:settings",
                             actorKind = "ownerUi",
-                            commandType =
-                                DikcizUndoCommands.TYPE_UNDO_APPLY,
+                            commandType = DikcizUndoCommands.TYPE_UNDO_APPLY,
                             summary = "Undo ${entry.commandType}",
                             expectedRevision = revision,
                             owner = true,
@@ -1600,9 +2322,7 @@ internal class FrecencySettingsHost(
         ) as ClipboardManager
         clipboard.setPrimaryClip(
             ClipData.newPlainText(
-                activity.getString(
-                    R.string.dikciz_settings_signing_cert,
-                ),
+                activity.getString(R.string.dikciz_settings_signing_cert),
                 digest,
             ),
         )
@@ -1627,17 +2347,13 @@ internal class FrecencySettingsHost(
             return
         }
         DikcizDialogs.builder(activity)
-            .setTitle(
-                activity.getString(R.string.dikciz_settings_licenses),
-            )
+            .setTitle(activity.getString(R.string.dikciz_settings_licenses))
             .setItems(names.toTypedArray()) { _, which ->
                 val text = runCatching {
                     activity.assets.open("licenses/${names[which]}")
                         .bufferedReader().readText()
                 }.getOrDefault("")
-                showTextDialog(
-                    R.string.dikciz_settings_licenses, text,
-                )
+                showTextDialog(R.string.dikciz_settings_licenses, text)
             }
             .create()
             .also { showHostDialog(it) }
@@ -1646,38 +2362,26 @@ internal class FrecencySettingsHost(
     private fun showCrashReport() {
         val report = latestCrashReport()
         DikcizDialogs.builder(activity)
-            .setTitle(
-                activity.getString(
-                    R.string.dikciz_settings_crash_report,
-                ),
-            )
+            .setTitle(activity.getString(R.string.dikciz_settings_crash_report))
             .setMessage(report)
-            .setPositiveButton(
-                R.string.dikciz_settings_crash_share,
-            ) { _, _ ->
+            .setPositiveButton(R.string.dikciz_settings_crash_share) { _, _ ->
                 activity.startActivity(
                     Intent.createChooser(
                         Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
                             putExtra(Intent.EXTRA_TEXT, report)
                         },
-                        activity.getString(
-                            R.string.dikciz_settings_crash_report,
-                        ),
+                        activity.getString(R.string.dikciz_settings_crash_report),
                     ),
                 )
             }
-            .setNeutralButton(
-                R.string.dikciz_settings_crash_save,
-            ) { _, _ ->
+            .setNeutralButton(R.string.dikciz_settings_crash_save) { _, _ ->
                 pendingCrashReport = report
                 activity.startActivityForResult(
                     Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
                         type = "text/plain"
-                        putExtra(
-                            Intent.EXTRA_TITLE, "frecency-crash.txt",
-                        )
+                        putExtra(Intent.EXTRA_TITLE, "frecency-crash.txt")
                     },
                     CRASH_SAVE_REQUEST_CODE,
                 )
@@ -1689,15 +2393,13 @@ internal class FrecencySettingsHost(
 
     private fun latestCrashReport(): String {
         val dirs = listOfNotNull(
-            runCatching { activity.homeConfigStore.logDirectory }
-                .getOrNull(),
+            runCatching { activity.homeConfigStore.logDirectory }.getOrNull(),
             File(activity.filesDir, "logs"),
         )
         val latest = dirs.flatMap { dir ->
             dir.listFiles()
                 ?.filter {
-                    it.name.startsWith("crash-") &&
-                        it.name.endsWith(".log")
+                    it.name.startsWith("crash-") && it.name.endsWith(".log")
                 }
                 .orEmpty()
         }.maxByOrNull { it.lastModified() }
@@ -1711,66 +2413,10 @@ internal class FrecencySettingsHost(
             )
         } else {
             CrashReport.fromCrashFile(
-                runCatching { latest.readText() }
-                    .getOrDefault(""),
+                runCatching { latest.readText() }.getOrDefault(""),
                 BuildConfig.FLAVOR,
             )
         }
-    }
-
-    /**
-     * Text, hint and underline from the launcher palette: the
-     * activity theme behind the field is always dark.
-     */
-    private fun EditText.paintFromPalette() {
-        val palette = org.fossify.home.dikciz.ui.UiTheme.current
-        setTextColor(palette.onSurface)
-        setHintTextColor(palette.onSurfaceMuted)
-        backgroundTintList =
-            android.content.res.ColorStateList.valueOf(palette.outline)
-    }
-
-    private fun searchFieldView(): EditText {
-        val field = EditText(activity).apply {
-            hint = activity.getString(
-                R.string.dikciz_settings_search_label,
-            )
-            contentDescription = hint
-            setText(searchQuery)
-            setSelection(searchQuery.length)
-            minHeight = activity.densityPixels(MIN_TOUCH_DP)
-            paintFromPalette()
-            addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(
-                    s: CharSequence?, start: Int, count: Int,
-                    after: Int,
-                ) = Unit
-
-                override fun onTextChanged(
-                    s: CharSequence?, start: Int, before: Int,
-                    count: Int,
-                ) = Unit
-
-                override fun afterTextChanged(s: Editable?) {
-                    val query = s?.toString().orEmpty()
-                    if (query != searchQuery) {
-                        searchQuery = query
-                        render()
-                        searchField?.requestFocus()
-                        searchField?.setSelection(
-                            searchField?.text?.length ?: 0,
-                        )
-                    }
-                }
-            })
-        }
-        searchField = field
-        // B5 / §10.2.6: the search field and its results are
-        // NOT semantic-registered. Registering them exposed
-        // the owner's typed query in snapshot node text and
-        // let setText + snapshot perform settings search
-        // over MCP. Search is on-device only.
-        return field
     }
 
     private fun indexedRows(): List<IndexedSettingsRow> =
@@ -1781,32 +2427,73 @@ internal class FrecencySettingsHost(
                     rowId = row.id,
                     screen = row.screen,
                     title = activity.getString(row.title),
-                    section = row.section?.let {
-                        activity.getString(it)
-                    },
+                    section = row.section?.let { activity.getString(it) },
                     screenTitle = activity.getString(row.screen.title),
                     keywords = SettingsKeywords.forRow(row.id),
                     guarded = row.guarded,
                 )
             }
 
+    private fun highlightMatches(title: String, query: String): CharSequence {
+        val indices = DrawerMatchHighlight.matchedIndices(title, query)
+        if (indices.isEmpty()) return title
+        val accent = UiTheme.current.accent
+        return SpannableString(title).apply {
+            indices.forEach { idx ->
+                if (idx in 0 until length) {
+                    setSpan(
+                        ForegroundColorSpan(accent),
+                        idx,
+                        idx + 1,
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                    )
+                    setSpan(
+                        StyleSpan(Typeface.BOLD),
+                        idx,
+                        idx + 1,
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                    )
+                }
+            }
+        }
+    }
+
     private fun renderSearchResults(column: LinearLayout) {
-        val hits = SettingsSearch.search(searchQuery, indexedRows())
-        if (hits.isEmpty()) {
-            column.addView(TextView(activity).apply {
-                text = activity.getString(
-                    R.string.dikciz_settings_search_no_results,
-                )
-                contentDescription = text
-                setTextColor(
-                    org.fossify.home.dikciz.ui.UiTheme.current.onSurfaceMuted,
-                )
-            })
+        val indexed = indexedRows()
+        val allHits = SettingsSearch.search(
+            searchQuery,
+            indexed,
+            limit = Int.MAX_VALUE,
+        )
+        if (allHits.isEmpty()) {
+            column.addView(
+                UiState(activity).configure(
+                    icon = UiIcon.Search,
+                    sentence = activity.getString(
+                        R.string.dikciz_settings_search_no_results_query,
+                        searchQuery.trim(),
+                    ),
+                    buttonLabel = activity.getString(
+                        R.string.dikciz_settings_search_clear,
+                    ),
+                    onButton = {
+                        setSearchQuerySilently("")
+                        showAllSearchResults = false
+                        renderBody()
+                        searchField?.requestFocus()
+                    },
+                ),
+            )
             return
         }
-        val indexed = indexedRows().associateBy { it.rowId }
-        hits.forEach { hit ->
-            val row = indexed[hit.rowId] ?: return@forEach
+        val byId = indexed.associateBy { it.rowId }
+        val visibleHits = if (showAllSearchResults) {
+            allHits
+        } else {
+            allHits.take(SEARCH_PAGE_LIMIT)
+        }
+        visibleHits.forEach { hit ->
+            val row = byId[hit.rowId] ?: return@forEach
             val path = if (row.screen == SettingsScreenId.ROOT) {
                 row.title
             } else {
@@ -1817,24 +2504,54 @@ internal class FrecencySettingsHost(
                 )
             }
             column.addView(
-                activity.createSettingsNavRow(
-                    title = row.title,
+                UiRow(activity).configure(
+                    title = highlightMatches(row.title, searchQuery),
                     subtitle = listOfNotNull(
-                        path, row.unavailableReason,
+                        path,
+                        row.unavailableReason,
                     ).joinToString(" — "),
-                ) {
-                    // A tap opens the screen and marks the row.
-                    // It never switches, deletes or confirms.
-                    searchQuery = ""
-                    val target = SettingsRegistry.byId(hit.rowId)
-                    if (target?.kind == RowKind.OPEN_SCREEN) {
-                        navigateTo(target.target ?: hit.screen)
-                    } else {
-                        navigateTo(hit.screen)
-                        focusRow(hit.rowId)
-                    }
+                    trailing = UiRowTrailing.Arrow,
+                    onClick = {
+                        // A tap opens the screen and highlights the row.
+                        // It never switches, deletes or confirms.
+                        setSearchQuerySilently("")
+                        showAllSearchResults = false
+                        val target = SettingsRegistry.byId(hit.rowId)
+                        if (target?.kind == RowKind.OPEN_SCREEN) {
+                            navigateTo(target.target ?: hit.screen)
+                        } else {
+                            navigateTo(hit.screen)
+                            focusRow(hit.rowId)
+                            highlightRow(hit.rowId)
+                        }
+                    },
+                ),
+            )
+        }
+        if (!showAllSearchResults && allHits.size > SEARCH_PAGE_LIMIT) {
+            val hPad = activity.uiDp(UiSize.SCREEN_MARGIN_DP)
+            val vPad = activity.uiDp(UiSize.spacingDp[2])
+            val button = UiButton.create(
+                activity,
+                activity.getString(
+                    R.string.dikciz_settings_search_show_all,
+                    allHits.size,
+                ),
+                UiButtonKind.Quiet,
+            ) {
+                showAllSearchResults = true
+                renderBody()
+            }
+            column.addView(
+                button,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply {
+                    marginStart = hPad
+                    topMargin = vPad
+                    bottomMargin = vPad
                 },
-                activity.panelRouteLayoutParameters(),
             )
         }
     }
@@ -1843,9 +2560,45 @@ internal class FrecencySettingsHost(
         pendingCrashReport.also { pendingCrashReport = null }
 
     companion object {
-        private const val MIN_TOUCH_DP = 48
         const val CRASH_SAVE_REQUEST_CODE = 0x50_3A
-        private const val TITLE_TEXT_SP = 22f
+        private const val SEARCH_ICON_DP = 20
+        private const val SEARCH_START_PADDING_DP = 14
+        private const val SEARCH_PAGE_LIMIT = 20
+        internal const val HIGHLIGHT_DURATION_MS = 1_000L
+        private const val TAG_BACK_BUTTON = "settings_back_button"
+
+        private val OUTSIDE_ARROW_ROW_IDS = setOf(
+            "settings:item:usage-access",
+            "settings:item:wallpaper",
+        )
+
+        private val IMMEDIATE_ACTION_ROW_IDS = setOf(
+            "settings:item:undo",
+            "settings:item:signing-cert",
+            "settings:item:reset-learned",
+            "settings:safe-mode",
+            "settings:reset",
+        )
+
+        private val DESTRUCTIVE_ROW_IDS = setOf(
+            "settings:reset",
+            "settings:item:reset-learned",
+        )
+
+        private val VALUE_CHOICE_ROW_IDS = setOf(
+            "settings:item:grid",
+            "settings:item:page-dots",
+            "settings:item:lock-layout",
+            "settings:home-return",
+            "settings:item:drawer-layout",
+            "settings:themes",
+            "settings:item:appearance-mode",
+            "settings:item:icon-size",
+            "settings:item:icon-shape",
+            "settings:item:label-lines",
+            "settings:dock-mode",
+            "settings:item:dock-count",
+        )
 
         /**
          * Confirm/close rows inside a dialog: unreachable until
@@ -1859,6 +2612,11 @@ internal class FrecencySettingsHost(
         )
     }
 }
+
+/** True while settings or a modal overlay owns touches/gestures (owed PL-1). */
+internal fun DikcizHomeActivity.isSettingsOrModalOpen(): Boolean =
+    settingsHostHolder?.isOpen == true ||
+        (overlayHostOrNull()?.hasModal == true)
 
 /** The activity's settings host, created on first use. */
 internal fun DikcizHomeActivity.settingsHost(): FrecencySettingsHost =
@@ -1897,11 +2655,9 @@ internal fun DikcizHomeActivity.openPolicyConfirmation(
  * a usage-access return entered that way.
  */
 internal fun DikcizHomeActivity.openSettingsFromIntent(
-    intent: android.content.Intent?,
+    intent: Intent?,
 ) {
-    if (intent?.action ==
-        android.content.Intent.ACTION_APPLICATION_PREFERENCES
-    ) {
+    if (intent?.action == Intent.ACTION_APPLICATION_PREFERENCES) {
         intent.action = null
         mainHandler.post {
             if (!isFinishing && !isDestroyed) openSettingsHost()
@@ -1936,7 +2692,7 @@ private const val SETTINGS_HOST_STATE_KEY = "settingsHostScreens"
 /** Crash-report save result: write only what was shown. */
 internal fun DikcizHomeActivity.handleCrashSaveResult(
     resultCode: Int,
-    data: android.content.Intent?,
+    data: Intent?,
 ) {
     if (resultCode != android.app.Activity.RESULT_OK) return
     val uri = data?.data ?: return

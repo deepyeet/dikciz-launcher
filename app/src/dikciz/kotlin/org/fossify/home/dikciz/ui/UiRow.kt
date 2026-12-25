@@ -37,12 +37,20 @@ internal class UiRow(context: Context) : LinearLayout(context) {
     private val valueView = TextView(context)
     private val switchView = UiSwitchView(context)
 
+    private var descriptionBase: String = ""
+
     var trailing: UiRowTrailing = UiRowTrailing.Nothing
         private set
     var switchChecked: Boolean
         get() = switchView.checked
         set(value) {
             switchView.checked = value
+            if (trailing == UiRowTrailing.Switch) {
+                contentDescription = listOf(
+                    descriptionBase,
+                    if (value) "on" else "off",
+                ).filter { it.isNotEmpty() }.joinToString(", ")
+            }
         }
 
     init {
@@ -59,6 +67,8 @@ internal class UiRow(context: Context) : LinearLayout(context) {
         title: CharSequence,
         subtitle: CharSequence? = null,
         icon: UiIcon? = null,
+        iconDrawable: android.graphics.drawable.Drawable? = null,
+        iconSizeDp: Int = UiSize.LINE_ICON_DP,
         trailing: UiRowTrailing = UiRowTrailing.Nothing,
         value: CharSequence? = null,
         switchChecked: Boolean = false,
@@ -74,7 +84,18 @@ internal class UiRow(context: Context) : LinearLayout(context) {
             cornerDp = UiSize.CORNER_CARD_DP,
             ripple = uiRippleColor(palette.accent),
         )
-        if (icon != null) {
+        if (iconDrawable != null) {
+            val iconView = android.widget.ImageView(context).apply {
+                setImageDrawable(iconDrawable)
+                scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            iconView.layoutParams = LayoutParams(
+                uiDp(iconSizeDp),
+                uiDp(iconSizeDp),
+            ).apply { marginEnd = uiDp(UiSize.spacingDp[3]) }
+            addView(iconView)
+        } else if (icon != null) {
             val iconView = icon.imageView(
                 context,
                 tint = if (destructive) {
@@ -190,10 +211,13 @@ internal class UiRow(context: Context) : LinearLayout(context) {
             }
             UiRowTrailing.Nothing -> Unit
         }
-        contentDescription = listOfNotNull(
+        descriptionBase = listOfNotNull(
             title,
             subtitle,
             value,
+        ).joinToString(", ")
+        contentDescription = listOfNotNull(
+            descriptionBase.takeIf { it.isNotEmpty() },
             if (trailing == UiRowTrailing.Switch) {
                 if (switchChecked) "on" else "off"
             } else {
@@ -203,7 +227,7 @@ internal class UiRow(context: Context) : LinearLayout(context) {
         setOnClickListener {
             if (trailing == UiRowTrailing.Switch) {
                 val next = !switchView.checked
-                switchView.checked = next
+                this.switchChecked = next
                 UiHaptics.perform(
                     this,
                     if (next) UiHaptic.SwitchOn else UiHaptic.SwitchOff,
