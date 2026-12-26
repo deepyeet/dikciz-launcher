@@ -52,6 +52,8 @@ internal class UiPage(
 
     init {
         requestWindowFeature(Window.FEATURE_NO_TITLE)
+        // Not drawn; TalkBack announces it when the page opens.
+        setTitle(title)
         val palette = UiTheme.current
         val root = FrameLayout(context).apply {
             setBackgroundColor(palette.background)

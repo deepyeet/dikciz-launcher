@@ -74,7 +74,7 @@ Calls that change something may be refused until it is repaired.</string>
     <string name="dikciz_policy_no_rules">No rules. Anything a caller is granted is allowed.</string>
     <string name="dikciz_policy_revision">Revision %1$s</string>
     <string name="dikciz_policy_emergency_heading">Repair</string>
-    <string name="dikciz_policy_emergency_explanation">Turns every policy rule off, to repair a bad rule. It does not stop automation: Stop all automation is under Android automation.</string>
+    <string name="dikciz_policy_emergency_explanation">Turns every policy rule off, to repair a bad rule. It does not stop automation: Stop all automation is under Access.</string>
     <string name="dikciz_policy_reenable">Re-enable policy enforcement</string>
     <string name="dikciz_policy_emergency_disable">Emergency disable policy</string>
     <string name="dikciz_policy_update_failed">Policy update failed</string>
@@ -87,6 +87,9 @@ Calls that change something may be refused until it is repaired.</string>
     <string name="dikciz_stop_all_heading">Stop</string>
     <string name="dikciz_stop_all">Stop all automation</string>
     <string name="dikciz_stop_all_explanation">Refuses every remote app, agent and token at once. Tokens are kept. Work that already started may finish.</string>
+    <string name="dikciz_stop_all_title">Stop all automation?</string>
+    <string name="dikciz_stop_all_question">Every remote app, agent and token is refused at once. Tokens and the password are kept. Widgets on this phone keep running and bridges you turned on stay on. Work that already started may finish.</string>
+    <string name="dikciz_stop_all_verb">Stop</string>
     <string name="dikciz_stop_all_stopped">Remote access is stopped. Every remote caller is refused and tokens are kept. To start again, open Remote access and turn it on.</string>
     <string name="dikciz_stop_all_nothing">Remote access is already off. There is nothing to stop.</string>
     <string name="dikciz_stop_all_done">Remote access is stopped. Turn it on again when you want it back.</string>

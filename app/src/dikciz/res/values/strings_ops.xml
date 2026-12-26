@@ -158,4 +158,9 @@
     <string name="dikciz_muse_bridge_unavailable">Muse bridge unavailable</string>
     <string name="dikciz_connectivity_flip_failed">Connectivity flip failed</string>
     <string name="dikciz_widget_fallback_name">widget</string>
+    <string name="dikciz_widget_undo_cell_taken">%1$s was not put back: something else is in its place now.</string>
+    <string name="dikciz_widget_undo_off_grid">%1$s was not put back: its place no longer fits the grid.</string>
+    <string name="dikciz_widget_undo_page_gone">%1$s was not put back: its page is gone.</string>
+    <string name="dikciz_widget_remove_title">Remove %1$s?</string>
+    <string name="dikciz_widget_remove_provider_message">Its setup is lost and cannot be undone. The app stays installed.</string>
 </resources>

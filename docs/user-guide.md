@@ -132,7 +132,7 @@ Prefer to let an external agent sort the apps? Through MCP it can look up Androi
 
 ![Folder](images/user-guide/10-app-group.png)
 
-**Delete** removes the widget and its Frecency-owned public file. Use it only when you want to remove that widget. Removing a widget from Home offers **Undo**, which puts it back where it was with its saved state.
+**Delete** removes the widget and its Frecency-owned public file. Use it only when you want to remove that widget. Removing a widget from Home offers **Undo**, which puts it back where it was with its saved state; if something else has taken its place, Frecency says so instead. Removing an Android app widget cannot be undone, so Frecency asks first.
 
 ![Widget removed from the page](images/user-guide/15-widget-delete.png)
 
@@ -168,7 +168,7 @@ There is no built-in background script runtime (removed in 0.97.0): HTML widgets
 
 ### Stop remote automation
 
-Open **Settings**, then **Power and automation**, then **Access**, and tap **Stop all automation** at the end of the page. Every remote app, agent and token is refused at once; tokens and the password are kept. Work that already started may finish, and widgets on the phone keep running. To start again, open **Remote access** and turn it on.
+Open **Settings**, then **Power and automation**, then **Access**, and tap **Stop all automation** at the end of the page, then **Stop**. Every remote app, agent and token is refused at once; tokens and the password are kept. Work that already started may finish, and widgets on the phone and bridges you turned on keep running. To start again, open **Remote access** and turn it on.
 
 The same pages show what is on, off or missing a permission. Actions that remove something (revoke, reset, forget, prune, clear) sit in red at the end of their page and ask first, saying what goes and what stays.
 

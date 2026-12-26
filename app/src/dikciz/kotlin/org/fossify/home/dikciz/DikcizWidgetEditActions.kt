@@ -247,6 +247,7 @@ internal fun DikcizHomeActivity.dismissWidgetEditActions() {
  * widget goes back to its own cell. This is a plain
  * configuration restore, not an insertion: an inactive HTML
  * widget must not become active by being removed and undone.
+ * When it cannot go back, the message says why (P-7).
  */
 internal fun DikcizHomeActivity.offerWidgetRemovalUndo(
     pageID: String,
@@ -255,16 +256,23 @@ internal fun DikcizHomeActivity.offerWidgetRemovalUndo(
 ) {
     val name = widget.title.ifBlank { getString(R.string.dikciz_widget_fallback_name) }
     DikcizMessages.showUndo(this, getString(R.string.frecency_app_menu_removed, name)) {
-        updateConfiguration { current ->
+        var refusal: Int? = R.string.dikciz_widget_undo_page_gone
+        val saved = updateConfiguration { current ->
             current.replacePage(pageID) { page ->
                 val placement = DikcizGridLayoutEngine.place(
                     grid = current.nativeGrid,
                     occupied = page.occupiedCells(),
                     requested = widget.cell,
                 )
-                if (page.widgets.any { it.id == widget.id } ||
-                    placement is DikcizGridPlacement.Rejected
-                ) {
+                refusal = when {
+                    // Already back: nothing to do or to say.
+                    page.widgets.any { it.id == widget.id } -> null
+                    placement !is DikcizGridPlacement.Rejected -> null
+                    placement.failure == DikcizGridFailure.GridBounds ->
+                        R.string.dikciz_widget_undo_off_grid
+                    else -> R.string.dikciz_widget_undo_cell_taken
+                }
+                if (refusal != null || page.widgets.any { it.id == widget.id }) {
                     page
                 } else {
                     val widgets = page.widgets.toMutableList()
@@ -273,5 +281,29 @@ internal fun DikcizHomeActivity.offerWidgetRemovalUndo(
                 }
             }
         }
+        // A refused save has already said why.
+        if (saved) refusal?.let { DikcizMessages.show(this, getString(it, name), long = true) }
     }
+}
+
+/**
+ * Removing an Android widget releases its binding, which
+ * cannot be restored, so it asks instead of offering Undo.
+ */
+internal fun DikcizHomeActivity.confirmProviderWidgetRemoval(
+    widget: ProviderHomeWidget,
+    remove: () -> Unit,
+) {
+    // A drag may have left the tile mid-move under the question.
+    renderConfiguration()
+    showActiveDialog(
+        DikcizDialogs.confirm(
+            context = this,
+            title = getString(R.string.dikciz_widget_remove_title, widget.title),
+            message = getString(R.string.dikciz_widget_remove_provider_message),
+            confirmLabel = getString(R.string.dikciz_dialog_remove),
+            role = DikcizButtonRole.Destructive,
+        ) { remove() },
+        positiveRole = DikcizButtonRole.Destructive,
+    )
 }

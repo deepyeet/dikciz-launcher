@@ -261,6 +261,29 @@ internal fun DikcizHomeActivity.remoteAccessStateText(status: DikcizRemoteAccess
         else -> onOff(status.enabled)
     }
 
+private fun DikcizHomeActivity.hasNothingToStop(): Boolean {
+    val status = remoteAccessAuth.status()
+    return status.valid && (!status.configured || !status.enabled)
+}
+
+/** 7.6: say what stops and what stays; nothing to stop asks nothing. */
+private fun DikcizHomeActivity.confirmStopAllAutomation() {
+    if (hasNothingToStop()) {
+        stopAllAutomation()
+        return
+    }
+    confirmRemoval(
+        title = getString(R.string.dikciz_stop_all_title),
+        message = getString(R.string.dikciz_stop_all_question),
+        verb = getString(R.string.dikciz_stop_all_verb),
+        semanticID = SEMANTIC_SETTINGS_AUTOMATION_STOP_ALL,
+        // Stopping only tightens: no real-touch arming.
+        armed = false,
+        reopen = { showAutomationSettings(settingsBack = SettingsBack.Keep) },
+        action = { stopAllAutomation() },
+    )
+}
+
 /**
  * 7.5b: the kill switch for remote automation. It pauses remote
  * access (the same phone-only path as the MCP tile): every
@@ -268,8 +291,7 @@ internal fun DikcizHomeActivity.remoteAccessStateText(status: DikcizRemoteAccess
  * grants anything.
  */
 internal fun DikcizHomeActivity.stopAllAutomation() {
-    val status = remoteAccessAuth.status()
-    if (status.valid && (!status.configured || !status.enabled)) {
+    if (hasNothingToStop()) {
         DikcizMessages.show(this, R.string.dikciz_stop_all_nothing, long = true)
         return
     }
@@ -440,11 +462,8 @@ internal fun DikcizHomeActivity.showAutomationSettings(settingsBack: SettingsBac
         getString(R.string.dikciz_stop_all),
         SEMANTIC_SETTINGS_AUTOMATION_STOP_ALL,
         UiButtonKind.Delete,
-    ) {
-        stopAllAutomation()
-        showAutomationSettings(settingsBack = SettingsBack.Keep)
-    }
-    val page = settingsPage(getString(R.string.dikciz_automation_title), body.view)
+    ) { confirmStopAllAutomation() }
+    val page = settingsPage(getString(R.string.dikciz_settings_access_title), body.view)
     page.setOnShowListener {
         registerAutomationView(SEMANTIC_SETTINGS_AUTOMATION_CLOSE, page.closeButton)
         publishAutomationUIRendered()

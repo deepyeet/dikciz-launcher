@@ -22,6 +22,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -637,6 +638,14 @@ internal class FrecencySettingsHost(
             applyUiType(UiTypeRole.Row, color = palette.onSurface)
             setHintTextColor(palette.onSurfaceMuted)
         }
+    }
+
+    /** The typing is over: the keyboard would cover the row it opens. */
+    private fun dismissSearchKeyboard() {
+        val field = searchField ?: return
+        activity.getSystemService(InputMethodManager::class.java)
+            ?.hideSoftInputFromWindow(field.windowToken, 0)
+        field.clearFocus()
     }
 
     private fun setSearchQuerySilently(value: String) {
@@ -2485,6 +2494,7 @@ internal class FrecencySettingsHost(
                     onClick = {
                         // A tap opens the screen and highlights the row.
                         // It never switches, deletes or confirms.
+                        dismissSearchKeyboard()
                         setSearchQuerySilently("")
                         showAllSearchResults = false
                         val target = SettingsRegistry.byId(hit.rowId)

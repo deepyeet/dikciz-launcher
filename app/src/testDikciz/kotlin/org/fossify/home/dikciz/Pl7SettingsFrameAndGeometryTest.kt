@@ -151,6 +151,34 @@ class Pl7SettingsFrameAndGeometryTest {
         assertEquals(View.GONE, clearBtn.visibility)
     }
 
+    /** A result tap ends the typing: the row it opens must be visible. */
+    @Test
+    fun searchResultTapHidesTheKeyboard() {
+        val activity = launchHome()
+        val host = activity.settingsHost()
+        val keyboard = Shadows.shadowOf(
+            activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java),
+        )
+        // A row result, and a result that opens a whole screen.
+        for ((query, title) in listOf("taskbar" to "Taskbar mode", "Appearance" to "Appearance")) {
+            host.open(SettingsScreenId.ROOT)
+            val field = checkNotNull(host.searchInputView)
+            field.requestFocus()
+            field.setText(query)
+            activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                .showSoftInput(field, 0)
+            assertTrue(keyboard.isSoftInputVisible)
+            val hit = findViews(checkNotNull(host.hostView), UiRow::class.java)
+                .first { it.contentDescription?.toString()?.startsWith(title) == true }
+
+            hit.performClick()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+            assertFalse("keyboard still up after '$title'", keyboard.isSoftInputVisible)
+            assertFalse(field.hasFocus())
+        }
+    }
+
     @Test
     fun searchFindsChoicesMarksLettersShowsShowAllAndNoResultsClear() {
         val activity = launchHome()

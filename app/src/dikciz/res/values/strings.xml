@@ -356,7 +356,6 @@
     <string name="dikciz_font_monospace">Monospace</string>
     <string name="dikciz_font_cursive">Cursive</string>
     <string name="dikciz_notification_listener_name">Frecency automation notifications</string>
-    <string name="dikciz_automation_title">Android automation</string>
     <string name="dikciz_automation_message">Edit policies and subscriptions under /sdcard/Frecency/automation. Android still requires these system permissions to be granted here.</string>
     <string name="dikciz_automation_full_access_setup">Set up full device access</string>
     <string name="dikciz_remote_auth_open">Configure remote bearer authentication</string>

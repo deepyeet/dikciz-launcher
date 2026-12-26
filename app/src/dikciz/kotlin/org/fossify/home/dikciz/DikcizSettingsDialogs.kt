@@ -751,8 +751,13 @@ internal fun DikcizHomeActivity.clearSettingsAutomationViews() {
 }
 
 internal fun DikcizHomeActivity.clearAutomationSettingsAccessViews() {
+    // The Stop all question replaces this page and is dismissed
+    // later than it is shown: its verb is not the page's to clear.
     automationViews.keys
-        .filter { semanticID -> semanticID.startsWith(SEMANTIC_SETTINGS_AUTOMATION_ACCESS_PREFIX) }
+        .filter { semanticID ->
+            semanticID.startsWith(SEMANTIC_SETTINGS_AUTOMATION_ACCESS_PREFIX) &&
+                semanticID != "$SEMANTIC_SETTINGS_AUTOMATION_STOP_ALL:confirm"
+        }
         .forEach(automationViews::remove)
 }
 

@@ -38,12 +38,18 @@ import org.robolectric.Shadows
 class Pl7PowerPagesTest : UiStageTest() {
 
     private val opened = mutableListOf<DikcizHomeActivity>()
+    private val running =
+        mutableListOf<org.robolectric.android.controller.ActivityController<DikcizHomeActivity>>()
 
     @After
     fun restoreGlobals() {
         // A dialog left showing would hide later tests' messages.
         opened.forEach { it.activeDialog?.dismiss() }
         opened.clear()
+        idle()
+        // Live activities would pile up in the test heap.
+        running.forEach { it.pause().stop().destroy() }
+        running.clear()
         idle()
         UiHomeScenes.reset()
         applyFontScale(1.0f)
@@ -74,6 +80,31 @@ class Pl7PowerPagesTest : UiStageTest() {
 
     private fun idle() = Shadows.shadowOf(Looper.getMainLooper()).idle()
 
+    /** A visible activity that is destroyed after the test. */
+    private fun running(): DikcizHomeActivity {
+        val controller = org.robolectric.Robolectric
+            .buildActivity(DikcizHomeActivity::class.java)
+            .create().visible()
+        running.add(controller)
+        idle()
+        return controller.get().also(opened::add)
+    }
+
+    /**
+     * [open] without the Home scene: behaviour tests need no
+     * picture, and the scene's activities are never released.
+     */
+    private fun launch(show: DikcizHomeActivity.() -> Unit): DikcizHomeActivity {
+        val activity = running()
+        activity.homeConfiguration = activity.homeConfigStore.loadFreshStarterConfiguration()
+        activity.renderConfiguration()
+        idle()
+        java.io.File(activity.remoteAccessAuth.status().file).delete()
+        activity.show()
+        idle()
+        return activity
+    }
+
     private fun views(root: View): List<View> = buildList {
         fun walk(view: View) {
             if (view.visibility != View.VISIBLE) return
@@ -97,7 +128,7 @@ class Pl7PowerPagesTest : UiStageTest() {
 
     @Test
     fun bridgeRowsSayOnOffOrWhatIsMissing() {
-        val activity = open { showBridgesSettings() }
+        val activity = launch { showBridgesSettings() }
         val states = listOf(
             R.string.dikciz_state_on,
             R.string.dikciz_state_off,
@@ -125,7 +156,7 @@ class Pl7PowerPagesTest : UiStageTest() {
 
     @Test
     fun policyPageReadsWithoutRawJson() {
-        val activity = open { showPolicySettings() }
+        val activity = launch { showPolicySettings() }
         val texts = activity.pageTexts()
         assertTrue(texts.contains(activity.getString(R.string.dikciz_policy_rules_heading)))
         val raw = texts.filter { '{' in it || '}' in it || "\":" in it }
@@ -139,7 +170,7 @@ class Pl7PowerPagesTest : UiStageTest() {
             { showRemoteAccessAuthSettings() },
         )
         pages.forEach { show ->
-            val activity = open(show = show)
+            val activity = launch(show = show)
             val title = activity.page().titleView.text
             val all = activity.pageViews()
             val danger = activity.getString(R.string.dikciz_remove_heading)
@@ -164,7 +195,7 @@ class Pl7PowerPagesTest : UiStageTest() {
 
     @Test
     fun removalAsksBeforeItActs() {
-        val activity = open {
+        val activity = launch {
             remoteAccessAuth.setPasswordFromPhone("invented-passphrase-1234".toCharArray())
             showRemoteAccessAuthSettings()
         }
@@ -183,7 +214,7 @@ class Pl7PowerPagesTest : UiStageTest() {
     /** An armed verb still ignores a click that is not a finger. */
     @Test
     fun armedRemovalRefusesASyntheticClick() {
-        val activity = open { showLifecycleSettings() }
+        val activity = launch { showLifecycleSettings() }
         val page = activity.page()
         activity.firstRemovalVerb().performClick()
         idle()
@@ -192,7 +223,7 @@ class Pl7PowerPagesTest : UiStageTest() {
 
     @Test
     fun passwordFieldsStayMasked() {
-        val activity = open { showRemoteAccessAuthSettings() }
+        val activity = launch { showRemoteAccessAuthSettings() }
         val passwords = activity.pageViews().filterIsInstance<EditText>().filter {
             it.inputType and InputType.TYPE_MASK_VARIATION == InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
@@ -202,21 +233,72 @@ class Pl7PowerPagesTest : UiStageTest() {
         }
     }
 
+    private fun DikcizHomeActivity.stopAll(): View =
+        automationViews.getValue("settings:automation:stop-all")
+
+    private fun remoteAccessOn(): DikcizHomeActivity.() -> Unit = {
+        remoteAccessAuth.setPasswordFromPhone("invented-passphrase-1234".toCharArray())
+        remoteAccessAuth.setEnabledFromPhone(true)
+        showAutomationSettings()
+    }
+
+    /** 7.6: the question says what stops and what stays. */
     @Test
-    fun stopAllPausesRemoteAccessInOneTap() {
-        val activity = open {
-            remoteAccessAuth.setPasswordFromPhone("invented-passphrase-1234".toCharArray())
-            remoteAccessAuth.setEnabledFromPhone(true)
-            showAutomationSettings()
-        }
+    fun stopAllAsksFirstAndCancelChangesNothing() {
+        val activity = launch(show = remoteAccessOn())
+        assertTrue(activity.stopAll().performClick())
+        idle()
         assertTrue(activity.remoteAccessAuth.status().enabled)
-        val stop = activity.automationViews.getValue(SEMANTIC_SETTINGS_AUTOMATION_STOP_ALL)
-        assertTrue(stop.performClick())
+        val dialog = activity.activeDialog as AlertDialog
+        val message = dialog.findViewById<TextView>(android.R.id.message)!!.text.toString()
+        assertEquals(activity.getString(R.string.dikciz_stop_all_question), message)
+        assertTrue(message, "Widgets" in message && "bridges" in message)
+        val verb = activity.automationViews
+            .getValue("settings:automation:stop-all:confirm") as TextView
+        assertEquals("Stop", verb.text.toString())
+
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+        idle()
+        assertTrue(activity.remoteAccessAuth.status().enabled)
+        assertTrue(activity.activeDialog is UiPage)
+        assertFalse("settings:automation:stop-all:confirm" in activity.automationViews)
+    }
+
+    @Test
+    fun stopAllConfirmedPausesRemoteAccessAndReturnsToAccess() {
+        val activity = launch(show = remoteAccessOn())
+        activity.stopAll().performClick()
+        idle()
+        activity.automationViews.getValue("settings:automation:stop-all:confirm").performClick()
         idle()
         assertFalse(activity.remoteAccessAuth.status().enabled)
+        assertTrue(activity.remoteAccessAuth.status().configured)
         assertTrue(
             activity.pageTexts().contains(activity.getString(R.string.dikciz_stop_all_stopped)),
         )
+    }
+
+    @Test
+    fun stopAllWithNothingToStopAsksNothing() {
+        val activity = launch { showAutomationSettings() }
+        val page = activity.page()
+        activity.stopAll().performClick()
+        idle()
+        assertTrue(activity.activeDialog is UiPage)
+        assertFalse("settings:automation:stop-all:confirm" in activity.automationViews)
+        assertFalse(activity.remoteAccessAuth.status().enabled)
+        assertNotNull(page)
+    }
+
+    /** One name: the row says Access, so do the page and its window. */
+    @Test
+    fun accessPageIsNamedAccess() {
+        val activity = launch { showAutomationSettings() }
+        val page = activity.page()
+        assertEquals("Access", page.titleView.text.toString())
+        // What TalkBack announces when the window appears.
+        assertEquals("Access", page.window!!.attributes.title.toString())
+        assertTrue("settings:automation:close" in activity.automationViews)
     }
 
     private fun DikcizHomeActivity.editStyle(initial: DikcizStyle, saved: (DikcizStyle) -> Unit) {
@@ -244,7 +326,7 @@ class Pl7PowerPagesTest : UiStageTest() {
 
     @Test
     fun styleFieldsNameTheirLimitsAndUnits() {
-        val activity = open { editStyle(DikcizStyle()) {} }
+        val activity = launch { editStyle(DikcizStyle()) {} }
         fun label(control: String) = activity.styleInput(control).contentDescription.toString()
         assertTrue(label("border-radius"), "0–512 dp" in label("border-radius"))
         assertTrue(label("padding-all"), "0–512 dp" in label("padding-all"))
@@ -257,7 +339,7 @@ class Pl7PowerPagesTest : UiStageTest() {
     @Test
     fun styleOutOfRangeIsRefusedAtTheField() {
         var saved: DikcizStyle? = null
-        val activity = open { editStyle(DikcizStyle()) { saved = it } }
+        val activity = launch { editStyle(DikcizStyle()) { saved = it } }
         val page = activity.page()
         activity.styleInput("border-radius").setText("999")
         activity.styleAction("save").performClick()
@@ -276,7 +358,7 @@ class Pl7PowerPagesTest : UiStageTest() {
 
     @Test
     fun styleSampleFollowsTheFields() {
-        val activity = open { editStyle(DikcizStyle()) {} }
+        val activity = launch { editStyle(DikcizStyle()) {} }
         val sample = activity.pageViews().filterIsInstance<TextView>().single {
             it.text.toString() == activity.getString(R.string.dikciz_appearance_sample_text)
         }
@@ -299,7 +381,7 @@ class Pl7PowerPagesTest : UiStageTest() {
 
     @Test
     fun styleChoicesOpenInPlace() {
-        val activity = open { editStyle(DikcizStyle()) {} }
+        val activity = launch { editStyle(DikcizStyle()) {} }
         val page = activity.page()
         activity.styleAction("background-color-picker").performClick()
         val swatch = activity.pageViews().single {
@@ -320,9 +402,10 @@ class Pl7PowerPagesTest : UiStageTest() {
         assertTrue(activity.activeDialog === page)
     }
 
-    /** One tap removes a widget, so the message offers Undo (P-8). */
-    @Test
-    fun removingAWidgetOffersUndo() {
+    /** A running Home that can save its configuration. */
+    private fun savingHome(
+        widgets: (HomePage) -> List<HomeWidget> = { it.widgets },
+    ): DikcizHomeActivity {
         // Saving needs the shared configuration tree.
         org.robolectric.shadows.ShadowEnvironment.addExternalDir("shared")
         val appOps = context.getSystemService(android.app.AppOpsManager::class.java)
@@ -332,28 +415,107 @@ class Pl7PowerPagesTest : UiStageTest() {
             context.packageName,
             android.app.AppOpsManager.MODE_ALLOWED,
         )
-        val activity = org.robolectric.Robolectric
-            .buildActivity(DikcizHomeActivity::class.java)
-            .create().visible().get()
-        opened.add(activity)
-        idle()
-        val starter = activity.homeConfigStore.loadOrCreate()
-        activity.homeConfiguration = starter
+        val activity = running()
+        // Fresh: the tree outlives a test.
+        activity.homeConfigStore.loadOrCreate()
+        val starter = activity.homeConfigStore.loadFreshStarterConfiguration()
+        val selected = starter.selectedPage()!!
+        val seeded = starter.replacePage(selected.id) { it.copy(widgets = widgets(it)) }
+        activity.homeConfigStore.save(
+            seeded,
+            DikcizUndoContext.system("testSeed", skipJournalReason = "test"),
+        )
+        activity.homeConfiguration = activity.homeConfigStore.loadOrCreate()
         activity.renderConfiguration()
         idle()
-        fun ids() = activity.homeConfiguration!!.selectedPage()!!.widgets.map { it.id }
-        val before = activity.homeConfiguration!!.selectedPage()!!.widgets
+        return activity
+    }
+
+    private fun DikcizHomeActivity.widgetsNow(): List<HomeWidget> =
+        homeConfiguration!!.selectedPage()!!.widgets
+
+    private fun DikcizHomeActivity.windowTexts(): List<TextView> =
+        views(window.decorView).filterIsInstance<TextView>()
+
+    private fun DikcizHomeActivity.undoButtons(): List<TextView> =
+        windowTexts().filter { it.text.toString() == "Undo" }
+
+    /** One tap removes a widget, so the message offers Undo (P-8). */
+    @Test
+    fun removingAWidgetOffersUndo() {
+        val activity = savingHome()
+        val before = activity.widgetsNow()
         val victim = before.first()
 
         activity.deleteTopLevelWidget(victim.id)
         idle()
-        assertFalse(victim.id in ids())
+        assertFalse(activity.widgetsNow().any { it.id == victim.id })
 
-        val undo = views(activity.window.decorView).filterIsInstance<TextView>()
-            .single { it.text.toString() == "Undo" }
-        assertTrue(undo.performClick())
+        assertTrue(activity.undoButtons().single().performClick())
         idle()
-        assertEquals(before, activity.homeConfiguration!!.selectedPage()!!.widgets)
+        assertEquals(before, activity.widgetsNow())
+    }
+
+    /** P-7: an Undo that cannot restore says why. */
+    @Test
+    fun undoIntoATakenCellSaysWhyNothingCameBack() {
+        val activity = savingHome()
+        val victim = activity.widgetsNow().first()
+        activity.deleteTopLevelWidget(victim.id)
+        idle()
+        val squatter = AppHomeWidget(
+            id = "squatter",
+            title = "Squatter",
+            component = "example.invented.app/example.invented.app.Main",
+            enabled = true,
+            cell = victim.cell,
+        )
+        assertTrue(
+            activity.updateSelectedPage { page -> page.copy(widgets = page.widgets + squatter) },
+        )
+        idle()
+
+        activity.undoButtons().single().performClick()
+        idle()
+
+        assertFalse(activity.widgetsNow().any { it.id == victim.id })
+        assertTrue(activity.widgetsNow().any { it.id == "squatter" })
+        val expected = activity.getString(R.string.dikciz_widget_undo_cell_taken, victim.title)
+        val shown = activity.windowTexts().map { it.text.toString() }
+        assertTrue(shown.toString(), expected in shown)
+    }
+
+    /**
+     * Android deletes a provider widget's binding on removal,
+     * so Undo could only bring back a dead box: ask instead.
+     */
+    @Test
+    fun removingAProviderWidgetAsksAndOffersNoUndo() {
+        val clock = ProviderHomeWidget(
+            id = "clock",
+            title = "Clock",
+            provider = "example.invented.clock/example.invented.clock.Widget",
+            appWidgetID = 42,
+            enabled = true,
+            cell = DikcizGridRectangle(0, 0, 4, 2),
+        )
+        val activity = savingHome { listOf(clock) }
+
+        activity.deleteTopLevelWidget(clock.id)
+        idle()
+        assertEquals(listOf("clock"), activity.widgetsNow().map { it.id })
+        val question = activity.activeDialog as AlertDialog
+        question.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+        idle()
+        assertEquals(listOf("clock"), activity.widgetsNow().map { it.id })
+
+        activity.deleteTopLevelWidget(clock.id)
+        idle()
+        (activity.activeDialog as AlertDialog)
+            .getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        idle()
+        assertEquals(emptyList<String>(), activity.widgetsNow().map { it.id })
+        assertTrue(activity.undoButtons().isEmpty())
     }
 
     private fun picture(

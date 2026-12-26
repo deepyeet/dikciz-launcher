@@ -521,6 +521,40 @@ back() {
   adb shell input keyevent BACK
   sleep 1
 }
+# Back closes the keyboard only when one is up; without one it
+# would leave the page.
+hide_keyboard() {
+  if adb shell dumpsys input_method | grep -q 'mInputShown=true'; then
+    back
+  fi
+}
+# Tap the $1th text field on screen (from 0). A field's label
+# is a separate element, and tapping it focuses nothing.
+tap_field() {
+  find_text "" >/dev/null
+  coords="$(python3 -I - "$OUT/window_dump.xml" "$1" <<'PY'
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+fields = [
+    node for node in ET.parse(sys.argv[1]).iter()
+    if node.get("class") == "android.widget.EditText"
+]
+index = int(sys.argv[2])
+if index < len(fields):
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", fields[index].get("bounds")))
+    print((x1 + x2) // 2, (y1 + y2) // 2)
+PY
+)"
+  if [ -n "$coords" ]; then
+    # shellcheck disable=SC2086
+    adb shell input tap $coords
+    sleep 2
+  else
+    echo "tap_field: no text field $1" >&2
+  fi
+}
 # Scroll the open page until $1 is on screen.
 reveal() {
   for _ in 1 2 3 4 5 6 7 8; do
@@ -624,6 +658,25 @@ flow_pl7_settings() {
   still 16u-stop-all
   finger_step "Stop all automation"
   still 16v-stopped
+  # With remote access on, Stop all asks first. The password
+  # is invented and lives only on this emulator.
+  open_settings
+  step "Power and automation"
+  step "Access, Device permissions"
+  step "Configure remote bearer authentication"
+  for field in 0 1; do
+    tap_field "$field"
+    adb shell input text "emulator-only-passphrase"
+    sleep 2
+    hide_keyboard
+  done
+  step "Set or replace password"
+  back
+  step "Stop all automation"
+  still 16v2-stop-question
+  tap_text "Stop"
+  sleep 3
+  still 16v3-stop-done
   open_settings
   step "Appearance"
   step "New widget default appearance"

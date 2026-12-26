@@ -11592,6 +11592,15 @@ class DikcizHomeActivity : Activity() {
             )
             return
         }
+        val provider = selectedPage.widgets.firstOrNull { it.id == widgetID } as? ProviderHomeWidget
+        if (provider != null) {
+            confirmProviderWidgetRemoval(provider) { removeTopLevelWidget(selectedPage.id, widgetID) }
+            return
+        }
+        removeTopLevelWidget(selectedPage.id, widgetID)
+    }
+
+    private fun removeTopLevelWidget(pageID: String, widgetID: String) {
         // Taken from the freshly loaded page, so Undo restores
         // the widget with its latest saved state.
         var removed: IndexedValue<HomeWidget>? = null
@@ -11601,7 +11610,9 @@ class DikcizHomeActivity : Activity() {
             }
         ) {
             dikcizLogger.info(EVENT_WIDGET_DELETED, mapOf(FIELD_WIDGET_ID to widgetID))
-            removed?.let { offerWidgetRemovalUndo(selectedPage.id, it.index, it.value) }
+            removed
+                ?.takeUnless { it.value is ProviderHomeWidget }
+                ?.let { offerWidgetRemovalUndo(pageID, it.index, it.value) }
         }
     }
 
