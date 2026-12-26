@@ -10,6 +10,7 @@ import android.os.Looper
 import android.view.View
 import java.util.Calendar
 import java.util.concurrent.Executor
+import java.util.concurrent.RejectedExecutionException
 import org.fossify.home.R
 import org.fossify.home.dikciz.home.TaskbarGeometry
 
@@ -1154,6 +1155,10 @@ internal object DikcizSurfaceStateHolder {
     }
     private var debouncer: DikcizSurfaceWriteDebouncer? = null
 
+    /** The latest adopter's: the debouncer outlives the screen whose executor built it. */
+    @Volatile
+    private var writeExecutor: Executor? = null
+
     val freshTracker = DikcizSurfaceFreshTracker()
 
     /**
@@ -1264,7 +1269,9 @@ internal object DikcizSurfaceStateHolder {
      * write path is unit-testable without a Looper or
      * Context. The debouncer is built once (first adopt,
      * or first after a reset dropped it) and captures
-     * that adopt's scheduler/executor/sink, as before.
+     * that adopt's scheduler and sink; writes go to the
+     * latest adopt's executor, because Home can be
+     * recreated and shuts its executor down.
      * The executor write re-checks the epoch under the
      * epoch lock at execution time: a write queued before
      * a reset and landing after the delete drops instead
@@ -1282,10 +1289,11 @@ internal object DikcizSurfaceStateHolder {
                 return@withLock null
             }
             adopted = state
+            writeExecutor = executor
             debouncer ?: DikcizSurfaceWriteDebouncer(
                 schedule = schedule,
                 write = { toWrite, writeEpoch ->
-                    executor.execute {
+                    val task = Runnable {
                         DikcizLearnedEpoch.withLock {
                             if (DikcizLearnedEpoch
                                     .isCurrent(writeEpoch)
@@ -1293,6 +1301,12 @@ internal object DikcizSurfaceStateHolder {
                                 sink(toWrite)
                             }
                         }
+                    }
+                    // detekt: rejected means that screen is gone and no new one has adopted; write here.
+                    try {
+                        (writeExecutor ?: executor).execute(task)
+                    } catch (ignored: RejectedExecutionException) {
+                        task.run()
                     }
                 },
             ).also { debouncer = it }

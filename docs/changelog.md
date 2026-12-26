@@ -118,6 +118,12 @@ nav_order: 10
   the screen. Automation can still use
   `settings:device-access:next` and `:skip`.
 
+### Fixed
+
+- Home no longer closes itself a moment after
+  Android recreates its screen (a theme, wallpaper
+  colour or display cut-out change, for example).
+
 ## [0.114.0] - 2026-12-24
 
 ### Added
