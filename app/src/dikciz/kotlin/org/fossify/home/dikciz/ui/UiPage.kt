@@ -27,6 +27,10 @@ import androidx.core.view.WindowInsetsCompat
  *
  * Back cancels (one page up); Close dismisses (leaves the page
  * stack). Text is supplied by the caller from resources.
+ *
+ * The introduction uses the same frame with [headerCenter] (its
+ * step dots) in place of the drawn title, a text button in place
+ * of the X ([closeText]) and its own [onBack].
  */
 internal class UiPage(
     context: Context,
@@ -34,6 +38,8 @@ internal class UiPage(
     content: View,
     backLabel: CharSequence,
     closeLabel: CharSequence,
+    headerCenter: View? = null,
+    closeText: Boolean = false,
 ) : Dialog(
     context,
     if (UiTheme.current.dark) {
@@ -49,6 +55,20 @@ internal class UiPage(
     val titleView: TextView
     val scrollView: ScrollView
     private val footer: LinearLayout
+
+    /** When set, Back (arrow and system) calls this and the page stays until the caller replaces it. */
+    var onBack: (() -> Unit)? = null
+
+    @Deprecated("Android calls this for system Back on every version")
+    override fun onBackPressed() {
+        val handler = onBack
+        if (handler != null) {
+            handler()
+        } else {
+            @Suppress("DEPRECATION")
+            super.onBackPressed()
+        }
+    }
 
     init {
         requestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -95,7 +115,7 @@ internal class UiPage(
                 )
             }
         val back = iconButton(UiIcon.ArrowBack, backLabel)
-        back.setOnClickListener { cancel() }
+        back.setOnClickListener { onBack?.invoke() ?: cancel() }
         backButton = back
         header.addView(back)
         titleView = TextView(context).apply {
@@ -111,8 +131,21 @@ internal class UiPage(
             ).apply { marginStart = context.uiDp(UiSize.spacingDp[0]) }
         }
         ViewCompat.setAccessibilityHeading(titleView, true)
-        header.addView(titleView)
-        val close = iconButton(UiIcon.Close, closeLabel)
+        header.addView(
+            if (headerCenter == null) {
+                titleView
+            } else {
+                // A fixed height: a bare view asked to wrap its content takes the whole screen.
+                headerCenter.apply {
+                    layoutParams = LinearLayout.LayoutParams(0, context.uiDp(UiSize.TOUCH_TARGET_DP), 1f)
+                }
+            },
+        )
+        val close: View = if (closeText) {
+            UiButton.create(context, closeLabel, UiButtonKind.Text)
+        } else {
+            iconButton(UiIcon.Close, closeLabel)
+        }
         close.setOnClickListener { dismiss() }
         closeButton = close
         header.addView(close)

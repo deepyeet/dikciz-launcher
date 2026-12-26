@@ -91,6 +91,7 @@ internal object SettingsKeywords {
         "settings:item:gesture-two-finger-up" to "gesture swipe tap open app list search nothing",
         "settings:item:gesture-two-finger-down" to "gesture swipe tap open app list search nothing",
         "settings:item:version" to "version about build",
+        "settings:item:introduction" to "introduction welcome tour first start setup again",
     )
 
     fun forRow(rowId: String): String = byRowId[rowId].orEmpty()

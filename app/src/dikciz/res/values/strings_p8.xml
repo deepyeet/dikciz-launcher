@@ -20,7 +20,6 @@
     <string name="dikciz_adopt_allow">Allow file access</string>
     <string name="dikciz_adopt_use">Use this folder</string>
     <string name="dikciz_adopt_greyed">Switch greyed out?</string>
-    <string name="dikciz_adopt_back">Back</string>
     <string name="dikciz_adopt_refused">File access was not allowed. Nothing was changed.</string>
     <string name="dikciz_adopt_missing">No Frecency folder was found in %1$s. Nothing was changed.</string>
     <string name="dikciz_adopt_no_settings">This phone has no file access screen. Nothing was changed.</string>
@@ -31,5 +30,22 @@
     <string name="dikciz_restore_none">No file chosen yet.</string>
     <string name="dikciz_restore_unreadable">That file could not be read.</string>
     <string name="dikciz_restore_pick_first">Choose a backup file first.</string>
-    <string name="dikciz_restore_body">Choose a Frecency backup file and enter its passphrase. Cancelling writes nothing and returns here. Permissions are never restored: you will get a checklist of what to set up again.</string>
+    <string name="dikciz_restore_body">Choose a Frecency backup file and enter its passphrase. Going back writes nothing. Permissions are never restored: you will get a checklist of what to set up again.</string>
+
+    <!-- PL-8 8.3/8.4/8.7: introduction steps, the Home app card and "Introduction again". -->
+    <string name="dikciz_intro_step">Step %1$d of %2$d</string>
+    <string name="dikciz_intro_next">Next</string>
+    <string name="dikciz_intro_home_title">Make Frecency your Home app</string>
+    <string name="dikciz_intro_home_body">Then the Home button brings you back to your apps and search.</string>
+    <string name="dikciz_intro_home_held">Frecency is your Home app.</string>
+    <string name="dikciz_intro_home_choose">Choose Home app</string>
+    <string name="dikciz_intro_home_later">Later</string>
+    <string name="dikciz_intro_home_refused">Android did not change your Home app. You can also choose it in Android’s Home settings.</string>
+    <string name="dikciz_intro_home_settings">Open Home settings</string>
+    <string name="dikciz_intro_home_no_setting">This phone has no Home app setting.</string>
+    <string name="dikciz_home_lost_title">Frecency is no longer your Home app</string>
+    <string name="dikciz_home_notice_dismiss">Not now</string>
+    <string name="dikciz_intro_more_themes">More themes</string>
+    <string name="dikciz_settings_introduction">Introduction again</string>
+    <string name="dikciz_settings_introduction_subtitle">See the first screens again. Your Home is kept.</string>
 </resources>

@@ -9,9 +9,9 @@ import org.junit.Test
  * table, exhaustively — every state × event pair is
  * pinned, so a T4b screen cannot invent a transition the
  * table does not have. Starter-write placement is the
- * load-bearing invariant: exactly on Start fresh and on
- * Skip before a restore/adopt completes, conditional on
- * no config existing, never over a restored, adopted, or
+ * load-bearing invariant: only when the introduction ends
+ * (the last step, or Skip) without a restore or adopt,
+ * conditional on no config existing, never over a restored, adopted, or
  * pre-existing config — including across process kills
  * between intent, write, and progress (kill-replay and
  * resume-reconcile tests below).
@@ -32,8 +32,9 @@ class DikcizWalkthroughMachineTest {
 
     @Test
     fun welcomeTable() {
+        // Nothing is written on Start: the steps come first.
         assertEquals(
-            WalkthroughTransition(WalkthroughState.Demo, starter),
+            WalkthroughTransition(WalkthroughState.HomeApp),
             transition(WalkthroughState.Welcome, WalkthroughEvent.StartFresh),
         )
         assertEquals(
@@ -51,29 +52,27 @@ class DikcizWalkthroughMachineTest {
     }
 
     @Test
-    fun demoSkippedBelowFiveInstalledApps() {
-        for (count in listOf(0, 1, 4)) {
+    fun searchStepOmittedBelowFiveInstalledApps() {
+        for ((count, next) in listOf(
+            0 to WalkthroughState.Style,
+            4 to WalkthroughState.Style,
+            DikcizWalkthroughMachine.MINIMUM_APPS_FOR_DEMO to WalkthroughState.Demo,
+        )) {
+            val context = WalkthroughContext(count, existingConfig = false)
             assertEquals(
                 "count $count",
-                WalkthroughTransition(WalkthroughState.Style, starter),
-                transition(
-                    WalkthroughState.Welcome,
-                    WalkthroughEvent.StartFresh,
-                    WalkthroughContext(count, existingConfig = false),
+                WalkthroughTransition(next),
+                transition(WalkthroughState.HomeApp, WalkthroughEvent.HomeAppDone, context),
+            )
+            // Back from Look returns over the same omitted step.
+            assertEquals(
+                "count $count",
+                WalkthroughTransition(
+                    if (next == WalkthroughState.Demo) WalkthroughState.Demo else WalkthroughState.HomeApp,
                 ),
+                transition(WalkthroughState.Style, WalkthroughEvent.Back, context),
             )
         }
-        assertEquals(
-            WalkthroughTransition(WalkthroughState.Demo, starter),
-            transition(
-                WalkthroughState.Welcome,
-                WalkthroughEvent.StartFresh,
-                WalkthroughContext(
-                    DikcizWalkthroughMachine.MINIMUM_APPS_FOR_DEMO,
-                    existingConfig = false,
-                ),
-            ),
-        )
     }
 
     @Test
@@ -150,24 +149,25 @@ class DikcizWalkthroughMachineTest {
     }
 
     @Test
-    fun demoAndStyleTable() {
-        assertEquals(
-            WalkthroughTransition(WalkthroughState.Style),
-            transition(WalkthroughState.Demo, WalkthroughEvent.DemoDone),
-        )
-        // Starter already written on Start fresh.
-        assertEquals(
-            WalkthroughTransition(WalkthroughState.Done),
-            transition(WalkthroughState.Demo, WalkthroughEvent.Skip),
-        )
-        for (event in listOf(
-            WalkthroughEvent.StyleDone,
-            WalkthroughEvent.Skip,
+    fun stepTables() {
+        fun moves(from: WalkthroughState, event: WalkthroughEvent, to: WalkthroughState) =
+            assertEquals("$from + $event", WalkthroughTransition(to), transition(from, event))
+        moves(WalkthroughState.HomeApp, WalkthroughEvent.HomeAppDone, WalkthroughState.Demo)
+        moves(WalkthroughState.HomeApp, WalkthroughEvent.Back, WalkthroughState.Welcome)
+        moves(WalkthroughState.Demo, WalkthroughEvent.DemoDone, WalkthroughState.Style)
+        moves(WalkthroughState.Demo, WalkthroughEvent.Back, WalkthroughState.HomeApp)
+        moves(WalkthroughState.Style, WalkthroughEvent.Back, WalkthroughState.Demo)
+        // The introduction ends here: this is where the starter is written.
+        for ((state, event) in listOf(
+            WalkthroughState.HomeApp to WalkthroughEvent.Skip,
+            WalkthroughState.Demo to WalkthroughEvent.Skip,
+            WalkthroughState.Style to WalkthroughEvent.Skip,
+            WalkthroughState.Style to WalkthroughEvent.StyleDone,
         )) {
             assertEquals(
-                "$event",
-                WalkthroughTransition(WalkthroughState.Done),
-                transition(WalkthroughState.Style, event),
+                "$state + $event",
+                WalkthroughTransition(WalkthroughState.Done, starter),
+                transition(state, event),
             )
         }
     }
@@ -202,12 +202,19 @@ class DikcizWalkthroughMachineTest {
                 WalkthroughEvent.AdoptDeniedOrInvalid,
                 WalkthroughEvent.Skip,
             ),
+            WalkthroughState.HomeApp to setOf(
+                WalkthroughEvent.HomeAppDone,
+                WalkthroughEvent.Back,
+                WalkthroughEvent.Skip,
+            ),
             WalkthroughState.Demo to setOf(
                 WalkthroughEvent.DemoDone,
+                WalkthroughEvent.Back,
                 WalkthroughEvent.Skip,
             ),
             WalkthroughState.Style to setOf(
                 WalkthroughEvent.StyleDone,
+                WalkthroughEvent.Back,
                 WalkthroughEvent.Skip,
             ),
             WalkthroughState.Done to emptySet(),
@@ -228,8 +235,8 @@ class DikcizWalkthroughMachineTest {
                 checked++
             }
         }
-        // 7 states × 12 events, minus the 17 table rows.
-        assertEquals(67, checked)
+        // 8 states × 14 events, minus the 22 table rows.
+        assertEquals(90, checked)
     }
 
     /**
@@ -419,10 +426,10 @@ class DikcizWalkthroughMachineTest {
         // Starter transitions carry an intent for their
         // next state; others carry none.
         assertEquals(
-            WalkthroughIntent(WalkthroughState.Demo),
+            WalkthroughIntent(WalkthroughState.Done),
             transition(
-                WalkthroughState.Welcome,
-                WalkthroughEvent.StartFresh,
+                WalkthroughState.Style,
+                WalkthroughEvent.StyleDone,
             ).intent,
         )
         assertEquals(
@@ -459,27 +466,27 @@ class DikcizWalkthroughMachineTest {
      */
     @Test
     fun killReplayAroundStarterWrite() {
-        val startFresh = transition(
-            WalkthroughState.Welcome,
-            WalkthroughEvent.StartFresh,
+        val finish = transition(
+            WalkthroughState.Style,
+            WalkthroughEvent.StyleDone,
         )
         // Kill after intent persisted, before the write:
-        // replay the conditional write, land in Demo.
+        // replay the conditional write, land in Done.
         assertEquals(
-            WalkthroughTransition(WalkthroughState.Demo, starter),
+            WalkthroughTransition(WalkthroughState.Done, starter),
             resume(
-                progress = WalkthroughState.Welcome.persistedValue,
-                intent = startFresh.intent,
+                progress = WalkthroughState.Style.persistedValue,
+                intent = finish.intent,
                 existingConfig = false,
             ),
         )
         // Kill after the write, before progress persisted:
         // config (the starter) exists, no second write.
         assertEquals(
-            WalkthroughTransition(WalkthroughState.Demo),
+            WalkthroughTransition(WalkthroughState.Done),
             resume(
-                progress = WalkthroughState.Welcome.persistedValue,
-                intent = startFresh.intent,
+                progress = WalkthroughState.Style.persistedValue,
+                intent = finish.intent,
                 existingConfig = true,
             ),
         )
@@ -588,12 +595,23 @@ class DikcizWalkthroughMachineTest {
                 existingConfig = false,
             ),
         )
-        // Config the state implies is gone: restart the
-        // choice rather than finish over nothing.
+        // The steps expect no config yet: a kill resumes the
+        // same step.
         for (state in listOf(
-            WalkthroughState.Checklist,
+            WalkthroughState.HomeApp,
             WalkthroughState.Demo,
             WalkthroughState.Style,
+        )) {
+            assertEquals(
+                "$state",
+                WalkthroughTransition(state),
+                resume(persisted(state), existingConfig = false),
+            )
+        }
+        // A restored home that is gone: restart the choice
+        // rather than finish over nothing.
+        for (state in listOf(
+            WalkthroughState.Checklist,
         )) {
             assertEquals(
                 "$state",

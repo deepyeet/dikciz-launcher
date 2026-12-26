@@ -9,6 +9,8 @@ import android.os.Build
 import android.os.Environment
 import android.provider.Settings
 import org.fossify.home.R
+import org.fossify.home.dikciz.ui.UiButtonKind
+import org.fossify.home.dikciz.ui.UiPage
 
 /** What the first-run "use my folder" request came to. */
 internal enum class AdoptOutcome { Adopt, NotAllowed, NoFolder }
@@ -70,23 +72,30 @@ internal object DikcizFolderAdoption {
 }
 
 /** The adopt screen: why access is needed and which folder, before Android is asked. */
-internal fun DikcizHomeActivity.renderWalkthroughAdopt(state: WalkthroughState) {
+internal fun DikcizHomeActivity.renderWalkthroughAdopt(state: WalkthroughState): UiPage {
     val private = DikcizInstallState.storagePlace(this) == DikcizStoragePlace.Private
     val granted = DikcizInstallState.hasAllFilesAccess(this)
-    val buttons = mutableListOf<Pair<Int, () -> Unit>>()
-    buttons += (if (granted) R.string.dikciz_adopt_use else R.string.dikciz_adopt_allow) to {
-        if (private) startAdoption(state) else checkSharedFolder(state)
+    val back = { walkthroughEvent(state, WalkthroughEvent.AdoptDeniedOrInvalid) }
+    return showIntroScreen(
+        title = getString(R.string.dikciz_adopt_title),
+        onSkip = { walkthroughEvent(state, WalkthroughEvent.Skip) },
+        onBack = back,
+    ) {
+        sentence(getString(R.string.dikciz_adopt_body, DikcizFolderAdoption.folderPath()))
+        verb(if (granted) R.string.dikciz_adopt_use else R.string.dikciz_adopt_allow, UiButtonKind.Filled) {
+            if (private) startAdoption(state) else checkSharedFolder(state)
+        }
+        // The steps for a greyed-out switch open on this screen, not in a dialog over it.
+        if (!granted && DikcizIntroduction.adoptHelp) {
+            sentence(getString(R.string.dikciz_p4_restricted_body))
+            verb(R.string.dikciz_p4_restricted_open_app_info, UiButtonKind.Quiet) { openAppInfo() }
+        } else if (!granted) {
+            verb(R.string.dikciz_adopt_greyed, UiButtonKind.Text) {
+                DikcizIntroduction.adoptHelp = true
+                renderWalkthrough(state)
+            }
+        }
     }
-    if (!granted) buttons += R.string.dikciz_adopt_greyed to { showRestrictedSettingsHelp() }
-    buttons += R.string.dikciz_adopt_back to {
-        walkthroughEvent(state, WalkthroughEvent.AdoptDeniedOrInvalid)
-    }
-    buttons += R.string.dikciz_p4_walkthrough_skip to { walkthroughEvent(state, WalkthroughEvent.Skip) }
-    walkthroughDialog(
-        R.string.dikciz_adopt_title,
-        getString(R.string.dikciz_adopt_body, DikcizFolderAdoption.folderPath()),
-        buttons,
-    )
 }
 
 private fun DikcizHomeActivity.startAdoption(state: WalkthroughState) {

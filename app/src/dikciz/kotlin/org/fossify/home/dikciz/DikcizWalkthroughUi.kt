@@ -2,22 +2,41 @@ package org.fossify.home.dikciz
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.Dialog
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.text.Editable
 import android.text.InputType
-import android.widget.Button
+import android.text.TextWatcher
+import android.view.View
+import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
+import androidx.core.view.ViewCompat
+import java.lang.ref.WeakReference
 import java.util.concurrent.Executors
 import org.fossify.home.R
+import org.fossify.home.dikciz.ui.UiButton
+import org.fossify.home.dikciz.ui.UiButtonKind
+import org.fossify.home.dikciz.ui.UiField
+import org.fossify.home.dikciz.ui.UiMode
+import org.fossify.home.dikciz.ui.UiModeTiles
+import org.fossify.home.dikciz.ui.UiPage
+import org.fossify.home.dikciz.ui.UiRow
+import org.fossify.home.dikciz.ui.UiSize
+import org.fossify.home.dikciz.ui.UiStepDots
+import org.fossify.home.dikciz.ui.UiTheme
+import org.fossify.home.dikciz.ui.UiTypeRole
+import org.fossify.home.dikciz.ui.applyUiType
+import org.fossify.home.dikciz.ui.uiDp
 import org.json.JSONObject
 
 /**
@@ -29,16 +48,19 @@ import org.json.JSONObject
  * backup cannot resurrect it), existing config measured
  * before any load-or-create, and the home load deferred
  * until the walkthrough resolves — the starter is
- * written only on Start fresh / Skip, never before a
- * restore, and conditionally (create-if-absent) so it
+ * written only when the introduction ends, never before
+ * a restore, and conditionally (create-if-absent) so it
  * can never overwrite a restored or adopted home.
- * Existing users resolve to Done and never see this.
+ * Existing users resolve to Done and never see this
+ * unless they ask for "Introduction again".
  */
 internal object DikcizWalkthroughStore {
     private const val PREFS = "walkthrough"
     private const val KEY_PROGRESS = "progress"
     private const val KEY_INTENT = "intent"
     private const val KEY_ADOPT_REQUESTED = "adoptRequested"
+    private const val KEY_LOOK_MODE = "lookMode"
+    private const val KEY_LOOK_THEME = "lookTheme"
 
     fun progress(context: Context): String? =
         prefs(context).getString(KEY_PROGRESS, null)
@@ -64,11 +86,35 @@ internal object DikcizWalkthroughStore {
         context: Context,
         state: WalkthroughState,
     ) {
-        prefs(context).edit()
+        val previous = prefs(context).getString(KEY_PROGRESS, null)
+        val editor = prefs(context).edit()
             .putString(KEY_PROGRESS, state.persistedValue)
             .remove(KEY_INTENT)
             .remove(KEY_ADOPT_REQUESTED)
-            .commit()
+        if (state == WalkthroughState.Done) {
+            editor.remove(KEY_LOOK_MODE).remove(KEY_LOOK_THEME)
+            // Only an introduction that was really shown: an existing install records Done with nothing before it.
+            if (previous != null && previous != WalkthroughState.Done.persistedValue) {
+                DikcizHomeReminder.startClock(editor, DikcizHomeRole.isHeld(context))
+            }
+        }
+        editor.commit()
+    }
+
+    /** The Look step's choices, held here until the introduction writes the Home. */
+    fun lookMode(context: Context): UiMode? =
+        prefs(context).getString(KEY_LOOK_MODE, null)?.let(UiMode::fromPersistedValue)
+
+    fun lookTheme(context: Context): String? = prefs(context).getString(KEY_LOOK_THEME, null)
+
+    @SuppressLint("ApplySharedPref")
+    fun persistLookMode(context: Context, mode: UiMode) {
+        prefs(context).edit().putString(KEY_LOOK_MODE, mode.persistedValue).commit()
+    }
+
+    @SuppressLint("ApplySharedPref")
+    fun persistLookTheme(context: Context, themeID: String) {
+        prefs(context).edit().putString(KEY_LOOK_THEME, themeID).commit()
     }
 
     /** Set while the owner is in Android's file access screen for adopting a folder. */
@@ -79,6 +125,8 @@ internal object DikcizWalkthroughStore {
     fun persistAdoptRequested(context: Context, requested: Boolean) {
         prefs(context).edit().putBoolean(KEY_ADOPT_REQUESTED, requested).commit()
     }
+
+    fun preferences(context: Context): SharedPreferences = prefs(context)
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -162,6 +210,59 @@ private val walkthroughWorker =
         }
     }
 
+/** What the introduction keeps in memory only. */
+internal object DikcizIntroduction {
+    /** The answers from Android that belong to the introduction. */
+    val REQUEST_CODES = setOf(DikcizWalkthroughRestore.PICK_REQUEST_CODE, DikcizHomeRole.REQUEST_CODE)
+
+    /** The page of "Introduction again" while it shows. The replay records nothing. */
+    var replayPage: WeakReference<Dialog>? = null
+
+    /** What was typed into the search step, kept when the screen is drawn again. */
+    var searchDraft = ""
+
+    /** Android came back from the Home app question without making Frecency the Home app. */
+    var homeRefused = false
+
+    /** The adopt screen shows the steps for a greyed-out switch. */
+    var adoptHelp = false
+
+    fun reset() {
+        replayPage = null
+        searchDraft = ""
+        homeRefused = false
+        adoptHelp = false
+    }
+}
+
+/** Back from a step that asked Android for something: the Home app question or the file picker. */
+internal fun DikcizHomeActivity.onIntroductionResult(requestCode: Int, resultCode: Int, data: Intent?) {
+    when (requestCode) {
+        DikcizWalkthroughRestore.PICK_REQUEST_CODE -> onRestoreFilePicked(resultCode, data)
+        DikcizHomeRole.REQUEST_CODE -> onHomeRoleAnswered()
+    }
+}
+
+private fun DikcizHomeActivity.onHomeRoleAnswered() {
+    // What Android now says, not the result code, which differs between phones.
+    val held = DikcizHomeRole.isHeld(this)
+    DikcizIntroduction.homeRefused = !held
+    val step = WalkthroughState.HomeApp
+    when {
+        DikcizIntroduction.replayPage?.get()?.isShowing == true ->
+            if (held) replayEvent(step, WalkthroughEvent.HomeAppDone) else renderWalkthrough(step, replay = true)
+        homeConfiguration == null && DikcizWalkthroughStore.progress(this) == step.persistedValue ->
+            if (held) walkthroughEvent(step, WalkthroughEvent.HomeAppDone) else renderWalkthrough(step)
+        !held -> DikcizMessages.show(this, R.string.dikciz_intro_home_refused, long = true)
+    }
+}
+
+/** Back on Home: finish a pending adoption, else offer the Home app card when it is due. */
+internal fun DikcizHomeActivity.onHomeResumed() {
+    if (resolvePendingAdopt()) return
+    mainHandler.post { if (!isFinishing && !isDestroyed && isActivityResumed) showHomeAppNoticeIfDue() }
+}
+
 /**
  * True when the introduction is showing and the caller
  * must defer the home load. Completion recreates the
@@ -231,7 +332,7 @@ private fun DikcizHomeActivity.applyWalkthroughTransition(
         // swallowing it; Done -> recreate -> load-or-create
         // still seeds, so progress may advance.
         runCatching {
-            homeConfigStore.writeFreshStarterIfAbsent()
+            homeConfigStore.writeFreshStarterIfAbsent { withChosenLook(it) }
         }.onFailure {
             DikcizMessages.show(this, R.string.dikciz_p4_walkthrough_starter_failed, long = true)
         }
@@ -245,190 +346,396 @@ private fun DikcizHomeActivity.applyWalkthroughTransition(
     }
 }
 
-internal fun DikcizHomeActivity.walkthroughDialog(
-    title: Int,
-    body: String,
-    buttons: List<Pair<Int, () -> Unit>>,
-    extra: (LinearLayout) -> Unit = {},
-): List<Button> {
-    val created = mutableListOf<Button>()
-    val form = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        val padding = densityPixels(16)
-        setPadding(padding, padding, padding, padding)
-        addView(TextView(this@walkthroughDialog).apply {
-            text = body
-            contentDescription = body
-        })
-        extra(this)
-        for ((label, action) in buttons) {
-            val button = Button(this@walkthroughDialog).apply {
-                text = getString(label)
-                contentDescription = text
-                isAllCaps = false
-                setOnClickListener { action() }
-            }
-            created += button
-            addView(button)
-        }
-    }
-    val dialog = DikcizDialogs.builder(this)
-        .setTitle(title)
-        .setView(ScrollView(this).apply { addView(form) })
-        .setCancelable(false)
-        .create()
+/** "Introduction again": the same screens over a Home that stays as it is. Nothing is recorded. */
+internal fun DikcizHomeActivity.showIntroductionAgain() {
+    DikcizIntroduction.reset()
+    renderWalkthrough(WalkthroughState.Welcome, replay = true)
+}
+
+private fun DikcizHomeActivity.replayEvent(state: WalkthroughState, event: WalkthroughEvent) {
+    // An existing configuration, so the machine writes nothing; progress is not persisted either.
+    val next = DikcizWalkthroughMachine.transition(
+        state, event, walkthroughContext().copy(existingConfig = true),
+    ).next
+    if (next == WalkthroughState.Done) closeIntroductionAgain() else renderWalkthrough(next, replay = true)
+}
+
+private fun DikcizHomeActivity.closeIntroductionAgain() {
+    DikcizIntroduction.reset()
     activeDialog?.dismiss()
-    activeDialog = dialog
-    dialog.show()
-    return created
+    activeDialog = null
+}
+
+/** The body of one introduction screen: sentences and fields, then the verbs at the bottom. */
+internal class IntroScreen(private val context: Context, private val body: LinearLayout) {
+    val verbs = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        val side = uiDp(UiSize.SCREEN_MARGIN_DP)
+        setPadding(side, uiDp(UiSize.spacingDp[3]), side, uiDp(UiSize.spacingDp[3]))
+    }
+
+    fun sentence(sentence: CharSequence): TextView = TextView(context).apply {
+        text = sentence
+        applyUiType(UiTypeRole.Row, color = UiTheme.current.onSurface)
+        maxLines = Int.MAX_VALUE
+        ellipsize = null
+        add(this)
+    }
+
+    /** [inset] false for kit rows, which bring their own margin. */
+    fun add(view: View, inset: Boolean = true) {
+        val side = if (inset) context.uiDp(UiSize.SCREEN_MARGIN_DP) else 0
+        body.addView(
+            view,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply {
+                    marginStart = side
+                    marginEnd = side
+                    topMargin = context.uiDp(UiSize.spacingDp[2])
+                },
+        )
+    }
+
+    fun verb(label: Int, kind: UiButtonKind, action: () -> Unit): UiButton {
+        val button = UiButton.create(context, context.getString(label), kind, onClick = action)
+        verbs.addView(
+            button,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = context.uiDp(UiSize.spacingDp[1]) },
+        )
+        return button
+    }
+}
+
+/**
+ * One full introduction screen from the kit: Back, step dots and Skip on top, then the title and [build]'s body, with
+ * its verbs at the bottom. A null [onBack] is the first screen: no arrow, and system Back stays on it.
+ */
+internal fun DikcizHomeActivity.showIntroScreen(
+    title: CharSequence,
+    onSkip: () -> Unit,
+    onBack: (() -> Unit)?,
+    step: Pair<Int, Int>? = null,
+    build: IntroScreen.() -> Unit,
+): UiPage {
+    val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    val screen = IntroScreen(this, body)
+    screen.add(
+        TextView(this).apply {
+            text = title
+            applyUiType(UiTypeRole.Title, color = UiTheme.current.onSurface)
+            maxLines = Int.MAX_VALUE
+            ellipsize = null
+            ViewCompat.setAccessibilityHeading(this, true)
+        },
+    )
+    screen.build()
+    val column = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        addView(screen.verbs)
+    }
+    val dots = if (step == null) {
+        View(this)
+    } else {
+        UiStepDots(this).configure(
+            step.first,
+            step.second,
+            getString(R.string.dikciz_intro_step, step.first + 1, step.second),
+        )
+    }
+    val page = UiPage(
+        context = this,
+        title = title,
+        content = column,
+        backLabel = getString(R.string.dikciz_settings_back),
+        closeLabel = getString(R.string.dikciz_p4_walkthrough_skip),
+        headerCenter = dots,
+        closeText = true,
+    )
+    page.scrollView.isFillViewport = true
+    page.closeButton.setOnClickListener { onSkip() }
+    page.backButton.visibility = if (onBack == null) View.INVISIBLE else View.VISIBLE
+    page.onBack = onBack ?: {}
+    activeDialog?.dismiss()
+    activeDialog = page
+    page.show()
+    return page
+}
+
+/** Position among the main steps; the restore and adopt side screens have no dots. */
+private fun DikcizHomeActivity.introStep(state: WalkthroughState): Pair<Int, Int>? {
+    val steps = listOfNotNull(
+        WalkthroughState.Welcome,
+        WalkthroughState.HomeApp,
+        WalkthroughState.Demo.takeIf {
+            launchableApps().size >= DikcizWalkthroughMachine.MINIMUM_APPS_FOR_DEMO
+        },
+        WalkthroughState.Style,
+    )
+    val index = steps.indexOf(state)
+    return if (index < 0) null else index to steps.size
+}
+
+/** The fresh starter, or during a replay the owner's own configuration. */
+private fun DikcizHomeActivity.introConfiguration(replay: Boolean): HomeConfiguration =
+    homeConfiguration?.takeIf { replay }
+        ?: withChosenLook(homeConfigStore.loadFreshStarterConfiguration())
+
+/** Adds the Look step's choices to a configuration that is about to be written for the first time. */
+private fun DikcizHomeActivity.withChosenLook(configuration: HomeConfiguration): HomeConfiguration {
+    val themeID = DikcizWalkthroughStore.lookTheme(this)
+    val theme = themeID?.let { id ->
+        runCatching { dikcizThemeStore.loadCatalog().themes.firstOrNull { it.id == id } }.getOrNull()
+    }
+    val themed = theme?.let { configuration.applyTheme(it) } ?: configuration
+    val mode = DikcizWalkthroughStore.lookMode(this) ?: return themed
+    return themed.copy(appearance = themed.appearance.copy(mode = mode))
+}
+
+/** Screens shown before any Home exists draw with the look chosen so far, System until then. */
+private fun DikcizHomeActivity.installIntroTheme() {
+    runCatching {
+        val preview = introConfiguration(replay = false)
+        activeTheme = resolveActiveTheme(preview)
+        installUiTheme(preview)
+    }
 }
 
 internal fun DikcizHomeActivity.renderWalkthrough(
     state: WalkthroughState,
+    replay: Boolean = false,
 ) {
-    when (state) {
-        WalkthroughState.Welcome -> walkthroughDialog(
-            R.string.dikciz_p4_walkthrough_welcome_title,
-            getString(R.string.dikciz_p4_walkthrough_welcome_body),
-            listOf(
-                R.string.dikciz_p4_walkthrough_start_fresh to {
-                    walkthroughEvent(
-                        state, WalkthroughEvent.StartFresh,
-                    )
-                },
-                R.string.dikciz_p4_walkthrough_restore to {
-                    walkthroughEvent(
-                        state, WalkthroughEvent.RestoreBackup,
-                    )
-                },
-                R.string.dikciz_p4_walkthrough_adopt to {
-                    walkthroughEvent(
-                        state, WalkthroughEvent.AdoptFolder,
-                    )
-                },
-                R.string.dikciz_p4_walkthrough_skip to {
-                    walkthroughEvent(state, WalkthroughEvent.Skip)
-                },
-            ),
-        )
-        WalkthroughState.Restore -> renderWalkthroughRestore(state)
-        WalkthroughState.Checklist -> walkthroughDialog(
-            R.string.dikciz_p4_walkthrough_checklist_title,
-            getString(
-                R.string.dikciz_p4_walkthrough_checklist_body,
-            ),
-            listOf(
-                R.string.dikciz_p4_walkthrough_checklist_done to {
-                    walkthroughEvent(
-                        state, WalkthroughEvent.ChecklistDone,
-                    )
-                },
-                R.string.dikciz_p4_walkthrough_skip to {
-                    walkthroughEvent(state, WalkthroughEvent.Skip)
-                },
-            ),
-        )
-        WalkthroughState.Adopt -> renderWalkthroughAdopt(state)
-        WalkthroughState.Demo -> {
-            val demoApp = launchableApps()
-                .firstOrNull { it.label.length >= 4 }
-            val label = demoApp?.label ?: "Settings"
-            val typo = label.drop(1).lowercase()
-            walkthroughDialog(
-                R.string.dikciz_p4_walkthrough_demo_title,
-                getString(
-                    R.string.dikciz_p4_walkthrough_demo_body,
-                    label, typo,
-                ),
-                listOf(
-                    R.string.dikciz_p4_walkthrough_continue to {
-                        walkthroughEvent(
-                            state, WalkthroughEvent.DemoDone,
-                        )
-                    },
-                    R.string.dikciz_p4_walkthrough_skip to {
-                        walkthroughEvent(
-                            state, WalkthroughEvent.Skip,
-                        )
-                    },
-                ),
-            )
-        }
-        WalkthroughState.Style -> walkthroughDialog(
-            R.string.dikciz_p4_walkthrough_style_title,
-            getString(R.string.dikciz_p4_walkthrough_style_body),
-            listOf(
-                R.string.dikciz_p4_walkthrough_style_theme to {
-                    // Starter already written; theme applies
-                    // to it and survives completion. B3: the
-                    // picker must return here on every exit
-                    // (apply, Close, Back) — loading the
-                    // config disables maybeShowWalkthrough,
-                    // so without this the walkthrough was
-                    // abandoned over an unloaded home until
-                    // the next cold start. Once-guard: apply
-                    // and Back both dismiss and pop.
-                    homeConfiguration = runCatching {
-                        homeConfigStore.loadOrCreate()
-                    }.getOrNull() ?: homeConfiguration
-                    var returned = false
-                    fun returnToStyle() {
-                        if (returned || isFinishing ||
-                            isDestroyed
-                        ) {
-                            return
-                        }
-                        returned = true
-                        renderWalkthrough(state)
-                    }
-                    showThemePicker(
-                        settingsBack = SettingsBack.To {
-                            returnToStyle()
-                        },
-                        onDismiss = {
-                            mainHandler.post {
-                                if (activeDialog == null) {
-                                    returnToStyle()
-                                }
-                            }
-                        },
-                    )
-                },
-                R.string.dikciz_p4_walkthrough_style_usage to {
-                    runCatching {
-                        startActivity(
-                            Intent(
-                                Settings
-                                    .ACTION_USAGE_ACCESS_SETTINGS,
-                            ),
-                        )
-                    }
-                },
-                R.string.dikciz_p4_restricted_button to {
-                    showRestrictedSettingsHelp()
-                },
-                R.string.dikciz_p4_walkthrough_done to {
-                    walkthroughEvent(
-                        state, WalkthroughEvent.StyleDone,
-                    )
-                },
-                R.string.dikciz_p4_walkthrough_skip to {
-                    walkthroughEvent(state, WalkthroughEvent.Skip)
-                },
-            ),
-        )
-        WalkthroughState.Done -> Unit
+    if (!replay && homeConfiguration == null) installIntroTheme()
+    val go: (WalkthroughEvent) -> Unit = { event ->
+        if (replay) replayEvent(state, event) else walkthroughEvent(state, event)
     }
+    val page = when (state) {
+        WalkthroughState.Welcome -> renderWalkthroughWelcome(replay, go)
+        WalkthroughState.Restore -> renderWalkthroughRestore(state)
+        WalkthroughState.Checklist -> showIntroScreen(
+            title = getString(R.string.dikciz_p4_walkthrough_checklist_title),
+            onSkip = { go(WalkthroughEvent.Skip) },
+            // The restored Home is written: there is no step to go back to.
+            onBack = { go(WalkthroughEvent.ChecklistDone) },
+        ) {
+            sentence(getString(R.string.dikciz_p4_walkthrough_checklist_body))
+            verb(R.string.dikciz_p4_walkthrough_checklist_done, UiButtonKind.Filled) {
+                go(WalkthroughEvent.ChecklistDone)
+            }
+        }
+        WalkthroughState.Adopt -> renderWalkthroughAdopt(state)
+        WalkthroughState.HomeApp -> renderWalkthroughHomeApp(go)
+        WalkthroughState.Demo -> renderWalkthroughSearch(go)
+        WalkthroughState.Style -> renderWalkthroughLook(replay, go)
+        WalkthroughState.Done -> null
+    }
+    if (replay && page != null) DikcizIntroduction.replayPage = WeakReference(page)
+}
+
+private fun DikcizHomeActivity.renderWalkthroughWelcome(
+    replay: Boolean,
+    go: (WalkthroughEvent) -> Unit,
+) = showIntroScreen(
+    title = getString(R.string.dikciz_p4_walkthrough_welcome_title),
+    onSkip = { go(WalkthroughEvent.Skip) },
+    onBack = if (replay) ({ closeIntroductionAgain() }) else null,
+    step = introStep(WalkthroughState.Welcome),
+) {
+    sentence(getString(R.string.dikciz_p4_walkthrough_welcome_body))
+    verb(R.string.dikciz_p4_walkthrough_start_fresh, UiButtonKind.Filled) {
+        go(WalkthroughEvent.StartFresh)
+    }.minHeight = uiDp(UiSize.ICON_LARGE_DP)
+    // A replay leaves the Home alone: restoring is under Backup, and there is no folder to take over.
+    if (!replay) {
+        verb(R.string.dikciz_p4_walkthrough_restore, UiButtonKind.Quiet) {
+            go(WalkthroughEvent.RestoreBackup)
+        }
+        verb(R.string.dikciz_p4_walkthrough_adopt, UiButtonKind.Text) {
+            DikcizIntroduction.adoptHelp = false
+            go(WalkthroughEvent.AdoptFolder)
+        }
+    }
+}
+
+private fun DikcizHomeActivity.renderWalkthroughHomeApp(go: (WalkthroughEvent) -> Unit): UiPage {
+    val held = DikcizHomeRole.isHeld(this)
+    val noSetting = { DikcizMessages.show(this, R.string.dikciz_intro_home_no_setting, long = true) }
+    return showIntroScreen(
+        title = getString(R.string.dikciz_intro_home_title),
+        onSkip = { go(WalkthroughEvent.Skip) },
+        onBack = { go(WalkthroughEvent.Back) },
+        step = introStep(WalkthroughState.HomeApp),
+    ) {
+        if (held) {
+            sentence(getString(R.string.dikciz_intro_home_held))
+            verb(R.string.dikciz_intro_next, UiButtonKind.Filled) { go(WalkthroughEvent.HomeAppDone) }
+        } else {
+            sentence(getString(R.string.dikciz_intro_home_body))
+            if (DikcizIntroduction.homeRefused) sentence(getString(R.string.dikciz_intro_home_refused))
+            verb(R.string.dikciz_intro_home_choose, UiButtonKind.Filled) {
+                if (!DikcizHomeRole.request(this@renderWalkthroughHomeApp)) noSetting()
+            }
+            if (DikcizIntroduction.homeRefused) {
+                verb(R.string.dikciz_intro_home_settings, UiButtonKind.Quiet) {
+                    if (!DikcizHomeRole.openSettings(this@renderWalkthroughHomeApp)) noSetting()
+                }
+            }
+            verb(R.string.dikciz_intro_home_later, UiButtonKind.Text) { go(WalkthroughEvent.HomeAppDone) }
+        }
+    }
+}
+
+private fun DikcizHomeActivity.renderWalkthroughSearch(go: (WalkthroughEvent) -> Unit): UiPage? {
+    val apps = launchableApps()
+    val demo = DikcizTrySearch.pick(apps)
+        ?.takeIf { apps.size >= DikcizWalkthroughMachine.MINIMUM_APPS_FOR_DEMO }
+    if (demo == null) {
+        // Apps were removed since the step was chosen.
+        go(WalkthroughEvent.DemoDone)
+        return null
+    }
+    return showIntroScreen(
+        title = getString(R.string.dikciz_p4_walkthrough_demo_title),
+        onSkip = { go(WalkthroughEvent.Skip) },
+        onBack = { go(WalkthroughEvent.Back) },
+        step = introStep(WalkthroughState.Demo),
+    ) {
+        sentence(getString(R.string.dikciz_p4_walkthrough_demo_body, demo.typed))
+        val field = UiField(this@renderWalkthroughSearch).configure(
+            label = getString(R.string.dikciz_p4_top_search_hint),
+            value = DikcizIntroduction.searchDraft,
+        )
+        val results = LinearLayout(this@renderWalkthroughSearch).apply {
+            orientation = LinearLayout.VERTICAL
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        fun show(query: String) {
+            DikcizIntroduction.searchDraft = query
+            results.removeAllViews()
+            for (app in DikcizTrySearch.matches(apps, query)) {
+                results.addView(introAppRow(app))
+            }
+        }
+        field.input.addTextChangedListener(
+            object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                override fun afterTextChanged(s: Editable?) = show(s?.toString().orEmpty())
+            },
+        )
+        show(DikcizIntroduction.searchDraft)
+        add(field)
+        add(results, inset = false)
+        verb(R.string.dikciz_intro_next, UiButtonKind.Filled) { go(WalkthroughEvent.DemoDone) }
+    }
+}
+
+/** A found app, shown only: opening it would leave the introduction. */
+private fun DikcizHomeActivity.introAppRow(app: DikcizLaunchableApp): UiRow =
+    UiRow(this).configure(
+        title = app.label,
+        iconDrawable = appIconCache.icon(app.component, uiDp(UiSize.ICON_LIST_DP)),
+        iconSizeDp = UiSize.ICON_LIST_DP,
+    ).apply { isClickable = false }
+
+private fun DikcizHomeActivity.renderWalkthroughLook(
+    replay: Boolean,
+    go: (WalkthroughEvent) -> Unit,
+): UiPage {
+    val configuration = introConfiguration(replay)
+    val marked = configuration.appearance.mode
+        ?: if (configuration.selectedThemeID == null) {
+            UiMode.System
+        } else {
+            UiTheme.markedMode(null, UiTheme.current.dark)
+        }
+    return showIntroScreen(
+        title = getString(R.string.dikciz_p4_walkthrough_style_title),
+        onSkip = { go(WalkthroughEvent.Skip) },
+        onBack = { go(WalkthroughEvent.Back) },
+        step = introStep(WalkthroughState.Style),
+    ) {
+        sentence(getString(R.string.dikciz_p4_walkthrough_style_body))
+        add(
+            UiModeTiles(this@renderWalkthroughLook).configure(
+                options = listOf(
+                    UiMode.System to getString(R.string.dikciz_settings_appearance_mode_system),
+                    UiMode.Light to getString(R.string.dikciz_settings_appearance_mode_light),
+                    UiMode.Dark to getString(R.string.dikciz_settings_appearance_mode_dark),
+                ),
+                selected = marked,
+            ) { mode ->
+                // Choosing what is already chosen writes nothing.
+                if (mode != marked) chooseIntroMode(mode, replay)
+            },
+        )
+        verb(R.string.dikciz_intro_more_themes, UiButtonKind.Quiet) { renderIntroThemes(replay, go) }
+        verb(R.string.dikciz_p4_walkthrough_done, UiButtonKind.Filled) { go(WalkthroughEvent.StyleDone) }
+    }
+}
+
+private fun DikcizHomeActivity.chooseIntroMode(mode: UiMode, replay: Boolean) {
+    if (replay) {
+        updateConfiguration { it.copy(appearance = it.appearance.copy(mode = mode)) }
+    } else {
+        DikcizWalkthroughStore.persistLookMode(this, mode)
+    }
+    renderWalkthrough(WalkthroughState.Style, replay)
+}
+
+/** "More themes": the settings theme list as a page of the introduction. Every way out returns to Look. */
+private fun DikcizHomeActivity.renderIntroThemes(replay: Boolean, go: (WalkthroughEvent) -> Unit) {
+    val returnToStyle = { renderWalkthrough(WalkthroughState.Style, replay) }
+    val configuration = introConfiguration(replay)
+    val catalog = try {
+        dikcizThemeStore.loadCatalog()
+    } catch (exception: HomeConfigException) {
+        dikcizLogger.error(
+            DikcizHomeActivity.EVENT_THEME_CATALOGUE_LOAD_FAILED,
+            mapOf(DikcizHomeActivity.FIELD_ERROR_CLASS to exception::class.java.simpleName),
+        )
+        DikcizMessages.show(this, R.string.dikciz_theme_catalogue_unavailable, long = true)
+        return
+    }
+    val page = showIntroScreen(
+        title = getString(R.string.dikciz_theme_picker_title),
+        onSkip = { go(WalkthroughEvent.Skip) },
+        onBack = returnToStyle,
+    ) {
+        add(
+            buildThemeSheetContent(
+                context = this@renderIntroThemes,
+                themes = catalog.themes,
+                rejectedThemes = catalog.rejectedThemes,
+                selectedId = configuration.selectedThemeID,
+                paletteForTheme = { theme -> resolvePreviewPalette(theme, configuration) },
+                onPreview = {},
+                onUse = { theme ->
+                    if (replay) {
+                        updateConfiguration { it.applyTheme(theme) }
+                    } else {
+                        DikcizWalkthroughStore.persistLookTheme(this@renderIntroThemes, theme.id)
+                    }
+                    returnToStyle()
+                },
+                onCancel = returnToStyle,
+            ),
+            inset = false,
+        )
+    }
+    if (replay) DikcizIntroduction.replayPage = WeakReference(page)
 }
 
 private fun DikcizHomeActivity.renderWalkthroughRestore(
     state: WalkthroughState,
-) {
+): UiPage {
     lateinit var chosen: TextView
     lateinit var passwordInput: EditText
     lateinit var status: TextView
-    var buttons: List<Button> = emptyList()
+    var buttons: List<UiButton> = emptyList()
     fun setBusy(busy: Boolean, waiting: Boolean = false) {
+        // Back and Skip stay usable: tapped mid-restore they wait for it to settle.
         buttons.forEach { it.isEnabled = !busy }
         passwordInput.isEnabled = !busy
         status.text = when {
@@ -496,18 +803,37 @@ private fun DikcizHomeActivity.renderWalkthroughRestore(
             setBusy(busy = true, waiting = true)
         }
     }
-    buttons = walkthroughDialog(
-        R.string.dikciz_p4_walkthrough_restore_title,
-        getString(R.string.dikciz_restore_body),
-        listOf(
-            R.string.dikciz_restore_choose to {
+    val page = showIntroScreen(
+        title = getString(R.string.dikciz_p4_walkthrough_restore_title),
+        onSkip = { requestExit(WalkthroughRestoreExit.Skip) },
+        onBack = { requestExit(WalkthroughRestoreExit.Cancel) },
+    ) {
+        sentence(getString(R.string.dikciz_restore_body))
+        chosen = sentence(
+            DikcizWalkthroughRestore.picked
+                ?.let { getString(R.string.dikciz_restore_chosen, displayName(it)) }
+                ?: getString(R.string.dikciz_restore_none),
+        )
+        val passphrase = UiField(this@renderWalkthroughRestore).configure(
+            label = getString(R.string.dikciz_walkthrough_passphrase_hint),
+            value = DikcizWalkthroughRestore.passphraseDraft,
+            inputType = InputType.TYPE_CLASS_TEXT or
+                InputType.TYPE_TEXT_VARIATION_PASSWORD,
+        )
+        passwordInput = passphrase.input
+        add(passphrase)
+        status = sentence("")
+        buttons = listOf(
+            verb(R.string.dikciz_restore_choose, UiButtonKind.Quiet) {
                 DikcizWalkthroughRestore.passphraseDraft = passwordInput.text.toString()
                 chooseRestoreFile()
             },
-            R.string.dikciz_p4_walkthrough_restore_pick to {
+            verb(R.string.dikciz_p4_walkthrough_restore_pick, UiButtonKind.Filled) {
                 val source = DikcizWalkthroughRestore.picked
                 if (source == null) {
-                    DikcizMessages.show(this, R.string.dikciz_restore_pick_first, long = true)
+                    DikcizMessages.show(
+                        this@renderWalkthroughRestore, R.string.dikciz_restore_pick_first, long = true,
+                    )
                 } else {
                     startWalkthroughRestore(source, passwordInput.text.toString()) { started ->
                         if (started) setBusy(busy = true)
@@ -516,36 +842,13 @@ private fun DikcizHomeActivity.renderWalkthroughRestore(
                     passwordInput.text.clear()
                 }
             },
-            R.string.dikciz_dialog_cancel to {
-                requestExit(WalkthroughRestoreExit.Cancel)
-            },
-            R.string.dikciz_p4_walkthrough_skip to {
-                requestExit(WalkthroughRestoreExit.Skip)
-            },
-        ),
-    ) { form ->
-        chosen = TextView(this).apply {
-            text = DikcizWalkthroughRestore.picked
-                ?.let { getString(R.string.dikciz_restore_chosen, displayName(it)) }
-                ?: getString(R.string.dikciz_restore_none)
-            contentDescription = text
-        }
-        passwordInput = EditText(this).apply {
-            hint = getString(R.string.dikciz_walkthrough_passphrase_hint)
-            contentDescription = hint
-            inputType = InputType.TYPE_CLASS_TEXT or
-                InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setText(DikcizWalkthroughRestore.passphraseDraft)
-        }
-        status = TextView(this)
-        form.addView(chosen)
-        form.addView(passwordInput)
-        form.addView(status)
+        )
     }
     // Recreated mid-flight: stay busy until settle.
     if (DikcizWalkthroughRestore.gate.inFlight) {
         setBusy(busy = true)
     }
+    return page
 }
 
 // detekt: UI boundary - any restore failure returns to Welcome with a toast, nothing written by this screen
@@ -633,18 +936,20 @@ internal fun DikcizHomeActivity.showRestrictedSettingsHelp() {
         .setMessage(R.string.dikciz_p4_restricted_body)
         .setPositiveButton(
             R.string.dikciz_p4_restricted_open_app_info,
-        ) { _, _ ->
-            runCatching {
-                startActivity(
-                    Intent(
-                        Settings
-                            .ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.parse("package:$packageName"),
-                    ),
-                )
-            }
-        }
+        ) { _, _ -> openAppInfo() }
         .setNegativeButton(R.string.dikciz_dialog_cancel, null)
         .create()
     dialog.show()
+}
+
+internal fun DikcizHomeActivity.openAppInfo() {
+    runCatching {
+        startActivity(
+            Intent(
+                Settings
+                    .ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:$packageName"),
+            ),
+        )
+    }
 }

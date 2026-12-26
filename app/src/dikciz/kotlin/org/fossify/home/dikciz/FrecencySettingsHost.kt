@@ -1635,6 +1635,7 @@ internal class FrecencySettingsHost(
             "settings:item:undo" -> confirmUndo()
             "settings:item:reset-learned" -> confirmResetLearned()
             "settings:item:signing-cert" -> copySigningCert()
+            "settings:item:introduction" -> activity.showIntroductionAgain()
             "settings:item:privacy" -> showTextDialog(
                 R.string.dikciz_settings_privacy,
                 activity.getString(R.string.dikciz_settings_privacy_body),

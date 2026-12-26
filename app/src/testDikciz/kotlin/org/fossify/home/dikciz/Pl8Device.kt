@@ -2,6 +2,7 @@ package org.fossify.home.dikciz
 
 import android.app.AppOpsManager
 import android.app.Application
+import android.content.Intent
 import android.os.Environment
 import android.os.Looper
 import android.os.Process
@@ -80,11 +81,11 @@ internal class Pl8Device {
         return sharedConfig.readBytes()
     }
 
-    fun relaunch(): DikcizHomeActivity {
+    fun relaunch(intent: Intent? = null): DikcizHomeActivity {
         forgetProcess()
         record()
         // The whole launch, so what decides what shows (onStart, onResume) runs as it does on a phone.
-        val controller = Robolectric.buildActivity(DikcizHomeActivity::class.java)
+        val controller = Robolectric.buildActivity(DikcizHomeActivity::class.java, intent)
         activities.add(controller)
         controller.create().start().resume().visible()
         idle()
@@ -105,6 +106,7 @@ internal class Pl8Device {
         DikcizWalkthroughRestore.picked = null
         DikcizWalkthroughRestore.passphraseDraft = ""
         DikcizWalkthroughRestore.onSettled = null
+        DikcizIntroduction.reset()
         DikcizBackupRestore.crashHook = null
         DikcizControlPlaneService.clearStopOptOut()
         DikcizControlPlaneRuntime.forgetProcessForTest()

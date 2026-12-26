@@ -28,10 +28,12 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
+import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSystemClock
 
 /** PL-8 8.1 (where a new or existing install keeps its Home) and 8.2 (the Power mode switch). */
 @RunWith(RobolectricTestRunner::class)
+@Config(shadows = [Pl8QuietFileObserver::class])
 class Pl8FirstRunTest {
     @get:Rule
     val temporary = TemporaryFolder()

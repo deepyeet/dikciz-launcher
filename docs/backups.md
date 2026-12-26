@@ -10,7 +10,7 @@ parent: "Operations"
 
 Open **Frecency settings**, **Backup and restore**. Enter a passphrase of at least 12 characters and create a backup. Archives are stored in the `backups` folder of your home with the .dikciz-backup extension. For an install that uses shared storage that is `/sdcard/Frecency/backups`; copy an archive somewhere safe with the ordinary file tools. A new install keeps its home in private app storage, where other apps cannot reach those archives.
 
-On a new install, **Restore a backup** on the welcome screen opens Android's file picker, so no file access is needed. Choose the archive and enter its passphrase. Cancelling writes nothing.
+On a new install, **Restore a backup** on the welcome screen opens Android's file picker, so no file access is needed. Choose the archive and enter its passphrase. Going back writes nothing.
 
 ## What is included
 

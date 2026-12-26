@@ -21,6 +21,11 @@ package org.fossify.home.dikciz
  * 4. persist [WalkthroughTransition.next] as progress and
  *    clear the intent;
  * 5. render the next state.
+ * The order is Welcome, Home app, Try the search, Look.
+ * No configuration is written until the introduction ends,
+ * so Back is free on every step and a step's choices are
+ * held privately until that one write.
+ *
  * Persisting intent before the starter write, and making
  * that write conditional, is what makes every kill window
  * replay-safe: resume re-applies a pending starter write
@@ -49,6 +54,7 @@ internal enum class WalkthroughState {
     Restore,
     Checklist,
     Adopt,
+    HomeApp,
     Demo,
     Style,
     Done,
@@ -61,6 +67,7 @@ internal enum class WalkthroughState {
             Restore -> "restore"
             Checklist -> "checklist"
             Adopt -> "adopt"
+            HomeApp -> "home-app"
             Demo -> "demo"
             Style -> "style"
             Done -> "done"
@@ -112,8 +119,13 @@ internal enum class WalkthroughEvent {
     /** Folder denied, or granted but not valid to adopt. */
     AdoptDeniedOrInvalid,
 
+    /** The Home app step is answered: set, or later. */
+    HomeAppDone,
     DemoDone,
     StyleDone,
+
+    /** One step back on the Home app, search and Look steps. */
+    Back,
 
     /** Skip the introduction from wherever it stands. */
     Skip,
@@ -160,7 +172,7 @@ internal enum class WalkthroughEffect {
  * Facts the caller measures; the machine only decides.
  * [installedAppCount] gates the typo demo (§9.4: fewer
  * than [DikcizWalkthroughMachine.MINIMUM_APPS_FOR_DEMO]
- * installed apps, the demo is skipped). The caller must
+ * installed apps, the search step is omitted). The caller must
  * also have a really-installed app to demo with; if that
  * app disappears while [WalkthroughState.Demo] is showing,
  * DemoDone and Skip both leave the state, so no extra
@@ -240,17 +252,8 @@ internal object DikcizWalkthroughMachine {
     ): WalkthroughTransition {
         val result = when (state) {
             WalkthroughState.Welcome -> when (event) {
-                WalkthroughEvent.StartFresh -> WalkthroughTransition(
-                    next = if (
-                        context.installedAppCount >=
-                        MINIMUM_APPS_FOR_DEMO
-                    ) {
-                        WalkthroughState.Demo
-                    } else {
-                        WalkthroughState.Style
-                    },
-                    effects = listOf(WalkthroughEffect.WriteStarter),
-                )
+                WalkthroughEvent.StartFresh ->
+                    WalkthroughTransition(WalkthroughState.HomeApp)
                 WalkthroughEvent.RestoreBackup ->
                     WalkthroughTransition(WalkthroughState.Restore)
                 WalkthroughEvent.AdoptFolder ->
@@ -300,19 +303,33 @@ internal object DikcizWalkthroughMachine {
                 )
                 else -> stay(state)
             }
+            WalkthroughState.HomeApp -> when (event) {
+                WalkthroughEvent.HomeAppDone ->
+                    WalkthroughTransition(searchOrLook(context))
+                WalkthroughEvent.Back ->
+                    WalkthroughTransition(WalkthroughState.Welcome)
+                WalkthroughEvent.Skip -> doneWithStarter()
+                else -> stay(state)
+            }
             WalkthroughState.Demo -> when (event) {
                 WalkthroughEvent.DemoDone ->
                     WalkthroughTransition(WalkthroughState.Style)
-                // Starter was written on Start fresh; Skip
-                // from here finishes without writing again.
-                WalkthroughEvent.Skip ->
-                    WalkthroughTransition(WalkthroughState.Done)
+                WalkthroughEvent.Back ->
+                    WalkthroughTransition(WalkthroughState.HomeApp)
+                WalkthroughEvent.Skip -> doneWithStarter()
                 else -> stay(state)
             }
             WalkthroughState.Style -> when (event) {
                 WalkthroughEvent.StyleDone,
                 WalkthroughEvent.Skip,
-                -> WalkthroughTransition(WalkthroughState.Done)
+                -> doneWithStarter()
+                WalkthroughEvent.Back -> WalkthroughTransition(
+                    if (searchOrLook(context) == WalkthroughState.Demo) {
+                        WalkthroughState.Demo
+                    } else {
+                        WalkthroughState.HomeApp
+                    },
+                )
                 else -> stay(state)
             }
             WalkthroughState.Done -> stay(state)
@@ -362,10 +379,11 @@ internal object DikcizWalkthroughMachine {
      * Resuming in Restore/Adopt with no config means the
      * in-flight operation died with the process: the
      * screen re-prompts (picker / grant) rather than
-     * assuming work is still running. Checklist/Demo/
-     * Style with no config means the config the state
-     * implies is gone; restart at Welcome instead of
-     * finishing over nothing.
+     * assuming work is still running. Home app, search and
+     * Look expect no config: it is written when they end.
+     * Checklist with no config means the restored home is
+     * gone; restart at Welcome instead of finishing over
+     * nothing.
      */
     fun resume(
         persistedProgress: String?,
@@ -395,14 +413,18 @@ internal object DikcizWalkthroughMachine {
                 WalkthroughState.Done
             state == WalkthroughState.Checklist && !existingConfig ->
                 WalkthroughState.Welcome
-            state == WalkthroughState.Demo && !existingConfig ->
-                WalkthroughState.Welcome
-            state == WalkthroughState.Style && !existingConfig ->
-                WalkthroughState.Welcome
             else -> state
         }
         return WalkthroughTransition(reconciled)
     }
+
+    /** The search step needs enough installed apps to search. */
+    private fun searchOrLook(context: WalkthroughContext) =
+        if (context.installedAppCount >= MINIMUM_APPS_FOR_DEMO) {
+            WalkthroughState.Demo
+        } else {
+            WalkthroughState.Style
+        }
 
     private fun doneWithStarter() = WalkthroughTransition(
         next = WalkthroughState.Done,

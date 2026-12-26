@@ -298,7 +298,7 @@ internal object UiHomeScenes {
             )
     }
 
-    private fun registerInventedApps() {
+    internal fun registerInventedApps() {
         val packages = Shadows.shadowOf(
             RuntimeEnvironment.getApplication().packageManager,
         )

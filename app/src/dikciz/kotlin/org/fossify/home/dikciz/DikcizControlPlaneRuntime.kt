@@ -526,6 +526,8 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
         appContext = null
         automationPlane = null
         mcpPlane = null
+        // A dead process watches nothing: dropped, not stopped.
+        synchronized(controlConfigFileObservers) { controlConfigFileObservers.clear() }
     }
 
     // ---- Android runtime state ----

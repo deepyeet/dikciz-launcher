@@ -7,8 +7,11 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.TextView
+import org.fossify.home.R
 import org.fossify.home.dikciz.ui.UiAudit
 import org.fossify.home.dikciz.ui.UiMode
+import org.fossify.home.dikciz.ui.UiPage
 import org.fossify.home.dikciz.ui.UiStageTest
 import org.fossify.home.dikciz.ui.UiTheme
 import org.fossify.home.dikciz.ui.scenes.UiHomeScene
@@ -25,9 +28,9 @@ import org.robolectric.Shadows
 import org.robolectric.shadows.ShadowEnvironment
 
 /**
- * PL-8 Commit A pictures: the Power group with Power mode off and the rows that move to About meanwhile, the two
- * confirmation sheets, and the adopt and restore-file screens of a new (private storage) install. Invented apps only
- * (P-11); zero UiAudit findings permitted.
+ * PL-8 pictures: the Power group with Power mode off and the rows that move to About meanwhile, the two
+ * confirmation sheets, the screens of a new (private storage) install's introduction and the Home app card. Invented
+ * apps only (P-11); zero UiAudit findings permitted.
  */
 @RunWith(RobolectricTestRunner::class)
 class Pl8PictureTest : UiStageTest() {
@@ -53,6 +56,8 @@ class Pl8PictureTest : UiStageTest() {
         opened.clear()
         idle()
         DikcizWalkthroughRestore.picked = null
+        DikcizIntroduction.reset()
+        context.deleteSharedPreferences("walkthrough")
         UiHomeScenes.reset()
         applyFontScale(1.0f)
     }
@@ -88,6 +93,88 @@ class Pl8PictureTest : UiStageTest() {
     @Test
     fun restoreFileLightFont13() =
         walkthrough("119-first-run-restore-font-1-3", UiMode.Light, WalkthroughState.Restore, 1.3f)
+
+    @Test
+    fun welcomeLight() = walkthrough("120-first-run-welcome-light", UiMode.Light, WalkthroughState.Welcome)
+
+    @Test
+    fun welcomeDark() = walkthrough("121-first-run-welcome-dark", UiMode.Dark, WalkthroughState.Welcome)
+
+    @Test
+    fun welcomeLightFont13() =
+        walkthrough("122-first-run-welcome-font-1-3", UiMode.Light, WalkthroughState.Welcome, 1.3f)
+
+    @Test
+    fun welcomeDarkFont20() =
+        walkthrough("123-first-run-welcome-font-2-0", UiMode.Dark, WalkthroughState.Welcome, 2.0f)
+
+    @Test
+    fun homeAppLight() = walkthrough("124-first-run-home-app-light", UiMode.Light, WalkthroughState.HomeApp)
+
+    @Test
+    fun homeAppDark() = walkthrough("125-first-run-home-app-dark", UiMode.Dark, WalkthroughState.HomeApp)
+
+    @Test
+    fun searchLight() = search("126-first-run-search-light", UiMode.Light)
+
+    @Test
+    fun searchDark() = search("127-first-run-search-dark", UiMode.Dark)
+
+    @Test
+    fun lookLight() = look("128-first-run-look-light", UiMode.Light)
+
+    @Test
+    fun lookDark() = look("129-first-run-look-dark", UiMode.Dark)
+
+    @Test
+    fun checklistDark() = walkthrough("130-first-run-checklist-dark", UiMode.Dark, WalkthroughState.Checklist)
+
+    @Test
+    fun moreThemesDark() = dialog("133-first-run-more-themes-dark", UiMode.Dark, 1.0f) {
+        renderWalkthrough(WalkthroughState.Style)
+        idle()
+        textViews(checkNotNull(activeDialog?.window).decorView)
+            .single { it.text.toString() == getString(R.string.dikciz_intro_more_themes) }
+            .performClick()
+    }
+
+    private fun textViews(view: View): List<TextView> = listOfNotNull(view as? TextView) +
+        ((view as? ViewGroup)?.let { group -> (0 until group.childCount).flatMap { textViews(group.getChildAt(it)) } }
+            ?: emptyList())
+
+    @Test
+    fun homeAppCardLight() = card("131-home-app-card-light", UiMode.Light)
+
+    @Test
+    fun homeAppCardDark() = card("132-home-app-card-dark", UiMode.Dark)
+
+    /** The reminder over Home, three days after an introduction that ended without the Home role. */
+    private fun card(name: String, mode: UiMode) {
+        val root = UiHomeScenes.build(
+            context,
+            UiHomeScene(
+                mode = mode,
+                after = { activity ->
+                    DikcizWalkthroughStore.preferences(activity).edit().putLong("homeSince", 0).commit()
+                    activity.showHomeAppNoticeIfDue()
+                    idle()
+                },
+            ),
+        )
+        idle()
+        capture(name, root)
+    }
+
+    private fun search(name: String, mode: UiMode) = dialog(name, mode, 1.0f) {
+        DikcizIntroduction.searchDraft = checkNotNull(DikcizTrySearch.pick(launchableApps())).typed
+        renderWalkthrough(WalkthroughState.Demo)
+    }
+
+    /** The tile matching the picture's own mode is the marked one. */
+    private fun look(name: String, mode: UiMode) = dialog(name, mode, 1.0f) {
+        DikcizWalkthroughStore.persistLookMode(this, mode)
+        renderWalkthrough(WalkthroughState.Style)
+    }
 
     private fun settings(name: String, screen: SettingsScreenId, mode: UiMode) {
         DikcizInstallState.setPowerOn(context, false)
@@ -129,11 +216,13 @@ class Pl8PictureTest : UiStageTest() {
         content.removeView(panel)
         val frame = FrameLayout(context).apply {
             setBackgroundColor(UiTheme.current.surface)
+            // A sheet's dialog is as tall as its content; an introduction page fills the screen.
+            val fullScreen = activity.activeDialog is UiPage
             addView(
                 panel,
                 FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT,
-                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    if (fullScreen) FrameLayout.LayoutParams.MATCH_PARENT else FrameLayout.LayoutParams.WRAP_CONTENT,
                     Gravity.CENTER_VERTICAL,
                 ),
             )

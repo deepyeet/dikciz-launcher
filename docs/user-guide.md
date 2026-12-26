@@ -22,7 +22,20 @@ Use [Screens and guided workflows](screens.md) for complete app management, toke
 4. On a cold start, Frecency shows its mark and startup status lines. The bottom of this screen shows the running version and build type, such as release or debug. Tap anywhere to skip it.
 5. A new install starts on a welcome screen and asks for no access. It keeps your home in the app's private storage.
 
-To use a home that an earlier install saved in `/sdcard/Frecency/`, choose **Adopt a folder** on the welcome screen. Frecency names the folder, says why it needs file access, and asks Android only when you tap **Allow file access**. If you refuse, or the folder holds no home, you return to the welcome screen and nothing is written. If Android shows the switch greyed out, tap **Switch greyed out?** for the steps.
+### The introduction
+
+The first start has four short screens. Dots show where you are, **Back** returns one screen, and **Skip** ends the introduction from any of them.
+
+1. **Welcome.** **Start** continues. **Restore a backup** brings an earlier home back. **I already have a Frecency folder** is for a home saved on this phone.
+2. **Home app.** **Choose Home app** opens Android's own question. **Later** moves on; the card stays at the top of Settings. Frecency shows it on the home once more after three days, and again if another app takes the Home role.
+3. **Search.** Type the misspelled name it suggests and the app appears while you type. This screen is left out with fewer than five apps.
+4. **Look.** Choose **System**, **Light** or **Dark**, or open **More themes**.
+
+Your home is written when the introduction ends. If Frecency is closed halfway, it opens on the same screen next time. It does not start in Safe Mode, and no backup records it. To see the screens again, open **Settings**, **About**, **Introduction again**. That changes nothing unless you pick another look there.
+
+### Use a saved Frecency folder
+
+To use a home that an earlier install saved in `/sdcard/Frecency/`, choose **I already have a Frecency folder** on the welcome screen. Frecency names the folder, says why it needs file access, and asks Android only when you tap **Allow file access**. If you refuse, or the folder holds no home, you return to the welcome screen and nothing is written. If Android shows the switch greyed out, tap **Switch greyed out?** for the steps.
 
 Installs that already kept their home in `/sdcard/Frecency/` stay there after the update and see no introduction. They need the file access they already had.
 

@@ -351,10 +351,7 @@ class UiTintTest : UiStageTest() {
         val drawer = activity.findViewById<DikcizAppDrawerView>(R.id.dikciz_app_drawer)
         assertEquals(dark.background, (drawer.background as ColorDrawable).color)
 
-        DikcizHomeActivity::class.java
-            .getDeclaredMethod("installUiTheme", HomeConfiguration::class.java)
-            .apply { isAccessible = true }
-            .invoke(activity, configuration())
+        activity.installUiTheme(configuration())
 
         assertEquals(light.background, UiTheme.current.background)
         assertEquals(light.background, (drawer.background as ColorDrawable).color)

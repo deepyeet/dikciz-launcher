@@ -2,6 +2,7 @@ package org.fossify.home.dikciz
 
 import android.content.Intent
 import java.io.File
+import org.fossify.home.dikciz.ui.UiMode
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -18,6 +19,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
+import org.robolectric.annotation.Config
 
 /**
  * PL-8 8.1: the process dies at 20 places across first start, the introduction, restore, adopting a folder and the
@@ -26,6 +28,7 @@ import org.robolectric.Shadows
  * applied or not at all, and nothing runs that Power mode off forbids.
  */
 @RunWith(RobolectricTestRunner::class)
+@Config(shadows = [Pl8QuietFileObserver::class])
 class Pl8KillPointTest {
     @get:Rule
     val temporary = TemporaryFolder()
@@ -85,41 +88,45 @@ class Pl8KillPointTest {
     // --- start fresh and skip ------------------------------------
 
     @Test
-    fun k04KilledBetweenStartFreshIntentAndStarterWrite() {
-        DikcizWalkthroughStore.persistIntent(context, WalkthroughIntent(WalkthroughState.Style))
+    fun k04KilledOnTheHomeAppStep() {
+        DikcizWalkthroughStore.persistProgress(context, WalkthroughState.HomeApp)
 
         val activity = device.relaunch()
-        assertTrue(activity.maybeShowWalkthrough())
 
-        assertEquals("style", progress())
-        assertConfigurationParses(device.privateConfig)
-        assertNull(DikcizWalkthroughStore.intent(context))
+        assertTrue(activity.maybeShowWalkthrough())
+        assertEquals("home-app", progress())
+        assertNothingWritten()
     }
 
     @Test
-    fun k05KilledBetweenStarterWriteAndProgress() {
-        DikcizWalkthroughStore.persistIntent(context, WalkthroughIntent(WalkthroughState.Style))
+    fun k05KilledBetweenTheLastStarterWriteAndProgress() {
+        DikcizWalkthroughStore.persistProgress(context, WalkthroughState.Style)
+        DikcizWalkthroughStore.persistIntent(context, WalkthroughIntent(WalkthroughState.Done))
         HomeConfigStore(context).writeFreshStarterIfAbsent()
         val written = device.privateConfig.readBytes()
 
         val activity = device.relaunch()
-        assertTrue(activity.maybeShowWalkthrough())
 
-        assertEquals("style", progress())
+        assertFalse(activity.maybeShowWalkthrough())
+        assertEquals("done", progress())
+        assertNull(DikcizWalkthroughStore.intent(context))
         assertArrayEquals("starter is not written twice", written, device.privateConfig.readBytes())
     }
 
     @Test
-    fun k06KilledOnAStepAfterTheStarter() {
-        HomeConfigStore(context).writeFreshStarterIfAbsent()
+    fun k06KilledOnTheLookStepAfterChoosing() {
         DikcizWalkthroughStore.persistProgress(context, WalkthroughState.Style)
-        val written = device.privateConfig.readBytes()
+        DikcizWalkthroughStore.persistLookMode(context, UiMode.Light)
 
         val activity = device.relaunch()
         assertTrue(activity.maybeShowWalkthrough())
 
         assertEquals("style", progress())
-        assertArrayEquals(written, device.privateConfig.readBytes())
+        assertEquals(UiMode.Light, DikcizWalkthroughStore.lookMode(context))
+        assertNothingWritten()
+        activity.walkthroughEvent(WalkthroughState.Style, WalkthroughEvent.StyleDone)
+        assertEquals("done", progress())
+        assertEquals(UiMode.Light, HomeConfigStore(context).loadOrCreate().appearance.mode)
     }
 
     @Test

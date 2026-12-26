@@ -1106,6 +1106,14 @@ internal object SettingsRegistry {
             kind = RowKind.INFO,
         ),
         SettingsRow(
+            id = "settings:item:introduction",
+            screen = SettingsScreenId.ABOUT,
+            section = null,
+            title = R.string.dikciz_settings_introduction,
+            summary = R.string.dikciz_settings_introduction_subtitle,
+            kind = RowKind.CHOICE,
+        ),
+        SettingsRow(
             id = "settings:item:privacy",
             screen = SettingsScreenId.ABOUT,
             section = null,

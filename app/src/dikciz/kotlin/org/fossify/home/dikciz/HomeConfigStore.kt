@@ -288,15 +288,19 @@ internal class HomeConfigStore(
      * time, checked and written under the configuration
      * lock. Returns true when written; an existing
      * configuration is a no-op, never an overwrite.
+     * [choose] adds what was picked during the introduction
+     * to the same one write.
      */
-    fun writeFreshStarterIfAbsent(): Boolean =
+    fun writeFreshStarterIfAbsent(
+        choose: (HomeConfiguration) -> HomeConfiguration = { it },
+    ): Boolean =
         withConfigurationLock {
             requireSharedStorageAccess()
             ensureConfigurationDirectory()
             if (configurationFile.exists()) {
                 false
             } else {
-                saveFreshStarter()
+                saveFreshStarter(choose)
                 true
             }
         }
@@ -311,9 +315,9 @@ internal class HomeConfigStore(
         return DikcizStarter.applyFreshStarter(bundled)
     }
 
-    private fun saveFreshStarter() {
+    private fun saveFreshStarter(choose: (HomeConfiguration) -> HomeConfiguration = { it }) {
         save(
-            loadFreshStarterConfiguration(),
+            choose(loadFreshStarterConfiguration()),
             DikcizUndoContext.system(
                 "freshStarterSeed", skipJournalReason = "seed",
             ),

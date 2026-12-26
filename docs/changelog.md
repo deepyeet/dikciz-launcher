@@ -19,6 +19,13 @@ nav_order: 10
   tap on the phone. Commands it blocks answer
   `power_mode_off`. It is not stored in the
   configuration or in backups.
+- A new introduction: Welcome, Home app, a search
+  to try, and a look to choose, with step dots,
+  Back and Skip on every screen. New installs only.
+- A card on the home, once, three days after an
+  introduction that ended without Frecency as the
+  Home app, and whenever that role is lost later.
+- **Introduction again** under Settings, About.
 
 ### Changed
 
@@ -29,6 +36,11 @@ nav_order: 10
   already in use stay where they are.
 - On first start, Restore a backup opens Android's
   file picker instead of asking for a typed path.
+- The first-start home is written when the
+  introduction ends, not when you press Start.
+- "Adopt a folder" is now "I already have a
+  Frecency folder". The usage access button left
+  the introduction; it stays in Settings.
 
 ## [0.114.0] - 2026-12-24
 

@@ -1274,7 +1274,7 @@ class DikcizHomeActivity : Activity() {
         super.onResume()
         isActivityResumed = true
         refreshCalendarChip()
-        resolvePendingAdopt()
+        onHomeResumed()
         mainHandler.post { showPendingPermissionRequest() }
     }
 
@@ -1806,7 +1806,7 @@ class DikcizHomeActivity : Activity() {
             APP_WIDGET_BIND_REQUEST_CODE -> handleAppWidgetBindResult(resultCode)
             APP_WIDGET_CONFIGURATION_REQUEST_CODE -> handleAppWidgetConfigurationResult(resultCode)
             APP_WIDGET_RECONFIGURATION_REQUEST_CODE -> handleAppWidgetReconfigurationResult(resultCode)
-            DikcizWalkthroughRestore.PICK_REQUEST_CODE -> onRestoreFilePicked(resultCode, data)
+            in DikcizIntroduction.REQUEST_CODES -> onIntroductionResult(requestCode, resultCode, data)
             FrecencySettingsHost.CRASH_SAVE_REQUEST_CODE ->
                 handleCrashSaveResult(resultCode, data)
         }
@@ -4003,7 +4003,7 @@ class DikcizHomeActivity : Activity() {
      * surface. Existing installs keep their theme; new
      * installs start with System.
      */
-    private fun installUiTheme(configuration: HomeConfiguration) {
+    internal fun installUiTheme(configuration: HomeConfiguration) {
         val appearance = configuration.appearance
         val dark = org.fossify.home.dikciz.ui.UiTheme.resolveDark(
             mode = appearance.mode,
@@ -4072,7 +4072,7 @@ class DikcizHomeActivity : Activity() {
             }
     }
 
-    private fun resolveActiveTheme(configuration: HomeConfiguration): DikcizTheme? {
+    internal fun resolveActiveTheme(configuration: HomeConfiguration): DikcizTheme? {
         val themeID = configuration.selectedThemeID ?: return null
         return try {
             dikcizThemeStore.loadCatalog().themes.firstOrNull { theme -> theme.id == themeID }
