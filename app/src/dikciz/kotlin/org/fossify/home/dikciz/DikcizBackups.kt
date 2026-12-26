@@ -41,6 +41,7 @@ internal object DikcizBackups {
     // directories on disk are left untouched.
     private val ROOTS = DikcizBackupV3.ROOTS
     private val ROOT_FILES = DikcizBackupV3.ROOT_FILES
+    private const val KEY_EMPTY_HOME = "emptyHome"
     private val restoreOwner = ThreadLocal<Boolean>()
     private val backupLock = Any()
     private val ID = Regex("[a-f0-9-]{36}")
@@ -212,7 +213,8 @@ internal object DikcizBackups {
         }
         val id = record.optString("id")
         val version = record.optInt("version", 1)
-        val keys = record.keys().asSequence().toSet()
+        // Optional in every version: the restore started with no Home, so rolling it back leaves none.
+        val keys = record.keys().asSequence().toSet() - KEY_EMPTY_HOME
         val validKeys = when (version) {
             1 -> keys == setOf("id")
             2 -> keys == setOf("id", "version")
@@ -251,7 +253,10 @@ internal object DikcizBackups {
         }
         if (markerID != id) {
             val previous = File(work, "rollback/" + id)
-            if (!previous.isDirectory || !File(previous, "config.json").isFile || File(previous, "config.json").length() == 0L) {
+            val emptyHome = record.optBoolean(KEY_EMPTY_HOME)
+            val configuration = File(previous, "config.json")
+            val missing = !emptyHome && (!configuration.isFile || configuration.length() == 0L)
+            if (!previous.isDirectory || missing) {
                 DikcizNativeCommands.failure("backup_recovery_failed", "Restore rollback data is missing or incomplete")
             }
             // Roll back exactly what was snapshotted. Current
@@ -272,7 +277,10 @@ internal object DikcizBackups {
                 }
             }
             session.store().withConfigurationLock {
-                replacePublic(session, previous, roots, guardCode = "backup_recovery_failed")
+                replacePublic(
+                    session, previous, roots,
+                    guardCode = "backup_recovery_failed", requireConfiguration = !emptyHome,
+                )
                 if (version >= 3) {
                     DikcizBackupRestore.rollbackHistory(
                         session.filesDir, previous,
@@ -849,8 +857,42 @@ internal object DikcizBackups {
         store.checkRestoreCapacity(documents)
     }
 
+    /**
+     * Preview of an archive the owner picked in Android's file picker (first-run restore). The bytes come straight
+     * from the picker, so the file tools stay closed to private storage. In-process owner UI only, never a command.
+     */
+    fun previewOwnerPick(context: Context, bytes: ByteArray, passphrase: CharArray): JSONObject {
+        if (passphrase.size !in 12..1024) DikcizNativeCommands.invalid("Use a backup passphrase with 12 to 1024 characters")
+        val session = session(context)
+        return synchronized(backupLock) {
+            recoverLocked(session)
+            previewBytes(session, bytes, passphrase)
+        }
+    }
+
+    /**
+     * The live Home for merging and counting, or null when there is none. Reading a missing Home would write the
+     * starter, which preview and restore must never do.
+     */
+    private fun liveDocumentOrNull(session: Session): JSONObject? = runCatching {
+        session.store().takeIf { it.hasExistingConfiguration() }?.readConfigurationDocument()
+    }.getOrNull()
+
+    /**
+     * The home's own `backups/` archives stay previewable when the home is in private storage, which the file
+     * tools refuse. Only a direct child with the backup extension, after links are resolved.
+     */
+    private fun ownArchive(session: Session, path: String): File? {
+        val requested = File(path)
+        if (!requested.isAbsolute || !requested.name.endsWith(".dikciz-backup")) return null
+        val resolved = requested.canonicalFile
+        val archives = File(root(session), ARCHIVE_DIRECTORY).canonicalFile
+        return resolved.takeIf { it.parentFile == archives && it.extension == "dikciz-backup" }
+    }
+
     private fun preview(session: Session, request: JSONObject, passphrase: CharArray): JSONObject {
-        val file = DikcizFileCommands.file(JSONObject().put("path", request.getString("path")))
+        val path = request.getString("path")
+        val file = ownArchive(session, path) ?: DikcizFileCommands.file(JSONObject().put("path", path))
         if (!file.isFile || file.length() > MAXIMUM_ARCHIVE_BYTES) DikcizNativeCommands.invalid("Invalid or oversized backup")
         val bytes = file.inputStream().use {
             DikcizBackupCodec.readBounded(it)
@@ -880,9 +922,7 @@ internal object DikcizBackups {
         // phone's learning/widget state; provider widgets keep
         // their system ID only under the WINDOW §2.5 rule,
         // otherwise they become disconnected reconnect tiles.
-        val liveConfiguration = runCatching {
-            session.store().readConfigurationDocument()
-        }.getOrNull()
+        val liveConfiguration = liveDocumentOrNull(session)
         var stagedConfiguration =
             DikcizBackupV3.copyJson(parsed.configuration)
         if (parsed.preset == DikcizBackupV3.Preset.SHARE &&
@@ -1041,8 +1081,9 @@ internal object DikcizBackups {
                 .put(
                     "liveQuarantinedCount",
                     runCatching {
-                        session.store().loadOrCreate()
-                            .quarantineReport.items.size
+                        // Only an existing Home is read: loading would create the starter where there is none.
+                        session.store().takeIf { it.hasExistingConfiguration() }
+                            ?.loadOrCreate()?.quarantineReport?.items?.size ?: 0
                     }.getOrDefault(0),
                 )
             atomicWrite(File(stage, "preview.json"), metadata.toString().toByteArray(Charsets.UTF_8))
@@ -1126,9 +1167,7 @@ internal object DikcizBackups {
             JSONObject(data.toString(Charsets.UTF_8))
         }.getOrNull() ?: return data
         if (parsed.preset == DikcizBackupV3.Preset.SHARE) {
-            val live = runCatching {
-                session.store().readConfigurationDocument()
-            }.getOrNull()
+            val live = liveDocumentOrNull(session)
             if (live != null) {
                 json = DikcizBackupV3.mergeLiveLearning(live, json)
             }
@@ -1202,7 +1241,10 @@ internal object DikcizBackups {
             // tree discards broken raw data, so it is owner-only
             // and archives the live raw first. confirm=true plus
             // the UI count are the explicit discard signal.
-            val liveQuarantined = runCatching { store.loadOrCreate() }
+            // A restore into an install with no Home must not create one first: a kill before the commit marker
+            // would leave the starter behind, looking like the restored Home.
+            val emptyHome = !store.hasExistingConfiguration()
+            val liveQuarantined = runCatching { if (emptyHome) null else store.loadOrCreate() }
                 .getOrNull()
                 ?.takeIf { !it.quarantineReport.isEmpty }
             if (liveQuarantined != null) {
@@ -1254,6 +1296,7 @@ internal object DikcizBackups {
             atomicWrite(
                 checkpoint,
                 JSONObject().put("id", id).apply {
+                    if (emptyHome) put(KEY_EMPTY_HOME, true)
                     when {
                         isV3 -> {
                             put("version", 3)
@@ -1264,8 +1307,8 @@ internal object DikcizBackups {
                     }
                 }.toString().toByteArray(Charsets.UTF_8),
             )
-            DikcizBackupRestore.crashPoint("afterCheckpoint")
             try {
+                DikcizBackupRestore.crashPoint("afterCheckpoint")
                 stagedStore.loadOrCreate(ConfigParseMode.STRICT)
                 // Journal the pre-restore configuration document before
                 // replacing the public tree (§3.4). Scope is partial:
@@ -1445,8 +1488,9 @@ internal object DikcizBackups {
         source: File,
         roots: Set<String> = ROOTS,
         guardCode: String = "backup_preview_missing",
+        requireConfiguration: Boolean = true,
     ) {
-        requireStagedSource(source, guardCode)
+        if (requireConfiguration) requireStagedSource(source, guardCode)
         val destination = root(session)
         for (name in roots + ROOT_FILES) {
             val old = File(destination, name)

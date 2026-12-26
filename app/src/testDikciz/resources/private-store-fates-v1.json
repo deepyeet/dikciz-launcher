@@ -28,6 +28,12 @@
       "note": "config tree root in Private mode (P3b-T1)"
     },
     {
+      "location": "filesDir/home",
+      "name": "config.json",
+      "class": "IN",
+      "note": "configTree config.json of a private install (PL-8); same contents and fate"
+    },
+    {
       "location": "configTree",
       "name": "config.json",
       "class": "IN"
@@ -498,6 +504,13 @@
       "clearedByReset": false
     },
     {
+      "location": "shared_prefs",
+      "name": "frecency_install_state",
+      "class": "OUT",
+      "note": "PL-8 storage place and Power mode of this install; a restore must never carry either",
+      "clearedByReset": false
+    },
+    {
       "location": "filesDir/frecency",
       "name": "surface-state-v1.json",
       "class": "OUT",
@@ -650,6 +663,11 @@
     }
   ],
   "notStores": [
+    {
+      "location": "filesDir",
+      "name": "shared_prefs",
+      "reason": "platform preference directory, only listed to tell an earlier install from a new one (PL-8)"
+    },
     {
       "location": "assets/search",
       "name": "app-aliases.json",

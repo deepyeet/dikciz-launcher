@@ -31,7 +31,9 @@ internal class HomeConfigStore(
     // storageDirectoryConflict (nothing is deleted); when the rename
     // fails (e.g. storage access not yet granted) the legacy tree
     // keeps being read and the rename retries next process.
-    val configurationDirectoryName: String by lazy { resolveConfigurationDirectoryName() }
+    val configurationDirectoryName: String by lazy {
+        environment.privateHomeName ?: resolveConfigurationDirectoryName()
+    }
 
     /** Resolved configuration tree directory (never hardcode the name). */
     val configurationDirectory: File

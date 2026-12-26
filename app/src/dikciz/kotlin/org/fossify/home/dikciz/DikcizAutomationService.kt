@@ -162,7 +162,7 @@ internal class DikcizAutomationService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         latestStartID = startId
         val foregroundReady = promoteToForeground()
-        if (intent?.action == DIKCIZ_AUTOMATION_SERVICE_ACTION_STOP) {
+        if (intent?.action == DIKCIZ_AUTOMATION_SERVICE_ACTION_STOP || !DikcizPowerMode.isOn(this)) {
             if (stopSelfResult(startId)) stopForeground(STOP_FOREGROUND_REMOVE)
             return START_NOT_STICKY
         }
@@ -1697,7 +1697,7 @@ internal class DikcizAutomationService : Service() {
 
 internal class DikcizAutomationAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != ACTION_ALARM) {
+        if (intent.action != ACTION_ALARM || !DikcizPowerMode.isOn(context)) {
             return
         }
         runCatching { onAlarm(context) }

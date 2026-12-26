@@ -519,6 +519,15 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
             null
     }
 
+    /** Test-only: forget what only this process held, so a killed and restarted process can be simulated. */
+    @Synchronized
+    internal fun forgetProcessForTest() {
+        resetCoreForTest()
+        appContext = null
+        automationPlane = null
+        mcpPlane = null
+    }
+
     // ---- Android runtime state ----
 
     private const val LOG_TAG = "DikcizHome"
@@ -1527,6 +1536,15 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
         }
     }
 
+    /** Power mode off: listeners, Tailscale, the keepalive and automation services all stop now. */
+    fun stopForPowerOff() {
+        // Nothing has been initialised: nothing is running.
+        if (!isInitialised) return
+        applyStopDecision(
+            StopDecision(stopListeners = true, stopTsnet = true, stopFgs = true, stopAutomationService = true),
+        )
+    }
+
     /** Launcher handoff: stop everything atomically per the table. */
     fun stopForLauncherHandoff() {
         applyStopDecision(
@@ -1646,6 +1664,7 @@ internal object DikcizControlPlaneRuntime : DikcizAutomationTarget {
 
     private fun startControlPlanesLocked() {
         val context = requireContext()
+        if (!DikcizPowerMode.isOn(context)) return
         ensureHeadlessAttached()
         ensureNetworkCallback()
         startControlObservers()

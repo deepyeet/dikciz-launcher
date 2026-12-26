@@ -49,6 +49,12 @@ internal object DikcizShellSessions {
         currentLogger = logger
     }
 
+    /** Power mode off: every still-running session is cancelled; its output stays readable. */
+    @Synchronized
+    fun stopAll() {
+        records.values.filterNot { it.isFinished() }.forEach { it.stream.cancel(DikcizShellStreams.STATE_CANCELLED) }
+    }
+
     fun execute(logger: DikcizLogger, type: String, request: JSONObject): JSONObject {
         attachLogger(logger)
         return when (type) {

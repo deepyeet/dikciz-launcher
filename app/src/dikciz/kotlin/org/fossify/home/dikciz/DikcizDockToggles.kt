@@ -479,7 +479,15 @@ internal class DikcizDockToggleController private constructor(
         return "Restarting MCP listeners"
     }
 
-    fun state(toggle: DikcizDockToggle): DikcizToggleState = when (toggle) {
+    /** Tiles whose feature only exists with Power mode on say so instead of pretending to work. */
+    private fun powerOffState(toggle: DikcizDockToggle): DikcizToggleState? =
+        if (toggle in NEEDS_POWER_MODE && !DikcizPowerMode.isOn()) {
+            DikcizToggleState(toggle, false, DikcizToggleAvailability.Unavailable, DikcizPowerMode.OFF_MESSAGE)
+        } else {
+            null
+        }
+
+    fun state(toggle: DikcizDockToggle): DikcizToggleState = powerOffState(toggle) ?: when (toggle) {
         DikcizDockToggle.Mcp -> {
             val status = remoteAuthStatus()
             DikcizToggleLogic.mcpState(
@@ -586,6 +594,7 @@ internal class DikcizDockToggleController private constructor(
 
     /** Returns a short honest outcome for the owner. */
     fun toggle(toggle: DikcizDockToggle): String {
+        powerOffState(toggle)?.let { return it.detail }
         if (toggle == DikcizDockToggle.Shizuku) {
             return toggleShizuku()
         }
@@ -851,6 +860,7 @@ internal class DikcizDockToggleController private constructor(
      * the outcome.
      */
     fun flipConnectivity(): String {
+        powerOffState(DikcizDockToggle.Connectivity)?.let { return it.detail }
         val appContext = requireContext()
         val status = DikcizShizukuClient.status(appContext)
         val current = DikcizConnectivityCheck.classify(
@@ -976,6 +986,17 @@ internal class DikcizDockToggleController private constructor(
     }
 
     companion object {
+        private val NEEDS_POWER_MODE = setOf(
+            DikcizDockToggle.Mcp,
+            DikcizDockToggle.Tsnet,
+            DikcizDockToggle.AccessibilityGate,
+            DikcizDockToggle.NotificationGate,
+            DikcizDockToggle.Shizuku,
+            DikcizDockToggle.Termux,
+            DikcizDockToggle.Tasker,
+            DikcizDockToggle.Connectivity,
+        )
+
         internal fun createForTest(
             remoteAuthStatus: () -> DikcizRemoteAccessAuthStatus,
             setRemoteAuthEnabled: (Boolean) -> Unit = {},

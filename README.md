@@ -7,9 +7,13 @@ and their own agents can drive over MCP, HTTP and WebSocket. It is a
 personal tool, not a consumer product: the surface is deliberately
 small, owner-controlled, and auditable.
 
-Your layout and widget source live as plain files under
-`/sdcard/Frecency/`. Edit them with any editor, sync them however you
-like, and back them up with the built-in encrypted local backup.
+Your layout and widget source are plain files. A new install keeps them
+in private app storage and asks for no file access. An install that
+already used `/sdcard/Frecency/`, or one that adopts that folder, keeps
+them there: edit them with any editor and sync them however you like.
+Back up either with the built-in encrypted local backup. Connections,
+bridges and automation run only while Power mode is on; it is off on a
+new install.
 
 ## What it does
 
@@ -74,7 +78,7 @@ is still accepted).
 
 ## Storage migration
 
-State lives under `/sdcard/Frecency/`. A pre-0.53 `/sdcard/Dikciz/`
+Shared-storage installs keep their state under `/sdcard/Frecency/`. A pre-0.53 `/sdcard/Dikciz/`
 tree is renamed in place when `Frecency` is absent. When both exist,
 `Frecency` wins, the conflict is surfaced in automation status
 (`storageDirectoryConflict`), and nothing is deleted. When the rename

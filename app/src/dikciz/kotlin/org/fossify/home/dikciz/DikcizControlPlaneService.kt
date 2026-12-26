@@ -95,7 +95,7 @@ internal class DikcizControlPlaneService : Service() {
             stopSelfResult(startId)
             return START_NOT_STICKY
         }
-        if (stopOptOutLatched || !keepaliveEnabled() ||
+        if (!DikcizPowerMode.isOn(this) || stopOptOutLatched || !keepaliveEnabled() ||
             (!DikcizControlPlaneRuntime.uiAttached && !isDefaultHome())
         ) {
             isRunning = false
@@ -295,6 +295,7 @@ internal class DikcizControlPlaneService : Service() {
         // detekt: platform boundary - refused foreground-service start is a false result for the caller, not a crash
         @Suppress("TooGenericExceptionCaught")
         fun ensureStarted(context: Context, keepaliveEnabled: Boolean): Boolean {
+            if (!DikcizPowerMode.isOn(context)) return false
             if (!dikcizKeepaliveShouldStart(keepaliveEnabled, stopOptOutLatched, isRunning)) {
                 return isRunning && keepaliveEnabled && !stopOptOutLatched
             }

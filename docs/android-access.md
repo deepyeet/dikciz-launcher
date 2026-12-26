@@ -20,8 +20,8 @@ This map describes prerequisites, not permission grants. Android version, hardwa
 
 | Feature | Access and execution requirements |
 | --- | --- |
-| Home, pages, files and widgets | Shared-storage access for the public home; file APIs also use app-sandbox access. Widgets execute only when enabled and rendered. Native provider widgets need Android binding/configuration approval. |
-| Remote controls | A reachable running listener, allowed network route, configured bearer credential and accepted Origin. The default bind is phone loopback; direct private access requires an appropriate listen address. |
+| Home, pages, files and widgets | A new install needs no access for its private home. An install that keeps its home in `/sdcard/Frecency/` needs shared-storage access, as do file APIs outside app storage. Power mode must be on for bridges, commands that run code and background automation. Widgets execute only when enabled and rendered. Native provider widgets need Android binding/configuration approval. |
+| Remote controls | Power mode on, a reachable running listener, allowed network route, configured bearer credential and accepted Origin. The default bind is phone loopback; direct private access requires an appropriate listen address. |
 | Contacts and calendars | Corresponding read/write Android grants and the allowlisted resource/columns. Only raw contacts, contact data, calendar events and reminders are writable. Account/provider rules remain in force. |
 | SMS | Read SMS for history, Receive SMS for incoming events, Send SMS for outgoing messages; SIM discovery can additionally need phone-state access. No default SMS role is requested. Tracked sends need a caller idempotency key. |
 | Own SIM phone numbers | `READ_PHONE_STATE` lists subscriptions; `READ_PHONE_NUMBERS` reads their numbers. The `phoneNumbers` review requests these read permissions only. Missing number permission preserves SIM metadata with explicit status; Android may supply no number despite a grant. |

@@ -20,9 +20,19 @@ Use [Screens and guided workflows](screens.md) for complete app management, toke
 2. If Android asks, allow that app to install unknown apps, then accept Android's installation screen.
 3. Open Frecency. If Android asks which Home app to use, choose **Frecency** and make it the default. If it does not ask, press the Home button and choose Frecency there.
 4. On a cold start, Frecency shows its mark and startup status lines. The bottom of this screen shows the running version and build type, such as release or debug. Tap anywhere to skip it.
-5. The first Frecency screen asks for shared-storage access. Tap **Grant file access**, enable access for Frecency in the Android panel, then return to Frecency.
+5. A new install starts on a welcome screen and asks for no access. It keeps your home in the app's private storage.
 
-That access lets Frecency create and watch `/sdcard/Frecency/`. It contains your pages, widgets, themes, packages, and logs. Frecency cannot load or save your home until Android grants it.
+To use a home that an earlier install saved in `/sdcard/Frecency/`, choose **Adopt a folder** on the welcome screen. Frecency names the folder, says why it needs file access, and asks Android only when you tap **Allow file access**. If you refuse, or the folder holds no home, you return to the welcome screen and nothing is written. If Android shows the switch greyed out, tap **Switch greyed out?** for the steps.
+
+Installs that already kept their home in `/sdcard/Frecency/` stay there after the update and see no introduction. They need the file access they already had.
+
+## Power mode
+
+**Settings**, **Power and automation**, **Power mode** is the one switch for connections, bridges and automation. It is off on a new install and on for an install that was already in use.
+
+While it is off, no network port listens, the Tailscale node is stopped, bridges to other apps refuse, background widget updates and schedules do not run, and running commands and shell sessions are cancelled. The Power group then shows only the switch. Your settings, tokens and widgets are kept.
+
+Turning it on shows what becomes possible and needs a tap on the phone itself. Turning it off lists what stops before it stops it. The value belongs to this install: it is not part of the configuration or of any backup.
 
 The bundled home opens on `Home (1H1V)`. Its bottom and right rails show the current horizontal and vertical page coordinates. Focus a rail and use its arrow keys or accessibility actions to move between pages. Use **Search Frecency pages** to jump to a named page. Each page is a fixed grid. A full page rejects extra widgets.
 
@@ -218,7 +228,7 @@ Frecency appends structured records to `/sdcard/Frecency/logs/YYYY-MM-DD.log`, u
 
 ## Edit the public files directly
 
-All user-editable files live below `/sdcard/Frecency/`. `config.json` is the root. Pages, widgets, themes, fonts, wallpapers, HTML packages, and logs each have their own directory. Listener and remote-auth records are not user-editable files: they live in private app storage, the listen address is set on the phone in Configure control ports, and a legacy public copy is migrated into private storage and deleted. Legacy `scripts/` and `automation/` directories from older versions are left untouched and ignored. Valid configuration and rendering-asset changes reload automatically and refresh their owning component. An invalid file leaves the last accepted home running and adds the reason to the local log.
+All user-editable files live below the home folder: `/sdcard/Frecency/` for an install that uses shared storage, or private app storage for a new install, where other apps cannot open them. `config.json` is the root. Pages, widgets, themes, fonts, wallpapers, HTML packages, and logs each have their own directory. Listener and remote-auth records are not user-editable files: they live in private app storage, the listen address is set on the phone in Configure control ports, and a legacy public copy is migrated into private storage and deleted. Legacy `scripts/` and `automation/` directories from older versions are left untouched and ignored. Valid configuration and rendering-asset changes reload automatically and refresh their owning component. An invalid file leaves the last accepted home running and adds the reason to the local log.
 
 Use a file manager on the phone, an ADB connection, or a remote-control client to edit those files. The [configuration guide](configuration.md) lists every path, field, validation rule, and recovery path.
 

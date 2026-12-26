@@ -286,7 +286,7 @@ internal class FrecencySettingsHost(
         }
         if (activity.isSafeMode) return RowResult.RefusedSafeMode
         if (rowId in NEVER_AUTO_OPEN) return RowResult.NotFound
-        navigateTo(row.screen)
+        if (!showOwningScreen(row)) return RowResult.Navigated
         return when {
             row.kind == RowKind.INFO -> RowResult.Navigated
             !row.rendered && rowId == "settings:item:device-access" -> {
@@ -324,7 +324,7 @@ internal class FrecencySettingsHost(
         ) {
             return false
         }
-        navigateTo(row.screen)
+        if (!showOwningScreen(row)) return true
         if (!row.rendered &&
             (rowId.startsWith("settings:automation:") ||
                 rowId == "settings:item:device-access")
@@ -333,6 +333,23 @@ internal class FrecencySettingsHost(
                 ?.let { openRowDialog(it) }
         }
         return true
+    }
+
+    /**
+     * Opens the screen that lists [row] now. A row that needs Power mode opens the Power group, says so and returns
+     * false: nothing further can be done with it.
+     */
+    private fun showOwningScreen(row: SettingsRow): Boolean {
+        val screen = SettingsRegistry.screenOf(row, DikcizPowerMode.isOn(activity))
+        navigateTo(screen ?: SettingsScreenId.POWER_AUTOMATION)
+        if (screen == null) {
+            DikcizMessages.show(
+                activity,
+                activity.getString(R.string.dikciz_power_search_needs, activity.getString(row.title)),
+                long = true,
+            )
+        }
+        return screen != null
     }
 
     private fun navigateTo(screen: SettingsScreenId) {
@@ -709,7 +726,8 @@ internal class FrecencySettingsHost(
         if (screen == SettingsScreenId.ROOT && !defaultHomeCheck()) {
             column.addView(defaultHomeCard())
         }
-        if (screen == SettingsScreenId.POWER_AUTOMATION) {
+        val powerOn = DikcizPowerMode.isOn(activity)
+        if (screen == SettingsScreenId.POWER_AUTOMATION && powerOn) {
             column.addView(introText())
         }
         if (screen == SettingsScreenId.LEARNED) {
@@ -718,10 +736,12 @@ internal class FrecencySettingsHost(
             return
         }
         var lastSection: Int? = null
-        SettingsRegistry.of(screen)
+        SettingsRegistry.of(screen, powerOn)
             .filter { it.rendered }
             .forEach { row ->
-                if (row.section != null && row.section != lastSection) {
+                // A row moved out of the Power group does not bring its "Automation" heading along.
+                val moved = row.screen != screen && row.section == R.string.dikciz_settings_section_automation
+                if (!moved && row.section != null && row.section != lastSection) {
                     lastSection = row.section
                     column.addView(
                         uiSectionHeading(
@@ -736,6 +756,9 @@ internal class FrecencySettingsHost(
             }
         if (screen == SettingsScreenId.HOME_GRID) {
             renderHomeGridSection(column, configuration)
+        }
+        if (screen == SettingsScreenId.POWER_AUTOMATION && !powerOn) {
+            column.addView(bodyText(R.string.dikciz_power_mode_off_explanation))
         }
         activity.publishAutomationUIRendered()
     }
@@ -900,8 +923,10 @@ internal class FrecencySettingsHost(
         return home?.activityInfo?.packageName == activity.packageName
     }
 
-    private fun introText(): TextView = TextView(activity).apply {
-        text = activity.getString(R.string.dikciz_settings_power_intro)
+    private fun introText(): TextView = bodyText(R.string.dikciz_settings_power_intro)
+
+    private fun bodyText(sentence: Int): TextView = TextView(activity).apply {
+        text = activity.getString(sentence)
         contentDescription = text
         applyUiType(UiTypeRole.Body, color = UiTheme.current.onSurfaceMuted)
         maxLines = Int.MAX_VALUE
@@ -915,7 +940,7 @@ internal class FrecencySettingsHost(
         row: SettingsRow,
         configuration: HomeConfiguration,
     ): View = when (row.kind) {
-        RowKind.SWITCH -> {
+        RowKind.SWITCH -> if (row.id == SettingsRegistry.POWER_MODE_ROW) powerModeRow(row) else {
             lateinit var switchRow: UiRow
             switchRow = UiRow(activity).configure(
                 title = activity.getString(row.title),
@@ -956,6 +981,26 @@ internal class FrecencySettingsHost(
                 activity.registerAutomationView(row.id, it)
             }
         }
+    }
+
+    /** The switch only shows the recorded value; changing it goes through a sheet that says what happens. */
+    private fun powerModeRow(row: SettingsRow): View {
+        val on = DikcizPowerMode.isOn(activity)
+        lateinit var switchRow: UiRow
+        switchRow = UiRow(activity).configure(
+            title = activity.getString(row.title),
+            subtitle = activity.getString(
+                if (on) R.string.dikciz_power_mode_on_subtitle else R.string.dikciz_power_mode_off_subtitle,
+            ),
+            trailing = UiRowTrailing.Switch,
+            switchChecked = on,
+            onSwitchChanged = { enabled ->
+                switchRow.switchChecked = !enabled
+                activity.confirmPowerMode(enabled) { render() }
+            },
+        )
+        activity.registerAutomationView(row.id, switchRow)
+        return switchRow
     }
 
     private fun groupIconFor(row: SettingsRow): UiIcon? =
@@ -1219,6 +1264,13 @@ internal class FrecencySettingsHost(
         row: SettingsRow,
         configuration: HomeConfiguration,
     ): String? = when (row.id) {
+        SettingsScreenId.POWER_AUTOMATION.semanticID -> activity.getString(
+            if (DikcizPowerMode.isOn(activity)) {
+                R.string.dikciz_settings_screen_power_subtitle
+            } else {
+                R.string.dikciz_power_mode_off_subtitle
+            },
+        )
         "settings:dock-mode" ->
             DikcizProfiles.activeDockModeOverride(configuration)
                 ?.let { override ->
@@ -2399,20 +2451,29 @@ internal class FrecencySettingsHost(
         }
     }
 
-    private fun indexedRows(): List<IndexedSettingsRow> =
-        SettingsRegistry.rows
+    private fun indexedRows(): List<IndexedSettingsRow> {
+        val powerOn = DikcizPowerMode.isOn(activity)
+        return SettingsRegistry.rows
             .filter { it.rendered }
             .map { row ->
+                val listed = SettingsRegistry.screenOf(row, powerOn)
+                val screen = listed ?: SettingsScreenId.POWER_AUTOMATION
                 IndexedSettingsRow(
                     rowId = row.id,
-                    screen = row.screen,
+                    screen = screen,
                     title = activity.getString(row.title),
-                    section = row.section?.let { activity.getString(it) },
-                    screenTitle = activity.getString(row.screen.title),
+                    section = row.section?.takeIf { screen == row.screen }?.let { activity.getString(it) },
+                    screenTitle = activity.getString(screen.title),
                     keywords = SettingsKeywords.forRow(row.id),
                     guarded = row.guarded,
+                    unavailableReason = if (listed == null) {
+                        activity.getString(R.string.dikciz_power_mode_off_subtitle_search)
+                    } else {
+                        null
+                    },
                 )
             }
+    }
 
     private fun highlightMatches(title: String, query: String): CharSequence {
         val indices = DrawerMatchHighlight.matchedIndices(title, query)

@@ -8,7 +8,12 @@ parent: "Tutorial"
 
 # Frecency configuration
 
-Frecency keeps its editable home under `/sdcard/Frecency/`. The directory is the source of truth for the launcher. Valid changes reload automatically, within a couple of seconds of the write, whether the edit came from the launcher, adb, or a file manager. An invalid file leaves the last accepted home visible and records the failure in the local log.
+Frecency keeps its home in one folder, the source of truth for the launcher. Where that folder is depends on the install:
+
+- A new install keeps it in private app storage. Frecency needs no permission for it, and other apps, adb on a release build and the raw file commands cannot open it. Change it on the phone or with the configuration commands.
+- An install that was already in use, or a new install that adopted a folder, keeps it in `/sdcard/Frecency/`. The paths below describe this case.
+
+Which of the two applies is recorded in private preferences. It is never part of the configuration or a backup. Valid changes reload automatically, within a couple of seconds of the write, whether the edit came from the launcher, adb, or a file manager. An invalid file leaves the last accepted home visible and records the failure in the local log.
 
 ## Public file tree
 

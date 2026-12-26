@@ -1036,6 +1036,7 @@ internal class DikcizAutomationControlPlane(
             actor, command.type, command.request,
             executionId = command.executionId,
         )
+        DikcizPowerMode.requireAllows(command.type)
         if (command.readOnly) DikcizMcpControlPlane.requireReadOnlyCommand(command.type, command.request)
         if (command.type == TYPE_WAIT_FOR) {
             return waitForAutomationView(command)

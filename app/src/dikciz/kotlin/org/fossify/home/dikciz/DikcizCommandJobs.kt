@@ -392,6 +392,13 @@ internal object DikcizCommandJobs {
         return document
     }
 
+    /** Power mode off: every queued or running job is cancelled; its record stays. */
+    @Synchronized
+    fun cancelAll() {
+        records.values.filter { it.getString(KEY_STATE) == STATE_QUEUED || it.getString(KEY_STATE) == STATE_RUNNING }
+            .forEach { cancel(it) }
+    }
+
     internal fun cancel(record: JSONObject): JSONObject {
         val id = record.getString(KEY_JOB)
         if (record.getString(KEY_STATE) == STATE_QUEUED) {

@@ -5682,7 +5682,7 @@ internal fun DikcizHomeActivity.syncAutomationService(configuration: HomeConfigu
     // Configuration reload path: automation sync failures disable
     // automation, never the reload or Home.
     try {
-        if (isSafeMode) {
+        if (isSafeMode || !DikcizPowerMode.isOn(this)) {
                     requestAutomationServiceStop()
             return
         }
@@ -5724,6 +5724,7 @@ internal fun DikcizHomeActivity.requestAutomationServiceStop() {
 // detekt: boundary - any service-start rejection (incl. ForegroundServiceStartNotAllowed) is logged and returns false
 @Suppress("TooGenericExceptionCaught")
 internal fun DikcizHomeActivity.requestAutomationServiceStart(): Boolean {
+    if (!DikcizPowerMode.isOn(this)) return false
     val serviceIntent = Intent(this, DikcizAutomationService::class.java)
     try {
         if (isActivityStarted || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {

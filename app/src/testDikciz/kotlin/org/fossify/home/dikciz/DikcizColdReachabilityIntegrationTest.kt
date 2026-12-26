@@ -18,9 +18,8 @@ import org.junit.Test
  */
 class DikcizColdReachabilityIntegrationTest {
 
-    private fun activitySource(): String {
-        val relative = "src/dikciz/kotlin/org/fossify/home/dikciz/" +
-            "DikcizHomeActivity.kt"
+    private fun activitySource(name: String = "DikcizHomeActivity.kt"): String {
+        val relative = "src/dikciz/kotlin/org/fossify/home/dikciz/" + name
         var dir: File? = File(System.getProperty("user.dir"))
         var source: File? = null
         while (dir != null && source == null) {
@@ -30,7 +29,7 @@ class DikcizColdReachabilityIntegrationTest {
             ).firstOrNull { it.isFile }
             dir = dir.parentFile
         }
-        assertTrue("DikcizHomeActivity.kt not found", source != null)
+        assertTrue("$name not found", source != null)
         return source!!.readText()
     }
 
@@ -208,7 +207,7 @@ class DikcizColdReachabilityIntegrationTest {
 
     @Test
     fun diagnosticsDocumentsAndOverviewCarryNewFields() {
-        val text = activitySource()
+        val text = activitySource("DiagnosticsScreens.kt")
         for (field in listOf(
             "\"runtimeState\"",
             "\"consecutiveStartFailures\"",

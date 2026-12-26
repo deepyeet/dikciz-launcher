@@ -645,6 +645,7 @@ internal object DikcizDataSurfaceCommands {
      * configuration reload.
      */
     private fun requestAutomationReconfigure(context: Context) {
+        if (!DikcizPowerMode.isOn(context)) return
         runCatching {
             context.startService(
                 Intent(context, DikcizAutomationService::class.java),

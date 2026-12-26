@@ -15,7 +15,6 @@
     <string name="dikciz_p4_walkthrough_adopt">Adopt a folder</string>
     <string name="dikciz_p4_walkthrough_skip">Skip</string>
     <string name="dikciz_p4_walkthrough_restore_title">Restore a backup</string>
-    <string name="dikciz_p4_walkthrough_restore_body">Enter the path of a Frecency backup archive on this device and its passphrase. Cancelling writes nothing and returns here. Authorizations are never restored: you will get a checklist of what to set up again.</string>
     <string name="dikciz_p4_walkthrough_restore_pick">Restore from this file</string>
     <string name="dikciz_p4_walkthrough_starter_failed">The starter home could not be written yet; finishing setup will retry.</string>
     <string name="dikciz_p4_walkthrough_restore_working">Restoring…</string>
@@ -24,10 +23,6 @@
     <string name="dikciz_p4_walkthrough_checklist_title">Set up again</string>
     <string name="dikciz_p4_walkthrough_checklist_body">Your home is restored. Tokens, permissions and automation access are never in a backup, so re-enable only what you want in Settings. Usage history, if it was included, is already back.</string>
     <string name="dikciz_p4_walkthrough_checklist_done">Done</string>
-    <string name="dikciz_p4_walkthrough_adopt_title">Adopt a folder</string>
-    <string name="dikciz_p4_walkthrough_adopt_body">If a Frecency folder already exists on this device, grant storage access and Frecency will use it exactly as it is. If no folder is found, nothing is written.</string>
-    <string name="dikciz_p4_walkthrough_adopt_check">Check for my folder</string>
-    <string name="dikciz_p4_walkthrough_adopt_missing">No existing Frecency folder was found. Nothing was written.</string>
     <string name="dikciz_p4_walkthrough_demo_title">Search forgives typos</string>
     <string name="dikciz_p4_walkthrough_demo_body">Type a few letters, even wrong ones, and Frecency still finds the app. Try it with %1$s: search for "%2$s".</string>
     <string name="dikciz_p4_walkthrough_continue">Continue</string>

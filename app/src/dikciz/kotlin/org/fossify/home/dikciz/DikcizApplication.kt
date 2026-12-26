@@ -9,8 +9,13 @@ import org.fossify.commons.FossifyApp
  * command, so no entry path runs with policy unattached.
  * Evaluation additionally fails closed when unattached.
  */
-internal class DikcizApplication : FossifyApp() {
+internal open class DikcizApplication : FossifyApp() {
     override fun onCreate() {
+        // PL-8: where the home is and whether Power mode is on are decided before anything here can write private
+        // data, so what is found on disk was left by an earlier build and nothing else.
+        runCatching { DikcizInstallState.record(this) }
+        DikcizPowerMode.attach(this)
+        DikcizWebWidgetContext.attach(this)
         super.onCreate()
         // P1-T4: crash capture + crash-loop guard install FIRST,
         // before any subsystem attach can crash. Both write only

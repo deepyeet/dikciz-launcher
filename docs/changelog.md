@@ -7,6 +7,29 @@ nav_order: 10
 
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **Power mode**: one switch under Settings, Power
+  and automation. Off means no listening ports, no
+  Tailscale node, no bridges and no automation.
+  New installs start with it off; installs already
+  in use start with it on. Turning it on needs a
+  tap on the phone. Commands it blocks answer
+  `power_mode_off`. It is not stored in the
+  configuration or in backups.
+
+### Changed
+
+- New installs keep their home in private app
+  storage and ask for no file access on first
+  start. File access is asked only when you adopt
+  an existing `/sdcard/Frecency/` folder. Installs
+  already in use stay where they are.
+- On first start, Restore a backup opens Android's
+  file picker instead of asking for a typed path.
+
 ## [0.114.0] - 2026-12-24
 
 ### Added

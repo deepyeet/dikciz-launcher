@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- PL-8: private storage and the Power mode switch. -->
+    <string name="dikciz_power_mode_title">Power mode</string>
+    <string name="dikciz_power_mode_on_subtitle">Connections, bridges and automation can run</string>
+    <string name="dikciz_power_mode_off_subtitle">Nothing listens or runs</string>
+    <string name="dikciz_power_mode_off_subtitle_search">Needs Power mode</string>
+    <string name="dikciz_power_mode_off_explanation">Power mode is off: no connections, no bridges, no automation. Your settings are kept. Turn it on to connect other devices and apps to your home.</string>
+    <string name="dikciz_power_on_title">Turn on Power mode?</string>
+    <string name="dikciz_power_on_body">1. Devices you give a token can control your home over network ports.\n2. Bridges can pass things to and from apps you choose.\n3. Widgets and jobs you set up can run in the background.</string>
+    <string name="dikciz_power_on_verb">Turn on</string>
+    <string name="dikciz_power_off_title">Turn off Power mode?</string>
+    <string name="dikciz_power_off_body">These stop now:\n• Network ports for other devices (MCP and WebSocket)\n• The Tailscale connection\n• Bridges to other apps\n• Background widget updates and schedules\n• Running commands and shell sessions\n\nYour settings, tokens and widgets are kept.</string>
+    <string name="dikciz_power_off_verb">Turn off</string>
+    <string name="dikciz_power_off_refusal">Power mode is off. Turn it on in Frecency Settings, Power.</string>
+    <string name="dikciz_power_search_needs">%1$s needs Power mode. Turn it on here first.</string>
+
+    <string name="dikciz_adopt_title">Use your Frecency folder</string>
+    <string name="dikciz_adopt_body">Frecency can use the home saved in %1$s. Android opens that folder only to apps with file access, so Frecency asks for it now. Nothing changes until you allow it.</string>
+    <string name="dikciz_adopt_allow">Allow file access</string>
+    <string name="dikciz_adopt_use">Use this folder</string>
+    <string name="dikciz_adopt_greyed">Switch greyed out?</string>
+    <string name="dikciz_adopt_back">Back</string>
+    <string name="dikciz_adopt_refused">File access was not allowed. Nothing was changed.</string>
+    <string name="dikciz_adopt_missing">No Frecency folder was found in %1$s. Nothing was changed.</string>
+    <string name="dikciz_adopt_no_settings">This phone has no file access screen. Nothing was changed.</string>
+    <string name="dikciz_adopt_failed">The folder could not be adopted. Nothing was changed.</string>
+
+    <string name="dikciz_restore_choose">Choose backup file</string>
+    <string name="dikciz_restore_chosen">Chosen: %1$s</string>
+    <string name="dikciz_restore_none">No file chosen yet.</string>
+    <string name="dikciz_restore_unreadable">That file could not be read.</string>
+    <string name="dikciz_restore_pick_first">Choose a backup file first.</string>
+    <string name="dikciz_restore_body">Choose a Frecency backup file and enter its passphrase. Cancelling writes nothing and returns here. Permissions are never restored: you will get a checklist of what to set up again.</string>
+</resources>

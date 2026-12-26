@@ -3,6 +3,20 @@ package org.fossify.home.dikciz
 import org.json.JSONObject
 
 internal object DikcizWebWidgetContext {
+    private const val SHARED_HOME = "/sdcard/${HomeConfigStore.CONFIGURATION_DIRECTORY_NAME}"
+
+    /** Where widgets' storage paths point: the shared folder, or this install's private home. */
+    @Volatile
+    private var homeDirectory: String = SHARED_HOME
+
+    fun attach(context: android.content.Context) {
+        homeDirectory = if (DikcizInstallState.storagePlace(context) == DikcizStoragePlace.Private) {
+            java.io.File(context.filesDir, DikcizInstallState.PRIVATE_HOME_DIRECTORY).path
+        } else {
+            SHARED_HOME
+        }
+    }
+
     fun selfWidget(
         configuration: HomeConfiguration,
         page: HomePage,
@@ -145,7 +159,7 @@ internal object DikcizWebWidgetContext {
                         document
                             .put(FIELD_STATE, JSONObject(widget.state.toString()))
                             .put(FIELD_ITEM_STATES, JSONObject(widget.itemStates.toString()))
-                            .put(FIELD_STORAGE_PATH, "/sdcard/${HomeConfigStore.CONFIGURATION_DIRECTORY_NAME}/pages/${page.id}/widgets/${widget.id}")
+                            .put(FIELD_STORAGE_PATH, "$homeDirectory/pages/${page.id}/widgets/${widget.id}")
                     } else {
                         document
                     }

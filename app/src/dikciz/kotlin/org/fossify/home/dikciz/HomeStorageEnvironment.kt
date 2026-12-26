@@ -1,9 +1,6 @@
 package org.fossify.home.dikciz
 
-import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Environment
 import java.io.File
 import java.io.FileInputStream
@@ -34,6 +31,12 @@ import java.util.UUID
  * semantics: a staged/test root is not the live home, so restore
  * blocking, undo journaling and external-edit journaling stay off
  * for it.
+ *
+ * [privateHomeName] is set when this install keeps its home in
+ * app-private storage ([DikcizStoragePlace.Private]):
+ * [sharedStorageRoot] is then the private files directory, the
+ * home folder has that name, and no permission is needed. It is
+ * null for the shared `Frecency/` (or legacy `Dikciz/`) folder.
  */
 internal class HomeStorageEnvironment(
     val sharedStorageRoot: File,
@@ -43,6 +46,7 @@ internal class HomeStorageEnvironment(
         throw IOException("bundled asset unavailable without a Context: $name")
     },
     val isOverrideRoot: Boolean = false,
+    val privateHomeName: String? = null,
 ) {
     /** Same environment rooted at a staged/test shared-storage root. */
     fun withSharedStorageRoot(root: File): HomeStorageEnvironment =
@@ -55,26 +59,26 @@ internal class HomeStorageEnvironment(
         )
 
     companion object {
-        @Suppress("DEPRECATION")
         fun fromContext(
             context: Context,
             sharedStorageRootOverride: File? = null,
-        ): HomeStorageEnvironment = HomeStorageEnvironment(
-            sharedStorageRoot = sharedStorageRootOverride
-                ?: Environment.getExternalStorageDirectory(),
-            appPrivateFilesDir = context.filesDir,
-            hasSharedStorageAccess = {
-                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-                    context.checkSelfPermission(
-                        Manifest.permission.WRITE_EXTERNAL_STORAGE,
-                    ) == PackageManager.PERMISSION_GRANTED
+        ): HomeStorageEnvironment {
+            val private = sharedStorageRootOverride == null &&
+                DikcizInstallState.storagePlace(context) == DikcizStoragePlace.Private
+            return HomeStorageEnvironment(
+                sharedStorageRoot = sharedStorageRootOverride
+                    ?: if (private) context.filesDir else Environment.getExternalStorageDirectory(),
+                appPrivateFilesDir = context.filesDir,
+                hasSharedStorageAccess = if (private) {
+                    { true }
                 } else {
-                    Environment.isExternalStorageManager()
-                }
-            },
-            openAsset = { name -> context.assets.open(name) },
-            isOverrideRoot = sharedStorageRootOverride != null,
-        )
+                    { DikcizInstallState.hasAllFilesAccess(context) }
+                },
+                openAsset = { name -> context.assets.open(name) },
+                isOverrideRoot = sharedStorageRootOverride != null,
+                privateHomeName = DikcizInstallState.PRIVATE_HOME_DIRECTORY.takeIf { private },
+            )
+        }
     }
 }
 

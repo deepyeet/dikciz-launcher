@@ -47,7 +47,8 @@ class SettingsConsumerTest {
         // Every switch row wires the same field in the host.
         val host = source("FrecencySettingsHost.kt")
         SettingsRegistry.rows
-            .filter { it.kind == RowKind.SWITCH }
+            // Power mode is not a configuration field: it lives in private preferences (PL-8 8.2).
+            .filter { it.kind == RowKind.SWITCH && it.id != SettingsRegistry.POWER_MODE_ROW }
             .forEach { row ->
                 val occurrences = host.split(row.configKey!!).size - 1
                 assertTrue(

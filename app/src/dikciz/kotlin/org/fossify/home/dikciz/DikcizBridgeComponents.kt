@@ -102,6 +102,10 @@ internal class DikcizShareActivity : Activity() {
         val readOnly = intent.getBooleanExtra(
             Intent.EXTRA_PROCESS_TEXT_READONLY, true,
         )
+        if (!DikcizPowerMode.isOn(this)) {
+            finishWithToast(getString(R.string.dikciz_power_off_refusal))
+            return
+        }
         val state = DikcizBridges.state()
         if (!DikcizBridges.shareReceiveAllowed(
                 state, DikcizBridges.isCorrupt(),
@@ -224,7 +228,7 @@ internal class DikcizShareActivity : Activity() {
         // B3 recheck before storing: the copy runs on a worker
         // thread, so a bridge disabled since onCreate stores
         // nothing.
-        if (!DikcizBridges.shareReceiveAllowed(
+        if (!DikcizPowerMode.isOn(this) || !DikcizBridges.shareReceiveAllowed(
                 DikcizBridges.state(), DikcizBridges.isCorrupt(),
             )
         ) {
@@ -474,7 +478,8 @@ internal object DikcizAskMuse {
     /** Post (or refresh) the Ask-Muse notification. */
     fun post(context: Context): Boolean {
         DikcizBridges.attach(context)
-        if (!DikcizBridges.state().muse.enabled ||
+        if (!DikcizPowerMode.isOn(context) ||
+            !DikcizBridges.state().muse.enabled ||
             DikcizBridges.isCorrupt()
         ) {
             return false

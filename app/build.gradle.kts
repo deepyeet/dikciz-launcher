@@ -313,6 +313,9 @@ tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     systemProperty("roborazzi.test.verify", (!record).toString())
     systemProperty("dikciz.ui.record", record.toString())
     systemProperty("robolectric.graphicsMode", "NATIVE")
+    // PL-8: Robolectric keeps the launcher activities of finished tests alive, and the whole suite filled about
+    // 460 MB of Gradle's 512 MB default before the first-run tests; the picture tests then ran out of heap.
+    maxHeapSize = "1g"
 }
 
 // Docs discovery dump (DikcizT7Test): only when the invoking

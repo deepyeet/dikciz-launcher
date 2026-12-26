@@ -8,13 +8,15 @@ parent: "Operations"
 
 # Encrypted backup and restore
 
-Open **Frecency settings**, **Backup and restore**. Enter a passphrase of at least 12 characters and create a backup. Archives are stored in /sdcard/Frecency/backups with the .dikciz-backup extension. Copy an archive somewhere safe with the ordinary file tools.
+Open **Frecency settings**, **Backup and restore**. Enter a passphrase of at least 12 characters and create a backup. Archives are stored in the `backups` folder of your home with the .dikciz-backup extension. For an install that uses shared storage that is `/sdcard/Frecency/backups`; copy an archive somewhere safe with the ordinary file tools. A new install keeps its home in private app storage, where other apps cannot reach those archives.
+
+On a new install, **Restore a backup** on the welcome screen opens Android's file picker, so no file access is needed. Choose the archive and enter its passphrase. Cancelling writes nothing.
 
 ## What is included
 
 A backup contains home configuration, page and widget documents and state, scripts, reusable HTML templates, themes, fonts, wallpapers, automation configuration. Every archive is encrypted. Archives written before the built-in chat was removed may contain a chat section; preview accepts and ignores it.
 
-Remote passwords, access tokens, control listener settings, logs and unrelated operational databases are excluded. The undo journal, audit database and keys, state snapshots, keep-awake leases and token lineage are private operational state and are likewise excluded from backups; restoring a backup never resurrects them. Custom-app runtime records are the explicit exception described below. A restore preserves the destination device's authentication and listener address/ports. Android permissions and special access are device settings and must be granted separately. Package installations are not backed up.
+Remote passwords, access tokens, control listener settings, logs and unrelated operational databases are excluded. So are Power mode and the place this install keeps its home: a restore changes neither. The undo journal, audit database and keys, state snapshots, keep-awake leases and token lineage are private operational state and are likewise excluded from backups; restoring a backup never resurrects them. Custom-app runtime records are the explicit exception described below. A restore preserves the destination device's authentication and listener address/ports. Android permissions and special access are device settings and must be granted separately. Package installations are not backed up.
 
 While broken saved items are quarantined (set aside, see
 [configuration](configuration.md#quarantined-broken-saved-items)), backup

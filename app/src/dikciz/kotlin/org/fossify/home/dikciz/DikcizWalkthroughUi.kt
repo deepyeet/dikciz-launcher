@@ -1,11 +1,14 @@
 package org.fossify.home.dikciz
 
 import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.provider.OpenableColumns
 import android.provider.Settings
 import android.text.InputType
 import android.widget.Button
@@ -35,6 +38,7 @@ internal object DikcizWalkthroughStore {
     private const val PREFS = "walkthrough"
     private const val KEY_PROGRESS = "progress"
     private const val KEY_INTENT = "intent"
+    private const val KEY_ADOPT_REQUESTED = "adoptRequested"
 
     fun progress(context: Context): String? =
         prefs(context).getString(KEY_PROGRESS, null)
@@ -63,7 +67,17 @@ internal object DikcizWalkthroughStore {
         prefs(context).edit()
             .putString(KEY_PROGRESS, state.persistedValue)
             .remove(KEY_INTENT)
+            .remove(KEY_ADOPT_REQUESTED)
             .commit()
+    }
+
+    /** Set while the owner is in Android's file access screen for adopting a folder. */
+    fun adoptRequested(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_ADOPT_REQUESTED, false)
+
+    @SuppressLint("ApplySharedPref")
+    fun persistAdoptRequested(context: Context, requested: Boolean) {
+        prefs(context).edit().putBoolean(KEY_ADOPT_REQUESTED, requested).commit()
     }
 
     private fun prefs(context: Context) =
@@ -131,6 +145,14 @@ internal object DikcizWalkthroughRestore {
     var onSettled: (
         (Exception?, WalkthroughRestoreExit?) -> Unit
     )? = null
+
+    const val PICK_REQUEST_CODE = 7802
+
+    /** The file chosen in Android's picker; this process only. */
+    var picked: Uri? = null
+
+    /** Typed passphrase kept across the picker round trip; memory only, never written anywhere. */
+    var passphraseDraft: String = ""
 }
 
 private val walkthroughWorker =
@@ -147,6 +169,11 @@ private val walkthroughWorker =
  */
 internal fun DikcizHomeActivity.maybeShowWalkthrough(): Boolean {
     if (isSafeMode || homeConfiguration != null) return false
+    // A restore killed half way is finished (or rolled back) before its home is measured; while it cannot be, the
+    // normal load reports it and nothing is seeded over it.
+    runCatching { DikcizBackups.recover(applicationContext) }
+    if (DikcizBackups.blocksConfiguration(applicationContext)) return false
+    if (resolvePendingAdopt()) return true
     val existing = homeConfigStore.hasExistingConfiguration()
     val resumed = DikcizWalkthroughMachine.resume(
         DikcizWalkthroughStore.progress(this),
@@ -166,7 +193,7 @@ private fun DikcizHomeActivity.walkthroughContext() =
             homeConfigStore.hasExistingConfiguration(),
     )
 
-private fun DikcizHomeActivity.walkthroughEvent(
+internal fun DikcizHomeActivity.walkthroughEvent(
     state: WalkthroughState,
     event: WalkthroughEvent,
 ) {
@@ -218,7 +245,7 @@ private fun DikcizHomeActivity.applyWalkthroughTransition(
     }
 }
 
-private fun DikcizHomeActivity.walkthroughDialog(
+internal fun DikcizHomeActivity.walkthroughDialog(
     title: Int,
     body: String,
     buttons: List<Pair<Int, () -> Unit>>,
@@ -256,7 +283,7 @@ private fun DikcizHomeActivity.walkthroughDialog(
     return created
 }
 
-private fun DikcizHomeActivity.renderWalkthrough(
+internal fun DikcizHomeActivity.renderWalkthrough(
     state: WalkthroughState,
 ) {
     when (state) {
@@ -301,33 +328,7 @@ private fun DikcizHomeActivity.renderWalkthrough(
                 },
             ),
         )
-        WalkthroughState.Adopt -> walkthroughDialog(
-            R.string.dikciz_p4_walkthrough_adopt_title,
-            getString(R.string.dikciz_p4_walkthrough_adopt_body),
-            listOf(
-                R.string.dikciz_p4_walkthrough_adopt_check to {
-                    if (homeConfigStore
-                            .hasExistingConfiguration()
-                    ) {
-                        walkthroughEvent(
-                            state,
-                            WalkthroughEvent.AdoptGrantedValid,
-                        )
-                    } else {
-                        DikcizMessages.show(this, R.string
-                                .dikciz_p4_walkthrough_adopt_missing, long = true)
-                        walkthroughEvent(
-                            state,
-                            WalkthroughEvent
-                                .AdoptDeniedOrInvalid,
-                        )
-                    }
-                },
-                R.string.dikciz_p4_walkthrough_skip to {
-                    walkthroughEvent(state, WalkthroughEvent.Skip)
-                },
-            ),
-        )
+        WalkthroughState.Adopt -> renderWalkthroughAdopt(state)
         WalkthroughState.Demo -> {
             val demoApp = launchableApps()
                 .firstOrNull { it.label.length >= 4 }
@@ -423,13 +424,12 @@ private fun DikcizHomeActivity.renderWalkthrough(
 private fun DikcizHomeActivity.renderWalkthroughRestore(
     state: WalkthroughState,
 ) {
-    lateinit var pathInput: EditText
+    lateinit var chosen: TextView
     lateinit var passwordInput: EditText
     lateinit var status: TextView
     var buttons: List<Button> = emptyList()
     fun setBusy(busy: Boolean, waiting: Boolean = false) {
         buttons.forEach { it.isEnabled = !busy }
-        pathInput.isEnabled = !busy
         passwordInput.isEnabled = !busy
         status.text = when {
             !busy -> ""
@@ -481,6 +481,8 @@ private fun DikcizHomeActivity.renderWalkthroughRestore(
         }
     }
     fun requestExit(exit: WalkthroughRestoreExit) {
+        // Leaving the screen forgets what was typed for the picker round trip.
+        DikcizWalkthroughRestore.passphraseDraft = ""
         if (DikcizWalkthroughRestore.gate.requestExit(exit)) {
             walkthroughEvent(
                 state,
@@ -496,16 +498,23 @@ private fun DikcizHomeActivity.renderWalkthroughRestore(
     }
     buttons = walkthroughDialog(
         R.string.dikciz_p4_walkthrough_restore_title,
-        getString(R.string.dikciz_p4_walkthrough_restore_body),
+        getString(R.string.dikciz_restore_body),
         listOf(
+            R.string.dikciz_restore_choose to {
+                DikcizWalkthroughRestore.passphraseDraft = passwordInput.text.toString()
+                chooseRestoreFile()
+            },
             R.string.dikciz_p4_walkthrough_restore_pick to {
-                startWalkthroughRestore(
-                    pathInput.text.toString(),
-                    passwordInput.text.toString(),
-                ) { started ->
-                    if (started) setBusy(busy = true)
+                val source = DikcizWalkthroughRestore.picked
+                if (source == null) {
+                    DikcizMessages.show(this, R.string.dikciz_restore_pick_first, long = true)
+                } else {
+                    startWalkthroughRestore(source, passwordInput.text.toString()) { started ->
+                        if (started) setBusy(busy = true)
+                    }
+                    DikcizWalkthroughRestore.passphraseDraft = ""
+                    passwordInput.text.clear()
                 }
-                passwordInput.text.clear()
             },
             R.string.dikciz_dialog_cancel to {
                 requestExit(WalkthroughRestoreExit.Cancel)
@@ -515,19 +524,21 @@ private fun DikcizHomeActivity.renderWalkthroughRestore(
             },
         ),
     ) { form ->
-        pathInput = EditText(this).apply {
-            hint = getString(R.string.dikciz_backup_path_hint)
-            contentDescription = hint
-            maxLines = 3
+        chosen = TextView(this).apply {
+            text = DikcizWalkthroughRestore.picked
+                ?.let { getString(R.string.dikciz_restore_chosen, displayName(it)) }
+                ?: getString(R.string.dikciz_restore_none)
+            contentDescription = text
         }
         passwordInput = EditText(this).apply {
             hint = getString(R.string.dikciz_walkthrough_passphrase_hint)
             contentDescription = hint
             inputType = InputType.TYPE_CLASS_TEXT or
                 InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setText(DikcizWalkthroughRestore.passphraseDraft)
         }
         status = TextView(this)
-        form.addView(pathInput)
+        form.addView(chosen)
         form.addView(passwordInput)
         form.addView(status)
     }
@@ -540,7 +551,7 @@ private fun DikcizHomeActivity.renderWalkthroughRestore(
 // detekt: UI boundary - any restore failure returns to Welcome with a toast, nothing written by this screen
 @Suppress("TooGenericExceptionCaught")
 private fun DikcizHomeActivity.startWalkthroughRestore(
-    path: String,
+    source: Uri,
     passphrase: String,
     onStarted: (Boolean) -> Unit,
 ) {
@@ -551,13 +562,9 @@ private fun DikcizHomeActivity.startWalkthroughRestore(
     onStarted(true)
     walkthroughWorker.execute {
         val error = try {
-            val preview = DikcizUiCommands.execute(
-                "walkthrough:restore",
-                DikcizBackups.TYPE_PREVIEW,
-                JSONObject()
-                    .put("path", path)
-                    .put("passphrase", passphrase),
-            )
+            val bytes = contentResolver.openInputStream(source)?.use { DikcizBackupCodec.readBounded(it) }
+                ?: DikcizNativeCommands.failure("backup_unreadable", getString(R.string.dikciz_restore_unreadable))
+            val preview = DikcizBackups.previewOwnerPick(applicationContext, bytes, passphrase.toCharArray())
             DikcizUiCommands.execute(
                 "walkthrough:restore",
                 DikcizBackups.TYPE_RESTORE,
@@ -582,6 +589,37 @@ private fun DikcizHomeActivity.startWalkthroughRestore(
         }
     }
 }
+
+/** Android's file picker: needs no storage permission, and grants reading that one file. */
+private fun DikcizHomeActivity.chooseRestoreFile() {
+    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+        .addCategory(Intent.CATEGORY_OPENABLE)
+        .setType("*/*")
+    try {
+        startActivityForResult(intent, DikcizWalkthroughRestore.PICK_REQUEST_CODE)
+        // detekt: no file picker on this phone is told to the owner, nothing is written
+    } catch (_: ActivityNotFoundException) {
+        DikcizMessages.show(this, R.string.dikciz_restore_unreadable, long = true)
+    }
+}
+
+/** The picker answered: remember the file and show the restore screen with it. */
+internal fun DikcizHomeActivity.onRestoreFilePicked(resultCode: Int, data: Intent?) {
+    val source = data?.data
+    if (resultCode != Activity.RESULT_OK || source == null) return
+    DikcizWalkthroughRestore.picked = source
+    if (homeConfiguration == null &&
+        DikcizWalkthroughStore.progress(this) == WalkthroughState.Restore.persistedValue
+    ) {
+        renderWalkthrough(WalkthroughState.Restore)
+    }
+}
+
+private fun DikcizHomeActivity.displayName(source: Uri): String = runCatching {
+    contentResolver.query(source, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst()) cursor.getString(0) else null
+    }
+}.getOrNull() ?: source.lastPathSegment.orEmpty()
 
 /**
  * P4-T6: Android's restricted-settings block for

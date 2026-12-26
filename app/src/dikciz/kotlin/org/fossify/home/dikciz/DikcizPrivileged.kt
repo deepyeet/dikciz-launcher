@@ -506,7 +506,7 @@ internal object DikcizPrivileged {
      * the receiving actor.
      */
     fun gateEnabled(feature: String): Boolean =
-        !isCorrupt() && state().gate(feature).enabled
+        DikcizPowerMode.isOn() && !isCorrupt() && state().gate(feature).enabled
 
     // ---- notification policy ------------------------------------
 

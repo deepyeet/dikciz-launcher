@@ -102,6 +102,44 @@ internal data class SettingsRow(
 )
 
 internal object SettingsRegistry {
+    /** The one Power mode switch (PL-8 8.2). */
+    const val POWER_MODE_ROW = "settings:item:power-mode"
+
+    /** General rows of the Power group: with Power mode off they are listed under About instead. */
+    private val UNDER_ABOUT_WHEN_POWER_OFF = setOf(
+        "settings:automation",
+        "settings:automation:full-access",
+        "settings:automation:close",
+        "settings:item:device-access",
+        "settings:item:profiles",
+        "settings:item:html-widgets",
+        "settings:dataSurface",
+        "settings:diagnostics",
+        "settings:logging",
+        "settings:item:limits",
+        "settings:safe-mode",
+        "settings:reset",
+        "settings:reset-confirm",
+    )
+    private val UNDER_ABOUT_WHEN_POWER_OFF_PREFIXES = listOf("settings:automation:grant-", "settings:device-access:")
+
+    /**
+     * Where [row] is listed. Null when it only exists with Power mode on: the Power group then holds the switch and
+     * nothing else.
+     */
+    fun screenOf(row: SettingsRow, powerOn: Boolean): SettingsScreenId? = when {
+        powerOn || row.screen != SettingsScreenId.POWER_AUTOMATION || row.id == POWER_MODE_ROW -> row.screen
+        row.id in UNDER_ABOUT_WHEN_POWER_OFF ||
+            UNDER_ABOUT_WHEN_POWER_OFF_PREFIXES.any { row.id.startsWith(it) } -> SettingsScreenId.ABOUT
+        else -> null
+    }
+
+    /** The rows listed on [screen]; rows moved there by Power mode follow the screen's own. */
+    fun of(screen: SettingsScreenId, powerOn: Boolean): List<SettingsRow> {
+        val (own, moved) = rows.filter { screenOf(it, powerOn) == screen }.partition { it.screen == screen }
+        return own + moved
+    }
+
     private fun screenRow(
         screen: SettingsScreenId,
         target: SettingsScreenId,
@@ -738,7 +776,16 @@ internal object SettingsRegistry {
             guarded = true,
         ),
 
-        // Power and automation. Device access and automation access
+        // Power and automation. The Power mode switch comes first and is all there is while it is off.
+        SettingsRow(
+            id = POWER_MODE_ROW,
+            screen = SettingsScreenId.POWER_AUTOMATION,
+            section = null,
+            title = R.string.dikciz_power_mode_title,
+            kind = RowKind.SWITCH,
+            guarded = true,
+        ),
+        // Device access and automation access
         // share ONE list (PL-7): settings:automation is the single
         // rendered entrance, while settings:item:device-access and
         // settings:automation:full-access remain registered for ST-5

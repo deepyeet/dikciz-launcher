@@ -316,6 +316,11 @@ internal object DikcizTsnetNode {
         ownerToken: Any? = null,
         onResult: (String?) -> Unit = {},
     ) {
+        // Power mode off: a superseded start, never a failure the supervisor counts.
+        if (!DikcizPowerMode.isOn(context)) {
+            onResult("cancelled")
+            return
+        }
         val config = config(context)
         val rejection = preDispatchError(
             config = config,

@@ -700,6 +700,7 @@ internal object DikcizBridges {
      * are never suspended. Throws with a stable error code.
      */
     fun requireBridge(actor: DikcizActor?, bridge: String) {
+        if (!DikcizPowerMode.isOn()) DikcizPowerMode.refuse()
         if (isCorrupt()) {
             throw DikcizAutomationRequestException(
                 ERROR_CORRUPT,

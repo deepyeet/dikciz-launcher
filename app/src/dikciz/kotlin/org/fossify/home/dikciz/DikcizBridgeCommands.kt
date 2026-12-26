@@ -823,6 +823,7 @@ internal object DikcizBridgeCommands {
         request: JSONObject,
         actor: DikcizActor?,
     ): JSONObject {
+        DikcizPowerMode.requireAllows(type)
         DikcizBridges.attach(context)
         DikcizTaskerProxy.attach(context)
         return when (type) {

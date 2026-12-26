@@ -44,11 +44,17 @@ node and serves both planes over tailnet TLS while the listeners
 stay on loopback. See [Embedded tailnet node](tsnet-embedded-node.md).
 The direct-bind setup below is the fallback.
 
+### Power mode
+
+Nothing listens unless **Power mode** is on (**Settings**, **Power and automation**). It is off on a new install and on for an install that was already in use. Only the phone owner can change it, on the phone: no command, token, configuration file or backup does.
+
+While it is off the listeners, the Tailscale node, bridges, the background automation service, command jobs and shell sessions are stopped. A command that would run code, act through accessibility or reach another app through a bridge, sent from the phone's own widgets, is refused with `power_mode_off`.
+
 A signed release APK includes both interfaces. Direct access needs Python on the controlling computer or a native Streamable HTTP MCP client, a reachable private network, and the phone's own Android access grants. It does not need Android Lab, an emulator, ADB, root or a USB cable.
 
 ### Set up the phone
 
-1. Install Frecency, select it as Home, and grant shared-storage access so it can read `/sdcard/Frecency/`.
+1. Install Frecency, select it as Home, and turn on **Power mode**. An install that keeps its home in `/sdcard/Frecency/` also needs shared-storage access.
 2. If using Tailscale, connect both devices to the tailnet. Check its access policy for traffic **from the computer running the client to the phone**, on TCP ports `19001` and `19002` or your configured replacements. An allowed connection in the reverse direction is insufficient.
 3. In Frecency, open **Settings**, **Automation**, **Configure remote bearer authentication**. Set a password and enable authentication before choosing a network binding.
 4. Open **Configure control ports**. Set **Listen address** to `0.0.0.0`, keep distinct WebSocket and MCP ports, and save. The listen address can only be set on the phone: the record lives in private app storage (`filesDir/control/ports.json`), there is no shared-storage file to edit (a legacy public copy is migrated into private storage and deleted), and remote `controlPortsSet` changes ports only, never the address.

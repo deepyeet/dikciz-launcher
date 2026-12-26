@@ -1274,6 +1274,7 @@ class DikcizHomeActivity : Activity() {
         super.onResume()
         isActivityResumed = true
         refreshCalendarChip()
+        resolvePendingAdopt()
         mainHandler.post { showPendingPermissionRequest() }
     }
 
@@ -1805,6 +1806,7 @@ class DikcizHomeActivity : Activity() {
             APP_WIDGET_BIND_REQUEST_CODE -> handleAppWidgetBindResult(resultCode)
             APP_WIDGET_CONFIGURATION_REQUEST_CODE -> handleAppWidgetConfigurationResult(resultCode)
             APP_WIDGET_RECONFIGURATION_REQUEST_CODE -> handleAppWidgetReconfigurationResult(resultCode)
+            DikcizWalkthroughRestore.PICK_REQUEST_CODE -> onRestoreFilePicked(resultCode, data)
             FrecencySettingsHost.CRASH_SAVE_REQUEST_CODE ->
                 handleCrashSaveResult(resultCode, data)
         }
@@ -2221,6 +2223,7 @@ class DikcizHomeActivity : Activity() {
 
     private fun startControlPlanesLocked() {
         startControlConfigurationObserver()
+        if (!DikcizPowerMode.isOn(this)) return
         if (isRemoteRestartScheduled || isControlPlaneStartRetryScheduled || isFinishing || isDestroyed) {
             return
         }
@@ -10669,120 +10672,6 @@ class DikcizHomeActivity : Activity() {
 
             DikcizDeviceAccessKind.OnDemand -> showFullDeviceAccessRequestUnavailable(requirement)
         }
-    }
-
-    /** Human summary of the redacted bundle for the diagnostics page. */
-    internal fun diagnosticsSummaryText(bundle: JSONObject): String {
-        val tsnet = bundle.optJSONObject("tsnet") ?: JSONObject()
-        val listener = bundle.optJSONObject("listener") ?: JSONObject()
-        val logs = bundle.optJSONObject("logs")
-        val crash = bundle.optJSONObject("crash")
-        fun boolText(value: Boolean) = if (value) "yes" else "no"
-        return buildString {
-            appendLine("Tsnet")
-            appendLine("  enabled: ${boolText(tsnet.optBoolean("enabled"))}" +
-                "  enrolled: ${boolText(tsnet.optBoolean("enrolled"))}" +
-                "  running: ${boolText(tsnet.optBoolean("running"))}")
-            appendLine("  healthy (running + cert): " +
-                boolText(tsnet.optBoolean("healthy")))
-            appendLine("  runtime state: " +
-                tsnet.optString("runtimeState").ifBlank { "-" } +
-                "  start failures: " +
-                "${tsnet.optInt("consecutiveStartFailures")}" +
-                "  retry blocked: " +
-                boolText(tsnet.optBoolean("retryBlocked")) +
-                "  next retry (elapsed ms): " +
-                (if (tsnet.isNull("nextRetryAtElapsedMs")) {
-                    "-"
-                } else {
-                    "${tsnet.optLong("nextRetryAtElapsedMs")}"
-                }))
-            appendLine("  hostname: ${tsnet.optString("hostname")}")
-            appendLine("  fqdn: ${tsnet.optString("fqdn").ifBlank { "-" }}")
-            appendLine("  cert domains: " +
-                (tsnet.optJSONArray("certDomains")?.join(", ") ?: "-"))
-            appendLine("  cert ready: ${boolText(tsnet.optBoolean("certReady"))}" +
-                "  prewarm: ${tsnet.optString("prewarmState").ifBlank { "-" }}" +
-                "  attempts: ${tsnet.optLong("certAttempts")}")
-            tsnet.optString("certError").takeIf { it.isNotBlank() }?.let {
-                appendLine("  cert error: $it")
-            }
-            tsnet.optString("lastError").takeIf { it.isNotBlank() }?.let {
-                appendLine("  last error: $it")
-            }
-            if (!tsnet.isNull("lastStartError")) {
-                appendLine("  last start error: " +
-                    tsnet.optString("lastStartError"))
-            }
-            appendLine("  handshake errors: " +
-                "${tsnet.optLong("handshakeErrors")}")
-            tsnet.optString("lastHandshakeError")
-                .takeIf { it.isNotBlank() }?.let {
-                    appendLine("  last handshake error: $it")
-                }
-            appendLine("  proxied connections: " +
-                "${tsnet.optLong("proxiedConns")}" +
-                "  backend errors: ${tsnet.optLong("backendErrors")}")
-            tsnet.optString("lastBackendError")
-                .takeIf { it.isNotBlank() }?.let {
-                    appendLine("  last backend error: $it")
-                }
-            appendLine()
-            appendLine("Listeners")
-            appendLine("  configured: ${listener.optString("configuredAddress")}" +
-                "  applied: ${listener.optString("appliedAddress").ifBlank { "-" }}")
-            appendLine("  bind refused non-loopback: " +
-                boolText(listener.optBoolean("bindRefusedNonLoopback")))
-            for (plane in listOf("websocket", "mcp", "http")) {
-                val document = listener.optJSONObject(plane) ?: continue
-                appendLine("  $plane: configured " +
-                    "${document.optInt("configuredPort")}, applied " +
-                    "${document.opt("appliedPort")}, listening " +
-                    boolText(document.optBoolean("listening")))
-            }
-            appendLine("  healthy: ${boolText(listener.optBoolean("healthy"))}")
-            appendLine("  tsnet split-brain: " +
-                boolText(listener.optBoolean("tsnetSplitBrain")))
-            val watchdog = listener.optJSONObject("watchdog")
-            if (watchdog != null) {
-                appendLine("  watchdog restarts: ${watchdog.optInt("restarts")}" +
-                    "  degraded: ${boolText(watchdog.optBoolean("degraded"))}")
-                watchdog.optString("lastError")
-                    .takeIf { it.isNotBlank() }?.let {
-                        appendLine("  watchdog error: $it")
-                    }
-            }
-            appendLine()
-            appendLine("Recent logs: " +
-                "${logs?.optJSONArray("records")?.length() ?: 0} records" +
-                if (logs?.optBoolean("truncated") == true) {
-                    " (truncated)"
-                } else {
-                    ""
-                })
-            logs?.optJSONArray("records")?.let { records ->
-                for (index in 0 until minOf(records.length(), 10)) {
-                    val record = records.optJSONObject(index) ?: continue
-                    appendLine("  ${record.optString("timestamp")} " +
-                        "${record.optString("level")} " +
-                        record.optString("event"))
-                }
-            }
-            appendLine()
-            appendLine("Crashes: " + when {
-                crash == null -> "omitted"
-                crash.has("name") -> "newest ${crash.optString("name")}"
-                else -> "${crash.optJSONArray("crashes")?.length() ?: 0} stored"
-            })
-            val tsnetLogs = tsnet.optJSONArray("logs")
-            if (tsnetLogs != null && tsnetLogs.length() > 0) {
-                appendLine()
-                appendLine("Tsnet log (redacted, newest last):")
-                for (index in 0 until tsnetLogs.length()) {
-                    appendLine("  " + tsnetLogs.optString(index))
-                }
-            }
-        }.trimEnd()
     }
 
     internal fun themeSelectionDescription(configuration: HomeConfiguration): String {

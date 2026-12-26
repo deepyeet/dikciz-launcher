@@ -65,7 +65,7 @@ internal object DikcizAutomationStatus {
     fun androidAccessDocument(context: Context): JSONObject {
         return JSONObject()
             .put(KEY_HOME_ROLE, context.hasHomeRole())
-            .put(KEY_SHARED_STORAGE, HomeConfigStore(context).hasSharedStorageAccess())
+            .put(KEY_SHARED_STORAGE, DikcizInstallState.hasAllFilesAccess(context))
             .put(KEY_CALENDAR_READ, context.hasPermission(Manifest.permission.READ_CALENDAR))
             .put(KEY_CONTACTS_READ, context.hasPermission(Manifest.permission.READ_CONTACTS))
             .put(KEY_STORAGE_DIRECTORY_CONFLICT, HomeConfigStore.storageDirectoryConflict)
